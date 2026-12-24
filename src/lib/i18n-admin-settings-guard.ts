@@ -15,11 +15,6 @@ const pl = {
       editor: "Te ustawienia może zapisać tylko administrator lub redaktor. Możesz je przeglądać.",
       super_admin: "Te ustawienia może zapisać tylko super administrator. Możesz je przeglądać.",
     },
-    inert: {
-      field: "To pole nie wpływa jeszcze na serwis. Wartość zapisze się, ale strona jej nie używa.",
-      section:
-        "Te opcje nie wpływają jeszcze na serwis. Wartości zapiszą się, ale strona ich nie używa.",
-    },
     seoForm: {
       fixFirst: "Nic nie zapisano. Popraw pola zaznaczone na czerwono.",
       rssCount: "Wpisz liczbę całkowitą od {{min}} do {{max}}.",
@@ -41,12 +36,6 @@ const en = {
       admin: "Only an administrator can save these settings. You can view them.",
       editor: "Only an administrator or an editor can save these settings. You can view them.",
       super_admin: "Only a super administrator can save these settings. You can view them.",
-    },
-    inert: {
-      field:
-        "This field does not affect the site yet. The value is saved, but the site does not use it.",
-      section:
-        "These options do not affect the site yet. The values are saved, but the site does not use them.",
     },
     seoForm: {
       fixFirst: "Nothing was saved. Fix the fields marked in red.",

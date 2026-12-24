@@ -7,12 +7,13 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] Bezpieczeństwo: reguły CRM w granicach najemcy, drugi składnik na funkcjach panelu, operacje na wydarzeniach i historia treści tylko dla uprawnionych, wycofanie zaproszenia odbiera rolę.
 - [x] Dane: koniec cichego limitu 1000 wierszy, jedna definicja przychodu, zapis ustawień tylko zmienionych pól, zgody i wydarzenia zgodne z rejestrem.
 - [x] Interfejs: nowy pasek boczny z wyszukiwarką, menu według roli, wspólny nagłówek i zakładki, równe wysokości kontrolek, potwierdzenia w oknie panelu, nazwy pól dla czytnika ekranu.
-- [ ] Wdrożyć wpisy dziennika 0454-0488 jednym wyzwalaczem wg runbooka PRZED publikacją kodu, następnie `migrations:deploy-sql -- --verify --from 454`.
+- [ ] Wdrożyć wpisy dziennika 0454-0489 jednym wyzwalaczem wg runbooka PRZED publikacją kodu, następnie `migrations:deploy-sql -- --verify --from 454`.
 - [ ] Odblokować budżet GitHub Actions: bez niego PR nie ma niezależnego potwierdzenia.
 - [ ] Ostrzeżenie o cudzej zmianie w menu, menu mobilnym i pasku tematów; dziś wygrywa ostatni zapis.
 - [ ] Wyszukiwanie użycia pliku w pozostałych modułach i pokazanie go przed usunięciem.
 - [ ] Informacja o obciętej liście: linki prezentowe, dziennik, zgłoszenia, kontakt, kalendarz, relacja na żywo.
-- [ ] Decyzje właściciela z ostatniej sekcji dokumentu.
+- [x] Decyzje: redaktor zmienia cenę biletu, stare kupony działają do końca ostatniego dnia, pola bez efektu usunięte z panelu.
+- [ ] Pozostałe decyzje właściciela z ostatniej sekcji dokumentu.
 
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)
 

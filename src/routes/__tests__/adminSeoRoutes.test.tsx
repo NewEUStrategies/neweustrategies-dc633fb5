@@ -282,7 +282,11 @@ vi.mock("@/components/admin/seo/SeoScorePill", () => ({
 }));
 
 vi.mock("@/components/admin/ImageSlot", () => ({
-  ImageSlot: ({ label }: { label: string }) => <div data-testid="image-slot">{label}</div>,
+  ImageSlot: ({ label, value }: { label: string; value: string }) => (
+    <div data-testid="image-slot" data-value={value}>
+      {label}
+    </div>
+  ),
 }));
 
 vi.mock("@/components/admin/seo/RobotsTxtPreview", () => ({
@@ -297,29 +301,6 @@ vi.mock("@/components/admin/seo/RobotsTxtPreview", () => ({
 vi.mock("@/components/admin/seo/GscSitemapsCard", () => ({
   GscSitemapsCard: ({ siteUrl }: { siteUrl: string }) => (
     <div data-testid="gsc-sitemaps-card" data-site-url={siteUrl} />
-  ),
-}));
-
-vi.mock("@/components/admin/settings/LinkedSource", () => ({
-  // `preview` przychodzi PROPEM, nie jako children - atrapa musi go
-  // wyrenderować, inaczej podgląd źródła znika z drzewa i test „puste pole
-  // dziedziczy logo z motywu" nie ma czego znaleźć.
-  LinkedSourceHeader: ({
-    children,
-    preview,
-    sourceValue,
-  }: {
-    children?: ReactNode;
-    preview?: ReactNode;
-    sourceValue?: string;
-  }) => (
-    <div data-testid="linked-source" data-source-value={sourceValue ?? ""}>
-      {preview}
-      {children}
-    </div>
-  ),
-  LinkedImagePreview: ({ src }: { src?: string }) => (
-    <div data-testid="linked-image" data-src={src ?? ""} />
   ),
 }));
 
@@ -1191,38 +1172,19 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
     expect(h.savePayloads).toHaveLength(0);
   });
 
-  it.each([
-    [
-      { logo: { organization: "https://cdn/org.png", main: "https://cdn/main.png" } },
-      "https://cdn/org.png",
-    ],
-    [{ logo: { main: "https://cdn/main.png" } }, "https://cdn/main.png"],
-    [{ logo: {} }, ""],
-    [{}, ""],
-  ])("logo wydawcy dziedziczone z motywu: %j -> %j", async (themeOptions, expected) => {
-    // Lancuch `themeLogo.organization || themeLogo.main || ""` decyduje, co
-    // trafia do `publisher` w JSON-LD artykulu, gdy redakcja nie nadpisala
-    // logo. Kazde ramie osobno, bo pomylka daje wezel wydawcy bez logo -
-    // a Google traktuje to jako brak, nie jako logo domyslne.
-    h.themeOptions = themeOptions;
-    h.seoSettings = { ...SEO_DEFAULTS, publisher_logo_url: "" };
-    await mount();
-    await waitFor(() => expect(screen.getByTestId("linked-source")).toBeTruthy());
-    expect(screen.getByTestId("linked-source").getAttribute("data-source-value")).toBe(expected);
-    expect(screen.getByTestId("linked-image").getAttribute("data-src")).toBe(expected);
-  });
-
-  it("nadpisane logo wydawcy wygrywa nad logo z motywu", async () => {
-    h.themeOptions = { logo: { organization: "https://cdn/org.png" } };
-    h.seoSettings = { ...SEO_DEFAULTS, publisher_logo_url: "https://cdn/wlasne.png" };
-    await mount();
-    await waitFor(() => expect(screen.getByTestId("image-slot")).toBeTruthy());
-    // Zrodlo (motyw) nadal jest widoczne jako informacja, ale wartosc pola to
-    // nadpisanie - inaczej redakcja nie wiedzialaby, ze cos nadpisala.
-    expect(screen.getByTestId("linked-source").getAttribute("data-source-value")).toBe(
-      "https://cdn/org.png",
-    );
-  });
+  it.each(["", "https://cdn/wlasne.png"])(
+    "pole logo wydawcy pokazuje dokładnie to, czego użyje strona: %j",
+    async (publisherLogo) => {
+      // Strona bierze logo wydawcy WYŁĄCZNIE z `publisher_logo_url`. Podstawianie
+      // logo z opcji motywu sugerowało, że pole jest ustawione.
+      h.themeOptions = { logo: { organization: "https://cdn/org.png", main: "https://cdn/m.png" } };
+      h.seoSettings = { ...SEO_DEFAULTS, publisher_logo_url: publisherLogo };
+      await mount();
+      await waitFor(() => expect(screen.getByTestId("image-slot")).toBeTruthy());
+      expect(screen.getByTestId("image-slot").getAttribute("data-value")).toBe(publisherLogo);
+      expect(document.body.innerHTML).not.toContain("https://cdn/org.png");
+    },
+  );
 
   it("sekcje ekosystemu (wspólny panel z robots.txt) i encji wydawcy renderują nagłówki z kluczy", async () => {
     await mount();

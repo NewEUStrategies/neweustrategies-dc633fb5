@@ -13,7 +13,7 @@
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(11);
+SELECT plan(13);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -105,6 +105,18 @@ SELECT is(
                         status = status, capacity = capacity WHERE id = '5a080000-0000-4000-8000-0000000000e1'$$),
   'admin=1 redaktor=1 autor=0 autor2=0 czytelnik=0 super=0 admin_b=0 super_b=0',
   'treść wydarzenia redaktor zmienia jak dotąd, także wysyłając niezmieniony status i limit');
+-- Decyzja właściciela po audycie panelu (2026-12-24): redaktor zmienia cenę biletu, link do
+-- spotkania i tryb zapisów. Zaostrzenie wymaga nowej decyzji, a nie przypadkowej zmiany reguł.
+SELECT is(
+  pg_temp.role($$UPDATE public.events SET ticket_price_cents = 12000, ticket_currency = 'EUR'
+                  WHERE id = '5a080000-0000-4000-8000-0000000000e1'$$),
+  'admin=1 redaktor=1 autor=0 autor2=0 czytelnik=0 super=0 admin_b=0 super_b=0',
+  'cenę biletu zmienia administrator i redaktor tej samej organizacji, nikt inny');
+SELECT is(
+  pg_temp.role($$UPDATE public.events SET join_url = 'https://example.org/x', registration_mode = 'form'
+                  WHERE id = '5a080000-0000-4000-8000-0000000000e1'$$),
+  'admin=1 redaktor=1 autor=0 autor2=0 czytelnik=0 super=0 admin_b=0 super_b=0',
+  'link do spotkania i tryb zapisów: tak samo jak cena');
 SELECT is(
   pg_temp.role($$INSERT INTO public.events (tenant_id, slug, title_pl, title_en, starts_at)
                  VALUES ('5a080000-0000-4000-8000-0000000000a0', 'ev-life-nowy-szkic', 'X', 'X', now() + interval '9 days')$$),

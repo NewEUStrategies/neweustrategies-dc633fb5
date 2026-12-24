@@ -344,7 +344,7 @@ const PANELS = [
     name: "general",
     route: GeneralRoute,
     path: "/admin/settings/general",
-    keys: ["general", "contact_private", "theme_options"],
+    keys: ["general"],
   },
   {
     name: "discussion",
@@ -715,43 +715,34 @@ describe("admin.settings - powłoka rodziny i przekierowanie", () => {
 // 3. PANEL OGÓLNY - trzy sekcje naraz i natychmiastowy skutek uboczny.
 // ---------------------------------------------------------------------------
 
-describe("admin.settings.general - trzy sekcje w jednym panelu", () => {
+describe("admin.settings.general - nazwa i opis serwisu", () => {
   async function mountGeneral(): Promise<void> {
     await mount(GeneralRoute, "/admin/settings/general");
     await waitFor(() => expect(saveButton()).toBeTruthy());
   }
 
-  it("zapis dotyka DWÓCH sekcji: `general` i `contact_private`", async () => {
-    // Adres administratora mieszka w OSOBNEJ sekcji, bo `general` jest czytane
-    // publicznie (nazwa serwisu, logo). Zapis jednym przyciskiem musi trafić
-    // do obu - inaczej zmiana adresu ginie bez komunikatu.
+  it("panel ma tylko pola, których serwis używa: nazwę i opis", async () => {
+    h.rows.general = { site_name: "Serwis testowy", tagline: "" };
     await mountGeneral();
-    fireEvent.click(saveButton() as HTMLButtonElement);
-    await waitFor(() => expect(h.saves).toHaveLength(2));
-    expect(new Set(h.saves.map((save) => save.key))).toEqual(
-      new Set(["general", "contact_private"]),
-    );
+    expect(textInputs().map((input) => input.value)).toEqual(["Serwis testowy", ""]);
+    expect(selects()).toHaveLength(0);
+    expect(document.querySelector('input[type="email"]')).toBeNull();
   });
 
-  it("wartości z bazy trafiają do pól, a fałszywe ale prawidłowe NIE są podmieniane", async () => {
-    // `week_starts_on: 0` (niedziela) to prawidłowa wartość, którą `||`
-    // zamieniłoby na poniedziałek - i administrator nie mógłby ustawić
-    // tygodnia od niedzieli.
-    h.rows.general = {
-      site_name: "Serwis testowy",
-      tagline: "",
-      week_starts_on: 0,
-      timezone: "Europe/Warsaw",
-    };
+  it("zapis nie kasuje wartości pól usuniętych z panelu", async () => {
+    // Pola bez efektu zniknęły z ekranu (decyzja właściciela), ale wiersz
+    // w bazie nadal je niesie.
+    h.rows.general = { site_name: "Stara", timezone: "Europe/Warsaw", week_starts_on: 0 };
     await mountGeneral();
-    const values = textInputs().map((input) => input.value);
-    expect(values).toContain("Serwis testowy");
-    // Pusty podtytuł zostaje pusty.
-    expect(values).toContain("");
-    const weekSelect = selects().find((select) =>
-      Array.from(select.options).some((option) => option.value === "0"),
-    );
-    expect(weekSelect?.getAttribute("data-value")).toBe("0");
+    fireEvent.change(textInputs()[0], { target: { value: "Nowa" } });
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() => expect(lastSave("general")).toBeTruthy());
+    expect(lastSave("general")).toMatchObject({
+      site_name: "Nowa",
+      timezone: "Europe/Warsaw",
+      week_starts_on: 0,
+    });
+    expect(lastSave("contact_private")).toBeUndefined();
   });
 
   it("panel nie oferuje już wyboru zestawu ikon; zapisany `icon_pack` przechodzi przez zapis bez zmian", async () => {
@@ -785,79 +776,6 @@ describe("admin.settings.general - trzy sekcje w jednym panelu", () => {
     fireEvent.click(saveButton() as HTMLButtonElement);
     await waitFor(() => expect(lastSave("general")).toBeTruthy());
     expect(lastSave("general")?.site_name).toBe("Nowa nazwa");
-  });
-
-  it("adres administratora idzie do `contact_private`, a nie do `general`", async () => {
-    await mountGeneral();
-    const emailInput = document.querySelector<HTMLInputElement>('input[type="email"]');
-    expect(emailInput).toBeTruthy();
-    if (!emailInput) throw new Error("test: brak pola adresu");
-    fireEvent.change(emailInput, { target: { value: "admin@example.org" } });
-    fireEvent.click(saveButton() as HTMLButtonElement);
-    await waitFor(() => expect(lastSave("contact_private")).toBeTruthy());
-    expect(lastSave("contact_private")?.admin_email).toBe("admin@example.org");
-    expect(lastSave("general")).not.toHaveProperty("admin_email");
-  });
-
-  it.each(["pending", "failing"] as const)(
-    "`contact_private` w stanie %s: pole znika, a zapis go NIE dotyka",
-    async (state) => {
-      // Ekran zapisywał wtedy pusty adres, czyli kasował ten z bazy przy
-      // zmianie zupełnie innego pola.
-      h[state].add("contact_private");
-      await mount(GeneralRoute, "/admin/settings/general");
-      await waitFor(() => expect(saveButton()).toBeTruthy());
-      expect(document.querySelector('input[type="email"]')).toBeNull();
-      expect(document.querySelector('[role="alert"]') !== null).toBe(state === "failing");
-      fireEvent.click(saveButton() as HTMLButtonElement);
-      await waitFor(() => expect(lastSave("general")).toBeTruthy());
-      expect(lastSave("contact_private")).toBeUndefined();
-    },
-  );
-
-  it("mówi, których pól serwis nie używa - i tylko o tych", async () => {
-    await mountGeneral();
-    const labels = [...document.querySelectorAll("p")]
-      .filter((p) => p.textContent?.includes("adminSettingsGuard.inert.field"))
-      .map((p) => p.parentElement?.parentElement?.textContent ?? "");
-    const inert = [
-      "siteIcon",
-      "siteLogo",
-      "siteUrl",
-      "adminEmail",
-      "siteLanguage",
-      "timezone",
-      "dateFormat",
-      "timeFormat",
-      "weekStart",
-    ];
-    expect(labels).toHaveLength(inert.length);
-    inert.forEach((key, index) => expect(labels[index]).toContain(`admin.general.${key}`));
-  });
-
-  it("logo z `theme_options` jest pokazywane jako ŹRÓDŁO POWIĄZANE, nie kopiowane", async () => {
-    // Panel ogólny ma własne pola adresu logo, ale wartość kanoniczna mieszka
-    // w opcjach motywu. Skopiowanie jej do pola dałoby dwa źródła prawdy.
-    h.rows.theme_options = {
-      logo: { main: "https://example.org/logo.svg", bookmark_ios: "https://example.org/i.png" },
-    };
-    await mountGeneral();
-    const placeholders = textInputs().map((input) => input.placeholder);
-    expect(placeholders).toContain("https://example.org/logo.svg");
-    expect(placeholders).toContain("https://example.org/i.png");
-    // Same pola zostają PUSTE - nadpisanie jest świadomą decyzją.
-    const logoInput = textInputs().find(
-      (input) => input.placeholder === "https://example.org/logo.svg",
-    );
-    expect(logoInput?.value).toBe("");
-  });
-
-  it("BRAK logo w opcjach motywu daje zapasową podpowiedź, nie pustą ramkę", async () => {
-    await mountGeneral();
-    const placeholders = textInputs().map((input) => input.placeholder);
-    expect(
-      placeholders.filter((placeholder) => placeholder === "https://…").length,
-    ).toBeGreaterThan(0);
   });
 });
 

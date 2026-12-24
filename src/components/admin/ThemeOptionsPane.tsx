@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDraft, useSettings } from "@/lib/admin/useSettings";
 import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
-import { InertSettingNotice } from "@/components/admin/settings/InertSettingNotice";
 import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { Input } from "@/components/ui/input";
@@ -26,16 +25,10 @@ import {
   Image as ImageIcon,
   Smartphone,
   Eye,
-  Star,
-  Globe,
-  Menu,
-  Search,
   ChevronRight,
   Megaphone,
   LayoutDashboard,
   Users,
-  LogIn,
-  Layers,
   MousePointerClick,
   Pencil,
   Brush,
@@ -68,8 +61,6 @@ import {
 } from "@/lib/layout/pageWidth";
 
 // ---------- Defaults ----------
-type HoverEffect = "color-border" | "underline" | "background" | "scale" | "none";
-type SearchMode = "standalone" | "dropdown" | "fullscreen";
 type AlertStyle = "info" | "warning" | "success" | "brand";
 type AlertIcon =
   | "auto"
@@ -82,10 +73,8 @@ type AlertIcon =
   | "Sparkles"
   | "Flame"
   | "Mail";
-type HeaderLayout = "layout-1" | "layout-2" | "layout-3" | "layout-4" | "layout-5" | "layout-6";
 type SocialPlacement = "topbar" | "navbar" | "both" | "hidden";
 type ButtonVariant = "solid" | "outline" | "ghost" | "pill";
-type ButtonSize = "sm" | "md" | "lg";
 type InputStyle = "filled" | "outline" | "underline";
 type FocusRing = "none" | "brand" | "border";
 type ToggleSize = "sm" | "md" | "lg";
@@ -106,17 +95,10 @@ type ThemeOptions = {
     mobile_dark: string;
     transparent: string;
     transparent_dark: string;
-    organization: string;
-    organization_dark: string;
     sidebar_icon: string;
     sidebar_icon_dark: string;
     sidebar_expanded: string;
     sidebar_expanded_dark: string;
-    bookmark_ios: string;
-    bookmark_ios_dark: string;
-    bookmark_windows: string;
-    bookmark_windows_dark: string;
-    add_to_home_screen: boolean;
     /**
      * Naturalne rozmiary plików logo (`[adres, "WxH"]`), mierzone przy każdym
      * "Zapisz" - patrz `measureSavedLogoIntrinsic`. Strona dokłada z nich atrybuty
@@ -126,25 +108,6 @@ type ThemeOptions = {
     intrinsic?: IntrinsicSizeEntry[];
   };
   header: {
-    layout: HeaderLayout;
-    main_menu: {
-      hover_effect: HoverEffect;
-      sticky: boolean;
-      smart_sticky: boolean;
-      glass_effect: boolean;
-      item_spacing: number;
-      icon_spacing: number;
-      submenu_bg_from: string;
-      submenu_bg_to: string;
-    };
-    search: {
-      enabled: boolean;
-      heading: string;
-      mode: SearchMode;
-      live_results: boolean;
-      live_limit: number;
-      more_menu_search: boolean;
-    };
     alert_bar: {
       enabled: boolean;
       message_pl: string;
@@ -155,12 +118,6 @@ type ThemeOptions = {
       icon: AlertIcon;
       cta_label_pl: string;
       cta_label_en: string;
-    };
-    mobile: {
-      breakpoint: number;
-      use_mobile_logo: boolean;
-      sticky: boolean;
-      show_search: boolean;
     };
     socials: {
       placement: SocialPlacement;
@@ -173,19 +130,9 @@ type ThemeOptions = {
       email: string;
       size: number;
     };
-    signin: {
-      enabled: boolean;
-      signin_label_pl: string;
-      signin_label_en: string;
-      signup_label_pl: string;
-      signup_label_en: string;
-      variant: ButtonVariant;
-      show_signup: boolean;
-    };
   };
   buttons: {
     default_variant: ButtonVariant;
-    default_size: ButtonSize;
     radius: number;
     padding_x: number;
     padding_y: number;
@@ -200,7 +147,6 @@ type ThemeOptions = {
     border_width: number;
     focus_ring: FocusRing;
     focus_ring_width: number;
-    show_label_above: boolean;
   };
   toggles: {
     size: ToggleSize;
@@ -232,38 +178,12 @@ const DEFAULTS: ThemeOptions = {
     mobile_dark: "",
     transparent: "",
     transparent_dark: "",
-    organization: "",
-    organization_dark: "",
     sidebar_icon: "",
     sidebar_icon_dark: "",
     sidebar_expanded: "",
     sidebar_expanded_dark: "",
-    bookmark_ios: "",
-    bookmark_ios_dark: "",
-    bookmark_windows: "",
-    bookmark_windows_dark: "",
-    add_to_home_screen: true,
   },
   header: {
-    layout: "layout-1",
-    main_menu: {
-      hover_effect: "color-border",
-      sticky: true,
-      smart_sticky: false,
-      glass_effect: false,
-      item_spacing: 12,
-      icon_spacing: 5,
-      submenu_bg_from: "",
-      submenu_bg_to: "",
-    },
-    search: {
-      enabled: true,
-      heading: "Search",
-      mode: "standalone",
-      live_results: true,
-      live_limit: 5,
-      more_menu_search: true,
-    },
     alert_bar: {
       enabled: false,
       message_pl: "",
@@ -275,7 +195,6 @@ const DEFAULTS: ThemeOptions = {
       cta_label_pl: "",
       cta_label_en: "",
     },
-    mobile: { breakpoint: 1024, use_mobile_logo: true, sticky: true, show_search: true },
     socials: {
       placement: "topbar",
       facebook: "",
@@ -287,19 +206,9 @@ const DEFAULTS: ThemeOptions = {
       email: "",
       size: 16,
     },
-    signin: {
-      enabled: true,
-      signin_label_pl: "Zaloguj",
-      signin_label_en: "Sign in",
-      signup_label_pl: "Zarejestruj",
-      signup_label_en: "Sign up",
-      variant: "ghost",
-      show_signup: true,
-    },
   },
   buttons: {
     default_variant: "solid",
-    default_size: "md",
     radius: 8,
     padding_x: 16,
     padding_y: 10,
@@ -314,7 +223,6 @@ const DEFAULTS: ThemeOptions = {
     border_width: 1,
     focus_ring: "brand",
     focus_ring_width: 2,
-    show_label_above: true,
   },
   toggles: {
     size: "md",
@@ -352,13 +260,8 @@ const SECTIONS = [
   { id: "page_layout", labelKey: "themeOptions.sections.pageLayout", icon: PanelsTopLeft },
   { id: "global_colors", labelKey: "themeOptions.sections.globalColors", icon: Eye },
   { id: "backgrounds", labelKey: "themeOptions.sections.backgrounds", icon: Palette },
-  { id: "header.layout", labelKey: "themeOptions.sections.headerLayout", icon: Layers },
-  { id: "header.main_menu", labelKey: "themeOptions.sections.mainMenu", icon: Menu },
-  { id: "header.search", labelKey: "themeOptions.sections.headerSearch", icon: Search },
   { id: "header.alert_bar", labelKey: "themeOptions.sections.alertBar", icon: Megaphone },
   { id: "header.socials", labelKey: "themeOptions.sections.socialIcons", icon: Users },
-  { id: "header.signin", labelKey: "themeOptions.sections.signinButtons", icon: LogIn },
-  { id: "header.mobile", labelKey: "themeOptions.sections.mobileHeader", icon: LayoutDashboard },
   { id: "buttons", labelKey: "themeOptions.sections.buttons", icon: MousePointerClick },
   { id: "text_fields", labelKey: "themeOptions.sections.textFields", icon: Pencil },
   { id: "toggles", labelKey: "themeOptions.sections.toggles", icon: SlidersHorizontal },
@@ -369,30 +272,6 @@ const SECTIONS = [
   { id: "font_sizes", labelKey: "themeOptions.sections.fontSizes", icon: Heading1 },
   { id: "design", labelKey: "themeOptions.sections.contentStylingAdvanced", icon: Brush },
 ] as const;
-
-/** Sekcje, których żadnego pola serwis jeszcze nie czyta. */
-const INERT_SECTIONS: ReadonlySet<string> = new Set([
-  "header.layout",
-  "header.main_menu",
-  "header.search",
-  "header.mobile",
-  "header.signin",
-]);
-
-const LAYOUT_PREVIEWS: Record<HeaderLayout, { label: string; hint: string }> = {
-  "layout-1": {
-    label: "Layout 1 - Classic Centered",
-    hint: "Utility bar + centered logo + nav (current default)",
-  },
-  "layout-2": { label: "Layout 2 - Logo Left", hint: "Logo po lewej, nav po prawej, jeden pasek" },
-  "layout-3": { label: "Layout 3 - Split Nav", hint: "Logo centralnie, menu po obu stronach" },
-  "layout-4": { label: "Layout 4 - Stacked", hint: "Utility bar + logo + nav (3 paski)" },
-  "layout-5": { label: "Layout 5 - Minimal", hint: "Tylko logo + menu, bez utility bar" },
-  "layout-6": {
-    label: "Layout 6 - Left Global Sidebar",
-    hint: "Pionowy sidebar po lewej zamiast poziomego nagłówka (collapse/expand)",
-  },
-};
 
 export function ThemeOptionsPane() {
   const { t } = useTranslation(undefined, { keyPrefix: "admin" });
@@ -407,9 +286,9 @@ export function ThemeOptionsPane() {
     }
     return "logo";
   });
-  const [logoTab, setLogoTab] = useState<
-    "default" | "mobile" | "transparent" | "organization" | "sidebar" | "bookmark"
-  >("default");
+  const [logoTab, setLogoTab] = useState<"default" | "mobile" | "transparent" | "sidebar">(
+    "default",
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   // Trwa pomiar plików logo poprzedzający zapis (patrz `withLogoIntrinsic`).
   const [measuring, setMeasuring] = useState(false);
@@ -446,26 +325,13 @@ export function ThemeOptionsPane() {
 
   const patchLogo = (p: Partial<ThemeOptions["logo"]>) =>
     setDraft({ ...draft, logo: { ...draft.logo, ...p } });
-  const patchMenu = (p: Partial<ThemeOptions["header"]["main_menu"]>) =>
-    setDraft({
-      ...draft,
-      header: { ...draft.header, main_menu: { ...draft.header.main_menu, ...p } },
-    });
-  const patchSearch = (p: Partial<ThemeOptions["header"]["search"]>) =>
-    setDraft({ ...draft, header: { ...draft.header, search: { ...draft.header.search, ...p } } });
   const patchAlert = (p: Partial<ThemeOptions["header"]["alert_bar"]>) =>
     setDraft({
       ...draft,
       header: { ...draft.header, alert_bar: { ...draft.header.alert_bar, ...p } },
     });
-  const patchMobile = (p: Partial<ThemeOptions["header"]["mobile"]>) =>
-    setDraft({ ...draft, header: { ...draft.header, mobile: { ...draft.header.mobile, ...p } } });
   const patchSocials = (p: Partial<ThemeOptions["header"]["socials"]>) =>
     setDraft({ ...draft, header: { ...draft.header, socials: { ...draft.header.socials, ...p } } });
-  const patchSignin = (p: Partial<ThemeOptions["header"]["signin"]>) =>
-    setDraft({ ...draft, header: { ...draft.header, signin: { ...draft.header.signin, ...p } } });
-  const patchLayout = (layout: HeaderLayout) =>
-    setDraft({ ...draft, header: { ...draft.header, layout } });
   const patchButtons = (p: Partial<ThemeOptions["buttons"]>) =>
     setDraft({ ...draft, buttons: { ...draft.buttons, ...p } });
   const patchInputs = (p: Partial<ThemeOptions["text_fields"]>) =>
@@ -538,7 +404,6 @@ export function ThemeOptionsPane() {
                 </Button>
               </div>
             </div>
-            {INERT_SECTIONS.has(active) && <InertSettingNotice scope="section" />}
 
             {active === "logo" && (
               <div className="space-y-5">
@@ -612,34 +477,6 @@ export function ThemeOptionsPane() {
                   </div>
                 )}
 
-                {logoTab === "organization" && (
-                  <div className="space-y-3">
-                    {/* Logo wydawcy w danych strukturalnych idzie z ustawień SEO. */}
-                    <InertSettingNotice scope="section" />
-                    <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
-                      {t("themeOptions.banners.organization")}
-                    </div>
-                    <div className="grid md:grid-cols-2 gap-4">
-                      <ImageSlot
-                        label={t("themeOptions.slots.organization")}
-                        icon={<Sun className="w-3.5 h-3.5" />}
-                        previewMode="light"
-                        value={draft.logo.organization}
-                        onChange={(v) => patchLogo({ organization: v })}
-                        folder="theme/logo"
-                      />
-                      <ImageSlot
-                        label={t("themeOptions.slots.organizationDark")}
-                        icon={<Moon className="w-3.5 h-3.5" />}
-                        previewMode="dark"
-                        value={draft.logo.organization_dark}
-                        onChange={(v) => patchLogo({ organization_dark: v })}
-                        folder="theme/logo"
-                      />
-                    </div>
-                  </div>
-                )}
-
                 {logoTab === "sidebar" && (
                   <div className="space-y-4">
                     <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
@@ -695,267 +532,6 @@ export function ThemeOptionsPane() {
                     </div>
                   </div>
                 )}
-
-                {logoTab === "bookmark" && (
-                  <div className="space-y-5">
-                    <InertSettingNotice scope="section" />
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground mb-2">
-                        {t("themeOptions.headers.iosTouchIcon")}
-                      </div>
-                      <div className="grid md:grid-cols-2 gap-4">
-                        <ImageSlot
-                          label={t("themeOptions.slots.iosTouchIcon")}
-                          icon={<Sun className="w-3.5 h-3.5" />}
-                          previewMode="light"
-                          value={draft.logo.bookmark_ios}
-                          onChange={(v) => patchLogo({ bookmark_ios: v })}
-                          folder="theme/icons"
-                        />
-                        <ImageSlot
-                          label={t("themeOptions.slots.iosTouchIconDark")}
-                          icon={<Moon className="w-3.5 h-3.5" />}
-                          previewMode="dark"
-                          value={draft.logo.bookmark_ios_dark}
-                          onChange={(v) => patchLogo({ bookmark_ios_dark: v })}
-                          folder="theme/icons"
-                        />
-                      </div>
-                    </div>
-                    <Row
-                      label={t("themeOptions.addToHomeScreen")}
-                      hint={t("themeOptions.hints.addToHome")}
-                    >
-                      <Switch
-                        aria-label={t("themeOptions.addToHomeScreen")}
-                        checked={draft.logo.add_to_home_screen}
-                        onCheckedChange={(v) => patchLogo({ add_to_home_screen: v })}
-                      />
-                    </Row>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground mb-2">
-                        {t("themeOptions.headers.windowsTile")}
-                      </div>
-                      <div className="grid md:grid-cols-2 gap-4">
-                        <ImageSlot
-                          label={t("themeOptions.slots.windowsTile")}
-                          icon={<Sun className="w-3.5 h-3.5" />}
-                          previewMode="light"
-                          value={draft.logo.bookmark_windows}
-                          onChange={(v) => patchLogo({ bookmark_windows: v })}
-                          folder="theme/icons"
-                        />
-                        <ImageSlot
-                          label={t("themeOptions.slots.windowsTileDark")}
-                          icon={<Moon className="w-3.5 h-3.5" />}
-                          previewMode="dark"
-                          value={draft.logo.bookmark_windows_dark}
-                          onChange={(v) => patchLogo({ bookmark_windows_dark: v })}
-                          folder="theme/icons"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {active === "header.main_menu" && (
-              <div className="space-y-4">
-                <SectionTitle>{t("themeOptions.mainMenu.navTopLevel")}</SectionTitle>
-                <Row
-                  label={t("themeOptions.mainMenu.hoverEffect")}
-                  hint={t("themeOptions.mainMenu.hoverEffectHint")}
-                >
-                  <Select
-                    value={draft.header.main_menu.hover_effect}
-                    onValueChange={(v) =>
-                      patchMenu({
-                        hover_effect: v as ThemeOptions["header"]["main_menu"]["hover_effect"],
-                      })
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label={t("themeOptions.mainMenu.hoverEffect")}
-                      className="w-[220px] h-9 text-xs"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="color-border">
-                        {t("themeOptions.mainMenu.hoverColorBorder")}
-                      </SelectItem>
-                      <SelectItem value="underline">
-                        {t("themeOptions.mainMenu.hoverUnderline")}
-                      </SelectItem>
-                      <SelectItem value="background">
-                        {t("themeOptions.mainMenu.hoverBackground")}
-                      </SelectItem>
-                      <SelectItem value="scale">{t("themeOptions.mainMenu.hoverScale")}</SelectItem>
-                      <SelectItem value="none">{t("themeOptions.mainMenu.hoverNone")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Row>
-                <Row
-                  label={t("themeOptions.mainMenu.sticky")}
-                  hint={t("themeOptions.mainMenu.stickyHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.mainMenu.sticky")}
-                    checked={draft.header.main_menu.sticky}
-                    onCheckedChange={(v) => patchMenu({ sticky: v })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.mainMenu.smartSticky")}
-                  hint={t("themeOptions.mainMenu.smartStickyHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.mainMenu.smartSticky")}
-                    checked={draft.header.main_menu.smart_sticky}
-                    onCheckedChange={(v) => patchMenu({ smart_sticky: v })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.mainMenu.glass")}
-                  hint={t("themeOptions.mainMenu.glassHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.mainMenu.glass")}
-                    checked={draft.header.main_menu.glass_effect}
-                    onCheckedChange={(v) => patchMenu({ glass_effect: v })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.mainMenu.itemSpacing")}
-                  hint={t("themeOptions.mainMenu.itemSpacingHint")}
-                >
-                  <Input
-                    aria-label={t("themeOptions.mainMenu.itemSpacing")}
-                    type="number"
-                    min={0}
-                    max={64}
-                    className="w-[120px] h-9 text-xs"
-                    value={draft.header.main_menu.item_spacing}
-                    onChange={(e) => patchMenu({ item_spacing: Number(e.target.value) || 0 })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.mainMenu.iconSpacing")}
-                  hint={t("themeOptions.mainMenu.iconSpacingHint")}
-                >
-                  <Input
-                    aria-label={t("themeOptions.mainMenu.iconSpacing")}
-                    type="number"
-                    min={0}
-                    max={32}
-                    className="w-[120px] h-9 text-xs"
-                    value={draft.header.main_menu.icon_spacing}
-                    onChange={(e) => patchMenu({ icon_spacing: Number(e.target.value) || 0 })}
-                  />
-                </Row>
-
-                <SectionTitle>{t("themeOptions.mainMenu.subLevel")}</SectionTitle>
-                <Row label={t("themeOptions.mainMenu.submenuFrom")}>
-                  <AdminColorPicker
-                    value={draft.header.main_menu.submenu_bg_from || "#ffffff"}
-                    onChange={(v) => patchMenu({ submenu_bg_from: v ?? "#ffffff" })}
-                    allowTransparent={false}
-                    allowReset={false}
-                  />
-                </Row>
-                <Row label={t("themeOptions.mainMenu.submenuTo")}>
-                  <AdminColorPicker
-                    value={draft.header.main_menu.submenu_bg_to || "#ffffff"}
-                    onChange={(v) => patchMenu({ submenu_bg_to: v ?? "#ffffff" })}
-                    allowTransparent={false}
-                    allowReset={false}
-                  />
-                </Row>
-              </div>
-            )}
-
-            {active === "header.search" && (
-              <div className="space-y-4">
-                <Row label={t("themeOptions.search.icon")} hint={t("themeOptions.search.iconHint")}>
-                  <Switch
-                    aria-label={t("themeOptions.search.icon")}
-                    checked={draft.header.search.enabled}
-                    onCheckedChange={(v) => patchSearch({ enabled: v })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.search.heading")}
-                  hint={t("themeOptions.search.headingHint")}
-                >
-                  <Input
-                    aria-label={t("themeOptions.search.heading")}
-                    value={draft.header.search.heading}
-                    onChange={(e) => patchSearch({ heading: e.target.value })}
-                    className="w-[260px] h-9 text-xs"
-                  />
-                </Row>
-                <Row label={t("themeOptions.search.mode")} hint={t("themeOptions.search.modeHint")}>
-                  <Select
-                    value={draft.header.search.mode}
-                    onValueChange={(v) =>
-                      patchSearch({ mode: v as ThemeOptions["header"]["search"]["mode"] })
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label={t("themeOptions.search.mode")}
-                      className="w-[260px] h-9 text-xs"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="standalone">
-                        {t("themeOptions.search.modeStandalone")}
-                      </SelectItem>
-                      <SelectItem value="dropdown">
-                        {t("themeOptions.search.modeDropdown")}
-                      </SelectItem>
-                      <SelectItem value="fullscreen">
-                        {t("themeOptions.search.modeFullscreen")}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Row>
-                <Row label={t("themeOptions.search.live")} hint={t("themeOptions.search.liveHint")}>
-                  <Switch
-                    aria-label={t("themeOptions.search.live")}
-                    checked={draft.header.search.live_results}
-                    onCheckedChange={(v) => patchSearch({ live_results: v })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.search.limit")}
-                  hint={t("themeOptions.search.limitHint")}
-                >
-                  <Input
-                    aria-label={t("themeOptions.search.limit")}
-                    type="number"
-                    min={1}
-                    max={10}
-                    className="w-[120px] h-9 text-xs"
-                    value={draft.header.search.live_limit}
-                    onChange={(e) =>
-                      patchSearch({
-                        live_limit: Math.min(10, Math.max(1, Number(e.target.value) || 1)),
-                      })
-                    }
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.search.moreMenu")}
-                  hint={t("themeOptions.search.moreMenuHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.search.moreMenu")}
-                    checked={draft.header.search.more_menu_search}
-                    onCheckedChange={(v) => patchSearch({ more_menu_search: v })}
-                  />
-                </Row>
               </div>
             )}
 
@@ -1086,77 +662,6 @@ export function ThemeOptionsPane() {
               </div>
             )}
 
-            {active === "header.mobile" && (
-              <div className="space-y-4">
-                <Row
-                  label={t("themeOptions.mobile.breakpoint")}
-                  hint={t("themeOptions.mobile.breakpointHint")}
-                >
-                  <Input
-                    aria-label={t("themeOptions.mobile.breakpoint")}
-                    type="number"
-                    min={480}
-                    max={1400}
-                    className="w-[120px] h-9 text-xs"
-                    value={draft.header.mobile.breakpoint}
-                    onChange={(e) => patchMobile({ breakpoint: Number(e.target.value) || 1024 })}
-                  />
-                </Row>
-                <Row
-                  label={t("themeOptions.mobile.useMobileLogo")}
-                  hint={t("themeOptions.mobile.useMobileLogoHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.mobile.useMobileLogo")}
-                    checked={draft.header.mobile.use_mobile_logo}
-                    onCheckedChange={(v) => patchMobile({ use_mobile_logo: v })}
-                  />
-                </Row>
-                <Row label={t("themeOptions.mobile.sticky")}>
-                  <Switch
-                    aria-label={t("themeOptions.mobile.sticky")}
-                    checked={draft.header.mobile.sticky}
-                    onCheckedChange={(v) => patchMobile({ sticky: v })}
-                  />
-                </Row>
-                <Row label={t("themeOptions.mobile.showSearch")}>
-                  <Switch
-                    aria-label={t("themeOptions.mobile.showSearch")}
-                    checked={draft.header.mobile.show_search}
-                    onCheckedChange={(v) => patchMobile({ show_search: v })}
-                  />
-                </Row>
-              </div>
-            )}
-
-            {active === "header.layout" && (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  {t("themeOptions.layout.description")}
-                </p>
-                <div className="grid md:grid-cols-2 gap-3">
-                  {(Object.keys(LAYOUT_PREVIEWS) as HeaderLayout[]).map((id) => {
-                    const meta = LAYOUT_PREVIEWS[id];
-                    const active = draft.header.layout === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => patchLayout(id)}
-                        className={`text-left rounded-lg border-2 p-3 transition ${
-                          active ? "border-brand bg-brand/5" : "border-border hover:border-brand/40"
-                        }`}
-                      >
-                        <HeaderLayoutPreview id={id} />
-                        <div className="text-sm font-medium mt-3">{meta.label}</div>
-                        <div className="text-[11px] text-muted-foreground mt-0.5">{meta.hint}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             {active === "header.socials" && (
               <div className="space-y-4">
                 <Row
@@ -1236,81 +741,6 @@ export function ThemeOptionsPane() {
               </div>
             )}
 
-            {active === "header.signin" && (
-              <div className="space-y-4">
-                <Row
-                  label={t("themeOptions.signin.enable")}
-                  hint={t("themeOptions.signin.enableHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.signin.enable")}
-                    checked={draft.header.signin.enabled}
-                    onCheckedChange={(v) => patchSignin({ enabled: v })}
-                  />
-                </Row>
-                <Row label={t("themeOptions.signin.showSignup")}>
-                  <Switch
-                    aria-label={t("themeOptions.signin.showSignup")}
-                    checked={draft.header.signin.show_signup}
-                    onCheckedChange={(v) => patchSignin({ show_signup: v })}
-                  />
-                </Row>
-                <Row label={t("themeOptions.signin.variant")}>
-                  <Select
-                    value={draft.header.signin.variant}
-                    onValueChange={(v) => patchSignin({ variant: v as ButtonVariant })}
-                  >
-                    <SelectTrigger
-                      aria-label={t("themeOptions.signin.variant")}
-                      className="w-[200px] h-9 text-xs"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="solid">{t("themeOptions.signin.variantSolid")}</SelectItem>
-                      <SelectItem value="outline">
-                        {t("themeOptions.signin.variantOutline")}
-                      </SelectItem>
-                      <SelectItem value="ghost">{t("themeOptions.signin.variantGhost")}</SelectItem>
-                      <SelectItem value="pill">{t("themeOptions.signin.variantPill")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Row>
-                <Row label={t("themeOptions.signin.signinPl")}>
-                  <Input
-                    aria-label={t("themeOptions.signin.signinPl")}
-                    value={draft.header.signin.signin_label_pl}
-                    onChange={(e) => patchSignin({ signin_label_pl: e.target.value })}
-                    className="w-[220px] h-9 text-xs"
-                  />
-                </Row>
-                <Row label={t("themeOptions.signin.signinEn")}>
-                  <Input
-                    aria-label={t("themeOptions.signin.signinEn")}
-                    value={draft.header.signin.signin_label_en}
-                    onChange={(e) => patchSignin({ signin_label_en: e.target.value })}
-                    className="w-[220px] h-9 text-xs"
-                  />
-                </Row>
-                <Row label={t("themeOptions.signin.signupPl")}>
-                  <Input
-                    aria-label={t("themeOptions.signin.signupPl")}
-                    value={draft.header.signin.signup_label_pl}
-                    onChange={(e) => patchSignin({ signup_label_pl: e.target.value })}
-                    className="w-[220px] h-9 text-xs"
-                  />
-                </Row>
-                <Row label={t("themeOptions.signin.signupEn")}>
-                  <Input
-                    aria-label={t("themeOptions.signin.signupEn")}
-                    value={draft.header.signin.signup_label_en}
-                    onChange={(e) => patchSignin({ signup_label_en: e.target.value })}
-                    className="w-[220px] h-9 text-xs"
-                  />
-                </Row>
-              </div>
-            )}
-
             {active === "buttons" && (
               <div className="space-y-4">
                 <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
@@ -1337,25 +767,6 @@ export function ThemeOptionsPane() {
                     </SelectContent>
                   </Select>
                 </Row>
-                <Row label={t("themeOptions.buttons.defaultSize")}>
-                  <Select
-                    value={draft.buttons.default_size}
-                    onValueChange={(v) => patchButtons({ default_size: v as ButtonSize })}
-                  >
-                    <SelectTrigger
-                      aria-label={t("themeOptions.buttons.defaultSize")}
-                      className="w-[160px] h-9 text-xs"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sm">{t("themeOptions.buttons.sizeSm")}</SelectItem>
-                      <SelectItem value="md">{t("themeOptions.buttons.sizeMd")}</SelectItem>
-                      <SelectItem value="lg">{t("themeOptions.buttons.sizeLg")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Row>
-                <InertSettingNotice />
                 <Row
                   label={t("themeOptions.buttons.radius")}
                   hint={t("themeOptions.buttons.radiusHint")}
@@ -1532,17 +943,6 @@ export function ThemeOptionsPane() {
                     onChange={(e) => patchInputs({ focus_ring_width: Number(e.target.value) || 0 })}
                   />
                 </Row>
-                <Row
-                  label={t("themeOptions.inputs.showLabel")}
-                  hint={t("themeOptions.inputs.showLabelHint")}
-                >
-                  <Switch
-                    aria-label={t("themeOptions.inputs.showLabel")}
-                    checked={draft.text_fields.show_label_above}
-                    onCheckedChange={(v) => patchInputs({ show_label_above: v })}
-                  />
-                </Row>
-                <InertSettingNotice />
                 <InputPreview opts={draft.text_fields} />
               </div>
             )}
@@ -1692,7 +1092,7 @@ function ButtonPreview({ opts }: { opts: ThemeOptions["buttons"] }) {
     fontWeight: opts.font_weight,
     textTransform: opts.uppercase ? "uppercase" : "none",
     letterSpacing: `${opts.letter_spacing}px`,
-    fontSize: opts.default_size === "sm" ? 12 : opts.default_size === "lg" ? 16 : 14,
+    fontSize: 14,
   };
   return (
     <div className="rounded-md border border-border bg-background/40 p-4">
@@ -1762,12 +1162,8 @@ function InputPreview({ opts }: { opts: ThemeOptions["text_fields"] }) {
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
         {t("themeOptions.inputs.preview")}
       </div>
-      {opts.show_label_above && <Label className="text-xs">E-mail</Label>}
-      <input
-        type="email"
-        placeholder={opts.show_label_above ? "twoj@email.pl" : "E-mail"}
-        style={style}
-      />
+      <Label className="text-xs">E-mail</Label>
+      <input type="email" placeholder="twoj@email.pl" style={style} />
       <p className="text-[10px] text-muted-foreground">{t("themeOptions.inputs.hoverHint")}</p>
     </div>
   );
@@ -1834,144 +1230,23 @@ function ThemeOptionsBody({
   );
 }
 
-function HeaderLayoutPreview({ id }: { id: HeaderLayout }) {
-  // Tokens
-  const bg = "var(--muted)";
-  const fg = "var(--muted-foreground)";
-  const brand = "var(--brand, var(--primary))";
-  const border = "var(--border)";
-  const navItems = [0, 1, 2, 3];
-
-  const Bar = ({ y, h, fill = bg }: { y: number; h: number; fill?: string }) => (
-    <rect x="0" y={y} width="200" height={h} fill={fill} />
-  );
-  const Logo = ({ cx, cy, w = 28 }: { cx: number; cy: number; w?: number }) => (
-    <rect x={cx - w / 2} y={cy - 4} width={w} height={8} rx="1.5" fill={brand} />
-  );
-  const NavDot = ({ x, y, w = 14 }: { x: number; y: number; w?: number }) => (
-    <rect x={x} y={y - 2} width={w} height={4} rx="1" fill={fg} opacity="0.55" />
-  );
-
-  return (
-    <div className="rounded-md border border-border bg-background overflow-hidden">
-      <svg viewBox="0 0 200 90" className="w-full h-[90px] block" preserveAspectRatio="none">
-        {id === "layout-1" && (
-          <>
-            <Bar y={0} h={10} fill="color-mix(in oklab, var(--muted) 60%, transparent)" />
-            <NavDot x={6} y={5} w={20} />
-            <NavDot x={170} y={5} w={24} />
-            <Bar y={10} h={40} fill="transparent" />
-            <Logo cx={100} cy={30} />
-            <Bar y={50} h={20} fill="color-mix(in oklab, var(--muted) 40%, transparent)" />
-            {navItems.map((i) => (
-              <NavDot key={i} x={50 + i * 28} y={60} />
-            ))}
-            <Bar y={70} h={20} fill="transparent" />
-          </>
-        )}
-        {id === "layout-2" && (
-          <>
-            <Bar y={0} h={36} fill="color-mix(in oklab, var(--muted) 40%, transparent)" />
-            <Logo cx={28} cy={18} />
-            {navItems.map((i) => (
-              <NavDot key={i} x={90 + i * 22} y={18} />
-            ))}
-            <rect x="180" y={14} width="14" height="8" rx="2" fill={brand} opacity="0.7" />
-            <Bar y={36} h={54} fill="transparent" />
-          </>
-        )}
-        {id === "layout-3" && (
-          <>
-            <Bar y={0} h={36} fill="color-mix(in oklab, var(--muted) 40%, transparent)" />
-            <NavDot x={14} y={18} />
-            <NavDot x={36} y={18} />
-            <NavDot x={58} y={18} />
-            <Logo cx={100} cy={18} w={32} />
-            <NavDot x={134} y={18} />
-            <NavDot x={156} y={18} />
-            <NavDot x={178} y={18} />
-            <Bar y={36} h={54} fill="transparent" />
-          </>
-        )}
-        {id === "layout-4" && (
-          <>
-            <Bar y={0} h={10} fill="color-mix(in oklab, var(--muted) 60%, transparent)" />
-            <NavDot x={6} y={5} w={18} />
-            <NavDot x={172} y={5} w={22} />
-            <Bar y={10} h={32} fill="transparent" />
-            <Logo cx={100} cy={26} w={36} />
-            <Bar y={42} h={18} fill="color-mix(in oklab, var(--muted) 40%, transparent)" />
-            {navItems.map((i) => (
-              <NavDot key={i} x={56 + i * 26} y={51} />
-            ))}
-            <Bar y={60} h={30} fill="transparent" />
-          </>
-        )}
-        {id === "layout-5" && (
-          <>
-            <Bar y={0} h={36} fill="transparent" />
-            <Logo cx={28} cy={18} />
-            {navItems.map((i) => (
-              <NavDot key={i} x={110 + i * 22} y={18} />
-            ))}
-            <Bar y={36} h={54} fill="transparent" />
-          </>
-        )}
-        {id === "layout-6" && (
-          <>
-            <rect
-              x="0"
-              y="0"
-              width="44"
-              height="90"
-              fill="color-mix(in oklab, var(--muted) 60%, transparent)"
-            />
-            <Logo cx={22} cy={12} w={22} />
-            {navItems.map((i) => (
-              <rect
-                key={i}
-                x={8}
-                y={26 + i * 12}
-                width={28}
-                height={6}
-                rx="1.5"
-                fill={fg}
-                opacity="0.55"
-              />
-            ))}
-            <rect x="44" y="0" width="1" height="90" fill={border} />
-            <Bar y={0} h={90} fill="transparent" />
-            <rect x={56} y={10} width={90} height={6} rx="1.5" fill={fg} opacity="0.4" />
-            <rect x={56} y={22} width={130} height={4} rx="1" fill={fg} opacity="0.25" />
-            <rect x={56} y={30} width={120} height={4} rx="1" fill={fg} opacity="0.25" />
-          </>
-        )}
-      </svg>
-    </div>
-  );
-}
-
 function LogoTabs({
   value,
   onChange,
 }: {
   value: string;
-  onChange: (
-    v: "default" | "mobile" | "transparent" | "organization" | "sidebar" | "bookmark",
-  ) => void;
+  onChange: (v: "default" | "mobile" | "transparent" | "sidebar") => void;
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: "admin" });
   const tabs: {
-    id: "default" | "mobile" | "transparent" | "organization" | "sidebar" | "bookmark";
+    id: "default" | "mobile" | "transparent" | "sidebar";
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     { id: "default", label: t("themeOptions.logoTabs.default"), icon: ImageIcon },
     { id: "mobile", label: t("themeOptions.logoTabs.mobile"), icon: Smartphone },
     { id: "transparent", label: t("themeOptions.logoTabs.transparent"), icon: Eye },
-    { id: "organization", label: t("themeOptions.logoTabs.organization"), icon: Star },
     { id: "sidebar", label: t("themeOptions.logoTabs.sidebar"), icon: LayoutDashboard },
-    { id: "bookmark", label: t("themeOptions.logoTabs.bookmark"), icon: Globe },
   ];
   return (
     <div className="inline-flex flex-wrap gap-1 rounded-md border border-border p-1 bg-muted/30">
@@ -1994,17 +1269,6 @@ function LogoTabs({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      className="rounded-md text-white text-xs font-semibold px-3 py-2"
-      style={{ background: "#FA9346" }}
-    >
-      {children}
     </div>
   );
 }
@@ -2189,14 +1453,6 @@ function useLogoLocations(): Record<string, { title: string; locations: string[]
       title: t("themeOptions.locations.transparentTitle"),
       locations: arr("themeOptions.locations.transparentItems"),
     },
-    organization: {
-      title: t("themeOptions.locations.organizationTitle"),
-      locations: arr("themeOptions.locations.organizationItems"),
-    },
-    bookmark: {
-      title: t("themeOptions.locations.bookmarkTitle"),
-      locations: arr("themeOptions.locations.bookmarkItems"),
-    },
     sidebar: {
       title: t("themeOptions.locations.sidebarTitle"),
       locations: arr("themeOptions.locations.sidebarItems"),
@@ -2220,18 +1476,11 @@ function LogoPreview({ logo, tab }: { logo: LogoState; tab: string }) {
         l: logo.transparent || logo.main || "",
         d: logo.transparent_dark || logo.transparent || logo.main_dark || logo.main || "",
       };
-    if (tab === "organization")
-      return {
-        l: logo.organization || logo.main || "",
-        d: logo.organization_dark || logo.organization || logo.main_dark || logo.main || "",
-      };
     if (tab === "sidebar")
       return {
         l: logo.sidebar_expanded || logo.main || "",
         d: logo.sidebar_expanded_dark || logo.sidebar_expanded || logo.main_dark || logo.main || "",
       };
-    if (tab === "bookmark")
-      return { l: logo.bookmark_ios || "", d: logo.bookmark_ios_dark || logo.bookmark_ios || "" };
     return pick(logo.main, logo.main_dark);
   })();
 
@@ -2311,7 +1560,6 @@ function LogoPreview({ logo, tab }: { logo: LogoState; tab: string }) {
               src={src}
               alt={`${meta.title} ${mode}`}
               className="max-h-14 max-w-full object-contain"
-              style={tab === "bookmark" ? { borderRadius: 8 } : undefined}
             />
           ) : (
             <span className="text-[11px]" style={{ opacity: 0.5 }}>

@@ -223,13 +223,8 @@ const SECTION_KEYS = [
   "themeOptions.sections.pageLayout",
   "themeOptions.sections.globalColors",
   "themeOptions.sections.backgrounds",
-  "themeOptions.sections.headerLayout",
-  "themeOptions.sections.mainMenu",
-  "themeOptions.sections.headerSearch",
   "themeOptions.sections.alertBar",
   "themeOptions.sections.socialIcons",
-  "themeOptions.sections.signinButtons",
-  "themeOptions.sections.mobileHeader",
   "themeOptions.sections.buttons",
   "themeOptions.sections.textFields",
   "themeOptions.sections.toggles",
@@ -249,7 +244,9 @@ async function mountPane(stored?: Record<string, unknown>) {
   if (stored) sb().setSetting("theme_options", stored);
   const view = mountSettingsPane(<ThemeOptionsPane />, { wrapper: themeWrapper });
   await waitFor(() =>
-    expect(view.container.querySelectorAll('[data-sidebar="menu-button"]')).toHaveLength(19),
+    expect(view.container.querySelectorAll('[data-sidebar="menu-button"]')).toHaveLength(
+      SECTION_KEYS.length,
+    ),
   );
   return view;
 }
@@ -326,15 +323,15 @@ describe("ThemeOptionsPane - nawigacja po sekcjach", () => {
     expect(buttons.map((node) => node.getAttribute("title"))).toEqual([...SECTION_KEYS]);
     expect(buttons[0].getAttribute("data-active")).toBe("true");
 
-    goTo("themeOptions.sections.headerSearch");
+    goTo("themeOptions.sections.alertBar");
     expect(
-      screen.getByRole("heading", { name: "themeOptions.sections.headerSearch" }),
+      screen.getByRole("heading", { name: "themeOptions.sections.alertBar" }),
     ).toBeInTheDocument();
     const active = [...container.querySelectorAll('[data-sidebar="menu-button"]')].filter(
       (node) => node.getAttribute("data-active") === "true",
     );
     expect(active).toHaveLength(1);
-    expect(active[0].getAttribute("title")).toBe("themeOptions.sections.headerSearch");
+    expect(active[0].getAttribute("title")).toBe("themeOptions.sections.alertBar");
   });
 
   it("hash adresu otwiera konkretną sekcję od startu (deep-link z menu admina)", async () => {
@@ -424,20 +421,6 @@ describe("ThemeOptionsPane - logo", () => {
     expect(screen.getByText("themeOptions.banners.sidebar")).toBeInTheDocument();
 
     slots().reset();
-    fireEvent.click(screen.getByRole("button", { name: "themeOptions.logoTabs.bookmark" }));
-    expect(slots().calls.map((call) => call.folder)).toEqual([
-      "theme/icons",
-      "theme/icons",
-      "theme/icons",
-      "theme/icons",
-    ]);
-
-    slots().reset();
-    fireEvent.click(screen.getByRole("button", { name: "themeOptions.logoTabs.organization" }));
-    expect(screen.getByText("themeOptions.banners.organization")).toBeInTheDocument();
-    expect(slots().calls).toHaveLength(2);
-
-    slots().reset();
     fireEvent.click(screen.getByRole("button", { name: "themeOptions.logoTabs.transparent" }));
     expect(slots().calls[0].label).toBe("themeOptions.slots.transparent");
 
@@ -483,28 +466,12 @@ describe("ThemeOptionsPane - logo", () => {
         ],
       ],
       [
-        "organization",
-        [
-          ["themeOptions.slots.organization", "organization"],
-          ["themeOptions.slots.organizationDark", "organization_dark"],
-        ],
-      ],
-      [
         "sidebar",
         [
           ["themeOptions.slots.sidebarIcon", "sidebar_icon"],
           ["themeOptions.slots.sidebarIconDark", "sidebar_icon_dark"],
           ["themeOptions.slots.sidebarExpanded", "sidebar_expanded"],
           ["themeOptions.slots.sidebarExpandedDark", "sidebar_expanded_dark"],
-        ],
-      ],
-      [
-        "bookmark",
-        [
-          ["themeOptions.slots.iosTouchIcon", "bookmark_ios"],
-          ["themeOptions.slots.iosTouchIconDark", "bookmark_ios_dark"],
-          ["themeOptions.slots.windowsTile", "bookmark_windows"],
-          ["themeOptions.slots.windowsTileDark", "bookmark_windows_dark"],
         ],
       ],
     ];
@@ -559,18 +526,6 @@ describe("ThemeOptionsPane - logo", () => {
     // Kliknięcie panelu, który JUŻ jest aktywny, nie przełącza motywu z powrotem.
     fireEvent.click(screen.getByTitle("themeOptions.preview.activeTheme"));
     expect(document.documentElement.classList.contains("dark")).toBe(true);
-  });
-
-  it("zakładka zakładek: przełącznik ekranu głównego zapisuje się w gałęzi logo", async () => {
-    const { container } = await mountPane();
-    fireEvent.click(screen.getByRole("button", { name: "themeOptions.logoTabs.bookmark" }));
-
-    const toggle = switchFor(container, "themeOptions.addToHomeScreen");
-    expect(toggle.checked).toBe(true);
-    fireEvent.click(toggle);
-
-    const doc = await saveAndRead();
-    expect((doc.logo as Record<string, unknown>).add_to_home_screen).toBe(false);
   });
 });
 
@@ -643,77 +598,6 @@ describe("ThemeOptionsPane - układ strony (rama na desktopie)", () => {
 });
 
 describe("ThemeOptionsPane - nagłówek", () => {
-  it("menu główne: efekt, przełączniki, odstępy i kolory podmenu jadą do `header.main_menu`", async () => {
-    const { container } = await mountPane();
-    goTo("themeOptions.sections.mainMenu");
-
-    fireEvent.change(
-      controlFor<HTMLSelectElement>(container, "themeOptions.mainMenu.hoverEffect", "select"),
-      {
-        target: { value: "underline" },
-      },
-    );
-    fireEvent.click(switchFor(container, "themeOptions.mainMenu.sticky"));
-    fireEvent.click(switchFor(container, "themeOptions.mainMenu.smartSticky"));
-    fireEvent.click(switchFor(container, "themeOptions.mainMenu.glass"));
-    fireEvent.change(controlFor(container, "themeOptions.mainMenu.itemSpacing"), {
-      target: { value: "20" },
-    });
-    fireEvent.change(controlFor(container, "themeOptions.mainMenu.iconSpacing"), {
-      target: { value: "" },
-    });
-    fireEvent.change(colorPickerInputs(container)[0], { target: { value: "#101010" } });
-    fireEvent.click(colorPickerResets(container)[1]);
-
-    const doc = await saveAndRead();
-    expect(branch(doc, "main_menu")).toEqual({
-      hover_effect: "underline",
-      sticky: false,
-      smart_sticky: true,
-      glass_effect: true,
-      item_spacing: 20,
-      // Puste pole liczbowe spada na zero, a nie na `NaN`.
-      icon_spacing: 0,
-      submenu_bg_from: "#101010",
-      // Reset koloru wraca do bieli, nie do `undefined`.
-      submenu_bg_to: "#ffffff",
-    });
-  });
-
-  it("wyszukiwarka: limit podpowiedzi jest PRZYCINANY do zakresu 1-10", async () => {
-    const { container } = await mountPane();
-    goTo("themeOptions.sections.headerSearch");
-
-    const limit = controlFor(container, "themeOptions.search.limit");
-    fireEvent.change(limit, { target: { value: "99" } });
-    expect(limit.value).toBe("10");
-    fireEvent.change(limit, { target: { value: "" } });
-    expect(limit.value).toBe("1");
-
-    fireEvent.change(controlFor(container, "themeOptions.search.heading"), {
-      target: { value: "Szukaj w serwisie" },
-    });
-    fireEvent.change(
-      controlFor<HTMLSelectElement>(container, "themeOptions.search.mode", "select"),
-      {
-        target: { value: "fullscreen" },
-      },
-    );
-    fireEvent.click(switchFor(container, "themeOptions.search.icon"));
-    fireEvent.click(switchFor(container, "themeOptions.search.live"));
-    fireEvent.click(switchFor(container, "themeOptions.search.moreMenu"));
-
-    const doc = await saveAndRead();
-    expect(branch(doc, "search")).toEqual({
-      enabled: false,
-      heading: "Szukaj w serwisie",
-      mode: "fullscreen",
-      live_results: false,
-      live_limit: 1,
-      more_menu_search: false,
-    });
-  });
-
   it("pasek alertu: komplet pól dwujęzycznych, styl i ikona jadą do `header.alert_bar`", async () => {
     const { container } = await mountPane();
     goTo("themeOptions.sections.alertBar");
@@ -762,41 +646,6 @@ describe("ThemeOptionsPane - nagłówek", () => {
     });
   });
 
-  it("nagłówek mobilny: pusty breakpoint spada na 1024, a przełączniki na swoje pola", async () => {
-    const { container } = await mountPane();
-    goTo("themeOptions.sections.mobileHeader");
-
-    fireEvent.change(controlFor(container, "themeOptions.mobile.breakpoint"), {
-      target: { value: "" },
-    });
-    fireEvent.click(switchFor(container, "themeOptions.mobile.useMobileLogo"));
-    fireEvent.click(switchFor(container, "themeOptions.mobile.sticky"));
-    fireEvent.click(switchFor(container, "themeOptions.mobile.showSearch"));
-
-    const doc = await saveAndRead();
-    expect(branch(doc, "mobile")).toEqual({
-      breakpoint: 1024,
-      use_mobile_logo: false,
-      sticky: false,
-      show_search: false,
-    });
-  });
-
-  it("układ nagłówka: sześć wariantów z miniaturami, klik zapisuje wybrany", async () => {
-    const { container } = await mountPane();
-    goTo("themeOptions.sections.headerLayout");
-
-    // Miniatury układów mają własny viewBox - ikony sidebara tego nie mają.
-    const cards = [...container.querySelectorAll('svg[viewBox="0 0 200 90"]')];
-    expect(cards).toHaveLength(6);
-    expect(screen.getByText("Layout 1 - Classic Centered")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Layout 6 - Left Global Sidebar/ }));
-
-    const doc = await saveAndRead();
-    expect(header(doc).layout).toBe("layout-6");
-  });
-
   it("ikony społecznościowe: rozmieszczenie, rozmiar i siedem adresów", async () => {
     const { container } = await mountPane();
     goTo("themeOptions.sections.socialIcons");
@@ -823,43 +672,6 @@ describe("ThemeOptionsPane - nagłówek", () => {
       size: 16,
       facebook: "https://facebook.example.test/nes",
       email: "kontakt@example.test",
-    });
-  });
-
-  it("przyciski logowania: przełączniki, wariant i cztery etykiety dwujęzyczne", async () => {
-    const { container } = await mountPane();
-    goTo("themeOptions.sections.signinButtons");
-
-    fireEvent.click(switchFor(container, "themeOptions.signin.enable"));
-    fireEvent.click(switchFor(container, "themeOptions.signin.showSignup"));
-    fireEvent.change(
-      controlFor<HTMLSelectElement>(container, "themeOptions.signin.variant", "select"),
-      {
-        target: { value: "pill" },
-      },
-    );
-    fireEvent.change(controlFor(container, "themeOptions.signin.signinPl"), {
-      target: { value: "Wejdź" },
-    });
-    fireEvent.change(controlFor(container, "themeOptions.signin.signinEn"), {
-      target: { value: "Enter" },
-    });
-    fireEvent.change(controlFor(container, "themeOptions.signin.signupPl"), {
-      target: { value: "Załóż konto" },
-    });
-    fireEvent.change(controlFor(container, "themeOptions.signin.signupEn"), {
-      target: { value: "Create account" },
-    });
-
-    const doc = await saveAndRead();
-    expect(branch(doc, "signin")).toEqual({
-      enabled: false,
-      show_signup: false,
-      variant: "pill",
-      signin_label_pl: "Wejdź",
-      signin_label_en: "Enter",
-      signup_label_pl: "Załóż konto",
-      signup_label_en: "Create account",
     });
   });
 });
@@ -969,18 +781,11 @@ describe("ThemeOptionsPane - przyciski i pola tekstowe", () => {
         target: { value: "pill" },
       },
     );
-    fireEvent.change(
-      controlFor<HTMLSelectElement>(container, "themeOptions.buttons.defaultSize", "select"),
-      {
-        target: { value: "lg" },
-      },
-    );
     fireEvent.click(switchFor(container, "themeOptions.buttons.uppercase"));
 
     const solid = screen.getByRole("button", { name: "Solid" });
     expect(solid.style.borderRadius).toBe("999px");
     expect(solid.style.textTransform).toBe("uppercase");
-    expect(solid.style.fontSize).toBe("16px");
 
     fireEvent.change(controlFor(container, "themeOptions.buttons.radius"), {
       target: { value: "0" },
@@ -1004,7 +809,6 @@ describe("ThemeOptionsPane - przyciski i pola tekstowe", () => {
     const doc = await saveAndRead();
     expect(doc.buttons).toEqual({
       default_variant: "pill",
-      default_size: "lg",
       radius: 0,
       padding_x: 24,
       padding_y: 0,
@@ -1039,21 +843,7 @@ describe("ThemeOptionsPane - przyciski i pola tekstowe", () => {
     },
   );
 
-  it("mały rozmiar przycisku daje mniejszy tekst podglądu, a nie ten sam", async () => {
-    const { container } = await mountPane();
-    goTo("themeOptions.sections.buttons");
-
-    fireEvent.change(
-      controlFor<HTMLSelectElement>(container, "themeOptions.buttons.defaultSize", "select"),
-      {
-        target: { value: "sm" },
-      },
-    );
-    expect(screen.getByRole("button", { name: "Outline" }).style.fontSize).toBe("12px");
-    expect(screen.getByRole("button", { name: "Ghost" }).style.background).toBe("transparent");
-  });
-
-  it("podgląd pola tekstowego zmienia obramowanie i etykietę wraz ze stylem", async () => {
+  it("podgląd pola tekstowego zmienia obramowanie wraz ze stylem", async () => {
     const { container } = await mountPane();
     goTo("themeOptions.sections.textFields");
 
@@ -1080,10 +870,6 @@ describe("ThemeOptionsPane - przyciski i pola tekstowe", () => {
     );
     expect(preview()?.style.borderRadius).toBe("6px");
     expect(preview()?.style.paddingLeft).toBe("12px");
-
-    fireEvent.click(switchFor(container, "themeOptions.inputs.showLabel"));
-    expect(screen.queryByText("E-mail")).toBeNull();
-    expect(preview()?.placeholder).toBe("E-mail");
 
     fireEvent.change(controlFor(container, "themeOptions.inputs.radius"), {
       target: { value: "" },
@@ -1112,7 +898,6 @@ describe("ThemeOptionsPane - przyciski i pola tekstowe", () => {
       border_width: 2,
       focus_ring: "none",
       focus_ring_width: 0,
-      show_label_above: false,
     });
   });
 });
@@ -1250,36 +1035,20 @@ describe("ThemeOptionsPane - zapis i historia", () => {
   });
 });
 
-describe("ThemeOptionsPane - opcje, których serwis jeszcze nie czyta", () => {
-  it.each([
-    ["themeOptions.sections.headerLayout", "section"],
-    ["themeOptions.sections.mainMenu", "section"],
-    ["themeOptions.sections.headerSearch", "section"],
-    ["themeOptions.sections.mobileHeader", "section"],
-    ["themeOptions.sections.signinButtons", "section"],
-    ["themeOptions.sections.buttons", "field"],
-    ["themeOptions.sections.textFields", "field"],
-  ])("%s mówi to wprost (%s)", async (section, scope) => {
-    await mountPane();
-    goTo(section);
-    expect(screen.getAllByText(`adminSettingsGuard.inert.${scope}`)).toHaveLength(1);
-  });
+describe("ThemeOptionsPane - opcje usunięte, bo serwis ich nie czytał", () => {
+  it("zapis nie kasuje ich wartości z bazy", async () => {
+    await mountPane({
+      header: { layout: "layout-6", signin: { enabled: false } },
+      buttons: { default_size: "lg" },
+    });
+    fireEvent.change(screen.getByLabelText("themeOptions.slots.main"), {
+      target: { value: "https://cdn.example.test/logo.svg" },
+    });
 
-  it.each(["bookmark", "organization"])("zakładka logo %s mówi to wprost", async (tab) => {
-    await mountPane();
-    expect(screen.queryByText("adminSettingsGuard.inert.section")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: `themeOptions.logoTabs.${tab}` }));
-    expect(screen.getAllByText("adminSettingsGuard.inert.section")).toHaveLength(1);
-  });
-
-  it.each([
-    "themeOptions.sections.alertBar",
-    "themeOptions.sections.socialIcons",
-    "themeOptions.sections.toggles",
-  ])("%s działa na stronie, więc uwagi nie ma", async (section) => {
-    await mountPane();
-    goTo(section);
-    expect(screen.queryByText(/adminSettingsGuard\.inert/)).toBeNull();
+    const doc = await saveAndRead();
+    expect(header(doc).layout).toBe("layout-6");
+    expect(branch(doc, "signin")).toEqual({ enabled: false });
+    expect(doc.buttons).toMatchObject({ default_size: "lg" });
   });
 });
 

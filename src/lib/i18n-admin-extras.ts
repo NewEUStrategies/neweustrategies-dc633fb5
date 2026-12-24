@@ -309,11 +309,6 @@ export const adminExtrasPl = {
       empty: "Brak wartości w źródle.",
       label: "Źródło",
       manage: "Zarządzaj",
-      overrideHint:
-        "Puste pole = użyj wartości ze źródła. Wpisz URL, aby nadpisać dla tej witryny.",
-      themeOptionsBookmark: "Opcje motywu - Zakładka (bookmark)",
-      themeOptionsLogo: "Opcje motywu - Logo główne",
-      themeOptionsOrgLogo: "Opcje motywu - Logo organizacji",
     },
     linkMonitor: {
       alertBody: "Administratorzy dostali powiadomienie. Podmień linki na kopie z archiwum.",
@@ -1324,11 +1319,6 @@ export const adminExtrasEn = {
       empty: "No value in the source.",
       label: "Source",
       manage: "Manage",
-      overrideHint:
-        "Empty field = use the value from the source. Enter a URL to override it for this site.",
-      themeOptionsBookmark: "Theme options - Bookmark",
-      themeOptionsLogo: "Theme options - Main logo",
-      themeOptionsOrgLogo: "Theme options - Organisation logo",
     },
     linkMonitor: {
       alertBody: "Administrators have been notified. Replace the links with archived copies.",

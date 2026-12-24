@@ -3424,6 +3424,13 @@
       "when": 1796377138979,
       "tag": "0488_media_usage_scan_og_audio_logo",
       "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1796377198979,
+      "tag": "0489_coupon_valid_until_whole_last_day",
+      "breakpoints": true
     }
   ]
 }

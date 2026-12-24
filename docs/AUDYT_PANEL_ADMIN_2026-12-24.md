@@ -52,7 +52,9 @@ Wzory układu z 21st.dev, bez przejmowania ich stylu: [Collapsible](https://21st
 
 ## Wdrożenie
 
-Baza musi dostać migracje **przed** kodem. Wpisy dziennika: idx 454-488 (`0454_crm_policies_tenant_scope` … `0488_media_usage_scan_og_audio_logo`), jednym wyzwalaczem według `docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
+Baza musi dostać migracje **przed** kodem. Wpisy dziennika: idx 454-489 (`0454_crm_policies_tenant_scope` … `0489_coupon_valid_until_whole_last_day`), jednym wyzwalaczem według `docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
+
+Kupon założony starym panelem po migracji, a przed publikacją kodu, nadal zgaśnie na początku ostatniego dnia. Kopie kuponów wysłane wcześniej do Stripe zachowują starą datę.
 
 ## Weryfikacja
 
@@ -61,7 +63,7 @@ Baza musi dostać migracje **przed** kodem. Wpisy dziennika: idx 454-488 (`0454_
 | 215 ekranów, komputer i telefon, jasny motyw   | Bez błędów strony, surowych kluczy i wylewającej się treści                                              |
 | 215 ekranów, komputer, ciemny motyw            | Bez błędów strony, surowych kluczy i wylewającej się treści                                              |
 | Role redaktora i autora, 90 ekranów na rolę    | Ekran spoza uprawnień mówi, kto ma dostęp; reszta działa                                                 |
-| Testy plików zależnych od zmian                | Przechodzą (1210 plików). Pełnego zestawu repozytorium nie uruchomiono w jednym przebiegu          |
+| Testy plików zależnych od zmian                | Przechodzą (1210 plików). Pełnego zestawu repozytorium nie uruchomiono w jednym przebiegu                |
 | Kontrola typów i ESLint na zmienionych plikach | Bez błędów                                                                                               |
 | Testy bazy (pgTAP), 327 plików                 | 323 przechodzą; 4 oblewają tak samo na bazie bez tych migracji, bo brakuje tu `pg_net` i `plpgsql_check` |
 | 18 statycznych kontroli bazy i migracji        | Przechodzą                                                                                               |
@@ -78,17 +80,20 @@ GitHub Actions kończy każde zadanie bez uruchomienia, bo budżet organizacji j
 - Część pól w edytorach widgetów i bloków nadal nie ma nazwy dla czytnika ekranu.
 - Import z WordPressa i panel boczny edytora strony mają polskie teksty wpisane w kod.
 
-## Decyzje właściciela
+## Decyzje podjęte (2026-12-24)
 
-| Temat            | Pytanie                                                                                                                                         |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wydarzenia       | Czy redaktor ma móc zmieniać cenę biletu, link do spotkania i tryb zapisów? Dziś baza na to pozwala.                                            |
-| Zgody            | Czy zgoda wpisana przez personel po wycofaniu ma wznawiać automatyczne wiadomości?                                                              |
-| Formularz        | Czy zgoda z formularza kontaktowego ma czekać na potwierdzenie adresu?                                                                          |
-| Kupony           | Czy istniejące kody z datą „ważne do" mają działać do końca tego dnia? Dziś gasną na jego początku.                                             |
-| Ustawienia       | Połączyć z serwisem czy usunąć pola bez efektu: adres i logo strony, e-mail administratora, język, strefa, format daty, pierwszy dzień tygodnia |
-| Media            | Czy przed usunięciem pliku sprawdzać wszystkie moduły? Rekomendacja: tak.                                                                       |
-| Zaproszenia      | Czy publiczny profil autora ma powstawać dopiero po przyjęciu zaproszenia?                                                                      |
-| Ukrywanie strony | Do szybkiego usunięcia z wyników Google lepszy jest `noindex` przy otwartym `robots.txt`. Czy tak ustawić przełącznik?                          |
+- **Cena biletu:** redaktor może zmieniać cenę, link do spotkania i tryb zapisów. Baza na to pozwala i pilnuje tego test. Studio wydarzenia otwiera jednak tylko administrator, więc redaktor nie ma dziś ekranu z tym polem.
+- **Kupony:** istniejące kody z samą datą działają do końca ostatniego dnia (wpis 0489). Kody biletowe z godziną zostają bez zmian.
+- **Ustawienia bez efektu:** usunięte z panelu, a zapisane wartości zostają w bazie. Zniknęły: ikona, logo i adres strony, e-mail administratora, język, strefa, formaty daty i czasu oraz pierwszy dzień tygodnia; w opcjach motywu układ nagłówka, menu główne, wyszukiwarka, nagłówek mobilny, przyciski logowania, logo organizacji, zakładki, domyślny rozmiar przycisku i etykieta nad polem. Pole „Logo wydawcy” w SEO pokazuje teraz tylko to, czego używa strona.
+
+## Decyzje do podjęcia
+
+| Temat            | Pytanie                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Zgody            | Czy zgoda wpisana przez personel po wycofaniu ma wznawiać automatyczne wiadomości?                                     |
+| Formularz        | Czy zgoda z formularza kontaktowego ma czekać na potwierdzenie adresu?                                                 |
+| Media            | Czy przed usunięciem pliku sprawdzać wszystkie moduły? Rekomendacja: tak.                                              |
+| Zaproszenia      | Czy publiczny profil autora ma powstawać dopiero po przyjęciu zaproszenia?                                             |
+| Ukrywanie strony | Do szybkiego usunięcia z wyników Google lepszy jest `noindex` przy otwartym `robots.txt`. Czy tak ustawić przełącznik? |
 
 Do sprawdzenia na produkcji: opłacone zamówienia bez daty wpłaty, aktywne pop-upy założone przez konta bez roli redakcyjnej, stare nieprzyjęte zaproszenia z rolą redakcyjną.
