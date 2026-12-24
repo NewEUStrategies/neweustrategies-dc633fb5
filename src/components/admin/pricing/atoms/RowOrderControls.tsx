@@ -47,35 +47,35 @@ export function RowOrderControls({
       <Button
         size="icon"
         variant="ghost"
-        className="h-7 w-7"
+
         onClick={onMoveUp}
         disabled={!canMoveUp || pending}
         aria-label={labels.moveUp}
         title={labels.moveUp}
       >
-        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+        <ArrowUp aria-hidden="true" />
       </Button>
       <Button
         size="icon"
         variant="ghost"
-        className="h-7 w-7"
+
         onClick={onMoveDown}
         disabled={!canMoveDown || pending}
         aria-label={labels.moveDown}
         title={labels.moveDown}
       >
-        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+        <ArrowDown aria-hidden="true" />
       </Button>
       <Button
         size="icon"
         variant="ghost"
-        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+        className="text-muted-foreground hover:text-destructive"
         onClick={onDelete}
         disabled={deletePending}
         aria-label={labels.delete}
         title={labels.delete}
       >
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
+        <Trash2 aria-hidden="true" />
       </Button>
     </span>
   );

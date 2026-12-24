@@ -30,7 +30,7 @@ function FieldFrame({
         {label}
       </Label>
       {children}
-      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -64,7 +64,6 @@ export function TextField({
         maxLength={maxLength}
         inputMode={inputMode}
         required={required}
-        className="h-9"
       />
     </FieldFrame>
   );
@@ -139,7 +138,6 @@ export function DateField({
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9"
       />
     </FieldFrame>
   );

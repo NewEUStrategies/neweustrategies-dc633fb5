@@ -16,8 +16,9 @@
 // DOSTĘP do trasy egzekwuje layout `/admin` i baza - patrz
 // `adminRouteAuthority.gate.test.ts`; ten plik dowodzi stanu i sklejenia.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import type { TierInput } from "@/lib/authz/permissionMatrix";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
 const h = vi.hoisted(() => ({
   tiers: [] as TierInput[],
@@ -27,6 +28,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/authz/permissionMatrixQuery", () => ({
+  permissionMatrixKeys: { all: () => ["authz", "permission-matrix"] },
   useTenantMembershipTiers: () => ({
     tiers: h.tiers,
     tenantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -67,14 +69,13 @@ const t = (key: string, options?: Record<string, unknown>) =>
 function renderPage() {
   const Page = Route.options.component;
   if (!Page) throw new Error("trasa bez komponentu");
-  return render(<Page />);
+  return renderWithQueryClient(<Page />);
 }
 
 /** Wartość kafla KPI o danej etykiecie. */
 function kpi(labelKey: string): string {
-  const label = screen.getByText(t(labelKey));
-  const tile = label.parentElement;
-  return tile?.lastElementChild?.textContent ?? "";
+  // Kafel: wiersz etykiety z ikoną, pod nim wartość.
+  return screen.getByText(t(labelKey)).parentElement?.nextElementSibling?.textContent ?? "";
 }
 
 function tableRows(): HTMLElement[] {
@@ -112,13 +113,14 @@ describe("/admin/permissions - nagłówek i KPI", () => {
   it("kafel bramek bez tenanta wołającego świeci ostrzeżeniem, gdy jest cokolwiek do przeglądu", () => {
     renderPage();
     const matrix = buildPermissionMatrix({ tiers: TIERS });
-    const tile = screen.getByText(t("kpi.gatesWithoutCallerTenant")).closest("div[title]");
-    expect(tile).toHaveAttribute("title", t("tenant.rowHint"));
-    if (matrix.summary.gatesWithoutCallerTenant > 0) {
-      expect(tile?.className).toContain("border-brand/70");
-    } else {
-      expect(tile?.className).toContain("border-border/60");
-    }
+    const value = screen.getByText(t("kpi.gatesWithoutCallerTenant")).parentElement
+      ?.nextElementSibling;
+    // Ton ostrzegawczy kafla jest jedynym nośnikiem koloru marki w wartości.
+    expect(value?.className.includes("text-brand-ink")).toBe(
+      matrix.summary.gatesWithoutCallerTenant > 0,
+    );
+    // Co znaczy „obszar wiersza", mówi legenda.
+    expect(screen.getAllByTitle(t("tenant.rowHint")).length).toBeGreaterThan(0);
   });
 
   it("nota źródła podaje liczby ze snapshotu bramek, nie z ręki", () => {
@@ -139,7 +141,7 @@ describe("/admin/permissions - nagłówek i KPI", () => {
     h.lang = "en";
     await i18n.changeLanguage("en");
     renderPage();
-    const grid = screen.getByRole("region", { name: t("table.caption") });
+    const grid = screen.getByRole("region", { name: t("table.actors") });
     expect(within(grid).getByRole("heading", { name: "Corporate" })).toBeInTheDocument();
     expect(within(grid).getByText(t("tierRank", { rank: 40 }))).toBeInTheDocument();
     // Licznik flag warstwy z bramką: `enforced/total`.
@@ -175,7 +177,7 @@ describe("/admin/permissions - pasek filtrów", () => {
 
   it("wybór „role” zostawia same karty ról; „warstwy” - same karty warstw", () => {
     renderPage();
-    const grid = () => screen.getByRole("region", { name: t("table.caption") });
+    const grid = () => screen.getByRole("region", { name: t("table.actors") });
     const cards = () => within(grid()).getAllByRole("article");
     const all = cards().length;
 
@@ -213,6 +215,9 @@ describe("/admin/permissions - stany warstw obszaru roboczego", () => {
     expect(screen.getByText(t("empty.error"))).toBeInTheDocument();
     expect(screen.queryByText(t("empty.tiers"))).not.toBeInTheDocument();
     expect(screen.queryByText(t("empty.loading"))).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    // „0 warstw" po awarii byłoby twierdzeniem o danych, których nie odczytano.
+    expect(kpi("kpi.tiers")).toBe("-");
   });
 
   it("w trakcie ładowania - tylko komunikat ładowania", () => {
@@ -229,8 +234,15 @@ describe("/admin/permissions - stany warstw obszaru roboczego", () => {
     expect(screen.getByText(t("empty.tiers"))).toBeInTheDocument();
     expect(kpi("kpi.tiers")).toBe("0");
     expect(
-      within(screen.getByRole("region", { name: t("table.caption") })).getAllByRole("article")
+      within(screen.getByRole("region", { name: t("table.actors") })).getAllByRole("article")
         .length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("/admin/permissions - karta przeglądarki", () => {
+  it("tytuł nazywa macierz, a nie samo „Admin”", async () => {
+    const head = await Route.options.head?.({} as never);
+    expect(head?.meta).toContainEqual({ title: "Macierz uprawnień | New European Strategies" });
   });
 });

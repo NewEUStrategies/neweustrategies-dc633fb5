@@ -2,7 +2,7 @@
 // 291 linii, sześć eksportów, ŻADNEGO WŁASNEGO TESTU przed tym plikiem.
 //
 // UWAGA NA POMIAR - TEN MODUŁ NIE STARTOWAŁ Z ZERA. `adminPagesRoute.test.tsx`
-// podmienia atrapą sam pasek zakładek (`TopicTabs`), ale TRASA i tak woła
+// podmienia atrapą sam filtr tematów (`TopicFilter`), ale TRASA i tak woła
 // `topicOrFilter`, `otherNotPatterns`, `topicForSlug` i `topicLabel`, więc
 // zmierzone wejście to 100% linii / 79,16% gałęzi / 90% instrukcji. Ten plik
 // dokłada GAŁĘZIE, których test trasy nie rusza (klucz spoza `TOPICS`, warianty
@@ -52,7 +52,7 @@
 //   paginacja, kosz): `src/routes/__tests__/adminPagesRoute.test.tsx`.
 // - NEUTRALIZACJI FRAZY WYSZUKIWANIA (`escapeLike`):
 //   `src/lib/admin/__tests__/listFilters.test.ts`.
-// - RENDEROWANIA PASKA ZAKŁADEK i liczników: `TopicTabs` jest komponentem
+// - RENDEROWANIA FILTRA TEMATÓW i liczników: `TopicFilter` jest komponentem
 //   i ma być mierzony testem komponentu, nie tutaj.
 //
 // RODO: moduł nie dotyka danych osobowych - wszystkie slugi w tym pliku są

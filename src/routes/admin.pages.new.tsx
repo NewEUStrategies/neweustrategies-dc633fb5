@@ -6,20 +6,18 @@ import { adminPageHead } from "@/lib/adminPageHead";
 import { useAuth } from "@/hooks/useAuth";
 import { createPage } from "@/lib/content.functions";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { PatternPicker, type AppliedPattern } from "@/components/patterns/PatternPicker";
 
 export const Route = createFileRoute("/admin/pages/new")({
   head: () =>
-    adminPageHead(
-      "New page",
-      "Create a page from a template or a blank canvas. New European Strategies administration.",
-    ),
+    adminPageHead("Nowa strona", "Utworzenie strony z gotowego szablonu albo od pustej kanwy."),
   component: NewPage,
 });
 
 function NewPage() {
   const navigate = useNavigate();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = (i18n.language ?? "pl").startsWith("pl") ? "pl" : "en";
   const { user, loading, tenantId } = useAuth();
   const create = useServerFn(createPage);
@@ -55,14 +53,17 @@ function NewPage() {
   };
 
   if (loading) {
-    return <div className="text-sm text-muted-foreground p-6">...</div>;
+    return <p role="status">{t("admin.loading")}</p>;
   }
 
   return (
     <>
-      <div className="p-6 text-sm text-muted-foreground">
-        {lang === "pl" ? "Wybierz szablon, aby kontynuować…" : "Pick a template to continue…"}
-      </div>
+      <AdminPageHeader
+        title={t("admin.pages.new")}
+        description={
+          lang === "pl" ? "Wybierz szablon, aby kontynuować…" : "Pick a template to continue…"
+        }
+      />
       <PatternPicker
         open={open}
         onOpenChange={(v) => {

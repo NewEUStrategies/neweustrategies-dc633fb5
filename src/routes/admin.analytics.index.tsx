@@ -5,19 +5,15 @@ import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BarChart3,
-  Search as SearchIcon,
-  Activity,
   Gauge,
   CheckCircle2,
   XCircle,
   Loader2,
   ExternalLink,
   RefreshCw,
-  Users,
-  Scale,
-  MousePointerClick,
-  Megaphone,
 } from "lucide-react";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 
 import { Card } from "@/components/ui/card";
@@ -29,6 +25,7 @@ import { getAnalyticsStatus, type AnalyticsStatus } from "@/lib/analytics/status
 import { sendGa4Event } from "@/lib/analytics/ga4.functions";
 import { getVitalsSummary } from "@/lib/observability/vitals.functions";
 import { analyticsStatusKey, analyticsVitalsMiniKey } from "@/lib/analytics/queryKeys";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { useCurrentTenantId } from "@/lib/tenant";
 import { InsightSection, type Insight } from "@/components/admin/analytics/InsightSection";
 // Nakładka wnosi gałąź `admin.analyticsPanel.*` - bez tego importu i18next
@@ -90,15 +87,11 @@ function DashboardFallback() {
 }
 
 export const Route = createFileRoute("/admin/analytics/")({
-  head: () => ({
-    meta: [
-      { title: "Analityka i wydajność - Admin" },
-      {
-        name: "description",
-        content: "Google Analytics 4, Search Console i Web Vitals w jednym panelu.",
-      },
-    ],
-  }),
+  head: () =>
+    adminPageHead(
+      "Analityka i wydajność",
+      "Google Analytics 4, Search Console i Web Vitals w jednym panelu.",
+    ),
   component: AnalyticsPage,
 });
 
@@ -345,11 +338,11 @@ function Ga4ConfigPanel({ status }: { status: AnalyticsStatus["ga4"] }) {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs ml-auto"
+                className="text-xs ml-auto"
                 onClick={testEvent}
                 disabled={sending}
               >
-                {sending ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
+                {sending ? <Loader2 className="animate-spin" /> : null}
                 {t("admin.analyticsPanel.ga4Modes.testEvent")}
               </Button>
             )}
@@ -670,53 +663,49 @@ function AnalyticsPage() {
   const [tab, setTab] = useState("overview");
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Activity className="w-6 h-6" />
-            {t("admin.nav.analytics")}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">{t("admin.analyticsPanel.subtitle")}</p>
-        </div>
-        {/* `refetch()` ignoruje `enabled` - bez blokady klik przed ustaleniem
-            najemcy pobrałby status pod klucz-zaślepkę z pustym tenantem. */}
-        <Button variant="outline" size="sm" disabled={!tenantId} onClick={() => statusQ.refetch()}>
-          <RefreshCw className="w-3.5 h-3.5 mr-2" /> {t("admin.analyticsPanel.refresh")}
-        </Button>
-      </header>
+    <>
+      <AdminPageHeader
+        title={t("admin.nav.analytics")}
+        description={t("admin.analyticsPanel.subtitle")}
+        actions={
+          // `refetch()` ignoruje `enabled` - bez blokady klik przed ustaleniem
+          // najemcy pobrałby status pod klucz-zaślepkę z pustym tenantem.
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!tenantId || statusQ.isFetching}
+            onClick={() => statusQ.refetch()}
+          >
+            <RefreshCw aria-hidden="true" />
+            {t("admin.analyticsPanel.refresh")}
+          </Button>
+        }
+      />
+
+      {/* Nad zakładkami: bez statusu puste są też GA4 i Search Console, a sam
+          kręcący się wskaźnik udawałby, że odpowiedź jeszcze przyjdzie. */}
+      {statusQ.isError && !statusQ.data ? (
+        <AdminLoadError
+          className="mb-4 rounded-lg border border-border bg-card p-4 text-sm"
+          retrying={statusQ.isFetching}
+          onRetry={() => void statusQ.refetch()}
+        />
+      ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="overview">
-            <Activity className="w-3.5 h-3.5 mr-2" /> {t("admin.analyticsPanel.tabs.overview")}
-          </TabsTrigger>
-          <TabsTrigger value="ga4">
-            <BarChart3 className="w-3.5 h-3.5 mr-2" /> {t("admin.analyticsPanel.tabs.ga4")}
-          </TabsTrigger>
-          <TabsTrigger value="gsc">
-            <SearchIcon className="w-3.5 h-3.5 mr-2" /> {t("admin.analyticsPanel.tabs.gsc")}
-          </TabsTrigger>
-          <TabsTrigger value="vitals">
-            <Gauge className="w-3.5 h-3.5 mr-2" /> {t("admin.analyticsPanel.tabs.vitals")}
-          </TabsTrigger>
-          <TabsTrigger value="audience">
-            <Users className="w-3.5 h-3.5 mr-2" /> {t("admin.analyticsPanel.tabs.audience")}
-          </TabsTrigger>
-          <TabsTrigger value="semantic">
-            <Scale className="w-3.5 h-3.5 mr-2" /> {t("admin.nav.analyticsReconciliation")}
-          </TabsTrigger>
-          <TabsTrigger value="adPixels">
-            <Megaphone className="w-3.5 h-3.5 mr-2" /> {t("adminAdPixels.tab")}
-          </TabsTrigger>
-          <TabsTrigger value="footer">
-            <MousePointerClick className="w-3.5 h-3.5 mr-2" />{" "}
-            {t("admin.analyticsPanel.tabs.footer")}
-          </TabsTrigger>
+          <TabsTrigger value="overview">{t("admin.analyticsPanel.tabs.overview")}</TabsTrigger>
+          <TabsTrigger value="ga4">{t("admin.analyticsPanel.tabs.ga4")}</TabsTrigger>
+          <TabsTrigger value="gsc">{t("admin.analyticsPanel.tabs.gsc")}</TabsTrigger>
+          <TabsTrigger value="vitals">{t("admin.analyticsPanel.tabs.vitals")}</TabsTrigger>
+          <TabsTrigger value="audience">{t("admin.analyticsPanel.tabs.audience")}</TabsTrigger>
+          <TabsTrigger value="semantic">{t("admin.nav.analyticsReconciliation")}</TabsTrigger>
+          <TabsTrigger value="adPixels">{t("adminAdPixels.tab")}</TabsTrigger>
+          <TabsTrigger value="footer">{t("admin.analyticsPanel.tabs.footer")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
-          {statusQ.isLoading || !statusQ.data ? (
+          {statusQ.isError && !statusQ.data ? null : statusQ.isLoading || !statusQ.data ? (
             <div className="p-6 text-sm text-muted-foreground flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" /> {t("admin.analyticsPanel.loadingStatus")}
             </div>
@@ -773,6 +762,6 @@ function AnalyticsPage() {
           </Suspense>
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   );
 }

@@ -108,77 +108,70 @@ export function TierBenefitsEditor({
 
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between">
-        <Label className="text-[10px] font-medium">{tb("heading")}</Label>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="h-7 px-2 text-[10px]"
-          onClick={add}
-        >
-          <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+      <div className="mb-1 flex items-center justify-end">
+        <Button type="button" size="sm" variant="outline" className="px-2 text-xs" onClick={add}>
+          <Plus aria-hidden="true" />
           {tb("add")}
         </Button>
       </div>
       {value.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border/60 px-3 py-4 text-center text-[10px] text-muted-foreground">
+        <p className="rounded-md border border-dashed border-border/60 px-3 py-4 text-center text-xs text-muted-foreground">
           {tb("empty")}
         </p>
       ) : (
-        <ol className="space-y-2">
+        <ol className="m-0 list-none divide-y divide-border p-0">
           {value.map((benefit, i) => {
             const open = expanded[i] ?? hasExtras(benefit);
             return (
-              <li key={i} className="rounded-md border border-border/60 bg-muted/30 p-2">
+              <li key={i} className="py-2">
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-[10px] font-medium text-muted-foreground">#{i + 1}</span>
+                  <span className="text-xs font-medium text-muted-foreground">#{i + 1}</span>
                   <div className="flex items-center gap-0.5">
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="h-6 w-6"
+
                       onClick={() => setPreviewIndex(i)}
                       aria-label={`${tb("preview")} #${i + 1}`}
                       title={tb("preview")}
                     >
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Eye aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="h-6 w-6"
+
                       onClick={() => move(i, -1)}
                       disabled={i === 0}
                       aria-label={`${tb("moveUp")} #${i + 1}`}
                       title={tb("moveUp")}
                     >
-                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ArrowUp aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="h-6 w-6"
+
                       onClick={() => move(i, 1)}
                       disabled={i === value.length - 1}
                       aria-label={`${tb("moveDown")} #${i + 1}`}
                       title={tb("moveDown")}
                     >
-                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ArrowDown aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                      className="text-muted-foreground hover:text-destructive"
                       onClick={() => remove(i)}
                       aria-label={`${tb("remove")} #${i + 1}`}
                       title={tb("remove")}
                     >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      <X aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -193,19 +186,19 @@ export function TierBenefitsEditor({
                     placeholder="PL"
                     value={benefit.pl}
                     onChange={(e) => update(i, { pl: e.target.value })}
-                    className="h-8 text-sm"
+                    className="text-sm"
                   />
                   <Input
                     aria-label={`${tb("labelEn")} #${i + 1}`}
                     placeholder="EN"
                     value={benefit.en}
                     onChange={(e) => update(i, { en: e.target.value })}
-                    className="h-8 text-sm"
+                    className="text-sm"
                   />
                 </div>
                 <button
                   type="button"
-                  className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                   onClick={() => setExpanded((s) => ({ ...s, [i]: !open }))}
                   aria-expanded={open}
                 >
@@ -222,36 +215,36 @@ export function TierBenefitsEditor({
                       placeholder={tb("detailPl")}
                       value={benefit.detail_pl ?? ""}
                       onChange={(e) => update(i, { detail_pl: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <Input
                       aria-label={`${tb("detailEn")} #${i + 1}`}
                       placeholder={tb("detailEn")}
                       value={benefit.detail_en ?? ""}
                       onChange={(e) => update(i, { detail_en: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <Input
                       aria-label={`${tb("groupPl")} #${i + 1}`}
                       placeholder={tb("groupPl")}
                       value={benefit.group_pl ?? ""}
                       onChange={(e) => update(i, { group_pl: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <Input
                       aria-label={`${tb("groupEn")} #${i + 1}`}
                       placeholder={tb("groupEn")}
                       value={benefit.group_en ?? ""}
                       onChange={(e) => update(i, { group_en: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
-                    <p className="text-[10px] leading-snug text-muted-foreground sm:col-span-2">
+                    <p className="text-xs leading-snug text-muted-foreground sm:col-span-2">
                       {tb("groupHint")}
                     </p>
                     <div className="sm:col-span-2">
                       <Label
                         htmlFor={`${fieldId}-capability-${i}`}
-                        className="text-[10px] font-medium text-muted-foreground"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         {tb("capability")}
                       </Label>
@@ -265,7 +258,7 @@ export function TierBenefitsEditor({
                         options={capabilityOptions(t, benefit.capability_key)}
                         className="mt-1 h-8 text-sm"
                       />
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                      <p className="mt-1 text-xs leading-snug text-muted-foreground">
                         {tb("capabilityHint")}
                       </p>
                     </div>

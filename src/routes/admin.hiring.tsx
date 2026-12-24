@@ -1,25 +1,30 @@
-import { adminPageHead } from "@/lib/adminPageHead";
-import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Admin "Oferty pracy": pełne zarządzanie treścią strony /zatrudniamy.
 // Zakładka "Oferty" to CRUD tabeli `career_roles` (dwujęzycznie PL/EN, punkty
 // obowiązków i wymagań jako listy), zakładka "Sekcje" steruje widocznością
 // i nagłówkami sekcji strony (`career_page_sections`).
 // Zgłoszenia kandydatów są osobno, w /admin/careers.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BriefcaseBusiness, Download, Eye, EyeOff, Inbox, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Eye, EyeOff, Inbox, Plus, Save, Trash2 } from "lucide-react";
 
+import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
+import { HiringField as Field } from "@/components/admin/hiring/HiringField";
+import { HiringRetentionForm } from "@/components/admin/hiring/HiringRetentionForm";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { supabase } from "@/integrations/supabase/client";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n as ensureCareersI18n } from "@/lib/i18n-careers";
-import { RECRUITMENT_RETENTION_DEFAULT_DAYS } from "@/lib/careers/recruitmentConsent";
 import { useCurrentTenantId } from "@/lib/tenant";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import {
   CAREER_DEPARTMENTS,
   CAREER_SENIORITIES,
@@ -34,13 +39,14 @@ import {
   type CareerRoleRow,
   type CareerSectionRow,
 } from "@/lib/careers/catalog";
+import { RECRUITMENT_RETENTION_DEFAULT_DAYS } from "@/lib/careers/recruitmentConsent";
 import { careerSectionsAdminQueryOptions, fallbackRoleRows } from "@/lib/careers/catalogAdmin";
 
 export const Route = createFileRoute("/admin/hiring")({
   head: () =>
     adminPageHead(
-      "Job offers",
-      "Manage career opportunities and role requirements. New European Strategies administration.",
+      "Oferty pracy",
+      "Treść strony /zatrudniamy: oferty, sekcje i okres przechowywania zgłoszeń.",
     ),
   component: AdminHiringPage,
 });
@@ -72,6 +78,15 @@ interface HiringDict {
   remove: string;
   removed: string;
   confirmRemove: string;
+  confirmImport: string;
+  slugRequired: string;
+  tenantMissing: string;
+  loading: string;
+  rolesError: string;
+  sectionsError: string;
+  settingsError: string;
+  queueError: string;
+  back: string;
   empty: string;
   pickOne: string;
   published: string;
@@ -92,11 +107,15 @@ interface HiringDict {
   reqEn: string;
   listHint: string;
   sectionVisible: string;
-  sectionTitle: string;
-  sectionSubtitle: string;
+  sectionTitlePl: string;
+  sectionTitleEn: string;
+  sectionSubtitlePl: string;
+  sectionSubtitleEn: string;
+  sectionNames: Record<string, string>;
   sectionHint: string;
   newRole: string;
   retentionHint: string;
+  retentionAdminOnly: string;
   retentionDays: string;
   retentionDaysHint: string;
   graceHours: string;
@@ -119,6 +138,16 @@ const PL: HiringDict = {
   remove: "Usuń",
   removed: "Usunięto ofertę.",
   confirmRemove: "Usunąć tę ofertę na stałe?",
+  confirmImport:
+    "Import nadpisze i opublikuje oferty o tych samych identyfikatorach co w katalogu wbudowanym. Kontynuować?",
+  slugRequired: "Podaj tytuł oferty albo identyfikator.",
+  tenantMissing: "Nie ustalono organizacji Twojego konta. Odśwież stronę i spróbuj ponownie.",
+  loading: "Ładowanie…",
+  rolesError: "Nie udało się wczytać ofert.",
+  sectionsError: "Nie udało się wczytać sekcji strony.",
+  settingsError: "Nie udało się wczytać ustawień retencji.",
+  queueError: "Nie udało się sprawdzić kolejki.",
+  back: "Wróć do listy",
   empty: "Brak ofert w bazie - strona pokazuje katalog wbudowany.",
   pickOne: "Wybierz ofertę z listy albo dodaj nową.",
   published: "Opublikowana",
@@ -139,18 +168,30 @@ const PL: HiringDict = {
   reqEn: "Wymagania (EN)",
   listHint: "Jeden punkt w każdej linii.",
   sectionVisible: "Widoczna",
-  sectionTitle: "Nagłówek (PL / EN)",
-  sectionSubtitle: "Podtytuł (PL / EN)",
-  sectionHint: "Puste pole = tekst domyślny ze słownika.",
+  sectionTitlePl: "Nagłówek (PL)",
+  sectionTitleEn: "Nagłówek (EN)",
+  sectionSubtitlePl: "Podtytuł (PL)",
+  sectionSubtitleEn: "Podtytuł (EN)",
+  sectionHint: "Puste pole oznacza tekst domyślny.",
+  sectionNames: {
+    hero: "Otwarcie strony",
+    values: "Wartości",
+    benefits: "Co oferujemy",
+    roles: "Lista ofert",
+    process: "Proces rekrutacji",
+    form: "Formularz zgłoszenia",
+    closing: "Zakończenie strony",
+  },
   newRole: "Nowa oferta",
   retentionHint:
-    "Zgłoszenia i pliki CV to dane osobowe kandydatów. Job „career-cv-retention” usuwa plik bez zgłoszenia (porzucony kreator), a gdy proces jest domknięty dłużej niż poniższy okres i kandydat nie ma ważnej zgody na przyszłe rekrutacje - anonimizuje CAŁE zgłoszenie (plik i link do CV, dane kontaktowe, wiadomość, notatki, kontakt CRM istniejący tylko z powodu rekrutacji). Otwarty proces nie traci danych bez względu na wiek - panel oznacza go do przeglądu po 90 dniach bez zmiany etapu. Kandydat dostaje wiadomości o zamknięciu procesu i o przedłużeniu zgody automatycznie (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).",
+    "Zgłoszenia i pliki CV to dane osobowe kandydatów. Codzienne zadanie usuwa plik bez zgłoszenia (porzucony kreator), a gdy proces jest domknięty dłużej niż poniższy okres i kandydat nie ma ważnej zgody na przyszłe rekrutacje - anonimizuje CAŁE zgłoszenie (plik i link do CV, dane kontaktowe, wiadomość, notatki, kontakt CRM istniejący tylko z powodu rekrutacji). Otwarty proces nie traci danych bez względu na wiek - panel oznacza go do przeglądu po 90 dniach bez zmiany etapu. Kandydat dostaje wiadomości o zamknięciu procesu i o przedłużeniu zgody automatycznie.",
+  retentionAdminOnly: "Te ustawienia może zmienić tylko administrator.",
   retentionDays: "Okres przechowywania zgłoszenia po zamknięciu procesu (dni)",
   retentionDaysHint:
     "Stały: 365 dni (12 miesięcy) od zmiany etapu na zatrudniony / odrzucony / wycofane, dla całego zgłoszenia. To okres podany kandydatom w klauzuli informacyjnej i wiadomościach - zmiana wymaga nowej wersji klauzuli i migracji bazy, nie edycji w panelu.",
   graceHours: "Okno łaski dla pliku bez zgłoszenia (godziny)",
   graceHoursHint:
-    "Plik ląduje w buckecie przy wyborze, przed wysyłką formularza - to okno chroni kandydata, który wypełnia kreator dłużej. 1-720.",
+    "Plik trafia do magazynu przy wyborze, przed wysyłką formularza - to okno chroni kandydata, który wypełnia kreator dłużej. 1-720.",
   queueTitle: "Kolejka usunięć",
   queueEmpty: "Kolejka pusta.",
   queuePending: "Pozycje czekające na usunięcie z magazynu:",
@@ -169,6 +210,16 @@ const EN: HiringDict = {
   remove: "Delete",
   removed: "Offer deleted.",
   confirmRemove: "Delete this offer permanently?",
+  confirmImport:
+    "The import overwrites and publishes offers that share an identifier with the built-in catalogue. Continue?",
+  slugRequired: "Enter an offer title or an identifier.",
+  tenantMissing: "Your account has no organization resolved. Reload the page and try again.",
+  loading: "Loading…",
+  rolesError: "Could not load the offers.",
+  sectionsError: "Could not load the page sections.",
+  settingsError: "Could not load the retention settings.",
+  queueError: "Could not check the queue.",
+  back: "Back to the list",
   empty: "No offers in the database - the page shows the built-in catalogue.",
   pickOne: "Pick an offer from the list or add a new one.",
   published: "Published",
@@ -189,18 +240,30 @@ const EN: HiringDict = {
   reqEn: "Requirements (EN)",
   listHint: "One bullet per line.",
   sectionVisible: "Visible",
-  sectionTitle: "Heading (PL / EN)",
-  sectionSubtitle: "Subtitle (PL / EN)",
-  sectionHint: "Empty field = default dictionary copy.",
+  sectionTitlePl: "Heading (PL)",
+  sectionTitleEn: "Heading (EN)",
+  sectionSubtitlePl: "Subtitle (PL)",
+  sectionSubtitleEn: "Subtitle (EN)",
+  sectionHint: "An empty field means the default copy.",
+  sectionNames: {
+    hero: "Page opening",
+    values: "Values",
+    benefits: "What we offer",
+    roles: "Offer list",
+    process: "Hiring process",
+    form: "Application form",
+    closing: "Page closing",
+  },
   newRole: "New offer",
   retentionHint:
-    'Applications and CV files are candidate personal data. The "career-cv-retention" job removes a file with no application (abandoned form) and, when a process has been closed for longer than the window below and the candidate has no valid consent to future recruitment, anonymises the WHOLE application (CV file and link, contact details, message, notes, a CRM contact that exists only because of the application). An open process never loses data, however old - the panel flags it for review after 90 days without a stage change. Candidates automatically receive messages about the process closing and about extending their consent (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).',
+    "Applications and CV files are candidate personal data. A scheduled job removes a file with no application (abandoned form) and, when a process has been closed for longer than the window below and the candidate has no valid consent to future recruitment, anonymises the WHOLE application (CV file and link, contact details, message, notes, a CRM contact that exists only because of the application). An open process never loses data, however old - the panel flags it for review after 90 days without a stage change. Candidates automatically receive messages about the process closing and about extending their consent.",
+  retentionAdminOnly: "Only an administrator can change these settings.",
   retentionDays: "Application retention after the process closes (days)",
   retentionDaysHint:
     "Fixed: 365 days (12 months) from the move to hired / rejected / withdrawn, for the whole application. This is the period stated to candidates in the information notice and messages - changing it requires a new notice version and a database migration, not an edit in the panel.",
   graceHours: "Grace window for a file with no application (hours)",
   graceHoursHint:
-    "The file lands in the bucket on pick, before the form is submitted - this window protects a candidate who fills the form slowly. 1-720.",
+    "The file reaches storage on pick, before the form is submitted - this window protects a candidate who fills the form slowly. 1-720.",
   queueTitle: "Deletion queue",
   queueEmpty: "Queue is empty.",
   queuePending: "Entries awaiting removal from storage:",
@@ -247,14 +310,33 @@ function slugify(value: string): string {
     .slice(0, 60);
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/**
+ * Lista punktów edytowana jako tekst, jeden punkt w linii. Pole trzyma WŁASNY
+ * tekst, bo `toList` pomija puste linie: przepuszczony przez nią Enter znikał
+ * z pola i następnego punktu nie dało się zacząć z klawiatury.
+ */
+function BulletsField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: readonly string[];
+  onChange: (value: string[]) => void;
+}) {
+  const [text, setText] = useState(() => toText(value));
+  const shown = toText(toList(text)) === toText(value) ? text : toText(value);
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      {children}
-    </label>
+    <Field label={label}>
+      <Textarea
+        rows={6}
+        value={shown}
+        onChange={(event) => {
+          setText(event.target.value);
+          onChange(toList(event.target.value));
+        }}
+      />
+    </Field>
   );
 }
 
@@ -273,7 +355,7 @@ function Select<T extends string>({
     <AdminSelect
       value={value}
       onChange={(event) => onChange(event.target.value as T)}
-      className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+      className="w-full rounded-md border border-border bg-background px-2 text-sm"
     >
       {options.map((option) => (
         <option key={option} value={option}>
@@ -291,14 +373,17 @@ function AdminHiringPage() {
   // postaci "careers.roles.<id>.title", które trafiały na stronę /zatrudniamy.
   ensureCareersI18n();
   const { t, i18n } = useTranslation();
-  const L = i18n.language.startsWith("en") ? EN : PL;
+  const isEn = i18n.language.startsWith("en");
+  const L = isEn ? EN : PL;
+  const offerName = (row: Pick<CareerRoleRow, "title_pl" | "title_en" | "slug">) =>
+    (isEn && row.title_en) || row.title_pl || row.slug;
   const qc = useQueryClient();
   // `career_roles` / `career_page_sections` są od migracji 20260814100000
   // scope'owane po najemcy. Kolumna ma DEFAULT `public_tenant_id()`, ale ON
   // CONFLICT (tenant_id, slug) wymaga wartości JAWNIE w payloadzie, a jawny
   // tenant to też druga bramka obok RLS (defense in depth, jak w lib/tenant).
   const tenantId = useCurrentTenantId();
-  const [tab, setTab] = useState<"roles" | "sections" | "retention">("roles");
+  const [tab, setTab] = useState("roles");
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<RoleDraft | null>(null);
 
@@ -322,7 +407,7 @@ function AdminHiringPage() {
   const saveRole = useMutation({
     mutationFn: async (value: RoleDraft) => {
       const slug = value.slug.trim() || slugify(value.title_pl || value.title_en);
-      if (!slug) throw new Error(L.slug);
+      if (!slug) throw new Error(L.slugRequired);
       const payload = {
         slug,
         department: value.department,
@@ -345,7 +430,7 @@ function AdminHiringPage() {
         if (error) throw new Error(error.message);
         return value.id;
       }
-      if (!tenantId) throw new Error("tenant_unresolved");
+      if (!tenantId) throw new Error(L.tenantMissing);
       const { data, error } = await supabase
         .from("career_roles")
         .insert({ ...payload, tenant_id: tenantId })
@@ -378,7 +463,7 @@ function AdminHiringPage() {
 
   const importBuiltIn = useMutation({
     mutationFn: async () => {
-      if (!tenantId) throw new Error("tenant_unresolved");
+      if (!tenantId) throw new Error(L.tenantMissing);
       const tEn = i18n.getFixedT("en");
       const tPl = i18n.getFixedT("pl");
       // Unikalność slugu jest teraz PARĄ (tenant_id, slug) - `onConflict: "slug"`
@@ -399,7 +484,7 @@ function AdminHiringPage() {
 
   const saveSection = useMutation({
     mutationFn: async (row: CareerSectionRow) => {
-      if (!tenantId) throw new Error("tenant_unresolved");
+      if (!tenantId) throw new Error(L.tenantMissing);
       // UPSERT, nie UPDATE: seed sekcji dostał tylko najemca domyślny, więc u
       // każdego innego `update().eq("key")` nie trafiał w żaden wiersz i zapis
       // cicho nic nie robił. Klucz główny to teraz (tenant_id, key).
@@ -426,284 +511,337 @@ function AdminHiringPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <BriefcaseBusiness className="h-5 w-5 text-brand" />
-          <div>
-            <h1 className="text-xl font-semibold">{L.title}</h1>
-            <p className="text-xs text-muted-foreground">{L.subtitle}</p>
-          </div>
-        </div>
-        <Button asChild variant="outline" size="sm" className="gap-2">
-          <Link to="/admin/careers">
-            <Inbox className="h-4 w-4" />
-            {L.inbox}
-          </Link>
-        </Button>
-      </header>
+    <>
+      <AdminPageHeader
+        title={L.title}
+        description={L.subtitle}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/admin/careers">
+              <Inbox />
+              {L.inbox}
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="flex gap-1 border-b border-border">
-        {(["roles", "sections", "retention"] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
-              tab === key
-                ? "border-brand text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {L.tabs[key]}
-          </button>
-        ))}
-      </div>
+      {/* Zakładki sterowane: niezapisany szkic oferty trzyma trasa, więc przejście
+          na retencję i powrót go nie gubi. */}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4">
+          {(["roles", "sections", "retention"] as const).map((key) => (
+            <TabsTrigger key={key} value={key}>
+              {L.tabs[key]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      {tab === "roles" ? (
-        <div className="grid gap-3 md:grid-cols-[320px_1fr]">
-          <aside className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
-            <div className="flex items-center gap-2 border-b border-border p-2">
-              <Button
-                size="sm"
-                className="h-8 flex-1 gap-1.5"
-                onClick={() => {
-                  setSelected(null);
-                  setDraft(emptyDraft(rows.length * 10));
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                {L.add}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 gap-1.5"
-                disabled={importBuiltIn.isPending}
-                onClick={() => importBuiltIn.mutate()}
-                title={L.importI18n}
-              >
-                <Download className="h-4 w-4" />
-              </Button>
-            </div>
-            <ul className="max-h-[70vh] divide-y divide-border overflow-y-auto">
-              {rows.length === 0 ? (
-                <li className="p-3 text-xs text-muted-foreground">{L.empty}</li>
-              ) : (
-                rows.map((row) => (
-                  <li key={row.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelected(row.id)}
-                      className={`flex w-full items-start gap-2 p-3 text-left text-sm hover:bg-muted ${
-                        selected === row.id ? "bg-muted" : ""
-                      }`}
-                    >
-                      {row.is_published ? (
-                        <Eye className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-                      ) : (
-                        <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                      )}
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">
-                          {row.title_pl || row.slug}
-                        </span>
-                        <span className="block truncate text-[11px] text-muted-foreground">
-                          {t(`careers.departments.${row.department}`)} · {row.slug}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))
+        <TabsContent value="roles" className="mt-0">
+          <div className="grid gap-3 md:grid-cols-[320px_minmax(0,1fr)]">
+            <aside
+              className={cn(
+                "flex-col overflow-hidden rounded-md border border-border bg-card md:flex",
+                draft ? "hidden" : "flex",
               )}
-            </ul>
-          </aside>
-
-          <section className="rounded-md border border-border bg-card p-4">
-            {!draft ? (
-              <p className="text-sm text-muted-foreground">{L.pickOne}</p>
-            ) : (
-              <form
-                className="space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  saveRole.mutate(draft);
-                }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold">
-                    {draft.id ? draft.title_pl || draft.slug : L.newRole}
-                  </h2>
-                  <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2 text-xs font-medium">
-                      <Switch
-                        checked={draft.is_published}
-                        onCheckedChange={(checked) => setDraft({ ...draft, is_published: checked })}
-                      />
-                      {draft.is_published ? L.published : L.draft}
-                    </label>
-                    {draft.id ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5 text-destructive"
-                        onClick={() => {
-                          if (draft.id && window.confirm(L.confirmRemove)) {
-                            removeRole.mutate(draft.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        {L.remove}
-                      </Button>
-                    ) : null}
+            >
+              <div className="flex items-center gap-1.5 border-b border-border p-2">
+                <Button
+                  size="sm"
+                  variant={draft ? "outline" : "default"}
+                  className="flex-1"
+                  onClick={() => {
+                    setSelected(null);
+                    setDraft(emptyDraft(rows.length * 10));
+                  }}
+                >
+                  <Plus />
+                  {L.add}
+                </Button>
+                {rows.length > 0 ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    disabled={importBuiltIn.isPending}
+                    onClick={() => {
+                      // Import zastępuje ręczne edycje wierszy o tych samych slugach.
+                      if (window.confirm(L.confirmImport)) importBuiltIn.mutate();
+                    }}
+                    aria-label={L.importI18n}
+                    title={L.importI18n}
+                  >
+                    <Download />
+                  </Button>
+                ) : null}
+              </div>
+              <ul className="m-0 max-h-[70vh] list-none divide-y divide-border overflow-y-auto p-0">
+                {rolesQuery.isPending ? (
+                  <li className="p-3 text-xs text-muted-foreground">{L.loading}</li>
+                ) : rolesQuery.isError ? (
+                  <li>
+                    <AdminLoadError
+                      className="p-3 text-xs"
+                      message={L.rolesError}
+                      retrying={rolesQuery.isFetching}
+                      onRetry={() => void rolesQuery.refetch()}
+                    />
+                  </li>
+                ) : rows.length === 0 ? (
+                  <li className="space-y-2 p-3 text-xs text-muted-foreground">
+                    <p className="m-0">{L.empty}</p>
                     <Button
-                      type="submit"
                       size="sm"
-                      className="gap-1.5"
-                      disabled={saveRole.isPending}
+                      variant="outline"
+                      disabled={importBuiltIn.isPending}
+                      onClick={() => importBuiltIn.mutate()}
                     >
-                      <Save className="h-4 w-4" />
-                      {L.save}
+                      <Download />
+                      {L.importI18n}
                     </Button>
+                  </li>
+                ) : (
+                  rows.map((row) => (
+                    <li key={row.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(row.id)}
+                        aria-current={selected === row.id ? "true" : undefined}
+                        className={cn(
+                          "flex w-full items-start gap-2 p-3 text-left text-sm hover:bg-muted",
+                          selected === row.id && "bg-muted",
+                        )}
+                      >
+                        {row.is_published ? (
+                          <Eye
+                            role="img"
+                            aria-label={L.published}
+                            className="mt-0.5 size-4 shrink-0 text-brand"
+                          />
+                        ) : (
+                          <EyeOff
+                            role="img"
+                            aria-label={L.draft}
+                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                          />
+                        )}
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{offerName(row)}</span>
+                          <span className="block truncate text-[11px] text-muted-foreground">
+                            {t(`careers.departments.${row.department}`)} · {row.slug}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </aside>
+
+            <section
+              className={cn(
+                "min-w-0 rounded-md border border-border bg-card p-4",
+                !draft && "hidden md:block",
+              )}
+            >
+              {!draft ? (
+                <p className="m-0 text-sm text-muted-foreground">{L.pickOne}</p>
+              ) : (
+                <form
+                  className="space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    saveRole.mutate(draft);
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2 md:hidden"
+                    onClick={() => {
+                      setSelected(null);
+                      setDraft(null);
+                    }}
+                  >
+                    <ArrowLeft />
+                    {L.back}
+                  </Button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="m-0 min-w-0 break-words text-base font-semibold">
+                      {draft.id ? offerName(draft) : L.newRole}
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex min-h-(--form-field-height) items-center gap-2 text-sm">
+                        <Switch
+                          checked={draft.is_published}
+                          onCheckedChange={(checked) =>
+                            setDraft({ ...draft, is_published: checked })
+                          }
+                        />
+                        {draft.is_published ? L.published : L.draft}
+                      </label>
+                      {draft.id ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="hover:text-destructive"
+                          aria-label={L.remove}
+                          title={L.remove}
+                          onClick={() => {
+                            if (draft.id && window.confirm(L.confirmRemove)) {
+                              removeRole.mutate(draft.id);
+                            }
+                          }}
+                        >
+                          <Trash2 />
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="submit"
+                        size="sm"
+
+                        disabled={saveRole.isPending}
+                      >
+                        <Save />
+                        {L.save}
+                      </Button>
+                    </div>
                   </div>
-                </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <Field label={L.slug}>
-                    <Input
-                      value={draft.slug}
-                      placeholder={slugify(draft.title_pl)}
-                      onChange={(event) => setDraft({ ...draft, slug: event.target.value })}
-                    />
-                  </Field>
-                  <Field label={L.order}>
-                    <Input
-                      type="number"
-                      value={draft.sort_order}
-                      onChange={(event) =>
-                        setDraft({ ...draft, sort_order: Number(event.target.value) || 0 })
-                      }
-                    />
-                  </Field>
-                  <Field label={L.department}>
-                    <Select<CareerDepartmentId>
-                      value={draft.department}
-                      options={CAREER_DEPARTMENTS}
-                      onChange={(value) => setDraft({ ...draft, department: value })}
-                      labelFor={(value) => t(`careers.departments.${value}`)}
-                    />
-                  </Field>
-                  <Field label={L.engagement}>
-                    <Select<CareerEngagement>
-                      value={draft.engagement}
-                      options={ENGAGEMENTS}
-                      onChange={(value) => setDraft({ ...draft, engagement: value })}
-                      labelFor={(value) => t(`careers.engagement.${value}`)}
-                    />
-                  </Field>
-                  <Field label={L.seniority}>
-                    <Select<CareerSeniority>
-                      value={draft.seniority}
-                      options={CAREER_SENIORITIES}
-                      onChange={(value) => setDraft({ ...draft, seniority: value })}
-                      labelFor={(value) => t(`careers.seniority.${value}`)}
-                    />
-                  </Field>
-                  <Field label={L.location}>
-                    <Select<CareerLocation>
-                      value={draft.location}
-                      options={LOCATIONS}
-                      onChange={(value) => setDraft({ ...draft, location: value })}
-                      labelFor={(value) => t(`careers.location.${value}`)}
-                    />
-                  </Field>
-                </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <Field label={L.slug}>
+                      <Input
+                        value={draft.slug}
+                        placeholder={slugify(draft.title_pl || draft.title_en)}
+                        onChange={(event) => setDraft({ ...draft, slug: event.target.value })}
+                      />
+                    </Field>
+                    <Field label={L.order}>
+                      <Input
+                        type="number"
+                        value={draft.sort_order}
+                        onChange={(event) =>
+                          setDraft({ ...draft, sort_order: Number(event.target.value) || 0 })
+                        }
+                      />
+                    </Field>
+                    <Field label={L.department}>
+                      <Select<CareerDepartmentId>
+                        value={draft.department}
+                        options={CAREER_DEPARTMENTS}
+                        onChange={(value) => setDraft({ ...draft, department: value })}
+                        labelFor={(value) => t(`careers.departments.${value}`)}
+                      />
+                    </Field>
+                    <Field label={L.engagement}>
+                      <Select<CareerEngagement>
+                        value={draft.engagement}
+                        options={ENGAGEMENTS}
+                        onChange={(value) => setDraft({ ...draft, engagement: value })}
+                        labelFor={(value) => t(`careers.engagement.${value}`)}
+                      />
+                    </Field>
+                    <Field label={L.seniority}>
+                      <Select<CareerSeniority>
+                        value={draft.seniority}
+                        options={CAREER_SENIORITIES}
+                        onChange={(value) => setDraft({ ...draft, seniority: value })}
+                        labelFor={(value) => t(`careers.seniority.${value}`)}
+                      />
+                    </Field>
+                    <Field label={L.location}>
+                      <Select<CareerLocation>
+                        value={draft.location}
+                        options={LOCATIONS}
+                        onChange={(value) => setDraft({ ...draft, location: value })}
+                        labelFor={(value) => t(`careers.location.${value}`)}
+                      />
+                    </Field>
+                  </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={L.titlePl}>
-                    <Input
-                      value={draft.title_pl}
-                      onChange={(event) => setDraft({ ...draft, title_pl: event.target.value })}
-                    />
-                  </Field>
-                  <Field label={L.titleEn}>
-                    <Input
-                      value={draft.title_en}
-                      onChange={(event) => setDraft({ ...draft, title_en: event.target.value })}
-                    />
-                  </Field>
-                  <Field label={L.summaryPl}>
-                    <Textarea
-                      rows={3}
-                      value={draft.summary_pl}
-                      onChange={(event) => setDraft({ ...draft, summary_pl: event.target.value })}
-                    />
-                  </Field>
-                  <Field label={L.summaryEn}>
-                    <Textarea
-                      rows={3}
-                      value={draft.summary_en}
-                      onChange={(event) => setDraft({ ...draft, summary_en: event.target.value })}
-                    />
-                  </Field>
-                </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label={L.titlePl}>
+                      <Input
+                        value={draft.title_pl}
+                        onChange={(event) => setDraft({ ...draft, title_pl: event.target.value })}
+                      />
+                    </Field>
+                    <Field label={L.titleEn}>
+                      <Input
+                        value={draft.title_en}
+                        onChange={(event) => setDraft({ ...draft, title_en: event.target.value })}
+                      />
+                    </Field>
+                    <Field label={L.summaryPl}>
+                      <Textarea
+                        rows={3}
+                        value={draft.summary_pl}
+                        onChange={(event) => setDraft({ ...draft, summary_pl: event.target.value })}
+                      />
+                    </Field>
+                    <Field label={L.summaryEn}>
+                      <Textarea
+                        rows={3}
+                        value={draft.summary_en}
+                        onChange={(event) => setDraft({ ...draft, summary_en: event.target.value })}
+                      />
+                    </Field>
+                  </div>
 
-                <p className="text-[11px] text-muted-foreground">{L.listHint}</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={L.respPl}>
-                    <Textarea
-                      rows={6}
-                      value={toText(draft.responsibilities_pl)}
-                      onChange={(event) =>
-                        setDraft({ ...draft, responsibilities_pl: toList(event.target.value) })
-                      }
+                  <p className="m-0 text-xs text-muted-foreground">{L.listHint}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <BulletsField
+                      label={L.respPl}
+                      value={draft.responsibilities_pl}
+                      onChange={(value) => setDraft({ ...draft, responsibilities_pl: value })}
                     />
-                  </Field>
-                  <Field label={L.respEn}>
-                    <Textarea
-                      rows={6}
-                      value={toText(draft.responsibilities_en)}
-                      onChange={(event) =>
-                        setDraft({ ...draft, responsibilities_en: toList(event.target.value) })
-                      }
+                    <BulletsField
+                      label={L.respEn}
+                      value={draft.responsibilities_en}
+                      onChange={(value) => setDraft({ ...draft, responsibilities_en: value })}
                     />
-                  </Field>
-                  <Field label={L.reqPl}>
-                    <Textarea
-                      rows={6}
-                      value={toText(draft.requirements_pl)}
-                      onChange={(event) =>
-                        setDraft({ ...draft, requirements_pl: toList(event.target.value) })
-                      }
+                    <BulletsField
+                      label={L.reqPl}
+                      value={draft.requirements_pl}
+                      onChange={(value) => setDraft({ ...draft, requirements_pl: value })}
                     />
-                  </Field>
-                  <Field label={L.reqEn}>
-                    <Textarea
-                      rows={6}
-                      value={toText(draft.requirements_en)}
-                      onChange={(event) =>
-                        setDraft({ ...draft, requirements_en: toList(event.target.value) })
-                      }
+                    <BulletsField
+                      label={L.reqEn}
+                      value={draft.requirements_en}
+                      onChange={(value) => setDraft({ ...draft, requirements_en: value })}
                     />
-                  </Field>
-                </div>
-              </form>
-            )}
-          </section>
-        </div>
-      ) : tab === "sections" ? (
-        <SectionsTab
-          L={L}
-          rows={sectionsQuery.data ?? []}
-          onSave={(row) => saveSection.mutate(row)}
-          saving={saveSection.isPending}
-        />
-      ) : (
-        <RetentionTab L={L} tenantId={tenantId} />
-      )}
-    </div>
+                  </div>
+                </form>
+              )}
+            </section>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="sections" className="mt-0">
+          {sectionsQuery.isPending ? (
+            <p className="m-0 text-sm text-muted-foreground">{L.loading}</p>
+          ) : sectionsQuery.isError ? (
+            <AdminLoadError
+              className="rounded-lg border border-border bg-card p-4 text-sm"
+              message={L.sectionsError}
+              retrying={sectionsQuery.isFetching}
+              onRetry={() => void sectionsQuery.refetch()}
+            />
+          ) : (
+            <SectionsTab
+              L={L}
+              rows={sectionsQuery.data}
+              onSave={(row) => saveSection.mutate(row)}
+              saving={saveSection.isPending}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="retention" className="mt-0">
+          <RetentionTab L={L} tenantId={tenantId} />
+        </TabsContent>
+      </Tabs>
+    </>
   );
 }
 
@@ -752,7 +890,7 @@ function RetentionTab({ L, tenantId }: { L: HiringDict; tenantId: string | null 
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!tenantId) throw new Error("tenant_unresolved");
+      if (!tenantId) throw new Error(L.tenantMissing);
       // UPSERT obsługuje oba przypadki: najemca, który nigdy nie ruszał
       // retencji, nie ma jeszcze wiersza i jedzie na wartościach domyślnych
       // z CHECK-ów tabeli. Okres przechowywania nie jedzie w ładunku - jest
@@ -774,48 +912,65 @@ function RetentionTab({ L, tenantId }: { L: HiringDict; tenantId: string | null 
   });
 
   return (
-    <div className="space-y-4">
-      <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">{L.retentionHint}</p>
-
+    <div className="max-w-4xl space-y-4">
       <section className="space-y-3 rounded-md border border-border bg-card p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={L.retentionDays}>
-            <Input type="number" value={retentionDays} readOnly aria-readonly="true" />
-            <p className="mt-1 text-[11px] text-muted-foreground">{L.retentionDaysHint}</p>
-          </Field>
-          <Field label={L.graceHours}>
-            <Input
-              type="number"
-              min={1}
-              max={720}
-              value={hours}
-              onChange={(event) => setHours(event.target.value)}
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">{L.graceHoursHint}</p>
-          </Field>
-        </div>
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            className="gap-1.5"
-            disabled={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            <Save className="h-4 w-4" />
-            {L.save}
-          </Button>
-        </div>
+        <p className="m-0 text-sm text-muted-foreground">{L.retentionHint}</p>
+        {settings.isPending ? (
+          <p className="m-0 text-sm text-muted-foreground">{L.loading}</p>
+        ) : settings.isError ? (
+          // Domyślne 365/24 po nieudanym odczycie wyglądałyby jak obowiązująca
+          // polityka, a „Zapisz" nadpisałby nimi prawdziwe okno.
+          <AdminLoadError
+            className="p-0 text-sm"
+            message={L.settingsError}
+            retrying={settings.isFetching}
+            onRetry={() => void settings.refetch()}
+          />
+        ) : (
+          <HiringRetentionForm
+            L={L}
+            retentionDays={retentionDays}
+            hours={hours}
+            onHoursChange={setHours}
+            saving={save.isPending}
+            onSave={() => save.mutate()}
+          />
+        )}
       </section>
 
       <section className="rounded-md border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">{L.queueTitle}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {queue.data ? `${L.queuePending} ${queue.data}` : L.queueEmpty}
-        </p>
+        <h2 className="m-0 text-sm font-semibold">{L.queueTitle}</h2>
+        {queue.isError ? (
+          <AdminLoadError
+            className="p-0 pt-2 text-sm"
+            message={L.queueError}
+            retrying={queue.isFetching}
+            onRetry={() => void queue.refetch()}
+          />
+        ) : (
+          <p className="m-0 mt-1 text-sm text-muted-foreground">
+            {queue.isPending
+              ? L.loading
+              : queue.data
+                ? `${L.queuePending} ${queue.data}`
+                : L.queueEmpty}
+          </p>
+        )}
       </section>
     </div>
   );
 }
+
+const SECTION_FIELDS = [
+  "is_visible",
+  "title_pl",
+  "title_en",
+  "subtitle_pl",
+  "subtitle_en",
+] as const satisfies readonly (keyof CareerSectionRow)[];
+
+const sameSection = (a: CareerSectionRow, b: CareerSectionRow | undefined): boolean =>
+  b !== undefined && SECTION_FIELDS.every((field) => (a[field] ?? "") === (b[field] ?? ""));
 
 function SectionsTab({
   L,
@@ -828,10 +983,21 @@ function SectionsTab({
   onSave: (row: CareerSectionRow) => void;
   saving: boolean;
 }) {
-  const [local, setLocal] = useState<CareerSectionRow[]>([]);
+  const [local, setLocal] = useState<CareerSectionRow[]>(() => rows.map((row) => ({ ...row })));
+  const baseline = useRef(rows);
 
   useEffect(() => {
-    setLocal(rows.map((row) => ({ ...row })));
+    // Zapis jednej sekcji odświeża wszystkie: sekcje z niezapisaną zmianą
+    // zostają, reszta bierze stan z bazy.
+    const before = baseline.current;
+    baseline.current = rows;
+    setLocal((prev) =>
+      rows.map((row) => {
+        const edited = prev.find((item) => item.key === row.key);
+        const old = before.find((item) => item.key === row.key);
+        return edited && !sameSection(edited, old) ? edited : { ...row };
+      }),
+    );
   }, [rows]);
 
   const ordered = useMemo(
@@ -848,47 +1014,59 @@ function SectionsTab({
     setLocal((prev) => prev.map((row) => (row.key === key ? { ...row, ...changes } : row)));
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">{L.sectionHint}</p>
+    <div className="max-w-4xl space-y-3">
+      <p className="m-0 text-sm text-muted-foreground">{L.sectionHint}</p>
       {ordered.map((row) => (
         <section key={row.key} className="rounded-md border border-border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide">{row.key}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-sm font-semibold">{L.sectionNames[row.key] ?? row.key}</h2>
             <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 text-xs font-medium">
+              <label className="flex min-h-(--form-field-height) items-center gap-2 text-sm">
                 <Switch
                   checked={row.is_visible}
                   onCheckedChange={(checked) => patch(row.key, { is_visible: checked })}
                 />
                 {L.sectionVisible}
               </label>
-              <Button size="sm" className="gap-1.5" disabled={saving} onClick={() => onSave(row)}>
-                <Save className="h-4 w-4" />
+              <Button
+                size="sm"
+                variant={
+                  sameSection(
+                    row,
+                    rows.find((item) => item.key === row.key),
+                  )
+                    ? "outline"
+                    : "default"
+                }
+                disabled={saving}
+                onClick={() => onSave(row)}
+              >
+                <Save />
                 {L.save}
               </Button>
             </div>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label={`${L.sectionTitle} · PL`}>
+            <Field label={L.sectionTitlePl}>
               <Input
                 value={row.title_pl ?? ""}
                 onChange={(event) => patch(row.key, { title_pl: event.target.value })}
               />
             </Field>
-            <Field label={`${L.sectionTitle} · EN`}>
+            <Field label={L.sectionTitleEn}>
               <Input
                 value={row.title_en ?? ""}
                 onChange={(event) => patch(row.key, { title_en: event.target.value })}
               />
             </Field>
-            <Field label={`${L.sectionSubtitle} · PL`}>
+            <Field label={L.sectionSubtitlePl}>
               <Textarea
                 rows={2}
                 value={row.subtitle_pl ?? ""}
                 onChange={(event) => patch(row.key, { subtitle_pl: event.target.value })}
               />
             </Field>
-            <Field label={`${L.sectionSubtitle} · EN`}>
+            <Field label={L.sectionSubtitleEn}>
               <Textarea
                 rows={2}
                 value={row.subtitle_en ?? ""}

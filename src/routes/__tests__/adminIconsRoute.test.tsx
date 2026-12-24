@@ -34,6 +34,7 @@ const h = vi.hoisted(() => ({
   uploadUrl: "https://cdn.example/ikona.png",
   removed: [] as string[][],
   uploadError: null as Error | null,
+  listError: null as Error | null,
   bulkCalls: [] as unknown[],
   bulkResult: { created: 2, updated: 1, skipped: 0, errors: [] as unknown[] },
   bulkProgress: [] as Record<string, unknown>[],
@@ -72,6 +73,7 @@ vi.mock("@/lib/iconLibrary", async (importOriginal) => {
     ...actual,
     listIcons: async (kind: string) => {
       h.listCalls.push(kind);
+      if (h.listError) throw h.listError;
       return h.byKind[kind] ?? [];
     },
     upsertIcon: async (tenantId: string, payload: unknown) => {
@@ -151,6 +153,10 @@ async function setup(rows: Record<string, unknown>[] = []) {
 const card = (name: string) =>
   screen.getByText(`:${name}:`).closest("div.rounded-lg") as HTMLElement;
 
+/** Zakładki Radiksa reagują na wciśnięcie myszy, nie na `click`. */
+const openTab = (name: RegExp) =>
+  fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+
 const searchBox = () => screen.getByPlaceholderText(/Szukaj ikony|Search icon/i);
 
 beforeEach(() => {
@@ -164,6 +170,7 @@ beforeEach(() => {
   h.bulkProgress = [];
   h.upsertError = null;
   h.uploadError = null;
+  h.listError = null;
   h.bulkError = null;
   h.confirmAnswer = true;
   h.confirmCalls.length = 0;
@@ -195,17 +202,37 @@ describe("biblioteka ikon - zakładki rodzajów", () => {
     // Zapytanie bez rodzaju w kluczu pokazałoby flagi pod „własnymi”.
     h.byKind.flag = [icon({ id: "f1", kind: "flag", name: "pl" })];
     await setup([icon()]);
-    fireEvent.click(screen.getByRole("button", { name: /Flagi|Flags/ }));
+    openTab(/Flagi|Flags/);
 
     await waitFor(() => expect(h.listCalls).toContain("flag"));
     await waitFor(() => expect(screen.getByText(":pl:")).toBeInTheDocument());
     expect(screen.queryByText(":nes_logo:")).toBeNull();
   });
 
+  it("BŁĄD odczytu nie udaje pustej kategorii i daje ponowienie", async () => {
+    // „Brak ikon, zaimportuj hurtem” przy odmowie bazy kończyło się drugim kompletem.
+    h.listError = new Error("permission denied for table icon_library");
+    await setup();
+    expect(await screen.findByRole("alert")).toHaveTextContent("permission denied");
+    expect(screen.queryByText(/Brak ikon/)).toBeNull();
+
+    h.listError = null;
+    h.byKind.custom = [icon()];
+    fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(await screen.findByText(":nes_logo:")).toBeInTheDocument();
+  });
+
+  it("karta przeglądarki i nagłówek nazywają ekran", async () => {
+    await setup();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Biblioteka ikon");
+    const head = (Route as AnyRoute).options.head as () => { meta: unknown[] };
+    expect(head().meta).toContainEqual({ title: "Ikony | New European Strategies" });
+  });
+
   it("każdy rodzaj ma własną zakładkę", async () => {
     await setup();
     for (const nazwa of [/Własne ikony|Custom/, /Flagi|Flags/, /Logotypy|Brand/]) {
-      expect(screen.getByRole("button", { name: nazwa })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: nazwa })).toBeInTheDocument();
     }
   });
 });
@@ -237,7 +264,7 @@ describe("biblioteka ikon - nazwa jest adresem", () => {
   it("nowa ikona dziedziczy rodzaj Z AKTYWNEJ zakładki", async () => {
     // Ikona utworzona z cudzym rodzajem znika z widoku zaraz po dodaniu.
     await setup();
-    fireEvent.click(screen.getByRole("button", { name: /Flagi|Flags/ }));
+    openTab(/Flagi|Flags/);
     await waitFor(() => expect(h.listCalls).toContain("flag"));
     fireEvent.change(nameField(), { target: { value: "pl" } });
     fireEvent.click(addButton());
@@ -290,9 +317,9 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
     slot(name, label).querySelector('input[type="file"]') as HTMLInputElement;
 
   it.each([
-    [/^Default$/, "url_default"],
-    [/^Light$/, "url_light"],
-    [/^Dark$/, "url_dark"],
+    [/^Domyślny$/, "url_default"],
+    [/^Jasny$/, "url_light"],
+    [/^Ciemny$/, "url_dark"],
   ])("wgranie do slotu %s pisze do %s", async (etykieta, klucz) => {
     // Wgranie do niewłaściwego slotu daje logo znikające po zmianie motywu.
     await setup([icon()]);
@@ -309,7 +336,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
   it("wgranie zachowuje POZOSTAŁE warianty", async () => {
     // Zapis wysyła cały wiersz; pominięcie sąsiednich pól skasowałoby je.
     await setup([icon({ url_light: "https://cdn.example/light.svg" })]);
-    fireEvent.change(slotFileInput("nes_logo", /^Dark$/), {
+    fireEvent.change(slotFileInput("nes_logo", /^Ciemny$/), {
       target: { files: [new File(["x"], "d.png", { type: "image/png" })] },
     });
 
@@ -322,7 +349,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
   it("brak wybranego pliku niczego nie wgrywa", async () => {
     // Anulowanie okna systemowego zgłasza zdarzenie z pustą listą.
     await setup([icon()]);
-    fireEvent.change(slotFileInput("nes_logo", /^Dark$/), { target: { files: [] } });
+    fireEvent.change(slotFileInput("nes_logo", /^Ciemny$/), { target: { files: [] } });
 
     expect(h.uploads).toHaveLength(0);
   });
@@ -330,7 +357,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
   it("PORAŻKA wgrania nie zapisuje wiersza", async () => {
     h.uploadError = new Error("plik za duży");
     await setup([icon()]);
-    fireEvent.change(slotFileInput("nes_logo", /^Dark$/), {
+    fireEvent.change(slotFileInput("nes_logo", /^Ciemny$/), {
       target: { files: [new File(["x"], "d.png", { type: "image/png" })] },
     });
 
@@ -340,7 +367,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
 
   it("czyszczenie slotu zapisuje PUSTY adres, nie usuwa ikony", async () => {
     await setup([icon()]);
-    fireEvent.click(within(slot("nes_logo", /^Default$/)).getAllByRole("button")[1]);
+    fireEvent.click(within(slot("nes_logo", /^Domyślny$/)).getAllByRole("button")[1]);
 
     await waitFor(() => expect(h.upserts).toHaveLength(1));
     expect((h.upserts[0] as { payload: { url_default: string } }).payload.url_default).toBe("");
@@ -352,9 +379,9 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
     // i logotypy lądowały w katalogu własnych ikon.
     h.byKind.flag = [icon({ id: "f1", kind: "flag", name: "pl" })];
     await setup();
-    fireEvent.click(screen.getByRole("button", { name: /Flagi|Flags/ }));
+    openTab(/Flagi|Flags/);
     await waitFor(() => expect(screen.getByText(":pl:")).toBeInTheDocument());
-    fireEvent.change(slotFileInput("pl", /^Dark$/), {
+    fireEvent.change(slotFileInput("pl", /^Ciemny$/), {
       target: { files: [new File(["x"], "pl-dark.png", { type: "image/png" })] },
     });
 
@@ -369,7 +396,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
 
   it("SVG jest odrzucany z komunikatem, zanim cokolwiek poleci", async () => {
     await setup([icon()]);
-    fireEvent.change(slotFileInput("nes_logo", /^Dark$/), {
+    fireEvent.change(slotFileInput("nes_logo", /^Ciemny$/), {
       target: { files: [new File(["x"], "logo.svg", { type: "image/svg+xml" })] },
     });
 
@@ -384,7 +411,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
     // osierocony plik w bibliotece.
     h.upsertError = new Error("konflikt zapisu");
     await setup([icon()]);
-    fireEvent.change(slotFileInput("nes_logo", /^Dark$/), {
+    fireEvent.change(slotFileInput("nes_logo", /^Ciemny$/), {
       target: { files: [new File(["x"], "d.png", { type: "image/png" })] },
     });
 
@@ -394,7 +421,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
 
   it("udany zapis wariantu NICZEGO nie kasuje", async () => {
     await setup([icon()]);
-    fireEvent.change(slotFileInput("nes_logo", /^Dark$/), {
+    fireEvent.change(slotFileInput("nes_logo", /^Ciemny$/), {
       target: { files: [new File(["x"], "d.png", { type: "image/png" })] },
     });
 
@@ -404,7 +431,7 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
 
   it("pole pliku wariantu przyjmuje jawną listę rastrów, nie `image/*`", async () => {
     await setup([icon()]);
-    const accept = slotFileInput("nes_logo", /^Dark$/).getAttribute("accept") ?? "";
+    const accept = slotFileInput("nes_logo", /^Ciemny$/).getAttribute("accept") ?? "";
     expect(accept).not.toContain("image/*");
     expect(accept).not.toContain("svg");
     expect(accept).toContain("image/png");
@@ -414,14 +441,14 @@ describe("biblioteka ikon - trzy warianty jednej ikony", () => {
     // Przycisk, który nic nie robi, myli redaktora.
     await setup([icon({ url_dark: "" })]);
 
-    expect(within(slot("nes_logo", /^Dark$/)).getAllByRole("button")).toHaveLength(1);
+    expect(within(slot("nes_logo", /^Ciemny$/)).getAllByRole("button")).toHaveLength(1);
   });
 
   it("domyślny wariant zapisuje się natychmiast po wyborze", async () => {
     // Bez zapisu wybór ginie przy odświeżeniu i logo wraca do trybu auto.
     await setup([icon()]);
     fireEvent.keyDown(within(card("nes_logo")).getByRole("combobox"), { key: "ArrowDown" });
-    fireEvent.click(screen.getByRole("option", { name: /^Dark$/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^Ciemny$/ }));
 
     await waitFor(() => expect(h.upserts).toHaveLength(1));
     expect((h.upserts[0] as { payload: { default_variant: string } }).payload.default_variant).toBe(
@@ -447,7 +474,7 @@ describe("biblioteka ikon - usuwanie", () => {
   it("PYTA, nazywając ikonę po imieniu", async () => {
     // Ikona usuwana bez nazwy w pytaniu to zgadywanka przy kilkuset kartach.
     await setup([icon()]);
-    fireEvent.click(within(card("nes_logo")).getByTitle(/Usuń|Delete/));
+    fireEvent.click(within(card("nes_logo")).getByTitle(/^(Usuń|Delete)$/));
 
     await waitFor(() => expect(h.confirmCalls).toHaveLength(1));
     expect(String(h.confirmCalls[0].title)).toContain("nes_logo");
@@ -457,7 +484,7 @@ describe("biblioteka ikon - usuwanie", () => {
   it("odmowa NIE usuwa", async () => {
     h.confirmAnswer = false;
     await setup([icon()]);
-    fireEvent.click(within(card("nes_logo")).getByTitle(/Usuń|Delete/));
+    fireEvent.click(within(card("nes_logo")).getByTitle(/^(Usuń|Delete)$/));
 
     await waitFor(() => expect(h.confirmCalls).toHaveLength(1));
     expect(h.deletes).toHaveLength(0);
@@ -465,7 +492,7 @@ describe("biblioteka ikon - usuwanie", () => {
 
   it("zgoda usuwa wskazany wiersz", async () => {
     await setup([icon(), icon({ id: "i2", name: "druga" })]);
-    fireEvent.click(within(card("druga")).getByTitle(/Usuń|Delete/));
+    fireEvent.click(within(card("druga")).getByTitle(/^(Usuń|Delete)$/));
 
     await waitFor(() => expect(h.deletes).toEqual(["i2"]));
   });
@@ -491,11 +518,13 @@ describe("biblioteka ikon - wyszukiwanie i wydajność siatki", () => {
     await waitFor(() => expect(screen.getByText("1 / 2")).toBeInTheDocument());
   });
 
-  it("brak trafień mówi wprost, że kategoria jest pusta", async () => {
+  it("brak trafień mówi o wyszukiwaniu, a nie o pustej kategorii", async () => {
     await setup([icon()]);
     fireEvent.change(searchBox(), { target: { value: "nie-ma-takiej" } });
 
-    await waitFor(() => expect(screen.getByText(/Brak ikon|No icons/)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Żadna ikona nie pasuje do wyszukiwania.")).toBeInTheDocument(),
+    );
   });
 
   it("siatka renderuje PACZKAMI, nie całą biblioteką naraz", async () => {
@@ -541,7 +570,7 @@ describe("biblioteka ikon - import hurtem", () => {
 
   it("import trafia do rodzaju z AKTYWNEJ zakładki", async () => {
     await setup();
-    fireEvent.click(screen.getByRole("button", { name: /Flagi|Flags/ }));
+    openTab(/Flagi|Flags/);
     await waitFor(() => expect(h.listCalls).toContain("flag"));
     fireEvent.change(bulkInput(), {
       target: { files: [new File(["x"], "pl.png", { type: "image/png" })] },
@@ -684,7 +713,7 @@ describe("biblioteka ikon - przyciski sięgające po ukryte pola", () => {
   it("kafel wariantu otwiera wybór pliku po kliknięciu w podgląd", async () => {
     // Kafel jest jedynym celem kliknięcia - ukryte pole nie ma własnego.
     await setup([icon()]);
-    const kafel = within(card("nes_logo")).getByText(/^Dark$/).parentElement as HTMLElement;
+    const kafel = within(card("nes_logo")).getByText(/^Ciemny$/).parentElement as HTMLElement;
     const input = kafel.querySelector<HTMLInputElement>('input[type="file"]')!;
     const click = vi.fn();
     input.click = click;
@@ -711,14 +740,14 @@ describe("biblioteka ikon - etykieta w formularzu i błędy karty", () => {
   it("PORAŻKA zapisu z karty mówi o powodzie", async () => {
     h.upsertError = new Error("konflikt wersji");
     await setup([icon()]);
-    fireEvent.click(within(slotOf("nes_logo", /^Default$/)).getAllByRole("button")[1]);
+    fireEvent.click(within(slotOf("nes_logo", /^Domyślny$/)).getAllByRole("button")[1]);
 
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("konflikt wersji"));
   });
 
   it.each([
-    [/^Light$/, "url_light"],
-    [/^Dark$/, "url_dark"],
+    [/^Jasny$/, "url_light"],
+    [/^Ciemny$/, "url_dark"],
   ])("czyszczenie slotu %s zeruje WŁASNY adres", async (etykieta, klucz) => {
     await setup([
       icon({ url_light: "https://cdn.example/l.svg", url_dark: "https://cdn.example/d.svg" }),

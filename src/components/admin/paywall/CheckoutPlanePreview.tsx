@@ -28,9 +28,9 @@ export function CheckoutPlanePreview({ settings }: { settings: CheckoutSettings 
   });
   const keys = Object.keys(params).sort().join(", ");
   return (
-    <div className="rounded-md border border-border bg-muted/40 p-3">
-      <p className="text-xs font-medium">{t("adminPaywall.checkout.plane.title")}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
+    <div className="border-t border-border pt-4">
+      <h3 className="m-0 text-sm font-semibold">{t("adminPaywall.checkout.plane.title")}</h3>
+      <p className="m-0 mt-1 text-sm text-muted-foreground">
         {plane === "managed"
           ? t("adminPaywall.checkout.plane.managed")
           : t("adminPaywall.checkout.plane.merchant")}

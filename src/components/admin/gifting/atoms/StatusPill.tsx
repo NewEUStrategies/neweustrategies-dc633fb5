@@ -15,7 +15,7 @@ export function StatusPill({
         : "bg-muted text-muted-foreground border-border";
   return (
     <span
-      className={`inline-flex items-center h-6 px-2 rounded-[6px] border text-[11px] font-semibold uppercase tracking-wide ${cls}`}
+      className={`inline-flex h-6 items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-[11px] font-semibold leading-none ${cls}`}
     >
       {label}
     </span>

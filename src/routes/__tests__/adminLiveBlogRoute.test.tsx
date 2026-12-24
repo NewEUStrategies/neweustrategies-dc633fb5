@@ -282,7 +282,8 @@ beforeEach(() => {
   h.rpcGate = null;
   db().reset();
   db().setResponse("posts", () => ok([post()]));
-  db().setResponse("live_blog_entries", (chain) => (chain.has("select") ? ok([entry()]) : ok([])));
+  // Zapis z `.select("id")` też niesie ogniwo `select` - oddaje zmieniony wiersz.
+  db().setResponse("live_blog_entries", () => ok([entry()]));
 });
 
 afterEach(() => cleanup());
@@ -330,7 +331,7 @@ describe("admin.live-blog - kontrakt adresu (validateSearch)", () => {
   it("nagłówek dokumentu ma tytuł i nie jest pusty", async () => {
     const head = routeHead(LiveBlogRoute, {});
 
-    expect(head.meta).toContainEqual({ title: "Live Blog - Admin" });
+    expect(head.meta).toContainEqual({ title: "Live blog | New European Strategies" });
   });
 });
 
@@ -724,6 +725,38 @@ describe("admin.live-blog - edycja, przypięcie i usunięcie wpisu", () => {
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("adminToasts.deleted"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
+
+  it.each([
+    ["edycja", "update"],
+    ["przypięcie", "update"],
+    ["usunięcie", "delete"],
+  ] as const)("%s z zerem zmienionych wierszy to odmowa, nie sukces", async (what, verb) => {
+    // PostgREST przy cudzym wpisie zwraca zero wierszy z `error = null`.
+    db().setResponse("live_blog_entries", (chain) => ok(chain.has(verb) ? [] : [entry()]));
+    await openRelation();
+    await screen.findByText("Otwarcie obrad");
+    if (what === "edycja") {
+      fireEvent.click(button("adminMiscRoutes.liveBlog.edit"));
+      fireEvent.click(button("common.save"));
+    } else if (what === "przypięcie") {
+      fireEvent.click(button("adminMiscRoutes.liveBlog.pin"));
+    } else {
+      fireEvent.click(button("adminMiscRoutes.liveBlog.remove"));
+      await screen.findByRole("alertdialog");
+      fireEvent.click(button("adminMiscRoutes.liveBlog.confirmAction"));
+    }
+
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
+    expect(h.toastError.mock.calls[0][0]).toMatch(/Nic nie zmieniono/);
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("nieudany odczyt wpisów pokazuje błąd z ponowieniem, a nie „brak wpisów”", async () => {
+    db().setResponse("live_blog_entries", () => fail("test: awaria", "XX000"));
+    await openRelation();
+    expect(await screen.findByRole("alert", undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByText("adminMiscRoutes.liveBlog.empty")).toBeNull();
+  }, 15_000);
 
   it("ANULOWANIE pytania nie usuwa wpisu", async () => {
     await openRelation();

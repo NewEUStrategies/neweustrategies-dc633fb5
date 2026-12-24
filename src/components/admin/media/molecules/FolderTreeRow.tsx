@@ -43,34 +43,45 @@ export function FolderTreeRow({
       onContextMenu={(e) => e.preventDefault()}
     >
       {active ? (
-        <FolderOpen className="w-3.5 h-3.5 text-brand" />
+        <FolderOpen className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
       ) : (
-        <Folder className="w-3.5 h-3.5 text-muted-foreground" />
+        <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       )}
-      <span className="truncate flex-1">{label}</span>
+      {/* Przycisk, nie `span`: folder musi dać się wybrać z klawiatury. Klik
+          obsługuje wiersz (zdarzenie dociera do niego z przycisku). */}
+      <button
+        type="button"
+        aria-current={active ? "true" : undefined}
+        className="min-w-0 flex-1 truncate text-left"
+        title={label}
+      >
+        {label}
+      </button>
       {showActions && (
-        <span className="hidden group-hover:flex items-center gap-0.5">
+        <span className="flex items-center gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
           <button
             type="button"
-            className="p-0.5 hover:text-brand"
+            className="inline-flex size-5 items-center justify-center rounded hover:text-brand"
             onClick={(e) => {
               e.stopPropagation();
               onRename(path);
             }}
             aria-label={t("admin.media.rename")}
+            title={t("admin.media.rename")}
           >
-            <Pencil className="w-3 h-3" />
+            <Pencil className="size-3" aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="p-0.5 hover:text-destructive"
+            className="inline-flex size-5 items-center justify-center rounded hover:text-destructive"
             onClick={(e) => {
               e.stopPropagation();
               onDelete(path);
             }}
             aria-label={t("admin.delete")}
+            title={t("admin.delete")}
           >
-            <Trash2 className="w-3 h-3" />
+            <Trash2 className="size-3" aria-hidden="true" />
           </button>
         </span>
       )}

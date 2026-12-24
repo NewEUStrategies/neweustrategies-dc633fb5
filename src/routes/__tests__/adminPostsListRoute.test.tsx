@@ -32,6 +32,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 interface Counts {
   trash: number;
@@ -186,7 +187,7 @@ vi.mock("@/components/ui/tabs", async () => {
 function probe(name: string) {
   return (props: Record<string, unknown>) => {
     h.captured[name] = props;
-    return <div data-testid={name} />;
+    return <div data-testid={name}>{props.extraRight as ReactNode}</div>;
   };
 }
 
@@ -314,6 +315,17 @@ async function switchToTrash() {
   );
 }
 
+/** Cztery zapytania na jednej tabeli, rozpoznawane po kształcie łańcucha. */
+function listResponse(chain: RecordedChain) {
+  if (chain.has("range")) return { ...ok(h.rows), count: h.total };
+  const eqs = allArgs(chain, "eq");
+  if (eqs.some((a) => a[0] === "status")) return okCount(h.counts.missingEn);
+  // Licznik kosza i licznik widoku „kosz” mają IDENTYCZNY kształt
+  // (`not(deleted_at, is, null)`), więc atrapa oddaje im tę samą liczbę.
+  if (chain.has("not")) return okCount(h.counts.trash);
+  return okCount(h.counts.view);
+}
+
 beforeEach(() => {
   h.auth = { tenantId: "tenant-1", isAdmin: true };
   h.rows = [];
@@ -327,16 +339,7 @@ beforeEach(() => {
   db().reset();
   (h.rpc as Mock).mockClear();
   db().setResponse("profiles", () => ok(h.authors));
-  db().setResponse("posts", (chain) => {
-    // Cztery zapytania na jednej tabeli, rozpoznawane po kształcie łańcucha.
-    if (chain.has("range")) return { ...ok(h.rows), count: h.total };
-    const eqs = allArgs(chain, "eq");
-    if (eqs.some((a) => a[0] === "status")) return okCount(h.counts.missingEn);
-    // Licznik kosza i licznik widoku „kosz” mają IDENTYCZNY kształt
-    // (`not(deleted_at, is, null)`), więc atrapa oddaje im tę samą liczbę.
-    if (chain.has("not")) return okCount(h.counts.trash);
-    return okCount(h.counts.view);
-  });
+  db().setResponse("posts", listResponse);
   for (const name of Object.keys(h.fns)) fn(name).mockClear();
   fn("deletePost").mockResolvedValue(undefined);
   fn("duplicatePost").mockResolvedValue({ slug: "kopia-wpisu" });
@@ -492,7 +495,7 @@ describe("kontrakt zapytania listy", () => {
     await renderList();
 
     await waitFor(() => expect(screen.getByText("admin.posts.empty")).toBeInTheDocument());
-    expect(screen.getByText(/^0 admin\.posts\.count$/)).toBeInTheDocument();
+    expect(screen.getByText('admin.posts.total {"count":0}')).toBeInTheDocument();
     expect(screen.getByText("admin.list.tabs.trash")).toBeInTheDocument();
   });
 
@@ -503,12 +506,21 @@ describe("kontrakt zapytania listy", () => {
     expect(screen.getByText("Mój wpis")).toBeInTheDocument();
   });
 
-  it("BŁĄD zapytania nie zabiera ekranu", async () => {
+  it("BŁĄD zapytania mówi o błędzie i daje ponowić, zamiast udawać pustkę", async () => {
     db().setResponse("posts", () => fail("statement timeout"));
     await render();
 
-    await waitFor(() => expect(screen.getByText("admin.posts.title")).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByText("admin.posts.empty")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("admin.posts.title"),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("admin.loadFailed");
+    expect(screen.queryByText("admin.posts.empty")).toBeNull();
+
+    h.rows = [post()];
+    h.total = 1;
+    db().setResponse("posts", listResponse);
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    await waitFor(() => expect(screen.getByText("Mój wpis")).toBeInTheDocument());
   });
 });
 
@@ -1136,7 +1148,9 @@ describe("akcje masowe", () => {
     expect(fn("bulkMigratePostsToBlocks")).toHaveBeenCalledWith({
       data: { ids: ["p-1", "p-2"] },
     });
-    expect(toast().success).toHaveBeenCalledWith("Skonwertowano: 1/2");
+    expect(toast().success).toHaveBeenCalledWith(
+      'admin.bulkResult.migrated {"migrated":1,"total":2}',
+    );
     await waitFor(() => expect(props("bulk").count).toBe(0));
   });
 

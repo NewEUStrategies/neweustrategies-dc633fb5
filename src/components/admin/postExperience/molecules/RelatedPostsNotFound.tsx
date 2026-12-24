@@ -14,5 +14,5 @@ import { ensureI18n } from "@/lib/i18n-admin-related-posts";
 export function RelatedPostsNotFound() {
   ensureI18n();
   const { t } = useTranslation();
-  return <div className="p-8">{t("adminRelatedPosts.notFound")}</div>;
+  return <div className="text-muted-foreground">{t("adminRelatedPosts.notFound")}</div>;
 }

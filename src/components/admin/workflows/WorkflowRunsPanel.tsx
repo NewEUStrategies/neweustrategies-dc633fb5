@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-workflows";
 import { useQuery } from "@tanstack/react-query";
 import { History, Loader2, RefreshCw, Route as RouteIcon } from "lucide-react";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -60,7 +61,10 @@ export function WorkflowRunsPanel({
             onFilterChange({ ...filter, workflowId: value === ALL ? null : value })
           }
         >
-          <SelectTrigger className="w-full sm:w-[260px]">
+          <SelectTrigger
+            className="w-full sm:w-[260px]"
+            aria-label={t("adminWorkflows.runs.filterWorkflow")}
+          >
             <SelectValue placeholder={t("adminWorkflows.runs.filterWorkflow")} />
           </SelectTrigger>
           <SelectContent>
@@ -81,7 +85,10 @@ export function WorkflowRunsPanel({
             })
           }
         >
-          <SelectTrigger className="w-full sm:w-[180px]">
+          <SelectTrigger
+            className="w-full sm:w-[180px]"
+            aria-label={t("adminWorkflows.runs.filterStatus")}
+          >
             <SelectValue placeholder={t("adminWorkflows.runs.filterStatus")} />
           </SelectTrigger>
           <SelectContent>
@@ -92,15 +99,14 @@ export function WorkflowRunsPanel({
         </Select>
         <Button
           variant="outline"
-          size="sm"
           className="ml-auto"
           onClick={() => void runsQuery.refetch()}
           disabled={runsQuery.isFetching}
         >
           {runsQuery.isFetching ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+            <Loader2 className="animate-spin" aria-hidden />
           ) : (
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+            <RefreshCw aria-hidden />
           )}
           {t("adminWorkflows.runs.refresh")}
         </Button>
@@ -113,6 +119,12 @@ export function WorkflowRunsPanel({
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               {t("adminWorkflows.common.loading")}
             </div>
+          ) : runsQuery.isError ? (
+            <AdminLoadError
+              message={t("adminWorkflows.common.loadError")}
+              retrying={runsQuery.isFetching}
+              onRetry={() => void runsQuery.refetch()}
+            />
           ) : rows.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-10 text-center text-sm text-muted-foreground">
               <History className="h-6 w-6" aria-hidden />
@@ -131,7 +143,9 @@ export function WorkflowRunsPanel({
                       {t("adminWorkflows.runs.colSteps")}
                     </TableHead>
                     <TableHead>{t("adminWorkflows.runs.colError")}</TableHead>
-                    <TableHead />
+                    <TableHead>
+                      <span className="sr-only">{t("adminWorkflows.runs.trace")}</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -171,10 +185,10 @@ export function WorkflowRunsPanel({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 gap-1 px-2 text-xs"
+                              className="gap-1 text-xs"
                               onClick={() => onShowTrace(correlationId)}
                             >
-                              <RouteIcon className="h-3.5 w-3.5" aria-hidden />
+                              <RouteIcon aria-hidden />
                               {t("adminWorkflows.runs.trace")}
                             </Button>
                           )}

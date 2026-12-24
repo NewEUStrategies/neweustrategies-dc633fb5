@@ -50,6 +50,7 @@ import {
   PartialTag,
 } from "@/components/admin/seo/ContentCoverageNotice";
 import { ExternalLink } from "@/lib/lucide-shim";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n } from "@/lib/i18n-admin-seo-hub";
 import {
   auditBrandSeo,
@@ -85,7 +86,11 @@ export const Route = createFileRoute("/admin/seo/")({
   component: SeoDashboard,
   // Literał, nie `t()` - `head()` czytające słownik wciąga jego graf do chunku
   // wejściowego KAŻDEJ strony (scripts/check-entry-purity.ts).
-  head: () => ({ meta: [{ title: "SEO - Kokpit" }] }),
+  head: () =>
+    adminPageHead(
+      "Kokpit SEO",
+      "Stan SEO całego serwisu: marka w wyszukiwarce, braki w treściach i pliki dla robotów.",
+    ),
 });
 
 /** Czy ta treść jest „gotowa": ma oba opisy i własną kartę. */
@@ -100,7 +105,8 @@ function isContentComplete(status: SeoContentStatus): boolean {
 interface Tile {
   key: string;
   label: string;
-  value: number;
+  /** `null` = odczyt w drodze albo nieudany - kafelek pokazuje „-", nie „0". */
+  value: number | null;
   tone: string;
 }
 
@@ -110,8 +116,12 @@ function TileGrid({ tiles, partial = false }: { tiles: readonly Tile[]; partial?
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {tiles.map((tile) => (
         <div key={tile.key} className="rounded-lg border border-border bg-card p-3">
-          <div className={`text-2xl font-bold tabular-nums ${tile.tone}`}>{tile.value}</div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div
+            className={`text-2xl font-semibold tabular-nums ${tile.value === null ? "" : tile.tone}`}
+          >
+            {tile.value ?? "-"}
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
             {tile.label}
             {partial ? <PartialTag /> : null}
           </div>
@@ -153,6 +163,7 @@ function SeoDashboard() {
   // się ustalić - ale dopiero po udanym odczycie obu tabel (awarię komunikuje
   // osobny stan, a w trakcie ładowania „nieznane" byłoby fałszywym alarmem).
   const contentPartial = contentSettled && !contentReadFailed && coverage.state !== "complete";
+  const contentKnown = contentSettled && !contentReadFailed;
   // Ponawiamy WYŁĄCZNIE tabelę, która padła - udany odczyt drugiej zostaje w cache.
   const retryContent = () => {
     if (postsQuery.isError) void postsQuery.refetch();
@@ -247,12 +258,12 @@ function SeoDashboard() {
 
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
           <div>
-            <div className="text-[11px] text-muted-foreground">{t("adminSeoHub.scoreLabel")}</div>
+            <div className="text-xs text-muted-foreground">{t("adminSeoHub.scoreLabel")}</div>
             <div className="mt-1">
               <SeoScorePill score={score} grade={seoGrade(score)} />
             </div>
           </div>
-          <p className="text-[11px] text-muted-foreground">{t("adminSeoHub.scoreHint")}</p>
+          <p className="text-xs text-muted-foreground">{t("adminSeoHub.scoreHint")}</p>
         </div>
 
         <TileGrid
@@ -261,13 +272,13 @@ function SeoDashboard() {
               key: "errors",
               label: t("adminSeoHub.tileErrors"),
               value: severity.errors,
-              tone: severity.errors ? "text-destructive" : "text-emerald-500",
+              tone: severity.errors ? "text-destructive" : "text-foreground",
             },
             {
               key: "warnings",
               label: t("adminSeoHub.tileWarnings"),
               value: severity.warnings,
-              tone: severity.warnings ? "text-brand" : "text-emerald-500",
+              tone: severity.warnings ? "text-brand-ink dark:text-brand" : "text-foreground",
             },
           ]}
         />
@@ -275,10 +286,10 @@ function SeoDashboard() {
         <BrandFindingList findings={findings} emptyKey="adminSeoHub.allGood" />
 
         <div className="flex flex-wrap gap-4 text-xs">
-          <Link to="/admin/seo/homepage" className="text-brand hover:underline">
+          <Link to="/admin/seo/homepage" className="text-brand-ink hover:underline dark:text-brand">
             {t("adminSeoHub.openHomepage")}
           </Link>
-          <Link to="/admin/seo/social" className="text-brand hover:underline">
+          <Link to="/admin/seo/social" className="text-brand-ink hover:underline dark:text-brand">
             {t("adminSeoHub.openSocial")}
           </Link>
         </div>
@@ -287,9 +298,6 @@ function SeoDashboard() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">{t("adminSeoHub.sectionContent")}</h2>
         {contentReadFailed ? (
-          // Zera w kafelkach niżej NIE są stanem serwisu - odczyt padł. Bez
-          // tego komunikatu kokpit raportowałby „0 treści bez opisu" jako
-          // dobrą wiadomość.
           <ContentReadError onRetry={retryContent} />
         ) : contentPartial ? (
           <ContentCoverageNotice coverage={coverage} />
@@ -300,27 +308,34 @@ function SeoDashboard() {
             {
               key: "total",
               label: t("adminSeoHub.tileContent"),
-              value: contentSummary.total,
+              value: contentKnown ? contentSummary.total : null,
               tone: "text-foreground",
             },
             {
               key: "missing",
               label: t("adminSeoHub.tileMissingDesc"),
-              value: contentSummary.missingDescription,
-              tone: contentSummary.missingDescription ? "text-destructive" : "text-emerald-500",
+              value: contentKnown ? contentSummary.missingDescription : null,
+              tone: contentSummary.missingDescription ? "text-destructive" : "text-foreground",
             },
             {
               key: "image",
               label: t("adminSeoHub.tileDefaultImage"),
-              value: contentSummary.defaultImage,
-              tone: contentSummary.defaultImage ? "text-brand" : "text-emerald-500",
+              value: contentKnown ? contentSummary.defaultImage : null,
+              tone: contentSummary.defaultImage
+                ? "text-brand-ink dark:text-brand"
+                : "text-foreground",
             },
           ]}
         />
-        <p className="text-xs text-muted-foreground">
-          {t("adminSeoHub.contentSummary", { done: contentDone, total: contentSummary.total })}
-        </p>
-        <Link to="/admin/seo/content" className="text-xs text-brand hover:underline">
+        {contentKnown ? (
+          <p className="m-0 text-xs text-muted-foreground">
+            {t("adminSeoHub.contentSummary", { done: contentDone, total: contentSummary.total })}
+          </p>
+        ) : null}
+        <Link
+          to="/admin/seo/content"
+          className="text-xs text-brand-ink hover:underline dark:text-brand"
+        >
           {t("adminSeoHub.openContent")}
         </Link>
       </section>
@@ -330,7 +345,7 @@ function SeoDashboard() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">{t("adminSeoHub.sectionPrimaryNav")}</h2>
         <p className="text-xs text-muted-foreground">{t("adminSeoHub.primaryNavIntro")}</p>
-        <ol className="overflow-hidden rounded-lg border border-border text-sm">
+        <ol className="m-0 list-none overflow-hidden rounded-md border border-border bg-card p-0 text-sm">
           {sections.map((section, i) => (
             <li
               key={section.href}
@@ -346,7 +361,7 @@ function SeoDashboard() {
                   href={`${publicOrigin}${section.href}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ml-auto inline-flex items-center gap-1 font-mono text-xs text-brand hover:underline"
+                  className="ml-auto inline-flex items-center gap-1 font-mono text-xs text-brand-ink hover:underline dark:text-brand"
                 >
                   {section.href}
                   <ExternalLink className="h-3 w-3 shrink-0" />
@@ -369,7 +384,7 @@ function SeoDashboard() {
             {t("adminSeoHub.noPublicDomain")}
           </p>
         ) : null}
-        <div className="overflow-hidden rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
           <table className="w-full text-sm">
             <tbody>
               {MACHINE_SURFACES.map((file) => (
@@ -390,7 +405,7 @@ function SeoDashboard() {
                           href={`${publicOrigin}${file.path}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-brand hover:underline"
+                          className="inline-flex items-center gap-1 text-brand-ink hover:underline dark:text-brand"
                         >
                           {t("adminSeoHub.open")}
                           <ExternalLink className="h-3 w-3 shrink-0" />
@@ -400,7 +415,7 @@ function SeoDashboard() {
                             href={`${publicOrigin}${localizedPath(file.path, "en")}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-brand hover:underline"
+                            className="inline-flex items-center gap-1 text-brand-ink hover:underline dark:text-brand"
                           >
                             {t("adminSeoHub.fileOpenEn")}
                             <ExternalLink className="h-3 w-3 shrink-0" />
@@ -418,7 +433,7 @@ function SeoDashboard() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">{t("adminSeoHub.sectionShortcuts")}</h2>
-        <div className="overflow-hidden rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
           <table className="w-full text-sm">
             <tbody>
               {shortcuts.map((row) => (
@@ -426,7 +441,7 @@ function SeoDashboard() {
                   <td className="w-1/3 px-3 py-2 align-top font-medium">{row.label}</td>
                   <td className="px-3 py-2 align-top text-xs text-muted-foreground">{row.hint}</td>
                   <td className="w-24 px-3 py-2 text-right align-top">
-                    <Link to={row.to} className="text-brand hover:underline">
+                    <Link to={row.to} className="text-brand-ink hover:underline dark:text-brand">
                       {t("adminSeoHub.open")}
                     </Link>
                   </td>

@@ -71,13 +71,20 @@ const settings = (over: Partial<PostLayoutSettings> = {}): PostLayoutSettings =>
   ...over,
 });
 
-function renderPanel(persisted: Partial<PostLayoutSettings> = {}) {
+/** Odpowiedź na zapis - odczyt edytora dostaje zawsze wiersz najemcy. */
+let writeResult = ok(null);
+
+async function renderPanel(persisted: Partial<PostLayoutSettings> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(["post-layout-settings"], settings(persisted));
+  from().setResponse("post_layout_settings", (chain) =>
+    chain.has("upsert") ? writeResult : ok(settings(persisted)),
+  );
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return { queryClient, ...render(<PostLayoutsSettingsPanel />, { wrapper }) };
+  const view = { queryClient, ...render(<PostLayoutsSettingsPanel />, { wrapper }) };
+  await screen.findAllByRole("switch");
+  return view;
 }
 
 const writeChains = () =>
@@ -122,20 +129,20 @@ beforeEach(() => {
   vi.clearAllMocks();
   from().reset();
   rpc().mockResolvedValue({ data: "tenant-1", error: null });
-  from().setResponse("post_layout_settings", ok(null));
+  writeResult = ok(null);
 });
 
 describe("PostLayoutsSettingsPanel - co widać", () => {
-  it("panel ma JEDEN nagłówek pierwszego poziomu i nie montuje własnej powłoki", () => {
-    const { container } = renderPanel();
+  it("panel ma JEDEN nagłówek pierwszego poziomu i nie montuje własnej powłoki", async () => {
+    const { container } = await renderPanel();
     expect(container.querySelector("[data-admin-shell]")).toBeNull();
     expect(
       screen.getByRole("heading", { level: 1, name: "adminLayouts.postLayouts.pageTitle" }),
     ).toBeInTheDocument();
   });
 
-  it("CZTERY grupy formatów wpisu, każda jako nagłówek sekcji", () => {
-    renderPanel();
+  it("CZTERY grupy formatów wpisu, każda jako nagłówek sekcji", async () => {
+    await renderPanel();
     const headings = screen.getAllByRole("heading", { level: 2 }).map((n) => n.textContent);
     expect(headings).toEqual(
       expect.arrayContaining([
@@ -147,8 +154,8 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     );
   });
 
-  it("każdy preset stoi w DWÓCH wariantach, oba jako przyciski z nazwą", () => {
-    renderPanel();
+  it("każdy preset stoi w DWÓCH wariantach, oba jako przyciski z nazwą", async () => {
+    await renderPanel();
     const first = STANDARD_LAYOUTS[0];
     expect(variantButton("standard", first.label, false)).toBeInTheDocument();
     expect(variantButton("standard", first.label, true)).toBeInTheDocument();
@@ -157,11 +164,11 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     );
   });
 
-  it("nazwa opcji mówi, której GRUPY formatów dotyczy - nazwy są UNIKALNE", () => {
+  it("nazwa opcji mówi, której GRUPY formatów dotyczy - nazwy są UNIKALNE", async () => {
     // Ten sam preset stoi w kilku katalogach z identyczną etykietą wariantu.
     // Bez przedrostka grupy użytkownik czytnika ekranu słyszał cztery razy
     // „Layout 1 - bez sidebara" i nie wiedział, który format ustawia.
-    renderPanel();
+    await renderPanel();
     const names = screen
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label"))
@@ -170,9 +177,9 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("WYBRANY wariant ogłasza `aria-pressed`, drugi wariant tego samego presetu nie", () => {
+  it("WYBRANY wariant ogłasza `aria-pressed`, drugi wariant tego samego presetu nie", async () => {
     const preset = STANDARD_LAYOUTS.find((p) => p.hasSidebar) ?? STANDARD_LAYOUTS[0];
-    renderPanel({ standard_layout: preset.id });
+    await renderPanel({ standard_layout: preset.id });
     expect(variantButton("standard", preset.label, true)).toHaveAttribute(
       "aria-pressed",
       String(preset.hasSidebar),
@@ -183,8 +190,8 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     );
   });
 
-  it("podgląd na żywo jest OSOBNYM regionem z nazwą, po jednym na grupę", () => {
-    renderPanel();
+  it("podgląd na żywo jest OSOBNYM regionem z nazwą, po jednym na grupę", async () => {
+    await renderPanel();
     const previews = screen.getAllByRole("complementary", {
       name: "adminLayouts.postLayouts.livePreview",
     });
@@ -192,9 +199,9 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     expect(within(previews[0]).getAllByRole("listitem").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("podsumowanie presetu opisuje SIDEBAR kluczem stanu, nie kolorem miniatury", () => {
+  it("podsumowanie presetu opisuje SIDEBAR kluczem stanu, nie kolorem miniatury", async () => {
     const preset = STANDARD_LAYOUTS.find((p) => p.hasSidebar) ?? STANDARD_LAYOUTS[0];
-    renderPanel({ standard_layout: preset.id });
+    await renderPanel({ standard_layout: preset.id });
     const preview = screen.getAllByRole("complementary", {
       name: "adminLayouts.postLayouts.livePreview",
     })[0];
@@ -205,11 +212,11 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     expect(within(preview).getByText("adminLayouts.postLayouts.sidebarRow")).toBeInTheDocument();
   });
 
-  it("TRZY pola proporcji, każde z etykietą Z PARAMETREM, nie z nazwą kolumny bazy", () => {
+  it("TRZY pola proporcji, każde z etykietą Z PARAMETREM, nie z nazwą kolumny bazy", async () => {
     // Kopia budowała etykietę przez `k.replace("featured_ratio_", "Layout ")`,
     // więc administrator widział „Layout l6" - nazwa techniczna wyciekała
     // do interfejsu i nie dawała się przetłumaczyć.
-    renderPanel();
+    await renderPanel();
     for (const layout of ["6", "10", "11"]) {
       expect(
         screen.getByRole("spinbutton", {
@@ -220,25 +227,25 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     expect(screen.queryByText(/featured_ratio_/)).toBeNull();
   });
 
-  it("DWANAŚCIE wierszy typografii, każdy z suwakiem i polem liczbowym na tę samą wartość", () => {
-    renderPanel();
+  it("DWANAŚCIE wierszy typografii, każdy z suwakiem i polem liczbowym na tę samą wartość", async () => {
+    await renderPanel();
     const sliders = screen.getAllByRole("slider");
     expect(sliders).toHaveLength(12);
     // Trzy pola proporcji + dwanaście pól typografii.
     expect(screen.getAllByRole("spinbutton")).toHaveLength(15);
   });
 
-  it("JEDENAŚCIE przełączników to PRAWDZIWE przełączniki z nazwą i stanem", () => {
+  it("JEDENAŚCIE przełączników to PRAWDZIWE przełączniki z nazwą i stanem", async () => {
     // Kopia miała własny `<button>` bez `role="switch"`, bez `aria-checked`
     // i bez nazwy - czytnik ekranu słyszał jedenaście bezimiennych przycisków.
-    renderPanel();
+    await renderPanel();
     const switches = screen.getAllByRole("switch");
     expect(switches).toHaveLength(11);
     expect(switches.every((s) => s.hasAttribute("aria-checked"))).toBe(true);
   });
 
-  it("stan przełącznika idzie Z USTAWIEŃ, nie z wartości domyślnej komponentu", () => {
-    renderPanel({ show_citation: false, show_author_card: true });
+  it("stan przełącznika idzie Z USTAWIEŃ, nie z wartości domyślnej komponentu", async () => {
+    await renderPanel({ show_citation: false, show_author_card: true });
     expect(
       screen.getByRole("switch", { name: /adminLayouts\.postLayouts\.citationBox/ }),
     ).toHaveAttribute("aria-checked", "false");
@@ -247,8 +254,8 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
     ).toHaveAttribute("aria-checked", "true");
   });
 
-  it("preset BEZ rekomendowanej grafiki pokazuje oznaczenie braku, nie puste miejsce", () => {
-    renderPanel();
+  it("preset BEZ rekomendowanej grafiki pokazuje oznaczenie braku, nie puste miejsce", async () => {
+    await renderPanel();
     const badges = screen.getAllByText("adminLayouts.postLayouts.none");
     expect(badges.length).toBeGreaterThan(0);
     expect(badges[0].className).toContain("bg-muted");
@@ -267,14 +274,29 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
     expect(screen.queryByRole("switch")).toBeNull();
   });
 
+  it("BŁĄD odczytu to komunikat i ponowienie, nie formularz z domyślnymi do zapisania", async () => {
+    from().setResponse("post_layout_settings", fail("permission denied", "42501"));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<PostLayoutsSettingsPanel />, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    from().setResponse("post_layout_settings", ok(settings()));
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect((await screen.findAllByRole("switch")).length).toBeGreaterThan(0);
+  });
+
   it("ODŚWIEŻENIE W TLE nie przestawia punktu odniesienia w trakcie edycji", async () => {
     // Odniesienie jest zamrożone razem ze szkicem. Bez tego nowa odpowiedź
     // serwera stawałaby się punktem odniesienia w trakcie edycji i „niezapisane
     // zmiany" gasłyby same, choć użytkownik niczego nie zapisał.
-    const { queryClient } = renderPanel({ show_citation: true });
+    const { queryClient } = await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     expect(saveButton()).not.toBeDisabled();
-    queryClient.setQueryData(["post-layout-settings"], settings({ show_citation: false }));
+    queryClient.setQueryData(["post-layout-settings", "admin"], settings({ show_citation: false }));
     await waitFor(() => expect(saveButton()).not.toBeDisabled());
     expect(screen.getByRole("switch", { name: /citationBox/ })).toHaveAttribute(
       "aria-checked",
@@ -282,21 +304,21 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
     );
   });
 
-  it("BEZ ZMIAN zapis i reset są wyłączone - kopia miała surowy przycisk bez stanu", () => {
-    renderPanel();
+  it("BEZ ZMIAN zapis i reset są wyłączone - kopia miała surowy przycisk bez stanu", async () => {
+    await renderPanel();
     expect(saveButton()).toBeDisabled();
     expect(resetButton()).toBeDisabled();
   });
 
-  it("pierwsza zmiana odblokowuje zapis", () => {
-    renderPanel({ show_citation: true });
+  it("pierwsza zmiana odblokowuje zapis", async () => {
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     expect(saveButton()).not.toBeDisabled();
     expect(resetButton()).not.toBeDisabled();
   });
 
-  it("RESET wraca do stanu z bazy i nie zapisuje", () => {
-    renderPanel({ show_citation: true });
+  it("RESET wraca do stanu z bazy i nie zapisuje", async () => {
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(resetButton());
     expect(screen.getByRole("switch", { name: /citationBox/ })).toHaveAttribute(
@@ -307,7 +329,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   });
 
   it("zapis to UPSERT z konfliktem na `tenant_id`, BEZ pola `tenant_id` ze szkicu", async () => {
-    renderPanel({ show_citation: true });
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
@@ -316,7 +338,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   });
 
   it("wiersz jedzie z tenantem rozstrzygniętym po stronie serwera", async () => {
-    renderPanel({ show_citation: true });
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
@@ -325,7 +347,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   });
 
   it("UDANY zapis melduje sukces i wygasza przycisk", async () => {
-    const { queryClient } = renderPanel({ show_citation: true });
+    const { queryClient } = await renderPanel({ show_citation: true });
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
@@ -336,7 +358,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   it("UDANY zapis WYGASZA przyciski - nie ma juz czego zapisywac", async () => {
     // Bez przesunięcia stanu odniesienia „niezapisane zmiany" zostawały
     // prawdziwe po zapisie: oba przyciski czynne, choć baza jest już zgodna.
-    renderPanel({ show_citation: true });
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
@@ -347,7 +369,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   it("po UDANYM zapisie przywrócenie nie cofa do stanu SPRZED zapisu", async () => {
     // To jest sedno usterki: stare odniesienie znaczyło, że przywrócenie
     // wyrzucało dokładnie to, co administrator właśnie utrwalił.
-    renderPanel({ show_citation: true, show_author_card: true });
+    await renderPanel({ show_citation: true, show_author_card: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
@@ -364,8 +386,8 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   });
 
   it("NIEUDANY zapis NIE przesuwa odniesienia - zmiany zostają niezapisane", async () => {
-    from().setResponse("post_layout_settings", fail("permission denied", "42501"));
-    renderPanel({ show_citation: true });
+    writeResult = fail("permission denied", "42501");
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastError).toHaveBeenCalled());
@@ -374,8 +396,8 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
   });
 
   it("NIEUDANY zapis melduje błąd z treścią, a szkic zostaje", async () => {
-    from().setResponse("post_layout_settings", fail("permission denied", "42501"));
-    renderPanel({ show_citation: true });
+    writeResult = fail("permission denied", "42501");
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -393,7 +415,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
     // na komunikat zapasowy - i to jest tu istotne: bez gałęzi awaryjnej
     // użytkownik nie dostałby żadnego komunikatu.
     rpc().mockResolvedValue({ data: null, error: { message: "jwt expired" } });
-    renderPanel({ show_citation: true });
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -405,7 +427,7 @@ describe("PostLayoutsSettingsPanel - stan wczytywania i zapis", () => {
 
   it("wyjątek Z TREŚCIĄ przekazuje ją do komunikatu", async () => {
     rpc().mockRejectedValue(new Error("network down"));
-    renderPanel({ show_citation: true });
+    await renderPanel({ show_citation: true });
     fireEvent.click(screen.getByRole("switch", { name: /citationBox/ }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -419,7 +441,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
     // Dwa osobne `setState` czytałyby ten sam stan z domknięcia, więc drugie
     // kasowałoby pierwsze - stąd jedna łata w regule.
     const target = STANDARD_LAYOUTS[1];
-    renderPanel({ standard_layout: STANDARD_LAYOUTS[0].id });
+    await renderPanel({ standard_layout: STANDARD_LAYOUTS[0].id });
     fireEvent.click(variantButton("standard", target.label, true));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
@@ -429,7 +451,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
 
   it("wybór wariantu BEZ sidebara zapisuje nadpisanie `false`, nie brak wpisu", async () => {
     const target = STANDARD_LAYOUTS.find((p) => p.hasSidebar) ?? STANDARD_LAYOUTS[0];
-    renderPanel({ standard_layout: target.id });
+    await renderPanel({ standard_layout: target.id });
     fireEvent.click(variantButton("standard", target.label, false));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
@@ -441,7 +463,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   it("nadpisanie innego presetu ZOSTAJE po wyborze kolejnego", async () => {
     const first = STANDARD_LAYOUTS[0];
     const second = STANDARD_LAYOUTS[1];
-    renderPanel({ layout_sidebar_overrides: { [first.id]: true } });
+    await renderPanel({ layout_sidebar_overrides: { [first.id]: true } });
     fireEvent.click(variantButton("standard", second.label, false));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
@@ -452,7 +474,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   });
 
   it("KAŻDA grupa formatów zapisuje się w SWOIM polu", async () => {
-    renderPanel();
+    await renderPanel();
     const video = screen.getAllByRole("heading", {
       level: 2,
       name: "adminLayouts.postLayouts.group.video",
@@ -467,7 +489,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   });
 
   it("proporcja obrazu jest przycinana do granic panelu", async () => {
-    renderPanel();
+    await renderPanel();
     fireEvent.change(
       screen.getByRole("spinbutton", {
         name: "adminLayouts.postLayouts.featuredRatioField(layout=6)",
@@ -480,7 +502,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   });
 
   it("SUWAK typografii i POLE liczbowe zmieniają to samo ustawienie", async () => {
-    renderPanel();
+    await renderPanel();
     const sliders = screen.getAllByRole("slider");
     fireEvent.change(sliders[0], { target: { value: "48" } });
     const spinbuttons = screen.getAllByRole("spinbutton");
@@ -492,7 +514,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   });
 
   it("wartość typografii PONAD granicą jest przycięta", async () => {
-    renderPanel();
+    await renderPanel();
     fireEvent.change(screen.getAllByRole("spinbutton")[3], { target: { value: "500" } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
@@ -500,7 +522,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   });
 
   it("przełączniki centrowania i stopki jadą do bazy pod swoimi kluczami", async () => {
-    renderPanel({ center_header: false, show_prev_next: true, auto_load_next_post: false });
+    await renderPanel({ center_header: false, show_prev_next: true, auto_load_next_post: false });
     fireEvent.click(screen.getByRole("switch", { name: /centerTitle/ }));
     fireEvent.click(screen.getByRole("switch", { name: /prevNext/ }));
     fireEvent.click(screen.getByRole("switch", { name: /autoLoadNext/ }));

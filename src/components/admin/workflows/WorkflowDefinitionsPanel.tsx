@@ -4,7 +4,7 @@
 // naturalnie w gridzie na każdej szerokości.
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-workflows";
-import { AlertTriangle, Pencil, PlusCircle, ScrollText, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Pencil, PlusCircle, ScrollText, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +25,7 @@ import {
   type WorkflowDefinitionRow,
   type WorkflowRunStats,
 } from "@/lib/admin/workflows";
+import { cn } from "@/lib/utils";
 import { DateTimeText, EventTypeChip, StepChips } from "./atoms";
 
 interface WorkflowDefinitionsPanelProps {
@@ -50,7 +51,16 @@ export function WorkflowDefinitionsPanel({
 }: WorkflowDefinitionsPanelProps) {
   const { t } = useTranslation();
 
-  if (!loading && definitions.length === 0) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+        {t("adminWorkflows.common.loading")}
+      </div>
+    );
+  }
+
+  if (definitions.length === 0) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -58,8 +68,8 @@ export function WorkflowDefinitionsPanel({
           <p className="max-w-md text-sm text-muted-foreground">
             {t("adminWorkflows.definitions.empty")}
           </p>
-          <Button onClick={onCreate}>
-            <PlusCircle className="mr-2 h-4 w-4" aria-hidden />
+          <Button variant="outline" onClick={onCreate}>
+            <PlusCircle aria-hidden />
             {t("adminWorkflows.definitions.newRecipe")}
           </Button>
         </CardContent>
@@ -73,7 +83,7 @@ export function WorkflowDefinitionsPanel({
         const rowStats = stats.get(row.id);
         const conditionPairs = conditionToPairs(row.condition);
         return (
-          <Card key={row.id} className={row.enabled ? "" : "opacity-70"}>
+          <Card key={row.id}>
             <CardHeader className="pb-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
@@ -100,7 +110,8 @@ export function WorkflowDefinitionsPanel({
                 <Switch
                   checked={row.enabled}
                   onCheckedChange={(enabled) => onToggle(row, enabled)}
-                  aria-label={
+                  aria-label={t("adminWorkflows.definitions.enabledLabel", { name: row.name })}
+                  title={
                     row.enabled
                       ? t("adminWorkflows.common.enabled")
                       : t("adminWorkflows.common.disabled")
@@ -109,20 +120,20 @@ export function WorkflowDefinitionsPanel({
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              <dl className="grid gap-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+              <dl className={cn("m-0 grid gap-2 text-sm", !row.enabled && "opacity-70")}>
+                <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+                  <dt className="text-xs text-muted-foreground">
                     {t("adminWorkflows.definitions.trigger")}
                   </dt>
-                  <dd>
+                  <dd className="m-0 min-w-0">
                     <EventTypeChip type={row.trigger_event_type} />
                   </dd>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+                  <dt className="text-xs text-muted-foreground">
                     {t("adminWorkflows.definitions.condition")}
                   </dt>
-                  <dd className="flex flex-wrap gap-1">
+                  <dd className="m-0 flex min-w-0 flex-wrap gap-1">
                     {conditionPairs.length === 0 ? (
                       <span className="text-xs text-muted-foreground">
                         {t("adminWorkflows.definitions.conditionNone")}
@@ -131,7 +142,7 @@ export function WorkflowDefinitionsPanel({
                       conditionPairs.map((pair) => (
                         <code
                           key={pair.key}
-                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]"
+                          className="inline-flex min-h-5 items-center break-all rounded bg-muted px-1.5 font-mono text-[11px] leading-tight"
                         >
                           {pair.key} = {pair.value}
                         </code>
@@ -139,11 +150,11 @@ export function WorkflowDefinitionsPanel({
                     )}
                   </dd>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+                  <dt className="text-xs text-muted-foreground">
                     {t("adminWorkflows.definitions.steps")}
                   </dt>
-                  <dd>
+                  <dd className="m-0 min-w-0">
                     <StepChips steps={row.steps} />
                   </dd>
                 </div>
@@ -161,7 +172,7 @@ export function WorkflowDefinitionsPanel({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2"
+                    className="px-2"
                     onClick={() => onShowRuns(row)}
                   >
                     {t("adminWorkflows.definitions.showRuns")}
@@ -169,21 +180,23 @@ export function WorkflowDefinitionsPanel({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7"
+
                     onClick={() => onEdit(row)}
                     aria-label={t("adminWorkflows.definitions.edit")}
+                    title={t("adminWorkflows.definitions.edit")}
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    <Pencil aria-hidden />
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        className="text-muted-foreground hover:text-destructive"
                         aria-label={t("adminWorkflows.definitions.delete")}
+                        title={t("adminWorkflows.definitions.delete")}
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                        <Trash2 aria-hidden />
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>

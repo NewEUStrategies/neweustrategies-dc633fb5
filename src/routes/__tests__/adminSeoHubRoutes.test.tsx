@@ -1314,10 +1314,16 @@ describe("/admin/seo/ - kokpit wobec PADNIĘTEGO odczytu treści", () => {
     expect(screen.getByText("adminSeoHub.sectionContent")).toBeTruthy();
   });
 
-  it("po błędzie liczniki treści pokazują zera, a nie liczby z poprzedniego odczytu", async () => {
+  it("po błędzie liczniki treści są NIEZNANE („-”), a nie zerami", async () => {
     h.readError = new Error("PostgREST padł");
     const { findByText } = await mount();
-    await findByText("adminSeoHub.contentSummary(done=0,total=0)");
+    await findByText("adminSeoHub.contentReadError");
+    for (const key of ["tileContent", "tileMissingDesc", "tileDefaultImage"]) {
+      expect(screen.getByText(`adminSeoHub.${key}`).previousElementSibling, key).toHaveTextContent(
+        /^-$/,
+      );
+    }
+    expect(screen.queryByText(/adminSeoHub\.contentSummary/)).toBeNull();
   });
 });
 

@@ -25,13 +25,13 @@ export function GateChip({ object, kind, securityDefiner = false, className }: G
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-[5px] border border-border/70 bg-muted/40 px-1.5 py-0 text-[10px] text-muted-foreground",
+        "inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 text-[11px] leading-none text-muted-foreground",
         className,
       )}
       title={`${kindLabel}: ${object}${securityDefiner ? ` - ${t("adminPermissions.gate.definerHint")}` : ""}`}
     >
       <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span className="truncate font-mono">{object}</span>
+      <span className="truncate font-mono leading-4">{object}</span>
       {securityDefiner && (
         <ShieldAlert
           className="h-3 w-3 shrink-0 text-brand-ink dark:text-brand"

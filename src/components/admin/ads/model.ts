@@ -35,9 +35,9 @@ export function emptyPlacement(): Partial<AdPlacement> {
 
 export function chipClass(active: boolean): string {
   return (
-    "rounded-full border px-2.5 py-1 text-xs transition " +
+    "inline-flex min-h-7 items-center justify-center rounded-md border px-2.5 text-xs leading-none transition-colors pointer-coarse:min-h-11 " +
     (active
-      ? "border-primary bg-primary text-primary-foreground"
-      : "border-border bg-background hover:bg-muted")
+      ? "border-brand/50 bg-brand/10 text-foreground"
+      : "border-border bg-background text-muted-foreground hover:bg-muted")
   );
 }

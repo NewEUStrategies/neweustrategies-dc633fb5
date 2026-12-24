@@ -533,7 +533,7 @@ function entityBodies(args: unknown): SupabaseResult {
  */
 function client(): {
   from: (table: string) => unknown;
-  rpc: (name: string, args?: unknown) => PromiseLike<unknown>;
+  rpc: (name: string, args?: unknown) => unknown;
 } {
   return {
     from: (table: string) => db.from(table),

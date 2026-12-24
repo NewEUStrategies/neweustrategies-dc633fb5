@@ -14,17 +14,17 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { updateCategoryColor } from "@/lib/content.functions";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 import { Button } from "@/components/ui/button";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import { CORE_CATEGORY_AREAS, type CoreCategoryArea } from "@/lib/categoryAreas";
 import { adminPageHead } from "@/lib/adminPageHead";
 
 export const Route = createFileRoute("/admin/category-colors")({
-  head: () =>
-    adminPageHead(
-      "Category colors",
-      "Set the badge colors of topic categories shown on posts. New European Strategies administration.",
-    ),
+  head: () => adminPageHead("Kolory kategorii", "Kolor pigułki kategorii przy wpisach."),
   component: CategoryColorsPage,
 });
 
@@ -46,11 +46,15 @@ function CategoryColorsPage() {
   const saveColor$ = useServerFn(updateCategoryColor);
   const [draft, setDraft] = useState<Draft>({});
   const [busy, setBusy] = useState(false);
+  // Zapis i dodawanie kategorii baza przyjmuje od administratora i redaktora.
+  const canEdit = useCanSaveSettings("editor");
 
   const {
     data,
     error: loadError,
     isSuccess: loaded,
+    isFetching,
+    refetch,
   } = useQuery({
     queryKey: ["categories", tenantId, "with-color"],
     queryFn: async (): Promise<CategoryRow[]> => {
@@ -157,42 +161,46 @@ function CategoryColorsPage() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{t("admin.categoryColors.title")}</h1>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
-            {t("admin.categoryColors.subtitle")}
-          </p>
-        </div>
-        <div className="flex gap-2 shrink-0">
-          {missing.length > 0 && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => addMissing(missing)}>
-              {t("admin.categoryColors.addMissing")} ({missing.length})
-            </Button>
-          )}
-          <Button size="sm" onClick={saveAll} disabled={busy || !Object.keys(draft).length}>
-            {t("admin.categoryColors.save")}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        title={t("admin.categoryColors.title")}
+        description={t("admin.categoryColors.subtitle")}
+        actions={
+          canEdit && (
+            <>
+              {missing.length > 0 && (
+                <Button variant="outline" disabled={busy} onClick={() => addMissing(missing)}>
+                  {t("admin.categoryColors.addMissing")} ({missing.length})
+                </Button>
+              )}
+              <Button onClick={saveAll} disabled={busy || !Object.keys(draft).length}>
+                {t("admin.categoryColors.save")}
+              </Button>
+            </>
+          )
+        }
+      />
+      {!canEdit && <ContentAccessNotice reason="editor" />}
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="overflow-x-auto rounded-md border border-border bg-card">
         {/* Pustka tylko po wczytaniu: w trakcie ładowania i po błędzie zapytania
             „Brak elementów” kłamało, że dzierżawa nie ma kategorii. */}
         {!ordered.length ? (
           loadError ? (
-            <div role="alert" className="p-10 text-center text-destructive text-sm">
-              {loadError.message}
-            </div>
+            <AdminLoadError
+              message={loadError.message}
+              retrying={isFetching}
+              onRetry={() => void refetch()}
+            />
           ) : (
-            <div className="p-10 text-center text-muted-foreground text-sm">
+            <div className="p-4 text-muted-foreground">
               {loaded ? t("admin.empty") : t("admin.loading")}
             </div>
           )
         ) : (
-          <table className="w-full text-xs">
-            <thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground tracking-wide">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="border-b border-border text-xs text-muted-foreground">
               <tr>
                 <th className="text-left p-2 w-[140px]">
                   {t("admin.categoryColors.column.preview")}
@@ -215,18 +223,18 @@ function CategoryColorsPage() {
                   <tr key={r.id} className="border-t border-border hover:bg-muted/20">
                     <td className="p-2">
                       <span
-                        className="inline-flex items-center rounded-sm px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide shadow-sm"
+                        className="inline-flex items-center rounded-sm px-2.5 py-1 text-xs font-semibold"
                         style={{ backgroundColor: c, color: pickText(c) }}
                       >
                         {label}
                       </span>
                     </td>
                     <td className="p-2">
-                      <div className="font-medium text-[13px]">{r.name_pl}</div>
-                      <div className="text-[11px] text-muted-foreground">{r.name_en}</div>
+                      <div className="font-medium">{r.name_pl}</div>
+                      <div className="text-xs text-muted-foreground">{r.name_en}</div>
                     </td>
                     <td
-                      className="p-2 text-[11px] text-muted-foreground truncate max-w-[200px]"
+                      className="max-w-[200px] truncate p-2 text-xs text-muted-foreground"
                       title={r.slug}
                     >
                       {r.slug}
@@ -236,23 +244,30 @@ function CategoryColorsPage() {
                         <AdminColorPicker
                           value={c}
                           onChange={(v) => setColor(r.slug, v ?? "#111827")}
-                          ariaLabel={t("admin.categoryColors.column.color")}
+                          ariaLabel={`${t("admin.categoryColors.column.color")}: ${label}`}
                           allowTransparent={false}
                           allowReset={false}
                           className="flex-1"
                         />
                         {recommended && recommended.toLowerCase() !== c.toLowerCase() && (
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            className="shrink-0"
                             onClick={() => setColor(r.slug, recommended)}
-                            className="text-[10px] underline text-muted-foreground hover:text-foreground shrink-0"
                             title={recommended}
                           >
                             {t("admin.categoryColors.reset")}
-                          </button>
+                          </Button>
                         )}
                         {dirty && (
-                          <span className="text-[10px] text-brand font-semibold uppercase">●</span>
+                          <span
+                            className="text-xs text-brand-ink"
+                            title={t("admin.categoryColors.unsaved")}
+                          >
+                            <span aria-hidden="true">●</span>
+                            <span className="sr-only">{t("admin.categoryColors.unsaved")}</span>
+                          </span>
                         )}
                       </div>
                     </td>

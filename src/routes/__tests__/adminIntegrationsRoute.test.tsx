@@ -336,10 +336,10 @@ function secretRpcCalls(): { name: string; args: unknown }[] {
   return h.rpcCalls.filter((call) => call.name === "integration_endpoint_set_secret");
 }
 
-/** Wartość karty statystyki - etykieta i liczba są rodzeństwem w `CardHeader`. */
+/** Wartość kafla - wiersz etykiety z ikoną, pod nim liczba. */
 function statValue(labelKey: string): string {
   const label = screen.getByText(labelKey);
-  const value = label.parentElement?.lastElementChild;
+  const value = label.parentElement?.nextElementSibling;
   if (!(value instanceof HTMLElement)) throw new Error(`test: karta ${labelKey} bez wartości`);
   return value.textContent ?? "";
 }
@@ -544,37 +544,28 @@ describe("panel integracji - odczyt konfiguracji", () => {
     await waitFor(() => expect(statValue("adminIntegrations.delivered")).toBe("0"));
   });
 
-  it.fails(
-    "DEFEKT: nieudany odczyt endpointów pokazuje „brak endpointów” zamiast błędu",
-    async () => {
-      // CO: `src/routes/admin.integrations.tsx:398-407` rozgałęzia się wyłącznie
-      // na `isLoading` i `rows.length === 0`. `endpointsQ.isError` nie ma tu
-      // żadnego ramienia, a `rows` przy błędzie jest `[]` (linia 332).
-      // KONSEKWENCJA: odmowa RLS albo padnięty odczyt wyglądają IDENTYCZNIE jak
-      // tenant bez integracji. Operator widzi „dodaj pierwszy endpoint",
-      // zakłada nową konfigurację obok istniejącej i dubluje dostawy do
-      // odbiorcy - albo uznaje, że ktoś skasował mu integracje.
-      plan.list = fail("permission denied for table integration_endpoints", "42501");
-      await renderReady();
+  it("nieudany odczyt endpointów to komunikat z ponowieniem, nie „brak endpointów”", async () => {
+    // Pusta lista po odmowie RLS kazałaby założyć drugi endpoint obok istniejącego.
+    plan.list = fail("permission denied for table integration_endpoints", "42501");
+    await renderReady();
 
-      expect(
-        screen.queryByText("adminIntegrations.endpointsYetAddOneStart"),
-        "stan błędu jest nieodróżnialny od stanu pustego",
-      ).not.toBeInTheDocument();
-    },
-  );
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("adminIntegrations.endpointsLoadError"),
+    );
+    expect(screen.queryByText("adminIntegrations.endpointsYetAddOneStart")).not.toBeInTheDocument();
+    plan.list = ok([endpoint({ name: "Po awarii" })]);
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findByText("Po awarii")).toBeInTheDocument();
+  });
 
-  it.fails("DEFEKT: nieudany odczyt kolejki raportuje CZWÓRKĘ ZER", async () => {
-    // CO: `admin.integrations.tsx:334-338` - `const counts = deliveriesQ.data;`
-    // i cztery odczyty `counts?.… ?? 0`. Błąd odczytu nie ma tu ramienia: przy
-    // `isError` `data` jest `undefined`, więc każdy kafel pokazuje zero.
-    // KONSEKWENCJA: padnięty odczyt kolejki wygląda jak „zero martwych dostaw,
-    // zero błędów" - czyli jak zdrowy system. To jest fałszywy sukces na
-    // ekranie, po którym nikt nie sprawdza, dlaczego odbiorca milczy.
+  it("nieudany odczyt kolejki to „-” na kaflach i komunikat, nie czwórka zer", async () => {
     plan.deliveries = () => fail("statement timeout", "57014");
     await renderReady();
 
-    expect(statValue("adminIntegrations.dead"), "zero z awarii odczytu").not.toBe("0");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("adminIntegrations.queueLoadError"),
+    );
+    expect(statValue("adminIntegrations.dead")).toBe("-");
   });
 
   it("kafle pokazują liczniki Z BAZY, a `pending` sumuje `queued`+`delivering`", async () => {
@@ -637,25 +628,20 @@ describe("panel integracji - odczyt konfiguracji", () => {
     // Cząstkowe podsumowanie byłoby GORSZE niż brak: kafel „martwe” pokazałby
     // zero (czyli „nic nie utknęło”) obok trzech kafli z prawdziwymi liczbami,
     // więc ekran wyglądałby na spójny i wiarygodny. Dlatego pierwszy błąd
-    // z `Promise.all` odrzuca całe zapytanie - kafle zostają zerowe, co samo
-    // w sobie jest osobnym defektem (patrz `it.fails` wyżej), ale nie jest
-    // fałszywym pomiarem.
+    // z `Promise.all` odrzuca całe zapytanie, a wszystkie kafle mówią „-”.
     plan.deliveries = (status) =>
       status === "dead" ? fail("statement timeout", "57014") : okCount(4242);
     await renderReady();
 
-    // Ekran nie odróżnia błędu od pustej kolejki, więc „całe zapytanie padło”
-    // czytamy ze stanu cache - inaczej asercja niżej przechodziłaby także
-    // wtedy, gdyby odczyt jeszcze trwał.
     await waitFor(() => expect(deliveriesState().status).toBe("error"));
     const { error } = deliveriesState();
     expect(error).toBeInstanceOf(Error);
     expect(error instanceof Error ? error.message : "").toBe("statement timeout");
     // Licznik z udanych kubełków NIE przecieka na ekran.
-    expect(statValue("adminIntegrations.delivered")).toBe("0");
-    expect(statValue("adminIntegrations.pending")).toBe("0");
-    expect(statValue("adminIntegrations.failed")).toBe("0");
-    expect(statValue("adminIntegrations.dead")).toBe("0");
+    expect(statValue("adminIntegrations.delivered")).toBe("-");
+    expect(statValue("adminIntegrations.pending")).toBe("-");
+    expect(statValue("adminIntegrations.failed")).toBe("-");
+    expect(statValue("adminIntegrations.dead")).toBe("-");
   });
 });
 
@@ -704,7 +690,7 @@ describe("panel integracji - klucz podpisujący na liście", () => {
     expect(screen.getByText("Zapier - kampanie")).toBeInTheDocument();
     // Plakietka niesie WARTOŚĆ Z BAZY (nie znormalizowaną) - inaczej wiersz
     // z rodzajem spoza enumu wyglądałby jak poprawny webhook.
-    expect(screen.getByText("slack")).toBeInTheDocument();
+    expect(screen.getByText("Slack (Block Kit)")).toBeInTheDocument();
     expect(screen.getByText("https://receiver.example.com/webhooks/nes")).toBeInTheDocument();
     expect(screen.getByText("post.published.v1")).toBeInTheDocument();
     expect(screen.getByText("comment.created.v1")).toBeInTheDocument();
@@ -1233,9 +1219,6 @@ describe("panel integracji - przełącznik i usuwanie", () => {
   });
 
   it("NIEUDANE przełączenie: żądanie poszło, a panel nie potwierdza sukcesu", async () => {
-    // Zachowanie obserwowane (i tu udokumentowane): mutacja przełącznika nie ma
-    // `onSuccess` z toastem, więc brak potwierdzenia jest normą - ale brak
-    // KOMUNIKATU BŁĘDU normą nie jest, patrz `it.fails` niżej.
     plan.list = ok([endpoint()]);
     plan.write = fail("permission denied for table integration_endpoints", "42501");
     await renderReady();
@@ -1245,20 +1228,18 @@ describe("panel integracji - przełącznik i usuwanie", () => {
     expect(h.toastSuccess).not.toHaveBeenCalled();
   });
 
-  it.fails("DEFEKT: nieudane przełączenie MILCZY - brak `onError` w mutacji", async () => {
-    // CO: `src/routes/admin.integrations.tsx:301-312` - `toggleEnabled` ma
-    // wyłącznie `onSuccess`. Odmowa RLS nie daje ANI toastu, ANI śladu w UI.
-    // KONSEKWENCJA: operator przestawia przełącznik, widzi krótkie mrugnięcie
-    // i wraca do stanu poprzedniego bez słowa wyjaśnienia. Endpoint zostaje
-    // włączony (dostawy dalej wychodzą) w przekonaniu, że został wyłączony -
-    // przy wyłączaniu integracji po incydencie to jest różnica krytyczna.
+  it("nieudane przełączenie mówi o błędzie - endpoint dalej wysyła", async () => {
     plan.list = ok([endpoint()]);
     plan.write = fail("permission denied for table integration_endpoints", "42501");
     await renderReady();
     fireEvent.click(screen.getByRole("switch"));
     await waitFor(() => expect(writeChains("update")).toHaveLength(1));
 
-    expect(h.toastError, "nieudane przełączenie bez żadnego komunikatu").toHaveBeenCalled();
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith(
+        "adminIntegrations.error(message=permission denied for table integration_endpoints)",
+      ),
+    );
   });
 
   it("usunięcie PYTA o potwierdzenie z nazwą endpointu i dopiero potem kasuje", async () => {
@@ -1437,7 +1418,7 @@ describe("panel integracji - ręczny dispatch", () => {
 // ---------------------------------------------------------------------------
 
 describe("panel integracji - nagłówek trasy", () => {
-  it("panel jest `noindex, nofollow` i ma tytuł panelu, nie tytuł publiczny", async () => {
+  it("panel jest `noindex, nofollow`, a tytuł nazywa sekcję", async () => {
     // Adresy endpointów i nazwy odbiorców to mapa integracji tenanta - ekran
     // zaindeksowany oddaje ją wyszukiwarce.
     const meta = await routeMeta(IntegrationsRoute);
@@ -1447,7 +1428,7 @@ describe("panel integracji - nagłówek trasy", () => {
       .map((entry) => entry.title)
       .filter((title): title is string => typeof title === "string");
     expect(titles).toHaveLength(1);
-    expect(titles[0]).toMatch(/Admin/);
+    expect(titles[0]).toBe("Integracje wychodzące | New European Strategies");
   });
 });
 

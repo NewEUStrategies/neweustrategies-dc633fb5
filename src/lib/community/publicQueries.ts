@@ -3,6 +3,7 @@
 // zapisy i dane wrażliwe WYŁĄCZNIE przez utwardzone RPC (rate limity, limit
 // miejsc pod FOR UPDATE, bramki warstw, anti-anchoring ankiet, anonimowość
 // Chatham House) - nigdy bezpośrednimi insertami do tabel.
+import { parsePollOptions, type PollOption } from "@/lib/pollOptions";
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
@@ -329,11 +330,7 @@ export async function fetchEventWaitlistPosition(eventId: string): Promise<numbe
   return typeof data === "number" ? data : null;
 }
 
-/** Podpis jednej odpowiedzi w obu językach - indeks w tablicy to `option_idx` głosu. */
-export interface PollOption {
-  pl: string;
-  en: string;
-}
+export type { PollOption };
 
 export interface PublicPoll {
   id: string;
@@ -342,23 +339,6 @@ export interface PublicPoll {
   options: PollOption[];
   status: string;
   ends_at: string | null;
-}
-
-/**
- * Opcje z kolumny `polls.options`. Panel zapisuje `label_pl`/`label_en`, a karta
- * czytała `pl`/`en`, więc każda odpowiedź na stronie publicznej była bez podpisu.
- * Pozycji nie wolno pominąć: numer opcji jest treścią głosu.
- */
-export function parsePollOptions(raw: unknown): PollOption[] {
-  if (!Array.isArray(raw)) return [];
-  const text = (value: unknown) => (typeof value === "string" ? value : "");
-  return raw.map((entry) => {
-    const option = (entry ?? {}) as Record<string, unknown>;
-    return {
-      pl: text(option.label_pl) || text(option.pl),
-      en: text(option.label_en) || text(option.en),
-    };
-  });
 }
 
 export async function fetchPublicPolls(): Promise<PublicPoll[]> {

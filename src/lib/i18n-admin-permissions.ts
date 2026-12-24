@@ -29,7 +29,7 @@ const adminPermissionsPl = {
       enforced: "Z realną bramką",
       decorative: "Bez bramki (deklaracja)",
       tiers: "Warstwy obszaru roboczego",
-      gatesWithoutCallerTenant: "Bramki bez current_tenant_id()",
+      gatesWithoutCallerTenant: "Bramki bez obszaru wołającego",
     },
 
     groups: {
@@ -76,9 +76,9 @@ const adminPermissionsPl = {
     },
 
     tenant: {
-      caller: "tenant wołającego",
-      row: "tenant wiersza",
-      none: "bez tenanta",
+      caller: "Obszar wołającego",
+      row: "Obszar wiersza",
+      none: "Bez obszaru",
       callerHint: "Bramka woła current_tenant_id() - wiąże dane z obszarem roboczym wołającego.",
       rowHint:
         "Bramka porównuje kolumny tenant_id (spójność wiersz-wiersz), ale nie wiąże ich z obszarem roboczym wołającego.",
@@ -91,7 +91,7 @@ const adminPermissionsPl = {
       definer: "SECURITY DEFINER",
       definerHint: "Funkcja omija RLS, więc jej własna bramka roli jest jedynym ograniczeniem.",
       label: "Bramka",
-      none: "brak bramki",
+      none: "Brak bramki",
       provenance: "Migracja",
       provenanceHint:
         "Migracje są forward-only, więc prawem jest OSTATNIA definicja tej bramki. Plik z tą definicją:",
@@ -100,10 +100,12 @@ const adminPermissionsPl = {
     toolbar: {
       search: "Szukaj pozycji lub bramki…",
       searchLabel: "Szukaj w macierzy uprawnień",
+      actorLabel: "Kolumny macierzy",
       actorAll: "Wszystkie kolumny",
       actorRole: "Role",
       actorTier: "Warstwy",
       onlyEnforced: "Tylko z bramką",
+      groupLabel: "Sekcja",
       groupAll: "Wszystkie sekcje",
       reset: "Wyczyść filtry",
       results: "{{count}} pozycji",
@@ -115,6 +117,7 @@ const adminPermissionsPl = {
     table: {
       capability: "Pozycja",
       caption: "Macierz uprawnień: role systemowe i warstwy członkostwa",
+      actors: "Role i warstwy w kolumnach",
       legend: "Legenda",
       flagColumn: "Flaga",
       quotaUnit: "{{count}} / mies.",
@@ -260,7 +263,7 @@ const adminPermissionsEn = {
       enforced: "Backed by a gate",
       decorative: "No gate (declaration)",
       tiers: "Workspace tiers",
-      gatesWithoutCallerTenant: "Gates without current_tenant_id()",
+      gatesWithoutCallerTenant: "Gates without caller workspace",
     },
 
     groups: {
@@ -307,9 +310,9 @@ const adminPermissionsEn = {
     },
 
     tenant: {
-      caller: "caller's tenant",
-      row: "row tenant",
-      none: "no tenant",
+      caller: "Caller workspace",
+      row: "Row workspace",
+      none: "No workspace",
       callerHint: "The gate calls current_tenant_id() - it binds data to the caller's workspace.",
       rowHint:
         "The gate compares tenant_id columns (row-to-row consistency) but does not bind them to the caller's workspace.",
@@ -322,7 +325,7 @@ const adminPermissionsEn = {
       definer: "SECURITY DEFINER",
       definerHint: "The function bypasses RLS, so its own role gate is the only constraint.",
       label: "Gate",
-      none: "no gate",
+      none: "No gate",
       provenance: "Migration",
       provenanceHint:
         "Migrations are forward-only, so the LAST definition of this gate is the law. The file holding it:",
@@ -331,10 +334,12 @@ const adminPermissionsEn = {
     toolbar: {
       search: "Search an entry or a gate…",
       searchLabel: "Search the permissions matrix",
+      actorLabel: "Matrix columns",
       actorAll: "All columns",
       actorRole: "Roles",
       actorTier: "Tiers",
       onlyEnforced: "Gated only",
+      groupLabel: "Section",
       groupAll: "All sections",
       reset: "Clear filters",
       results: "{{count}} entries",
@@ -344,6 +349,7 @@ const adminPermissionsEn = {
     table: {
       capability: "Entry",
       caption: "Permissions matrix: system roles and membership tiers",
+      actors: "Roles and tiers in the columns",
       legend: "Legend",
       flagColumn: "Flag",
       quotaUnit: "{{count}} / month",

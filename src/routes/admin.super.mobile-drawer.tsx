@@ -41,7 +41,7 @@ import {
 import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 import { useDraft } from "@/lib/admin/useSettings";
 import { mobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawer";
-import { adminMobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawerAdmin";
+import { adminMobileDrawerConfigQueryOptions } from "@/lib/mobileDrawerAdmin";
 import { upsertMobileDrawerConfig } from "@/lib/mobileDrawer.functions";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
 

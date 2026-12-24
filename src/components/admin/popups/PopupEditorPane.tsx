@@ -21,13 +21,20 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Save } from "@/lib/lucide-shim";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { BuilderRenderer } from "@/components/builder/organisms/BuilderRenderer";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 import type { BuilderDocument } from "@/lib/builder/types";
 import { usePopupEditor, type PopupSettings, type PopupStatus } from "@/lib/builder/popups";
 import { useAdminLang } from "@/lib/builder/labelsEn";
 
 export function PopupEditorPane({ popupId }: { popupId: string }) {
   const { t } = useTranslation();
-  const { popup, loading, save } = usePopupEditor(popupId);
+  const { popup, loading, failed, retrying, retry, save } = usePopupEditor(popupId);
+  // `builder_popups` zapisuje administrator lub redaktor; autor dostaje podgląd.
+  const canEdit = useCanSaveSettings("editor");
 
   const [name, setName] = useState("");
   const [status, setStatus] = useState<PopupStatus>("draft");
@@ -64,7 +71,7 @@ export function PopupEditorPane({ popupId }: { popupId: string }) {
   );
   const isDirty = savedSnapshot !== null && currentSnapshot !== savedSnapshot;
   // Tab close / route change with unsaved edits -> confirmation prompt.
-  useUnsavedChangesGuard(isDirty || saving);
+  useUnsavedChangesGuard(canEdit && (isDirty || saving));
 
   const onSave = useCallback(async () => {
     if (!doc || !settings) return;
@@ -84,61 +91,106 @@ export function PopupEditorPane({ popupId }: { popupId: string }) {
   // przez co gałąź „nie znaleziono" była NIEOSIĄGALNA (dokument zapełnia się
   // wyłącznie z wczytanego rekordu) - operator wchodzący w usunięty albo obcy
   // popup patrzył na „Ładowanie..." bez końca i bez drogi powrotu.
+  const back = (
+    <Link to="/admin/popups" className="inline-flex items-center gap-1 hover:text-foreground">
+      <ArrowLeft className="size-3.5 shrink-0" /> {t("admin.popups.backToList")}
+    </Link>
+  );
   if (loading) {
-    return <p className="p-6 text-sm text-muted-foreground">{t("admin.popups.loading")}</p>;
+    return (
+      <>
+        <AdminPageHeader title={t("admin.popups.title")} back={back} />
+        <p className="text-muted-foreground">{t("admin.popups.loading")}</p>
+      </>
+    );
   }
   if (!popup) {
     return (
-      <div className="p-6 space-y-3">
-        <p className="text-sm text-muted-foreground">{t("admin.popups.notFound")}</p>
-        <Link
-          to="/admin/popups"
-          className="text-sm text-brand hover:underline inline-flex items-center gap-1"
-        >
-          <ArrowLeft className="w-4 h-4" /> {t("admin.popups.backToList")}
-        </Link>
-      </div>
+      <>
+        <AdminPageHeader title={t("admin.popups.title")} back={back} />
+        {failed ? (
+          <AdminLoadError
+            message={t("admin.popups.loadOneError")}
+            retrying={retrying}
+            onRetry={() => void retry()}
+          />
+        ) : (
+          <p className="text-muted-foreground">{t("admin.popups.notFound")}</p>
+        )}
+      </>
     );
   }
   if (!doc || !settings) return null;
 
+  if (!canEdit) {
+    const statusKey = { draft: "statusDraft", active: "statusActive", archived: "statusArchived" }[
+      status
+    ];
+    return (
+      <div className="space-y-4">
+        <AdminPageHeader
+          className="mb-0"
+          title={name}
+          back={back}
+          meta={<span className="text-muted-foreground">{t(`admin.popups.${statusKey}`)}</span>}
+        />
+        <ContentAccessNotice reason="editor" />
+        <Tabs defaultValue="preview">
+          <TabsList className="w-auto">
+            <TabsTrigger value="preview">{t("admin.preview")}</TabsTrigger>
+            <TabsTrigger value="settings">{t("admin.popups.tabSettings")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="preview" className="mt-3">
+            {/* Podgląd bez reakcji: przyciski i formularze popupu działają tylko na stronie. */}
+            <div inert className="max-w-4xl rounded-md border border-border bg-background">
+              <BuilderRenderer doc={doc} lang={lang} />
+            </div>
+          </TabsContent>
+          <TabsContent value="settings" className="mt-3">
+            <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+              <PopupSettingsPane value={settings} onChange={setSettings} />
+            </fieldset>
+          </TabsContent>
+        </Tabs>
+      </div>
+    );
+  }
+
   return (
-    <div className="p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            to="/admin/popups"
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" /> {t("admin.popups.title")}
-          </Link>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="h-9 w-64 font-medium"
-            placeholder={t("admin.popups.namePlaceholder")}
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <Select value={status} onValueChange={(v) => setStatus(v as PopupStatus)}>
-            <SelectTrigger className="w-40 h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="draft">{t("admin.popups.statusDraft")}</SelectItem>
-              <SelectItem value="active">{t("admin.popups.statusActive")}</SelectItem>
-              <SelectItem value="archived">{t("admin.popups.statusArchived")}</SelectItem>
-            </SelectContent>
-          </Select>
+    <div className="space-y-3">
+      <AdminPageHeader
+        className="mb-0"
+        title={popup.name}
+        back={back}
+        actions={
           <Button onClick={() => void onSave()} disabled={saving}>
-            <Save className="w-4 h-4 mr-2" />
+            <Save />
             {saving ? t("admin.popups.saving") : t("admin.popups.save")}
           </Button>
-        </div>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="w-full sm:w-80"
+          placeholder={t("admin.popups.namePlaceholder")}
+          aria-label={t("admin.popups.namePlaceholder")}
+        />
+        <Select value={status} onValueChange={(v) => setStatus(v as PopupStatus)}>
+          <SelectTrigger className="w-full sm:w-40" aria-label={t("admin.popups.statusLabel")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="draft">{t("admin.popups.statusDraft")}</SelectItem>
+            <SelectItem value="active">{t("admin.popups.statusActive")}</SelectItem>
+            <SelectItem value="archived">{t("admin.popups.statusArchived")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <Tabs defaultValue="builder">
-        <TabsList>
+        <TabsList className="w-auto">
           <TabsTrigger value="builder">{t("admin.popups.tabBuilder")}</TabsTrigger>
           <TabsTrigger value="settings">{t("admin.popups.tabSettings")}</TabsTrigger>
         </TabsList>

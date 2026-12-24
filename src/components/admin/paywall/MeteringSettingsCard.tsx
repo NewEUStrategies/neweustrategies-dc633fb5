@@ -21,9 +21,10 @@ import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Gauge, Power } from "lucide-react";
+import { Gauge } from "lucide-react";
 
 import { SectionCard } from "@/components/admin/membership/atoms/SectionCard";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { DisabledReason } from "@/components/admin/pricing/atoms/DisabledReason";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export function MeteringSettingsCard({ readOnly = false }: { readOnly?: boolean 
           max={METERING_LIMIT_MAX}
           value={form[key]}
           onChange={(e) => setDraft({ ...form, [key]: Number(e.target.value) || 0 })}
-          className="w-40"
+          className="w-full sm:w-40"
           disabled={!form.enabled}
         />
       </div>
@@ -122,26 +123,23 @@ export function MeteringSettingsCard({ readOnly = false }: { readOnly?: boolean 
       description={t("adminPaywall.metering.subtitle")}
     >
       {settingsQ.isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          {t("adminPaywall.metering.readError")}
-          <Button size="sm" variant="outline" onClick={() => void settingsQ.refetch()}>
-            {t("adminPaywall.metering.retry")}
-          </Button>
-        </div>
+        <AdminLoadError
+          className="p-0 text-sm"
+          message={t("adminPaywall.metering.readError")}
+          retrying={settingsQ.isFetching}
+          onRetry={() => void settingsQ.refetch()}
+        />
       ) : server === null ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t("common.loading")}
         </p>
       ) : form === null ? (
-        <div className="space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <Power className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            {t("adminPaywall.metering.missingTitle")}
-          </p>
-          <p className="text-xs text-muted-foreground">
+        <div className="space-y-3">
+          <p className="m-0 text-sm font-semibold">{t("adminPaywall.metering.missingTitle")}</p>
+          <p className="m-0 text-sm text-muted-foreground">
             {t("adminPaywall.metering.missingDescription")}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="m-0 text-sm text-muted-foreground">
             {t("adminPaywall.metering.defaultsPreview", {
               member: METERING_DEFAULTS.member_monthly_limit,
               anon: METERING_DEFAULTS.anon_monthly_limit,
@@ -160,7 +158,7 @@ export function MeteringSettingsCard({ readOnly = false }: { readOnly?: boolean 
       ) : (
         <fieldset disabled={readOnly} className="space-y-4">
           {server.kind === "missing" && (
-            <p className="rounded-md border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+            <p className="m-0 text-sm text-muted-foreground">
               {t("adminPaywall.sync.serverMissing")}
             </p>
           )}
@@ -182,11 +180,13 @@ export function MeteringSettingsCard({ readOnly = false }: { readOnly?: boolean 
             {toggle("show_counter", "adminPaywall.metering.showCounter")}
           </div>
           <MeteringImpactPreview proposedLimit={form.member_monthly_limit} enabled={form.enabled} />
-          <DisabledReason reason={readOnlyReason}>
-            <Button onClick={() => void save(form)} disabled={readOnly || saveM.isPending}>
-              {t("adminPaywall.metering.save")}
-            </Button>
-          </DisabledReason>
+          <div className="flex justify-end">
+            <DisabledReason reason={readOnlyReason}>
+              <Button onClick={() => void save(form)} disabled={readOnly || saveM.isPending}>
+                {t("adminPaywall.metering.save")}
+              </Button>
+            </DisabledReason>
+          </div>
         </fieldset>
       )}
     </SectionCard>
@@ -227,10 +227,10 @@ function MeteringImpactPreview({
   const row = q.data;
 
   return (
-    <div className="space-y-3 rounded-md border border-border bg-muted/30 p-4">
+    <div className="space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="text-sm font-medium">{t("adminPaywall.metering.impact.title")}</p>
-        <span className="text-xs capitalize text-muted-foreground">{monthLabel}</span>
+        <h3 className="m-0 text-sm font-semibold">{t("adminPaywall.metering.impact.title")}</h3>
+        <span className="text-xs text-muted-foreground">{monthLabel}</span>
       </div>
       {!enabled ? (
         <p className="text-xs text-muted-foreground">

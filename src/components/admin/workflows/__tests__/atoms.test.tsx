@@ -105,15 +105,15 @@ describe("StepChips", () => {
     ).toBeInTheDocument();
   });
 
-  it("pusta lista kroków nie renderuje żadnego chipa", () => {
+  it("pusta lista kroków mówi „brak akcji”, zamiast zostawić pustą etykietę", () => {
     const { container } = render(<StepChips steps={[] as unknown as Json} />);
-    expect(container.textContent).toBe("");
+    expect(container.textContent).toBe(t("adminWorkflows.definitions.stepsNone"));
   });
 
   it("zdeformowany zapis kroków nie wywala widoku", () => {
     // `steps` to kolumna `jsonb` - wiersz sprzed zmiany kształtu albo wpis
     // wprowadzony ręcznie nie może zabrać całego panelu historii.
     const { container } = render(<StepChips steps={{ nonsens: true } as unknown as Json} />);
-    expect(container.textContent).toBe("");
+    expect(container.textContent).toBe(t("adminWorkflows.definitions.stepsNone"));
   });
 });

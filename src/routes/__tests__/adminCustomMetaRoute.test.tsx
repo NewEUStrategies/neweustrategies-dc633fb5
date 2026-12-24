@@ -76,6 +76,7 @@ const h = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+vi.mock("@/lib/admin/settingsAccess", () => ({ useCanSaveSettings: () => true }));
 vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-1" }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 vi.mock("@/lib/appDialogs", () => ({
@@ -132,6 +133,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 
 import "@/test/i18nReal";
+import "@/lib/i18n-admin-core";
 import { routeHead } from "@/test/routeHarness";
 import { Route } from "@/routes/admin.custom-meta";
 
@@ -218,7 +220,7 @@ describe("custom meta - nagłówek strony", () => {
     // Ogólnikowe „Custom meta - Admin” nie mówiło, która to karta panelu.
     expect(routeHead(Route as AnyRoute).meta).toEqual(
       expect.arrayContaining([
-        { title: "Custom meta fields | New European Strategies" },
+        { title: "Własne metadane | New European Strategies" },
         { name: "robots", content: "noindex, nofollow" },
       ]),
     );
@@ -253,7 +255,7 @@ describe("custom meta - lista definicji", () => {
     const Component = (Route as AnyRoute).options.component as () => ReactNode;
     render(<Component />, { wrapper });
 
-    expect(screen.getByText("...")).toBeInTheDocument();
+    expect(screen.getByText("Ładowanie…")).toBeInTheDocument();
     expect(addButton()).toBeDisabled();
 
     release();

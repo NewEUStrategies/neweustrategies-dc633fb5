@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { ok, type SupabaseFromStub } from "@/test/supabaseChain";
+import { fail, ok, type SupabaseFromStub } from "@/test/supabaseChain";
 
 const stubs = vi.hoisted(() => ({ from: null as unknown, toast: null as unknown }));
 
@@ -132,5 +132,23 @@ describe("FundingSourcesPanel", () => {
     const update = db.chainsFor(TABLE).find((c) => c.has("update"));
     expect(update?.argsOf("update")?.[0]).toEqual({ is_published: true });
     expect(update?.argsOf("eq")).toEqual(["id", "f-1"]);
+  });
+
+  it("publikacja z zerem zmienionych wierszy to odmowa, nie cisza", async () => {
+    db.setResponse(TABLE, (chain) => ok(chain.has("update") ? [] : [draftRow]));
+    renderWithQueryClient(<FundingSourcesPanel defaultYear={2026} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "adminTransparency.common.publish" }),
+    );
+    await waitFor(() =>
+      expect(toast().error).toHaveBeenCalledWith(expect.stringMatching(/Nic nie zmieniono/)),
+    );
+  });
+
+  it("nieudany odczyt pokazuje błąd, a nie pustą listę", async () => {
+    db.setResponse(TABLE, fail("test: awaria", "XX000"));
+    renderWithQueryClient(<FundingSourcesPanel defaultYear={2026} />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("adminTransparency.common.empty")).toBeNull();
   });
 });

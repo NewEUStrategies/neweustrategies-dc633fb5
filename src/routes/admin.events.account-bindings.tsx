@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { ShieldAlert } from "lucide-react";
 
 import { AccountBindingsPanel } from "@/components/admin/events/organisms/AccountBindingsPanel";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { adminPageHead } from "@/lib/adminPageHead";
@@ -23,8 +24,8 @@ import { ensureI18n } from "@/lib/i18n-admin-event-registration";
 export const Route = createFileRoute("/admin/events/account-bindings")({
   head: () =>
     adminPageHead(
-      "Participant account links",
-      "Review attendee records linked to accounts without a confirmed e-mail, the unlink log, and restore or remove links. New European Strategies events administration.",
+      "Powiązania kont uczestników",
+      "Kartoteki uczestników połączone z kontami bez potwierdzonego adresu i dziennik odwiązań.",
     ),
   component: AdminEventAccountBindingsPage,
 });
@@ -35,13 +36,11 @@ function AdminEventAccountBindingsPage() {
   const { isAdmin } = useAuth();
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-6">
-      <header className="space-y-2">
-        <h1 className="text-xl font-bold text-foreground">
-          {t("adminEventRegistration.bindings.title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("adminEventRegistration.bindings.lead")}</p>
-      </header>
+    <>
+      <AdminPageHeader
+        title={t("adminEventRegistration.bindings.title")}
+        description={t("adminEventRegistration.bindings.lead")}
+      />
       {isAdmin ? (
         <AccountBindingsPanel />
       ) : (
@@ -52,6 +51,6 @@ function AdminEventAccountBindingsPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </>
   );
 }

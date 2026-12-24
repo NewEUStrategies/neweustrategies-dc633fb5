@@ -94,21 +94,9 @@ describe("slugifyPodcast", () => {
     expect(slugifyPodcast(slug, title)).toBe(expected);
   });
 
-  it("KONTROLA DODATNIA: polskie znaki dzis wypadaja ze sluga", () => {
-    // To jest DZISIEJSZE zachowanie, nie postulat. Stoi tu, żeby przypięty
-    // niżej defekt nie mógł „przejść" przez przypadkową zmianę wyrażenia.
-    expect(slugifyPodcast("", "Sondaz na Baltyku")).toBe("sondaz-na-baltyku");
-    expect(slugifyPodcast("", "Sondaż na Bałtyku")).toBe("sonda-na-ba-tyku");
-  });
-
-  it.fails("DEFEKT: polski tytul powinien dawac slug transliterowany, nie dziurawy", () => {
-    // KONTRAKT, KTÓREGO DZIŚ NIE MA. `[^a-z0-9]+` traktuje „ż" i „ł" jak
-    // interpunkcję, więc tytuł „Sondaż na Bałtyku" daje adres
-    // /podcast/sonda-na-ba-tyku - nieczytelny dla człowieka i bezużyteczny
-    // dla wyszukiwarki. Naprawa (transliteracja PL) to zmiana ZACHOWANIA
-    // adresów, więc nie wchodzi razem z ekstrakcją warstwy danych: nowe
-    // slugi rozjechałyby się z tymi, które są już opublikowane i zalinkowane.
+  it("polski tytul daje slug transliterowany, a zapisany slug zostaje bez zmian", () => {
     expect(slugifyPodcast("", "Sondaż na Bałtyku")).toBe("sondaz-na-baltyku");
+    expect(slugifyPodcast("sonda-na-ba-tyku", "Sondaż na Bałtyku")).toBe("sonda-na-ba-tyku");
   });
 });
 

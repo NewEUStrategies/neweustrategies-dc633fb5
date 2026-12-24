@@ -4,6 +4,11 @@ import "@/lib/i18n-gifting-admin";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import {
+  AdminFilterChips,
+  type AdminFilterChip,
+} from "@/components/admin/molecules/AdminFilterChips";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { listGiftEventsAdmin } from "@/lib/gifting-admin.functions";
 import { EventPill } from "../atoms/EventPill";
 
@@ -14,7 +19,7 @@ export function AuditPanel({ dateLocale }: { dateLocale: string }) {
   const [filter, setFilter] = useState<EventFilter>("all");
   const listEvents = useServerFn(listGiftEventsAdmin);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["gift-admin", "audit", filter],
     queryFn: () => listEvents({ data: { limit: 200, offset: 0, event_type: filter } }),
   });
@@ -26,7 +31,7 @@ export function AuditPanel({ dateLocale }: { dateLocale: string }) {
       new Date(iso),
     );
 
-  const filters: Array<{ id: EventFilter; label: string }> = [
+  const filters: AdminFilterChip<EventFilter>[] = [
     { id: "all", label: t("giftingAdmin.audit.filterAll") },
     { id: "created", label: t("giftingAdmin.audit.filterCreated") },
     { id: "redeemed", label: t("giftingAdmin.audit.filterRedeemed") },
@@ -36,24 +41,30 @@ export function AuditPanel({ dateLocale }: { dateLocale: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className={`h-9 px-3 rounded-[6px] text-xs font-semibold border transition-colors ${
-              filter === f.id
-                ? "bg-brand text-brand-foreground border-brand"
-                : "border-border bg-background text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <AdminFilterChips
+          label={t("giftingAdmin.audit.col.type")}
+          options={filters}
+          value={filter}
+          onChange={setFilter}
+        />
+        {data && data.total > rows.length ? (
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {t("giftingAdmin.links.shown", { shown: rows.length, total: data.total })}
+          </span>
+        ) : null}
       </div>
 
-      <div className="rounded-[6px] border border-border overflow-hidden">
+      {isError ? (
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={t("giftingAdmin.audit.loadError")}
+          retrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+
+      <div className="overflow-hidden rounded-[6px] border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -73,7 +84,7 @@ export function AuditPanel({ dateLocale }: { dateLocale: string }) {
                   </td>
                 </tr>
               )}
-              {!isLoading && rows.length === 0 && (
+              {!isLoading && !isError && rows.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
                     {t("giftingAdmin.audit.empty")}

@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/lib/admin/settingsAccess", () => ({ useCanSaveSettings: () => true }));
 vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-1" }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 vi.mock("@/lib/appDialogs", () => ({
@@ -122,8 +123,8 @@ describe("presety kadru - klamrowanie wartości", () => {
     // Zero w proporcji daje dzielenie przez zero w budowie adresu wariantu.
     await setup();
     fireEvent.change(field("Nazwa"), { target: { value: "test" } });
-    fireEvent.change(field("Ratio W"), { target: { value: "0" } });
-    fireEvent.change(field("Ratio H"), { target: { value: "-5" } });
+    fireEvent.change(field("Proporcja - szerokość"), { target: { value: "0" } });
+    fireEvent.change(field("Proporcja - wysokość"), { target: { value: "-5" } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(h.upserts).toHaveLength(1));
@@ -134,8 +135,8 @@ describe("presety kadru - klamrowanie wartości", () => {
     // Miniatura mniejsza niż 16 px jest bezużyteczna, a Storage i tak odmówi.
     await setup();
     fireEvent.change(field("Nazwa"), { target: { value: "test" } });
-    fireEvent.change(field("Width (px)"), { target: { value: "1" } });
-    fireEvent.change(field("Height (px)"), { target: { value: "0" } });
+    fireEvent.change(field("Szerokość (px)"), { target: { value: "1" } });
+    fireEvent.change(field("Wysokość (px)"), { target: { value: "0" } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(h.upserts).toHaveLength(1));
@@ -146,8 +147,8 @@ describe("presety kadru - klamrowanie wartości", () => {
     // `Number("abc")` to NaN - bez zabezpieczenia wpadłby do bazy.
     await setup();
     fireEvent.change(field("Nazwa"), { target: { value: "test" } });
-    fireEvent.change(field("Width (px)"), { target: { value: "abc" } });
-    fireEvent.change(field("Ratio W"), { target: { value: "abc" } });
+    fireEvent.change(field("Szerokość (px)"), { target: { value: "abc" } });
+    fireEvent.change(field("Proporcja - szerokość"), { target: { value: "abc" } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(h.upserts).toHaveLength(1));
@@ -168,10 +169,10 @@ describe("presety kadru - klamrowanie wartości", () => {
   it("poprawne wartości przechodzą bez zmian", async () => {
     await setup();
     fireEvent.change(field("Nazwa"), { target: { value: "hero" } });
-    fireEvent.change(field("Ratio W"), { target: { value: "21" } });
-    fireEvent.change(field("Ratio H"), { target: { value: "9" } });
-    fireEvent.change(field("Width (px)"), { target: { value: "2100" } });
-    fireEvent.change(field("Height (px)"), { target: { value: "900" } });
+    fireEvent.change(field("Proporcja - szerokość"), { target: { value: "21" } });
+    fireEvent.change(field("Proporcja - wysokość"), { target: { value: "9" } });
+    fireEvent.change(field("Szerokość (px)"), { target: { value: "2100" } });
+    fireEvent.change(field("Wysokość (px)"), { target: { value: "900" } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(h.upserts).toHaveLength(1));
@@ -221,7 +222,7 @@ describe("presety kadru - zapis", () => {
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(field("Nazwa").value).toBe(""));
-    expect(field("Ratio W").value).toBe("16");
+    expect(field("Proporcja - szerokość").value).toBe("16");
   });
 
   it("PORAŻKA zapisu zostawia wpisane dane i mówi o błędzie", async () => {
@@ -356,7 +357,7 @@ describe("presety kadru - regeneracja miniatur", () => {
 describe("presety kadru - sklejenie trasy", () => {
   it("ma tytuł karty", async () => {
     const head = (Route as AnyRoute).options.head as () => { meta: Record<string, unknown>[] };
-    expect(head().meta).toContainEqual({ title: "Crop sizes - Admin" });
+    expect(head().meta).toContainEqual({ title: "Rozmiary kadrów | New European Strategies" });
   });
 
   it("ekran błędu pokazuje POWÓD, a nie ogólnik", () => {

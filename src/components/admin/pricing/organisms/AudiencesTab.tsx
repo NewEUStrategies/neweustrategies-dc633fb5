@@ -42,6 +42,7 @@ import {
   draftFromAudience,
   type AudienceDraft,
 } from "@/lib/admin/pricingDrafts";
+import { draftChanged } from "@/components/admin/pricing/draftChanged";
 import { persistOrder } from "@/lib/admin/sortOrder";
 
 type AudienceUpdate = Database["public"]["Tables"]["pricing_audiences"]["Update"];
@@ -53,7 +54,8 @@ export function AudiencesTab({
   audiences: PricingAudienceRow[];
   tiers: MembershipTierRow[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "en" ? "en" : "pl";
   const ta = (k: string, opts?: Record<string, unknown>) => t(`adminPricing.${k}`, opts);
   const qc = useQueryClient();
   const [drafts, setDrafts] = useState<Record<string, AudienceDraft>>({});
@@ -159,14 +161,20 @@ export function AudiencesTab({
             setDrafts((d) => ({ ...d, [audience.id]: { ...draft, ...patch } }));
           const Icon = audienceIcon(draft.icon);
           const assigned = tiersPerAudience.get(audience.key) ?? 0;
+          const dirty = draftChanged(draft, draftFromAudience(audience));
           return (
             <Card key={audience.id}>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between gap-2 text-base">
                   <span className="flex min-w-0 items-center gap-2">
-                    <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span className="truncate font-mono text-sm">{audience.key}</span>
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal">
+                    <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate text-sm font-semibold">
+                      {(lang === "en" ? audience.name_en : audience.name_pl) || audience.key}
+                    </span>
+                    <span className="truncate font-mono text-xs font-normal text-muted-foreground">
+                      {audience.key}
+                    </span>
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-normal leading-none">
                       {ta("audiences.tiersCount", { count: assigned })}
                     </span>
                   </span>
@@ -257,8 +265,8 @@ export function AudiencesTab({
                     )}
                   </LabeledField>
                 </div>
-                <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3">
-                  <LabeledField label={ta("audiences.icon")}>
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                  <LabeledField label={ta("audiences.icon")} className="w-full sm:w-56">
                     {(field) => (
                       <Select value={draft.icon} onValueChange={(v) => set({ icon: v })}>
                         <SelectTrigger {...field}>
@@ -274,21 +282,20 @@ export function AudiencesTab({
                       </Select>
                     )}
                   </LabeledField>
-                  <div className="flex items-center gap-2 pb-2">
+                  <label className="flex min-h-(--form-field-height) items-center gap-2 text-sm">
                     <Switch checked={draft.active} onCheckedChange={(v) => set({ active: v })} />
-                    <span className="text-xs">{ta("audiences.active")}</span>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      disabled={saveAudience.isPending || !audienceDraftValid(draft)}
-                      onClick={() => saveAudience.mutate({ id: audience.id, draft })}
-                    >
-                      <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                      {ta("audiences.save")}
-                    </Button>
-                  </div>
+                    {ta("audiences.active")}
+                  </label>
+                  <Button
+                    size="sm"
+                    variant={dirty ? "default" : "outline"}
+                    className="ml-auto"
+                    disabled={saveAudience.isPending || !audienceDraftValid(draft)}
+                    onClick={() => saveAudience.mutate({ id: audience.id, draft })}
+                  >
+                    <Save aria-hidden="true" />
+                    {ta("audiences.save")}
+                  </Button>
                 </div>
               </CardContent>
             </Card>

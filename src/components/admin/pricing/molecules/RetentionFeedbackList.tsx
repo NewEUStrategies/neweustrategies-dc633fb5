@@ -27,18 +27,15 @@ export function RetentionFeedbackList({ feedback }: { feedback: RetentionFeedbac
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">{ta("retention.feedbackHeading")}</CardTitle>
+        <CardTitle className="text-sm font-semibold">{ta("retention.feedbackHeading")}</CardTitle>
       </CardHeader>
       <CardContent>
         {feedback.length === 0 ? (
           <p className="text-sm text-muted-foreground">{ta("retention.feedbackEmpty")}</p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {feedback.slice(0, VISIBLE_LIMIT).map((row) => (
-              <div
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2"
-              >
+              <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className="min-w-0">
                   <div className="text-sm font-medium">
                     {row.reason_label === null ? (
@@ -58,12 +55,12 @@ export function RetentionFeedbackList({ feedback }: { feedback: RetentionFeedbac
                 </div>
                 <div className="shrink-0 text-right text-xs">
                   {row.offer_accepted ? (
-                    <span className="rounded bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                    <span className="inline-flex h-5 items-center rounded-md bg-brand/10 px-1.5 font-medium leading-none text-brand-ink dark:text-brand">
                       {ta("retention.offerAccepted")}
                       {row.coupon_code ? ` · ${row.coupon_code}` : ""}
                     </span>
                   ) : row.offer_shown ? (
-                    <span className="rounded bg-muted px-2 py-0.5 text-muted-foreground">
+                    <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 leading-none text-muted-foreground">
                       {ta("retention.offerDeclined")}
                     </span>
                   ) : (

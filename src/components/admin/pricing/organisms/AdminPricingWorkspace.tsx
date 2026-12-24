@@ -25,11 +25,12 @@
 // między modułami monetyzacji co w hubie „Przychód i lejek", z odnośnikiem do
 // huba dla roli, która go widzi (`useRevenueHubTab`). Pod paskiem sygnał
 // Diagnostyki obszarów cennika (lekkie opakowanie, leniwa treść).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
-import { BadgePercent } from "lucide-react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RelatedModulesBar } from "@/components/admin/revenue/molecules/RelatedModulesBar";
 import { RevenueSignalChip } from "@/components/admin/revenue/molecules/RevenueSignalChip";
@@ -103,41 +104,56 @@ export function AdminPricingWorkspace({
   const tiers = tiersQ.data ?? [];
   const faqItems = faqQ.data ?? [];
 
-  return (
-    <div className="space-y-6 p-6">
-      <header>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <BadgePercent className="h-6 w-6" aria-hidden="true" />
-          {ta("title")}
-        </h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{ta("subtitle")}</p>
-        <RelatedModulesBar
-          items={hubVisible ? [...PRICING_RELATED, HUB_RELATED] : PRICING_RELATED}
-          className="mt-3"
+  // Zakładka czeka na KAŻDY katalog, z którego korzysta: bez warstw segment
+  // wyglądałby na pusty (i dał się usunąć), a błąd odczytu udawałby brak oferty.
+  const gate = (queries: UseQueryResult[], content: ReactNode) => {
+    if (queries.some((query) => query.isError && query.data === undefined)) {
+      return (
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={ta("loadError")}
+          retrying={queries.some((query) => query.isFetching)}
+          onRetry={() => {
+            for (const query of queries) if (query.isError) void query.refetch();
+          }}
         />
-        <RevenueSignalChip surface="pricing" variant="bar" className="mt-3" />
-      </header>
+      );
+    }
+    if (queries.some((query) => query.data === undefined)) {
+      return <p className="m-0 text-sm text-muted-foreground">{ta("loading")}</p>;
+    }
+    return content;
+  };
+
+  return (
+    <>
+      <AdminPageHeader title={ta("title")} description={ta("subtitle")} />
+      <RelatedModulesBar
+        items={hubVisible ? [...PRICING_RELATED, HUB_RELATED] : PRICING_RELATED}
+        className="mb-3"
+      />
+      <RevenueSignalChip surface="pricing" variant="bar" className="mb-4" />
 
       <Tabs value={activeTab} onValueChange={selectTab}>
-        <TabsList>
+        <TabsList className="mb-4">
           <TabsTrigger value="audiences">{ta("tabs.audiences")}</TabsTrigger>
           <TabsTrigger value="tiers">{ta("tabs.tiers")}</TabsTrigger>
           <TabsTrigger value="faq">{ta("tabs.faq")}</TabsTrigger>
           <TabsTrigger value="retention">{ta("tabs.retention")}</TabsTrigger>
         </TabsList>
-        <TabsContent value="audiences" className="mt-4">
-          <AudiencesTab audiences={audiences} tiers={tiers} />
+        <TabsContent value="audiences" className="mt-0">
+          {gate([audiencesQ, tiersQ], <AudiencesTab audiences={audiences} tiers={tiers} />)}
         </TabsContent>
-        <TabsContent value="tiers" className="mt-4">
-          <TiersTab audiences={audiences} tiers={tiers} />
+        <TabsContent value="tiers" className="mt-0">
+          {gate([audiencesQ, tiersQ], <TiersTab audiences={audiences} tiers={tiers} />)}
         </TabsContent>
-        <TabsContent value="faq" className="mt-4">
-          <FaqTab audiences={audiences} items={faqItems} />
+        <TabsContent value="faq" className="mt-0">
+          {gate([audiencesQ, faqQ], <FaqTab audiences={audiences} items={faqItems} />)}
         </TabsContent>
-        <TabsContent value="retention" className="mt-4">
+        <TabsContent value="retention" className="mt-0">
           <RetentionTab />
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   );
 }

@@ -4,12 +4,12 @@ import i18n from "@/lib/i18n";
 const pl = {
   adminRelatedPosts: {
     pageTitle: "Powiązane wpisy",
-    intro:
-      "Globalna konfiguracja silnika rekomendacji dla tego obszaru roboczego + analiza sygnałów behawioralnych. Wpisy mogą nadpisać ustawienia indywidualnie.",
+    intro: "Wygląd sekcji pod wpisem i dobór wpisów. Każdy wpis może mieć własne ustawienia.",
+    loadFailed: "Nie udało się wczytać konfiguracji. Zapis jest zablokowany.",
     tabs: {
       config: "Konfiguracja",
-      engine: "Silnik (wagi)",
-      analytics: "Analiza (BI)",
+      engine: "Dobór wpisów",
+      analytics: "Analiza",
     },
     actions: {
       save: "Zapisz",
@@ -25,37 +25,37 @@ const pl = {
         "Zapis nie został potwierdzony przez bazę - nic nie zmieniono. Odśwież stronę i spróbuj ponownie.",
     },
     fields: {
-      enabled: "Włączone",
-      enabledHint: "Renderuj sekcję pod wpisami",
+      enabled: "Pokazuj powiązane wpisy",
+      enabledHint: "Sekcja pojawia się przy każdym wpisie, który jej nie wyłączył",
       titlePl: "Tytuł (PL)",
       titleEn: "Tytuł (EN)",
       position: "Pozycja",
-      afterParagraph: "Po którym paragrafie",
+      afterParagraph: "Po którym akapicie",
       itemsLimit: "Liczba wpisów",
-      layout: "Layout",
-      columns: "Kolumny (grid)",
-      sourceStrategy: "Strategia źródła",
+      layout: "Układ",
+      columns: "Kolumny (siatka)",
+      sourceStrategy: "Skąd brać wpisy",
       layoutPreview: "Podgląd układu",
       layoutPreviewHint: "Kliknij miniaturę, aby wybrać układ",
       showCover: "Pokaż miniaturę",
       showExcerpt: "Pokaż zajawkę",
       showMeta: "Pokaż datę / meta",
       recencyBoostDays: "Bonus świeżości (dni)",
-      sliderIntervalMs: "Interwał slidera (ms)",
+      sliderIntervalMs: "Zmiana slajdu co (ms)",
       sliderAutoplay: "Autoplay",
-      minScore: "Minimalny score",
+      minScore: "Minimalny wynik",
       minScoreHint: "Kandydaci poniżej tej wartości nie wchodzą do listy - filtr jakości.",
       useIdf: "IDF (rzadkie terminy ważą więcej)",
       useIdfHint:
-        "Kategoria lub tag dzielony przez WSZYSTKICH kandydatów nie pomaga ich uszeregować, więc waży mniej niż termin rzadki. Rzadkość liczy się w puli kandydatów danego wpisu, nie w całym serwisie. Uwaga: przełącznik zmienia SKALĘ wyniku, więc próg `min_score` może wymagać korekty.",
+        "Kategoria lub tag dzielony przez WSZYSTKICH kandydatów nie pomaga ich uszeregować, więc waży mniej niż termin rzadki. Rzadkość liczy się w puli kandydatów danego wpisu, nie w całym serwisie. Uwaga: przełącznik zmienia SKALĘ wyniku, więc minimalny wynik może wymagać korekty.",
     },
     position: {
       end: "Na końcu wpisu",
       sidebar: "W sidebarze",
-      afterParagraph: "Po paragrafie",
+      afterParagraph: "Po akapicie",
     },
     layout: {
-      grid: "Grid",
+      grid: "Siatka",
       list: "Lista",
       slider: "Slider",
       cards: "Karty (kolor + ikona)",
@@ -69,9 +69,9 @@ const pl = {
       author: "Ten sam autor",
     },
     engine: {
-      heading: "Wagi silnika rekomendacji",
+      heading: "Wagi doboru wpisów",
       intro:
-        "Skala 0-10. Silnik składa wyniki: wspólne kategorie x waga + wspólne tagi x waga (opcjonalnie IDF) + autor + świeżość + popularność (post_views przez trending_posts) + dwell (mediana czasu aktywnego czytania wpisu, post_views) + personalizacja (historia czytania zalogowanego użytkownika, po zgodzie).",
+        "Skala 0-10. Wynik wpisu to suma sygnałów pomnożonych przez wagi. Zero wyłącza sygnał.",
       categories: "Wspólne kategorie",
       categoriesHint: "Klasyczny sygnał: ile kategorii dzielą wpisy",
       tags: "Wspólne tagi",
@@ -80,10 +80,10 @@ const pl = {
       authorHint: "W strategii „ten sam autor” waga jest podnoszona x4",
       recency: "Świeżość",
       recencyHint: "Bonus dla wpisów opublikowanych w oknie „bonus świeżości”",
-      popularity: "Popularność (views)",
+      popularity: "Popularność (odsłony)",
       popularityHint:
         "Bonus z odsłon w ostatnich 28 dniach, skalowany względem najpopularniejszego wpisu serwisu. Liczy się z listy 50 najczęściej czytanych - kandydat spoza niej dostaje 0.",
-      dwell: "Dwell (czas czytania)",
+      dwell: "Czas czytania",
       dwellHint:
         "Bonus z mediany czasu aktywnego czytania wpisu w ostatnich 28 dniach (karta widoczna, czytelnik aktywny; tylko odsłony po zgodzie analitycznej), skalowany względem wpisu czytanego najdłużej. Liczy się z listy 500 najdłużej czytanych wpisów z co najmniej 5 pomiarami - kandydat spoza niej dostaje 0. Dłuższe teksty mają naturalnie dłuższą medianę.",
       personalization: "Personalizacja",
@@ -98,11 +98,12 @@ const en = {
   adminRelatedPosts: {
     pageTitle: "Related posts",
     intro:
-      "Workspace-wide recommendation engine configuration + behavioural signal analytics. Individual posts can override these settings.",
+      "The look of the section below a post and how posts are picked. Each post can have its own settings.",
+    loadFailed: "The configuration could not be loaded. Saving is blocked.",
     tabs: {
       config: "Configuration",
-      engine: "Engine (weights)",
-      analytics: "Analytics (BI)",
+      engine: "Post selection",
+      analytics: "Analytics",
     },
     actions: {
       save: "Save",
@@ -118,8 +119,8 @@ const en = {
         "The database did not confirm the write - nothing was changed. Reload the page and try again.",
     },
     fields: {
-      enabled: "Enabled",
-      enabledHint: "Render the section below posts",
+      enabled: "Show related posts",
+      enabledHint: "The section appears with every post that has not turned it off",
       titlePl: "Title (PL)",
       titleEn: "Title (EN)",
       position: "Position",
@@ -127,7 +128,7 @@ const en = {
       itemsLimit: "Number of posts",
       layout: "Layout",
       columns: "Columns (grid)",
-      sourceStrategy: "Source strategy",
+      sourceStrategy: "Where posts come from",
       layoutPreview: "Layout preview",
       layoutPreviewHint: "Click a thumbnail to pick a layout",
       showCover: "Show thumbnail",
@@ -140,7 +141,7 @@ const en = {
       minScoreHint: "Candidates below this value are dropped - a quality filter.",
       useIdf: "IDF (rare terms weigh more)",
       useIdfHint:
-        "A category or tag shared by EVERY candidate does not help rank them, so it weighs less than a rare one. Rarity is measured within the post's candidate pool, not the whole site. Note: this toggle changes the score SCALE, so `min_score` may need adjusting.",
+        "A category or tag shared by EVERY candidate does not help rank them, so it weighs less than a rare one. Rarity is measured within the post's candidate pool, not the whole site. Note: this toggle changes the score SCALE, so the minimum score may need adjusting.",
     },
     position: {
       end: "At the end of the post",
@@ -162,9 +163,9 @@ const en = {
       author: "Same author",
     },
     engine: {
-      heading: "Recommendation engine weights",
+      heading: "Post selection weights",
       intro:
-        "Scale 0-10. The engine combines: shared categories x weight + shared tags x weight (optionally IDF) + author + recency + popularity (post_views via trending_posts) + dwell (median engaged reading time on the article, post_views) + personalization (signed-in reader's history, with consent).",
+        "Scale 0-10. A post's score is the sum of signals multiplied by their weights. Zero turns a signal off.",
       categories: "Shared categories",
       categoriesHint: "The classic signal: how many categories the posts share",
       tags: "Shared tags",
@@ -176,7 +177,7 @@ const en = {
       popularity: "Popularity (views)",
       popularityHint:
         "Bonus from views over the last 28 days, scaled against the site's most-read post. Drawn from the top 50 most-read - a candidate outside it scores 0.",
-      dwell: "Dwell (reading time)",
+      dwell: "Reading time",
       dwellHint:
         "Bonus from the median engaged reading time on the article over the last 28 days (tab visible, reader active; only views with analytics consent), scaled against the site's longest-read post. Drawn from the 500 longest-read posts with at least 5 measurements - a candidate outside it scores 0. Longer texts naturally have a longer median.",
       personalization: "Personalization",

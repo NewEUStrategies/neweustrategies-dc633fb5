@@ -281,6 +281,11 @@ beforeEach(() => {
 });
 
 describe("trzy stany listy", () => {
+  it("ekran ma dokładnie jeden nagłówek pierwszego poziomu", () => {
+    render(<EventTypesManager />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
   it("wczytywanie pokazuje postęp, nie pustkę", () => {
     h.rows = undefined;
     h.isLoading = true;

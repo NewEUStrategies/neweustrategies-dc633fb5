@@ -228,6 +228,7 @@ export const adminExtrasPl = {
       backlog: "Bez terminu (szkice i recenzje)",
       backlogEmpty: "Brak wpisów bez terminu.",
       backToList: "Lista wpisów",
+      dragHandle: "Przeciągnij, aby zmienić termin",
       dragHint: "Przeciągnij zaplanowany wpis lub szkic na dzień, aby ustawić termin.",
       nextMonth: "Następny miesiąc",
       prevMonth: "Poprzedni miesiąc",
@@ -244,6 +245,22 @@ export const adminExtrasPl = {
       spacingMovedHint:
         "- tam ustawiasz odstępy akapitów, nagłówków, list i cytatów (jedno źródło prawdy dla frontu i Gutenberga).",
       spacingMovedLink: "Opcje motywu → Rozmiary czcionek",
+      pickColor: "Wybierz kolor",
+      clearColor: "Wyczyść kolor",
+      widthHint: "Największa szerokość kolumny z tekstem wpisu.",
+      list: { disc: "● Koło", circle: "○ Okrąg", square: "■ Kwadrat", none: "Bez znaku" },
+      linkStyle: {
+        normal: "Zwykły",
+        bold: "Pogrubiony",
+        italic: "Kursywa",
+        boldItalic: "Pogrubiona kursywa",
+      },
+      sampleBefore: "Tak wygląda akapit, w którym",
+      sampleLink: "to jest link w treści",
+      sampleAfter: "i dalszy ciąg zdania.",
+      imageCaptionHint: "Cienki, kolorowy pasek po lewej stronie podpisu.",
+      quickViewHint:
+        "Kategoria, czas czytania i data nad treścią, z oznaczeniem aktualizacji wpisu.",
     },
     discussion: {
       moderateHint:
@@ -259,7 +276,7 @@ export const adminExtrasPl = {
       deleteConfirm: "Usuń",
       deleteTitle: "Usunąć termin?",
       empty: "Brak terminów - dodaj pierwszy.",
-      hint: "Pierwsze wystąpienie terminu w treści wpisu dostaje tooltip z definicją; całość publikuje się na /glossary.",
+      hint: "Pierwsze użycie terminu we wpisie dostaje dymek z definicją, a cała lista jest na stronie /glossary.",
       termEn: "Termin (EN)",
       termPl: "Termin (PL)",
       title: "Słowniczek pojęć",
@@ -299,8 +316,7 @@ export const adminExtrasPl = {
       themeOptionsOrgLogo: "Opcje motywu - Logo organizacji",
     },
     linkMonitor: {
-      alertBody:
-        "Administratorzy dostali powiadomienie. Podmień odnośniki na migawki archiwum - martwe przypisy podważają wiarygodność analiz i psują ocenę E-E-A-T.",
+      alertBody: "Administratorzy dostali powiadomienie. Podmień linki na kopie z archiwum.",
       alertTitle: "Przekroczony próg zepsutych linków ({{count}} ≥ {{threshold}})",
       archiveCopy: "Skopiuj adres migawki",
       archiveCopyFailed: "Nie udało się skopiować",
@@ -312,14 +328,15 @@ export const adminExtrasPl = {
       colStatus: "Status",
       colSuggestion: "Sugerowana zamiana",
       colUrl: "Link",
-      empty: "Brak zepsutych linków - wszystko działa.",
-      hint: "Tło sprawdza rotacyjnie linki zewnętrzne opublikowanych wpisów (re-skan co 7 dni). Poniżej wyłącznie zepsute - z sugerowaną migawką Internet Archive do podmiany w przypisie.",
+      empty: "Brak zepsutych linków.",
+      hint: "Linki z opublikowanych wpisów sprawdzamy co 7 dni. Lista pokazuje tylko zepsute i podpowiada kopię z archiwum.",
       scanDone:
         "Przeskanowano {{posts}} wpisów, {{links}} linków, zepsutych: {{broken}}, migawek: {{archived}}",
       scanNow: "Skanuj teraz (10 wpisów)",
       title: "Monitor linków wychodzących",
     },
     list: {
+      actions: "Akcje",
       alreadyHome: "Już ustawiona jako strona główna",
       author: {
         all: "Wszyscy autorzy",
@@ -331,10 +348,12 @@ export const adminExtrasPl = {
       deletedTo: "Usunięto do",
       duplicate: "Duplikuj",
       duplicated: "Utworzono kopię wpisu",
+      edit: "Edytuj",
       enParityGap: "Parytet PL/EN: {{count}} opublikowanych wpisów bez wersji angielskiej",
       enParityShow: "pokaż",
       home: "Strona główna",
       homeNeedsPublish: "Opublikuj stronę, aby ustawić ją jako główną",
+      homeSet: 'Ustawiono "{{title}}" jako stronę główną',
       lang: {
         all: "Wszystkie języki",
         col: "Tłumaczenia",
@@ -695,6 +714,7 @@ export const adminExtrasPl = {
         details: "Szczegóły",
       },
       topic: "Temat",
+      topicAll: "Wszystkie tematy",
     },
     pagination: {
       first: "Pierwsza",
@@ -747,11 +767,11 @@ export const adminExtrasPl = {
       colViews: "Wyświetlenia",
       colConversions: "Konwersje",
       deleteDialog: {
-        desc: "Popup",
+        desc: "Popup „{{name}}” zniknie z listy i ze strony. Tego nie da się cofnąć.",
         title: "Usunąć popup?",
       },
       newDialog: {
-        desc: "Podaj nazwe roboczą - bedzie widoczna wylacznie w panelu admina.",
+        desc: "Podaj nazwę roboczą - będzie widoczna tylko w panelu.",
         name: "Nazwa",
         placeholder: "np. Wiosenna promocja",
         submit: "Utwórz i edytuj",
@@ -1226,6 +1246,7 @@ export const adminExtrasEn = {
       backlog: "No date (drafts and reviews)",
       backlogEmpty: "No posts without a date.",
       backToList: "Post list",
+      dragHandle: "Drag to change the date",
       dragHint: "Drag a scheduled post or draft onto a day to set its date.",
       nextMonth: "Next month",
       prevMonth: "Previous month",
@@ -1240,6 +1261,22 @@ export const adminExtrasEn = {
       spacingMovedHint:
         "- that is where you set the spacing of paragraphs, headings, lists and quotes (a single source of truth for the public site and for Gutenberg).",
       spacingMovedLink: "Theme options → Font sizes",
+      pickColor: "Pick a color",
+      clearColor: "Clear the color",
+      widthHint: "The maximum width of the post text column.",
+      list: { disc: "● Disc", circle: "○ Circle", square: "■ Square", none: "No marker" },
+      linkStyle: {
+        normal: "Normal",
+        bold: "Bold",
+        italic: "Italic",
+        boldItalic: "Bold italic",
+      },
+      sampleBefore: "This is how a paragraph looks when",
+      sampleLink: "this is a link in the text",
+      sampleAfter: "and the sentence goes on.",
+      imageCaptionHint: "A thin colored bar on the left of the caption.",
+      quickViewHint:
+        "Category, reading time and date above the text, with a mark on updated posts.",
     },
     discussion: {
       moderateHint:
@@ -1294,8 +1331,7 @@ export const adminExtrasEn = {
       themeOptionsOrgLogo: "Theme options - Organisation logo",
     },
     linkMonitor: {
-      alertBody:
-        "Administrators have been notified. Replace the links with archive snapshots - dead citations undermine the credibility of the analyses and hurt E-E-A-T.",
+      alertBody: "Administrators have been notified. Replace the links with archived copies.",
       alertTitle: "Broken-link threshold exceeded ({{count}} ≥ {{threshold}})",
       archiveCopy: "Copy the snapshot URL",
       archiveCopyFailed: "Could not copy",
@@ -1307,14 +1343,15 @@ export const adminExtrasEn = {
       colStatus: "Status",
       colSuggestion: "Suggested replacement",
       colUrl: "Link",
-      empty: "No broken links - everything works.",
-      hint: "A background process checks the external links of published posts on a rotating basis (re-scan every 7 days). Only broken ones are listed below - with a suggested Internet Archive snapshot to swap into the citation.",
+      empty: "No broken links.",
+      hint: "Links in published posts are checked every 7 days. The list shows only broken ones and suggests an archived copy.",
       scanDone:
         "Scanned {{posts}} posts, {{links}} links, broken: {{broken}}, snapshots: {{archived}}",
       scanNow: "Scan now (10 posts)",
       title: "Outgoing link monitor",
     },
     list: {
+      actions: "Actions",
       alreadyHome: "Already set as homepage",
       author: {
         all: "All authors",
@@ -1326,10 +1363,12 @@ export const adminExtrasEn = {
       deletedTo: "Deleted to",
       duplicate: "Duplicate",
       duplicated: "Post copy created",
+      edit: "Edit",
       enParityGap: "PL/EN parity: {{count}} published posts without an English version",
       enParityShow: "show",
       home: "Homepage",
       homeNeedsPublish: "Publish the page to set it as homepage",
+      homeSet: '"{{title}}" is now the homepage',
       lang: {
         all: "All languages",
         col: "Translations",
@@ -1686,6 +1725,7 @@ export const adminExtrasEn = {
         details: "Details",
       },
       topic: "Topic",
+      topicAll: "All topics",
     },
     pagination: {
       first: "First",
@@ -1729,7 +1769,7 @@ export const adminExtrasEn = {
       colViews: "Views",
       colConversions: "Conversions",
       deleteDialog: {
-        desc: "Popup",
+        desc: 'The popup "{{name}}" will disappear from the list and from the site. This cannot be undone.',
         title: "Delete popup?",
       },
       newDialog: {

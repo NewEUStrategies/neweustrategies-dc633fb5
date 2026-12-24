@@ -30,7 +30,7 @@
 //   7. KOLEJNOŚĆ W MENU MIEŚCI SIĘ W SCHEMACIE SERWERA (liczba całkowita
 //      0-99999) - inaczej walidacja odrzucała KAŻDY autozapis strony.
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { AnyRoute } from "@tanstack/react-router";
@@ -71,7 +71,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   // nie ma czego blokować, a jego reguły mają własny test.
   useBlocker: () => undefined,
 }));
-vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-1" }));
+vi.mock("@/hooks/useAuth", () => ({
+  useRequiredTenant: () => "tenant-1",
+  useAuth: () => ({ user: { id: "user-1" } }),
+}));
 vi.mock("sonner", () => ({ toast: h.toast }));
 vi.mock("@/lib/appDialogs", () => ({ confirmDialog: async () => h.confirmAnswer }));
 vi.mock("@/lib/content.functions", () => ({ updatePage: "updatePage", deletePage: "deletePage" }));
@@ -269,6 +272,7 @@ const lastUpdate = () =>
   h.updates.at(-1) as { fields: Record<string, unknown>; baseUpdatedAt?: string };
 
 beforeEach(() => {
+  window.localStorage.clear();
   h.staticHomepage = null;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   h.routeSlug = "o-nas";
@@ -369,6 +373,41 @@ describe("edytor strony - blokada optymistyczna", () => {
     await waitFor(() => expect(h.toast.error).toHaveBeenCalled());
     expect(h.toast.success).not.toHaveBeenCalled();
     expect(h.toast.error.mock.calls).toHaveLength(1);
+  });
+
+  it("po konflikcie najnowsza wersja i zmiany redaktora łączą się pole po polu", async () => {
+    h.updateError = Object.assign(new Error("EDIT_CONFLICT"), { code: "EDIT_CONFLICT" });
+    await setup();
+    fireEvent.change(titleField("PL"), { target: { value: "Mój tytuł" } });
+    fireEvent.click(saveButton());
+    const load = await screen.findByRole("button", { name: "Wczytaj najnowszą wersję" });
+
+    h.updateError = null;
+    h.row = { ...h.row, title_en: "Someone else's title", updated_at: "2026-08-06T10:00:00.000Z" };
+    fireEvent.click(load);
+    fireEvent.click(await screen.findByRole("button", { name: "Nałóż moje zmiany" }));
+
+    expect(titleField("PL").value).toBe("Mój tytuł");
+    expect(titleField("EN").value).toBe("Someone else's title");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(lastUpdate()?.fields.title_pl).toBe("Mój tytuł"));
+    expect(lastUpdate().baseUpdatedAt).toBe("2026-08-06T10:00:00.000Z");
+    expect(lastUpdate().fields.title_en).toBe("Someone else's title");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("odłożone zmiany czekają po ponownym otwarciu strony", async () => {
+    h.updateError = Object.assign(new Error("EDIT_CONFLICT"), { code: "EDIT_CONFLICT" });
+    await setup();
+    fireEvent.change(titleField("PL"), { target: { value: "Mój tytuł" } });
+    fireEvent.click(saveButton());
+    await screen.findByRole("button", { name: "Wczytaj najnowszą wersję" });
+    cleanup();
+
+    h.updateError = null;
+    await setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Nałóż moje zmiany" }));
+    expect(titleField("PL").value).toBe("Mój tytuł");
   });
 });
 
@@ -987,7 +1026,7 @@ describe("edytor strony - nagłówek karty", () => {
     // Ogólny tytuł „Admin” na kilkunastu kartach nie mówi, która to edycja.
     const { meta } = routeHead(Route as AnyRoute);
 
-    expect(meta).toContainEqual({ title: "Page editor | New European Strategies" });
+    expect(meta).toContainEqual({ title: "Edytor strony | New European Strategies" });
     expect(meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 });
@@ -1001,6 +1040,7 @@ describe("edytor strony - wiersz, którego nie ma", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Nie udało się wczytać strony/);
     expect(screen.getByRole("link", { name: /Wstecz/ })).toHaveAttribute("href", "/admin/pages");
+    expect(screen.getByRole("button", { name: "Spróbuj ponownie" })).toBeEnabled();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -1226,26 +1266,21 @@ describe("edytor strony - odpowiedź serwera po zapisie", () => {
   });
 });
 
-describe("edytor strony - okruszki i skróty", () => {
+describe("edytor strony - nagłówek ekranu i skróty", () => {
   it.each([
     [{ title_pl: "", title_en: "About us" }, "About us"],
     [{ title_pl: "", title_en: "", slug: "o-nas" }, "o-nas"],
-  ])("okruszek nazywa stronę zapasowo (%o -> %s)", async (overrides, oczekiwane) => {
-    // Strona bez polskiego tytułu nie może wisieć w okruszkach jako pustka.
+  ])("nagłówek nazywa stronę zapasowo (%o -> %s)", async (overrides, oczekiwane) => {
+    // Strona bez polskiego tytułu nie może mieć pustego nagłówka ekranu.
     await setup(pageRow(overrides));
-    const okruszek = screen
-      .getAllByRole("link", { current: "page" })
-      .find((el) => el.textContent === oczekiwane);
-    expect(okruszek).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(oczekiwane);
   });
 
   it("strona bez tytułów i z wyczyszczonym slugiem jest „bez tytułu”, nie pustką", async () => {
     await setup(pageRow({ title_pl: "", title_en: "" }));
     fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: "" } });
 
-    expect(screen.getAllByRole("link", { current: "page" }).map((el) => el.textContent)).toContain(
-      "bez tytułu",
-    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("bez tytułu");
   });
 
   it("zwykłe skróty z Ctrl (np. Ctrl+C) NIE są przechwytywane przez historię", async () => {

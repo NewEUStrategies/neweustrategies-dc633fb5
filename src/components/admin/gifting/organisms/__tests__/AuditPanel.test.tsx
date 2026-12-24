@@ -117,10 +117,12 @@ describe("AuditPanel - filtrowanie po typie zdarzenia", () => {
 
   it("aktywny filtr jest wyrozniony wizualnie", async () => {
     await renderPanel();
-    expect(filterButton("filterAll").className).toContain("bg-brand");
+    expect(filterButton("filterAll")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(filterButton("filterCreated"));
-    await waitFor(() => expect(filterButton("filterCreated").className).toContain("bg-brand"));
-    expect(filterButton("filterAll").className).not.toContain("bg-brand");
+    await waitFor(() =>
+      expect(filterButton("filterCreated")).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(filterButton("filterAll")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("panel oferuje DOKLADNIE piec filtrow (zawezenie wzgledem server fn)", async () => {
@@ -158,7 +160,9 @@ describe("AuditPanel - stany listy", () => {
   it("odmowa serwera nie zostawia wiecznego ladowania", async () => {
     h.listEvents.mockRejectedValue(new Error("forbidden"));
     renderWithQueryClient(<AuditPanel dateLocale="pl-PL" />);
-    await waitFor(() => expect(screen.getByText("giftingAdmin.audit.empty")).toBeTruthy());
+    expect(await screen.findByRole("alert")).toHaveTextContent("giftingAdmin.audit.loadError");
+    expect(screen.queryByText("giftingAdmin.audit.empty")).toBeNull();
+    expect(screen.queryByText("giftingAdmin.common.loading")).toBeNull();
   });
 
   it("tabela ma komplet naglowkow kolumn", async () => {

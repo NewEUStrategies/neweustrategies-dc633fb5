@@ -42,22 +42,9 @@
  * nie woła. Są zamiast tego asercje mierzące TO, CO JEST: render nie zależy od
  * roli, warunek roli stoi w layoucie, a polityki bazy wymienione są w SQL.
  *
- * ZNALEZISKO A (KŁAMSTWO INTERFEJSU, defekt produkcyjny).
- * `/admin` wpuszcza `isStaff`, czyli TAKŻE `editor` i `author`
- * (`useAuth.tsx:174`). Polityki obu tabel treściowych są z tym zgodne
- * (`career_roles_staff_*`, `career_sections_staff_*` = `public.is_staff()`).
- * Ale `career_settings` - tabela retencji CV - ma
- * `career_settings_admin_write` / `career_settings_admin_update` wymagające
- * `has_role(..., 'admin') OR has_role(..., 'super_admin')`
- * (`20260814110000_careers_pipeline_and_cv_retention.sql`), a zakładka
- * „Retencja CV" i jej „Zapisz" renderują się KAŻDEMU, kogo wpuszcza layout.
- * Redaktor widzi więc formularz, który wygląda, jakby ustawiał politykę
- * przetwarzania danych osobowych, i przy każdej próbie dostaje surowy błąd
- * RLS. To dokładnie ta klasa defektu, którą `adminRouteAuthority.gate.test.ts`
- * znalazła w `admin.users.$id` („panel oferuje akcję, którą baza odrzuci").
- * Zachowanie ISTNIEJĄCE jest tu zaasertowane; kontrakt oczekiwany stoi
- * w `it.fails` „zakładka retencji nie oferuje zapisu komu baza go odmówi",
- * z kontrolą dodatnią na `admin.names.tsx` (ta trasa DOKŁADA `isSuperAdmin`).
+ * RETENCJA MA WYŻSZY PRÓG NIŻ LAYOUT. `/admin` wpuszcza `isStaff`, a zapis
+ * `career_settings` baza przepuszcza tylko adminowi - zakładka pyta więc
+ * o `isAdmin` i redaktorowi mówi to wprost, zamiast pokazać „Zapisz".
  *
  * ZNALEZISKO B (DZIURA W DOWODZIE, NIE W KODZIE - JUŻ ZAMKNIĘTA).
  * Gdy powstawał ten plik, bramka
@@ -70,67 +57,13 @@
  * zwykły dowód (szczegóły przy samym teście). To jest cały cykl życia
  * wzorca `it.fails`, nie wyjątek od niego.
  *
- * ZNALEZISKO C (DEFEKT PRODUKCYJNY, EDYCJA LISTY PUNKTÓW).
- * Pola „Zakres obowiązków" / „Wymagania" są kontrolkami sterowanymi przez
- * parę `toText(list)` / `toList(text)`, a `toList` USUWA puste linie
- * (`.filter(Boolean)`). Skutek: pojedynczy `Enter` na końcu pola nie ma jak
- * przeżyć round-tripu - stan wraca bez końcowego „\n", więc kontrolka
- * natychmiast go zjada. Operator pisząc znak po znaku NIE ZAŁOŻY drugiego
- * punktu: po `Enter` kursor zostaje w tej samej linii, a kolejna litera
- * dokleja się do punktu poprzedniego. Wklejenie dwóch linii naraz działa.
- * Zachowanie istniejące jest zaasertowane, kontrakt oczekiwany - w `it.fails`.
+ * DOMKNIĘTE DEFEKTY, których pilnują testy niżej: Enter w liście punktów (C),
+ * trzy stany odczytu zlane w „pusto" (D), komunikat = etykieta pola (F), nazwa
+ * rekordu tylko po polsku (H), zakładki bez semantyki (I), utrata
+ * niezapisanych zmian w sekcjach (G).
  *
- * ZNALEZISKO D (DEFEKT PRODUKCYJNY, TRZY STANY ODCZYTU ZLANE W JEDEN).
- * Panel nie ma stanu ładowania ani stanu odmowy: `rolesQuery.data ?? []`
- * sprowadza „jeszcze nie wiem", „baza pusta" i „RLS odmówił" do tej samej
- * gałęzi, a komunikat brzmi „Brak ofert w bazie - strona pokazuje katalog
- * wbudowany." Operator czyta więc TWIERDZENIE O STANIE BAZY i o treści
- * strony publicznej w sytuacji, w której odczyt w ogóle nie doszedł.
- * Ta sama klasa wraca na wszystkich czterech odczytach tego ekranu:
- *   * sekcje strony - odmowa daje zakładkę bez ŻADNEGO komunikatu,
- *   * kolejka usunięć CV - `queue.data ? ... : L.queueEmpty` czyta awarię jako
- *     „Kolejka pusta.", czyli najbardziej uspokajająco z możliwych,
- *   * ustawienia retencji - `settings.data?.cv_retention_days ?? 365` pokazuje
- *     po nieudanym odczycie DOMYŚLNE 365/24 jako obowiązującą politykę, a te
- *     liczby da się jednym kliknięciem „Zapisz" nadpisać na realne, krótsze
- *     okno retencji danych osobowych. To najcięższy wariant tego defektu.
- *
- * ZNALEZISKO E (DEFEKT PRODUKCYJNY, RETENCJA BEZ WALIDACJI).
- * `min={1} max={3650}` na polu dni jest dekoracją: przycisk „Zapisz" nie jest
- * `type="submit"` i nie stoi w `<form>`, więc walidacja HTML nigdy nie
- * uruchamia się. Wyczyszczone pole jedzie do bazy jako `Number("") === 0`,
- * czyli wartość świadomie zakazana CHECK-iem `BETWEEN 1 AND 3650`. Panel
- * oddaje decyzję RODO bazie i pokazuje operatorowi surowy błąd PostgREST.
- *
- * ZNALEZISKO F (DEFEKT PRODUKCYJNY, KOMUNIKAT = ETYKIETA POLA).
- * Zapis oferty bez slugu i bez tytułów rzuca `new Error(L.slug)`, więc
- * operator dostaje toast o treści „Identyfikator (slug)" - nazwę pola zamiast
- * zdania mówiącego, co zrobić.
- *
- * ZNALEZISKO H (BRAK DWUJĘZYCZNOŚCI W TOŻSAMOŚCI REKORDU).
- * Panel przełącza się na angielski w całości OPRÓCZ nazwy edytowanego
- * rekordu: lista używa `row.title_pl || row.slug`, a nagłówek formularza
- * `draft.title_pl || draft.slug`. Operator anglojęzyczny wybiera więc ofertę
- * po polskim tytule, choć oferta ma tytuł EN w bazie. Podpowiedź slugu ma tę
- * samą asymetrię: liczy się WYŁĄCZNIE z `title_pl`, podczas gdy zapis
- * fallbackuje na `title_en` - przy ofercie tylko angielskiej operator nie
- * widzi adresu, który zostanie zapisany.
- *
- * ZNALEZISKO I (DEFEKT PRODUKCYJNY, PASEK ZAKŁADEK BEZ SEMANTYKI).
- * Trzy zakładki to trzy `<button type="button">` bez `role="tab"`,
- * `aria-selected` i bez kontenera `role="tablist"`. Aktywną zakładkę zdradza
- * WYŁĄCZNIE klasa obwódki, więc czytnik ekranu nie ma z czego powiedzieć,
- * którą z trzech tabel operator właśnie edytuje. axe tego nie łapie (trzy
- * poprawnie nazwane przyciski to dla niego poprawny dokument) - i to jest
- * granica dowodu z `axeViolations`, którą warto znać. Zachowanie istniejące
- * (klasa jako jedyny sygnał) jest zaasertowane, kontrakt oczekiwany stoi
- * w `it.fails` „pasek zakładek mówi technologiom asystującym...".
- *
- * ZNALEZISKO G (DEFEKT PRODUKCYJNY, UTRATA NIEZAPISANYCH ZMIAN W SEKCJACH).
- * `SectionsTab` kopiuje `rows` do stanu lokalnego efektem na `[rows]`, a każdy
- * zapis dowolnej sekcji unieważnia klucz `career-page-sections`. Refetch
- * oddaje NOWĄ tablicę, efekt biegnie ponownie i nadpisuje stan lokalny -
- * więc zapis sekcji A cicho kasuje niezapisane zmiany w sekcji B.
+ * OKNO ŁASKI jest teraz w `<form>`, więc `min`/`max`/`required` naprawdę działa
+ * i pusta wartość nie jedzie do bazy jako 0.
  *
  * ---------------------------------------------------------------------------
  * JAK CZYTAMY AUTORYTET BAZY: OSTATNIA DEFINICJA, NIE PIERWSZA
@@ -231,7 +164,7 @@
  *      w komentarzu (uprząż ma je trzy razy, w nazwie `is_admin_or_editor()`);
  *      dziś celuje w INSERT do `user_roles` z tą rolą.
  * Dołożone dowody: oznaczenie aktywnej zakładki (renderowane, ale wcześniej
- * niezaasertowane - stąd ZNALEZISKO I i jego marker) oraz gałąź PL slugu.
+ * niezaasertowane) oraz gałąź PL slugu.
  * Higiena: `window.confirm` jest oddawany w `afterEach` (atrapa nie przeżywa
  * pliku), a ładunek importu chodzi przez STRAŻNIKA `importedRows()` zamiast
  * przez `expect(Array.isArray(rows)).toBe(true)` i rzutowanie.
@@ -263,6 +196,7 @@ const OPERATOR = "22222222-2222-4222-8222-222222222222";
 const h = vi.hoisted(() => ({
   db: null as SupabaseFromStub | null,
   /** `null` = sesja bez użytkownika, czyli najemca nierozstrzygnięty. */
+  isAdmin: true,
   user: null as { id: string } | null,
   /** Tabele, których zapytanie NIGDY nie odpowiada (stan „w locie"). */
   hang: new Set<string>(),
@@ -276,7 +210,7 @@ vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError
 
 // GRANICA TOŻSAMOŚCI. `useCurrentTenantId` (PRAWDZIWY) czyta `profiles` po
 // `user.id`, więc to jedyne wejście, którym test ustawia „sesja bez profilu".
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user, isAdmin: h.isAdmin }) }));
 
 // GRANICA DANYCH. Atrapa oddaje pełny łańcuch PostgREST, więc test czyta
 // OGNIWA I ŁADUNEK, a nie tylko skutek. `h.hang` dokłada jedną rzecz, której
@@ -433,17 +367,29 @@ const PANEL = {
   reqEn: "Wymagania (EN)",
   listHint: "Jeden punkt w każdej linii.",
   sectionVisible: "Widoczna",
-  sectionHint: "Puste pole = tekst domyślny ze słownika.",
-  sectionTitlePl: "Nagłówek (PL / EN) · PL",
-  sectionTitleEn: "Nagłówek (PL / EN) · EN",
-  sectionSubtitlePl: "Podtytuł (PL / EN) · PL",
-  sectionSubtitleEn: "Podtytuł (PL / EN) · EN",
+  sectionHint: "Puste pole oznacza tekst domyślny.",
+  sectionTitlePl: "Nagłówek (PL)",
+  sectionTitleEn: "Nagłówek (EN)",
+  sectionSubtitlePl: "Podtytuł (PL)",
+  sectionSubtitleEn: "Podtytuł (EN)",
   retentionDays: "Okres przechowywania zgłoszenia po zamknięciu procesu (dni)",
   graceHours: "Okno łaski dla pliku bez zgłoszenia (godziny)",
   queueTitle: "Kolejka usunięć",
   queueEmpty: "Kolejka pusta.",
   queuePending: "Pozycje czekające na usunięcie z magazynu:",
+  tenantMissing: "Nie ustalono organizacji Twojego konta. Odśwież stronę i spróbuj ponownie.",
 } as const;
+
+/** Nazwy sekcji strony - operator nie ma czytać kluczy z bazy (`hero`, `form`). */
+const SECTION_NAMES: Record<string, string> = {
+  hero: "Otwarcie strony",
+  values: "Wartości",
+  benefits: "Co oferujemy",
+  roles: "Lista ofert",
+  process: "Proces rekrutacji",
+  form: "Formularz zgłoszenia",
+  closing: "Zakończenie strony",
+};
 
 /** Zaplanowane odpowiedzi bazy - jedno miejsce, które testy nadpisują. */
 interface Plan {
@@ -587,7 +533,8 @@ async function newOffer(): Promise<void> {
 }
 
 function switchTo(tab: string): void {
-  fireEvent.click(screen.getByRole("button", { name: tab }));
+  // Radix przełącza zakładkę na `mousedown`, nie na `click`.
+  fireEvent.mouseDown(screen.getByRole("tab", { name: tab }));
 }
 
 /**
@@ -608,7 +555,7 @@ async function openRetention(view: RenderedRoute): Promise<void> {
 
 /** Karta jednej sekcji strony - namierzana po kluczu w nagłówku. */
 function sectionCard(key: string): HTMLElement {
-  const heading = screen.getByRole("heading", { name: key });
+  const heading = screen.getByRole("heading", { name: SECTION_NAMES[key] });
   const card = heading.closest("section");
   // STRAŻNIK, nie rzutowanie: `closest` oddaje `Element | null`.
   if (!(card instanceof HTMLElement)) {
@@ -667,6 +614,7 @@ function upsertOptions(table: string): Record<string, unknown> {
 
 beforeEach(() => {
   h.user = { id: OPERATOR };
+  h.isAdmin = true;
   h.hang = new Set<string>();
   h.confirmAnswer = true;
   h.confirmMessages = [];
@@ -737,13 +685,13 @@ describe("/admin/hiring - sklejenie trasy", () => {
     // Tytuł sekcji pochodzi ze wspólnego `adminPageHead` (AGENTS.md).
     expect(routeHead(HiringRoute).meta).toEqual(
       expect.arrayContaining([
-        { title: "Job offers | New European Strategies" },
+        { title: "Oferty pracy | New European Strategies" },
         { name: "robots", content: "noindex, nofollow" },
       ]),
     );
 
     const { meta } = await mount();
-    expect(meta()).toContainEqual({ title: "Job offers | New European Strategies" });
+    expect(meta()).toContainEqual({ title: "Oferty pracy | New European Strategies" });
     expect(meta()).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 
@@ -760,12 +708,13 @@ describe("/admin/hiring - sklejenie trasy", () => {
   });
 
   it("ta trasa NIE bramkuje dostępu sama - renderuje się bez pytania o rolę", async () => {
-    // Dowód pozytywny: komponent nie woła `useAuth` ani nie przekierowuje, więc
+    // Dowód pozytywny: komponent nie przekierowuje i nie chowa treści, więc
     // renderuje się w harnessie bez żadnej sesji. To nie dziura - to podział
     // pracy: jedna bramka w layoucie zamiast kopii w każdej trasie. Gdyby ktoś
     // dołożył warunek roli TUTAJ, ten test zapali się pierwszy.
     const source = read(ROUTE_FILE);
-    expect(source).not.toMatch(/isStaff|isAdmin|isSuperAdmin|useAuth/);
+    // Część zależna od roli (zapis retencji) mieszka w `HiringRetentionForm`.
+    expect(source).not.toMatch(/isAdmin|isStaff|isSuperAdmin|useAuth/);
     expect(source).not.toMatch(/beforeLoad|redirect\(|<Navigate/);
 
     await mount();
@@ -829,7 +778,7 @@ describe("/admin/hiring - sklejenie trasy", () => {
 });
 
 // ---------------------------------------------------------------------------
-// ZNALEZISKO A: PANEL OFERUJE ZAPIS, KTÓRY BAZA ODRZUCI
+// PRÓG ZAPISU RETENCJI WYŻSZY NIŻ PRÓG WEJŚCIA DO PANELU
 // ---------------------------------------------------------------------------
 
 describe("/admin/hiring - autorytet zapisu: panel kontra polityki bazy", () => {
@@ -861,12 +810,9 @@ describe("/admin/hiring - autorytet zapisu: panel kontra polityki bazy", () => {
     expect(read(ADMIN_LAYOUT)).toMatch(/isStaff/);
   });
 
-  it("retencja CV wymaga w bazie ROLI ADMINA - a zakładka renderuje się każdemu", async () => {
-    // ZNALEZISKO A. Zachowanie ISTNIEJĄCE: formularz i „Zapisz" pojawiają się
-    // bez żadnego warunku roli, choć `career_settings_admin_write` /
-    // `career_settings_admin_update` przepuszczają wyłącznie admina.
-    // Redaktor (też `isStaff`) zobaczy więc formularz polityki RODO, który
-    // przy każdej próbie zapisu zwróci mu surowy błąd RLS.
+  it("retencja CV wymaga w bazie ROLI ADMINA - i zakładka mówi to redaktorowi", async () => {
+    // Dawne ZNALEZISKO A: redaktor (też `isStaff`) widział „Zapisz", a przy
+    // każdej próbie dostawał surowy błąd RLS.
     for (const policy of ["career_settings_admin_write", "career_settings_admin_update"]) {
       expect(effectivePolicy(policy), `polityka ${policy} nie pyta o rolę admina`).toMatch(
         /has_role\(auth\.uid\(\), 'admin'\) OR public\.has_role\(auth\.uid\(\), 'super_admin'\)/,
@@ -878,23 +824,11 @@ describe("/admin/hiring - autorytet zapisu: panel kontra polityki bazy", () => {
     expect(effectivePolicy("career_settings_staff_read")).toContain("public.is_staff()");
     expect(effectivePolicy("career_settings_staff_read")).not.toMatch(/has_role\(auth\.uid\(\)/);
 
-    await mount();
-    switchTo(PANEL.tabRetention);
-    expect(await awaitField(PANEL.retentionDays)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: PANEL.save })).toBeEnabled();
-  });
-
-  /**
-   * OCZEKIWANY KONTRAKT dla ZNALEZISKA A: zakładka, której zapis baza
-   * przepuszcza tylko adminowi, pyta o `isAdmin` PRZED pokazaniem formularza -
-   * dokładnie tak, jak trasy wrażliwsze pytają o `isSuperAdmin`.
-   *
-   * Zapisane jako `it.fails`, bo naprawa oznacza zmianę kodu produkcyjnego
-   * (nowy warunek roli w trasie), a ten plik zachowania nie zmienia.
-   * KONTROLA DODATNIA: test obok znajduje ten sam wzorzec w `admin.names`.
-   */
-  it.fails("zakładka retencji nie oferuje zapisu komu baza go odmówi", () => {
-    expect(read(ROUTE_FILE)).toMatch(/isAdmin|isSuperAdmin/);
+    h.isAdmin = false;
+    await openRetention(await mount());
+    expect(field(PANEL.graceHours)).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: PANEL.save })).toBeNull();
+    expect(screen.getByText("Te ustawienia może zmienić tylko administrator.")).toBeInTheDocument();
   });
 
   it("kontrola dodatnia: trasa dla samego super-admina JAWNIE pyta o rolę", () => {
@@ -1030,9 +964,9 @@ describe("/admin/hiring - dwujęzyczność panelu", () => {
     plan.rolesRead = ok([offer({ department: "policy" })]);
     await mount();
 
-    expect(screen.getByRole("button", { name: PANEL.tabRoles })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: PANEL.tabSections })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: PANEL.tabRetention })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: PANEL.tabRoles })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: PANEL.tabSections })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: PANEL.tabRetention })).toBeInTheDocument();
     // Etykieta działu na liście POCHODZI ZE SŁOWNIKA - zniknięcie klucza
     // `careers.departments.policy` oblewa ten test.
     expect(
@@ -1049,86 +983,63 @@ describe("/admin/hiring - dwujęzyczność panelu", () => {
     await mount();
 
     expect(screen.getByRole("heading", { level: 1, name: PANEL.titleEn })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: PANEL.tabRolesEn })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: PANEL.tabSectionsEn })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: PANEL.tabRetentionEn })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: PANEL.tabRolesEn })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: PANEL.tabSectionsEn })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: PANEL.tabRetentionEn })).toBeInTheDocument();
     // Taksonomia też przechodzi na angielski - i to prawdziwym słownikiem.
     expect(
       await screen.findByText(new RegExp(realT("en")("careers.departments.analysis"))),
     ).toBeInTheDocument();
   });
 
-  it("po angielsku pola mówią EN, ale tożsamość rekordu zostaje polska (ZNALEZISKO H)", async () => {
+  it("po angielsku pola I nazwa rekordu mówią EN (dawne ZNALEZISKO H)", async () => {
     await i18n.changeLanguage("en");
     plan.rolesRead = ok([offer()]);
     await mount();
-    // USTALENIE, NIE USTERKA TESTU: tożsamość wiersza jest ZAWSZE polska.
-    // Lista używa `row.title_pl || row.slug`, a nagłówek formularza
-    // `draft.title_pl || draft.slug` - dwujęzyczność panelu nie obejmuje więc
-    // nazwy edytowanego rekordu i operator anglojęzyczny wybiera ofertę po
-    // polskim tytule. Klikamy tak, jak faktycznie wygląda ekran.
-    fireEvent.click(await screen.findByRole("button", { name: /Analityk zmyślonego rejestru/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Analyst of a made-up register/ }));
 
     expect(await awaitField("Identifier (slug)")).toBeInTheDocument();
     expect(field("Responsibilities (PL)")).toBeInTheDocument();
     expect(screen.getByText("Published")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-      "Analityk zmyślonego rejestru",
+      "Analyst of a made-up register",
     );
   });
 });
 
 // ---------------------------------------------------------------------------
-// LISTA OFERT: TRZY STANY ODCZYTU (ZNALEZISKO D)
+// LISTA OFERT: TRZY STANY ODCZYTU
 // ---------------------------------------------------------------------------
 
-describe("/admin/hiring - lista ofert: trzy stany odczytu zlane w jeden", () => {
+describe("/admin/hiring - lista ofert: trzy stany odczytu", () => {
   it("pusta baza mówi wprost, że ofert nie ma i że strona pokazuje katalog wbudowany", async () => {
     await mount();
     expect(screen.getByText(PANEL.empty)).toBeInTheDocument();
   });
 
-  it("ZNALEZISKO D: w trakcie pobierania panel pokazuje TEN SAM komunikat co pustka", async () => {
-    // Zachowanie ISTNIEJĄCE. Zapytanie wisi (nie odpowiedziało ani błędem, ani
-    // danymi), a operator już czyta twierdzenie o stanie bazy.
+  it("w trakcie pobierania mówi, że ładuje, a nie że baza jest pusta", async () => {
     h.hang.add("career_roles");
-    const { queryClient } = await mount();
-    expect(queryClient.getQueryState(["career-roles", "all"])?.status).toBe("pending");
-    expect(screen.getByText(PANEL.empty)).toBeInTheDocument();
-  });
-
-  it("ZNALEZISKO D: odmowa odczytu też pokazuje pustkę - i zero wierszy widmo", async () => {
-    // Połowa kontraktu, która DZIAŁA i której nie wolno stracić przy naprawie:
-    // po odmowie lista jest pusta, a nie wypełniona resztkami z cache.
-    plan.rolesRead = fail("odmowa RLS: career_roles_staff_read", "42501");
-    const { container, queryClient } = await mount();
-    await waitFor(() =>
-      expect(queryClient.getQueryState(["career-roles", "all"])?.status).toBe("error"),
-    );
-    // Liczymy PRZYCISKI wierszy, nie `<li>`: komunikat pustki sam jest `<li>`,
-    // więc licznik elementów listy nigdy nie spada do zera.
-    expect(container.querySelectorAll("li button")).toHaveLength(0);
-    expect(screen.getByText(PANEL.empty)).toBeInTheDocument();
-  });
-
-  /**
-   * OCZEKIWANY KONTRAKT: odmowa odczytu ma własny komunikat, różny od pustki.
-   * Dziś `rolesQuery.data ?? []` (linia 302) zlewa trzy stany w jeden, więc
-   * operator dostaje zdanie o STANIE BAZY zamiast informacji, że odczyt nie
-   * doszedł - i może w dobrej wierze kliknąć „Importuj wbudowane oferty".
-   *
-   * Zapisane jako `it.fails`, bo naprawa wymaga zmiany trasy i nowego napisu.
-   * KONTROLA DODATNIA: test „pusta baza mówi wprost…" wyżej dowodzi, że ta
-   * sama technika wykrywa poprawny przypadek pustki.
-   */
-  it.fails("odmowa odczytu ofert NIE wygląda jak pusta baza", async () => {
-    plan.rolesRead = fail("odmowa RLS", "42501");
-    const { queryClient } = await mount();
-    await waitFor(() =>
-      expect(queryClient.getQueryState(["career-roles", "all"])?.status).toBe("error"),
-    );
+    await mount();
+    expect(screen.getByText("Ładowanie…")).toBeInTheDocument();
     expect(screen.queryByText(PANEL.empty)).toBeNull();
+  });
+
+  it("odmowa odczytu ofert ma własny komunikat z ponowieniem i zero wierszy widmo", async () => {
+    // Dawne ZNALEZISKO D: „Brak ofert w bazie" po odmowie zachęcało do importu,
+    // który nadpisuje istniejące oferty.
+    plan.rolesRead = fail("odmowa RLS: career_roles_staff_read", "42501");
+    await mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nie udało się wczytać ofert.");
+    expect(screen.queryByText(PANEL.empty)).toBeNull();
+    expect(screen.queryByRole("button", { name: PANEL.importI18n })).toBeNull();
+
+    plan.rolesRead = ok([offer()]);
+    fireEvent.click(within(alert).getByRole("button"));
+    expect(
+      await screen.findByRole("button", { name: /Analityk zmyślonego rejestru/ }),
+    ).toBeInTheDocument();
   });
 
   it("wiersz oferty pokazuje tytuł, dział i slug - to po nich operator wybiera", async () => {
@@ -1160,8 +1071,8 @@ describe("/admin/hiring - lista ofert: trzy stany odczytu zlane w jeden", () => 
     ]);
     const { container } = await mount();
     await screen.findByText("Widoczna oferta");
-    expect(container.querySelector(".lucide-eye")).not.toBeNull();
-    expect(container.querySelector(".lucide-eye-off")).not.toBeNull();
+    expect(screen.getByRole("img", { name: PANEL.published })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: PANEL.draft })).toBeInTheDocument();
     expect(container.querySelectorAll("li button")).toHaveLength(2);
   });
 
@@ -1444,11 +1355,9 @@ describe("/admin/hiring - zapis oferty: co dokładnie jedzie do bazy", () => {
     expect(inputField(PANEL.slug).placeholder).toBe("zmyslony-tytul-polski");
   });
 
-  it("gdy tytułu PL nie ma, slug spada na tytuł EN - ale podpowiedź go NIE pokazuje", async () => {
+  it("gdy tytułu PL nie ma, slug spada na tytuł EN - i podpowiedź go pokazuje", async () => {
     // Fallback na EN jest istotny: ogłoszenie tylko po angielsku też musi mieć
-    // adres. ZNALEZISKO H, druga połowa: podpowiedź liczy się WYŁĄCznie
-    // z tytułu PL, więc przy pustym PL operator nie widzi slugu, który
-    // zostanie zapisany - pole podpowiada pustkę, a baza dostaje adres.
+    // adres, a operator ma go zobaczyć PRZED zapisem.
     await mount();
     await newOffer();
     type(PANEL.titleEn2, "Made Up English Role");
@@ -1456,19 +1365,18 @@ describe("/admin/hiring - zapis oferty: co dokładnie jedzie do bazy", () => {
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.saved));
     expect(payload("career_roles", "insert").slug).toBe("made-up-english-role");
-    expect(inputField(PANEL.slug).placeholder).toBe("");
+    expect(inputField(PANEL.slug).placeholder).toBe("made-up-english-role");
   });
 
-  it("ZNALEZISKO F: zapis bez slugu i bez tytułów NIE dotyka bazy, a błąd to ETYKIETA pola", async () => {
-    // Zachowanie ISTNIEJĄCE: `throw new Error(L.slug)` daje toast o treści
-    // „Identyfikator (slug)" - nazwę pola, nie zdanie mówiące, co zrobić.
-    // Ważne jest to, że mutacja zatrzymuje się PRZED bazą: adres pusty to
-    // ogłoszenie bez adresu.
+  it("zapis bez slugu i bez tytułów NIE dotyka bazy i mówi, co uzupełnić", async () => {
+    // Mutacja zatrzymuje się PRZED bazą: adres pusty to ogłoszenie bez adresu.
     await mount();
     await newOffer();
     fireEvent.click(screen.getByRole("button", { name: PANEL.save }));
 
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(PANEL.slug));
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("Podaj tytuł oferty albo identyfikator."),
+    );
     expect(
       db()
         .chainsFor("career_roles")
@@ -1485,7 +1393,7 @@ describe("/admin/hiring - zapis oferty: co dokładnie jedzie do bazy", () => {
     type(PANEL.slug, "bez-najemcy");
     fireEvent.click(screen.getByRole("button", { name: PANEL.save }));
 
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("tenant_unresolved"));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(PANEL.tenantMissing));
     expect(db().chainsFor("profiles")).toHaveLength(0);
     expect(
       db()
@@ -1622,36 +1530,17 @@ describe("/admin/hiring - zapis oferty: co dokładnie jedzie do bazy", () => {
     expect(payload("career_roles", "update").requirements_pl).toEqual(["Pierwszy", "Drugi"]);
   });
 
-  it("ZNALEZISKO C: pojedynczy Enter na końcu listy punktów ZNIKA z pola", async () => {
-    // Zachowanie ISTNIEJĄCE i defekt edycji: `toList` zjada puste linie, więc
-    // round-trip przez stan gubi końcowe „\n" i kontrolka wraca bez niego.
-    // Operator piszący znak po znaku nie założy drugiego punktu klawiszem
-    // Enter - kolejna litera dokleja się do punktu poprzedniego.
+  it("Enter w polu listy punktów zostaje w polu, a pusta linia nie jedzie do bazy", async () => {
     plan.rolesRead = ok([offer()]);
     await mount();
     await pickOffer("Analityk zmyślonego rejestru");
-
-    type(PANEL.reqPl, "Pierwszy\n");
-    expect(field(PANEL.reqPl).value).toBe("Pierwszy");
-    // Wklejenie dwóch linii naraz działa - to jedyna droga do drugiego punktu.
-    type(PANEL.reqPl, "Pierwszy\nDrugi");
-    expect(field(PANEL.reqPl).value).toBe("Pierwszy\nDrugi");
-  });
-
-  /**
-   * OCZEKIWANY KONTRAKT dla ZNALEZISKA C: świeżo wstawiona pusta linia
-   * przeżywa w polu, bo dopiero ona pozwala zacząć następny punkt. Naprawa to
-   * zmiana kodu produkcyjnego (stan tekstowy pola albo `toList` bez
-   * `filter(Boolean)` przy renderze), więc dziura zostaje opisana, nie
-   * załatana testem. KONTROLA DODATNIA: test wyżej dowodzi, że wklejenie dwóch
-   * linii zachowuje się poprawnie, czyli technika pomiaru jest sprawna.
-   */
-  it.fails("Enter w polu listy punktów zostaje w polu", async () => {
-    plan.rolesRead = ok([offer()]);
-    await mount();
-    await pickOffer("Analityk zmyślonego rejestru");
+    // Bez tego następnego punktu nie da się zacząć z klawiatury.
     type(PANEL.reqPl, "Pierwszy\n");
     expect(field(PANEL.reqPl).value).toBe("Pierwszy\n");
+    fireEvent.click(screen.getByRole("button", { name: PANEL.save }));
+    await waitFor(() =>
+      expect(payload("career_roles", "update").requirements_pl).toEqual(["Pierwszy"]),
+    );
   });
 });
 
@@ -1728,7 +1617,7 @@ describe("/admin/hiring - import wbudowanego katalogu ofert", () => {
     // PRAWDZIWA (import modułu trasy ciągnie `@/lib/i18n-careers`), więc ten
     // test oblałby się natychmiast po jej usunięciu.
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: PANEL.importI18n }));
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.imported));
     const rows = importedRows();
@@ -1749,7 +1638,7 @@ describe("/admin/hiring - import wbudowanego katalogu ofert", () => {
     // "slug"` celowałby w indeks, którego już nie ma, i drugie uruchomienie
     // importu kończyłoby się błędem konfliktu.
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: PANEL.importI18n }));
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.imported));
     expect(upsertOptions("career_roles")).toEqual({ onConflict: "tenant_id,slug" });
@@ -1762,7 +1651,7 @@ describe("/admin/hiring - import wbudowanego katalogu ofert", () => {
     // Import wypuszcza treść na stronę od razu - dlatego jest to operacja
     // o skutku zewnętrznym, a nie „wypełnienie tabeli przykładami".
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: PANEL.importI18n }));
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.imported));
     const list = importedRows();
@@ -1775,34 +1664,35 @@ describe("/admin/hiring - import wbudowanego katalogu ofert", () => {
     expect(list.map((row) => row.sort_order)).toEqual(list.map((_row, index) => index * 10));
   });
 
-  it("import NIE pyta o potwierdzenie, choć UPSERT nadpisuje ręczne edycje", async () => {
-    // Zachowanie ISTNIEJĄCE i asymetria warta zapisania: usunięcie JEDNEJ
-    // oferty stoi za `window.confirm`, a jeden klik ikony pobrania nadpisuje
-    // tytuły, opisy i flagę publikacji WSZYSTKICH ofert o slugach katalogu
-    // wbudowanego. Przycisk rozpoznaje się wyłącznie po `title`, bo nie ma
-    // etykiety tekstowej.
+  it("import do pustej bazy nie pyta - nie ma czego nadpisać", async () => {
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: PANEL.importI18n }));
-
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.imported));
     expect(h.confirmMessages).toEqual([]);
-    // „Nadpisuje ręczne edycje" nie jest tu domysłem z nazwy: ładunek niesie
-    // pola REDAKCYJNE (tytuł, opis) i flagę publikacji, a `onConflict` każe
-    // bazie ZASTĄPIĆ wiersz o tym slugu, nie pominąć go. Dopiero te dwie
-    // rzeczy razem czynią z jednego kliknięcia operację nieodwracalną.
-    const rows = importedRows();
-    expect(upsertOptions("career_roles")).toEqual({ onConflict: "tenant_id,slug" });
-    expect(rows[0].title_pl).not.toBe("");
-    expect(rows[0].summary_pl).not.toBe("");
-    expect(rows[0].is_published).toBe(true);
+  });
+
+  it("odmowa w oknie potwierdzenia nie rusza istniejących ofert", async () => {
+    // Ładunek niesie tytuły, opisy i `is_published: true`, a `onConflict` każe
+    // bazie ZASTĄPIĆ wiersz o tym slugu - jeden klik ikony kasował ręczne edycje.
+    plan.rolesRead = ok([offer()]);
+    h.confirmAnswer = false;
+    await mount();
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
+    expect(h.confirmMessages).toHaveLength(1);
+    expect(h.confirmMessages[0]).toMatch(/nadpisze/);
+    expect(
+      db()
+        .chainsFor("career_roles")
+        .some((item) => item.has("upsert")),
+    ).toBe(false);
   });
 
   it("sesja bez profilu najemcy nie importuje niczego", async () => {
     h.user = null;
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: PANEL.importI18n }));
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
 
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("tenant_unresolved"));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(PANEL.tenantMissing));
     expect(
       db()
         .chainsFor("career_roles")
@@ -1813,7 +1703,7 @@ describe("/admin/hiring - import wbudowanego katalogu ofert", () => {
   it("odmowa importu pokazuje komunikat bazy zamiast fałszywego sukcesu", async () => {
     plan.rolesWrite = fail("duplicate key value violates unique constraint", "23505");
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: PANEL.importI18n }));
+    fireEvent.click(await screen.findByRole("button", { name: PANEL.importI18n }));
 
     await waitFor(() =>
       expect(h.toastError).toHaveBeenCalledWith("duplicate key value violates unique constraint"),
@@ -1843,10 +1733,10 @@ describe("/admin/hiring - zakładka sekcji strony", () => {
     plan.sectionsRead = ok(shuffledSections());
     const { container } = await mount();
     switchTo(PANEL.tabSections);
-    await screen.findByRole("heading", { name: "hero" });
+    await screen.findByRole("heading", { name: SECTION_NAMES.hero });
 
     const keys = [...container.querySelectorAll("section h2")].map((node) => node.textContent);
-    expect(keys).toEqual([...CAREER_SECTION_KEYS]);
+    expect(keys).toEqual(CAREER_SECTION_KEYS.map((key) => SECTION_NAMES[key]));
     expect(screen.getByText(PANEL.sectionHint)).toBeInTheDocument();
   });
 
@@ -1917,11 +1807,7 @@ describe("/admin/hiring - zakładka sekcji strony", () => {
     expect(within(card).getByText(PANEL.sectionVisible)).toBeInTheDocument();
   });
 
-  it("ZNALEZISKO G: zapis jednej sekcji kasuje niezapisane zmiany w pozostałych", async () => {
-    // Zachowanie ISTNIEJĄCE. `SectionsTab` kopiuje `rows` do stanu lokalnego
-    // efektem na `[rows]`, a zapis unieważnia klucz sekcji. Refetch oddaje NOWĄ
-    // tablicę, efekt biegnie ponownie i nadpisuje stan - więc redakcja, która
-    // wpisała nagłówki w dwóch sekcjach i zapisała pierwszą, traci drugą.
+  it("zapis jednej sekcji NIE kasuje niezapisanych zmian w pozostałych (dawne ZNALEZISKO G)", async () => {
     plan.sectionsRead = ok([section({ key: "hero" }), section({ key: "form", sort_order: 50 })]);
     await mount();
     switchTo(PANEL.tabSections);
@@ -1941,10 +1827,16 @@ describe("/admin/hiring - zakładka sekcji strony", () => {
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.saved));
     // Zapisana sekcja poszła do bazy z nową treścią…
     expect(payload("career_page_sections", "upsert").title_pl).toBe("Zmiana w hero");
-    // …a niezapisana wróciła do treści z bazy.
+    // …a niezapisana zmiana przeżyła odświeżenie listy.
     await waitFor(() =>
-      expect(field(PANEL.sectionTitlePl, sectionCard("form")).value).toBe("Nagłówek zmyślony"),
+      expect(
+        db()
+          .chainsFor("career_page_sections")
+          .filter((item) => !item.has("upsert")).length,
+      ).toBeGreaterThan(1),
     );
+    expect(field(PANEL.sectionTitlePl, sectionCard("form")).value).toBe("Zmiana w form");
+    expect(field(PANEL.sectionTitlePl, sectionCard("hero")).value).toBe("Zmiana w hero");
   });
 
   it("sesja bez profilu najemcy nie zapisuje sekcji", async () => {
@@ -1954,7 +1846,7 @@ describe("/admin/hiring - zakładka sekcji strony", () => {
     switchTo(PANEL.tabSections);
     fireEvent.click(within(sectionCard("closing")).getByRole("button", { name: PANEL.save }));
 
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("tenant_unresolved"));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(PANEL.tenantMissing));
     expect(
       db()
         .chainsFor("career_page_sections")
@@ -1975,18 +1867,16 @@ describe("/admin/hiring - zakładka sekcji strony", () => {
     expect(h.toastSuccess).not.toHaveBeenCalled();
   });
 
-  it("ZNALEZISKO D: odmowa odczytu sekcji nie mówi NIC - zakładka wygląda na skonfigurowaną", async () => {
-    // Zachowanie ISTNIEJĄCE: `sectionsQuery.data ?? []` sprowadza odmowę do
-    // pustej listy, a lista sekcji nie ma nawet komunikatu pustki. Operator
-    // widzi samą podpowiedź i może uznać, że sekcji po prostu nie ma.
+  it("odmowa odczytu sekcji jest powiedziana wprost, z ponowieniem", async () => {
     plan.sectionsRead = fail("odmowa RLS: career_sections_staff_read", "42501");
-    const { container, queryClient } = await mount();
+    await mount();
     switchTo(PANEL.tabSections);
-    await waitFor(() =>
-      expect(queryClient.getQueryState(["career-page-sections", "admin"])?.status).toBe("error"),
-    );
-    expect(container.querySelectorAll("section")).toHaveLength(0);
-    expect(screen.getByText(PANEL.sectionHint)).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nie udało się wczytać sekcji strony.");
+
+    plan.sectionsRead = ok([section()]);
+    fireEvent.click(within(alert).getByRole("button"));
+    expect(await screen.findByRole("heading", { name: SECTION_NAMES.hero })).toBeInTheDocument();
   });
 });
 
@@ -2082,7 +1972,7 @@ describe("/admin/hiring - retencja CV", () => {
 
     fireEvent.click(screen.getByRole("button", { name: PANEL.save }));
 
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("tenant_unresolved"));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(PANEL.tenantMissing));
     expect(
       db()
         .chainsFor("career_settings")
@@ -2090,10 +1980,7 @@ describe("/admin/hiring - retencja CV", () => {
     ).toBe(false);
   });
 
-  it("odmowa zapisu retencji pokazuje komunikat bazy - i to jest ślad ZNALEZISKA A", async () => {
-    // Redaktor (`isStaff`, nie `admin`) dostanie dokładnie taki toast przy
-    // KAŻDEJ próbie zapisu, bo polityka `career_settings_admin_write` go nie
-    // przepuszcza. Panel nie ostrzega o tym wcześniej.
+  it("odmowa zapisu retencji pokazuje komunikat bazy", async () => {
     plan.settingsRead = ok(null);
     plan.settingsWrite = fail("new row violates row-level security policy", "42501");
     await openRetention(await mount());
@@ -2106,23 +1993,16 @@ describe("/admin/hiring - retencja CV", () => {
     expect(h.toastSuccess).not.toHaveBeenCalled();
   });
 
-  it("ZNALEZISKO D: odmowa odczytu ustawień pokazuje DOMYŚLNE 365/24 jak własną politykę", async () => {
-    // Zachowanie ISTNIEJĄCE i najcięższy wariant tej klasy defektu na tym
-    // ekranie: `settings.data?.cv_retention_days ?? 365` nie odróżnia „nie
-    // udało się przeczytać" od „najemca nie ma wiersza". Operator widzi więc
-    // liczby, które NIE MUSZĄ być obowiązującą polityką - a jeden klik
-    // „Zapisz" nadpisze nimi realne, krótsze okno retencji. To decyzja RODO.
+  it("odmowa odczytu ustawień NIE pokazuje domyślnych 365/24 ani zapisu", async () => {
+    // Jeden klik „Zapisz" nadpisałby domyślną liczbą realne okno najemcy.
     plan.settingsRead = fail("permission denied for table career_settings", "42501");
-    const view = await mount();
+    await mount();
     switchTo(PANEL.tabRetention);
-    await awaitField(PANEL.retentionDays);
-    await waitFor(() =>
-      expect(view.queryClient.getQueryState(["admin-career-settings"])?.status).toBe("error"),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nie udało się wczytać ustawień retencji.",
     );
-
-    expect(field(PANEL.retentionDays)).toHaveValue(365);
-    expect(field(PANEL.graceHours)).toHaveValue(24);
-    expect(screen.getByRole("button", { name: PANEL.save })).toBeEnabled();
+    expect(screen.queryByLabelText(PANEL.retentionDays, { exact: false })).toBeNull();
+    expect(screen.queryByRole("button", { name: PANEL.save })).toBeNull();
   });
 
   it("odpowiedź licznika BEZ pola `count` czyta się jako zero, nie jako awaria", async () => {
@@ -2158,25 +2038,18 @@ describe("/admin/hiring - retencja CV", () => {
     expect(await screen.findByText(PANEL.queueEmpty)).toBeInTheDocument();
   });
 
-  it("ZNALEZISKO D: nieudany odczyt kolejki czyta się jako „Kolejka pusta.”", async () => {
-    // Zachowanie ISTNIEJĄCE i najbardziej mylące z całej trójki: awaria
-    // odczytu daje komunikat NAJBARDZIEJ USPOKAJAJĄCY z możliwych, choć
-    // zaległość może rosnąć. `queue.data ? ... : L.queueEmpty` nie odróżnia
-    // `undefined` (błąd) od zera.
+  it("nieudany odczyt kolejki nie udaje pustej kolejki", async () => {
     plan.queue = fail("permission denied for table career_cv_gc_queue", "42501");
-    const { queryClient } = await mount();
+    await mount();
     switchTo(PANEL.tabRetention);
-    await waitFor(() =>
-      expect(queryClient.getQueryState(["admin-career-cv-queue"])?.status).toBe("error"),
-    );
-    expect(screen.getByText(PANEL.queueEmpty)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się sprawdzić kolejki.");
+    expect(screen.queryByText(PANEL.queueEmpty)).toBeNull();
   });
 
   it("zakładka wyjaśnia RODO-wą treść obu okien, zamiast pokazywać dwie nagie liczby", async () => {
     // Podpowiedzi nie są ozdobą: bez nich operator nie wie, że otwarty proces
     // NIE traci CV i że plik ląduje w buckecie przed wysłaniem formularza.
-    await mount();
-    switchTo(PANEL.tabRetention);
+    await openRetention(await mount());
 
     // Od 20261123120000 retencja obejmuje CAŁE zgłoszenie i szanuje zgodę na
     // przyszłe rekrutacje (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).
@@ -2215,51 +2088,13 @@ describe("/admin/hiring - zakładki", () => {
     expect(await awaitField(PANEL.titlePl)).toHaveValue("Wersja robocza");
   });
 
-  it("aktywna zakładka jest OZNACZONA, a nieaktywne nie - to jedyny sygnał, gdzie jest operator", async () => {
-    // Trzy zakładki to trzy różne TABELE, więc pomyłka co do tego, na której
-    // stoisz, to edycja nie tej treści. Sygnał jest jeden i jest wizualny
-    // (klasa obwódki) - dlatego to on jest tu przedmiotem dowodu, choć zwykle
-    // asercja na klasie byłaby asercją na kształcie. ZNALEZISKO I mówi, czego
-    // ten sygnał NIE daje czytnikowi ekranu; marker obok trzyma ten kontrakt.
-    // REGULA TEGO REPO (sformulowana rewizja `careersRoles.test.tsx`): sygnal
-    // klasowy asertujemy `toHaveClass` na CALYM tokenie, nigdy `toContain` na
-    // `className`. Powod jest zmierzony, nie teoretyczny: tam
-    // `toContain("-translate-y-0.5")` znajdowalo ten napis w klasie BAZOWEJ
-    // `hover:-translate-y-0.5`, wiec asercja "wybrana karta jest uniesiona"
-    // nie mogla oblac Z ZASADY i przezyla zdjecie warunku z kodu.
-    // TUTAJ kolizji dzis NIE MA (`border-brand` wystepuje w `admin.hiring.tsx`
-    // tylko w tej jednej formie - sprawdzone), wiec to nie naprawa defektu,
-    // a zamkniecie drogi nastepnemu: dodanie `border-brand/40` gdziekolwiek
-    // w tym pliku uniewaznilo by wersje z `toContain` bez zadnego sygnalu.
-    const tabButton = (name: string) => screen.getByRole("button", { name });
+  it("pasek zakładek mówi także czytnikowi ekranu, która zakładka jest aktywna", async () => {
+    // Trzy zakładki to trzy różne TABELE - pomyłka to edycja nie tej treści.
     await mount();
-
-    expect(tabButton(PANEL.tabRoles)).toHaveClass("border-brand");
-    expect(tabButton(PANEL.tabSections)).toHaveClass("border-transparent");
-    expect(tabButton(PANEL.tabRetention)).toHaveClass("border-transparent");
-
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent(PANEL.tabRoles);
     switchTo(PANEL.tabSections);
-    expect(tabButton(PANEL.tabSections)).toHaveClass("border-brand");
-    expect(tabButton(PANEL.tabRoles)).toHaveClass("border-transparent");
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent(PANEL.tabSections);
   });
-
-  /**
-   * OCZEKIWANY KONTRAKT dla ZNALEZISKA I: pasek zakładek jest paskiem zakładek
-   * także dla czytnika ekranu (`role="tablist"` + `role="tab"` +
-   * `aria-selected`), a nie trójką przycisków, z których jeden ma inną obwódkę.
-   * Naprawa to zmiana kodu produkcyjnego, więc zostaje markerem.
-   * KONTROLA DODATNIA: test wyżej dowodzi, że stan aktywności ISTNIEJE i jest
-   * mierzalny - brakuje wyłącznie jego wystawienia w dostępnej formie. axe
-   * tego nie zgłasza (trzy nazwane przyciski to dla niego poprawny dokument),
-   * i to jest znana granica dowodu z `axeViolations` na tym ekranie.
-   */
-  it.fails(
-    "pasek zakładek mówi technologiom asystującym, która zakładka jest aktywna",
-    async () => {
-      await mount();
-      expect(screen.getByRole("tab", { selected: true })).toBeInTheDocument();
-    },
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -2282,7 +2117,7 @@ describe("/admin/hiring - dostępność", () => {
     plan.sectionsRead = ok([...CAREER_SECTION_KEYS].map((key) => section({ key })));
     const { container } = await mount();
     switchTo(PANEL.tabSections);
-    await screen.findByRole("heading", { name: "hero" });
+    await screen.findByRole("heading", { name: SECTION_NAMES.hero });
 
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);

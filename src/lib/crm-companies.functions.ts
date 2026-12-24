@@ -90,7 +90,7 @@ export const listCrmCompanies = createServerFn({ method: "POST" })
       },
     );
     const list = pages
-      .filter(hasId)
+      .filter((r): r is Record<string, unknown> & { id: string } => hasId(r))
       .sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
     const ids = list.map((r) => r.id);
 

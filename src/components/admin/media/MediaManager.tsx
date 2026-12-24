@@ -34,6 +34,7 @@ import { useMarqueeSelection } from "./hooks/useMarqueeSelection";
 import { useMediaDragDrop } from "./hooks/useMediaDragDrop";
 import { useMediaKeyboardShortcuts } from "./hooks/useMediaKeyboardShortcuts";
 import { useImageNaturalSize } from "./hooks/useImageNaturalSize";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { MediaToolbar } from "./molecules/MediaToolbar";
 import { MediaBreadcrumbs } from "./molecules/MediaBreadcrumbs";
 import { MediaContextMenu } from "./molecules/MediaContextMenu";
@@ -255,10 +256,11 @@ export function MediaManager() {
   };
 
   // ---------- Render ----------
+  const loadError = mediaQuery.error ?? foldersQuery.error ?? folderPathsQuery.error;
   const isEmpty = !filesInCurrent.length && !currentFolderChildren.length;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.75rem)] min-h-[500px]">
+    <div className="flex min-h-[500px] flex-col md:h-[calc(100dvh-6rem)]">
       <MediaToolbar
         busy={mutations.busy}
         viewMode={viewMode}
@@ -284,9 +286,10 @@ export function MediaManager() {
       <input ref={fileInputRef} type="file" multiple hidden onChange={onFilesPicked} />
 
       {/* Body: sidebar + main + info */}
-      <div className="flex-1 flex gap-3 min-h-0">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         <aside
-          className="w-56 shrink-0 border border-border rounded-lg bg-card overflow-y-auto"
+          aria-label={t("admin.media.folders")}
+          className="max-h-40 shrink-0 overflow-y-auto rounded-md border border-border bg-card md:max-h-none md:w-56"
           data-nomarquee
         >
           <MediaFolderTree
@@ -303,7 +306,7 @@ export function MediaManager() {
         </aside>
 
         <section
-          className="flex-1 min-w-0 flex flex-col border border-border rounded-lg bg-card overflow-hidden"
+          className="flex min-h-80 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card"
           onDragOver={dnd.onCanvasDragOver}
           onDragLeave={dnd.onCanvasDragLeave}
           onDrop={dnd.onCanvasDrop}
@@ -372,7 +375,6 @@ export function MediaManager() {
               <div className="flex justify-center pt-4" data-nomarquee>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   disabled={mediaQuery.isFetchingNextPage}
                   onClick={() => void mediaQuery.fetchNextPage()}
@@ -384,19 +386,42 @@ export function MediaManager() {
               </div>
             )}
 
-            {isEmpty && (
+            {loadError ? (
+              // Błąd odczytu to nie pusty folder: zachęta do wgrania pliku
+              // sugerowałaby, że biblioteka jest pusta.
+              <AdminLoadError
+                message={loadError.message}
+                onRetry={() => {
+                  void mediaQuery.refetch();
+                  void foldersQuery.refetch();
+                  void folderPathsQuery.refetch();
+                }}
+                retrying={
+                  mediaQuery.isFetching || foldersQuery.isFetching || folderPathsQuery.isFetching
+                }
+              />
+            ) : isEmpty && mediaQuery.isLoading ? (
+              <p role="status" className="py-10 text-center text-muted-foreground">
+                {t("admin.loading")}
+              </p>
+            ) : isEmpty && search.trim() ? (
+              <p className="py-10 text-center text-muted-foreground">
+                {t("admin.media.noMatches")}
+              </p>
+            ) : isEmpty ? (
               <MediaEmptyState
                 busy={mutations.busy}
                 onFiles={(files) => void mutations.uploadFiles(files, currentPath)}
               />
-            )}
+            ) : null}
             {marquee.marquee && <MarqueeBox rect={marquee.marquee} />}
           </div>
         </section>
 
         {infoOpen && (
           <aside
-            className="w-72 shrink-0 border border-border rounded-lg bg-card overflow-y-auto p-4 text-xs"
+            aria-label={t("admin.media.getInfo")}
+            className="shrink-0 overflow-y-auto rounded-md border border-border bg-card p-4 text-xs md:w-72"
             data-nomarquee
           >
             <MediaInfoPanel target={infoTarget} imgSize={imgSize} onSaveAlt={mutations.updateAlt} />

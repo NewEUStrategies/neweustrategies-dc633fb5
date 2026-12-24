@@ -33,9 +33,9 @@ export function MediaListView({
 }: MediaListViewProps) {
   const { t } = useTranslation();
   return (
-    <div className="border border-border rounded-md overflow-hidden">
+    <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-xs">
-        <thead className="bg-muted/50 text-muted-foreground">
+        <thead>
           <tr>
             <th className="text-left px-3 py-2 font-medium">{t("admin.media.colName")}</th>
             <th className="text-left px-3 py-2 font-medium">{t("admin.media.colType")}</th>
@@ -55,9 +55,11 @@ export function MediaListView({
               onDrop={onDropFolder(p)}
               className="border-t border-border cursor-pointer hover:bg-muted/40"
             >
-              <td className="px-3 py-1.5 flex items-center gap-2">
-                <Folder className="w-4 h-4 text-brand" />
-                {folderName(p)}
+              <td className="px-3 py-1.5">
+                <span className="flex items-center gap-2">
+                  <Folder className="size-4 shrink-0 text-brand" aria-hidden="true" />
+                  {folderName(p)}
+                </span>
               </td>
               <td className="px-3 py-1.5 text-muted-foreground">{t("admin.media.folder")}</td>
               <td className="px-3 py-1.5 text-right text-muted-foreground">-</td>

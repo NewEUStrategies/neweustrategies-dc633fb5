@@ -10,10 +10,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Save } from "lucide-react";
 
+import { LabeledField } from "@/components/admin/pricing/atoms/LabeledField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { RowOrderControls } from "@/components/admin/pricing/atoms/RowOrderControls";
 import { reasonDraftFromRow, type ReasonDraft } from "@/lib/admin/pricingDrafts";
@@ -49,18 +49,28 @@ export function RetentionReasonsEditor({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">{ta("retention.reasonsHeading")}</CardTitle>
+        <CardTitle className="text-sm font-semibold">{ta("retention.reasonsHeading")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <div>
-            <Label className="text-xs">{ta("retention.reasonPl")}</Label>
-            <Input value={newReasonPl} onChange={(e) => setNewReasonPl(e.target.value)} />
-          </div>
-          <div>
-            <Label className="text-xs">{ta("retention.reasonEn")}</Label>
-            <Input value={newReasonEn} onChange={(e) => setNewReasonEn(e.target.value)} />
-          </div>
+          <LabeledField label={ta("retention.reasonPl")}>
+            {(field) => (
+              <Input
+                {...field}
+                value={newReasonPl}
+                onChange={(e) => setNewReasonPl(e.target.value)}
+              />
+            )}
+          </LabeledField>
+          <LabeledField label={ta("retention.reasonEn")}>
+            {(field) => (
+              <Input
+                {...field}
+                value={newReasonEn}
+                onChange={(e) => setNewReasonEn(e.target.value)}
+              />
+            )}
+          </LabeledField>
           <Button
             size="sm"
             disabled={addPending || !newReasonPl.trim() || !newReasonEn.trim()}
@@ -76,11 +86,11 @@ export function RetentionReasonsEditor({
                 .catch(() => {});
             }}
           >
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Plus aria-hidden="true" />
             {ta("retention.addReason")}
           </Button>
         </div>
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {reasons.map((reason, index) => {
             const value = reasonDrafts[reason.id] ?? reasonDraftFromRow(reason);
             const set = (patch: Partial<ReasonDraft>) =>
@@ -88,21 +98,23 @@ export function RetentionReasonsEditor({
             return (
               <div
                 key={reason.id}
-                className="grid grid-cols-1 items-center gap-2 rounded-md border border-border/60 p-2 sm:grid-cols-[1fr_1fr_auto_auto]"
+                className="grid grid-cols-1 items-center gap-2 py-2 sm:grid-cols-[1fr_1fr_auto_auto]"
               >
                 <Input
+                  aria-label={ta("retention.reasonPl")}
                   value={value.label_pl}
                   onChange={(e) => set({ label_pl: e.target.value })}
-                  className="h-8 text-sm"
+                  className="text-sm"
                 />
                 <Input
+                  aria-label={ta("retention.reasonEn")}
                   value={value.label_en}
                   onChange={(e) => set({ label_en: e.target.value })}
-                  className="h-8 text-sm"
+                  className="text-sm"
                 />
-                <label className="flex items-center gap-2 px-1">
+                <label className="flex min-h-(--form-field-height) items-center gap-2 px-1 text-sm">
                   <Switch checked={value.active} onCheckedChange={(v) => set({ active: v })} />
-                  <span className="text-xs">{ta("retention.reasonActive")}</span>
+                  {ta("retention.reasonActive")}
                 </label>
                 <div className="flex items-center gap-0.5">
                   <RowOrderControls
@@ -124,13 +136,13 @@ export function RetentionReasonsEditor({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7"
+
                     onClick={() => onSave(reason.id, value)}
                     disabled={savePending || !value.label_pl.trim() || !value.label_en.trim()}
                     aria-label={ta("retention.save")}
                     title={ta("retention.save")}
                   >
-                    <Save className="h-4 w-4" aria-hidden="true" />
+                    <Save aria-hidden="true" />
                   </Button>
                 </div>
               </div>

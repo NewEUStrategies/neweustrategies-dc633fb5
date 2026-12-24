@@ -47,11 +47,11 @@ const h = vi.hoisted(() => ({
   isSuperAdmin: true,
   authLoading: false,
   /** Stan odczytu ustawień widziany przez panel. */
-  query: {
-    settings: null as AuthSettings | null,
-    isPending: false,
-    isError: false,
-    isConfigured: true,
+  query: { settings: null, isPending: false, isError: false } as {
+    settings: AuthSettings | null;
+    isPending: boolean;
+    isError: boolean;
+    isConfigured?: boolean;
   },
   /** Ustawienia przekazane do mutacji - przedmiot dowodu zamiast DOM. */
   savePayloads: [] as AuthSettings[],

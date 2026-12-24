@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableHeader } from "@/components/ui/table";
 import { AdminCatalogListState } from "@/components/admin/molecules/AdminCatalogListState";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { EventListFilters } from "@/components/admin/events/molecules/EventListFilters";
 import {
   EventListHeaderRow,
@@ -440,17 +441,10 @@ export function EventsListManager({
 
   return (
     <div className="space-y-4">
-      {/* NAGLOWEK EKRANU JEST H1, nie H2. To jedyny naglowek tego ekranu i nazwa
-          sekcji - wariant A wzorca (zrzuty 04 i 08). H2 bez zadnego H1 nad soba
-          zostawia drzewo naglowkow bez korzenia, a siostrzany ekran tworzenia
-          (`EventCreateForm`) juz jest H1: przejscie miedzy nimi zmienialo poziom
-          tego samego miejsca w hierarchii. Rozmiar zostaje przy `text-lg`, bo
-          `EventStudioPage` (`font-display text-2xl`) jest naglowkiem RAMY STUDIA,
-          a ta lista stoi poza ta rama. */}
-      <div>
-        <h1 className="text-lg font-semibold">{t("adminEvents.list.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("adminEvents.list.subtitle")}</p>
-      </div>
+      <AdminPageHeader
+        title={t("adminEvents.list.title")}
+        description={t("adminEvents.list.subtitle")}
+      />
 
       <EventListFilters
         tabs={tabs}

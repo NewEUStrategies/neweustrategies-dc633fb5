@@ -269,7 +269,7 @@ describe("nowa strona - nagłówek karty", () => {
     // Bez własnego `head()` karta dziedziczyła ogólny tytuł listy stron.
     const { meta } = routeHead(Route as AnyRoute);
 
-    expect(meta).toContainEqual({ title: "New page | New European Strategies" });
+    expect(meta).toContainEqual({ title: "Nowa strona | New European Strategies" });
     expect(meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 });

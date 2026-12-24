@@ -15,7 +15,8 @@ import { queryOptions, type FetchQueryOptions, type QueryClient } from "@tanstac
 import { supabase } from "@/integrations/supabase/client";
 import { hasSsrQueryData } from "@/lib/ssr/homeSsrBudget";
 import type { BlocksDoc } from "@/lib/blocks/types";
-import { parsePollOptions, type PublicPoll } from "@/lib/community/publicQueries";
+import type { PublicPoll } from "@/lib/community/publicQueries";
+import { parsePollOptions } from "@/lib/pollOptions";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
 import { postsNarrowedToTaxonomy, type TaxonomyNarrowing } from "@/lib/queries/taxonomyPivot";
 import { SITE_TIME_ZONE } from "@/lib/i18n/format";

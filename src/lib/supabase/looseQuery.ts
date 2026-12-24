@@ -72,6 +72,7 @@ export interface LooseQuery<Row = unknown> extends PromiseLike<LooseResult<Row[]
   in(column: string, values: readonly unknown[]): LooseQuery<Row>;
   or(filter: string): LooseQuery<Row>;
   ilike(column: string, value: string): LooseQuery<Row>;
+  gt(column: string, value: unknown): LooseQuery<Row>;
   gte(column: string, value: unknown): LooseQuery<Row>;
   lte(column: string, value: unknown): LooseQuery<Row>;
   overlaps(column: string, values: readonly unknown[]): LooseQuery<Row>;

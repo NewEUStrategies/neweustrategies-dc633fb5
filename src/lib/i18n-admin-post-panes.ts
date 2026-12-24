@@ -308,7 +308,7 @@ const pl = {
       loading: "Wczytywanie…",
     },
     conflict: {
-      blockedTitle: "Ktoś inny zapisał ten wpis w międzyczasie",
+      blockedTitle: "Ktoś inny zapisał tę treść w międzyczasie",
       blockedKept:
         "Twój zapis wstrzymano, żeby nie nadpisać cudzej pracy. Twoje zmiany czekają w tej przeglądarce - po wczytaniu najnowszej wersji nałożysz je jednym kliknięciem.",
       blockedNotKept:
@@ -316,7 +316,7 @@ const pl = {
       loadLatest: "Wczytaj najnowszą wersję",
       foundTitle: "Masz niezapisane zmiany z {{date}}",
       foundBody:
-        "Zapis przerwała zmiana innej osoby. Czego dotyczą Twoje zmiany: {{parts}}. Nałożenie zastąpi te pola w bieżącej wersji wpisu, resztę zostawi bez zmian.",
+        "Zapis przerwała zmiana innej osoby. Czego dotyczą Twoje zmiany: {{parts}}. Nałożenie zastąpi te pola w bieżącej wersji, resztę zostawi bez zmian.",
       apply: "Nałóż moje zmiany",
       copy: "Kopiuj tekst",
       copied: "Skopiowano tekst do schowka",
@@ -860,7 +860,7 @@ const en = {
       loading: "Loading…",
     },
     conflict: {
-      blockedTitle: "Someone else saved this post in the meantime",
+      blockedTitle: "Someone else saved this content in the meantime",
       blockedKept:
         "Your save was held back so it would not overwrite their work. Your changes are waiting in this browser - load the latest version and apply them with one click.",
       blockedNotKept:
@@ -868,7 +868,7 @@ const en = {
       loadLatest: "Load the latest version",
       foundTitle: "You have unsaved changes from {{date}}",
       foundBody:
-        "Someone else's save interrupted yours. Your changes cover: {{parts}}. Applying replaces those fields in the current version of the post and leaves the rest untouched.",
+        "Someone else's save interrupted yours. Your changes cover: {{parts}}. Applying replaces those fields in the current version and leaves the rest untouched.",
       apply: "Apply my changes",
       copy: "Copy text",
       copied: "Text copied to the clipboard",

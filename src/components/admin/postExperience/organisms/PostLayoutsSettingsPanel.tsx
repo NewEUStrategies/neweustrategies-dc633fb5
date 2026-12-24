@@ -6,8 +6,14 @@ import { PostLayoutGroup } from "@/components/admin/postExperience/molecules/Pos
 import { PostLayoutRatioSection } from "@/components/admin/postExperience/molecules/PostLayoutRatioSection";
 import { PostLayoutTogglesSection } from "@/components/admin/postExperience/molecules/PostLayoutTogglesSection";
 import { PostLayoutTypographySection } from "@/components/admin/postExperience/molecules/PostLayoutTypographySection";
-import { usePostLayoutSettings } from "@/hooks/usePostLayoutSettings";
-import { useSavePostLayoutSettings } from "@/hooks/usePostLayoutSettingsAdmin";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import {
+  useAdminPostLayoutSettings,
+  useSavePostLayoutSettings,
+} from "@/hooks/usePostLayoutSettingsAdmin";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 import { adminToast } from "@/lib/adminToasts";
 import { draftDirty } from "@/lib/admin/panelDraft";
 import { layoutGroups } from "@/lib/post/layoutPanelRules";
@@ -17,7 +23,8 @@ import { ensureI18n as ensureAdminLayoutsI18n } from "@/lib/i18n-admin-layouts";
 /**
  * Organizm: panel globalnych układów wpisu.
  *
- * Wiąże `usePostLayoutSettings` z molekułami. Reguły (grupy układów, wybór
+ * Wiąże `useAdminPostLayoutSettings` z molekułami (odczyt prezentacyjny zamienia
+ * błąd w wartości domyślne, a zapis takiego szkicu nadpisałby układy najemcy). Reguły (grupy układów, wybór
  * presetu, łata wariantu z sidebarem, wiersze typografii, podsumowanie presetu)
  * siedzą w `lib/post/layoutPanelRules` - poprzednia wersja liczyła je
  * w komponencie zadeklarowanym WEWNĄTRZ funkcji trasy, czyli w miejscu, którego
@@ -26,7 +33,10 @@ import { ensureI18n as ensureAdminLayoutsI18n } from "@/lib/i18n-admin-layouts";
 export function PostLayoutsSettingsPanel() {
   ensureAdminLayoutsI18n();
   const { t } = useTranslation();
-  const { data } = usePostLayoutSettings();
+  const settings = useAdminPostLayoutSettings();
+  // Szkic dopiero z odczytu po montażu, nie z wpisu w cache sprzed minut.
+  const data = settings.isSuccess && settings.isFetchedAfterMount ? settings.data : undefined;
+  const canEdit = useCanSaveSettings("editor");
   const save = useSavePostLayoutSettings();
   /**
    * Szkic i STAN ODNIESIENIA brane w tej samej chwili.
@@ -48,7 +58,20 @@ export function PostLayoutsSettingsPanel() {
   }, [data, draft]);
 
   if (!draft) {
-    return <div className="p-6">{t("adminLayouts.postLayouts.loading")}</div>;
+    return (
+      <div className="space-y-4">
+        <AdminPageHeader
+          className="mb-0"
+          title={t("adminLayouts.postLayouts.pageTitle")}
+          description={t("adminLayouts.postLayouts.intro")}
+        />
+        {settings.isError ? (
+          <AdminLoadError retrying={settings.isFetching} onRetry={() => void settings.refetch()} />
+        ) : (
+          <p className="text-muted-foreground">{t("adminLayouts.postLayouts.loading")}</p>
+        )}
+      </div>
+    );
   }
 
   const local = draft.local;
@@ -80,26 +103,28 @@ export function PostLayoutsSettingsPanel() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="font-display text-xl">{t("adminLayouts.postLayouts.pageTitle")}</h1>
-          <p className="text-xs text-muted-foreground">{t("adminLayouts.postLayouts.intro")}</p>
-        </div>
-        <PanelSaveBar
-          canSave={dirty}
-          // TU reset znaczy „porzuć moje zmiany", nie „wróć do domyślnych":
-          // ten panel nie ma zestawu wartości domyślnych do przywrócenia -
-          // układy przychodzą z katalogu presetów, nie ze schematu ustawień.
-          // Dlatego oba przyciski dzielą warunek, i to jest świadome.
-          canReset={dirty}
-          pending={save.isPending}
-          saveLabel={t("common.save")}
-          savingLabel={t("adminLayouts.postLayouts.saving")}
-          resetLabel={t("common.reset")}
-          onSave={() => void onSave()}
-          onReset={() => setDraft({ ...draft, local: draft.baseline })}
-        />
-      </header>
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminLayouts.postLayouts.pageTitle")}
+        description={t("adminLayouts.postLayouts.intro")}
+        actions={
+          <PanelSaveBar
+            canSave={dirty && canEdit}
+            // TU reset znaczy „porzuć moje zmiany", nie „wróć do domyślnych":
+            // ten panel nie ma zestawu wartości domyślnych do przywrócenia -
+            // układy przychodzą z katalogu presetów, nie ze schematu ustawień.
+            // Dlatego oba przyciski dzielą warunek, i to jest świadome.
+            canReset={dirty}
+            pending={save.isPending}
+            saveLabel={t("common.save")}
+            savingLabel={t("adminLayouts.postLayouts.saving")}
+            resetLabel={t("common.reset")}
+            onSave={() => void onSave()}
+            onReset={() => setDraft({ ...draft, local: draft.baseline })}
+          />
+        }
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
       {layoutGroups().map((group) => (
         <PostLayoutGroup key={group.field} group={group} settings={local} onPatch={patch} />

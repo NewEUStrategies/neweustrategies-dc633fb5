@@ -167,7 +167,7 @@ export function AccountBindingsPanel() {
                     disabled={busy}
                     onClick={() => setPending({ kind: "unbind", personId: row.personId, name })}
                   >
-                    <Link2Off className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    <Link2Off aria-hidden="true" />
                     {t("adminEventRegistration.bindings.unbind")}
                   </Button>
                 </li>
@@ -234,7 +234,7 @@ export function AccountBindingsPanel() {
                     disabled={busy}
                     onClick={() => setPending({ kind: "unbind", personId: row.personId, name })}
                   >
-                    <Link2Off className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    <Link2Off aria-hidden="true" />
                     {t("adminEventRegistration.bindings.unbind")}
                   </Button>
                 </li>
@@ -309,7 +309,7 @@ export function AccountBindingsPanel() {
                       disabled={busy}
                       onClick={() => setPending({ kind: "restore", unbindId: entry.id, name })}
                     >
-                      <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      <RotateCcw aria-hidden="true" />
                       {t("adminEventRegistration.bindings.restore")}
                     </Button>
                   )}
@@ -343,7 +343,7 @@ export function AccountBindingsPanel() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("adminEventRegistration.bindings.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={confirm} disabled={busy}>
-              {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
+              {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
               {pending?.kind === "restore"
                 ? t("adminEventRegistration.bindings.restore")
                 : t("adminEventRegistration.bindings.unbind")}

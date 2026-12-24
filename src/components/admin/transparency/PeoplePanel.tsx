@@ -29,6 +29,8 @@ import {
 } from "@/lib/transparency/forms";
 import { AreaField, CheckField, DateField, SelectField, TextField } from "./fields";
 import { FormCard, RowActions, StatusBadge } from "./shared";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { assertWritten } from "@/lib/content/confirmedWrite";
 import { errorMessage } from "./errorMessage";
 
 interface Editing {
@@ -41,7 +43,7 @@ export function PeoplePanel() {
   const lang = uiLang(i18n.language);
   const qc = useQueryClient();
   const adminQuery = adminTransparencyPeopleQueryOptions();
-  const { data: rows, isPending } = useQuery(adminQuery);
+  const { data: rows, isPending, isError, isFetching, refetch } = useQuery(adminQuery);
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const invalidate = () => {
@@ -54,11 +56,13 @@ export function PeoplePanel() {
       const result = toPersonPayload(current.draft);
       if (!result.ok) throw new Error(t(`adminTransparency.errors.${result.error}`));
       if (current.id) {
-        const { error } = await supabase
-          .from("transparency_people")
-          .update(result.payload)
-          .eq("id", current.id);
-        if (error) throw error;
+        assertWritten(
+          await supabase
+            .from("transparency_people")
+            .update(result.payload)
+            .eq("id", current.id)
+            .select("id"),
+        );
       } else {
         const { error } = await supabase.from("transparency_people").insert(result.payload);
         if (error) throw error;
@@ -74,11 +78,13 @@ export function PeoplePanel() {
 
   const publishM = useMutation({
     mutationFn: async (row: TransparencyPerson) => {
-      const { error } = await supabase
-        .from("transparency_people")
-        .update({ is_published: !row.is_published })
-        .eq("id", row.id);
-      if (error) throw error;
+      assertWritten(
+        await supabase
+          .from("transparency_people")
+          .update({ is_published: !row.is_published })
+          .eq("id", row.id)
+          .select("id"),
+      );
     },
     onSuccess: invalidate,
     onError: (error) => toast.error(errorMessage(error)),
@@ -86,8 +92,7 @@ export function PeoplePanel() {
 
   const deleteM = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("transparency_people").delete().eq("id", id);
-      if (error) throw error;
+      assertWritten(await supabase.from("transparency_people").delete().eq("id", id).select("id"));
     },
     onSuccess: () => {
       invalidate();
@@ -214,25 +219,23 @@ export function PeoplePanel() {
           />
         </FormCard>
       ) : (
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => setEditing({ id: null, draft: emptyPersonDraft() })}
-        >
-          <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+        <Button type="button" onClick={() => setEditing({ id: null, draft: emptyPersonDraft() })}>
+          <Plus aria-hidden="true" />
           {t("adminTransparency.common.add")}
         </Button>
       )}
 
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("adminTransparency.common.loading")}</p>
+      ) : isError && !rows ? (
+        <AdminLoadError retrying={isFetching} onRetry={() => void refetch()} />
       ) : groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("adminTransparency.common.empty")}</p>
       ) : (
         groups.map((group) => (
           <section key={group.body} className="space-y-2">
-            <h3 className="text-sm font-medium">{TRANSPARENCY_BODY_LABELS[group.body][lang]}</h3>
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            <h3 className="m-0">{TRANSPARENCY_BODY_LABELS[group.body][lang]}</h3>
+            <ul className="divide-y divide-border rounded-md border border-border bg-card">
               {group.people.map((row) => (
                 <li key={row.id} className="flex items-start justify-between gap-3 p-3">
                   <div className="min-w-0 space-y-0.5">

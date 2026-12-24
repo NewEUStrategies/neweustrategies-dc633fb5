@@ -41,6 +41,10 @@ function rowFor(path: string): HTMLElement {
   return el;
 }
 
+/** Akcje wiersza (zmiana nazwy, usunięcie) - bez przycisku samego folderu. */
+const actionsOf = (path: string) =>
+  within(rowFor(path)).queryAllByRole("button", { name: /(Zmień nazwę|Rename|Usuń|Delete)$/i });
+
 const TREE = [folder("/press/"), folder("/press/2026/"), folder("/archiwum/")];
 
 describe("MediaFolderTree - zawartość drzewa", () => {
@@ -115,12 +119,21 @@ describe("MediaFolderTree - akcje wiersza", () => {
     // Serwer odrzuca obie operacje na korzeniu, więc przycisk obiecywałby
     // coś, czego nie da się zrobić.
     setup(TREE);
-    expect(within(rowFor("/")).queryAllByRole("button")).toHaveLength(0);
+    expect(actionsOf("/")).toHaveLength(0);
   });
 
   it("każdy inny folder ma obie akcje", () => {
     setup(TREE);
-    expect(within(rowFor("/press/")).getAllByRole("button")).toHaveLength(2);
+    expect(actionsOf("/press/")).toHaveLength(2);
+  });
+
+  it("nazwa folderu jest przyciskiem - drzewo działa też z klawiatury", () => {
+    const { onSelect } = setup(TREE, "/press/");
+    const name = within(rowFor("/press/")).getByRole("button", { name: "press" });
+    expect(name).toHaveAttribute("aria-current", "true");
+    fireEvent.click(name);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith("/press/");
   });
 
   it("kliknięcie wiersza wchodzi do folderu", () => {
@@ -133,7 +146,7 @@ describe("MediaFolderTree - akcje wiersza", () => {
     // Bez `stopPropagation` operator dostawałby dialog zmiany nazwy i zmianę
     // bieżącej ścieżki naraz.
     const { onRename, onSelect } = setup(TREE);
-    const [rename] = within(rowFor("/press/")).getAllByRole("button");
+    const [rename] = actionsOf("/press/");
     fireEvent.click(rename);
 
     expect(onRename).toHaveBeenCalledWith("/press/");
@@ -142,7 +155,7 @@ describe("MediaFolderTree - akcje wiersza", () => {
 
   it("kasowanie NIE wchodzi jednocześnie do folderu", () => {
     const { onDelete, onSelect } = setup(TREE);
-    const [, remove] = within(rowFor("/press/")).getAllByRole("button");
+    const [, remove] = actionsOf("/press/");
     fireEvent.click(remove);
 
     expect(onDelete).toHaveBeenCalledWith("/press/");
@@ -152,7 +165,7 @@ describe("MediaFolderTree - akcje wiersza", () => {
   it("akcje mają dostępne nazwy dla czytnika ekranu", () => {
     // Same ikony bez etykiety to dwa nienazwane przyciski obok siebie.
     setup(TREE);
-    for (const button of within(rowFor("/press/")).getAllByRole("button")) {
+    for (const button of actionsOf("/press/")) {
       expect(button.getAttribute("aria-label")).toBeTruthy();
     }
   });

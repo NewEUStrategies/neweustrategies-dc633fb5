@@ -12,11 +12,11 @@
 // sam owija `<Outlet/>` w powłokę panelu (uzasadnienie: admin.glossary.tsx).
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Building2 } from "lucide-react";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n as ensureAdminTransparencyI18n } from "@/lib/i18n-admin-transparency";
 import { siteYear } from "@/lib/i18n/format";
 import { TRANSPARENCY_PAGE_PATHS } from "@/lib/transparency/meta";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FundingSourcesPanel } from "@/components/admin/transparency/FundingSourcesPanel";
 import { PeoplePanel } from "@/components/admin/transparency/PeoplePanel";
@@ -27,8 +27,8 @@ import { useAuth } from "@/hooks/useAuth";
 export const Route = createFileRoute("/admin/transparency")({
   head: () =>
     adminPageHead(
-      "Przejrzystość instytucjonalna - Treść",
-      "Widoczność sekcji przejrzystości, źródła finansowania, skład organów i raporty roczne. Panel administracyjny New European Strategies.",
+      "Przejrzystość instytucjonalna",
+      "Widoczność sekcji, źródła finansowania, skład organów i raporty roczne.",
     ),
   component: TransparencyAdmin,
 });
@@ -42,30 +42,30 @@ function TransparencyAdmin() {
   const year = siteYear();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 lg:p-6">
-      <header className="space-y-1">
-        <h1 className="inline-flex items-center gap-2 font-display text-xl">
-          <Building2 className="h-5 w-5 text-brand" aria-hidden="true" />
-          {t("adminTransparency.title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("adminTransparency.hint")}</p>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    <div className="max-w-4xl space-y-6">
+      <div className="space-y-2">
+        <AdminPageHeader
+          className="mb-0"
+          title={t("adminTransparency.title")}
+          description={t("adminTransparency.hint")}
+        />
+        <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
           <Link
             to={TRANSPARENCY_PAGE_PATHS.hub}
             className="text-brand-ink underline underline-offset-2"
           >
-            {t("adminTransparency.publicPage")}: {TRANSPARENCY_PAGE_PATHS.hub}
+            {t("adminTransparency.publicPage")}
           </Link>
           <Link to="/admin/versions" className="text-brand-ink underline underline-offset-2">
             {t("admin.nav.versions")}
           </Link>
         </p>
-      </header>
+      </div>
 
       <VisibilityCard />
 
       <Tabs defaultValue={isAdmin ? "funding" : "people"} className="space-y-4">
-        <TabsList>
+        <TabsList className="w-auto">
           {isAdmin && (
             <TabsTrigger value="funding">{t("adminTransparency.tabs.funding")}</TabsTrigger>
           )}

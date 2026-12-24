@@ -19,10 +19,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { PlusCircle, Workflow as WorkflowIcon } from "lucide-react";
+import { AlertTriangle, History, PackageCheck, PlusCircle, Zap } from "lucide-react";
 import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   aggregateRunStats,
@@ -75,7 +77,7 @@ export const Route = createFileRoute("/admin/workflows")({
   head: () =>
     adminPageHead(
       "Automatyzacje",
-      "Przepisy „gdy zdarzenie - wykonaj akcje”, historia przebiegów, katalog szablonów i ślad korelacji. Panel administracyjny New European Strategies.",
+      "Przepisy „gdy zdarzenie - wykonaj akcje”, historia przebiegów, katalog szablonów i ślad korelacji.",
     ),
   validateSearch: (s: Record<string, unknown>): WorkflowsSearch => ({
     tab: TABS.includes(s.tab as WorkflowsTab) ? (s.tab as WorkflowsTab) : undefined,
@@ -149,23 +151,16 @@ function AdminWorkflowsPage() {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-brand/10 text-brand">
-            <WorkflowIcon className="h-5 w-5" aria-hidden />
-          </span>
-          <div>
-            <h1 className="font-display text-xl font-bold">{t("adminWorkflows.title")}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-              {t("adminWorkflows.subtitle")}
-            </p>
-          </div>
-        </div>
-        <Button onClick={() => setEditorDraft(emptyWorkflowDraft())} className="md:self-center">
-          <PlusCircle className="mr-2 h-4 w-4" aria-hidden />
-          {t("adminWorkflows.definitions.newRecipe")}
-        </Button>
-      </header>
+      <AdminPageHeader
+        title={t("adminWorkflows.title")}
+        description={t("adminWorkflows.subtitle")}
+        actions={
+          <Button onClick={() => setEditorDraft(emptyWorkflowDraft())}>
+            <PlusCircle aria-hidden />
+            {t("adminWorkflows.definitions.newRecipe")}
+          </Button>
+        }
+      />
 
       <RevenueHubHint
         tab="journeys"
@@ -174,52 +169,92 @@ function AdminWorkflowsPage() {
       />
       <RevenueSignalChip surface="workflows" variant="bar" />
 
+      {/* Bez odczytu kafel pokazuje „-", bo „0" byłoby twierdzeniem o danych. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AdminMetricTile
+          icon={Zap}
+          label={t("adminWorkflows.kpi.activeDefinitions")}
+          value={definitionsQuery.data ? kpis.active : null}
+        />
+        <AdminMetricTile
+          icon={PackageCheck}
+          label={t("adminWorkflows.kpi.templatesInstalled")}
+          value={definitionsQuery.data ? kpis.installed : null}
+        />
+        <AdminMetricTile
+          icon={History}
+          label={t("adminWorkflows.kpi.runsWindow", { count: RUNS_WINDOW })}
+          value={recentRunsQuery.data ? kpis.runs : null}
+        />
+        <div className="relative">
+          <AdminMetricTile
+            icon={AlertTriangle}
+            label={t("adminWorkflows.kpi.failuresWindow", { count: RUNS_WINDOW })}
+            value={recentRunsQuery.data ? kpis.failed : null}
+            tone={kpis.failed > 0 ? "danger" : "neutral"}
+            className={kpis.failed > 0 ? "transition-colors hover:border-foreground/30" : undefined}
+          />
+          {kpis.failed > 0 ? (
+            <button
+              type="button"
+              onClick={jumpToFailed}
+              aria-label={t("adminWorkflows.kpi.showFailures", { count: kpis.failed })}
+              title={t("adminWorkflows.kpi.showFailures", { count: kpis.failed })}
+              className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          ) : null}
+        </div>
+      </div>
+
       <Tabs value={tab} onValueChange={(value) => setSearch({ tab: value as WorkflowsTab })}>
-        <TabsList className="flex w-full flex-wrap justify-start sm:w-auto">
+        <TabsList>
           <TabsTrigger value="definitions">{t("adminWorkflows.tabs.definitions")}</TabsTrigger>
           <TabsTrigger value="templates">{t("adminWorkflows.tabs.templates")}</TabsTrigger>
           <TabsTrigger value="runs">{t("adminWorkflows.tabs.runs")}</TabsTrigger>
           <TabsTrigger value="trace">{t("adminWorkflows.tabs.trace")}</TabsTrigger>
         </TabsList>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <KpiCard label={t("adminWorkflows.kpi.activeDefinitions")} value={kpis.active} />
-          <KpiCard label={t("adminWorkflows.kpi.templatesInstalled")} value={kpis.installed} />
-          <KpiCard
-            label={t("adminWorkflows.kpi.runsWindow", { count: RUNS_WINDOW })}
-            value={kpis.runs}
-          />
-          <KpiCard
-            label={t("adminWorkflows.kpi.failuresWindow", { count: RUNS_WINDOW })}
-            value={kpis.failed}
-            tone={kpis.failed > 0 ? "destructive" : "default"}
-            onClick={kpis.failed > 0 ? jumpToFailed : undefined}
-          />
-        </div>
-
         <TabsContent value="definitions" className="mt-4">
-          <WorkflowDefinitionsPanel
-            definitions={definitions}
-            stats={stats}
-            loading={definitionsQuery.isLoading}
-            onCreate={() => setEditorDraft(emptyWorkflowDraft())}
-            onEdit={(row: WorkflowDefinitionRow) => setEditorDraft(draftFromDefinition(row))}
-            onDelete={(row: WorkflowDefinitionRow) => remove.mutate(row.id)}
-            onToggle={(row: WorkflowDefinitionRow, enabled: boolean) =>
-              toggle.mutate({ id: row.id, enabled })
-            }
-            onShowRuns={(row: WorkflowDefinitionRow) =>
-              setSearch({ tab: "runs", workflow: row.id })
-            }
-          />
+          {definitionsQuery.isError ? (
+            <AdminLoadError
+              className="rounded-lg border border-border bg-card p-4 text-sm"
+              message={t("adminWorkflows.common.loadError")}
+              retrying={definitionsQuery.isFetching}
+              onRetry={() => void definitionsQuery.refetch()}
+            />
+          ) : (
+            <WorkflowDefinitionsPanel
+              definitions={definitions}
+              stats={stats}
+              loading={definitionsQuery.isLoading}
+              onCreate={() => setEditorDraft(emptyWorkflowDraft())}
+              onEdit={(row: WorkflowDefinitionRow) => setEditorDraft(draftFromDefinition(row))}
+              onDelete={(row: WorkflowDefinitionRow) => remove.mutate(row.id)}
+              onToggle={(row: WorkflowDefinitionRow, enabled: boolean) =>
+                toggle.mutate({ id: row.id, enabled })
+              }
+              onShowRuns={(row: WorkflowDefinitionRow) =>
+                setSearch({ tab: "runs", workflow: row.id })
+              }
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="templates" className="mt-4">
-          <WorkflowTemplatesPanel
-            templates={templates}
-            definitions={definitions}
-            loading={templatesQuery.isLoading}
-          />
+          {templatesQuery.isError ? (
+            <AdminLoadError
+              className="rounded-lg border border-border bg-card p-4 text-sm"
+              message={t("adminWorkflows.common.loadError")}
+              retrying={templatesQuery.isFetching}
+              onRetry={() => void templatesQuery.refetch()}
+            />
+          ) : (
+            <WorkflowTemplatesPanel
+              templates={templates}
+              definitions={definitions}
+              loading={templatesQuery.isLoading}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="runs" className="mt-4">
@@ -250,38 +285,5 @@ function AdminWorkflowsPage() {
         onSave={(draft) => save.mutate(draft)}
       />
     </div>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  tone = "default",
-  onClick,
-}: {
-  label: string;
-  value: number;
-  tone?: "default" | "destructive";
-  onClick?: () => void;
-}) {
-  const clickable = typeof onClick === "function";
-  return (
-    <Card
-      onClick={onClick}
-      className={
-        clickable ? "cursor-pointer transition-colors hover:border-brand/40 hover:bg-brand/5" : ""
-      }
-    >
-      <CardContent className="space-y-1 p-3">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div
-          className={`text-2xl font-semibold tabular-nums ${
-            tone === "destructive" ? "text-destructive" : ""
-          }`}
-        >
-          {value}
-        </div>
-      </CardContent>
-    </Card>
   );
 }

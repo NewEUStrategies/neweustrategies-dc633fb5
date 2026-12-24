@@ -65,22 +65,22 @@ export function PermissionActorCard({ actor, lang, enforcedFlags }: PermissionAc
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
-          <h3 className="text-sm font-semibold leading-tight">{name}</h3>
-          <span className="rounded-full border border-border px-1.5 py-0 text-[10px] uppercase tracking-wide text-muted-foreground">
+          <h3 className="m-0 text-sm font-semibold leading-tight">{name}</h3>
+          <span className="inline-flex h-5 items-center rounded-md border border-border px-1.5 text-[11px] leading-none text-muted-foreground">
             {t(isRole ? "adminPermissions.roleBadge" : "adminPermissions.tierBadge")}
           </span>
           {actor.rank !== null && (
-            <span className="rounded-full border border-border px-1.5 py-0 text-[10px] text-muted-foreground">
+            <span className="inline-flex h-5 items-center rounded-md border border-border px-1.5 text-[11px] leading-none text-muted-foreground">
               {t("adminPermissions.tierRank", { rank: actor.rank })}
             </span>
           )}
           {actor.isDefault && (
-            <span className="rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary">
+            <span className="inline-flex h-5 items-center rounded-md border border-border bg-muted px-1.5 text-[11px] font-medium leading-none">
               {t("adminPermissions.tierDefaultBadge")}
             </span>
           )}
         </div>
-        <p className="mt-1 text-xs leading-snug text-muted-foreground">
+        <p className="m-0 mt-1 text-xs leading-snug text-muted-foreground">
           {isRole ? (
             t(`adminPermissions.roles.${actor.key}.desc`)
           ) : enforcedFlags !== undefined ? (

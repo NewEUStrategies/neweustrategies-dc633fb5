@@ -28,10 +28,22 @@ import "@/lib/i18n-admin-seo-hub";
  * informacja (wyciszona) - ta ostatnia opisuje zachowanie wyszukiwarki, nie
  * wadę konfiguracji, więc nie może wyglądać jak problem do naprawy.
  */
-const SEVERITY_LABEL: Record<BrandSeverity, { key: string; tone: string }> = {
-  error: { key: "adminSeoHub.severityError", tone: "text-destructive" },
-  warning: { key: "adminSeoHub.severityWarning", tone: "text-brand" },
-  info: { key: "adminSeoHub.severityInfo", tone: "text-muted-foreground" },
+const SEVERITY_LABEL: Record<BrandSeverity, { key: string; tone: string; order: number }> = {
+  error: {
+    key: "adminSeoHub.severityError",
+    tone: "border-destructive/40 text-destructive",
+    order: 0,
+  },
+  warning: {
+    key: "adminSeoHub.severityWarning",
+    tone: "border-brand/40 text-brand-ink dark:text-brand",
+    order: 1,
+  },
+  info: {
+    key: "adminSeoHub.severityInfo",
+    tone: "border-border text-muted-foreground",
+    order: 2,
+  },
 };
 
 export interface BrandFindingListProps {
@@ -45,18 +57,26 @@ export function BrandFindingList({ findings, emptyKey }: BrandFindingListProps) 
   if (!findings.length) {
     return <p className="text-xs text-muted-foreground">{t(emptyKey)}</p>;
   }
+  // Najpilniejsze na górze; w obrębie wagi zostaje kolejność audytu.
+  const ordered = [...findings].sort(
+    (a, b) => SEVERITY_LABEL[a.severity].order - SEVERITY_LABEL[b.severity].order,
+  );
   return (
-    <ul className="space-y-2">
-      {findings.map((finding) => {
+    <ul className="m-0 list-none divide-y divide-border rounded-md border border-border bg-card p-0">
+      {ordered.map((finding) => {
         const label = SEVERITY_LABEL[finding.severity];
         return (
           <li
             key={finding.id}
             data-testid="brand-finding"
             data-severity={finding.severity}
-            className="flex items-start gap-2 rounded-lg border border-border bg-card p-3"
+            className="flex items-start gap-3 px-3 py-2"
           >
-            <span className={`shrink-0 text-[11px] font-medium ${label.tone}`}>{t(label.key)}</span>
+            <span
+              className={`inline-flex h-5 w-24 shrink-0 items-center justify-center rounded-md border text-[11px] font-medium leading-none ${label.tone}`}
+            >
+              {t(label.key)}
+            </span>
             {/* Klucz dynamiczny jest tu POPRAWNY: `id` z audytu to zarazem nazwa
                 klucza w nakładce (`adminSeoHub.finding.<id>`), a `params` to
                 wartości interpolacji komunikatu - nie tekst zapasowy. */}

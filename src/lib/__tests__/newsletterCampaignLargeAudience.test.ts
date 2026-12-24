@@ -47,7 +47,7 @@ type Row = Record<string, unknown>;
 let subscribers: Row[];
 let recipients: Row[];
 let campaign: Row;
-let reads: number;
+let reads = 0;
 
 function person(n: number, overrides: Row = {}): Row {
   const key = String(n).padStart(6, "0");

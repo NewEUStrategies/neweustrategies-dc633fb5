@@ -14,6 +14,8 @@ interface RelatedPostsEngineSectionProps {
   onChange: <K extends keyof RelatedPostsConfig>(key: K, value: RelatedPostsConfig[K]) => void;
   onSave: () => void;
   pending: boolean;
+  /** Zapis zablokowany z innego powodu niż trwające żądanie (brak danych, rola). */
+  saveDisabled?: boolean;
 }
 
 /**
@@ -28,10 +30,11 @@ export function RelatedPostsEngineSection({
   onChange,
   onSave,
   pending,
+  saveDisabled = pending,
 }: RelatedPostsEngineSectionProps) {
   const { t } = useTranslation();
   return (
-    <section className="space-y-5 rounded-lg border border-border bg-card p-5">
+    <section className="space-y-4 rounded-lg border border-border bg-card">
       <div className="space-y-1">
         <PanelSectionHeading as="h2" tone="display">
           {t("adminRelatedPosts.engine.heading")}
@@ -67,8 +70,8 @@ export function RelatedPostsEngineSection({
         />
       </div>
 
-      <div className="flex justify-end border-t border-border pt-3">
-        <Button onClick={onSave} disabled={pending}>
+      <div className="flex border-t border-border pt-3">
+        <Button onClick={onSave} disabled={saveDisabled}>
           {pending
             ? t("adminRelatedPosts.actions.saving")
             : t("adminRelatedPosts.actions.saveWeights")}

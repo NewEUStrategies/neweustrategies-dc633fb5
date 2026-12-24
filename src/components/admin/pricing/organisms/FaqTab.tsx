@@ -39,6 +39,7 @@ import {
   faqDraftValid,
   type FaqDraft,
 } from "@/lib/admin/pricingDrafts";
+import { draftChanged } from "@/components/admin/pricing/draftChanged";
 import { persistOrder } from "@/lib/admin/sortOrder";
 
 type FaqUpdate = Database["public"]["Tables"]["pricing_faq_items"]["Update"];
@@ -148,7 +149,7 @@ export function FaqTab({
         <SelectItem value={GLOBAL_FAQ}>{ta("faq.global")}</SelectItem>
         {audiences.map((audience) => (
           <SelectItem key={audience.key} value={audience.key}>
-            {audience.key} ({lang === "en" ? audience.name_en : audience.name_pl})
+            {lang === "en" ? audience.name_en : audience.name_pl} ({audience.key})
           </SelectItem>
         ))}
       </SelectContent>
@@ -202,12 +203,12 @@ export function FaqTab({
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">{ta("faq.newHeading")}</CardTitle>
+          <CardTitle className="text-sm font-semibold">{ta("faq.newHeading")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {faqFields(newDraft, (patch) => setNewDraft((d) => ({ ...d, ...patch })))}
-          <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
-            <LabeledField label={ta("faq.audience")}>
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+            <LabeledField label={ta("faq.audience")} className="w-full sm:w-72">
               {(field) =>
                 audienceSelect(
                   newDraft.audience_key,
@@ -216,16 +217,15 @@ export function FaqTab({
                 )
               }
             </LabeledField>
-            <div className="sm:col-span-2">
-              <Button
-                size="sm"
-                disabled={addFaq.isPending || !faqDraftValid(newDraft)}
-                onClick={() => addFaq.mutate(newDraft)}
-              >
-                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {ta("faq.add")}
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              className="ml-auto"
+              disabled={addFaq.isPending || !faqDraftValid(newDraft)}
+              onClick={() => addFaq.mutate(newDraft)}
+            >
+              <Plus aria-hidden="true" />
+              {ta("faq.add")}
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -237,6 +237,7 @@ export function FaqTab({
           const draft = drafts[item.id] ?? draftFromFaq(item);
           const set = (patch: Partial<FaqDraft>) =>
             setDrafts((d) => ({ ...d, [item.id]: { ...draft, ...patch } }));
+          const dirty = draftChanged(draft, draftFromFaq(item));
           return (
             <Card key={item.id}>
               <CardHeader className="pb-3">
@@ -264,27 +265,26 @@ export function FaqTab({
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 {faqFields(draft, set)}
-                <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
-                  <LabeledField label={ta("faq.audience")}>
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                  <LabeledField label={ta("faq.audience")} className="w-full sm:w-72">
                     {(field) =>
                       audienceSelect(draft.audience_key, (v) => set({ audience_key: v }), field)
                     }
                   </LabeledField>
-                  <div className="flex items-center gap-2 pb-2">
+                  <label className="flex min-h-(--form-field-height) items-center gap-2 text-sm">
                     <Switch checked={draft.active} onCheckedChange={(v) => set({ active: v })} />
-                    <span className="text-xs">{ta("faq.active")}</span>
-                  </div>
-                  <div>
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      disabled={saveFaq.isPending || !faqDraftValid(draft)}
-                      onClick={() => saveFaq.mutate({ id: item.id, draft })}
-                    >
-                      <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                      {ta("faq.save")}
-                    </Button>
-                  </div>
+                    {ta("faq.active")}
+                  </label>
+                  <Button
+                    size="sm"
+                    variant={dirty ? "default" : "outline"}
+                    className="ml-auto"
+                    disabled={saveFaq.isPending || !faqDraftValid(draft)}
+                    onClick={() => saveFaq.mutate({ id: item.id, draft })}
+                  >
+                    <Save aria-hidden="true" />
+                    {ta("faq.save")}
+                  </Button>
                 </div>
               </CardContent>
             </Card>

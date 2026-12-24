@@ -88,7 +88,7 @@ export function VisibilityCard() {
       aria-labelledby="transparency-visibility"
       className="space-y-2 rounded-lg border border-border bg-card p-4"
     >
-      <h2 id="transparency-visibility" className="font-display text-base">
+      <h2 id="transparency-visibility" className="m-0">
         {t("adminTransparency.visibility.title")}
       </h2>
       <p className="text-xs text-muted-foreground">{t("adminTransparency.visibility.hint")}</p>

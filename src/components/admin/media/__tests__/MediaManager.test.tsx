@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   hasNextPage: false,
   isFetchingNextPage: false,
   fetchNextPage: vi.fn(),
+  mediaError: null as Error | null,
+  refetch: vi.fn(),
   invalidate: vi.fn(),
   mutations: {
     busy: false,
@@ -59,12 +61,17 @@ vi.mock("../hooks/useMediaData", () => ({
   useMediaData: (_tenantId: string, scope: { folder: string; search?: string }) => {
     h.scopes.push(scope);
     return {
-      foldersQuery: { data: h.folders },
-      folderPathsQuery: { data: [...new Set(h.media.map((m) => m.folder_path))] },
+      foldersQuery: { data: h.folders, refetch: vi.fn() },
+      folderPathsQuery: {
+        data: [...new Set(h.media.map((m) => m.folder_path))],
+        refetch: vi.fn(),
+      },
       mediaQuery: {
         hasNextPage: h.hasNextPage,
         isFetchingNextPage: h.isFetchingNextPage,
         fetchNextPage: h.fetchNextPage,
+        error: h.mediaError,
+        refetch: h.refetch,
       },
       media: h.media,
       invalidate: h.invalidate,
@@ -123,7 +130,10 @@ const tile = (id: string) => {
   return el;
 };
 
-const deleteButton = () => screen.getByTitle(/usuń|delete/i);
+const deleteButton = () => screen.getByTitle(/^usuń (zaznaczone|bieżący folder)$/i);
+/** Akcje folderu w drzewie: pierwszy przycisk wiersza to sama nazwa folderu. */
+const treeAction = (row: HTMLElement, name: "Zmień nazwę" | "Usuń") =>
+  within(row).getByRole("button", { name });
 
 beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -147,6 +157,8 @@ beforeEach(() => {
   h.hasNextPage = false;
   h.isFetchingNextPage = false;
   h.fetchNextPage.mockReset();
+  h.mediaError = null;
+  h.refetch.mockReset();
 });
 
 describe("MediaManager - zawartość bieżącego folderu", () => {
@@ -180,20 +192,37 @@ describe("MediaManager - zawartość bieżącego folderu", () => {
     expect(screen.getByText(/Przeciągnij|Drop/i)).toBeInTheDocument();
   });
 
+  it("BŁĄD odczytu nie udaje pustego folderu i daje ponowienie", () => {
+    // Zachęta „Przeciągnij pliki” przy odmowie bazy mówiła, że biblioteka jest pusta.
+    h.media = [];
+    h.folders = [];
+    h.mediaError = new Error("permission denied for table media");
+    setup();
+
+    expect(screen.getByRole("alert")).toHaveTextContent("permission denied for table media");
+    expect(screen.queryByText(/Przeciągnij|Drop/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(h.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("fraza bez trafień mówi o wyszukiwaniu, a nie o pustym folderze", () => {
+    setup();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "nie-ma-takiego" } });
+    // Folder „press” dalej stoi w korzeniu, więc sprawdzamy folder bez podfolderów.
+    fireEvent.click(document.querySelector<HTMLElement>('[data-folder-item="/press/"]')!);
+    expect(screen.getByText(/nie pasuje do wyszukiwania/)).toBeInTheDocument();
+    expect(screen.queryByText(/Przeciągnij|Drop/i)).toBeNull();
+  });
+
   it("przełącznik widoku zmienia siatkę na tabelę", () => {
     // Oba widoki renderują te same dane inaczej: siatka kaflami, lista tabelą.
-    // Przyciski widoku są ikonowe, więc bierzemy je po pozycji względem
-    // rozpoznawalnego sąsiada (przycisk kasowania).
     setup();
     expect(screen.queryByRole("table")).toBeNull();
 
-    const buttons = screen.getAllByRole("button");
-    const deleteIndex = buttons.indexOf(deleteButton());
-    // Po kasowaniu idą kolejno: siatka, lista, informacje.
-    fireEvent.click(buttons[deleteIndex + 2]);
+    fireEvent.click(screen.getByRole("button", { name: "Lista" }));
     expect(screen.getByRole("table")).toBeInTheDocument();
 
-    fireEvent.click(buttons[deleteIndex + 1]);
+    fireEvent.click(screen.getByRole("button", { name: "Siatka" }));
     expect(screen.queryByRole("table")).toBeNull();
   });
 });
@@ -278,7 +307,7 @@ describe("MediaManager - kasowanie z paska", () => {
     // Dialog potwierdzenia jest jedyną bramką - operator już powiedział „tak”.
     setup();
     const row = document.querySelector<HTMLElement>('[data-folder-item="/press/"]')!;
-    fireEvent.click(within(row).getAllByRole("button")[1]);
+    fireEvent.click(treeAction(row, "Usuń"));
     fireEvent.click(screen.getByRole("button", { name: /^usuń$|^delete$/i }));
 
     expect(h.mutations.doDeleteFolder).toHaveBeenCalledWith("/press/", true);
@@ -351,7 +380,7 @@ describe("MediaManager - foldery", () => {
     // Wstawienie pełnej ścieżki zamieniłoby zmianę nazwy w przeniesienie.
     setup();
     const row = document.querySelector<HTMLElement>('[data-folder-item="/press/"]')!;
-    fireEvent.click(within(row).getAllByRole("button")[0]);
+    fireEvent.click(treeAction(row, "Zmień nazwę"));
 
     const dialogs = screen.getAllByRole("dialog");
     expect(within(dialogs[dialogs.length - 1]).getByRole("textbox")).toHaveValue("press");
@@ -360,7 +389,7 @@ describe("MediaManager - foldery", () => {
   it("zmiana nazwy folderu przekazuje STARĄ ścieżkę i NOWĄ nazwę", async () => {
     setup();
     const row = document.querySelector<HTMLElement>('[data-folder-item="/press/"]')!;
-    fireEvent.click(within(row).getAllByRole("button")[0]);
+    fireEvent.click(treeAction(row, "Zmień nazwę"));
 
     const dialogs = screen.getAllByRole("dialog");
     const input = within(dialogs[dialogs.length - 1]).getByRole("textbox");
@@ -442,7 +471,7 @@ describe("MediaManager - menu kontekstowe", () => {
  * Panel informacji po prawej. Jest to jedyny `aside` o stałej szerokości `w-72`
  * - drzewo folderów po lewej ma `w-56`.
  */
-const infoPanel = () => document.querySelector<HTMLElement>("aside.w-72");
+const infoPanel = () => screen.queryByRole("complementary", { name: "Informacje" });
 
 describe("MediaManager - pozycje menu kontekstowego na pliku", () => {
   function openFileMenu(id = "a") {
@@ -737,15 +766,14 @@ describe("MediaManager - skróty klawiaturowe", () => {
 
 describe("MediaManager - panel informacji z paska", () => {
   it("przełącznik otwiera i zamyka panel", () => {
-    // DEFEKT (przypięty, nie naprawiany tutaj): przycisk panelu informacji jest
-    // wyłącznie ikoną, bez `title` ani `aria-label` - czytnik ekranu odczyta go
-    // jako „przycisk". Dlatego test sięga po klasę ikony, a nie po nazwę.
     setup();
     fireEvent.click(tile("a"));
-    const toggle = document.querySelector<HTMLElement>("svg.lucide-info")!.closest("button")!;
+    const toggle = screen.getByRole("button", { name: "Informacje" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(infoPanel()).toBeNull();
 
     fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(infoPanel()).toBeTruthy();
 
     fireEvent.click(toggle);

@@ -327,7 +327,7 @@ function FontSizesForm({
                 min={360}
                 max={1024}
                 suffix="px"
-                onChange={(v) => setDraft((d) => ({ ...d, mobileBreakpoint: v }))}
+                onChange={(v) => setDraft({ ...draft, mobileBreakpoint: v })}
               />
             </div>
           </section>

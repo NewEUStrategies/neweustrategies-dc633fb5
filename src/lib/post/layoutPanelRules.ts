@@ -214,19 +214,17 @@ export function numericSetting(
 
 export interface PresetSummaryRow {
   readonly labelKey: string;
-  /** Wartość techniczna do pokazania wprost (tryb nagłówka, rozmiar grafiki). */
+  /** Wartość do pokazania wprost (szerokość, proporcja, rozmiar grafiki). */
   readonly value?: string;
-  /** Klucz wartości, gdy jest ona jednym z dwóch stanów (tak/nie, widoczna/ukryta). */
+  /** Klucz wartości z zamkniętej listy (tryb nagłówka i okładki, tak/nie). */
   readonly valueKey?: string;
 }
 
 /**
  * Podsumowanie wybranego presetu w podglądzie.
  *
- * Zwraca WIERSZE OPISOWE, nie gotowy tekst: nazwy pól i stany są kluczami,
- * a wartości techniczne (tryb nagłówka, tryb okładki, rozmiar grafiki) idą jako
- * identyfikatory - te ostatnie nie są tekstem dla użytkownika i nie mają czego
- * wnieść do słownika.
+ * Zwraca WIERSZE OPISOWE, nie gotowy tekst: nazwy pól, tryby i stany są
+ * kluczami słownika, wprost idą tylko liczby.
  */
 export function presetSummary(
   preset: LayoutPreset,
@@ -234,8 +232,14 @@ export function presetSummary(
   hasSidebar: boolean,
 ): PresetSummaryRow[] {
   const rows: PresetSummaryRow[] = [
-    { labelKey: "adminLayouts.postLayouts.headerRow", value: preset.header },
-    { labelKey: "adminLayouts.postLayouts.coverRow", value: preset.cover },
+    {
+      labelKey: "adminLayouts.postLayouts.headerRow",
+      valueKey: `adminLayouts.postLayouts.header.${preset.header}`,
+    },
+    {
+      labelKey: "adminLayouts.postLayouts.coverRow",
+      valueKey: `adminLayouts.postLayouts.cover.${preset.cover}`,
+    },
     {
       labelKey: "adminLayouts.postLayouts.sidebarRow",
       valueKey: hasSidebar

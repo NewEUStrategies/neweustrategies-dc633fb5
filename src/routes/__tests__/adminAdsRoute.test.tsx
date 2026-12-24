@@ -18,9 +18,7 @@
 //      importu to panel prezentów pod adresem reklam - i znowu: każdy test
 //      organizmu nadal zielony.
 //   3. NAGŁÓWEK SEO. Trasa panelu bez `noindex` to mapa administracji
-//      w wynikach wyszukiwania. Tutaj jest to dziedziczone (patrz test niżej),
-//      i test opisuje ten stan JAWNIE, żeby dziedziczenie było decyzją,
-//      a nie przeoczeniem.
+//      w wynikach wyszukiwania, a bez własnego tytułu - karta „Admin".
 //
 // GRANICE vs SĄSIEDZI. Organizm `AdsAdmin` i jego trzy panele biegną
 // PRAWDZIWE - podmiana ich atrapą zamieniłaby ten plik w test własnej atrapy
@@ -31,7 +29,6 @@
 // ZERO SIECI, ZERO SEKRETÓW: żadne zapytanie nie wychodzi poza atrapę.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { ok, okCount, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { SupabaseRpcStub } from "@/test/supabase/rpc";
 
@@ -142,21 +139,17 @@ describe("trasa /admin/ads - sklejenie adresu z panelem", () => {
     cleanup();
   });
 
-  it("nie wnosi WŁASNEGO `head()` - bramka `noindex` jest dziedziczona z `/admin`", async () => {
-    // STAN FAKTYCZNY, opisany jawnie. W produkcji ta trasa jest dzieckiem
-    // `/admin`, a tamten layout ustawia `robots: noindex, nofollow` dla całego
-    // panelu - dlatego brak `head()` tutaj NIE jest defektem. Zamontowana
-    // samodzielnie (tak jak w tym teście) trasa nie wnosi żadnego `meta`,
-    // i właśnie to widać niżej.
-    //
-    // RYZYKO, KTÓRE TEN TEST UTRWALA: gdyby ktoś dołożył tu `head()` z samym
-    // tytułem, nadpisałby wpis rodzica TYLKO dla tytułu, ale gdyby przy okazji
-    // przeniósł trasę spod `/admin` (własne drzewo, np. `/ads-studio`), bramka
-    // znikłaby bez śladu. Wzorzec jawnego `robots` w pliku trasy stoi obok -
-    // `src/routes/admin.donations.tsx`.
+  it("tytuł karty nazywa sekcję, a `noindex` stoi jawnie w pliku trasy", async () => {
+    // Odziedziczony tytuł brzmiał „Admin" - pięć otwartych kart panelu było nie
+    // do odróżnienia. `adminPageHead` dokłada też `robots`, więc bramka nie
+    // zniknie, gdyby ktoś przeniósł trasę spod `/admin`.
     const view = await zamontuj();
-    expect(AdsRoute.options.head).toBeUndefined();
-    expect(view.meta()).toEqual([]);
+    expect(view.meta()).toEqual(
+      expect.arrayContaining([
+        { title: "Reklamy | New European Strategies" },
+        { name: "robots", content: "noindex, nofollow" },
+      ]),
+    );
     cleanup();
   });
 });

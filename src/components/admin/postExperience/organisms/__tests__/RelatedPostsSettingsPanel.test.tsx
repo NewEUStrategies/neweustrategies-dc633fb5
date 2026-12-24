@@ -241,6 +241,15 @@ describe("RelatedPostsSettingsPanel - pierwszy render bez danych", () => {
   });
 });
 
+describe("RelatedPostsSettingsPanel - nieudany odczyt", () => {
+  it("pokazuje błąd z ponowieniem zamiast domyślnych, które dałoby się zapisać", async () => {
+    from().setResponse("related_posts_config", fail("permission denied", "42501"));
+    renderPanelCold();
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminRelatedPosts.loadFailed");
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+  });
+});
+
 describe("RelatedPostsSettingsPanel - co jest wyłączone", () => {
   it("pole akapitu jest WYŁĄCZONE, dopóki pozycja nie jest `after_paragraph`", () => {
     renderPanel({ position: "end" });

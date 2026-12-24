@@ -3,7 +3,6 @@
 // na desktopie i mobile. Zapis do site_settings[key="google_source_badge"];
 // publiczny badge czyta te same wartości przez useSiteSetting().
 import { createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
 import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
@@ -33,7 +32,6 @@ export const Route = createFileRoute("/admin/settings/google-source")({
 });
 
 function GoogleSourceSettings() {
-  const { t } = useTranslation();
   const { query, save } = useSettings<GoogleSourceBadgeConfig>(
     GOOGLE_SOURCE_BADGE_SETTINGS_KEY,
     GOOGLE_SOURCE_BADGE_DEFAULTS,

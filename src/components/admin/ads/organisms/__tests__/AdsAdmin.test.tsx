@@ -23,7 +23,6 @@
 // dialogi, i18n oraz prymitywy Radiksa nieklikalne pod happy-dom.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { ok, okCount, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { SupabaseRpcStub } from "@/test/supabase/rpc";

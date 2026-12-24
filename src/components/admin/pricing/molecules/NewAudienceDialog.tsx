@@ -55,7 +55,7 @@ export function NewAudienceDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm">
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+          <Plus aria-hidden="true" />
           {ta("audiences.new")}
         </Button>
       </DialogTrigger>

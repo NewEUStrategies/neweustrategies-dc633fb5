@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Activity, CreditCard, Gauge, Layers, ShoppingCart } from "lucide-react";
 
-import { KpiTile } from "@/components/admin/membership/atoms/KpiTile";
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 import { meteringSettingsQueryOptions } from "@/lib/access/metering";
 import { meteringServerState } from "@/lib/access/meteringQueries";
 import { adminPlansAllQueryOptions } from "@/lib/billing/planQueries";
@@ -26,13 +26,13 @@ export function PaywallKpiStrip() {
   const plansQ = useQuery(adminPlansAllQueryOptions());
   const meteringQ = useQuery(meteringSettingsQueryOptions());
   const plans = plansQ.data ?? [];
-  // Przed pierwszą odpowiedzią liczby planów są nieznane - „-", nie „0".
-  const count = (n: number) => (plansQ.data ? String(n) : "-");
+  // Przed pierwszą odpowiedzią liczby planów są nieznane - kafel pokazuje „-", nie „0".
+  const count = (n: number) => (plansQ.data ? n : null);
   const currencies = Array.from(new Set(plans.map((p) => p.currency.toUpperCase())));
 
-  let metering: string;
+  let metering: string | null;
   if (meteringQ.isError) metering = t("adminPaywall.kpi.meteringUnknown");
-  else if (meteringQ.data === undefined) metering = "-";
+  else if (meteringQ.data === undefined) metering = null;
   else {
     const state = meteringServerState(meteringQ.data);
     metering =
@@ -44,24 +44,28 @@ export function PaywallKpiStrip() {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      <KpiTile icon={Layers} label={t("adminPaywall.kpi.plans")} value={count(plans.length)} />
-      <KpiTile
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <AdminMetricTile
+        icon={Layers}
+        label={t("adminPaywall.kpi.plans")}
+        value={count(plans.length)}
+      />
+      <AdminMetricTile
         icon={Activity}
         label={t("adminPaywall.kpi.active")}
         value={count(plans.filter((p) => p.active).length)}
       />
-      <KpiTile
+      <AdminMetricTile
         icon={ShoppingCart}
         label={t("adminPaywall.kpi.forSale")}
         value={count(plans.filter((p) => p.active && p.for_sale).length)}
       />
-      <KpiTile
+      <AdminMetricTile
         icon={CreditCard}
         label={t("adminPaywall.kpi.currencies")}
-        value={currencies.join(" / ") || "-"}
+        value={currencies.join(" / ") || null}
       />
-      <KpiTile icon={Gauge} label={t("adminPaywall.kpi.metering")} value={metering} />
+      <AdminMetricTile icon={Gauge} label={t("adminPaywall.kpi.metering")} value={metering} />
     </div>
   );
 }

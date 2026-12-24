@@ -4,7 +4,7 @@
 // CO KONKRETNIE PSUJE SIĘ BEZ TYCH TESTÓW.
 //   1. TYTUŁ OGÓLNY ZAMIAST SEKCJI. AGENTS.md: prywatne ekrany panelu mają
 //      `adminPageHead` z metadanymi TEJ sekcji - karta przeglądarki i historia
-//      mają mówić „Participant account links", a nie „Admin".
+//      mają mówić „Powiązania kont uczestników", a nie „Admin".
 //   2. EKRAN W WYSZUKIWARCE. Lista kartotek z adresami - `noindex, nofollow`.
 //   3. PANEL DLA REDAKTORA. Trzy RPC stoją za `assert_event_admin_tenant()`;
 //      redaktor dostałby `forbidden` na każdym wierszu. Trasa ma powiedzieć to
@@ -44,9 +44,9 @@ describe("admin.events.account-bindings - metadane sekcji", () => {
     const meta = head?.meta ?? [];
 
     expect(meta.find((entry) => "title" in entry)?.title).toBe(
-      "Participant account links | New European Strategies",
+      "Powiązania kont uczestników | New European Strategies",
     );
-    expect(meta.find((entry) => entry.name === "description")?.content).toMatch(/account/i);
+    expect(meta.find((entry) => entry.name === "description")?.content).toMatch(/kont/i);
     expect(meta.find((entry) => entry.name === "robots")?.content).toBe("noindex, nofollow");
   });
 });

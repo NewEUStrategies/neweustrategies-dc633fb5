@@ -112,14 +112,14 @@ describe("trasa /admin/gifting - sklejenie adresu z panelem", () => {
     cleanup();
   });
 
-  it("nie wnosi WŁASNEGO `head()` - bramka `noindex` jest dziedziczona z `/admin`", async () => {
-    // Ta trasa jest w produkcji dzieckiem `/admin`, które ustawia
-    // `robots: noindex, nofollow` dla całego panelu. Zamontowana samodzielnie
-    // nie wnosi żadnego `meta` - i tak ma być, dopóki żyje pod `/admin`.
-    // Wzorzec jawnego nagłówka stoi w `src/routes/admin.donations.tsx`.
+  it("tytuł karty nazywa sekcję, a `noindex` stoi jawnie w pliku trasy", async () => {
     const view = await zamontuj();
-    expect(GiftingRoute.options.head).toBeUndefined();
-    expect(view.meta()).toEqual([]);
+    expect(view.meta()).toEqual(
+      expect.arrayContaining([
+        { title: "Udostępnij pełny artykuł | New European Strategies" },
+        { name: "robots", content: "noindex, nofollow" },
+      ]),
+    );
     cleanup();
   });
 });

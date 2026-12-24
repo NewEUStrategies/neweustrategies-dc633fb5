@@ -19,7 +19,7 @@
 // ATRAPY: granica sieciowa (server fn + `useServerFn`) i i18n. React-query
 // biegnie prawdziwy.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { axeViolations, summarize } from "@/test/axe";
 
@@ -71,8 +71,8 @@ function stats(overrides: Partial<GiftAdminStats> = {}): GiftAdminStats {
 /** Liczba pokazana pod danym kluczem etykiety. */
 function valueUnder(labelKey: string): string {
   const label = screen.getByText(labelKey);
-  const tile = label.parentElement;
-  return tile?.querySelector("div:last-child")?.textContent ?? "";
+  // Kafel: wiersz etykiety z ikoną, pod nim wartość.
+  return label.parentElement?.nextElementSibling?.textContent ?? "";
 }
 
 beforeEach(() => {
@@ -193,14 +193,15 @@ describe("StatsPanel - dane", () => {
 });
 
 describe("StatsPanel - odmowa serwera", () => {
-  it("blad odczytu nie wywraca panelu i nie zostawia wiecznego szkieletu", async () => {
-    // `useQuery` bez `isError` w tym organizmie znaczy, ze awaria konczy sie
-    // PUSTA siatka. To swiadomy kompromis (kafelki nie sa blokujace), ale
-    // musi byc udokumentowany testem: pusta siatka to NIE jest szkielet,
-    // wiec admin widzi, ze cos poszlo nie tak, zamiast czekac w nieskonczonosc.
+  it("blad odczytu to komunikat z ponowieniem, nie pusta siatka ani wieczny szkielet", async () => {
     h.getStats.mockRejectedValue(new Error("Forbidden"));
     const { container } = renderWithQueryClient(<StatsPanel />);
-    await waitFor(() => expect(container.querySelectorAll(".animate-pulse")).toHaveLength(0));
+    expect(await screen.findByRole("alert")).toHaveTextContent("giftingAdmin.stats.loadError");
+    expect(container.querySelectorAll(".animate-pulse")).toHaveLength(0);
     expect(screen.queryByText("giftingAdmin.stats.active")).toBeNull();
+
+    h.getStats.mockResolvedValue(stats());
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findByText("giftingAdmin.stats.active")).toBeInTheDocument();
   });
 });

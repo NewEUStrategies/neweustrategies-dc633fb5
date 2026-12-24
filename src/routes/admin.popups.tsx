@@ -37,12 +37,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Copy, Pencil, Plus, Trash2 } from "@/lib/lucide-shim";
+import { Copy, Eye, Pencil, Plus, Trash2 } from "@/lib/lucide-shim";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
 import { usePopupsAdmin, type BuilderPopup, type PopupSettings } from "@/lib/builder/popups";
 import { SignupPopupContentSection } from "@/components/admin/popups/SignupPopupContentSection";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
 import { useNewsletterSettings } from "@/hooks/useNewsletterSettings";
 import { adminPageHead } from "@/lib/adminPageHead";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { assertWritten, type ConfirmedWriteResult } from "@/lib/content/confirmedWrite";
 import { ensureI18n as ensurePaywallSyncI18n } from "@/lib/i18n-admin-paywall-sync";
 import { uiLocale } from "@/lib/i18n/format";
 import { newsletterKeys } from "@/lib/newsletter/keys";
@@ -82,7 +87,7 @@ function triggerSummary(s: PopupSettings, t: TFunction): string {
 
 // Wbudowany popup rejestracji (newsletter_settings) - nie jest wpisem w
 // builder_popups, ale ma być wybieralny z tej samej listy co pozostałe.
-function SignupPopupRow() {
+function SignupPopupRow({ canEdit }: { canEdit: boolean }) {
   // Komunikat konfliktu zapisu (`adminPaywall.sync.*`) - wspólny dla edytorów S1.
   ensurePaywallSyncI18n();
   const { t } = useTranslation();
@@ -130,36 +135,38 @@ function SignupPopupRow() {
 
   return (
     <tr className="border-t border-border bg-muted/10 hover:bg-muted/20">
-      <td className="px-4 py-2.5">
+      <td className="px-3 py-2">
         <button type="button" onClick={goToEditor} className="font-medium hover:text-brand">
           {t("admin.popups.builtInName")}
         </button>
-        <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-          {t("admin.popups.builtInTag")}
-        </span>
+        <span className="ml-2 text-xs text-muted-foreground">{t("admin.popups.builtInTag")}</span>
       </td>
-      <td className="px-4 py-2.5 text-muted-foreground">{summary}</td>
-      <td className="px-4 py-2.5 text-muted-foreground">-</td>
-      <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">-</td>
-      <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">-</td>
-      <td className="px-4 py-2.5">
+      <td className="px-3 py-2 text-muted-foreground">{summary}</td>
+      <td className="px-3 py-2 text-muted-foreground">-</td>
+      <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">-</td>
+      <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">-</td>
+      <td className="px-3 py-2">
         <Switch
           checked={Boolean(data?.popup_enabled)}
-          disabled={!data || save.isPending}
+          disabled={!canEdit || !data || save.isPending}
           onCheckedChange={toggle}
-          aria-label={t("admin.popups.list.toggleActive")}
+          aria-label={t("admin.popups.list.toggleActiveNamed", {
+            name: t("admin.popups.builtInName"),
+          })}
         />
       </td>
-      <td className="px-4 py-2.5">
+      <td className="px-3 py-2">
         <div className="flex items-center justify-end gap-1">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={goToEditor}
-            className="p-1.5 text-muted-foreground hover:text-brand"
-            title={t("admin.popups.list.edit")}
+            title={t(canEdit ? "admin.popups.list.edit" : "admin.popups.list.view")}
+            aria-label={`${t(canEdit ? "admin.popups.list.edit" : "admin.popups.list.view")}: ${t("admin.popups.builtInName")}`}
           >
-            <Pencil className="w-4 h-4" />
-          </button>
+            {canEdit ? <Pencil /> : <Eye />}
+          </Button>
         </div>
       </td>
     </tr>
@@ -170,14 +177,16 @@ function PopupsList() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const popups = usePopupsAdmin();
+  // Tak samo jak polityki `builder_popups` i `newsletter_settings`: zapis ma
+  // administrator lub redaktor, autor tylko przegląda.
+  const canEdit = useCanSaveSettings("editor");
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BuilderPopup | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Per-popup view/conversion counts from popup_events (staff-read RLS,
-  // tenant-scoped). Table not in generated types yet -> cast.
+  // Liczniki z `popup_events`; brak wpisu = nieznane („-"), nie zero.
   const [stats, setStats] = useState<Record<string, { views: number; conversions: number }>>({});
   useEffect(() => {
     if (popups.items.length === 0) return;
@@ -185,7 +194,7 @@ function PopupsList() {
     (async () => {
       const entries = await Promise.all(
         popups.items.map(async (p) => {
-          const [{ count: v }, { count: c }] = await Promise.all([
+          const [views, conversions] = await Promise.all([
             supabase
               .from("popup_events")
               .select("*", { count: "exact", head: true })
@@ -197,10 +206,11 @@ function PopupsList() {
               .eq("popup_id", p.id)
               .eq("kind", "conversion"),
           ]);
-          return [p.id, { views: v ?? 0, conversions: c ?? 0 }] as const;
+          if (views.error || conversions.error) return null;
+          return [p.id, { views: views.count ?? 0, conversions: conversions.count ?? 0 }] as const;
         }),
       );
-      if (!cancelled) setStats(Object.fromEntries(entries));
+      if (!cancelled) setStats(Object.fromEntries(entries.filter((entry) => entry !== null)));
     })();
     return () => {
       cancelled = true;
@@ -228,13 +238,25 @@ function PopupsList() {
   const duplicatePopup = async (p: BuilderPopup) => {
     const id = await popups.duplicate(p);
     if (id) toast.success(t("admin.popups.duplicated"));
+    else toast.error(t("admin.popups.duplicateError"));
+  };
+
+  /** Zapis bez zmienionego wiersza to odmowa, nie sukces. */
+  const confirmed = async (write: Promise<ConfirmedWriteResult>): Promise<boolean> => {
+    try {
+      assertWritten(await write);
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("admin.popups.saveError"));
+      return false;
+    }
   };
 
   const confirmDelete = async () => {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await popups.remove(pendingDelete.id);
+      if (!(await confirmed(popups.remove(pendingDelete.id)))) return;
       toast.success(t("admin.popups.deleted"));
       setPendingDelete(null);
     } finally {
@@ -244,128 +266,156 @@ function PopupsList() {
 
   const dateLocale = uiLocale(i18n.language ?? "pl");
 
+  const openLabel = t(canEdit ? "admin.popups.list.edit" : "admin.popups.list.view");
+
   return (
     <div className="space-y-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{t("admin.popups.title")}</h1>
-          <p className="text-sm text-muted-foreground mt-1">{t("admin.popups.subtitle")}</p>
-        </div>
-        <Button
-          onClick={() => {
-            setNewName("");
-            setCreateOpen(true);
-          }}
-        >
-          <Plus className="w-4 h-4 mr-2" /> {t("admin.popups.new")}
-        </Button>
-      </header>
+      <AdminPageHeader
+        className="mb-0"
+        title={t("admin.popups.title")}
+        description={t("admin.popups.subtitle")}
+        actions={
+          canEdit ? (
+            <Button
+              onClick={() => {
+                setNewName("");
+                setCreateOpen(true);
+              }}
+            >
+              <Plus /> {t("admin.popups.new")}
+            </Button>
+          ) : null
+        }
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
       {popups.loading ? (
-        <p className="text-sm text-muted-foreground">{t("admin.popups.loading")}</p>
+        <p className="text-muted-foreground">{t("admin.popups.loading")}</p>
       ) : (
-        <div className="border border-border rounded-lg overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+        <div className="overflow-x-auto rounded-md border border-border">
+          <table className="w-full min-w-[760px]">
+            <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr>
-                <th className="text-left px-4 py-2.5 font-medium">{t("admin.popups.list.name")}</th>
-                <th className="text-left px-4 py-2.5 font-medium">
+                <th className="px-3 py-2 text-left font-medium">{t("admin.popups.list.name")}</th>
+                <th className="px-3 py-2 text-left font-medium">
                   {t("admin.popups.list.trigger")}
                 </th>
-                <th className="text-left px-4 py-2.5 font-medium">
+                <th className="px-3 py-2 text-left font-medium">
                   {t("admin.popups.list.updated")}
                 </th>
-                <th className="text-right px-4 py-2.5 font-medium">{t("admin.popups.colViews")}</th>
-                <th className="text-right px-4 py-2.5 font-medium">
+                <th className="px-3 py-2 text-right font-medium">{t("admin.popups.colViews")}</th>
+                <th className="px-3 py-2 text-right font-medium">
                   {t("admin.popups.colConversions")}
                 </th>
-                <th className="text-left px-4 py-2.5 font-medium">
-                  {t("admin.popups.list.active")}
+                <th className="px-3 py-2 text-left font-medium">{t("admin.popups.list.active")}</th>
+                <th className="px-3 py-2">
+                  <span className="sr-only">{t("admin.popups.list.actions")}</span>
                 </th>
-                <th className="px-4 py-2.5" />
               </tr>
             </thead>
             <tbody>
-              <SignupPopupRow />
+              <SignupPopupRow canEdit={canEdit} />
 
-              {popups.items.map((p) => (
-                <tr key={p.id} className="border-t border-border hover:bg-muted/20">
-                  <td className="px-4 py-2.5">
-                    <Link
-                      to="/admin/popups/$id"
-                      params={{ id: p.id }}
-                      className="font-medium hover:text-brand"
-                    >
-                      {p.name}
-                    </Link>
-                    {p.status === "archived" && (
-                      <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                        {t("admin.popups.statusArchived")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    {triggerSummary(p.settings, t)}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    {new Date(p.updated_at).toLocaleDateString(dateLocale)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
-                    {stats[p.id]?.views ?? 0}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
-                    {stats[p.id]?.conversions ?? 0}
-                    {(() => {
-                      const st = stats[p.id];
-                      return st && st.views > 0
-                        ? ` (${Math.round((st.conversions / st.views) * 100)}%)`
-                        : "";
-                    })()}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Switch
-                      checked={p.status === "active"}
-                      onCheckedChange={(on) => void popups.setStatus(p.id, on ? "active" : "draft")}
-                      aria-label={t("admin.popups.list.toggleActive")}
-                    />
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center justify-end gap-1">
+              {popups.items.map((p) => {
+                const st = stats[p.id];
+                return (
+                  <tr key={p.id} className="border-t border-border hover:bg-muted/20">
+                    <td className="px-3 py-2">
                       <Link
                         to="/admin/popups/$id"
                         params={{ id: p.id }}
-                        className="p-1.5 text-muted-foreground hover:text-brand"
-                        title={t("admin.popups.list.edit")}
+                        className="font-medium hover:text-brand"
                       >
-                        <Pencil className="w-4 h-4" />
+                        {p.name}
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => void duplicatePopup(p)}
-                        className="p-1.5 text-muted-foreground hover:text-brand"
-                        title={t("admin.popups.list.duplicate")}
-                      >
-                        <Copy className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete(p)}
-                        className="p-1.5 text-muted-foreground hover:text-destructive"
-                        title={t("admin.popups.list.delete")}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                      {p.status === "archived" && (
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {t("admin.popups.statusArchived")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {triggerSummary(p.settings, t)}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {new Date(p.updated_at).toLocaleDateString(dateLocale)}
+                    </td>
+                    <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
+                      {st ? st.views : "-"}
+                    </td>
+                    <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
+                      {st ? st.conversions : "-"}
+                      {st && st.views > 0
+                        ? ` (${Math.round((st.conversions / st.views) * 100)}%)`
+                        : ""}
+                    </td>
+                    <td className="px-3 py-2">
+                      <Switch
+                        checked={p.status === "active"}
+                        disabled={!canEdit}
+                        onCheckedChange={(on) =>
+                          void confirmed(popups.setStatus(p.id, on ? "active" : "draft"))
+                        }
+                        aria-label={t("admin.popups.list.toggleActiveNamed", { name: p.name })}
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button asChild variant="ghost" size="icon">
+                          <Link
+                            to="/admin/popups/$id"
+                            params={{ id: p.id }}
+                            title={openLabel}
+                            aria-label={`${openLabel}: ${p.name}`}
+                          >
+                            {canEdit ? <Pencil /> : <Eye />}
+                          </Link>
+                        </Button>
+                        {canEdit ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => void duplicatePopup(p)}
+                              title={t("admin.popups.list.duplicate")}
+                              aria-label={`${t("admin.popups.list.duplicate")}: ${p.name}`}
+                            >
+                              <Copy />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="hover:text-destructive"
+                              onClick={() => setPendingDelete(p)}
+                              title={t("admin.popups.list.delete")}
+                              aria-label={`${t("admin.popups.list.delete")}: ${p.name}`}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+          {popups.failed ? (
+            <AdminLoadError
+              className="border-t border-border"
+              message={t("admin.popups.loadError")}
+              retrying={popups.retrying}
+              onRetry={() => void popups.retry()}
+            />
+          ) : null}
         </div>
       )}
 
       <div id="signup-popup-editor" className="scroll-mt-24">
-        <SignupPopupContentSection />
+        <SignupPopupContentSection readOnly={!canEdit} />
       </div>
 
       <Dialog open={createOpen} onOpenChange={(o) => !creating && setCreateOpen(o)}>

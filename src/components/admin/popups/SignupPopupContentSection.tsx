@@ -39,7 +39,7 @@ import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsB
 /** Grupa kolumn tego edytora - biała lista po stronie TS i SQL (PLAN S1 §4.2). */
 const SETTINGS_GROUP = "popup" as const;
 
-export function SignupPopupContentSection() {
+export function SignupPopupContentSection({ readOnly = false }: { readOnly?: boolean }) {
   ensurePaywallSyncI18n();
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -118,6 +118,8 @@ export function SignupPopupContentSection() {
     }
   };
 
+  if (readOnly) return <SignupPopupEditor value={current} onChange={update} readOnly />;
+
   return (
     <div className="space-y-4">
       <SignupPopupEditor value={current} onChange={update} />
@@ -135,7 +137,7 @@ export function SignupPopupContentSection() {
           label={t("adminPopupSignup.reset")}
         />
         <Button onClick={() => void onSave()} disabled={!dirty || save.isPending}>
-          <Save className="mr-2 h-4 w-4" />
+          <Save />
           {t("adminPopupSignup.save")}
         </Button>
       </div>

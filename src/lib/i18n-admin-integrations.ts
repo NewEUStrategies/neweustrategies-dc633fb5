@@ -9,10 +9,12 @@ import i18n from "./i18n";
 const pl = {
   adminIntegrations: {
     error: "Błąd: {{message}}",
-    dispatcherError: "Błąd dispatchera: {{message}}",
+    dispatcherError: "Nie udało się wysłać dostaw: {{message}}",
+    queueLoadError: "Nie udało się wczytać stanu kolejki dostaw.",
+    endpointsLoadError: "Nie udało się wczytać endpointów.",
+    enabledLabel: "Endpoint „{{name}}” wysyła zdarzenia",
     dispatchSummary: "Wysłano: {{delivered}}, błędy: {{failed}}, przejęto: {{claimed}}",
-    disabledEndpointSkipped:
-      'Wpis wyłączony jest pomijany przy dispatchu (delivery kończy się z powodem "endpoint disabled" - nie ma retry).',
+    disabledEndpointSkipped: "Wyłączony endpoint jest pomijany - jego dostaw nie ponawiamy.",
     confirmDeleteEndpoint:
       "Usunąć endpoint „{{name}}”? Dostawy tego endpointu przestaną być tworzone.",
     secretLivesInVault:
@@ -33,19 +35,19 @@ const pl = {
     endpointRemoved: "Usunięto endpoint",
     outgoingIntegrations: "Integracje wychodzące",
     webhookEndpointsReceivingDomainEvents:
-      "Endpointy webhook, do których platforma wysyła zdarzenia domenowe (publikacja wpisu, kampania newsletter, formularz kontaktowy itp.). Podpis HMAC-SHA256 w nagłówku x-nes-signature, sekret w Supabase Vault - nigdy nie jest zwracany do przeglądarki.",
-    runDispatcher: "Uruchom dispatcher",
+      "Adresy, na które platforma wysyła zdarzenia: publikację wpisu, kampanię newslettera, formularz kontaktowy. Wysyłkę podpisuje HMAC-SHA256 w nagłówku x-nes-signature.",
+    runDispatcher: "Wyślij oczekujące",
     newEndpoint: "Nowy endpoint",
     delivered: "Dostarczone",
     pending: "W kolejce",
     failed: "Nieudane",
-    dead: "Martwe",
+    dead: "Porzucone",
     endpoints: "Endpointy",
     loading: "Ładowanie…",
     endpointsYetAddOneStart: "Brak endpointów. Dodaj pierwszy, żeby zacząć wysyłać webhooki.",
     secretSet: "Sekret ustawiony",
     secret: "Brak sekretu",
-    allEvents: "wszystkie zdarzenia",
+    allEvents: "Wszystkie zdarzenia",
     enabled: "Aktywny",
     disabled: "Wyłączony",
     edit: "Edytuj",
@@ -57,7 +59,7 @@ const pl = {
     eGZapierNewCampaigns: "np. Zapier - nowe kampanie",
     formatAdapter: "Format / adapter",
     eventsCommaSpaceSeparated: "Zdarzenia (oddzielone przecinkiem lub spacją)",
-    emptyEveryEventTenant: "Puste = wszystkie zdarzenia tego tenanta.",
+    emptyEveryEventTenant: "Puste pole oznacza wszystkie zdarzenia.",
     accessTokenBearer: "Token dostępu (Bearer)",
     hmacSigningSecret: "Sekret podpisu HMAC",
     hubspotPrivateAppTokenLives:
@@ -73,10 +75,12 @@ const pl = {
 const en = {
   adminIntegrations: {
     error: "Error: {{message}}",
-    dispatcherError: "Dispatcher error: {{message}}",
+    dispatcherError: "Could not send the deliveries: {{message}}",
+    queueLoadError: "Could not load the delivery queue.",
+    endpointsLoadError: "Could not load the endpoints.",
+    enabledLabel: "Endpoint “{{name}}” sends events",
     dispatchSummary: "Delivered: {{delivered}}, failed: {{failed}}, claimed: {{claimed}}",
-    disabledEndpointSkipped:
-      'A disabled endpoint is skipped by the dispatcher (delivery finishes with reason "endpoint disabled", no retry).',
+    disabledEndpointSkipped: "A disabled endpoint is skipped - its deliveries are not retried.",
     confirmDeleteEndpoint:
       'Delete endpoint "{{name}}"? New deliveries for this endpoint will stop.',
     secretLivesInVault:
@@ -97,19 +101,19 @@ const en = {
     endpointRemoved: "Endpoint removed",
     outgoingIntegrations: "Outgoing integrations",
     webhookEndpointsReceivingDomainEvents:
-      "Webhook endpoints receiving domain events (post published, newsletter campaign, contact form, etc.). Payload signed with HMAC-SHA256 in header x-nes-signature; secret lives in Supabase Vault and is never returned to the browser.",
-    runDispatcher: "Run dispatcher",
+      "Addresses the platform sends events to: a published post, a newsletter campaign, the contact form. Payloads are signed with HMAC-SHA256 in the x-nes-signature header.",
+    runDispatcher: "Send pending",
     newEndpoint: "New endpoint",
     delivered: "Delivered",
     pending: "Pending",
     failed: "Failed",
-    dead: "Dead",
+    dead: "Abandoned",
     endpoints: "Endpoints",
     loading: "Loading…",
     endpointsYetAddOneStart: "No endpoints yet. Add one to start delivering webhooks.",
     secretSet: "Secret set",
     secret: "No secret",
-    allEvents: "all events",
+    allEvents: "All events",
     enabled: "Enabled",
     disabled: "Disabled",
     edit: "Edit",
@@ -121,7 +125,7 @@ const en = {
     eGZapierNewCampaigns: "e.g. Zapier - new campaigns",
     formatAdapter: "Format / adapter",
     eventsCommaSpaceSeparated: "Events (comma or space separated)",
-    emptyEveryEventTenant: "Empty = every event of this tenant.",
+    emptyEveryEventTenant: "An empty field means every event.",
     accessTokenBearer: "Access token (Bearer)",
     hmacSigningSecret: "HMAC signing secret",
     hubspotPrivateAppTokenLives:

@@ -5,9 +5,8 @@ import i18n from "@/lib/i18n";
 const pl = {
   adminMiscRoutes: {
     customMeta: {
-      pageTitle: "Custom meta",
-      intro:
-        'Definiuj globalne etykiety (np. „Czas przygotowania", „Trudność") dostępne w każdym wpisie.',
+      pageTitle: "Własne metadane",
+      intro: "Dodatkowe pola wpisu, np. czas przygotowania albo poziom trudności.",
       sectionEdit: "Edytuj definicję",
       sectionAdd: "Dodaj definicję",
       keyLabel: "Klucz (a-z, 0-9, _) - np. prep_time",
@@ -126,9 +125,11 @@ const pl = {
       errTenant: "Brak kontekstu tenanta",
     },
     liveBlog: {
-      title: "Live Blog - moderacja",
-      intro:
-        "Wpisy publikowane na żywo w bloku Live Blog. Realtime: zmiany pojawiają się natychmiast na stronie publicznej.",
+      title: "Live blog",
+      post: "Wpis",
+      langPl: "Polski",
+      langEn: "Angielski",
+      intro: "Wpisy w bloku relacji. Zmiany od razu widać na stronie.",
       selectPost: "Wybierz post…",
       block: "Blok Live Blog",
       phSelectPostFirst: "Najpierw wybierz post",
@@ -140,7 +141,7 @@ const pl = {
         'Wybrany post „{{title}}" nie zawiera bloku Live Blog. Dodaj blok „Live blog" w edytorze treści tego postu, aby moderować wpisy.',
       newEntry: "Nowy wpis",
       titleOptional: "Tytuł (opcjonalny)",
-      contentLabel: "Treść (HTML, sanitizowany przy renderze)",
+      contentLabel: "Treść (HTML)",
       pinned: "Przypięte",
       publish: "Opublikuj",
       entries: "Wpisy ({{count}})",
@@ -161,8 +162,8 @@ const pl = {
 const en = {
   adminMiscRoutes: {
     customMeta: {
-      pageTitle: "Custom meta",
-      intro: 'Define global labels (e.g. "Prep time", "Difficulty") available on every post.',
+      pageTitle: "Custom post fields",
+      intro: "Extra post fields, e.g. preparation time or difficulty.",
       sectionEdit: "Edit definition",
       sectionAdd: "Add definition",
       keyLabel: "Key (a-z, 0-9, _) - e.g. prep_time",
@@ -282,9 +283,11 @@ const en = {
       errTenant: "Missing tenant context",
     },
     liveBlog: {
-      title: "Live Blog - moderation",
-      intro:
-        "Entries published live in the Live Blog block. Realtime: changes appear on the public page instantly.",
+      title: "Live blog",
+      post: "Post",
+      langPl: "Polish",
+      langEn: "English",
+      intro: "Entries in the live coverage block. Changes show on the site right away.",
       selectPost: "Select a post…",
       block: "Live Blog block",
       phSelectPostFirst: "Select a post first",
@@ -296,7 +299,7 @@ const en = {
         'The selected post "{{title}}" has no Live Blog block. Add a "Live blog" block in the content editor of this post to moderate entries.',
       newEntry: "New entry",
       titleOptional: "Title (optional)",
-      contentLabel: "Content (HTML, sanitized on render)",
+      contentLabel: "Content (HTML)",
       pinned: "Pinned",
       publish: "Publish",
       entries: "Entries ({{count}})",

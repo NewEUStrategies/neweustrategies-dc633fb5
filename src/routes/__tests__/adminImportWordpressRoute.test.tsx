@@ -501,7 +501,7 @@ describe("podgląd wpisów", () => {
 
     await waitFor(() => expect(screen.getByText("Stary wpis")).toBeInTheDocument());
     expect(screen.getByText("2019-07-14")).toBeInTheDocument();
-    expect(screen.getByText("publish")).toBeInTheDocument();
+    expect(screen.getByText("Opublikowany")).toBeInTheDocument();
     expect(screen.getByText("stary-wpis")).toBeInTheDocument();
     expect(screen.getByText("Zajawka wpisu")).toBeInTheDocument();
     // Liczba wszystkich trafień po stronie WP - stąd wiadomo, ile jeszcze zostało.
@@ -560,16 +560,25 @@ describe("zaznaczanie wpisów", () => {
   const rowBoxes = () =>
     Array.from(document.querySelectorAll('tbody input[type="checkbox"]')) as HTMLInputElement[];
 
+  it("odmowa utworzenia importu jest POKAZANA przy przyciskach", async () => {
+    await renderReady();
+    fireEvent.click(previewButton());
+    await waitFor(() => expect(screen.getByText("Drugi wpis")).toBeInTheDocument());
+    create().mockRejectedValueOnce(new Error("brak uprawnień do importu"));
+    fireEvent.click(importButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("brak uprawnień do importu");
+  });
+
   it("„zaznacz wszystko” zaznacza i odznacza CAŁY podgląd", async () => {
     await renderReady();
     fireEvent.click(previewButton());
     await waitFor(() => expect(screen.getByText("Drugi wpis")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByLabelText("Select all"));
+    fireEvent.click(screen.getByLabelText("Zaznacz wszystkie"));
     expect(rowBoxes().every((b) => b.checked)).toBe(true);
     expect(screen.getByText("Importuj zaznaczone (2)")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("Select all"));
+    fireEvent.click(screen.getByLabelText("Zaznacz wszystkie"));
     expect(rowBoxes().some((b) => b.checked)).toBe(false);
     expect(screen.getByText("Importuj wszystkie")).toBeInTheDocument();
   });
@@ -591,7 +600,7 @@ describe("zaznaczanie wpisów", () => {
     await renderReady();
     fireEvent.click(previewButton());
     await waitFor(() => expect(screen.getByText("Drugi wpis")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText("Select all"));
+    fireEvent.click(screen.getByLabelText("Zaznacz wszystkie"));
     expect(screen.getByText("Importuj zaznaczone (2)")).toBeInTheDocument();
 
     fireEvent.click(previewButton());
@@ -913,6 +922,6 @@ describe("wersja angielska", () => {
 describe("nagłówek dokumentu", () => {
   it("strona ma własny tytuł", async () => {
     const meta = await routeMeta(ImportRoute);
-    expect(meta).toEqual([{ title: "Import z WordPress.com" }]);
+    expect(meta).toContainEqual({ title: "Import z WordPress.com | New European Strategies" });
   });
 });

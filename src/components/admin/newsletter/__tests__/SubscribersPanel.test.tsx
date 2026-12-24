@@ -169,7 +169,7 @@ afterEach(() => {
 
 describe("stany listy", () => {
   it("na starcie pokazuje stan ładowania", () => {
-    db.setResponse("newsletter_subscribers", () => new Promise(() => {}));
+    db.setResponse("newsletter_subscribers", (() => new Promise(() => {})) as never);
     mount();
 
     expect(screen.getByText("adminNewsletter.subscribers.loading")).toBeTruthy();

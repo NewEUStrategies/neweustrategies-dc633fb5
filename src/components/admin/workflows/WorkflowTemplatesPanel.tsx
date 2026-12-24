@@ -49,7 +49,16 @@ export function WorkflowTemplatesPanel({
     },
   });
 
-  if (!loading && templates.length === 0) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+        {t("adminWorkflows.common.loading")}
+      </div>
+    );
+  }
+
+  if (templates.length === 0) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -62,7 +71,7 @@ export function WorkflowTemplatesPanel({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-3xl text-sm text-muted-foreground">
+      <p className="m-0 max-w-3xl text-sm text-muted-foreground">
         {t("adminWorkflows.templates.intro")}
       </p>
       <div className="grid gap-3 md:grid-cols-2">
@@ -80,14 +89,14 @@ export function WorkflowTemplatesPanel({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
                     {t("adminWorkflows.templates.trigger")}
                   </span>
                   <EventTypeChip type={template.trigger_event_type} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
                     {t("adminWorkflows.templates.steps")}
                   </span>
                   <StepChips steps={template.steps} />
@@ -104,14 +113,14 @@ export function WorkflowTemplatesPanel({
                   </Badge>
                 ) : (
                   <Button
-                    size="sm"
+                    variant="outline"
                     onClick={() => install.mutate(template.key)}
                     disabled={install.isPending}
                   >
                     {installing ? (
-                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+                      <Loader2 className="animate-spin" aria-hidden />
                     ) : (
-                      <DownloadCloud className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      <DownloadCloud aria-hidden />
                     )}
                     {t("adminWorkflows.templates.install")}
                   </Button>

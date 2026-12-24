@@ -9,13 +9,21 @@ import { clampNumber, draftDirty } from "@/lib/admin/panelDraft";
 import type { PostLayoutSettings } from "@/lib/postLayouts";
 import { createContext, useContext, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { X } from "lucide-react";
 import { toast } from "sonner";
+import { SettingToggle } from "@/components/admin/atoms/SettingToggle";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 
 export const Route = createFileRoute("/admin/content-area")({
   head: () =>
     adminPageHead(
-      "Content layout",
-      "Configure shared article and content layouts. New European Strategies administration.",
+      "Obszar treści wpisu",
+      "Szerokości, listy, hiperłącza i podpisy obrazów w treści wpisu.",
     ),
   component: Page,
 });
@@ -65,7 +73,7 @@ function FieldShell({
         <span id={labelId} className="text-xs font-medium text-foreground">
           {label}
         </span>
-        {hint ? <span className="text-[10px] text-muted-foreground">{hint}</span> : null}
+        {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
       </div>
       <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
     </div>
@@ -97,7 +105,7 @@ function NumberField({
   const labelId = useContext(FieldLabelContext);
   return (
     <div className="relative flex items-center">
-      <input
+      <Input
         type="number"
         value={text ?? (Number.isFinite(value) ? value : 0)}
         min={min}
@@ -115,7 +123,7 @@ function NumberField({
           const next = clampNumber(value, { min, max });
           if (next !== value) onChange(next);
         }}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 pr-12 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/40"
+        className="pr-12 tabular-nums"
       />
       {unit ? (
         <span className="pointer-events-none absolute right-3 text-xs text-muted-foreground">
@@ -141,7 +149,7 @@ function SelectField({
       value={value}
       aria-labelledby={labelId}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+      className="w-full"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -161,12 +169,13 @@ function ColorField({
   onChange: (v: string | null) => void;
   placeholder?: string;
 }) {
+  const { t } = useTranslation();
   const swatch = toHexOrKeep(value);
   const labelId = useContext(FieldLabelContext);
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="flex items-center gap-2">
       <label
-        className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-input"
+        className="relative flex size-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-input"
         style={{ backgroundColor: value || "transparent" }}
       >
         <input
@@ -174,18 +183,16 @@ function ColorField({
           value={swatch}
           onChange={(e) => onChange(e.target.value)}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          aria-label="color picker"
+          aria-label={t("admin.contentArea.pickColor")}
         />
         {!value && (
-          <span className="pointer-events-none text-[10px] uppercase text-muted-foreground">
-            auto
-          </span>
+          <span className="pointer-events-none text-[10px] text-muted-foreground">auto</span>
         )}
       </label>
       {/* Bez `trim()` w trakcie pisania: przycinanie każdego znaku zjadało
           spację na końcu, więc formatu `hsl(210 50% 40%)` z placeholdera nie
           dało się wpisać. Puste -> `null` od razu, przycięcie przy wyjściu. */}
-      <input
+      <Input
         type="text"
         value={value ?? ""}
         aria-labelledby={labelId}
@@ -193,60 +200,22 @@ function ColorField({
         onBlur={() => {
           if (value && value !== value.trim()) onChange(value.trim());
         }}
-        placeholder={placeholder ?? "#… lub hsl(…)"}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand/40"
+        placeholder={placeholder ?? "#1f6feb"}
+        className="font-mono"
       />
       {value ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={() => onChange(null)}
-          className="rounded-md border border-input px-2 text-xs text-muted-foreground hover:bg-muted"
-          aria-label="clear"
+          aria-label={t("admin.contentArea.clearColor")}
+          title={t("admin.contentArea.clearColor")}
         >
-          ×
-        </button>
+          <X aria-hidden="true" />
+        </Button>
       ) : null}
     </div>
-  );
-}
-
-function ToggleField({
-  checked,
-  onChange,
-  label,
-  description,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  description?: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-md border border-input bg-background p-3 hover:bg-muted/40">
-      <span
-        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
-          checked ? "bg-[color:var(--brand,var(--primary))]" : "bg-muted"
-        }`}
-      >
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          className="peer sr-only"
-        />
-        <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-            checked ? "translate-x-4" : "translate-x-0.5"
-          }`}
-        />
-      </span>
-      <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="block text-sm font-medium">{label}</span>
-        {description ? (
-          <span className="block text-xs text-muted-foreground">{description}</span>
-        ) : null}
-      </span>
-    </label>
   );
 }
 
@@ -260,9 +229,9 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-border/80 bg-card/40 p-5 space-y-4">
+    <section className="space-y-3 rounded-lg border border-border bg-card">
       <header className="space-y-1">
-        <h2 className="font-display text-lg leading-tight">{title}</h2>
+        <h2 className="m-0">{title}</h2>
         {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       </header>
       {children}
@@ -276,6 +245,7 @@ function Page() {
   const { t } = useTranslation();
   const settings = useAdminPostLayoutSettings();
   const save = useSavePostLayoutSettings();
+  const canEdit = useCanSaveSettings("editor");
   // Szkic i stan odniesienia brane w tej samej chwili (wzorzec
   // PostLayoutsSettingsPanel). Porównanie z żywym `data` zostawiało `dirty`
   // zapalone po udanym zapisie: trigger `pls_set_updated_at` zmienia
@@ -300,20 +270,23 @@ function Page() {
   const dirty = useMemo(() => (draft ? draftDirty(draft.local, draft.baseline) : false), [draft]);
 
   if (!draft) {
-    if (settings.isError && !settings.isFetching)
-      return (
-        <div role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
-          <span className="text-destructive">{t("admin.contentArea.loadError")}</span>
-          <button
-            type="button"
-            onClick={() => void settings.refetch()}
-            className="rounded-md border border-input px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            {t("common.retry")}
-          </button>
-        </div>
-      );
-    return <div className="p-6">{t("admin.loading")}</div>;
+    return (
+      <div className="space-y-4">
+        <AdminPageHeader
+          className="mb-0"
+          title={t("admin.contentArea.title")}
+          description={t("admin.contentArea.subtitle")}
+        />
+        {settings.isError && !settings.isFetching ? (
+          <AdminLoadError
+            message={t("admin.contentArea.loadError")}
+            onRetry={() => void settings.refetch()}
+          />
+        ) : (
+          <p className="text-muted-foreground">{t("admin.loading")}</p>
+        )}
+      </div>
+    );
   }
 
   const { local, baseline } = draft;
@@ -346,26 +319,24 @@ function Page() {
   // SAM owija `<Outlet/>` w powłokę panelu. Zagnieżdżona `<AdminShell hideSidebar>`
   // dawała drugi `<main id="main-content">` i drugi przełącznik języka.
   return (
-    <div className="space-y-6">
+    <div className="max-w-4xl space-y-4">
       {/* Spad nagłówka = padding kolumny treści powłoki (`adminContentPaddingClass`):
           szerszy (`-mx-6`) dawał poziomy pasek przewijania kolumny. */}
-      <header className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-4 border-b border-border/60 bg-background/95 px-3 py-3 backdrop-blur lg:-mx-5 lg:px-5">
-        <div>
-          <h1 className="font-display text-2xl leading-tight">{t("admin.contentArea.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("admin.contentArea.subtitle")}</p>
-        </div>
-        <button
-          onClick={onSave}
-          disabled={!dirty || save.isPending}
-          className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground disabled:opacity-50"
-        >
-          {save.isPending ? t("admin.loading") : t("admin.save")}
-        </button>
-      </header>
+      <AdminPageHeader
+        className="sticky top-0 z-10 -mx-3 mb-0 border-b border-border/60 bg-background px-3 py-3 lg:-mx-5 lg:px-5"
+        title={t("admin.contentArea.title")}
+        description={t("admin.contentArea.subtitle")}
+        actions={
+          <Button onClick={onSave} disabled={!dirty || !canEdit || save.isPending}>
+            {save.isPending ? t("admin.saving") : t("admin.save")}
+          </Button>
+        }
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
       <SectionCard
         title={t("admin.contentArea.width")}
-        description="Maksymalna szerokość kontenera .single-post-content."
+        description={t("admin.contentArea.widthHint")}
       >
         <div className="grid gap-4 sm:grid-cols-3">
           <FieldShell label={t("admin.contentArea.withSidebar")} hint="600 – 900">
@@ -414,10 +385,10 @@ function Page() {
               value={local.list_style || "disc"}
               onChange={(v) => upd({ list_style: v })}
               options={[
-                { value: "disc", label: "● Disc" },
-                { value: "circle", label: "○ Circle" },
-                { value: "square", label: "■ Square" },
-                { value: "none", label: "— None" },
+                { value: "disc", label: t("admin.contentArea.list.disc") },
+                { value: "circle", label: t("admin.contentArea.list.circle") },
+                { value: "square", label: t("admin.contentArea.list.square") },
+                { value: "none", label: t("admin.contentArea.list.none") },
               ]}
             />
           </FieldShell>
@@ -431,10 +402,10 @@ function Page() {
               value={local.hyperlink_style || "normal"}
               onChange={(v) => upd({ hyperlink_style: v })}
               options={[
-                { value: "normal", label: "Normal" },
-                { value: "bold", label: "Bold" },
-                { value: "italic", label: "Italic" },
-                { value: "bold-italic", label: "Bold + Italic" },
+                { value: "normal", label: t("admin.contentArea.linkStyle.normal") },
+                { value: "bold", label: t("admin.contentArea.linkStyle.bold") },
+                { value: "italic", label: t("admin.contentArea.linkStyle.italic") },
+                { value: "bold-italic", label: t("admin.contentArea.linkStyle.boldItalic") },
               ]}
             />
           </FieldShell>
@@ -476,11 +447,9 @@ function Page() {
 
         {/* Live preview */}
         <div className="rounded-md border border-dashed border-border/70 bg-background p-4">
-          <span className="mb-2 block text-[10px] uppercase tracking-wider text-muted-foreground">
-            Preview
-          </span>
+          <span className="mb-2 block text-xs text-muted-foreground">{t("admin.preview")}</span>
           <p className="text-sm">
-            Ipsum sit{" "}
+            {t("admin.contentArea.sampleBefore")}{" "}
             <a
               href="#"
               onClick={(e) => e.preventDefault()}
@@ -503,28 +472,28 @@ function Page() {
                     : undefined,
               }}
             >
-              to jest link w treści
+              {t("admin.contentArea.sampleLink")}
             </a>{" "}
-            dolor amet consectetur.
+            {t("admin.contentArea.sampleAfter")}
           </p>
         </div>
       </SectionCard>
 
       <SectionCard title={t("admin.contentArea.imageCaption")}>
-        <ToggleField
+        <SettingToggle
           checked={local.image_caption_left_border}
-          onChange={(v) => upd({ image_caption_left_border: v })}
+          onCheckedChange={(v) => upd({ image_caption_left_border: v })}
           label={t("admin.contentArea.imageCaptionToggle")}
-          description="Cienki, kolorowy pasek po lewej stronie tekstu podpisu obrazu."
+          hint={t("admin.contentArea.imageCaptionHint")}
         />
       </SectionCard>
 
       <SectionCard title={t("admin.contentArea.quickView")}>
-        <ToggleField
+        <SettingToggle
           checked={local.quick_view_info}
-          onChange={(v) => upd({ quick_view_info: v })}
+          onCheckedChange={(v) => upd({ quick_view_info: v })}
           label={t("admin.contentArea.quickViewToggle")}
-          description='Kompaktowy pasek: kategoria • czas czytania • data (badge „Aktualizacja" gdy updated_at > published_at).'
+          hint={t("admin.contentArea.quickViewHint")}
         />
       </SectionCard>
     </div>

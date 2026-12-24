@@ -11,6 +11,7 @@
 // Kompletność rozstrzyga `seoContentCoverage` (`@/lib/seo/seoContentQuery`) -
 // tu wyłącznie ją pokazujemy.
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 // Klucze `adminSeoHub.*` - patrz ten sam import w `TechnicalFoundationCard.tsx`.
 import "@/lib/i18n-admin-seo-hub";
 import type { SeoContentCoverage } from "@/lib/seo/seoContentQuery";
@@ -53,13 +54,9 @@ export function ContentReadError({ onRetry }: { onRetry: () => void }) {
       className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
     >
       <span>{t("adminSeoHub.contentReadError")}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded-md border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/10"
-      >
+      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
         {t("adminSeoHub.contentRetry")}
-      </button>
+      </Button>
     </div>
   );
 }

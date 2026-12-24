@@ -8,7 +8,7 @@
 // Przełącznik „włączona" wyłącza CAŁĄ kontrofertę: przy `false` rezygnacja idzie
 // prostą drogą, bez ekranu z rabatem.
 import { useTranslation } from "react-i18next";
-import { HeartHandshake, Save } from "lucide-react";
+import { Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,18 +33,15 @@ export function RetentionSettingsCard({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <HeartHandshake className="h-4 w-4 text-primary" aria-hidden="true" />
-          {ta("retention.settingsHeading")}
-        </CardTitle>
+        <CardTitle className="text-sm font-semibold">{ta("retention.settingsHeading")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <p className="text-xs text-muted-foreground">{ta("retention.settingsHint")}</p>
-        <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-5">
-          <div className="flex items-center gap-2 pb-2">
-            <Switch checked={draft.enabled} onCheckedChange={(v) => onChange({ enabled: v })} />
-            <span className="text-xs">{ta("retention.enabled")}</span>
-          </div>
+        <p className="m-0 text-sm text-muted-foreground">{ta("retention.settingsHint")}</p>
+        <label className="flex min-h-(--form-field-height) items-center gap-2 self-start text-sm">
+          <Switch checked={draft.enabled} onCheckedChange={(v) => onChange({ enabled: v })} />
+          {ta("retention.enabled")}
+        </label>
+        <div className="grid items-end gap-3 sm:grid-cols-3">
           <LabeledField label={ta("retention.discountPct")}>
             {(field) => (
               <Input
@@ -81,8 +78,10 @@ export function RetentionSettingsCard({
               />
             )}
           </LabeledField>
+        </div>
+        <div className="flex justify-end">
           <Button size="sm" disabled={saving} onClick={onSave}>
-            <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Save aria-hidden="true" />
             {ta("retention.save")}
           </Button>
         </div>

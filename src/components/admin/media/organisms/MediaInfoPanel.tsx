@@ -3,7 +3,7 @@ import { MediaVariantImage } from "../atoms/MediaVariantImage";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { MoreVertical } from "@/lib/lucide-shim";
+import { ExternalLink, FileText } from "@/lib/lucide-shim";
 import type { ImageSize, MediaRow } from "../types";
 import { formatBytes } from "../lib/mediaFormat";
 import { InfoRow } from "../atoms/InfoRow";
@@ -46,8 +46,8 @@ export function MediaInfoPanel({ target, imgSize, onSaveAlt }: MediaInfoPanelPro
           className="w-full rounded border border-border object-contain max-h-56 bg-muted/20"
         />
       ) : (
-        <div className="w-full aspect-video rounded bg-muted flex items-center justify-center text-3xl">
-          📄
+        <div className="flex aspect-video w-full items-center justify-center rounded bg-muted text-muted-foreground">
+          <FileText className="size-8" aria-hidden="true" />
         </div>
       )}
       <div className="space-y-1">
@@ -86,7 +86,6 @@ export function MediaInfoPanel({ target, imgSize, onSaveAlt }: MediaInfoPanelPro
             <span className="text-[10px] text-muted-foreground">{altDraft.length}/500</span>
             <Button
               type="button"
-              size="sm"
               variant="outline"
               disabled={!dirty || savingAlt}
               onClick={async () => {
@@ -115,9 +114,10 @@ export function MediaInfoPanel({ target, imgSize, onSaveAlt }: MediaInfoPanelPro
           href={target.public_url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-brand hover:underline"
+          className="inline-flex items-center gap-1 text-foreground underline underline-offset-2 hover:text-brand-ink dark:hover:text-brand"
         >
-          {t("admin.media.openInNewTab")} <MoreVertical className="w-3 h-3 rotate-90" />
+          {t("admin.media.openInNewTab")}{" "}
+          <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
         </a>
       </div>
     </div>

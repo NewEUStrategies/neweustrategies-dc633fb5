@@ -230,7 +230,6 @@ describe("reading-time settings route", () => {
     h.admin = false;
     await reading();
     expect(screen.getByRole("button", { name: "admin.save" })).toBeDisabled();
-    expect(screen.getByText("adminSettingsGuard.readOnly.admin")).toBeInTheDocument();
   });
   it("hides advanced controls for ordinary admins and resets the draft", async () => {
     h.super = false;

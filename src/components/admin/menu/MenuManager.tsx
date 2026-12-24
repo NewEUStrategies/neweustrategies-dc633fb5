@@ -1,6 +1,7 @@
 // Menedżer menu w stylu WordPress: drag & drop drzewo (3 poziomy),
 // inline edytor każdej pozycji + toggle mega-panelu, zapis atomowy.
 // Ekran: /admin/appearance/menu.
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { useCallback, useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -102,7 +103,13 @@ const rid = (): string =>
 export function MenuManager({ menuKey }: Props) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const menuQuery = useQuery(menuWithItemsQueryOptions(menuKey));
+  // Zapis zastępuje CAŁE menu, więc edytor startuje ze świeżego odczytu, a nie
+  // z pamięci przeglądarki sprzed kilku minut.
+  const menuQuery = useQuery({
+    ...menuWithItemsQueryOptions(menuKey),
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
   const [items, setItems] = useState<ClientItem[] | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // Wysokość poddrzewa PRZECIĄGANEJ pozycji, liczona raz przy chwyceniu.
@@ -138,7 +145,7 @@ export function MenuManager({ menuKey }: Props) {
   }, [menuQuery.data]);
 
   // Auto-init po pierwszym fetchu.
-  if (items === null && menuQuery.data && !menuQuery.isFetching) {
+  if (items === null && menuQuery.data && !menuQuery.isFetching && !menuQuery.isError) {
     initFromServer();
   }
 
@@ -240,6 +247,12 @@ export function MenuManager({ menuKey }: Props) {
       }),
     );
   };
+
+  if (items === null && menuQuery.isError) {
+    return (
+      <AdminLoadError onRetry={() => void menuQuery.refetch()} retrying={menuQuery.isFetching} />
+    );
+  }
 
   if (menuQuery.isLoading || items === null) {
     return (

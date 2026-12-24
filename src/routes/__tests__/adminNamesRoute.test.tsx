@@ -60,6 +60,8 @@ import type { FakeChannel, RealtimeStub } from "@/test/supabase/realtime";
 
 const h = vi.hoisted(() => ({
   isSuperAdmin: true,
+  /** Najemca domyślny instalacji - tylko jego super_admin zapisuje słownik. */
+  isDefaultTenant: true,
   authLoading: false,
   lang: "pl" as string,
   /** `true` = instancja i18n jeszcze nie zna języka (stan przed inicjalizacją). */
@@ -91,6 +93,7 @@ vi.mock("@/hooks/useAuth", () => ({
       isSuperAdmin,
       isAdmin: isSuperAdmin,
       isStaff: true,
+      tenantId: "tenant-1",
       signOut: async () => {},
     };
   },
@@ -116,6 +119,39 @@ vi.mock("react-i18next", async () => {
     useTranslation: () => ({ t: translateKey, i18n }),
     initReactI18next: { type: "3rdParty", init: () => {} },
     Trans: (props: { children?: unknown }) => props.children ?? null,
+  };
+});
+
+// Radixowy alert mierzy warstwę portalu tak samo jak `Dialog` niżej; treścią
+// zachowania jest tu to, że usunięcie rusza dopiero po potwierdzeniu.
+vi.mock("@/components/admin/ConfirmDialog", async () => {
+  const react = await import("react");
+  return {
+    ConfirmDialog: ({
+      state,
+      onOpenChange,
+    }: {
+      state: { description?: string; onConfirm: () => void } | null;
+      onOpenChange: (open: boolean) => void;
+    }) =>
+      state
+        ? react.createElement(
+            "div",
+            { role: "alertdialog" },
+            state.description,
+            react.createElement("button", { onClick: () => onOpenChange(false) }, "zostaw"),
+            react.createElement(
+              "button",
+              {
+                onClick: () => {
+                  state.onConfirm();
+                  onOpenChange(false);
+                },
+              },
+              "potwierdz-usuniecie",
+            ),
+          )
+        : null,
   };
 });
 
@@ -291,6 +327,7 @@ beforeEach(() => {
     },
   };
   h.isSuperAdmin = true;
+  h.isDefaultTenant = true;
   h.authLoading = false;
   h.lang = "pl";
   h.languageUnset = false;
@@ -298,6 +335,7 @@ beforeEach(() => {
   h.redirects = [];
   h.objectUrls = [];
   db().setResponse(TABLE, ok([]));
+  db().setResponse("tenants", () => ok({ is_default: h.isDefaultTenant }));
 });
 
 /** STRAŻNIK, nie rzutowanie - kanał atrapy ma obserwowalny `subscribeCount`. */
@@ -335,6 +373,10 @@ async function mountLoaded(): Promise<RenderedRoute> {
   const rendered = await mount();
   await waitFor(() => expect(db().chainsFor(TABLE).length).toBeGreaterThan(0));
   await act(async () => {});
+  // Edycja pojawia się po ustaleniu, czy to administrator platformy.
+  await waitFor(() =>
+    expect(document.querySelector('input[type="file"], [role="note"]')).toBeTruthy(),
+  );
   return rendered;
 }
 
@@ -471,6 +513,13 @@ function rowInputs(index: number): HTMLInputElement[] {
   return Array.from(row.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"])'));
 }
 
+/** Jedyny przycisk akcji wiersza - kosz. */
+function rowButton(index: number): HTMLButtonElement {
+  const button = dataRows()[index]?.querySelector("button");
+  if (!(button instanceof HTMLButtonElement)) throw new Error("test: brak przycisku usuwania");
+  return button;
+}
+
 function rowCheckbox(index: number): HTMLInputElement {
   const row = dataRows()[index];
   const element = row?.querySelector<HTMLInputElement>('input[type="checkbox"]');
@@ -537,6 +586,44 @@ describe("admin.names - autorytet trasy", () => {
     expect(h.redirects).toEqual([]);
     expect(bodyText()).toContain("Słownik imion");
     expect(rowNames()[0]).toContain("Zenobia");
+  });
+});
+
+describe("admin.names - tytuł karty", () => {
+  it("ma sekcyjny tytuł i jest wyłączony z indeksu", async () => {
+    const { meta } = await mountLoaded();
+    expect(meta()).toContainEqual({ title: "Słownik imion | New European Strategies" });
+    expect(meta()).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+  });
+});
+
+describe("admin.names - super administrator INNEGO najemcy", () => {
+  it("widzi słownik tylko do odczytu, z wyjaśnieniem i bez martwych kontrolek", async () => {
+    // Słownik jest wspólny dla całej instalacji, a RLS (`is_platform_admin()`)
+    // wpuszcza zapis tylko z najemcy domyślnego.
+    h.isDefaultTenant = false;
+    db().setResponse(TABLE, ok([nameRow({ vocative_pl: "Zenobio" })]));
+    await mountLoaded();
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+
+    expect(document.querySelector('[role="note"]')?.textContent).toContain(
+      "tylko administrator platformy",
+    );
+    const row = dataRows()[0];
+    expect(row?.querySelectorAll("input, select, button")).toHaveLength(0);
+    expect(row?.textContent).toContain("Zenobio");
+    expect(row?.textContent).toContain("Żeńskie");
+    expect(row?.textContent).toContain("Polska");
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(bodyText()).not.toContain("Dodaj imię");
+    expect(bodyText()).not.toContain("Import CSV");
+    expect(buttonByText("Eksport CSV")).toBeEnabled();
+  });
+
+  it("nieudane sprawdzenie najemcy nie odbiera edycji - odmowę pokaże baza", async () => {
+    db().setResponse("tenants", fail("timeout", "57014"));
+    await mountLoaded();
+    expect(buttonByText("Dodaj")).toBeEnabled();
   });
 });
 
@@ -635,7 +722,7 @@ describe("admin.names - odczyt słownika: paginacja zapytania", () => {
     await mountLoaded();
 
     expect(readRanges()).toEqual([[0, 999]]);
-    expect(bodyText()).toContain("Brak wyników");
+    expect(bodyText()).toContain("Słownik jest pusty");
   });
 
   it("AWARIA ODCZYTU przerywa pętlę, pokazuje komunikat i zwalnia przycisk dodawania", async () => {
@@ -645,30 +732,20 @@ describe("admin.names - odczyt słownika: paginacja zapytania", () => {
     await mountLoaded();
 
     expect(readRanges()).toEqual([[0, 999]]);
-    expect(lastToast("error")).toContain("permission denied");
+    // Zdanie i ponowienie zamiast surowego tekstu Postgresa i „Brak wyników”.
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Nie udało się wczytać słownika imion",
+    );
+    expect(bodyText()).not.toContain("permission denied");
+    expect(bodyText()).not.toContain("Brak wyników");
+    expect(bodyText()).not.toContain("Słownik jest pusty");
     expect(buttonByText("Dodaj")).toBeEnabled();
-    expect(bodyText()).toContain("Brak wyników");
+
+    db().setResponse(TABLE, ok([nameRow()]));
+    fireEvent.click(buttonByText("common.retry"));
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
-
-  it.fails(
-    "DEFEKT: awaria odczytu dochodzi do administratora SUROWYM komunikatem bazy, nie kluczem i18n",
-    async () => {
-      // `toast.error(error.message)` w `load`, `addOne`, `updateRow` i `deleteRow`
-      // wypisuje tekst PostgreSQL-a (po angielsku, z nazwą polityki i tabeli)
-      // w panelu, który cały jest dwujęzyczny. Skutek jest podwójny: polski
-      // administrator dostaje komunikat, którego nie rozumie, a przeciek nazw
-      // polityk i tabel podpowiada, jak ta baza jest zbudowana.
-      //
-      // Naprawa to zmiana produkcyjna (mapowanie kodu błędu na klucz
-      // tłumaczenia), więc tutaj tylko zgłoszenie. Kontrola dodatnia wyżej
-      // („AWARIA ODCZYTU...") przypina stan faktyczny, żeby nikt nie „naprawił”
-      // tego przypadkiem w drugą stronę.
-      db().setResponse(TABLE, fail("permission denied for table name_dictionary", "42501"));
-      await mountLoaded();
-
-      expect(lastToast("error")).not.toContain("permission denied");
-    },
-  );
 });
 
 // ===========================================================================
@@ -782,7 +859,7 @@ describe("admin.names - dodanie imienia", () => {
     await mountLoaded();
     await addName({ name: "Zenobia", vocative: "Zenobio" });
 
-    expect(lastToast("error")).toContain("name_dictionary_key_key");
+    expect(lastToast("error")).toBe("To imię jest już w słowniku.");
     expect(h.toasts.some((entry) => entry.kind === "success")).toBe(false);
     expect(draftInput("name")).toHaveValue("Zenobia");
   });
@@ -944,9 +1021,16 @@ describe("admin.names - edycja w wierszu", () => {
     await waitFor(() => expect(dataRows()).toHaveLength(1));
 
     fireEvent.change(rowSelects()[0], { target: { value: "neutral" } });
-    await waitFor(() => expect(lastToast("error")).toContain("permission denied"));
+    await waitFor(() => expect(lastToast("error")).toContain("Nic nie zmieniono"));
 
     expect(rowSelects()[0]).toHaveValue("female");
+
+    // Pole tekstowe jest niekontrolowane, więc odmowa musi cofnąć też wpis.
+    const vocative = rowInputs(0)[0];
+    if (!vocative) throw new Error("test: brak pola wołacza");
+    fireEvent.change(vocative, { target: { value: "Zenobio" } });
+    fireEvent.blur(vocative);
+    await waitFor(() => expect(vocative).toHaveValue(""));
   });
 
   it("kraj nieznany w bazie schodzi w kontrolce do `OTHER`, a nie do pustego wyboru", async () => {
@@ -977,22 +1061,27 @@ describe("admin.names - edycja w wierszu", () => {
 
 describe("admin.names - usuwanie wiersza", () => {
   async function mountForDelete(): Promise<void> {
-    db().setResponse(TABLE, (chain) => (chain.has("delete") ? ok(null) : ok([nameRow()])));
+    db().setResponse(TABLE, ok([nameRow()]));
     await mountLoaded();
     await waitFor(() => expect(dataRows()).toHaveLength(1));
+  }
+
+  async function deleteFirstRow(): Promise<void> {
+    fireEvent.click(rowButton(0));
+    // Słownik jest wspólny dla wszystkich organizacji - jedno kliknięcie nie kasuje.
+    expect(writeChains("delete")).toHaveLength(0);
+    fireEvent.click(buttonByText("potwierdz-usuniecie"));
+    await act(async () => {});
   }
 
   it("usunięcie leci jako `delete` zawężony do `id` - bez żadnego drugiego filtra", async () => {
     // Zawężenie najemcą po stronie klienta byłoby tu do obejścia w konsoli;
     // autorytetem jest RLS. Asercja mówi więc też, czego w łańcuchu NIE MA.
     await mountForDelete();
-    const trash = dataRows()[0]?.querySelector("button");
-    if (!(trash instanceof HTMLButtonElement)) throw new Error("test: brak przycisku usuwania");
-    fireEvent.click(trash);
-    await act(async () => {});
+    await deleteFirstRow();
 
     const chain = writeChains("delete").at(-1);
-    expect(chain?.calls.map((call) => call.method)).toEqual(["delete", "eq"]);
+    expect(chain?.calls.map((call) => call.method)).toEqual(["delete", "eq", "select"]);
     expect(chain?.argsOf("eq")).toEqual(["id", "id-zenobia"]);
   });
 
@@ -1005,49 +1094,32 @@ describe("admin.names - usuwanie wiersza", () => {
     await mountLoaded();
     await waitFor(() => expect(dataRows()).toHaveLength(1));
 
-    const trash = dataRows()[0]?.querySelector("button");
-    if (!(trash instanceof HTMLButtonElement)) throw new Error("test: brak przycisku usuwania");
-    fireEvent.click(trash);
-    await waitFor(() => expect(lastToast("error")).toContain("permission denied"));
+    await deleteFirstRow();
+    await waitFor(() => expect(lastToast("error")).toContain("Nic nie zmieniono"));
 
     expect(dataRows()).toHaveLength(1);
   });
 
-  it("KONTROLA DODATNIA: po UDANYM usunięciu wiersz zostaje, dopóki nie przyjdzie zdarzenie realtime", async () => {
-    // Stan faktyczny, przypięty świadomie: `deleteRow` nie rusza stanu
-    // lokalnego, bo liczy na nasłuch. Defekt tego układu jest zgłoszony niżej.
+  it("USUNIĘCIE bez trafionego wiersza (RLS bez błędu) to odmowa, nie sukces", async () => {
+    db().setResponse(TABLE, (chain) => (chain.has("delete") ? ok([]) : ok([nameRow()])));
+    await mountLoaded();
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    await deleteFirstRow();
+
+    expect(lastToast("error")).toContain("Nic nie zmieniono");
+    expect(lastToast("success")).toBe("");
+    expect(dataRows()).toHaveLength(1);
+  });
+
+  it("udane usunięcie zdejmuje wiersz od razu, bez czekania na nasłuch", async () => {
+    // Przy plakietce „Offline” zdarzenie realtime nie przyjdzie nigdy, więc
+    // wiersz zostawał i kliknięcie wyglądało na niedziałające.
     await mountForDelete();
-    const trash = dataRows()[0]?.querySelector("button");
-    if (!(trash instanceof HTMLButtonElement)) throw new Error("test: brak przycisku usuwania");
-    fireEvent.click(trash);
-    await act(async () => {});
+    await deleteFirstRow();
 
-    expect(writeChains("delete")).toHaveLength(1);
-    expect(dataRows()).toHaveLength(1);
-    expect(h.toasts).toEqual([]);
+    expect(dataRows()).toHaveLength(0);
+    expect(lastToast("success")).toBe("Usunięto");
   });
-
-  it.fails(
-    "DEFEKT: udane usunięcie bez działającego nasłuchu zostawia wiersz na ekranie i BEZ komunikatu",
-    async () => {
-      // `deleteRow` po udanym zapisie nie robi NIC: ani nie zdejmuje wiersza ze
-      // stanu, ani nie pokazuje potwierdzenia. Ekran wygląda tak, jakby
-      // kliknięcie nie zadziałało, więc administrator klika ponownie - i drugie
-      // `delete` na tym samym `id` przechodzi bez błędu, maskując problem.
-      // Wiersz znika tylko wtedy, gdy dojdzie zdarzenie realtime; przy plakietce
-      // „Offline” (kanał niezasubskrybowany) nie dojdzie nigdy.
-      //
-      // Naprawa to zmiana produkcyjna (zdjęcie wiersza ze stanu po udanym
-      // zapisie, jak robi to `updateRow`), więc tutaj tylko zgłoszenie.
-      await mountForDelete();
-      const trash = dataRows()[0]?.querySelector("button");
-      if (!(trash instanceof HTMLButtonElement)) throw new Error("test: brak przycisku usuwania");
-      fireEvent.click(trash);
-      await act(async () => {});
-
-      expect(dataRows()).toHaveLength(0);
-    },
-  );
 });
 
 // ===========================================================================
@@ -1374,51 +1446,18 @@ describe("admin.names - eksport CSV", () => {
     expect(urls.revoked).toHaveLength(1);
   });
 
-  it("PUSTY wynik filtra eksportuje CAŁY słownik - gałąź zapasowa `filtered.length ? … : rows`", async () => {
-    // Stan faktyczny, przypięty świadomie. Gałąź istnieje dla przypadku
-    // „nie filtrowano wcale”, ale nie odróżnia go od „filtr nie znalazł nic”,
-    // więc eksport po nieudanym szukaniu oddaje wszystko. Defekt jest
-    // zgłoszony niżej.
-    const urls = stubObjectUrl();
+  it("PUSTY wynik filtra nie eksportuje niczego - na pewno nie całego słownika", async () => {
+    // Eksport po nieudanym szukaniu oddawał kompletny słownik, choć
+    // administrator właśnie zawęził widok do zera.
     db().setResponse(TABLE, ok(FILTER_ROWS));
     await mountLoaded();
     await waitFor(() => expect(dataRows()).toHaveLength(3));
+    expect(buttonByText("Eksport CSV")).toBeEnabled();
 
     fireEvent.change(searchInput(), { target: { value: "Nieistniejace" } });
     await waitFor(() => expect(bodyText()).toContain("Brak wyników"));
-    fireEvent.click(buttonByText("Eksport CSV"));
-
-    const text = await (urls.blobs[0] ?? new Blob([])).text();
-    expect(text).toContain("Miłosz");
-    expect(text).toContain("Ingeborga");
-    expect(text).toContain("Aurelia");
+    expect(buttonByText("Eksport CSV")).toBeDisabled();
   });
-
-  it.fails(
-    "DEFEKT: eksport po filtrze BEZ WYNIKÓW oddaje cały słownik zamiast pustego pliku",
-    async () => {
-      // `serializeNamesCsv(filtered.length ? filtered : rows)` skleja dwa różne
-      // stany w jeden: „nie filtrowano” i „filtr nie znalazł nic”. Skutek jest
-      // odwrotny do intencji administratora, który właśnie zawęził widok do
-      // zera i klika eksport, żeby sprawdzić, czy coś zostało: dostaje plik
-      // z KOMPLETNYM słownikiem imion i może go wysłać dalej w dobrej wierze.
-      //
-      // Naprawa to zmiana produkcyjna (rozdzielenie „brak filtra” od „pusty
-      // wynik”), więc tutaj tylko zgłoszenie; kontrola dodatnia wyżej przypina
-      // stan faktyczny.
-      const urls = stubObjectUrl();
-      db().setResponse(TABLE, ok(FILTER_ROWS));
-      await mountLoaded();
-      await waitFor(() => expect(dataRows()).toHaveLength(3));
-
-      fireEvent.change(searchInput(), { target: { value: "Nieistniejace" } });
-      await waitFor(() => expect(bodyText()).toContain("Brak wyników"));
-      fireEvent.click(buttonByText("Eksport CSV"));
-
-      const text = await (urls.blobs[0] ?? new Blob([])).text();
-      expect(text).not.toContain("Miłosz");
-    },
-  );
 });
 
 // ===========================================================================
@@ -1589,12 +1628,16 @@ describe("admin.names - import CSV: podgląd", () => {
 
 describe("admin.names - import CSV: zatwierdzenie", () => {
   /** Otwiera podgląd dla danego CSV przy zadanym stanie słownika. */
-  async function stageImport(csv: string, existing: Record<string, unknown>[] = []): Promise<void> {
+  async function stageImport(
+    csv: string,
+    existing: Record<string, unknown>[] = [],
+  ): Promise<RenderedRoute> {
     db().setResponse(TABLE, (chain) => (chain.has("select") ? ok(existing) : ok(null)));
-    await mountLoaded();
+    const rendered = await mountLoaded();
     if (existing.length) await waitFor(() => expect(dataRows()).toHaveLength(existing.length));
     await importCsv(csv);
     expect(dialog(), "podgląd się nie otworzył").toBeTruthy();
+    return rendered;
   }
 
   it("NOWY wiersz jedzie jako `insert` z ładunkiem z `buildNameInsertPayload`", async () => {
@@ -1695,7 +1738,9 @@ describe("admin.names - import CSV: zatwierdzenie", () => {
     // odmontowaniu - w suicie już po zamknięciu środowiska testu, jako
     // nieobsłużony `ReferenceError: window is not defined`, który oblewał
     // cały shard przy zielonych testach.
-    await stageImport(`${CSV_HEADER}\nradomila,Radomiła,Radomiło,,,,,female,false,Polska,\n`);
+    const { queryClient } = await stageImport(
+      `${CSV_HEADER}\nradomila,Radomiła,Radomiło,,,,,female,false,Polska,\n`,
+    );
     vi.useFakeTimers();
     try {
       await act(async () => {
@@ -1704,14 +1749,17 @@ describe("admin.names - import CSV: zatwierdzenie", () => {
       expect(bodyText()).toContain("Import w toku");
       expect(vi.getTimerCount()).toBeGreaterThan(0);
       cleanup();
+      // Zegar sprzątania cache zapytań to nie zegar tej trasy.
+      queryClient.clear();
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("KONTROLA DODATNIA: odrzucony `insert` jest liczony jako POMINIĘTY, a komunikat mówi „sukces”", async () => {
-    // Stan faktyczny, przypięty świadomie - defekt zgłoszony niżej.
+  it("ODMOWA bazy w trakcie importu to błąd z osobną liczbą, nie „pominięto”", async () => {
+    // Import odrzucony w całości kończył się komunikatem sukcesu, który czytało
+    // się jako „plik był już w słowniku”.
     db().setResponse(TABLE, (chain) => {
       if (chain.has("insert")) return fail("new row violates row-level security policy", "42501");
       return ok([]);
@@ -1719,38 +1767,15 @@ describe("admin.names - import CSV: zatwierdzenie", () => {
     await mountLoaded();
     await importCsv(`${CSV_HEADER}\nkalina,Kalina,,,,,,female,false,Polska,\n`);
     fireEvent.click(buttonByText("Zatwierdź import"));
-    await waitFor(() => expect(lastToast("success")).toContain("Import"));
+    await waitFor(() => expect(lastToast("error")).toContain("Import"));
 
-    expect(lastToast("success")).toContain("dodano 0");
-    expect(lastToast("success")).toContain("pominięto 1");
-    expect(lastToast("error")).toBe("");
+    expect(lastToast("error")).toContain("dodano 0");
+    expect(lastToast("error")).toContain("pominięto 0");
+    expect(lastToast("error")).toContain("odrzucono 1");
+    expect(lastToast("success")).toBe("");
   });
 
-  it.fails(
-    "DEFEKT: ODMOWA bazy w trakcie importu jest liczona jako „pominięto”, bez ani jednego błędu",
-    async () => {
-      // `commitImport` traktuje `error` z bazy tak samo jak decyzję „ten wiersz
-      // nie wnosi nic nowego”: oba zwiększają `skipped`. Import odrzucony
-      // w całości przez RLS kończy się więc komunikatem SUKCESU
-      // („dodano 0, uzupełniono 0, pominięto 120”), a administrator ma prawo
-      // przeczytać to jako „plik był już w słowniku”.
-      //
-      // Naprawa to zmiana produkcyjna (osobny licznik błędów i komunikat
-      // ostrzegawczy), więc tutaj tylko zgłoszenie.
-      db().setResponse(TABLE, (chain) => {
-        if (chain.has("insert")) return fail("new row violates row-level security policy", "42501");
-        return ok([]);
-      });
-      await mountLoaded();
-      await importCsv(`${CSV_HEADER}\nkalina,Kalina,,,,,,female,false,Polska,\n`);
-      fireEvent.click(buttonByText("Zatwierdź import"));
-      await waitFor(() => expect(h.toasts.length).toBeGreaterThan(0));
-
-      expect(lastToast("error")).toContain("42501");
-    },
-  );
-
-  it("odrzucony `update` też schodzi do „pominięto” (druga gałąź tego samego licznika)", async () => {
+  it("odrzucony `update` też liczy się jako odrzucony", async () => {
     db().setResponse(TABLE, (chain) => {
       if (chain.has("update")) return fail("permission denied", "42501");
       if (chain.has("select")) return ok([nameRow({ name: "Zenobia", vocative_pl: "Zenobio" })]);
@@ -1760,10 +1785,10 @@ describe("admin.names - import CSV: zatwierdzenie", () => {
     await waitFor(() => expect(dataRows()).toHaveLength(1));
     await importCsv(`${CSV_HEADER}\nzenobia,Zenobia,,Zenobią,,,,female,false,Polska,\n`);
     fireEvent.click(buttonByText("Zatwierdź import"));
-    await waitFor(() => expect(lastToast("success")).toContain("Import"));
+    await waitFor(() => expect(lastToast("error")).toContain("Import"));
 
-    expect(lastToast("success")).toContain("uzupełniono 0");
-    expect(lastToast("success")).toContain("pominięto 1");
+    expect(lastToast("error")).toContain("uzupełniono 0");
+    expect(lastToast("error")).toContain("odrzucono 1");
   });
 
   it("interfejs angielski zmienia komunikat podsumowania importu", async () => {

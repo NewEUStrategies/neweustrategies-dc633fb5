@@ -2,7 +2,8 @@
 // Trasa `src/routes/admin.gifting.tsx` jest juz cienkim opakowaniem.
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
-import { Gift } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ensureI18n as ensureGiftingAdminI18n } from "@/lib/i18n-gifting-admin";
 import { uiLocale } from "@/lib/i18n/format";
 import { AuditPanel } from "./AuditPanel";
@@ -21,48 +22,28 @@ export function GiftingAdmin() {
   const lang = i18n.language === "en" ? "en" : "pl";
   const dateLocale = uiLocale(lang);
 
-  const tabs: Array<{ id: Tab; label: string }> = [
-    { id: "settings", label: t("giftingAdmin.tabs.settings") },
-    { id: "links", label: t("giftingAdmin.tabs.links") },
-    { id: "audit", label: t("giftingAdmin.tabs.audit") },
-  ];
-
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-bold flex items-center gap-3">
-          <Gift className="w-7 h-7 text-brand" aria-hidden />
-          {t("giftingAdmin.title")}
-        </h1>
-        <p className="text-muted-foreground mt-1">{t("giftingAdmin.subtitle")}</p>
+    <>
+      <AdminPageHeader title={t("giftingAdmin.title")} description={t("giftingAdmin.subtitle")} />
+      <div className="space-y-5">
+        <StatsPanel />
+        <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
+          <TabsList aria-label={t("giftingAdmin.title")}>
+            <TabsTrigger value="settings">{t("giftingAdmin.tabs.settings")}</TabsTrigger>
+            <TabsTrigger value="links">{t("giftingAdmin.tabs.links")}</TabsTrigger>
+            <TabsTrigger value="audit">{t("giftingAdmin.tabs.audit")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="settings" className="mt-4">
+            <SettingsPanel />
+          </TabsContent>
+          <TabsContent value="links" className="mt-4">
+            <LinksPanel dateLocale={dateLocale} />
+          </TabsContent>
+          <TabsContent value="audit" className="mt-4">
+            <AuditPanel dateLocale={dateLocale} />
+          </TabsContent>
+        </Tabs>
       </div>
-
-      <StatsPanel />
-
-      <div className="border-b border-border">
-        <nav className="flex gap-1" role="tablist">
-          {tabs.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === x.id}
-              onClick={() => setTab(x.id)}
-              className={`px-4 py-2 text-sm font-medium rounded-t-[6px] transition-colors ${
-                tab === x.id
-                  ? "border-b-2 border-brand text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {x.label}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      {tab === "settings" && <SettingsPanel />}
-      {tab === "links" && <LinksPanel dateLocale={dateLocale} />}
-      {tab === "audit" && <AuditPanel dateLocale={dateLocale} />}
-    </div>
+    </>
   );
 }

@@ -5,7 +5,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, X } from "lucide-react";
+import { Ban, Copy } from "lucide-react";
+import {
+  AdminFilterChips,
+  type AdminFilterChip,
+} from "@/components/admin/molecules/AdminFilterChips";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { Button } from "@/components/ui/button";
 import { listGiftLinksAdmin, revokeGiftLinkAdmin } from "@/lib/gifting-admin.functions";
 import { giftCapExhausted } from "@/lib/gifting/admin-model";
 import { useGiftAdminSettingsQuery } from "../hooks";
@@ -21,7 +27,7 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
   const revokeLink = useServerFn(revokeGiftLinkAdmin);
   const { data: settings } = useGiftAdminSettingsQuery();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["gift-admin", "links", status],
     queryFn: () => listLinks({ data: { limit: 100, offset: 0, status } }),
   });
@@ -44,7 +50,7 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
         )
       : "-";
 
-  const filters: Array<{ id: LinkStatus; label: string }> = [
+  const filters: AdminFilterChip<LinkStatus>[] = [
     { id: "all", label: t("giftingAdmin.links.filterAll") },
     { id: "active", label: t("giftingAdmin.links.filterActive") },
     { id: "revoked", label: t("giftingAdmin.links.filterRevoked") },
@@ -65,29 +71,30 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        {defaultCap > 0
-          ? t("giftingAdmin.links.capNote", { count: defaultCap })
-          : t("giftingAdmin.links.capNoteUnlimited")}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setStatus(f.id)}
-            className={`h-9 px-3 rounded-[6px] text-xs font-semibold border transition-colors ${
-              status === f.id
-                ? "bg-brand text-brand-foreground border-brand"
-                : "border-border bg-background text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <AdminFilterChips
+          label={t("giftingAdmin.links.col.status")}
+          options={filters}
+          value={status}
+          onChange={setStatus}
+        />
+        {data && data.total > rows.length ? (
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {t("giftingAdmin.links.shown", { shown: rows.length, total: data.total })}
+          </span>
+        ) : null}
       </div>
 
-      <div className="rounded-[6px] border border-border overflow-hidden">
+      {isError ? (
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={t("giftingAdmin.links.loadError")}
+          retrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+
+      <div className="overflow-hidden rounded-[6px] border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -109,7 +116,7 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
                   </td>
                 </tr>
               )}
-              {!isLoading && rows.length === 0 && (
+              {!isLoading && !isError && rows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
                     {t("giftingAdmin.links.empty")}
@@ -170,20 +177,25 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center justify-end gap-1">
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("giftingAdmin.links.copyCode")}
                           title={t("giftingAdmin.links.copyCode")}
                           onClick={() => {
                             navigator.clipboard.writeText(r.code);
-                            toast.success(t("giftingAdmin.links.copyCode"));
+                            toast.success(t("giftingAdmin.links.codeCopied"));
                           }}
-                          className="h-8 w-8 rounded-[6px] border border-border hover:bg-muted grid place-items-center text-muted-foreground hover:text-foreground transition-colors"
                         >
-                          <Copy className="w-3.5 h-3.5" aria-hidden />
-                        </button>
+                          <Copy aria-hidden />
+                        </Button>
                         {s === "active" && (
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("giftingAdmin.links.revoke")}
                             title={t("giftingAdmin.links.revoke")}
                             disabled={revoke.isPending}
                             onClick={() => {
@@ -191,10 +203,10 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
                                 revoke.mutate(r.id);
                               }
                             }}
-                            className="h-8 w-8 rounded-[6px] border border-border hover:bg-destructive/10 hover:border-destructive/40 grid place-items-center text-muted-foreground hover:text-destructive transition-colors"
+                            className="hover:text-destructive"
                           >
-                            <X className="w-3.5 h-3.5" aria-hidden />
-                          </button>
+                            <Ban aria-hidden />
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -205,6 +217,11 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
           </table>
         </div>
       </div>
+      <p className="m-0 text-xs text-muted-foreground">
+        {defaultCap > 0
+          ? t("giftingAdmin.links.capNote", { count: defaultCap })
+          : t("giftingAdmin.links.capNoteUnlimited")}
+      </p>
     </div>
   );
 }

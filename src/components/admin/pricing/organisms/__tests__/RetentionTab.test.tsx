@@ -292,9 +292,9 @@ describe("RetentionTab - skuteczność kontroferty", () => {
     );
     renderWithQueryClient(<RetentionTab />);
 
-    await waitFor(() => expect(screen.getByText("(50%)")).toBeInTheDocument());
+    const rate = await screen.findByText(/stats\.acceptRate.*50/);
     // Przyjęta jedna z dwóch pokazanych - liczba przyjęć stoi obok odsetka.
-    expect(screen.getByText("(50%)").parentElement).toHaveTextContent("1");
+    expect(rate.parentElement).toHaveTextContent("1");
   });
 
   it("BRAK pokazanych ofert nie pokazuje „0%” - brak próby nie jest porażką", async () => {
@@ -305,9 +305,11 @@ describe("RetentionTab - skuteczność kontroferty", () => {
     renderWithQueryClient(<RetentionTab />);
 
     await waitFor(() =>
-      expect(screen.getByText("adminPricing.retention.stats.total")).toBeVisible(),
+      expect(
+        screen.getByText("adminPricing.retention.stats.total").parentElement?.nextElementSibling,
+      ).toHaveTextContent("1"),
     );
-    expect(screen.queryByText("(0%)")).not.toBeInTheDocument();
+    expect(screen.queryByText(/stats\.acceptRate/)).not.toBeInTheDocument();
   });
 
   it("odpowiedzi starsze niż 90 dni nie wchodzą do statystyk", async () => {
@@ -320,7 +322,7 @@ describe("RetentionTab - skuteczność kontroferty", () => {
     await waitFor(() =>
       expect(screen.getByText("adminPricing.retention.stats.total")).toBeVisible(),
     );
-    expect(screen.getAllByText("0").length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByText("0").length).toBeGreaterThan(0));
   });
 
   it("pokazuje najczęstsze powody odejścia z liczbami", async () => {
@@ -404,12 +406,29 @@ describe("RetentionTab - katalog powodów rezygnacji", () => {
     await waitFor(() => expect(screen.getAllByRole("textbox")[0]).toHaveValue(""));
   });
 
-  it("NIEUDANY zapis NIE czyści wpisanego tekstu", async () => {
-    // Redakcja ma poprawić literówkę, nie pisać powód od nowa.
+  it("nieudany odczyt powodów nie udaje pustej ankiety", async () => {
     chain.setResponse("retention_reasons", {
       data: null,
       error: Object.assign(new Error("permission denied"), { name: "PostgrestError" }),
     });
+    renderWithQueryClient(<RetentionTab />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "adminPricing.retention.reasonsLoadError",
+    );
+    expect(screen.queryByRole("button", { name: /retention\.addReason/ })).toBeNull();
+  });
+
+  it("NIEUDANY zapis NIE czyści wpisanego tekstu", async () => {
+    // Redakcja ma poprawić literówkę, nie pisać powód od nowa.
+    chain.setResponse("retention_reasons", (call) =>
+      call.has("insert")
+        ? {
+            data: null,
+            error: Object.assign(new Error("permission denied"), { name: "PostgrestError" }),
+          }
+        : ok([]),
+    );
     chain.setResponse("retention_settings", ok(retentionSettings({ discount_pct: 25 })));
     renderWithQueryClient(<RetentionTab />);
     await settingsLoaded(25);

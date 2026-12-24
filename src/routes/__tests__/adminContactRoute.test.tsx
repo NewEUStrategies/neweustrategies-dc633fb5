@@ -8,7 +8,7 @@
 //
 // Zamockowana jest wyłącznie granica sieci (klient Supabase). Dane syntetyczne.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderRoute } from "@/test/routeHarness";
 import { ok, fail, type RecordedChain } from "@/test/supabaseChain";
 
@@ -47,6 +47,8 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("react-i18next", () => ({
+  // Wspólny nagłówek strony rejestruje słownik panelu przy imporcie.
+  initReactI18next: { type: "3rdParty", init: () => {} },
   useTranslation: () => ({ i18n: { language: h.lang }, t: (k: string) => k }),
 }));
 
@@ -127,7 +129,8 @@ afterEach(() => cleanup());
 describe("centrum kontaktu - skrzynka", () => {
   it("panel nie idzie do indeksu wyszukiwarek", async () => {
     const view = await mount();
-    expect(view.meta()).toContainEqual({ name: "robots", content: "noindex" });
+    expect(view.meta()).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+    expect(view.meta()).toContainEqual({ title: "Centrum kontaktu | New European Strategies" });
   });
 
   it("domyślnie pyta o nieprzeczytane i niearchiwalne", async () => {
@@ -184,7 +187,9 @@ describe("centrum kontaktu - skrzynka", () => {
     ];
     await mount();
     expect(await screen.findByText("Faktura")).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("Szukaj..."), { target: { value: "nowak" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Szukaj/ }), {
+      target: { value: "nowak" },
+    });
     await waitFor(() => expect(screen.queryByText("Zapytanie o współpracę")).toBeNull());
     expect(screen.getByText("Faktura")).toBeInTheDocument();
   });
@@ -207,6 +212,43 @@ describe("centrum kontaktu - skrzynka", () => {
     expect(patch.status).toBe("read");
     expect(typeof patch.read_at).toBe("string");
     expect(upd.argsOf("eq")).toEqual(["id", "m1"]);
+  });
+
+  it("otwarta wiadomość zostaje na ekranie, gdy po oznaczeniu znika z „Nieprzeczytanych”", async () => {
+    h.messages = [message()];
+    await mount();
+    fireEvent.click(await screen.findByText("Zapytanie o współpracę"));
+    // Baza po `read_at` nie oddaje już wiersza w filtrze nieprzeczytanych.
+    h.messages = [];
+    expect(await screen.findByText("Brak wiadomości.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Zapytanie o współpracę" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Proszę o kontakt w sprawie projektu.")).toBeInTheDocument();
+  });
+
+  it("odmowa odczytu nie udaje pustej skrzynki i daje ponowienie", async () => {
+    chainStub().setResponse("contact_messages", () => fail("odmowa RLS"));
+    await mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nie udało się wczytać wiadomości.");
+    expect(screen.queryByText("Brak wiadomości.")).toBeNull();
+
+    chainStub().setResponse("contact_messages", () => ok([message()]));
+    fireEvent.click(within(alert).getByRole("button"));
+    expect(await screen.findByText("Zapytanie o współpracę")).toBeInTheDocument();
+  });
+
+  it("odmowa zmiany statusu mówi o porażce", async () => {
+    h.messages = [message({ read_at: "2026-08-11T10:00:00.000Z" })];
+    chainStub().setResponse("contact_messages", (chain) =>
+      chain.has("update") ? fail("odmowa RLS") : ok(h.messages),
+    );
+    await mount();
+    fireEvent.click(await screen.findByText("Zapytanie o współpracę"));
+    fireEvent.click(await screen.findByRole("button", { name: "Archiwizuj" }));
+    await waitFor(() => expect(h.toastError).toContain("odmowa RLS"));
+    expect(h.toastSuccess).toEqual([]);
   });
 
   it("wiadomość już przeczytana nie jest oznaczana ponownie", async () => {
@@ -284,7 +326,7 @@ describe("centrum kontaktu - skrzynka", () => {
     h.messages = [message({ read_at: "2026-08-11T10:00:00.000Z" })];
     await mount();
     fireEvent.click(await screen.findByText("Zapytanie o współpracę"));
-    fireEvent.click(await screen.findByRole("button", { name: /Zamknij/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Oznacz jako załatwioną" }));
     await waitFor(() =>
       expect(
         chainStub()
@@ -304,8 +346,8 @@ describe("centrum kontaktu - skrzynka", () => {
     vi.stubGlobal("confirm", confirmSpy);
     await mount();
     fireEvent.click(await screen.findByText("Zapytanie o współpracę"));
-    const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[buttons.length - 1]);
+    const remove = screen.getByRole("button", { name: "Usuń wiadomość" });
+    fireEvent.click(remove);
     expect(confirmSpy).toHaveBeenCalledWith("Usunąć tę wiadomość?");
     expect(
       chainStub()
@@ -314,7 +356,7 @@ describe("centrum kontaktu - skrzynka", () => {
     ).toBe(false);
 
     confirmSpy.mockReturnValue(true as never);
-    fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(remove);
     await waitFor(() =>
       expect(
         chainStub()
@@ -339,7 +381,7 @@ describe("centrum kontaktu - skrzynka", () => {
   it("odświeżenie ponawia zapytanie", async () => {
     await mount();
     await waitFor(() => expect(chainStub().chainsFor("contact_messages").length).toBe(1));
-    fireEvent.click(screen.getByTitle("Refresh"));
+    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
     await waitFor(() => expect(chainStub().chainsFor("contact_messages").length).toBe(2));
   });
 });
@@ -352,6 +394,14 @@ describe("centrum kontaktu - ustawienia", () => {
     expect(await screen.findByDisplayValue("biuro@example.test")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Dziękujemy")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Odpowiemy wkrótce.")).toBeInTheDocument();
+  });
+
+  it("nieudany odczyt ustawień nie pokazuje pustego formularza do zapisania", async () => {
+    h.settingsFails = true;
+    await mount();
+    await openTab("Ustawienia");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wczytać ustawień.");
+    expect(screen.queryByRole("button", { name: "Zapisz ustawienia" })).toBeNull();
   });
 
   it("zapis dokleja identyfikator tenanta zalogowanego operatora", async () => {
@@ -463,7 +513,7 @@ describe("centrum kontaktu - ustawienia", () => {
     await mount();
     await openTab("Ustawienia");
     fireEvent.click(await screen.findByRole("button", { name: "Zapisz ustawienia" }));
-    await waitFor(() => expect(h.toastError).toContain("Not signed in"));
+    await waitFor(() => expect(h.toastError).toContain("Sesja wygasła. Zaloguj się ponownie."));
     expect(
       chainStub()
         .chainsFor("contact_form_settings")
@@ -477,7 +527,7 @@ describe("centrum kontaktu - ustawienia", () => {
     await mount();
     await openTab("Ustawienia");
     fireEvent.click(await screen.findByRole("button", { name: "Zapisz ustawienia" }));
-    await waitFor(() => expect(h.toastError).toContain("No tenant"));
+    await waitFor(() => expect(h.toastError[0]).toMatch(/Nie ustalono organizacji/));
     expect(
       chainStub()
         .chainsFor("contact_form_settings")
@@ -489,7 +539,7 @@ describe("centrum kontaktu - ustawienia", () => {
     h.lang = "en";
     h.settings = settings();
     await mount();
-    expect(await screen.findByText("Contact Center")).toBeInTheDocument();
+    expect(await screen.findByText("Contact center")).toBeInTheDocument();
     expect(await screen.findByText("No messages.")).toBeInTheDocument();
     expect(screen.getByText("Pick a message from the list.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unread" })).toBeInTheDocument();

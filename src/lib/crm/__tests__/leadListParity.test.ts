@@ -405,13 +405,12 @@ function serverParams(
   sort: LeadSortKey,
   dir: LeadSortDir,
 ): LeadListFilterParams & {
-  scope: "tenant";
   limit: number;
   page: number;
   sort: LeadSortKey;
   sort_dir: LeadSortDir;
 } {
-  return { ...filter, scope: "tenant", limit: 200, page: 1, sort, sort_dir: dir };
+  return { ...filter, limit: 200, page: 1, sort, sort_dir: dir };
 }
 
 function sqlSide(filter: LeadListFilterParams, sort: LeadSortKey, dir: LeadSortDir): string[] {
@@ -520,11 +519,10 @@ describe("parytet: widok panelu (LeadFilter) vs parametry serwera", () => {
       const query = applyLeadListSort(
         applyLeadListFilters(new PostgrestEmulator(), {
           ...params,
-          scope: "tenant",
           limit: 200,
           page: 1,
         }),
-        { ...params, scope: "tenant", limit: 200, page: 1 },
+        { ...params, limit: 200, page: 1 },
       );
       const fromSql = query.run(ROWS).map((r) => r.id);
       const fromPanel = ids(applyLeadSort(applyLeadFilter(ROWS, filter, NOW), sort));
@@ -535,7 +533,7 @@ describe("parytet: widok panelu (LeadFilter) vs parametry serwera", () => {
   it("wbudowane widoki też trzymają parytet", () => {
     for (const view of BUILTIN_LEAD_VIEWS) {
       const params = leadViewToServerParams(view.config, NOW);
-      const full = { ...params, scope: "tenant" as const, limit: 200, page: 1 };
+      const full = { ...params, limit: 200, page: 1 };
       const fromSql = applyLeadListSort(applyLeadListFilters(new PostgrestEmulator(), full), full)
         .run(ROWS)
         .map((r) => r.id);

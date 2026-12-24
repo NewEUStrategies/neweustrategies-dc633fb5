@@ -46,10 +46,10 @@ const LABELS: Record<RelatedLayout, { pl: string; en: string; desc_pl: string; d
 const ORDER: RelatedLayout[] = ["grid", "list", "slider", "cards", "magazine", "timeline"];
 
 function Thumb({ layout }: { layout: RelatedLayout }) {
-  const stroke = "hsl(var(--border))";
-  const soft = "hsl(var(--muted))";
-  const ink = "hsl(var(--foreground) / 0.55)";
-  const accent = "hsl(var(--primary))";
+  const stroke = "var(--border)";
+  const soft = "var(--muted)";
+  const ink = "color-mix(in oklab, var(--foreground) 55%, transparent)";
+  const accent = "var(--primary)";
   switch (layout) {
     case "grid":
       return (
@@ -126,9 +126,9 @@ function Thumb({ layout }: { layout: RelatedLayout }) {
       return (
         <svg viewBox="0 0 120 70" className="w-full h-full">
           {[
-            { x: 6, c: "hsl(var(--primary) / 0.18)" },
-            { x: 44, c: "hsl(var(--accent) / 0.28)" },
-            { x: 82, c: "hsl(var(--secondary) / 0.6)" },
+            { x: 6, c: "color-mix(in oklab, var(--primary) 18%, transparent)" },
+            { x: 44, c: "color-mix(in oklab, var(--accent) 28%, transparent)" },
+            { x: 82, c: "color-mix(in oklab, var(--secondary) 60%, transparent)" },
           ].map((card, i) => (
             <g key={i}>
               <rect x={card.x} y={8} width={32} height={54} rx={4} fill={card.c} stroke={stroke} />
@@ -190,6 +190,8 @@ function Thumb({ layout }: { layout: RelatedLayout }) {
 }
 
 export function RelatedLayoutPreview({ value, onChange }: Props) {
+  // Kolory motywu są pełnymi wartościami (`oklch`), więc `hsl(var(--x))` było
+  // nieważne i miniatury malowały się na czarno.
   const { i18n } = useTranslation();
   const lang = i18n.language?.startsWith("en") ? "en" : "pl";
   return (
@@ -209,9 +211,11 @@ export function RelatedLayoutPreview({ value, onChange }: Props) {
             aria-checked={active}
             onClick={() => onChange(k)}
             className={cn(
-              "group text-left rounded-lg border bg-card p-3 transition-all",
-              "hover:shadow-md hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active ? "border-primary ring-2 ring-primary/40 shadow-md" : "border-border",
+              "rounded-md border bg-card p-2 text-left transition-colors",
+              "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active
+                ? "border-primary ring-1 ring-primary/40"
+                : "border-border hover:border-primary/50",
             )}
           >
             <div className="aspect-[12/7] w-full rounded-md bg-background/60 overflow-hidden mb-2 ring-1 ring-inset ring-border/50">
@@ -219,7 +223,7 @@ export function RelatedLayoutPreview({ value, onChange }: Props) {
             </div>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-sm font-semibold truncate">
+                <div className="truncate text-sm font-medium">
                   {lang === "en" ? meta.en : meta.pl}
                 </div>
                 <div className="text-[11px] text-muted-foreground truncate">
@@ -227,7 +231,7 @@ export function RelatedLayoutPreview({ value, onChange }: Props) {
                 </div>
               </div>
               {active && (
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-primary shrink-0">
+                <span className="shrink-0 text-xs font-medium text-brand-ink">
                   {lang === "en" ? "Active" : "Aktywny"}
                 </span>
               )}

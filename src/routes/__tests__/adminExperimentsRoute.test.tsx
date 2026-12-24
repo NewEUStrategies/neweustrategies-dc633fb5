@@ -133,6 +133,17 @@ describe("trzy stany pustki są rozróżnialne", () => {
     expect(screen.queryByText("admin.experiments.empty")).toBeNull();
   });
 
+  it("karta przeglądarki nazywa ekran, a nie samo „Admin”", async () => {
+    const view = await mount();
+
+    expect(view.meta()).toEqual(
+      expect.arrayContaining([
+        { title: "Testy A/B | New European Strategies" },
+        { name: "robots", content: "noindex, nofollow" },
+      ]),
+    );
+  });
+
   it("BRAK testów mówi „brak”, a nie pokazuje pustej listy kart", async () => {
     await mount();
 

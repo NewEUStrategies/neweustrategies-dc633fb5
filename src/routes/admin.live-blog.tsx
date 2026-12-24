@@ -12,6 +12,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ensureI18n as ensureAdminMiscRoutesI18n } from "@/lib/i18n-admin-misc-routes";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { assertWritten } from "@/lib/content/confirmedWrite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,12 +56,8 @@ export const Route = createFileRoute("/admin/live-blog")({
     lang: s.lang === "en" ? "en" : "pl",
   }),
   component: LiveBlogAdmin,
-  head: () => ({ meta: [{ title: "Live Blog - Admin" }] }),
-  errorComponent: ({ error }) => (
-    <div role="alert" className="p-6">
-      {errorMessageOf(error)}
-    </div>
-  ),
+  head: () => adminPageHead("Live blog", "Wpisy w relacjach na żywo."),
+  errorComponent: ({ error }) => <div role="alert">{errorMessageOf(error)}</div>,
   // BEZ `notFoundComponent` - świadomie. Stał tu ekran „404", którego nic nie
   // mogło wywołać: trasa nie rzuca `notFound()`, a nieznany adres POD nią
   // (`/admin/live-blog/x`) router oddaje najgłębszej dopasowanej trasie Z
@@ -127,7 +127,7 @@ function findLiveBlogBlocks(blocksData: unknown): LiveBlogBlockOption[] {
 function LiveBlogAdmin() {
   // Rejestracja słowników w chunku trasy (nie w entry) - patrz lib/i18n-*.
   ensureAdminMiscRoutesI18n();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tenantId = useRequiredTenant();
   const qc = useQueryClient();
   const search = Route.useSearch();
@@ -135,7 +135,7 @@ function LiveBlogAdmin() {
   const lang: "pl" | "en" = search.lang ?? "pl";
 
   // Lista postów do wyboru (kolumny nie-gated - bez treści).
-  const { data: posts = [], isFetched: postsFetched } = useQuery({
+  const postsQuery = useQuery({
     queryKey: ["admin", "live-blog", "posts", tenantId],
     enabled: !!tenantId,
     queryFn: async (): Promise<PostOption[]> => {
@@ -155,13 +155,14 @@ function LiveBlogAdmin() {
     },
   });
 
+  const { data: posts = [], isSuccess: postsFetched } = postsQuery;
   const selectedPost = posts.find((p) => p.id === search.postId);
   const selectedSlug = selectedPost?.slug;
 
   // Bloki live-blog wybranego postu (przez SECURITY DEFINER RPC - blocks_data
   // jest niedostępne bezpośrednim selectem dla roli authenticated). RPC
   // przyjmuje slug postu.
-  const { data: blockOptions = [], isFetched: blocksFetched } = useQuery({
+  const blocksQuery = useQuery({
     queryKey: ["admin", "live-blog", "blocks", selectedSlug],
     enabled: !!selectedSlug,
     queryFn: async (): Promise<LiveBlogBlockOption[]> => {
@@ -173,6 +174,9 @@ function LiveBlogAdmin() {
       return findLiveBlogBlocks((row as { blocks_data?: unknown } | null)?.blocks_data);
     },
   });
+  // Nieudany odczyt NIE rozstrzyga listy: „brak bloków" po błędzie czyściłby
+  // `blockId` z adresu i podpowiadał dodanie bloku, który już jest w treści.
+  const { data: blockOptions = [], isSuccess: blocksFetched } = blocksQuery;
   // LISTA BLOKÓW JEST ROZSTRZYGNIĘTA dopiero, gdy odczyt bloków WYBRANEGO
   // postu się zakończył - albo gdy lista postów dojechała i tego postu na niej
   // nie ma (nie ma czego czytać). Dawniej stało tu `isLoading` zapytania
@@ -207,7 +211,7 @@ function LiveBlogAdmin() {
   // wpis do pary (post, blok), której żadna relacja nie wyświetli.
   const blockConfirmed = blockOptions.some((b) => b.id === search.blockId);
   const enabled = !!search.postId && !!search.blockId && blockConfirmed;
-  const { data: entries = [], isLoading } = useQuery({
+  const entriesQuery = useQuery({
     queryKey: ["liveBlogEntries", search.postId, search.blockId, lang] as const,
     enabled,
     queryFn: async (): Promise<EntryRow[]> => {
@@ -222,6 +226,9 @@ function LiveBlogAdmin() {
       return (data ?? []) as EntryRow[];
     },
   });
+
+  const { data: entries = [], isLoading } = entriesQuery;
+  const failedQuery = [postsQuery, blocksQuery, entriesQuery].find((q) => q.isError);
 
   const [draft, setDraft] = useState({ title: "", body_html: "", pinned: false });
   const [editing, setEditing] = useState<EntryRow | null>(null);
@@ -253,28 +260,44 @@ function LiveBlogAdmin() {
   const saveEdit = async () => {
     if (!editing) return;
     if (!editing.body_html.trim()) return toast.error(adminToast.emptyContent());
-    const { error } = await supabase
-      .from("live_blog_entries")
-      .update({ title: editing.title || null, body_html: editing.body_html })
-      .eq("id", editing.id);
-    if (error) return toast.error(error.message);
+    // Zero zmienionych wierszy to odmowa bazy (cudzy wpis), nie zapis.
+    try {
+      assertWritten(
+        await supabase
+          .from("live_blog_entries")
+          .update({ title: editing.title || null, body_html: editing.body_html })
+          .eq("id", editing.id)
+          .select("id"),
+      );
+    } catch (error) {
+      return toast.error(errorMessageOf(error));
+    }
     setEditing(null);
     toast.success(adminToast.saved());
     refresh();
   };
 
   const togglePin = async (e: EntryRow) => {
-    const { error } = await supabase
-      .from("live_blog_entries")
-      .update({ pinned: !e.pinned })
-      .eq("id", e.id);
-    if (error) return toast.error(error.message);
+    try {
+      assertWritten(
+        await supabase
+          .from("live_blog_entries")
+          .update({ pinned: !e.pinned })
+          .eq("id", e.id)
+          .select("id"),
+      );
+    } catch (error) {
+      return toast.error(errorMessageOf(error));
+    }
     refresh();
   };
 
   const remove = async (id: string) => {
-    const { error } = await supabase.from("live_blog_entries").delete().eq("id", id);
-    if (error) return toast.error(error.message);
+    try {
+      assertWritten(await supabase.from("live_blog_entries").delete().eq("id", id).select("id"));
+    } catch (error) {
+      return toast.error(errorMessageOf(error));
+    }
     toast.success(adminToast.deleted());
     refresh();
   };
@@ -284,22 +307,29 @@ function LiveBlogAdmin() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-2xl">{t("adminMiscRoutes.liveBlog.title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("adminMiscRoutes.liveBlog.intro")}</p>
-      </header>
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminMiscRoutes.liveBlog.title")}
+        description={t("adminMiscRoutes.liveBlog.intro")}
+      />
+      {failedQuery && (
+        <AdminLoadError
+          retrying={failedQuery.isFetching}
+          onRetry={() => void failedQuery.refetch()}
+        />
+      )}
 
-      <section className="rounded-md border p-4 space-y-3">
+      <section className="space-y-3 rounded-md border bg-card p-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <Label>Post</Label>
+            <Label htmlFor="live-blog-post">{t("adminMiscRoutes.liveBlog.post")}</Label>
             <Select
               value={search.postId ?? ""}
               // blockId celowo NIE jest czyszczony: deep-link z edytora bloku
               // niesie tylko blockId - walidacja/auto-wybór w efekcie powyżej.
               onValueChange={(v) => setSearch({ postId: v })}
             >
-              <SelectTrigger>
+              <SelectTrigger id="live-blog-post">
                 <SelectValue placeholder={t("adminMiscRoutes.liveBlog.selectPost")} />
               </SelectTrigger>
               <SelectContent>
@@ -312,13 +342,13 @@ function LiveBlogAdmin() {
             </Select>
           </div>
           <div>
-            <Label>{t("adminMiscRoutes.liveBlog.block")}</Label>
+            <Label htmlFor="live-blog-block">{t("adminMiscRoutes.liveBlog.block")}</Label>
             <Select
               value={search.blockId ?? ""}
               onValueChange={(v) => setSearch({ blockId: v })}
               disabled={!search.postId || blocksLoading || blockOptions.length === 0}
             >
-              <SelectTrigger>
+              <SelectTrigger id="live-blog-block">
                 <SelectValue
                   placeholder={
                     !search.postId
@@ -341,14 +371,14 @@ function LiveBlogAdmin() {
             </Select>
           </div>
           <div>
-            <Label>{t("adminMiscRoutes.liveBlog.language")}</Label>
+            <Label htmlFor="live-blog-lang">{t("adminMiscRoutes.liveBlog.language")}</Label>
             <Select value={lang} onValueChange={(v) => setSearch({ lang: v as "pl" | "en" })}>
-              <SelectTrigger>
+              <SelectTrigger id="live-blog-lang">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="pl">PL</SelectItem>
-                <SelectItem value="en">EN</SelectItem>
+                <SelectItem value="pl">{t("adminMiscRoutes.liveBlog.langPl")}</SelectItem>
+                <SelectItem value="en">{t("adminMiscRoutes.liveBlog.langEn")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -361,18 +391,20 @@ function LiveBlogAdmin() {
       </section>
 
       {enabled && (
-        <section className="rounded-md border p-4 space-y-3">
-          <h2 className="font-medium">{t("adminMiscRoutes.liveBlog.newEntry")}</h2>
+        <section className="space-y-3 rounded-md border bg-card p-4">
+          <h2 className="m-0">{t("adminMiscRoutes.liveBlog.newEntry")}</h2>
           <div>
-            <Label>{t("adminMiscRoutes.liveBlog.titleOptional")}</Label>
+            <Label htmlFor="live-blog-title">{t("adminMiscRoutes.liveBlog.titleOptional")}</Label>
             <Input
+              id="live-blog-title"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </div>
           <div>
-            <Label>{t("adminMiscRoutes.liveBlog.contentLabel")}</Label>
+            <Label htmlFor="live-blog-body">{t("adminMiscRoutes.liveBlog.contentLabel")}</Label>
             <Textarea
+              id="live-blog-body"
               rows={5}
               value={draft.body_html}
               onChange={(e) => setDraft({ ...draft, body_html: e.target.value })}
@@ -381,10 +413,11 @@ function LiveBlogAdmin() {
           </div>
           <div className="flex items-center gap-2">
             <Switch
+              id="live-blog-pinned"
               checked={draft.pinned}
               onCheckedChange={(v) => setDraft({ ...draft, pinned: v })}
             />
-            <span className="text-sm">{t("adminMiscRoutes.liveBlog.pinned")}</span>
+            <Label htmlFor="live-blog-pinned">{t("adminMiscRoutes.liveBlog.pinned")}</Label>
           </div>
           <Button onClick={addEntry}>{t("adminMiscRoutes.liveBlog.publish")}</Button>
         </section>
@@ -392,35 +425,41 @@ function LiveBlogAdmin() {
 
       {enabled && (
         <section className="space-y-3">
-          <h2 className="font-medium">
+          <h2 className="m-0">
             {t("adminMiscRoutes.liveBlog.entries", { count: entries.length })}
             {isLoading && t("adminMiscRoutes.liveBlog.loadingSuffix")}
           </h2>
           <ul className="space-y-2">
             {entries.map((e) => (
               <li key={e.id} className="rounded-md border p-3 text-sm">
-                <div className="flex items-center justify-between gap-3 mb-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <time className="text-xs font-mono text-muted-foreground">
-                      {new Date(e.occurred_at).toLocaleString("pl-PL")}
+                    <time className="text-xs tabular-nums text-muted-foreground">
+                      {new Date(e.occurred_at).toLocaleString(
+                        i18n.language === "en" ? "en-GB" : "pl-PL",
+                      )}
                     </time>
                     {e.pinned && (
-                      <span className="text-[10px] uppercase text-brand-ink">
+                      <span className="text-xs text-brand-ink">
                         {t("adminMiscRoutes.liveBlog.pinnedBadge")}
                       </span>
                     )}
                     {e.title && <strong>{e.title}</strong>}
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEditing(e)}>
+                    <Button variant="outline" onClick={() => setEditing(e)}>
                       {t("adminMiscRoutes.liveBlog.edit")}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => togglePin(e)}>
+                    <Button variant="outline" onClick={() => togglePin(e)}>
                       {e.pinned
                         ? t("adminMiscRoutes.liveBlog.unpin")
                         : t("adminMiscRoutes.liveBlog.pin")}
                     </Button>
-                    <Button size="sm" variant="destructive" onClick={() => setConfirmId(e.id)}>
+                    <Button
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => setConfirmId(e.id)}
+                    >
                       {t("adminMiscRoutes.liveBlog.remove")}
                     </Button>
                   </div>
@@ -428,20 +467,20 @@ function LiveBlogAdmin() {
                 {editing?.id === e.id ? (
                   <div className="space-y-2">
                     <Input
+                      aria-label={t("adminMiscRoutes.liveBlog.titleOptional")}
                       value={editing.title ?? ""}
                       onChange={(ev) => setEditing({ ...editing, title: ev.target.value })}
                       placeholder={t("adminMiscRoutes.liveBlog.titleOptional")}
                     />
                     <Textarea
+                      aria-label={t("adminMiscRoutes.liveBlog.contentLabel")}
                       rows={4}
                       value={editing.body_html}
                       onChange={(ev) => setEditing({ ...editing, body_html: ev.target.value })}
                     />
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={saveEdit}>
-                        {t("common.save")}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                      <Button onClick={saveEdit}>{t("common.save")}</Button>
+                      <Button variant="ghost" onClick={() => setEditing(null)}>
                         {t("common.cancel")}
                       </Button>
                     </div>
@@ -454,7 +493,7 @@ function LiveBlogAdmin() {
                 )}
               </li>
             ))}
-            {entries.length === 0 && !isLoading && (
+            {entries.length === 0 && entriesQuery.isSuccess && (
               <li className="text-sm text-muted-foreground">
                 {t("adminMiscRoutes.liveBlog.empty")}
               </li>

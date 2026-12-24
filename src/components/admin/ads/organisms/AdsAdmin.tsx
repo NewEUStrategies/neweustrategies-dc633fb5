@@ -1,6 +1,7 @@
 // Organizm: cala strona panelu reklam (naglowek + zakladki). Trasa
 // `src/routes/admin.ads.tsx` jest juz tylko cienkim opakowaniem.
 import { useTranslation } from "react-i18next";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ensureI18n as ensureAdsAdminI18n } from "@/lib/i18n-ads-admin";
 import { PlacementsPanel } from "./PlacementsPanel";
@@ -12,11 +13,8 @@ export function AdsAdmin() {
   ensureAdsAdminI18n();
   const { t } = useTranslation();
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-2xl font-bold">{t("adsAdmin.title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("adsAdmin.subtitle")}</p>
-      </header>
+    <>
+      <AdminPageHeader title={t("adsAdmin.title")} description={t("adsAdmin.subtitle")} />
       <Tabs defaultValue="slots">
         <TabsList>
           <TabsTrigger value="slots">{t("adsAdmin.tabs.slots")}</TabsTrigger>
@@ -33,6 +31,6 @@ export function AdsAdmin() {
           <StatsPanel />
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   );
 }

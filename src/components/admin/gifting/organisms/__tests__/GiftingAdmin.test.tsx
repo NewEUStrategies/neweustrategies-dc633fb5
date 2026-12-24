@@ -121,7 +121,7 @@ describe("GiftingAdmin - naglowek i slownik", () => {
   it("statystyki sa POZA zakladkami - widoczne niezaleznie od wyboru", async () => {
     renderWithQueryClient(<GiftingAdmin />);
     await waitFor(() => expect(screen.getByText("giftingAdmin.stats.active")).toBeTruthy());
-    fireEvent.click(tab("audit"));
+    fireEvent.mouseDown(tab("audit"));
     expect(screen.getByText("giftingAdmin.stats.active")).toBeTruthy();
   });
 });
@@ -145,7 +145,7 @@ describe("GiftingAdmin - atrybuty ARIA zakladek", () => {
     "po przelaczeniu na %s tylko ta zakladka ma aria-selected=true",
     async (target) => {
       renderWithQueryClient(<GiftingAdmin />);
-      fireEvent.click(tab(target));
+      fireEvent.mouseDown(tab(target));
       await waitFor(() => expect(tab(target).getAttribute("aria-selected")).toBe("true"));
       const selected = screen
         .getAllByRole("tab")
@@ -165,10 +165,10 @@ describe("GiftingAdmin - atrybuty ARIA zakladek", () => {
 
   it("aktywna zakladka jest wyrozniona takze wizualnie", () => {
     renderWithQueryClient(<GiftingAdmin />);
-    expect(tab("settings").className).toContain("border-brand");
-    fireEvent.click(tab("audit"));
-    expect(tab("audit").className).toContain("border-brand");
-    expect(tab("settings").className).not.toContain("border-brand");
+    expect(tab("settings")).toHaveAttribute("data-state", "active");
+    fireEvent.mouseDown(tab("audit"));
+    expect(tab("audit")).toHaveAttribute("data-state", "active");
+    expect(tab("settings")).toHaveAttribute("data-state", "inactive");
   });
 });
 
@@ -182,14 +182,14 @@ describe("GiftingAdmin - przelaczanie zakladek montuje panele wymiennie", () => 
 
   it("przejscie na Linki montuje tabele linkow", async () => {
     renderWithQueryClient(<GiftingAdmin />);
-    fireEvent.click(tab("links"));
+    fireEvent.mouseDown(tab("links"));
     await waitFor(() => expect(h.listLinks).toHaveBeenCalled());
     expect(screen.getByText("giftingAdmin.links.filterAll")).toBeTruthy();
   });
 
   it("przejscie na Audyt montuje log zdarzen", async () => {
     renderWithQueryClient(<GiftingAdmin />);
-    fireEvent.click(tab("audit"));
+    fireEvent.mouseDown(tab("audit"));
     await waitFor(() => expect(h.listEvents).toHaveBeenCalled());
     expect(screen.getByText("giftingAdmin.audit.filterAll")).toBeTruthy();
   });
@@ -199,20 +199,20 @@ describe("GiftingAdmin - przelaczanie zakladek montuje panele wymiennie", () => 
     // trzy server fn zamiast jednej - i kazda zmiana zakladki odswiezalaby
     // wszystkie trzy.
     renderWithQueryClient(<GiftingAdmin />);
-    fireEvent.click(tab("links"));
+    fireEvent.mouseDown(tab("links"));
     await waitFor(() => expect(screen.getByText("giftingAdmin.links.filterAll")).toBeTruthy());
     expect(screen.queryByText("giftingAdmin.settings.save")).toBeNull();
 
-    fireEvent.click(tab("audit"));
+    fireEvent.mouseDown(tab("audit"));
     await waitFor(() => expect(screen.getByText("giftingAdmin.audit.filterAll")).toBeTruthy());
     expect(screen.queryByText("giftingAdmin.links.filterActive")).toBeNull();
   });
 
   it("powrot na Ustawienia przywraca formularz", async () => {
     renderWithQueryClient(<GiftingAdmin />);
-    fireEvent.click(tab("links"));
+    fireEvent.mouseDown(tab("links"));
     await waitFor(() => expect(screen.getByText("giftingAdmin.links.filterAll")).toBeTruthy());
-    fireEvent.click(tab("settings"));
+    fireEvent.mouseDown(tab("settings"));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "giftingAdmin.settings.save" })).toBeTruthy(),
     );
@@ -223,7 +223,7 @@ describe("GiftingAdmin - przelaczanie zakladek montuje panele wymiennie", () => 
     // dwiema zakladkami - patrz `components/admin/gifting/__tests__/hooks.test.tsx`.
     renderWithQueryClient(<GiftingAdmin />);
     await waitFor(() => expect(h.getSettings).toHaveBeenCalledTimes(1));
-    fireEvent.click(tab("links"));
+    fireEvent.mouseDown(tab("links"));
     await waitFor(() => expect(h.listLinks).toHaveBeenCalled());
     expect(h.getSettings).toHaveBeenCalledTimes(1);
   });
@@ -250,7 +250,7 @@ describe("GiftingAdmin - jezyk interfejsu", () => {
       total: 1,
     });
     renderWithQueryClient(<GiftingAdmin />);
-    fireEvent.click(tab("audit"));
+    fireEvent.mouseDown(tab("audit"));
     await waitFor(() => expect(screen.getByText("Wpis testowy")).toBeTruthy());
     const cell = screen.getAllByRole("row")[1].textContent ?? "";
     expect(cell).toContain("1.08.2026");
@@ -276,7 +276,7 @@ describe("GiftingAdmin - jezyk interfejsu", () => {
       total: 1,
     });
     renderWithQueryClient(<GiftingAdmin />);
-    fireEvent.click(tab("audit"));
+    fireEvent.mouseDown(tab("audit"));
     await waitFor(() => expect(screen.getByText("Wpis testowy")).toBeTruthy());
     const cell = screen.getAllByRole("row")[1].textContent ?? "";
     expect(cell).toContain("01/08/2026");
@@ -295,7 +295,7 @@ describe("GiftingAdmin - dostepnosc", () => {
     "zakladka %s nie wnosi naruszen dostepnosci",
     async (target) => {
       const { container } = renderWithQueryClient(<GiftingAdmin />);
-      fireEvent.click(tab(target));
+      fireEvent.mouseDown(tab(target));
       // Skan uruchamiamy dopiero na USTABILIZOWANYM drzewie: kafelki statystyk
       // i tabela dojezdzaja asynchronicznie, a axe na polowie drzewa
       // dowodzilby mniej, niz obiecuje.

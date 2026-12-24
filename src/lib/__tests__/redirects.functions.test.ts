@@ -78,7 +78,7 @@ vi.mock("@/lib/server/audit.server", () => ({
 vi.mock("@/lib/server/tenant.server", () => ({
   getTenantDirectory: () =>
     Promise.resolve({
-      byDomain: new Map([
+      byDomain: new Map<string, { id: string }>([
         ...harness.domains.map((d) => [d, { id: "t1" }] as const),
         [harness.foreignDomain, { id: "t2" }] as const,
       ]),

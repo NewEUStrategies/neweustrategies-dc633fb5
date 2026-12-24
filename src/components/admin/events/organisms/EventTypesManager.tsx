@@ -25,7 +25,7 @@
 // więc wiersz pokazuje ten, który w danym stanie coś znaczy.
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { AdminCatalogListState } from "@/components/admin/molecules/AdminCatalogListState";
 import { AdminCatalogRow } from "@/components/admin/molecules/AdminCatalogRow";
-import { AdminCatalogToolbar } from "@/components/admin/molecules/AdminCatalogToolbar";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { EventTypeDialog } from "@/components/admin/events/organisms/EventTypeDialog";
 import { EventTypeReassignDialog } from "@/components/admin/events/molecules/EventTypeReassignDialog";
 import { uiLang } from "@/lib/i18n/format";
@@ -142,15 +142,23 @@ export function EventTypesManager() {
 
   return (
     <div className="space-y-4">
-      <AdminCatalogToolbar
+      <AdminPageHeader
         title={t("adminEvents.types.title")}
-        subtitle={t("adminEvents.types.subtitle")}
-        addLabel={t("adminEvents.types.addAction")}
-        onAdd={() => setDraft(newEventTypeDraft(rows))}
-        summary={t("adminEvents.types.summary", {
-          active: activeEventTypeCount(rows),
-          total: rows.length,
-        })}
+        description={t("adminEvents.types.subtitle")}
+        meta={
+          rows.length === 0
+            ? undefined
+            : t("adminEvents.types.summary", {
+                active: activeEventTypeCount(rows),
+                total: rows.length,
+              })
+        }
+        actions={
+          <Button size="sm" onClick={() => setDraft(newEventTypeDraft(rows))}>
+            <Plus aria-hidden="true" />
+            {t("adminEvents.types.addAction")}
+          </Button>
+        }
       />
 
       <AdminCatalogListState

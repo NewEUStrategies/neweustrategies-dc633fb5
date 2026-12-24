@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 
 import { SectionCard } from "@/components/admin/membership/atoms/SectionCard";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
 import { FormSelect } from "@/components/atoms/FormSelect";
 import { Button } from "@/components/ui/button";
@@ -101,12 +102,12 @@ export function MeteringOverridesCard({ readOnly = false }: { readOnly?: boolean
         </div>
       </div>
       {overridesQ.isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          {t("adminPaywall.overrides.readError")}
-          <Button size="sm" variant="outline" onClick={() => void overridesQ.refetch()}>
-            {t("adminPaywall.overrides.retry")}
-          </Button>
-        </div>
+        <AdminLoadError
+          className="p-0 text-sm"
+          message={t("adminPaywall.overrides.readError")}
+          retrying={overridesQ.isFetching}
+          onRetry={() => void overridesQ.refetch()}
+        />
       ) : overridesQ.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t("common.loading")}
@@ -145,7 +146,7 @@ export function MeteringOverridesCard({ readOnly = false }: { readOnly?: boolean
                   <tr key={row.id} className="border-b border-border last:border-0">
                     <td className="p-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="shrink-0 rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span className="inline-flex h-5 shrink-0 items-center rounded-[6px] bg-muted px-1.5 text-[11px] font-medium leading-none text-muted-foreground">
                           {t(`adminPaywall.overrides.entity.${row.entity_type}`)}
                         </span>
                         <EntityTitle row={row} />
@@ -159,7 +160,6 @@ export function MeteringOverridesCard({ readOnly = false }: { readOnly?: boolean
                     <td className="p-2">
                       <FormSelect
                         aria-label={t("adminPaywall.overrides.policyLabel", { title: row.title })}
-                        className="h-8"
                         value={row.metering_policy}
                         disabled={readOnly || setPolicyM.isPending}
                         onValueChange={(next) => void setPolicy(row, next as MeteringPolicy)}
@@ -186,22 +186,22 @@ export function MeteringOverridesCard({ readOnly = false }: { readOnly?: boolean
               <Button
                 size="icon"
                 variant="outline"
-                className="h-8 w-8"
+
                 aria-label={t("adminPaywall.overrides.prev")}
                 disabled={page === 0 || overridesQ.isFetching}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeft aria-hidden="true" />
               </Button>
               <Button
                 size="icon"
                 variant="outline"
-                className="h-8 w-8"
+
                 aria-label={t("adminPaywall.overrides.next")}
                 disabled={page + 1 >= pages || overridesQ.isFetching}
                 onClick={() => setPage((p) => p + 1)}
               >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                <ChevronRight aria-hidden="true" />
               </Button>
             </div>
           </div>

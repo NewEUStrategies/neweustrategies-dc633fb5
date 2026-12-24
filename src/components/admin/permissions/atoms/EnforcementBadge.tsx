@@ -19,9 +19,9 @@ export function EnforcementBadge({ enforced, className }: EnforcementBadgeProps)
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[10px] font-medium",
+        "inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium leading-none",
         enforced
-          ? "border-primary/40 bg-primary/10 text-primary"
+          ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
           : "border-border bg-muted text-muted-foreground",
         className,
       )}

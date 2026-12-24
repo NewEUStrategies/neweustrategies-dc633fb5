@@ -503,11 +503,16 @@ describe("upsertCropSize", () => {
 
 describe("deleteCropSize", () => {
   it("kasuje dokładnie jeden wiersz po identyfikatorze", async () => {
-    stub().setResponse("custom_crop_sizes", ok(null));
+    stub().setResponse("custom_crop_sizes", ok([{ id: "cs-1" }]));
     await deleteCropSize("cs-1");
     const chain = stub().lastChain("custom_crop_sizes");
     expect(chain?.has("delete")).toBe(true);
     expect(chain?.argsOf("eq")).toEqual(["id", "cs-1"]);
+  });
+
+  it("zero usuniętych wierszy (odmowa RLS) to błąd, nie sukces", async () => {
+    stub().setResponse("custom_crop_sizes", ok([]));
+    await expect(deleteCropSize("cs-1")).rejects.toThrow();
   });
 
   it("błąd kasowania wychodzi na wierzch", async () => {

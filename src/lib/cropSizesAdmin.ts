@@ -6,6 +6,7 @@
 // woła wyłącznie panel. `cropSizes.ts` NIE importuje stąd niczego - także
 // reeksportem.
 import { supabase } from "@/integrations/supabase/client";
+import { assertWritten } from "@/lib/content/confirmedWrite";
 
 export interface CropSize {
   id: string;
@@ -47,6 +48,5 @@ export async function upsertCropSize(
 }
 
 export async function deleteCropSize(id: string): Promise<void> {
-  const { error } = await supabase.from("custom_crop_sizes").delete().eq("id", id);
-  if (error) throw error;
+  assertWritten(await supabase.from("custom_crop_sizes").delete().eq("id", id).select("id"));
 }

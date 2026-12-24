@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Archive, Copy, Link2Off, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Archive, Copy, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { runLinkScanNow } from "@/lib/content/linkMonitor.functions";
 import {
@@ -24,9 +24,13 @@ import {
   waybackSearchUrl,
   waybackTimestampToIso,
 } from "@/lib/content/brokenLinkPolicy";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin/link-monitor")({
+  head: () => adminPageHead("Monitor linków wychodzących", "Zepsute linki we wpisach."),
   component: LinkMonitor,
 });
 
@@ -49,7 +53,12 @@ function LinkMonitor() {
   const [scanning, setScanning] = useState(false);
 
   const queryKey = ["admin", "broken-links"] as const;
-  const { data: broken } = useQuery({
+  const {
+    data: broken,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey,
     queryFn: async (): Promise<BrokenRow[]> => {
       const { data, error } = await supabase
@@ -101,27 +110,27 @@ function LinkMonitor() {
   };
 
   return (
-    <div className="p-4 lg:p-6 max-w-6xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-xl inline-flex items-center gap-2">
-          <Link2Off className="w-5 h-5 text-brand" aria-hidden="true" />
-          {t("admin.linkMonitor.title")}
-        </h1>
-        <Button size="sm" disabled={scanning} onClick={() => void scanNow()}>
-          {scanning ? (
-            <Loader2 className="w-4 h-4 mr-1.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <RefreshCw className="w-4 h-4 mr-1.5" aria-hidden="true" />
-          )}
-          {t("admin.linkMonitor.scanNow")}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground -mt-2">{t("admin.linkMonitor.hint")}</p>
+    <div className="space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        title={t("admin.linkMonitor.title")}
+        description={t("admin.linkMonitor.hint")}
+        actions={
+          <Button disabled={scanning} onClick={() => void scanNow()}>
+            {scanning ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw aria-hidden="true" />
+            )}
+            {t("admin.linkMonitor.scanNow")}
+          </Button>
+        }
+      />
 
       {overThreshold && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+          className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
         >
           <AlertTriangle className="w-5 h-5 shrink-0 text-destructive mt-0.5" aria-hidden="true" />
           <div>
@@ -136,10 +145,16 @@ function LinkMonitor() {
         </div>
       )}
 
-      <div className="rounded-lg border border-border bg-card overflow-x-auto">
-        <table className="w-full text-sm">
+      {/* Po nieudanym odczycie „wszystko działa” byłoby nieprawdą. */}
+      {isError && <AdminLoadError retrying={isFetching} onRetry={() => void refetch()} />}
+
+      <div
+        className="overflow-x-auto rounded-md border border-border bg-card"
+        hidden={isError && rows.length === 0}
+      >
+        <table className="w-full min-w-[760px] text-sm">
           <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th className="px-3 py-2">{t("admin.linkMonitor.colUrl")}</th>
               <th className="px-3 py-2">{t("admin.linkMonitor.colStatus")}</th>
               <th className="px-3 py-2">{t("admin.linkMonitor.colSuggestion")}</th>
@@ -160,7 +175,7 @@ function LinkMonitor() {
                       href={row.url}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
-                      className="block truncate text-brand hover:underline"
+                      className="block truncate text-brand-ink hover:underline"
                       title={row.url}
                     >
                       {row.url}
@@ -175,7 +190,7 @@ function LinkMonitor() {
                         href={archiveHref}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
-                        className="inline-flex items-center gap-1 text-brand hover:underline"
+                        className="inline-flex items-center gap-1 text-brand-ink hover:underline"
                       >
                         <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                         {row.archive_url
@@ -186,15 +201,16 @@ function LinkMonitor() {
                             : t("admin.linkMonitor.archiveSnapshot")
                           : t("admin.linkMonitor.archiveSearch")}
                       </a>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => void copyArchive(archiveHref)}
-                        className="text-muted-foreground hover:text-foreground"
                         title={t("admin.linkMonitor.archiveCopy")}
                         aria-label={t("admin.linkMonitor.archiveCopy")}
                       >
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                        <Copy aria-hidden="true" />
+                      </Button>
                     </div>
                   </td>
                   <td className="px-3 py-2 max-w-[240px]">
@@ -220,8 +236,8 @@ function LinkMonitor() {
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  {t("admin.linkMonitor.empty")}
+                <td colSpan={5} className="px-3 py-4 text-muted-foreground">
+                  {broken === undefined ? t("admin.loading") : t("admin.linkMonitor.empty")}
                 </td>
               </tr>
             )}

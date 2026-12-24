@@ -24,7 +24,6 @@ import {
 import { trustedPublicHost } from "@/lib/http/requestHost";
 import { BUDGET_LAPSED, settleWithinBudget } from "@/lib/asyncBudget";
 import { planNewsSitemap } from "@/lib/seo/newsSitemap";
-import { isSearchIndexingBlocked } from "@/lib/seo/brandDefaults";
 import {
   aiCrawlerGroups,
   buildRobotsTxt,
@@ -231,6 +230,7 @@ async function tenantBlocksIndexing(tenantId: string | null): Promise<boolean> {
   if (!tenantId) return false;
   try {
     const { fetchReadingSettingsValue } = await import("@/lib/server/publishedContent.server");
+    const { isSearchIndexingBlocked } = await import("@/lib/seo/brandDefaults");
     return isSearchIndexingBlocked(await fetchReadingSettingsValue(tenantId));
   } catch (e) {
     console.warn("[seo] robots.txt reading settings unavailable:", e);

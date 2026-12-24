@@ -1,7 +1,7 @@
 // Panel trackera legislacyjnego: CRUD dossier + dodawanie aktualizacji do osi
 // czasu. Aktualizacja z ustawionym etapem przestawia etap dossier (trigger DB)
 // i wysyła alert obserwującym - stąd wyraźny komunikat po zapisie.
-import { useId, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureAdminTrackerI18n } from "@/lib/i18n-admin-tracker";
@@ -9,11 +9,18 @@ import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { BookOpen, Landmark, Plus, RefreshCw, Save } from "lucide-react";
+import { BookOpen, Plus, RefreshCw, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { runTrackerTickNow } from "@/lib/tracker-admin.functions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,11 +32,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { POLICY_AREAS, STAGE_LABELS, stageLabel } from "@/lib/tracker/stages";
+import { StatusBadge } from "@/components/admin/atoms/StatusBadge";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { assertWritten } from "@/lib/content/confirmedWrite";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { usePlatformAdmin } from "@/lib/admin/platformAdmin";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { EU_COUNTRIES, STANCE_META } from "@/lib/tracker/euCountries";
 import { POLICY_RELATIONS, fetchPositions, type PolicyItem } from "@/lib/tracker/queries";
 
 export const Route = createFileRoute("/admin/tracker")({
+  head: () =>
+    adminPageHead(
+      "Tracker UE",
+      "Dossier legislacyjne UE: etapy, stanowiska państw, powiązane akty i oś czasu.",
+    ),
   component: AdminTrackerPage,
 });
 
@@ -99,6 +119,10 @@ function AdminTrackerPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "pl";
   const qc = useQueryClient();
+  // Zapis dossier ma administrator lub redaktor, a ręczna wysyłka obsługuje
+  // kolejki wszystkich najemców, więc zostaje przy administratorze platformy.
+  const canEdit = useCanSaveSettings("editor");
+  const canRunTick = usePlatformAdmin() === true;
 
   const itemsQ = useQuery({
     queryKey: ["admin", "tracker-items"],
@@ -115,6 +139,11 @@ function AdminTrackerPage() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ItemDraft>(EMPTY_ITEM);
+  // „Edytuj" z dołu listy otwiera formularz nad listą - trzeba do niego dojechać.
+  const editorRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (editingId) editorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [editingId]);
   const set = (patch: Partial<ItemDraft>) => setDraft((d) => ({ ...d, ...patch }));
   // JEDEN binder zamiast kilkunastu kopii domknięcia `onChange`: pola różnią
   // się wyłącznie kluczem, a pomyłka w kopii (np. `title_en` wpięty pod pole
@@ -165,11 +194,9 @@ function AdminTrackerPage() {
         status: draft.status,
       };
       if (editingId && editingId !== "new") {
-        const { error } = await supabase
-          .from("eu_policy_items")
-          .update(payload)
-          .eq("id", editingId);
-        if (error) throw error;
+        assertWritten(
+          await supabase.from("eu_policy_items").update(payload).eq("id", editingId).select("id"),
+        );
       } else {
         const { error } = await supabase.from("eu_policy_items").insert(payload);
         if (error) throw error;
@@ -184,53 +211,54 @@ function AdminTrackerPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const items = itemsQ.data ?? [];
+
   return (
-    <div className="space-y-6 p-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Landmark className="h-6 w-6" aria-hidden="true" />
-            {t("adminTracker.euLegislativeTracker")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("adminTracker.dossiersTheirStagesUpdateTimeline")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/admin/tracker-guide">
-              <BookOpen className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {t("adminTracker.howWorks")}
-            </Link>
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => runTickMut.mutate()}
-            disabled={runTickMut.isPending}
-          >
-            <RefreshCw
-              className={`mr-1.5 h-4 w-4 ${runTickMut.isPending ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            {t("adminTracker.runTickNow")}
-          </Button>
-          <Button onClick={startNew}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            {t("adminTracker.newDossier")}
-          </Button>
-        </div>
-      </header>
+    <div className="space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminTracker.euLegislativeTracker")}
+        description={t("adminTracker.dossiersTheirStagesUpdateTimeline")}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link to="/admin/tracker-guide">
+                <BookOpen aria-hidden="true" />
+                {t("adminTracker.howWorks")}
+              </Link>
+            </Button>
+            {canRunTick ? (
+              <Button
+                variant="outline"
+                onClick={() => runTickMut.mutate()}
+                disabled={runTickMut.isPending}
+              >
+                <RefreshCw
+                  className={runTickMut.isPending ? "animate-spin" : undefined}
+                  aria-hidden="true"
+                />
+                {t("adminTracker.runTickNow")}
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button onClick={startNew}>
+                <Plus aria-hidden="true" />
+                {t("adminTracker.newDossier")}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
       {editingId && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              {editingId === "new" ? t("adminTracker.newDossier") : t("adminTracker.editDossier")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <section ref={editorRef} className="scroll-mt-20 rounded-lg border border-border bg-card">
+          <h2 className="mb-3 mt-0">
+            {editingId === "new" ? t("adminTracker.newDossier") : t("adminTracker.editDossier")}
+          </h2>
+          <div className="space-y-3">
             <div className="grid gap-3 md:grid-cols-2">
-              <TextField label="Slug" placeholder="ai-act" {...bind("slug")} />
+              <TextField label={t("adminTracker.slug")} placeholder="ai-act" {...bind("slug")} />
               <TextField
                 label={t("adminTracker.reference")}
                 placeholder="COM(2026) 123"
@@ -265,10 +293,10 @@ function AdminTrackerPage() {
                 <SelectItem value="2">2 - {t("adminTracker.medium")}</SelectItem>
                 <SelectItem value="3">3 - {t("adminTracker.key")}</SelectItem>
               </ChoiceField>
-              <ChoiceField label="Status" {...bind("status")}>
-                <SelectItem value="draft">draft</SelectItem>
-                <SelectItem value="published">published</SelectItem>
-                <SelectItem value="archived">archived</SelectItem>
+              <ChoiceField label={t("adminTracker.statusLabel")} {...bind("status")}>
+                <SelectItem value="draft">{t("adminTracker.status.draft")}</SelectItem>
+                <SelectItem value="published">{t("adminTracker.status.published")}</SelectItem>
+                <SelectItem value="archived">{t("adminTracker.status.archived")}</SelectItem>
               </ChoiceField>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
@@ -303,51 +331,62 @@ function AdminTrackerPage() {
             <TextField label={t("adminTracker.sourceUrl")} {...bind("source_url")} />
             <div className="flex gap-2">
               <Button disabled={saveItem.isPending} onClick={() => saveItem.mutate()}>
-                <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                <Save aria-hidden="true" />
                 {t("adminTracker.save")}
               </Button>
               <Button variant="ghost" onClick={() => setEditingId(null)}>
                 {t("adminTracker.cancel")}
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
-      <div className="space-y-2">
-        {(itemsQ.data ?? []).map((it) => (
-          <div
-            key={it.id}
-            className="flex items-center justify-between gap-3 rounded-md border border-border/60 px-3 py-2"
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium">
-                  {pickLocalized(it, "title", lang)}
-                </span>
-                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px]">
-                  {it.status}
-                </span>
+      {itemsQ.isError ? (
+        <AdminLoadError
+          message={t("adminTracker.loadFailed")}
+          retrying={itemsQ.isFetching}
+          onRetry={() => void itemsQ.refetch()}
+        />
+      ) : itemsQ.isLoading ? (
+        <p className="text-muted-foreground">{t("adminTracker.loading")}</p>
+      ) : items.length === 0 ? (
+        <p className="py-6 text-muted-foreground">{t("adminTracker.empty")}</p>
+      ) : (
+        <ul className="m-0 list-none divide-y divide-border rounded-md border border-border bg-card p-0">
+          {items.map((it) => (
+            <li
+              key={it.id}
+              className="flex flex-col gap-2 px-3 py-2 md:flex-row md:items-center md:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="min-w-0 truncate font-medium">
+                    {pickLocalized(it, "title", lang)}
+                  </span>
+                  <StatusBadge
+                    status={it.status}
+                    label={t(`adminTracker.status.${it.status}`, { defaultValue: it.status })}
+                  />
+                </div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {stageLabel(it.stage, lang)} · /{it.slug}
+                </div>
               </div>
-              <div className="text-xs text-muted-foreground">
-                {stageLabel(it.stage, lang)} · /{it.slug}
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <Button variant="outline" size="sm" onClick={() => startEdit(it)}>
-                {t("adminTracker.edit")}
-              </Button>
-              <PositionsButton itemId={it.id} label={t("adminTracker.positions")} />
-              <LinksButton
-                itemId={it.id}
-                allItems={itemsQ.data ?? []}
-                label={t("adminTracker.links")}
-              />
-              <AddUpdateButton itemId={it.id} label={t("adminTracker.update")} />
-            </div>
-          </div>
-        ))}
-      </div>
+              {canEdit ? (
+                <div className="flex flex-wrap gap-1 md:shrink-0">
+                  <Button variant="outline" onClick={() => startEdit(it)}>
+                    {t("adminTracker.edit")}
+                  </Button>
+                  <PositionsButton itemId={it.id} label={t("adminTracker.positions")} />
+                  <LinksButton itemId={it.id} allItems={items} label={t("adminTracker.links")} />
+                  <AddUpdateButton itemId={it.id} label={t("adminTracker.update")} />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -537,28 +576,29 @@ function PositionsButton({ itemId, label }: { itemId: string; label: string }) {
 
   if (!open) {
     return (
-      <Button variant="secondary" size="sm" onClick={openDialog}>
+      <Button variant="ghost" onClick={openDialog}>
         {label}
       </Button>
     );
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="dialog"
-      aria-label={t("adminTracker.memberStatePositions")}
-    >
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-lg bg-background shadow-lg">
-        <div className="border-b border-border/60 px-5 py-4">
-          <h3 className="text-base font-semibold">{t("adminTracker.memberStatePositions")}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("adminTracker.rowWithoutStancePublishedNote")}
-          </p>
-        </div>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4">
+    <Dialog open onOpenChange={setOpen}>
+      <DialogContent className="flex max-h-[85dvh] max-w-3xl flex-col">
+        <DialogHeader>
+          <DialogTitle>{t("adminTracker.memberStatePositions")}</DialogTitle>
+          <DialogDescription>{t("adminTracker.rowWithoutStancePublishedNote")}</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
           {existingQ.isLoading ? (
-            <p className="text-sm text-muted-foreground">{t("adminTracker.loading")}</p>
+            <p className="text-muted-foreground">{t("adminTracker.loading")}</p>
+          ) : existingQ.isError ? (
+            // Pusty formularz po nieudanym odczycie zapisałby się jako „brak stanowisk".
+            <AdminLoadError
+              message={t("adminTracker.positionsLoadFailed")}
+              retrying={existingQ.isFetching}
+              onRetry={() => void existingQ.refetch()}
+            />
           ) : (
             EU_COUNTRIES.map((c) => {
               const row = rowFor(c.code);
@@ -567,7 +607,7 @@ function PositionsButton({ itemId, label }: { itemId: string; label: string }) {
                   key={c.code}
                   className="grid items-center gap-2 md:grid-cols-[9rem_10rem_1fr_1fr]"
                 >
-                  <span className="text-sm font-medium">{lang === "en" ? c.en : c.pl}</span>
+                  <span className="font-medium">{lang === "en" ? c.en : c.pl}</span>
                   <Select value={row.stance} onValueChange={(v) => setRow(c.code, { stance: v })}>
                     <SelectTrigger aria-label={`${c.code} - ${t("adminTracker.stance")}`}>
                       <SelectValue />
@@ -600,17 +640,17 @@ function PositionsButton({ itemId, label }: { itemId: string; label: string }) {
             })
           )}
         </div>
-        <div className="flex gap-2 border-t border-border/60 px-5 py-4">
-          <Button disabled={save.isPending || existingQ.isLoading} onClick={() => save.mutate()}>
-            <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            {t("adminTracker.savePositions")}
-          </Button>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>
             {t("adminTracker.cancel")}
           </Button>
-        </div>
-      </div>
-    </div>
+          <Button disabled={save.isPending || !existingQ.isSuccess} onClick={() => save.mutate()}>
+            <Save aria-hidden="true" />
+            {t("adminTracker.savePositions")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -693,7 +733,7 @@ function LinksButton({
 
   if (!open) {
     return (
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="ghost" onClick={() => setOpen(true)}>
         {label}
       </Button>
     );
@@ -704,35 +744,42 @@ function LinksButton({
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="dialog"
-      aria-label={t("adminTracker.relatedFiles")}
-    >
-      <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg bg-background shadow-lg">
-        <div className="border-b border-border/60 px-5 py-4">
-          <h3 className="text-base font-semibold">{t("adminTracker.relatedFiles")}</h3>
-        </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          {(linksQ.data ?? []).map((l) => (
-            <div
-              key={l.related_item_id}
-              className="flex items-center gap-2 rounded-md border border-border/60 px-3 py-2 text-sm"
-            >
-              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px]">{l.relation}</span>
-              <span className="truncate">{titleOf(l.related_item_id)}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto shrink-0 text-destructive"
-                onClick={() => removeLink.mutate(l.related_item_id)}
-              >
-                {t("adminTracker.remove")}
-              </Button>
-            </div>
-          ))}
-          {(linksQ.data?.length ?? 0) === 0 && !linksQ.isLoading && (
-            <p className="text-sm text-muted-foreground">{t("adminTracker.linksYet")}</p>
+    <Dialog open onOpenChange={setOpen}>
+      <DialogContent className="flex max-h-[85dvh] flex-col">
+        <DialogHeader>
+          <DialogTitle>{t("adminTracker.relatedFiles")}</DialogTitle>
+          <DialogDescription>{t("adminTracker.relatedFilesHint")}</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+          {linksQ.isError ? (
+            <AdminLoadError
+              message={t("adminTracker.linksLoadFailed")}
+              retrying={linksQ.isFetching}
+              onRetry={() => void linksQ.refetch()}
+            />
+          ) : null}
+          {(linksQ.data ?? []).length > 0 ? (
+            <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
+              {(linksQ.data ?? []).map((l) => (
+                <li key={l.related_item_id} className="flex items-center gap-2 px-3 py-1.5">
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t(`adminTracker.relations.${l.relation}`, { defaultValue: l.relation })}
+                  </span>
+                  <span className="min-w-0 truncate">{titleOf(l.related_item_id)}</span>
+                  <Button
+                    variant="ghost"
+                    className="ml-auto shrink-0 text-destructive"
+                    disabled={removeLink.isPending}
+                    onClick={() => removeLink.mutate(l.related_item_id)}
+                  >
+                    {t("adminTracker.remove")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {linksQ.isSuccess && linksQ.data.length === 0 && (
+            <p className="text-muted-foreground">{t("adminTracker.linksYet")}</p>
           )}
           <div className="grid gap-2 border-t border-border/60 pt-3 md:grid-cols-[1fr_10rem]">
             <Select value={targetId} onValueChange={setTargetId}>
@@ -754,24 +801,24 @@ function LinksButton({
               <SelectContent>
                 {POLICY_RELATIONS.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {r}
+                    {t(`adminTracker.relations.${r}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
         </div>
-        <div className="flex gap-2 border-t border-border/60 px-5 py-4">
-          <Button disabled={!targetId || addLink.isPending} onClick={() => addLink.mutate()}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            {t("adminTracker.addLink")}
-          </Button>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>
             {t("adminTracker.close")}
           </Button>
-        </div>
-      </div>
-    </div>
+          <Button disabled={!targetId || addLink.isPending} onClick={() => addLink.mutate()}>
+            <Plus aria-hidden="true" />
+            {t("adminTracker.addLink")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -821,21 +868,20 @@ function AddUpdateButton({ itemId, label }: { itemId: string; label: string }) {
 
   if (!open) {
     return (
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+      <Button variant="ghost" onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" />
         {label}
       </Button>
     );
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="dialog"
-      aria-label={t("adminTracker.addUpdate")}
-    >
-      <div className="w-full max-w-lg space-y-3 rounded-lg bg-background p-5 shadow-lg">
-        <h3 className="text-base font-semibold">{t("adminTracker.addUpdate")}</h3>
+    <Dialog open onOpenChange={setOpen}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t("adminTracker.addUpdate")}</DialogTitle>
+          <DialogDescription>{t("adminTracker.addUpdateHint")}</DialogDescription>
+        </DialogHeader>
         <TextField
           label={t("adminTracker.updateNotePl")}
           multiline
@@ -865,18 +911,18 @@ function AddUpdateButton({ itemId, label }: { itemId: string; label: string }) {
           value={sourceUrl}
           onValueChange={setSourceUrl}
         />
-        <div className="flex gap-2">
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            {t("adminTracker.cancel")}
+          </Button>
           <Button
             disabled={save.isPending || notePl.trim().length < 3 || noteEn.trim().length < 3}
             onClick={() => save.mutate()}
           >
             {t("adminTracker.publish")}
           </Button>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            {t("adminTracker.cancel")}
-          </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

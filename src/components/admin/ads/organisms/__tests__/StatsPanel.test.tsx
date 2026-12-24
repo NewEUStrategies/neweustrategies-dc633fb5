@@ -18,7 +18,7 @@
 // atrapa lancucha PostgREST umie oddac sam licznik (`okCount`), i tak wlasnie
 // jest tu odwzorowana.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { fail, ok, okCount, type RecordedChain, type SupabaseFromStub } from "@/test/supabaseChain";
 import { axeViolations, summarize } from "@/test/axe";
 import type { AdSlot } from "@/lib/ads/types";
@@ -120,13 +120,26 @@ describe("StatsPanel - stany tabeli", () => {
     expect(db().lastChain("ad_slots")?.argsOf("select")).toEqual([AD_SLOT_PICKER_COLUMNS]);
   });
 
-  it("ODMOWA odczytu slotow konczy sie pusta tabela, a nie wieczna ladowarka", async () => {
-    // Panel czyta `data` bez zagladania do `error`. To ustalone zachowanie:
-    // gorzej byloby, gdyby tabela stala na „wczytuje" i wygladala na zawieszona.
+  it("ODMOWA odczytu slotow to komunikat z ponowieniem, a nie pusta tabela", async () => {
+    // Pusta tabela po odmowie mowila „nie masz slotow"; wieczna ladowarka -
+    // „jeszcze chwila". Ani jedno, ani drugie nie jest prawda.
     db().setResponse("ad_slots", fail("permission denied", "42501"));
     withCounts({});
     render(<StatsPanel />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("adsAdmin.stats.loadError");
+    expect(screen.queryByText("adsAdmin.stats.empty")).toBeNull();
+
+    db().setResponse("ad_slots", ok([]));
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
     expect(await screen.findByText("adsAdmin.stats.empty")).toBeInTheDocument();
+  });
+
+  it("ODMOWA licznikow nie moze wygladac jak zero wyswietlen", async () => {
+    db().setResponse("ad_slots", ok([SLOT_A]));
+    db().setResponse("ad_events", fail("permission denied", "42501"));
+    render(<StatsPanel />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("adsAdmin.stats.loadError");
+    expect(screen.queryByText("0")).toBeNull();
   });
 });
 

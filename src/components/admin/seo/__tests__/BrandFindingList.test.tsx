@@ -88,11 +88,15 @@ describe("BrandFindingList", () => {
     expect(screen.getByText("adminSeoHub.finding.homepageNoindex")).toBeTruthy();
   });
 
-  it("obie wagi naraz renderują się w PODANEJ kolejności", () => {
-    // Kolejność jest kontraktem audytu (błędy przed ostrzeżeniami) - lista nie
-    // ma prawa jej przestawiać.
-    render(<BrandFindingList findings={[error, warning]} emptyKey="adminSeoHub.allGood" />);
+  it("wszystkie wagi stoją w JEDNEJ liście, najpilniejsze na górze", () => {
+    const info: BrandFinding = {
+      id: "titleBrandStripped",
+      severity: "info",
+      params: { brand: "Marka" },
+    };
+    render(<BrandFindingList findings={[info, warning, error]} emptyKey="adminSeoHub.allGood" />);
+    expect(screen.getAllByRole("list")).toHaveLength(1);
     const rows = screen.getAllByTestId("brand-finding");
-    expect(rows.map((r) => r.getAttribute("data-severity"))).toEqual(["error", "warning"]);
+    expect(rows.map((r) => r.getAttribute("data-severity"))).toEqual(["error", "warning", "info"]);
   });
 });

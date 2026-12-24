@@ -1,6 +1,6 @@
 // Admin route: manage global "Custom Meta" definitions per tenant.
 // Each definition becomes a per-post field on the post editor.
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { errorMessageOf } from "@/lib/errors/errorMessage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { ensureI18n as ensureAdminMiscRoutesI18n } from "@/lib/i18n-admin-misc-routes";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { FloatingInput } from "@/components/ui/floating-input";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -18,6 +18,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRequiredTenant } from "@/hooks/useAuth";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import {
   listCustomMetaDefs,
   addCustomMetaDef,
@@ -34,15 +38,11 @@ export const Route = createFileRoute("/admin/custom-meta")({
   component: CustomMetaAdmin,
   head: () =>
     adminPageHead(
-      "Custom meta fields",
-      "Define global custom meta fields available on every post. New European Strategies administration.",
+      "Własne metadane",
+      "Dodatkowe pola wpisu, np. czas przygotowania albo poziom trudności.",
     ),
-  errorComponent: ({ error }) => (
-    <div role="alert" className="p-6">
-      {errorMessageOf(error)}
-    </div>
-  ),
-  notFoundComponent: () => <div className="p-6">404</div>,
+  errorComponent: ({ error }) => <div role="alert">{errorMessageOf(error)}</div>,
+  notFoundComponent: () => <div>404</div>,
 });
 
 // `position: null` = pozycja automatyczna, liczona przy KAŻDYM renderze z
@@ -83,7 +83,7 @@ function CustomMetaAdmin() {
   const { t } = useTranslation();
   const tenantId = useRequiredTenant();
   const qc = useQueryClient();
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["customMetaDefs", tenantId] as const,
     queryFn: () => listCustomMetaDefs(tenantId),
   });
@@ -98,7 +98,9 @@ function CustomMetaAdmin() {
   // dawało dwa zapisy i dwa toasty, a drugi INSERT tego samego klucza kończy się
   // już komunikatem o zajętym kluczu.
   const [saving, setSaving] = useState<Draft | null>(null);
-  const iconFieldId = useId();
+  const fieldId = useId();
+  const iconFieldId = `${fieldId}-icon`;
+  const canEdit = useCanSaveSettings("editor");
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["customMetaDefs"] });
 
@@ -208,131 +210,148 @@ function CustomMetaAdmin() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-2xl">{t("adminMiscRoutes.customMeta.pageTitle")}</h1>
-          <p className="text-sm text-muted-foreground">{t("adminMiscRoutes.customMeta.intro")}</p>
-        </div>
-        <Link to="/admin" className="text-sm text-brand underline">
-          ← Admin
-        </Link>
-      </header>
+    <div className="max-w-4xl space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminMiscRoutes.customMeta.pageTitle")}
+        description={t("adminMiscRoutes.customMeta.intro")}
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
-      <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-        <h2 className="text-sm font-semibold">
-          {editingId
-            ? t("adminMiscRoutes.customMeta.sectionEdit")
-            : t("adminMiscRoutes.customMeta.sectionAdd")}
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <FloatingInput
-              label={t("adminMiscRoutes.customMeta.keyLabel")}
-              value={draft.key}
-              onChange={(e) => setDraft({ ...draft, key: e.target.value })}
-              maxLength={KEY_MAX_LENGTH}
-              disabled={!!editingId}
-            />
-          </div>
-          <div>
-            {/* Bez powiązania etykiety lista ikon nie ma nazwy dla czytnika ekranu. */}
-            <Label htmlFor={iconFieldId}>{t("adminMiscRoutes.customMeta.icon")}</Label>
-            <Select value={draft.icon} onValueChange={(v) => setDraft({ ...draft, icon: v })}>
-              <SelectTrigger id={iconFieldId}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CUSTOM_META_ICON_NAMES.map((n) => (
-                  <SelectItem key={n} value={n}>
-                    {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <FloatingInput
-            label={t("adminMiscRoutes.customMeta.labelPl")}
-            value={draft.label_pl}
-            onChange={(e) => setDraft({ ...draft, label_pl: e.target.value })}
-          />
-          <FloatingInput
-            label={t("adminMiscRoutes.customMeta.labelEn")}
-            value={draft.label_en}
-            onChange={(e) => setDraft({ ...draft, label_en: e.target.value })}
-          />
-          <FloatingInput
-            label={t("adminMiscRoutes.customMeta.position")}
-            type="number"
-            value={draft.position ?? nextPosition}
-            onChange={(e) => setDraft({ ...draft, position: Number(e.target.value) || 0 })}
-          />
-        </div>
-        <div className="flex gap-2 justify-end">
-          {editingId && (
-            <Button variant="outline" onClick={() => setDraft(EMPTY_DRAFT)}>
-              {t("common.cancel")}
-            </Button>
-          )}
-          {/* Bez wczytanej listy nie da się sprawdzić zajętości klucza ani
-              policzyć końca listy. */}
-          <Button onClick={save} disabled={saving !== null || !data}>
+      {canEdit ? (
+        <section className="space-y-3 rounded-lg border border-border bg-card">
+          <h2 className="m-0">
             {editingId
-              ? t("adminMiscRoutes.customMeta.saveChanges")
-              : t("adminMiscRoutes.customMeta.add")}
-          </Button>
-        </div>
-      </section>
+              ? t("adminMiscRoutes.customMeta.sectionEdit")
+              : t("adminMiscRoutes.customMeta.sectionAdd")}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <div>
+                <Label htmlFor={`${fieldId}-keyLabel`}>
+                  {t("adminMiscRoutes.customMeta.keyLabel")}
+                </Label>
+                <Input
+                  id={`${fieldId}-keyLabel`}
+                  value={draft.key}
+                  onChange={(e) => setDraft({ ...draft, key: e.target.value })}
+                  maxLength={KEY_MAX_LENGTH}
+                  disabled={!!editingId}
+                />
+              </div>
+            </div>
+            <div>
+              {/* Bez powiązania etykiety lista ikon nie ma nazwy dla czytnika ekranu. */}
+              <Label htmlFor={iconFieldId}>{t("adminMiscRoutes.customMeta.icon")}</Label>
+              <Select value={draft.icon} onValueChange={(v) => setDraft({ ...draft, icon: v })}>
+                <SelectTrigger id={iconFieldId}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CUSTOM_META_ICON_NAMES.map((n) => (
+                    <SelectItem key={n} value={n}>
+                      {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor={`${fieldId}-labelPl`}>
+                {t("adminMiscRoutes.customMeta.labelPl")}
+              </Label>
+              <Input
+                id={`${fieldId}-labelPl`}
+                value={draft.label_pl}
+                onChange={(e) => setDraft({ ...draft, label_pl: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor={`${fieldId}-labelEn`}>
+                {t("adminMiscRoutes.customMeta.labelEn")}
+              </Label>
+              <Input
+                id={`${fieldId}-labelEn`}
+                value={draft.label_en}
+                onChange={(e) => setDraft({ ...draft, label_en: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor={`${fieldId}-position`}>
+                {t("adminMiscRoutes.customMeta.position")}
+              </Label>
+              <Input
+                id={`${fieldId}-position`}
+                type="number"
+                value={draft.position ?? nextPosition}
+                onChange={(e) => setDraft({ ...draft, position: Number(e.target.value) || 0 })}
+              />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            {editingId && (
+              <Button variant="outline" onClick={() => setDraft(EMPTY_DRAFT)}>
+                {t("common.cancel")}
+              </Button>
+            )}
+            {/* Bez wczytanej listy nie da się sprawdzić zajętości klucza ani
+              policzyć końca listy. */}
+            <Button onClick={save} disabled={saving !== null || !data}>
+              {editingId
+                ? t("adminMiscRoutes.customMeta.saveChanges")
+                : t("adminMiscRoutes.customMeta.add")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
-      <section className="rounded-lg border border-border bg-card overflow-hidden">
-        <h2 className="text-sm font-semibold px-4 py-3 border-b border-border">
-          {t("adminMiscRoutes.customMeta.definedFields")}
-        </h2>
+      <section className="space-y-2">
+        <h2 className="m-0">{t("adminMiscRoutes.customMeta.definedFields")}</h2>
         {isLoading ? (
-          <div className="p-4 text-sm text-muted-foreground">...</div>
+          <p className="text-muted-foreground">{t("admin.loading")}</p>
         ) : error && !data ? (
           // Nieudany odczyt to nie „Brak definicji.” - ten napis zachęcał do
           // dodania klucza, który już istnieje.
-          <div role="alert" className="p-4 text-sm text-destructive">
-            {error.message || t("adminMiscRoutes.customMeta.genericError")}
-          </div>
+          <AdminLoadError
+            message={error.message || t("adminMiscRoutes.customMeta.genericError")}
+            retrying={isFetching}
+            onRetry={() => void refetch()}
+          />
         ) : defs.length === 0 ? (
-          <div className="p-4 text-sm text-muted-foreground">
-            {t("adminMiscRoutes.customMeta.empty")}
-          </div>
+          <p className="text-muted-foreground">{t("adminMiscRoutes.customMeta.empty")}</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="m-0 list-none divide-y divide-border rounded-md border border-border bg-card p-0">
             {defs.map((d) => (
-              <li key={d.id} className="flex items-center gap-3 px-4 py-3">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground w-10">
+              <li key={d.id} className="flex items-center gap-3 px-3 py-2">
+                <div className="w-8 shrink-0 text-xs tabular-nums text-muted-foreground">
                   {d.position}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold truncate">
-                    {d.label_pl || d.label_en || d.key}
-                  </div>
+                  <div className="truncate font-medium">{d.label_pl || d.label_en || d.key}</div>
                   <div className="text-xs text-muted-foreground truncate">
                     {t("adminMiscRoutes.customMeta.iconMeta", { key: d.key, icon: d.icon })}
                   </div>
                 </div>
-                {/* Lista trzyma ten wiersz sprzed trwającego zapisu: wczytany teraz
+                {canEdit ? (
+                  <>
+                    {/* Lista trzyma ten wiersz sprzed trwającego zapisu: wczytany teraz
                     formularz przeżyłby zapis, a kolejne „Zapisz zmiany” cofało go. */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => edit(d)}
-                  disabled={saving?.id === d.id}
-                >
-                  {t("adminMiscRoutes.customMeta.edit")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => remove(d.id)}
-                  className="text-destructive"
-                >
-                  {t("adminMiscRoutes.customMeta.remove")}
-                </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => edit(d)}
+                      disabled={saving?.id === d.id}
+                    >
+                      {t("adminMiscRoutes.customMeta.edit")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => remove(d.id)}
+                      className="text-destructive"
+                    >
+                      {t("adminMiscRoutes.customMeta.remove")}
+                    </Button>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>
