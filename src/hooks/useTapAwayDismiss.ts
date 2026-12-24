@@ -23,6 +23,8 @@ export function useTapAwayDismiss(
   enabled: boolean,
   ref: RefObject<Element | null>,
   dismiss: () => void,
+  /** Druga część tego samego elementu, np. jego dymek w portalu. */
+  also?: RefObject<Element | null>,
 ): void {
   useEffect(() => {
     if (!enabled || typeof document === "undefined") return;
@@ -32,12 +34,13 @@ export function useTapAwayDismiss(
       // `composedPath` zamiast `contains`, bo cel może leżeć w cieniu (SVG
       // w portalu, web component) - a wtedy `contains` zwraca fałsz dla
       // elementu, który wizualnie jest wewnątrz.
-      const inside = e.composedPath().includes(root);
+      const path = e.composedPath();
+      const inside = path.includes(root) || (also?.current && path.includes(also.current));
       if (!inside) dismiss();
     };
     // `capture`, żeby zdjęcie stanu wyprzedziło handlery, które mogą zdarzenie
     // zatrzymać (karuzele, panele przesuwane palcem).
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [enabled, ref, dismiss]);
+  }, [enabled, ref, dismiss, also]);
 }

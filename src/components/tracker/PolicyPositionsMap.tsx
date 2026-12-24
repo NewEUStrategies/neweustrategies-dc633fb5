@@ -313,7 +313,6 @@ export function PolicyPositionsMap({
           x={shown?.x ?? 0}
           y={shown?.y ?? 0}
           containerWidth={width}
-          avoidAnchor
           nameOnly={shownPosition === undefined}
           title={shownName ?? ""}
           rows={

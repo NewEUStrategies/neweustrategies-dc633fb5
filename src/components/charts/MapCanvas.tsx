@@ -369,7 +369,6 @@ export default function MapCanvas({
         x={shown?.x ?? 0}
         y={shown?.y ?? 0}
         containerWidth={drawWidth}
-        avoidAnchor
         title={
           shown?.division ? divisionName(shown.division) : shown !== null ? nameOf(shown.id) : ""
         }

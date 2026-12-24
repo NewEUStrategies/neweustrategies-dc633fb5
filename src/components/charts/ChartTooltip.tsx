@@ -66,13 +66,13 @@ interface ChartTooltipProps {
   x: number;
   y: number;
   containerWidth: number;
-  /** Nad mapą zostaw miejsce na wskazany region również na wąskim ekranie. */
-  avoidAnchor?: boolean;
   title: string;
   /** Dopisek pod tytułem - np. oznaczenie, że kategoria jest prognozą. */
   note?: string;
   rows: TooltipRow[];
   facts?: readonly TooltipFact[];
+  /** Etykiety wierszy to nazwy z danych, a nie krótkie słowa: dostają szerszą kolumnę. */
+  namedFacts?: boolean;
   /** Linia źródła na dole („Źródło: Twoje dane"); null = brak. */
   source?: string | null;
   /** Sama nazwa (np. państwa) - dymek bez wartości i bez minimalnej szerokości. */
@@ -103,11 +103,11 @@ export function ChartTooltip({
   x,
   y,
   containerWidth,
-  avoidAnchor = false,
   title,
   note,
   rows,
   facts = [],
+  namedFacts = false,
   source = null,
   nameOnly = false,
 }: ChartTooltipProps) {
@@ -150,7 +150,7 @@ export function ChartTooltip({
     // bo sygnatura komponentu przekazuje wyłącznie szerokość.
     const containerH = ref.current?.offsetParent?.clientHeight ?? h + 2 * EDGE_PAD;
     const { left, top } = tooltipPlace(
-      { x, y, w, h, width: containerWidth, height: containerH, avoidAnchor },
+      { x, y, w, h, width: containerWidth, height: containerH },
       labels.current,
     );
     style = {
@@ -208,7 +208,7 @@ export function ChartTooltip({
         </dl>
       )}
       {shownFacts.length > 0 && (
-        <dl className="neh-tip-facts">
+        <dl className="neh-tip-facts" data-named={namedFacts || undefined}>
           {shownFacts.map((fact) => (
             <Fragment key={fact.label}>
               <dt>{fact.label}</dt>

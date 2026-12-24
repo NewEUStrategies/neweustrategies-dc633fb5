@@ -474,6 +474,7 @@
   --chart-negative-text: #f07070;
   --chart-warn: #b49cf0;
   --chart-s-alt-t: #9aa6b5;
+  --chart-ink3: #b9b2ab;
 }
 .neh-tooltip {
   position: absolute;
@@ -482,7 +483,7 @@
   z-index: 30;
   pointer-events: none;
   min-width: 8rem;
-  max-width: 300px;
+  max-width: min(300px, 100% - 8px);
   border: 0;
   border-radius: 6px;
   background: var(--chart-tip-bg);
@@ -513,6 +514,9 @@
   padding-top: 6px;
   border-top: 1px solid rgb(255 255 255 / 0.12);
 }
+.neh-tip-facts[data-named] {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+}
 .neh-tip-facts dt {
   color: var(--chart-tip-mute);
   font-size: 11px;
@@ -525,6 +529,22 @@
 }
 .neh-tip-facts dd[data-wide="true"] {
   text-align: left;
+}
+/* Ćwiartka kolumny: na tekst zostaje ok. 90 px, więc wartość stoi pod nazwą. */
+@container (max-width: 200px) {
+  .neh-tooltip {
+    min-width: 0;
+  }
+  .neh-tooltip dl > div {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .neh-tooltip .neh-tip-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .neh-tooltip .neh-tip-facts dd {
+    text-align: left;
+  }
 }
 .neh-tip-source {
   margin-top: 6px;
@@ -540,7 +560,9 @@
 .neh-metric-tip {
   position: fixed;
   z-index: 60;
-  pointer-events: none;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--chart-tip-border, var(--border));
   border-radius: var(--chart-radius, 6px);
   background: var(--chart-tip-bg);

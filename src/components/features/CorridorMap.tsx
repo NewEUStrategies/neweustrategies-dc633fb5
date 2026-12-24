@@ -354,7 +354,6 @@ function Corridors({ config, lang, className }: Props) {
             x={tip?.x ?? 0}
             y={tip?.y ?? 0}
             containerWidth={width}
-            avoidAnchor
             title={route === null ? "" : nameOf(route)}
             rows={[]}
             facts={

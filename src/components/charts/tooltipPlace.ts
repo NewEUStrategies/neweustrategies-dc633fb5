@@ -1,8 +1,8 @@
 // Miejsce dymka przy wskazanym punkcie.
 //
 // Dymek nigdy nie wychodzi poza rysunek: odbicie w lewo wynika z braku miejsca po prawej, nie ze
-// stałego progu szerokości. Gdy w tym miejscu zasłoniłby napisy (`data-tip-avoid`), przechodzi na
-// stronę punktu, po której zasłania najmniej.
+// stałego progu szerokości. Na rysunku za wąskim na obie strony staje nad punktem albo pod nim, żeby
+// go nie zasłonić. Gdy zasłoniłby napisy (`data-tip-avoid`), przechodzi tam, gdzie zasłania najmniej.
 
 /** Margines bezpieczeństwa od krawędzi rysunku, w px. */
 export const EDGE_PAD = 4;
@@ -27,8 +27,6 @@ interface TipAnchor {
   /** Rozmiar rysunku. */
   width: number;
   height: number;
-  /** Nad mapą zostaw wskazane miejsce odkryte także na wąskim ekranie. */
-  avoidAnchor?: boolean;
 }
 
 const shared = (a: TipBox, b: TipBox) =>
@@ -36,7 +34,7 @@ const shared = (a: TipBox, b: TipBox) =>
   Math.max(0, Math.min(a.top + a.h, b.top + b.h) - Math.max(a.top, b.top));
 
 export function tooltipPlace(
-  { x, y, w, h, width, height, avoidAnchor }: TipAnchor,
+  { x, y, w, h, width, height }: TipAnchor,
   labels: readonly TipBox[] = [],
 ): { left: number; top: number } {
   const across = (left: number) =>
@@ -48,7 +46,7 @@ export function tooltipPlace(
   if (left + w > width - EDGE_PAD) left = x - ANCHOR_GAP - w;
   left = across(left);
   let top = y - h / 2;
-  if (avoidAnchor && left < x + ANCHOR_GAP && left + w > x - ANCHOR_GAP) {
+  if (left < x + ANCHOR_GAP && left + w > x - ANCHOR_GAP) {
     left = Math.max(EDGE_PAD, Math.min(x - w / 2, width - w - EDGE_PAD));
     top = y >= h + ANCHOR_GAP + EDGE_PAD || y > height / 2 ? y - h - ANCHOR_GAP : y + ANCHOR_GAP;
   }

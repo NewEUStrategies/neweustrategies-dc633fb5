@@ -19,8 +19,8 @@
 //   * tooltip objaśniający, który stracił którekolwiek z pięciu pól albo ich
 //     kolejność (kolejność jest tu całą wartością - czytelnik uczy się, gdzie
 //     czego szukać).
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Json } from "@/lib/content-model/json";
 import { freezeClock } from "@/test/time";
 import { parseChartConfig } from "@/lib/charts/parse";
@@ -705,23 +705,30 @@ describe("MetricTooltip - tooltip objaśniający", () => {
   });
 
   it("otwiera się na HOVER, na FOCUS i na KLIK - bez dotyku wykres jest nieużywalny", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    // Dymek znika po zwłoce, w której czytelnik może na niego najechać.
+    const later = () => act(() => vi.advanceTimersByTime(1000));
     render(<Chart config={cfg(WITH_METRIC)} lang="pl" />);
     const trigger = screen.getByRole("button", { name: /ROIC/ });
 
     fireEvent.pointerEnter(trigger);
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
     fireEvent.pointerLeave(trigger);
+    later();
     expect(screen.queryByRole("tooltip")).toBeNull();
 
     fireEvent.focus(trigger);
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
     fireEvent.blur(trigger);
+    later();
     expect(screen.queryByRole("tooltip")).toBeNull();
 
     // Klik PRZYPINA dymek: na dotyku kursor zsuwa się natychmiast, więc bez
     // przypięcia dymek zamykałby się w tej samej chwili, w której się otworzył.
     fireEvent.click(trigger);
     fireEvent.pointerLeave(trigger);
+    later();
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
   });
 

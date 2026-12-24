@@ -151,7 +151,6 @@ export function MapCountries({
         x={pointed?.x ?? 0}
         y={pointed?.y ?? 0}
         containerWidth={pointed?.width ?? 0}
-        avoidAnchor
         nameOnly
         title={shown ? countryName(shown, lang) : ""}
         rows={[]}
