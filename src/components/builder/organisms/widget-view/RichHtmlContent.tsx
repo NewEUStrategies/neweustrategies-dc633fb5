@@ -93,7 +93,7 @@ export function RichHtmlContent({ html, className, style }: RichHtmlProps) {
   return (
     <>
       {body}
-      {notes.length > 0 && <FootnoteTooltips notes={notes} containerRef={ref} />}
+      {notes.length > 0 && <FootnoteTooltips notes={notes} containerRef={ref} dialogs={false} />}
     </>
   );
 }

@@ -218,10 +218,14 @@ function unbakeFootnotes(html: string): string {
   return used.size === section.split("<li").length - 1 ? out : html;
 }
 
-/** Zajmuje numery, które treść ma zapisane na stałe - nowe `[fn]` ich nie powtórzą. */
+/**
+ * Zajmuje numery, które treść ma zapisane na stałe - nowe `[fn]` ich nie powtórzą.
+ * Zwykły odnośnik autora („zob. <a href="#fn-3">przypis 3</a>”) nie jest odsyłaczem:
+ * liczony, przesuwał numerację i sam prowadził donikąd.
+ */
 function reserveBaked(html: string, col: FootnoteCounter): void {
-  for (const m of html.matchAll(/["#]fn-(\d+)"/g)) {
-    col.counter = Math.max(col.counter, Number(m[1]) + 1);
+  for (const re of [/\bid="fn(?:ref)?-(\d+)"/g, BAKED_REF_RE]) {
+    for (const m of html.matchAll(re)) col.counter = Math.max(col.counter, Number(m[1]) + 1);
   }
 }
 
@@ -365,8 +369,8 @@ export function processWidgetFootnotes(
 
 /**
  * Przypisy żywego rekordu, który zastępuje `snapshot` przetworzony już z dokumentem.
- * Numery i odsyłacze do sekcji końcowej zostają z migawki, dopóki starcza jej
- * przypisów - inaczej po wczytaniu rekordu [2] zmieniałoby się w drugie na stronie [1].
+ * Numery i odsyłacze do sekcji końcowej zostają z migawki, gdy przypisów jest tyle samo
+ * - inaczej po wczytaniu rekordu [2] zmieniałoby się w drugie na stronie [1].
  */
 export function overlayWidgetFootnotes(
   live: WidgetNode,
@@ -375,10 +379,14 @@ export function overlayWidgetFootnotes(
 ): { widget: WidgetNode; notes: Footnote[] } {
   const own = processWidgetFootnotes(live, lang);
   if (own.notes.length === 0) return own;
-  const refs = Array.from(
-    JSON.stringify(snapshot.content).matchAll(/href=\\"#([\w-]*)fn-(\d+)\\"/g),
-  );
-  if (own.notes.length > refs.length) return own;
+  // Tylko język, który widać: drugi może mieć zapisaną własną starą listę.
+  const refs: RegExpExecArray[] = [];
+  mapWidget(snapshot, lang, (html) => {
+    refs.push(...html.matchAll(/href="#([\w-]*)fn-(\d+)" id=/g));
+    return html;
+  });
+  // Inna liczba not niż w migawce: pozycje listy należałyby do innych odsyłaczy.
+  if (own.notes.length !== refs.length) return own;
   const first = Math.min(...refs.map((ref) => Number(ref[2])));
   return processWidgetFootnotes(live, lang, createCounter(first, refs[0][1]), { owner: live.id });
 }

@@ -194,26 +194,21 @@ describe("GlossaryHighlighter - cykl życia dymka", () => {
     expect(root.innerHTML).toBe(before);
   });
 
-  it("odmontowanie zdejmuje z kontenera WSZYSTKIE pięć nasłuchów", async () => {
+  it("odmontowanie zdejmuje ze strony wszystkie nasłuchy", () => {
     const root = article("<p>Treść</p>");
-    const remove = vi.spyOn(root, "removeEventListener");
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
     const view = withQuery(
       <GlossaryHighlighter containerRef={{ current: root }} lang="pl" scanKey="p1" />,
     );
-    view.unmount();
+    // `selectionchange` podpina sam React, raz na dokument.
+    const added = add.mock.calls.filter(([type]) => type !== "selectionchange");
+    expect(added).toHaveLength(5);
 
-    const removed = remove.mock.calls.map(([type, , capture]) => `${type}:${String(capture)}`);
-    expect(removed).toEqual(
-      expect.arrayContaining([
-        "mouseenter:true",
-        "focusin:true",
-        "click:true",
-        "mouseleave:true",
-        "focusout:true",
-      ]),
-    );
-    expect(removed).toHaveLength(5);
+    view.unmount();
+    expect(remove.mock.calls).toEqual(added);
   });
+
   it("odmontowanie w trakcie opóźnionego chowania kasuje JEGO licznik", async () => {
     const root = await mountGlossary();
     fireEvent.focusIn(mark(root));

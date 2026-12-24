@@ -45,7 +45,55 @@ describe("nawigacja przypisów", () => {
     const back = screen.getAllByTitle("Wróć do czytanego fragmentu")[0];
     fireEvent.click(back);
     expect(window.scrollTo).toHaveBeenCalled();
-    expect(document.getElementById("fnref-1")).not.toBeNull();
+    const marker = document.getElementById("fnref-1");
+    expect(marker).toHaveFocus();
+    // `tabindex="-1"` wyjąłby odsyłacz z kolejności Tab na resztę wizyty.
+    expect(marker).not.toHaveAttribute("tabindex");
+  });
+
+  it("przypis w oknie nad stroną: klik pokazuje notę, a strona pod oknem stoi", () => {
+    render(
+      <>
+        <Harness />
+        <div role="dialog">
+          <a href="#fn-1" data-fn="1">
+            [1] w biogramie
+          </a>
+        </div>
+      </>,
+    );
+    const marker = screen.getByRole("link", { name: "[1] w biogramie" });
+    expect(fireEvent.click(marker)).toBe(false);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Nota źródłowa");
+  });
+
+  // Wpis z panelem bocznym i bez niego to dwa układy: przejście między nimi
+  // podmienia cały element treści, a `containerRef` zostaje ten sam.
+  it.each([
+    [false, true],
+    [true, false],
+  ])("po przejściu na inny wpis (panel boczny %s → %s) dymek nadal się otwiera", (from, to) => {
+    function Post({ aside, note }: { aside: boolean; note: string }) {
+      const ref = useRef<HTMLElement>(null);
+      const body = (
+        <article ref={ref}>
+          <a href="#fn-1" data-fn="1">
+            [1]
+          </a>
+        </article>
+      );
+      return (
+        <>
+          {aside ? <div>{body}</div> : body}
+          <FootnoteTooltips notes={[{ id: 1, html: note }]} containerRef={ref} />
+        </>
+      );
+    }
+    const { rerender } = render(<Post aside={from} note="Nota A" />);
+    rerender(<Post aside={to} note="Nota B" />);
+    fireEvent.mouseEnter(screen.getByRole("link", { name: "[1]" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Nota B");
   });
 
   it("pokazuje pelna tresc tooltipu bez clampowania poza kontenerem wpisu", () => {

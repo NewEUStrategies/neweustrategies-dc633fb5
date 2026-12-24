@@ -1,8 +1,8 @@
 // Auto-podlinkowanie słowniczka (A7): pierwsze wystąpienie każdego terminu
 // w treści wpisu dostaje kropkowane podkreślenie + dymek z definicją (położenie
 // i zamykanie dymka: `WordTooltip`, wspólny z przypisami). Działa na
-// WYRENDEROWANYM DOM, więc obejmuje wszystkie silniki treści (bloki, builder,
-// richtext) bez modyfikowania rendererów.
+// WYRENDEROWANYM DOM, więc obejmuje tekst wpisu ze wszystkich silników treści
+// (bloki, builder, richtext); gdzie on stoi, mówi `GLOSSARY_TEXT`.
 //
 // Ten plik jest ORGANIZMEM: spina warstwę danych (query słowniczka) z regułą
 // oznaczania i z prezentacją dymka. Sama reguła - chodzenie po węzłach

@@ -115,9 +115,20 @@ describe("żywy rekord w miejscu migawki przygotowanej z dokumentem", () => {
     expect(html(widget)).toContain('href="#fn-4"');
   });
 
-  it("liczy od 1 u siebie, gdy przypisu nie ma w migawce, więc i na liście", () => {
+  it("liczy tylko język, który widać: drugi ma własne, dawno zapisane przypisy", () => {
+    const source = makeTextWidget("Ramka[fn]pierwsza[/fn]");
+    source.content = {
+      ...source.content,
+      html_en: 'Box<sup><a href="#fn-1" id="fnref-1">[1]</a></sup>',
+    };
+    const before = processWidgetFootnotes(source, "pl", createCounter(3), {}).widget;
+    const { notes } = overlayWidgetFootnotes(source, before, "pl");
+    expect(notes).toEqual([{ id: 3, html: "pierwsza" }]);
+  });
+
+  it("liczy od 1 u siebie, gdy migawka ma inną liczbę przypisów, więc i inną listę", () => {
     const live = makeTextWidget("Ramka[fn]pierwsza[/fn] i[fn]dopisana[/fn]");
-    for (const before of ["Ramka[fn]pierwsza[/fn]", "Ramka"]) {
+    for (const before of ["A[fn]1[/fn]", "Ramka", "A[fn]1[/fn] B[fn]2[/fn] C[fn]3[/fn]"]) {
       const { widget, notes } = overlayWidgetFootnotes(live, snapshot(before), "pl");
       expect(notes.map((n) => n.id)).toEqual([1, 2]);
       expect(html(widget)).toBe(`Ramka${globalMarker(1, "w-1")} i${globalMarker(2, "w-1")}`);

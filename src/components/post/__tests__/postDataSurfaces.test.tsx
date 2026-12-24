@@ -337,6 +337,7 @@ describe("GlossaryHighlighter - organizm nad regułą oznaczania", () => {
     const root = document.createElement("div");
     // Treść niesie OBA warianty terminu (PL „UE" i EN „EU"), bo etykieta zależy
     // od języka strony - inaczej wariant angielski nie miałby czego oznaczyć.
+    root.className = "single-post-content";
     root.innerHTML = "<p>Rola UE w regionie rośnie, a EU debates it too.</p>";
     document.body.appendChild(root);
     const containerRef = { current: root };

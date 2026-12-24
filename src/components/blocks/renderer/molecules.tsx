@@ -472,7 +472,7 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
   };
   return (
     <div className={`overflow-x-auto ${cls}`}>
-      <table>
+      <table data-glossary-text="">
         {head && (
           <thead>
             <tr>{head.map((c, ci) => renderCell("th", headIdx, ci, c))}</tr>

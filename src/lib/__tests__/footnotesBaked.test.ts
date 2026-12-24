@@ -52,6 +52,14 @@ describe("zapisane przypisy i dopisany [fn] w jednej treści", () => {
     expect(notes[0].id).toBe(7);
   });
 
+  it("zwykły odnośnik autora do przypisu nie zajmuje numeru, więc prowadzi do swojej noty", () => {
+    const { notes } = processHtmlFootnotes(
+      'A[fn]a[/fn], B[fn]b[/fn], <a href="#fn-2">przypis 2</a>, <a href="https://a.pl/x#fn-9">x</a>.',
+      1,
+    );
+    expect(notes.map((n) => n.id)).toEqual([1, 2]);
+  });
+
   it("treść z samymi zapisanymi przypisami zostaje bez zmian", () => {
     expect(processHtmlFootnotes(SAVED, 1)).toEqual({ html: SAVED, notes: [] });
   });

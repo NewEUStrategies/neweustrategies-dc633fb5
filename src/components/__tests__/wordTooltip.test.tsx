@@ -4,6 +4,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WordTooltip } from "@/components/WordTooltip";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 function mount() {
   render(
@@ -196,6 +197,85 @@ describe("WordTooltip - otwieranie i zamykanie", () => {
     fireEvent.mouseEnter(screen.getByRole("link", { name: "B" }));
     expect(screen.getAllByRole("tooltip")).toHaveLength(1);
     expect(tooltip()).toHaveTextContent("Druga");
+  });
+
+  it("ustępuje zaznaczaniu tekstu: nad zaznaczeniem stoi pasek cytatu", () => {
+    const word = mount();
+    const select = (node: Node) =>
+      act(() => {
+        window.getSelection()?.selectAllChildren(node);
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+    fireEvent.mouseEnter(word, { buttons: 1 });
+    expect(tooltip()).toBeNull();
+
+    fireEvent.mouseEnter(word);
+    select(tooltip()!);
+    expect(tooltip()).not.toBeNull();
+
+    select(word.closest("p")!);
+    expect(tooltip()).toBeNull();
+    fireEvent.mouseEnter(word);
+    expect(tooltip()).toBeNull();
+    window.getSelection()?.removeAllRanges();
+  });
+
+  it("długą treść następnego słowa pokazuje od początku", () => {
+    render(
+      <>
+        <b data-word="Jeden">1</b> <b data-word="Dwa">2</b>
+        <WordTooltip selector="[data-word]">{(word) => word.dataset.word}</WordTooltip>
+      </>,
+    );
+    fireEvent.mouseEnter(screen.getByText("1"));
+    const text = screen.getByText("Jeden");
+    text.scrollTop = 80;
+    fireEvent.mouseEnter(screen.getByText("2"));
+    expect(screen.getByText("Dwa")).toBe(text);
+    expect(text.scrollTop).toBe(0);
+  });
+
+  it("w oknie nad stroną stoi w nim: kliknięcie go nie zamyka, a Tab wchodzi do dymka", () => {
+    const showPopover = vi.fn();
+    Object.assign(HTMLElement.prototype, { showPopover });
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Biogram</DialogTitle>
+            <a href="#nota" data-word="Nota">
+              [1]
+            </a>
+          </DialogContent>
+        </Dialog>
+        <WordTooltip selector="[data-word]">{() => <a href="#zrodlo">Źródło</a>}</WordTooltip>
+      </>,
+    );
+    wait(0);
+    const word = screen.getByRole("link", { name: "[1]" });
+    fireEvent.mouseEnter(word);
+    expect(tooltip()?.parentElement).toBe(screen.getByRole("dialog"));
+    // Warstwa nad stroną: okno nie przycina dymka ani go nie przesuwa.
+    expect(showPopover).toHaveBeenCalledTimes(1);
+
+    act(() => word.focus());
+    const source = screen.getByRole("link", { name: "Źródło" });
+    fireEvent.keyDown(word, { key: "Tab" });
+    expect(source).toHaveFocus();
+    fireEvent.keyDown(source, { key: "Tab", shiftKey: true });
+    expect(word).toHaveFocus();
+
+    const press = (el: HTMLElement) => {
+      fireEvent.pointerDown(el);
+      fireEvent.click(el);
+      wait(0);
+    };
+    press(tooltip()!);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    press(document.body);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
   });
 
   it("opisuje słowo dla czytnika ekranu tylko wtedy, gdy jest otwarty", () => {

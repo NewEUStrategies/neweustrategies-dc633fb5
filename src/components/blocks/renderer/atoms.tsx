@@ -155,7 +155,8 @@ export const renderList: BlockRenderer = ({ block, fnHtml, cls }) => {
       return (
         <span dangerouslySetInnerHTML={{ __html: decorateCmsStatusIcons(sanitize(entry.it)) }} />
       );
-    return <>{entry.it}</>;
+    // Sam napis, bez fragmentu: słowniczek wstawia w niego swoje oznaczenia (`GLOSSARY_TEXT`).
+    return entry.it;
   };
 
   /** Renderuje jeden poziom listy, rekurencyjnie schodząc do zagnieżdżeń. */
@@ -348,7 +349,12 @@ export const renderCallout: BlockRenderer = ({ block, cls }) => {
   const text = str(block.data, "text");
   if (!text) return null;
   return (
-    <div className={`not-prose my-4 whitespace-pre-line ${calloutClass(block)} ${cls}`}>{text}</div>
+    <div
+      className={`not-prose my-4 whitespace-pre-line ${calloutClass(block)} ${cls}`}
+      data-glossary-text=""
+    >
+      {text}
+    </div>
   );
 };
 

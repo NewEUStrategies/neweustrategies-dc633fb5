@@ -21,10 +21,12 @@ export function useFootnoteNavigation(): void {
         return;
       const target = e.target as Element | null;
       const id = resolveFootnoteTargetId(target);
-      // Przypis globalnego widgetu może nie mieć pozycji na liście: jego odsyłacz
-      // wskazuje sam siebie, a notę pokazuje dymek, więc nie ma dokąd skakać.
-      const handled = id ? scrollToFootnoteId(id) : target?.closest?.("a[data-fn-local]");
-      if (handled) e.preventDefault();
+      // Notę pokazuje wtedy dymek, a skakać nie ma dokąd: lista leży pod otwartym oknem
+      // albo przypis globalnego widgetu nie ma na niej pozycji i wskazuje sam siebie.
+      const stays = target?.closest?.(
+        '[role="dialog"] a[data-fn], a[data-fn-local]:not([href*="fn-"])',
+      );
+      if (stays || (id && scrollToFootnoteId(id))) e.preventDefault();
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -98,17 +100,22 @@ export function FootnoteTooltips({
   notes,
   containerRef,
   owner,
+  dialogs = true,
 }: {
   notes: Footnote[];
   containerRef?: React.RefObject<HTMLElement | null>;
   /** Globalny widget, do którego należą noty; bez niego są to noty treści strony. */
   owner?: string;
+  /** Czy noty mają też odsyłacze w oknach nad stroną, na przykład w biogramie osoby. */
+  dialogs?: boolean;
 }) {
+  const scope = useAnchorScope();
   useFootnoteNavigation();
   if (notes.length === 0) return null;
   return (
     <WordTooltip
       containerRef={containerRef}
+      also={dialogs ? `[role="dialog"] a[href^="#${scope}fn-"]` : undefined}
       selector={
         owner ? `a[data-fn-local=${JSON.stringify(owner)}]` : "a[data-fn]:not([data-fn-local])"
       }

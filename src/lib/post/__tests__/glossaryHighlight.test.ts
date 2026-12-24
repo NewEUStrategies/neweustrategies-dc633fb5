@@ -16,8 +16,9 @@ import {
 import { sanitizeHtml } from "@/lib/sanitize";
 
 /** Kontener z treścią artykułu, podłączony do dokumentu (jak realny render). */
-function article(html: string): HTMLElement {
+function article(html: string, className = "single-post-content"): HTMLElement {
   const root = document.createElement("div");
+  root.className = className;
   root.innerHTML = html;
   document.body.appendChild(root);
   return root;
@@ -133,8 +134,6 @@ describe("markFirstOccurrences - konteksty pomijane", () => {
   // Powód każdego pominięcia: `GLOSSARY_SKIP_CLOSEST`.
   it.each([
     ["napis w rysunku SVG", "<svg><text>UE</text></svg>"],
-    ["podpis i legendę wykresu", '<figure class="neh-chart"><p>UE</p></figure>'],
-    ["kartę danych i diagram", '<div class="nes-feature"><p>UE</p></div>'],
     ["nazwę z kartą", '<span data-nes-ie="e1"><button type="button">UE</button></span>'],
     ["przycisk", '<button type="button">UE</button>'],
     ["pytanie rozwijanej odpowiedzi", "<details><summary>UE</summary></details>"],
@@ -145,6 +144,29 @@ describe("markFirstOccurrences - konteksty pomijane", () => {
     expect(markFirstOccurrences(root, labels(["ue", "UE"]))).toEqual(["ue"]);
     expect(root.innerHTML.startsWith(html)).toBe(true);
     expect(marks(root)[0].parentElement).toBe(root.querySelector(":scope > p"));
+  });
+
+  it("szuka tylko w tekście wpisu: nazwy na mapie i napisy widgetów zostają nietknięte", () => {
+    const widget =
+      '<section class="nes-world-map"><span aria-hidden="true">UE</span></section>' +
+      '<div class="cms-rich-content"><label>Kraj UE</label></div>';
+    const root = article(`${widget}<div data-block-type="paragraph">Rola UE</div>`, "article-body");
+    expect(markFirstOccurrences(root, labels(["ue", "UE"]))).toEqual(["ue"]);
+    expect(root.innerHTML.startsWith(widget)).toBe(true);
+  });
+
+  it("oznacza najpierw to, co widać; w zwiniętej sekcji tylko hasło, którego nie ma nigdzie indziej", () => {
+    const root = article(
+      "<details><p>UE i NATO</p></details><p hidden>Rada UE</p><p>Rola UE rośnie.</p>",
+    );
+    expect(markFirstOccurrences(root, labels(["ue", "UE"], ["nato", "NATO"]))).toEqual([
+      "ue",
+      "nato",
+    ]);
+    expect(marks(root).map((m) => m.parentElement?.textContent)).toEqual([
+      "UE i NATO",
+      "Rola UE rośnie.",
+    ]);
   });
 
   it("pomija istniejące oznaczenie i przypis (nie oznacza dwa razy tego samego miejsca)", () => {

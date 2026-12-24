@@ -19,8 +19,9 @@ const SCROLL_OFFSET_PX = 112;
 export function scrollToAnchor(target: Element): void {
   const top = target.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET_PX;
   window.scrollTo({ top: Math.max(top, 0), behavior: preferredScrollBehavior() });
-  // Fokus bez ponownego skoku - dla czytników ekranu i klawiatury.
-  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  // Fokus bez ponownego skoku - dla czytników ekranu i klawiatury. Odsyłacz przyjmuje
+  // go sam, a `tabindex="-1"` wyjąłby go z kolejności Tab.
+  if (!target.matches("a[href], button, [tabindex]")) target.setAttribute("tabindex", "-1");
   if (target instanceof HTMLElement) target.focus({ preventScroll: true });
 }
 
