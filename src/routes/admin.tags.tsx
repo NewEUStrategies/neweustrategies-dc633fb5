@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useRequiredTenant } from "@/hooks/useAuth";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, X, Search } from "@/lib/lucide-shim";
@@ -118,15 +119,17 @@ function Tags() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{t("admin.nav.tags")}</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {filtered.length}
-            {data && data.length !== filtered.length ? ` / ${data.length}` : ""}
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("admin.nav.tags")}
+        meta={
+          data ? (
+            <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[12px] font-medium leading-none tabular-nums text-muted-foreground">
+              {filtered.length}
+              {data.length !== filtered.length ? ` / ${data.length}` : ""}
+            </span>
+          ) : null
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <form onSubmit={add} className="flex gap-1.5">

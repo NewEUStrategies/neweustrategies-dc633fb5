@@ -111,6 +111,11 @@ export const expertRequestPl = {
       filterAll: "Wszystkie",
       countTotal: "Łącznie: {{count}}",
       columnActions: "Akcje",
+      columnPeople: "Kto pyta kogo",
+      columnSent: "Wysłano",
+      hiddenPerson: "Osoba z ukrytym profilem",
+      empty: "Nie ma zapytań w tym statusie.",
+      loadFailed: "Nie udało się wczytać zapytań.",
     },
     profile: {
       title: "Zapytania do ekspertów",
@@ -232,6 +237,11 @@ export const expertRequestEn = {
       filterAll: "All",
       countTotal: "Total: {{count}}",
       columnActions: "Actions",
+      columnPeople: "Who asks whom",
+      columnSent: "Sent",
+      hiddenPerson: "Person with a hidden profile",
+      empty: "No requests with this status.",
+      loadFailed: "Could not load the requests.",
     },
     profile: {
       title: "Expert requests",

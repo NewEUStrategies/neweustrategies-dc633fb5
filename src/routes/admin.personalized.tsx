@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,15 +64,15 @@ function PersonalizedAdmin() {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-display text-2xl">{t("admin.personalized.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("admin.personalized.subtitle")}</p>
-        </div>
-        <Button onClick={save} disabled={busy}>
-          {busy ? t("admin.saving") : t("admin.save")}
-        </Button>
-      </div>
+      <AdminPageHeader
+        title={t("admin.personalized.title")}
+        description={t("admin.personalized.subtitle")}
+        actions={
+          <Button onClick={save} disabled={busy}>
+            {busy ? t("admin.saving") : t("admin.save")}
+          </Button>
+        }
+      />
 
       <Tabs defaultValue="global">
         <TabsList>

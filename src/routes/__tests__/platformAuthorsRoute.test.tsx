@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminUserRow } from "@/lib/admin/users-query";
 import type { ExpertsDirectoryData } from "@/lib/experts/directory";
+import { rpcRows } from "@/test/rpcRows";
 
 const h = vi.hoisted(() => ({
   lang: "pl",
@@ -45,7 +46,7 @@ vi.mock("@/lib/experts/directory", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: (...args: unknown[]) => h.rpc(...args),
+    rpc: (...args: unknown[]) => rpcRows(h.rpc(...args)),
     from: (table: string) => {
       const builder = {
         select: (value: string) => {
@@ -186,7 +187,7 @@ describe("authors: live user cache and publication counts", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     fireEvent.change(programControl, { target: { value: "__all__" } });
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "  BEATA@EXAMPLE  " } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "  BEATA@EXAMPLE  " } });
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     fireEvent.change(areaControl, { target: { value: "economy" } });
     expect(screen.getByText("expert.directoryEmptyFiltered")).toBeTruthy();

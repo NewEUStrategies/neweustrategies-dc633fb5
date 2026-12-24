@@ -25,6 +25,7 @@ import {
   readingTimeSettingsSchema,
   type ReadingTimeSettings,
 } from "@/lib/readingTime";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,7 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { activeLang } from "@/lib/seo/head";
 import { getRequestUrl } from "@/lib/seo/request";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
@@ -172,20 +173,13 @@ function ReadingTimeAdmin() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 font-display text-2xl">
-            <Clock className="h-5 w-5" aria-hidden />
-            {t("admin.readingTime.title")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("admin.readingTime.subtitle")}</p>
-        </div>
-        <RestoreDefaultsButton
-          onRestore={resetDefaults}
-          label={t("admin.readingTime.reset")}
-          size="sm"
-        />
-      </header>
+      <AdminPageHeader
+        title={t("admin.readingTime.title")}
+        description={t("admin.readingTime.subtitle")}
+        actions={
+          <RestoreDefaultsButton onRestore={resetDefaults} label={t("admin.readingTime.reset")} />
+        }
+      />
 
       <Card>
         <CardHeader>

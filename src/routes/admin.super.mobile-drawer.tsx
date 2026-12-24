@@ -1,4 +1,5 @@
 import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Edytor konfiguracji mobilnego drawera - tylko dla super_admina.
 // Poziom trasy pod `/admin/*`, więc AdminShell + gate `useAuth` już działa;
@@ -181,13 +182,15 @@ function MobileDrawerEditor() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
-          {t("mobileDrawer.admin.badge")}
-        </p>
-        <h1 className="text-2xl font-bold">{t("mobileDrawer.admin.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("mobileDrawer.admin.subtitle")}</p>
-      </header>
+      <AdminPageHeader
+        title={t("mobileDrawer.admin.title")}
+        description={t("mobileDrawer.admin.subtitle")}
+        meta={
+          <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium leading-none text-muted-foreground">
+            {t("mobileDrawer.admin.badge")}
+          </span>
+        }
+      />
 
       {/* Section order */}
       <section className="rounded-lg border border-border bg-card">

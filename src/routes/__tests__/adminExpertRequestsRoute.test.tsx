@@ -58,9 +58,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
-// Haki zapytań eksperta importują `useAuth` dla skrzynek użytkownika; panel
-// admina z niego nie korzysta, więc atrapa jest pusta z założenia.
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
+// Nazwiska obu stron czyta `usePeerProfiles`, a ten rusza dopiero po zalogowaniu.
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u-super" } }) }));
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseRpcStub } = await import("@/test/supabase/rpc");
   const stub = supabaseRpcStub();
@@ -96,6 +95,10 @@ function request(patch: Record<string, unknown> = {}): Record<string, unknown> {
     subject: "Sankcje wtórne a handel z Azją Centralną",
     reason: "Przygotowuję analizę dla zespołu regionalnego.",
     status: "pending",
+    sender_id: "u-pytajacy",
+    recipient_id: "u-ekspert",
+    questions: ["Które sektory są najbardziej narażone?"],
+    created_at: "2026-12-20T10:00:00.000Z",
     ...patch,
   };
 }
@@ -138,6 +141,7 @@ beforeEach(async () => {
   h.rows = [request()];
   h.hangResolve = false;
   rpc().setResponse("admin_list_inmails", () => ({ data: h.rows, error: null }));
+  rpc().setData("get_chat_peers", [{ id: "u-pytajacy", display_name: "Anna Pytająca" }]);
   planResolve({ data: { status: "approved", conversation_id: "c1" } });
 });
 
@@ -153,7 +157,7 @@ describe("admin.expert-requests - tabela", () => {
     await screen.findByText("Sankcje wtórne a handel z Azją Centralną");
 
     const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(headers).toEqual(["Temat rozmowy", "Status", "Akcje"]);
+    expect(headers).toEqual(["Temat rozmowy", "Kto pyta kogo", "Wysłano", "Status", "Akcje"]);
   });
 
   it("po angielsku nagłówki też są angielskie", async () => {
@@ -162,7 +166,7 @@ describe("admin.expert-requests - tabela", () => {
     await screen.findByText("Sankcje wtórne a handel z Azją Centralną");
 
     const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(headers).toEqual(["Subject", "Status", "Actions"]);
+    expect(headers).toEqual(["Subject", "Who asks whom", "Sent", "Status", "Actions"]);
   });
 
   it("przyciski rozstrzygnięcia są TYLKO przy oczekujących zapytaniach", async () => {
@@ -182,11 +186,31 @@ describe("admin.expert-requests - tabela", () => {
     ).toHaveLength(2);
   });
 
+  it("widać, KTO pyta KOGO - ukryty profil ma nazwę zastępczą i kartę użytkownika", async () => {
+    // Do tej pory superadministrator rozstrzygał zapytanie, nie wiedząc, czyje jest.
+    await mount();
+    expect(await screen.findByRole("link", { name: "Anna Pytająca" })).toHaveAttribute(
+      "href",
+      "/admin/users/u-pytajacy",
+    );
+    expect(screen.getByRole("link", { name: "Osoba z ukrytym profilem" })).toHaveAttribute(
+      "href",
+      "/admin/users/u-ekspert",
+    );
+  });
+
+  it("odmowa odczytu jest BŁĘDEM z ponowieniem, a nie pustą kolejką", async () => {
+    rpc().setError("admin_list_inmails", "expert_request: forbidden");
+    await mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wczytać zapytań.");
+    expect(screen.queryByText("Nie ma zapytań w tym statusie.")).toBeNull();
+  });
+
   it("pusta lista mówi o pustce, a licznik pokazuje zero", async () => {
     h.rows = [];
     await mount();
 
-    expect(await screen.findByText("Brak wiadomości w tej skrzynce.")).toBeInTheDocument();
+    expect(await screen.findByText("Nie ma zapytań w tym statusie.")).toBeInTheDocument();
     expect(screen.getByText("Łącznie: 0")).toBeInTheDocument();
   });
 
@@ -317,7 +341,7 @@ describe("admin.expert-requests - rozstrzyganie", () => {
     h.rows = [];
 
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));
-    expect(await screen.findByText("Brak wiadomości w tej skrzynce.")).toBeInTheDocument();
+    expect(await screen.findByText("Nie ma zapytań w tym statusie.")).toBeInTheDocument();
   });
 });
 

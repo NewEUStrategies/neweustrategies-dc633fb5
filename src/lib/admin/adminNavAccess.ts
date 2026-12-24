@@ -8,7 +8,7 @@
 //
 // BRAK WPISU = ekran dla całej redakcji (admin, redaktor, autor).
 
-export type AdminScreenLevel = "editor" | "admin";
+export type AdminScreenLevel = "editor" | "admin" | "superAdmin";
 
 type AdminScreenRule = {
   level: AdminScreenLevel;
@@ -21,6 +21,7 @@ type AdminScreenRule = {
 
 const EDITOR: AdminScreenRule = { level: "editor" };
 const ADMIN: AdminScreenRule = { level: "admin" };
+const SUPER_ADMIN: AdminScreenRule = { level: "superAdmin" };
 const ADMIN_READABLE: AdminScreenRule = { level: "admin", readable: true };
 const EDITOR_READABLE: AdminScreenRule = { level: "editor", readable: true };
 
@@ -83,7 +84,8 @@ const SCREEN_RULES: Readonly<Record<string, AdminScreenRule>> = {
   "/admin/workflows": EDITOR,
   "/admin/integrations": EDITOR,
   "/admin/contact": EDITOR,
-  "/admin/expert-requests": ADMIN,
+  // `admin_list_expert_requests` i rozstrzyganie: wyłącznie superadministrator.
+  "/admin/expert-requests": SUPER_ADMIN,
   "/admin/careers": EDITOR,
   // Społeczność: `club_admin_*` i odznaki (`admin_*_profile_badge`, domeny)
   // wymagają administratora, statystyki - redakcji
@@ -120,6 +122,8 @@ export function adminScreenRule(path: string): AdminScreenRule | undefined {
 export type AdminScreenSession = { isAdmin: boolean; roles: readonly string[] };
 
 function meetsLevel(level: AdminScreenLevel, { isAdmin, roles }: AdminScreenSession): boolean {
+  // `isAdmin` obejmuje superadministratora, więc jego osobny próg czytamy z ról.
+  if (level === "superAdmin") return roles.includes("super_admin");
   return isAdmin || (level === "editor" && roles.includes("editor"));
 }
 

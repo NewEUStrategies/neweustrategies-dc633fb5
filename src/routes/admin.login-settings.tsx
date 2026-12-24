@@ -1,4 +1,5 @@
 import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // USTAWIENIA LOGOWANIA I REJESTRACJI (/admin/login-settings).
 //
@@ -118,7 +119,7 @@ function LoginSettingsPage() {
   if (isError) {
     return (
       <div className="w-full space-y-4">
-        <h1 className="font-display text-2xl font-bold">{t("adminLoginSettings.pageTitle")}</h1>
+        <AdminPageHeader title={t("adminLoginSettings.pageTitle")} />
         <p
           role="alert"
           className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
@@ -132,18 +133,22 @@ function LoginSettingsPage() {
 
   return (
     <div className="w-full space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">{t("adminLoginSettings.pageTitle")}</h1>
-        <div className="flex gap-2">
-          <RestoreDefaultsButton
-            onRestore={() => setS(AUTH_DEFAULTS)}
-            label={t("adminLoginSettings.reset")}
-          />
-          <Button onClick={submit} disabled={save.isPending}>
-            {save.isPending ? t("adminLoginSettings.saving") : t("adminLoginSettings.saveChanges")}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("adminLoginSettings.pageTitle")}
+        actions={
+          <>
+            <RestoreDefaultsButton
+              onRestore={() => setS(AUTH_DEFAULTS)}
+              label={t("adminLoginSettings.reset")}
+            />
+            <Button onClick={submit} disabled={save.isPending}>
+              {save.isPending
+                ? t("adminLoginSettings.saving")
+                : t("adminLoginSettings.saveChanges")}
+            </Button>
+          </>
+        }
+      />
 
       <AuthSettingsIssueList issues={issues} />
 

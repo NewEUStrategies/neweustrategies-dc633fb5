@@ -69,6 +69,8 @@ describe("wejście z adresu", () => {
   it("podstrona dziedziczy próg po ekranie nadrzędnym", () => {
     expect(missingAdminScreenLevel("/admin/crm/123", AUTHOR)).toBe("editor");
     expect(missingAdminScreenLevel("/admin/community/clubs/topics", EDITOR)).toBe("admin");
+    expect(missingAdminScreenLevel("/admin/community/badges", EDITOR)).toBe("admin");
+    expect(missingAdminScreenLevel("/admin/community/chat", EDITOR)).toBeNull();
   });
 
   it("ustawienia czytelne dla redakcji zostają dostępne z adresu, choć nie ma ich w menu", () => {
@@ -89,4 +91,14 @@ it("tabela wskazuje wyłącznie istniejące trasy", () => {
     ),
   );
   expect(ADMIN_SCREEN_RULE_PATHS.filter((path) => !routes.has(path))).toEqual([]);
+});
+
+it("zapytania do ekspertów obsługuje superadministrator, nie każdy administrator", () => {
+  const path = "/admin/expert-requests";
+  const admin = { isAdmin: true, roles: ["admin"] };
+  const superAdmin = { isAdmin: true, roles: ["super_admin"] };
+  expect(isAdminScreenListed(path, admin)).toBe(false);
+  expect(missingAdminScreenLevel(path, admin)).toBe("superAdmin");
+  expect(isAdminScreenListed(path, superAdmin)).toBe(true);
+  expect(missingAdminScreenLevel(path, superAdmin)).toBeNull();
 });

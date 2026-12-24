@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -151,94 +152,86 @@ function Authors() {
 
   return (
     <div>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl lg:text-4xl">
-            {label("admin.authors.title", "Autorzy", "Authors")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {label(
-              "admin.authors.subtitle",
-              "Zespół ekspertów i redakcji - profile, obszary ekspertyzy i publikacje.",
-              "Experts and editorial team - profiles, areas of expertise and publications.",
-            )}
-          </p>
-        </div>
-        <div className="relative w-full max-w-xs">
+      <AdminPageHeader
+        title={label("admin.authors.title", "Autorzy", "Authors")}
+        description={label(
+          "admin.authors.subtitle",
+          "Zespół ekspertów i redakcji - profile, obszary ekspertyzy i publikacje.",
+          "Experts and editorial team - profiles, areas of expertise and publications.",
+        )}
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-72">
           <Search
-            className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
           <Input
+            type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            aria-label={label("admin.authors.search", "Szukaj autora...", "Search authors...")}
             placeholder={label("admin.authors.search", "Szukaj autora...", "Search authors...")}
             className="pl-8"
           />
         </div>
-      </header>
-
-      {(directory.facets.areas.length > 0 || directory.facets.programs.length > 0) && (
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          {directory.facets.areas.length > 0 && (
-            <Select
-              value={areaSlug ?? ALL}
-              onValueChange={(next) => setAreaSlug(next === ALL ? null : next)}
+        {directory.facets.areas.length > 0 && (
+          <Select
+            value={areaSlug ?? ALL}
+            onValueChange={(next) => setAreaSlug(next === ALL ? null : next)}
+          >
+            <SelectTrigger
+              aria-label={t("expert.filterArea")}
+              className="w-auto min-w-[160px] max-w-[240px]"
             >
-              <SelectTrigger
-                aria-label={t("expert.filterArea")}
-                className="h-9 w-auto min-w-[160px] max-w-[240px] rounded-[6px] bg-muted/30 text-xs"
-              >
-                <SelectValue placeholder={t("expert.allAreas")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{t("expert.allAreas")}</SelectItem>
-                {directory.facets.areas.map((a) => (
-                  <SelectItem key={a.id} value={a.slug}>
-                    {lang === "en" ? a.name_en : a.name_pl}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {directory.facets.programs.length > 0 && (
-            <Select
-              value={programId ?? ALL}
-              onValueChange={(next) => setProgramId(next === ALL ? null : next)}
+              <SelectValue placeholder={t("expert.allAreas")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>{t("expert.allAreas")}</SelectItem>
+              {directory.facets.areas.map((a) => (
+                <SelectItem key={a.id} value={a.slug}>
+                  {lang === "en" ? a.name_en : a.name_pl}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {directory.facets.programs.length > 0 && (
+          <Select
+            value={programId ?? ALL}
+            onValueChange={(next) => setProgramId(next === ALL ? null : next)}
+          >
+            <SelectTrigger
+              aria-label={t("expert.filterProgram")}
+              className="w-auto min-w-[160px] max-w-[240px]"
             >
-              <SelectTrigger
-                aria-label={t("expert.filterProgram")}
-                className="h-9 w-auto min-w-[160px] max-w-[240px] rounded-[6px] bg-muted/30 text-xs"
-              >
-                <SelectValue placeholder={t("expert.allPrograms")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{t("expert.allPrograms")}</SelectItem>
-                {directory.facets.programs.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {lang === "en" ? p.name_en : p.name_pl}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 text-xs"
-              onClick={() => {
-                setAreaSlug(null);
-                setProgramId(null);
-                setQ("");
-              }}
-            >
-              {t("expert.clearFilters")}
-            </Button>
-          )}
-        </div>
-      )}
+              <SelectValue placeholder={t("expert.allPrograms")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>{t("expert.allPrograms")}</SelectItem>
+              {directory.facets.programs.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {lang === "en" ? p.name_en : p.name_pl}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setAreaSlug(null);
+              setProgramId(null);
+              setQ("");
+            }}
+          >
+            {t("expert.clearFilters")}
+          </Button>
+        )}
+      </div>
 
       {usersQ.isError || countsQ.isError ? (
         <p role="alert">

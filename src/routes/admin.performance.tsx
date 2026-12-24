@@ -20,6 +20,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Bug, Zap } from "lucide-react";
 import { Gauge } from "@/lib/lucide-shim";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VitalsBiDashboard } from "@/components/admin/analytics/VitalsBiDashboard";
 import { ClientErrorsDashboard } from "@/components/admin/analytics/ClientErrorsDashboard";
@@ -42,15 +43,10 @@ function PerformancePage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="font-display text-xl font-bold flex items-center gap-2">
-          <Gauge className="w-5 h-5" />
-          {t("admin.performance.title")}
-        </h1>
-        <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
-          {t("admin.performance.subtitle")}
-        </p>
-      </div>
+      <AdminPageHeader
+        title={t("admin.performance.title")}
+        description={t("admin.performance.subtitle")}
+      />
       <Tabs
         value={tab}
         onValueChange={(value) =>
