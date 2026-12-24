@@ -88,6 +88,29 @@ const KOLOR = ["fill", "stroke", "stop-color", "flood-color", "lighting-color", 
  */
 const ZAPIS_ARKUSZA = /var\(|color-mix\(|color\(|oklab\(|oklch\(/i;
 
+/**
+ * LINIA O STAŁEJ GRUBOŚCI NA ZWYKŁĄ. `vector-effect="non-scaling-stroke"`
+ * liczy grubość w pikselach celu, więc w PNG o podwójnej gęstości granice
+ * krajów były o połowę cieńsze niż na stronie, w powiększonym SVG zostawały
+ * włosem, a programy biurowe nie znają tej własności. W pliku grubość stoi
+ * w jednostkach rysunku i skaluje się razem z nim.
+ */
+function skalowalnaLinia(oryginal: Element, kopia: Element): void {
+  if (kopia.getAttribute("vector-effect") !== "non-scaling-stroke") return;
+  const m = (oryginal as Partial<SVGGraphicsElement>).getCTM?.();
+  const skala = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 0;
+  if (skala === 0) return;
+  for (const nazwa of ["stroke-width", "stroke-dasharray"]) {
+    const wartosc = kopia.getAttribute(nazwa);
+    if (wartosc !== null)
+      kopia.setAttribute(
+        nazwa,
+        wartosc.replace(/[\d.]+/g, (liczba) => String(zaokr(Number(liczba) / skala))),
+      );
+  }
+  kopia.removeAttribute("vector-effect");
+}
+
 /** Czy napis jest wartością, której nie ma sensu wklejać. */
 function pusta(value: string): boolean {
   return value === "" || value === "auto" || value === "normal";
@@ -138,6 +161,7 @@ export function svgZWklejonaFarba(zrodlo: SVGSVGElement): SVGSVGElement {
       const wartosc = kopia.getAttribute(nazwa);
       if (wartosc !== null && ZAPIS_ARKUSZA.test(wartosc)) kopia.removeAttribute(nazwa);
     }
+    skalowalnaLinia(el, kopia);
     kopia.removeAttribute("class");
     kopia.removeAttribute("style");
   }

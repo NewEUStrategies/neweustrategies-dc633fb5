@@ -10,10 +10,12 @@ import {
   classRangeLabel,
   MAP_NODATA_SWATCH,
   noDataPaint,
+  paleIn,
   type MapPaint,
   type MapT,
 } from "./mapPaint";
 import { MapCountryPanel } from "./MapCountryPanel";
+import { MapBorderStyles, MapOutline } from "./MapOutline";
 import { MovingMapTooltip } from "./MovingMapTooltip";
 
 function themeOf(): ChartThemeName {
@@ -90,8 +92,6 @@ export default function MapCanvas({
     shownPointed,
     shownFocused,
     outlined,
-    outlinedIds,
-    outlinedSet,
     handlers,
     onFocus,
     setFocused,
@@ -145,6 +145,8 @@ export default function MapCanvas({
     return v === undefined ? noDataLabel : formatValue(v);
   };
   const divisionName = (division: MapDivision) => division[lang] || division.en;
+  const paleOf = (value: number | undefined, id?: string) =>
+    value === undefined ? "both" : paleIn((theme) => paintOf(value, theme, id).fill);
   const panelWidth = stacked ? drawWidth : drawWidth / count;
   const panelHeight = stacked ? mapHeight / count : mapHeight;
 
@@ -203,6 +205,7 @@ export default function MapCanvas({
                     matches={matches}
                     valueById={valueById}
                     paintDivision={(d, v) => paintOf(v, theme, d)}
+                    paleOf={paleOf}
                     active={[shownFocused, shownPointed]}
                     titleOf={(division) => {
                       const title = division ? divisionName(division) + " · " + name : name;
@@ -234,8 +237,10 @@ export default function MapCanvas({
                     d={c.d}
                     className="neh-country"
                     data-nodata="true"
-                    data-active={outlinedSet.has(c.id) || undefined}
-                    opacity={!matches(c.id) ? 0.16 : c.near ? 0.5 : undefined}
+                    data-pale="both"
+                    data-active={outlined.includes(c) || undefined}
+                    opacity={matches(c.id) ? undefined : 0.16}
+                    fillOpacity={c.near ? 0.5 : undefined}
                     fill={nodata.fill}
                     style={{ fill: nodata.style }}
                     vectorEffect="non-scaling-stroke"
@@ -253,7 +258,8 @@ export default function MapCanvas({
                       key={c.id}
                       d={c.d}
                       className="neh-country"
-                      data-active={outlinedSet.has(c.id) || undefined}
+                      data-pale={paleOf(value)}
+                      data-active={outlined.includes(c) || undefined}
                       opacity={matches(c.id) ? undefined : 0.16}
                       vectorEffect="non-scaling-stroke"
                       fill={paint.fill}
@@ -277,31 +283,7 @@ export default function MapCanvas({
                 })}
             </g>
           )}
-          {!detailed && outlined.length > 0 && (
-            // Najpierw WSZYSTKIE halo, potem wszystkie tusze: przy dwóch
-            // sąsiadach (fokus i wskazanie) halo drugiego nie zamaluje tuszu
-            // pierwszego na wspólnej granicy.
-            <g className="neh-map-outline" data-outline={outlinedIds.join(" ")} aria-hidden="true">
-              {outlined.map((shape) => (
-                <path
-                  key={`halo-${shape.id}`}
-                  d={shape.d}
-                  fillRule="evenodd"
-                  className="neh-map-outline-halo"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-              {outlined.map((shape) => (
-                <path
-                  key={`ink-${shape.id}`}
-                  d={shape.d}
-                  fillRule="evenodd"
-                  className="neh-map-outline-ink"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-            </g>
-          )}
+          {!detailed && <MapOutline shapes={outlined} />}
         </g>
       </svg>
     );
@@ -317,6 +299,7 @@ export default function MapCanvas({
 
   return (
     <>
+      <MapBorderStyles />
       {drawing}
       {geo && (
         <div

@@ -102,6 +102,19 @@ describe("svgZWklejonaFarba", () => {
     expect(rect?.getAttribute("height")).toBe("30");
   });
 
+  it("linia o stałej grubości jest w pliku tak gruba, jak na stronie", () => {
+    // Mapa w połowie swojej szerokości: 1 px na ekranie to 2 jednostki rysunku.
+    const svg = rysunek(
+      `<path d="M0 0h9" vector-effect="non-scaling-stroke" stroke-width="1px" stroke-dasharray="3px, 1.5px" />`,
+    );
+    const linia = svg.querySelector("path");
+    Object.defineProperty(linia, "getCTM", { value: () => ({ a: 0.5, b: 0, c: 0, d: 0.5 }) });
+    const kopia = svgZWklejonaFarba(svg).querySelector("path");
+    expect(kopia?.getAttribute("stroke-width")).toBe("2px");
+    expect(kopia?.getAttribute("stroke-dasharray")).toBe("6px, 3px");
+    expect(kopia?.hasAttribute("vector-effect")).toBe(false);
+  });
+
   it("nie zmienia ORYGINAŁU w drzewie strony", () => {
     // Eksport, który po sobie nie sprząta, zostawiłby na stronie rysunek
     // z zamrożoną farbą - i przełączenie motywu przestałoby na niego działać.

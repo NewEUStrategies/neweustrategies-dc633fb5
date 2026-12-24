@@ -19,7 +19,9 @@
 // Żadnego literału hex w tym pliku: kotwice idą z modułu palety (SEQ_RAMP,
 // MAP_RAMPS, MAP_NEUTRALS), tak jak każda inna liczba koloru w silniku.
 import {
+  CHART_PLATE,
   colorMixOklab,
+  contrastRatio,
   MAP_NEUTRALS,
   MAP_RAMPS,
   SEQ_RAMP,
@@ -90,6 +92,20 @@ export { MAP_NODATA_SWATCH };
 
 export function noDataPaint(theme: ChartThemeName): MapPaint {
   return { fill: MAP_NEUTRALS[theme].nodata, style: MAP_NODATA_SWATCH };
+}
+
+/** Linia w kolorze karty o mniejszym kontraście ginie na wypełnieniu. */
+const CARD_LINE_MIN = 2.2;
+
+/** Motywy, w których kraj jest tak blady, że jego granicę pokazuje dopiero tusz (`MapBorderStyles`). */
+export function paleIn(
+  fillIn: (theme: ChartThemeName) => string,
+): ChartThemeName | "both" | undefined {
+  const [light, dark] = (["light", "dark"] as const).map(
+    (theme) => contrastRatio(CHART_PLATE[theme], fillIn(theme)) < CARD_LINE_MIN,
+  );
+  if (light && dark) return "both";
+  return light ? "light" : dark ? "dark" : undefined;
 }
 
 /**

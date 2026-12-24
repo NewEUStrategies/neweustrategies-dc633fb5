@@ -224,6 +224,16 @@ describe("fokus i wskazanie - dwa stany", () => {
   });
 });
 
+describe("granice krajów", () => {
+  it("blady kraj ma granicę z tuszu, a ciemny w kolorze karty", async () => {
+    const { container } = await mapa(KLASY);
+    const blady = (id: string) => sciezka(container, id).getAttribute("data-pale");
+    expect(blady("SK"), "bez danych").toBe("both");
+    expect(blady("PL"), "najniższa klasa").toBe("both");
+    expect(blady("DE"), "najwyższa klasa").toBeNull();
+  });
+});
+
 describe("klucz PNG - pozycja „brak danych”", () => {
   it("ma jednolitą próbkę i ten sam podpis co legenda", async () => {
     await mapa(KLASY);

@@ -766,9 +766,9 @@ export const MAP_ACCENT_HUE = { centre: 54, tolerance: 10 } as const;
 export const MAP_ADJACENT_CLASS_DL_MIN = 0.04;
 
 /**
- * Najmniejszy kontrast KAŻDEJ klasy wobec płyty. Granice krajów są w kolorze
- * płyty (`--card`), więc kraj w klasie zbyt bliskiej płycie traci obrys
- * i znika z mapy razem z wartością.
+ * Najmniejszy kontrast KAŻDEJ klasy wobec płyty. Kraj w klasie zbyt bliskiej
+ * płycie znika z mapy razem z wartością, choć blade klasy mają granice z tuszu
+ * (`paleIn`), a nie w kolorze płyty.
  */
 export const MAP_PLATE_CONTRAST_MIN = 1.15;
 
