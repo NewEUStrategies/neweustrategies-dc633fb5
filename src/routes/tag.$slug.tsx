@@ -27,6 +27,7 @@ import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { archiveFirstCardPreload } from "@/lib/seo/archivePreload";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { chromeDegradedCacheControl } from "@/lib/http/cachePolicy";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
 import { TaxonomyPage } from "@/components/archive/TaxonomyPage";
@@ -111,6 +112,7 @@ export const Route = createFileRoute("/tag/$slug")({
             ? chromeDegradedCacheControl()
             : resilientCacheControl(false),
       );
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(archive.degraded);
     const data = notFoundIfClean(archive);
     if (data === null) {
       return {

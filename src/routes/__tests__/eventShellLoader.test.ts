@@ -81,7 +81,10 @@ vi.mock("@/lib/http/responseHeaders", () => ({
   readRouteCacheDirective: () => null,
 }));
 
-vi.mock("@/lib/seo/request", () => ({ getRequestUrl: () => "https://nes.eu/events/szczyt" }));
+vi.mock("@/lib/seo/request", () => ({
+  getRequestUrl: () => "https://nes.eu/events/szczyt",
+  isSearchCrawlerRequest: () => false,
+}));
 
 import { QueryClient } from "@tanstack/react-query";
 import { Route as EventShellRoute } from "@/routes/events.$slug";

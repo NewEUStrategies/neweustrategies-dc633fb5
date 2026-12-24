@@ -121,6 +121,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://nes.example.org",
+  isSearchCrawlerRequest: () => false,
 }));
 
 import "@/test/i18nReal";

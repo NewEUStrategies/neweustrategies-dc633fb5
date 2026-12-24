@@ -25,6 +25,7 @@ import {
   type PublicQaQuestion,
   type PublicQaSession,
 } from "@/lib/community/publicQueries";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -125,6 +126,7 @@ export const Route = createFileRoute("/qa/$slug")({
     if (found === null) {
       if (import.meta.env.SSR || import.meta.env.DEV)
         setCacheControlHeader(resilientCacheControl(true));
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       return null;
     }
     const questions = await loadResilient(

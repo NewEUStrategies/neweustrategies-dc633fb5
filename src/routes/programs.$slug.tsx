@@ -40,6 +40,7 @@ import {
 } from "@/lib/seo/meta";
 import { buildImageSrcSet } from "@/lib/cropSizes";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
@@ -76,6 +77,7 @@ export const Route = createFileRoute("/programs/$slug")({
     // z degradacji mógł jeszcze zamarznąć na brzegu dla kolejnych czytelników.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(identity.degraded || identity.data === null));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(identity.degraded);
     const landing = notFoundIfClean(identity);
     if (landing === null) return { landing: null, degraded: true };
     // Preload LCP hero programu - deskryptor odzwierciedla 1:1 render

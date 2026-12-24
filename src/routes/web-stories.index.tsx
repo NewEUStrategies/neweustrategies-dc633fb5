@@ -11,6 +11,7 @@ import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { latestWebStoriesQueryOptions } from "@/lib/queries/webStories";
 import { storyTitle, storyDescription, type WebStory } from "@/lib/web-stories/types";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { getRequestUrl } from "@/lib/seo/request";
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/web-stories/")({
     );
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { degraded };
   },
   head: () => {

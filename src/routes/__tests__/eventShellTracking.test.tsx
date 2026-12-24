@@ -69,6 +69,7 @@ vi.mock("@/lib/http/responseHeaders", () => ({
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => "https://nes.example.org/events/szczyt",
   getOrigin: () => "https://nes.example.org",
+  isSearchCrawlerRequest: () => false,
 }));
 
 vi.mock("@/components/events/public/organisms/EventPortalShell", () => ({

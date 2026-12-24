@@ -29,6 +29,7 @@ import {
   showDescription,
   type PodcastShow,
 } from "@/lib/podcast/types";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { localizedPath } from "@/lib/i18n/localePath";
@@ -63,6 +64,7 @@ export const Route = createFileRoute("/podcasts/")({
     const degraded = anyDegraded(episodes, shows, stats);
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { degraded };
   },
   head: () => {

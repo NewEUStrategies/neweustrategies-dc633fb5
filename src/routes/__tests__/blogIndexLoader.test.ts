@@ -43,7 +43,10 @@ vi.mock("@/lib/http/responseHeaders", () => ({
   readRouteCacheDirective: () => null,
 }));
 
-vi.mock("@/lib/seo/request", () => ({ getRequestUrl: () => "https://nes.eu/blog" }));
+vi.mock("@/lib/seo/request", () => ({
+  getRequestUrl: () => "https://nes.eu/blog",
+  isSearchCrawlerRequest: () => false,
+}));
 
 // Atrapa CZĄSTKOWA: `resolvePostsPerPage` biegnie PRAWDZIWE, bo to ono
 // decyduje o kluczu listy, a rozjazd tego klucza z komponentem kosztuje drugi

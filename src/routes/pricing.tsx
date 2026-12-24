@@ -70,6 +70,7 @@ import {
   pickStaticSeo,
   type StaticPageSeo,
 } from "@/lib/queries/staticPageSeo";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { ensureI18n as ensureProfileI18n } from "@/lib/i18n-profile";
@@ -132,6 +133,7 @@ export const Route = createFileRoute("/pricing")({
     // 15 minut świeżości plus dobę okna stale.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(anyDegraded(seo, audiences, faq, tiers, plans)));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(plans.degraded);
     return { seo: seo.data };
   },
   head: ({ loaderData }) => {

@@ -37,6 +37,7 @@ import { listedTiers, tierCtaMode } from "@/lib/pricing/selectors";
 import { activeLang } from "@/lib/seo/head";
 import { ensureI18n as ensureProfileI18n } from "@/lib/i18n-profile";
 import { ensureI18n as ensurePricingI18n } from "@/lib/i18n-pricing";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -86,6 +87,7 @@ export const Route = createFileRoute("/plans/$planId")({
     // i 404 (plan bywa włączany minutę po tym, jak crawler go odwiedził).
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded || found === null));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(plans.degraded);
     // 404 WYŁĄCZNIE z czystego odczytu KATALOGU - to on rozstrzyga o istnieniu
     // planu, a nie odczyt warstw. `CleanReadResult` jest strukturalny, więc
     // składamy go z wyniku `find` i flagi odczytu listy.

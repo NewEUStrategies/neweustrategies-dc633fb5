@@ -65,6 +65,7 @@ import {
   type ImagePreloadInput,
 } from "@/lib/seo/meta";
 import { asEventVideoPlatform, videoEmbedUrl } from "@/lib/events/eventVideoHeader";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -182,6 +183,7 @@ export const Route = createFileRoute("/events/$slug")({
     const degraded = anyDegraded(header, event);
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     // `notFound()` WYŁĄCZNIE z CZYSTEGO odczytu. `degraded` znaczy „nie wiemy",
     // a 404 z niewiedzy wyrzuciłoby żywe wydarzenie z indeksu na dobę.
     if (!degraded && header.data === null) throw notFound();

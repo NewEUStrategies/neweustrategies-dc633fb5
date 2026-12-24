@@ -30,6 +30,7 @@ import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { archiveFirstCardPreload } from "@/lib/seo/archivePreload";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { chromeDegradedCacheControl } from "@/lib/http/cachePolicy";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
 
@@ -153,6 +154,7 @@ export const Route = createFileRoute("/category/$slug")({
             ? chromeDegradedCacheControl()
             : resilientCacheControl(false),
       );
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(archive.degraded);
     // 404 WYŁĄCZNIE z czystego odczytu - blip nie ma prawa wypisać archiwum
     // z indeksu.
     const data = notFoundIfClean(archive);

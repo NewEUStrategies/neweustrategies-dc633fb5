@@ -99,7 +99,10 @@ vi.mock("@/lib/http/responseHeaders", () => ({
 // martwym kosztem importu.
 vi.mock("@/components/archive/TaxonomyPage", () => ({ TaxonomyPage: () => null }));
 
-vi.mock("@/lib/seo/request", () => ({ getRequestUrl: () => "https://nes.eu/category/gospodarka" }));
+vi.mock("@/lib/seo/request", () => ({
+  getRequestUrl: () => "https://nes.eu/category/gospodarka",
+  isSearchCrawlerRequest: () => false,
+}));
 
 import { QueryClient } from "@tanstack/react-query";
 import { isNotFound } from "@tanstack/react-router";

@@ -70,6 +70,7 @@ vi.mock("@/lib/http/responseHeaders", () => ({
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://nes.example.org",
+  isSearchCrawlerRequest: () => false,
 }));
 
 vi.mock("@/lib/i18n/localeRuntime", async (importOriginal) => ({

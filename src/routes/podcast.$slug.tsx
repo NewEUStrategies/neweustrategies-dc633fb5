@@ -19,6 +19,7 @@ import type {
   PodcastSettings,
   PodcastShow,
 } from "@/lib/podcast/types";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
 import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
@@ -95,6 +96,7 @@ export const Route = createFileRoute("/podcast/$slug")({
     if (data === null) {
       if (import.meta.env.SSR || import.meta.env.DEV)
         setCacheControlHeader(resilientCacheControl(true));
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       return { podcast: null, degraded: true };
     }
     // Preload LCP okładki odcinka - WYŁĄCZNIE nagłówek HTTP `Link` (fetch przed

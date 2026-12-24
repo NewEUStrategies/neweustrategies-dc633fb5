@@ -30,6 +30,7 @@ import { EventCard } from "@/components/events/public/molecules/EventCatalogueCa
 import { RouteErrorFallback } from "@/components/molecules/RouteErrorFallback";
 import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
 import { ensureI18n as ensureCommunityI18n } from "@/lib/i18n-community";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 
@@ -83,6 +84,7 @@ export const Route = createFileRoute("/events/")({
     );
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     const now = Date.now();
     return {
       degraded,

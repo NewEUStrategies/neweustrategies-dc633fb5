@@ -8,6 +8,7 @@ import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { COMMUNITY_MODULES_DEFAULTS, COMMUNITY_MODULES_KEY } from "@/lib/community/modulesSettings";
 import { resolveSetting, siteSettingsQueryOptions, type SettingsMap } from "@/lib/useSiteSetting";
 import { withSsrBudget } from "@/lib/asyncBudget";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -96,6 +97,7 @@ export const Route = createFileRoute("/qa")({
     );
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(settingsDegraded || sessions.degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(sessions.degraded);
     return {
       degraded: settingsDegraded || sessions.degraded,
       sessions: sessions.data.slice(0, 50).map((s) => ({

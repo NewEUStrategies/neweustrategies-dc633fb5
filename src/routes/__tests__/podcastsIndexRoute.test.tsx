@@ -137,6 +137,7 @@ vi.mock("@/integrations/supabase/client", async () => {
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://nes.example.org",
+  isSearchCrawlerRequest: () => false,
 }));
 vi.mock("@/lib/http/responseHeaders", () => ({
   appendLinkHeader: () => {},

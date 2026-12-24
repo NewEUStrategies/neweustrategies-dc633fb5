@@ -14,6 +14,7 @@ import { ArchiveSkeleton } from "@/components/archive/ArchiveSkeleton";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
 import { isLiveNow, liveBlogsQueryOptions, type LiveBlogListItem } from "@/lib/queries/liveBlogs";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { liveCacheControl } from "@/lib/http/defaultCacheControl";
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/live")({
     // deklaruje `planDefaultCacheControl` - jedna doktryna, jedno źródło.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded, liveCacheControl()));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { degraded };
   },
   head: () => {

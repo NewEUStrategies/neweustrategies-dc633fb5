@@ -36,6 +36,7 @@ import { fetchClubBySlug } from "@/lib/clubs/publicClub";
 import { toClubHeadSource } from "@/lib/clubs/clubHead";
 import { clubCoverPreload } from "@/lib/clubs/clubCoverPreload";
 import type { ClubViewRow } from "@/lib/clubs/types";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { imagePreloadLinkHeaderValue } from "@/lib/seo/meta";
@@ -67,6 +68,7 @@ export const Route = createFileRoute("/club/$clubSlug")({
     // polityce treści.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(card.degraded || card.data === null));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(card.degraded);
     // ZDEGRADOWANY ODCZYT MUSI ZOSTAWIĆ CACHE PUSTY. `loadResilient` zasiewa
     // fallback (`null`, `updatedAt: 0`), bo jego typowy konsument to
     // `useSuspenseQuery` - tu konsumentem jest zwykłe `useQuery`

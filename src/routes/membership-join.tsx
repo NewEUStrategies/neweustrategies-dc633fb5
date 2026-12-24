@@ -17,6 +17,7 @@ import {
   pickStaticSeo,
   type StaticPageSeo,
 } from "@/lib/queries/staticPageSeo";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { activeLang } from "@/lib/seo/head";
@@ -78,6 +79,7 @@ export const Route = createFileRoute("/membership-join")({
     // nie ma prawa zamarznąć na brzegu jako wariant wszystkich czytelników.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(anyDegraded(seo, audiences, tiers, plans)));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(plans.degraded);
     return { seo: seo.data };
   },
   head: ({ loaderData }) => {

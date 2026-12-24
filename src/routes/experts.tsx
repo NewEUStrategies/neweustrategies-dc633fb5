@@ -20,6 +20,7 @@ import { ArchiveSkeleton } from "@/components/archive/ArchiveSkeleton";
 import { RouteErrorFallback } from "@/components/molecules/RouteErrorFallback";
 import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
 import { EXPERTS_DIRECTORY_EMPTY, expertsDirectoryQueryOptions } from "@/lib/experts/directory";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { getRequestUrl } from "@/lib/seo/request";
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/experts")({
     );
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     // FLAGA JEDZIE DO KOMPONENTU. Wcześniej loader zwracał `null`, więc widok
     // nie miał czym odróżnić awarii backendu od pustego katalogu i blip bazy
     // pokazywał czytelnikowi „Brak ekspertów do wyświetlenia." - zdanie

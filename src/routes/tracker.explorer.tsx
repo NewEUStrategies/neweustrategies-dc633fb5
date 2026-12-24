@@ -33,6 +33,7 @@ import { POLICY_AREAS, areaLabel, stageLabel } from "@/lib/tracker/stages";
 import { getRequestUrl } from "@/lib/seo/request";
 import { activeLang } from "@/lib/seo/head";
 import { buildContentHead } from "@/lib/seo/meta";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { ensureI18n as ensureTrackerI18n } from "@/lib/i18n-tracker";
@@ -103,6 +104,7 @@ export const Route = createFileRoute("/tracker/explorer")({
     const degraded = anyDegraded(stats, items, positions);
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(items.degraded);
     return { degraded };
   },
   head: () => {

@@ -20,6 +20,7 @@ import {
 } from "@/lib/seo/meta";
 import { buildImageSrcSet } from "@/lib/cropSizes";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
@@ -57,6 +58,7 @@ export const Route = createFileRoute("/web-stories/$slug")({
     // polityki, więc zdegradowany render brał domyślną politykę treści.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(identity.degraded || identity.data === null));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(identity.degraded);
     // 404 WYŁĄCZNIE z czystego odczytu - niewiedza nie ma prawa wypisać
     // historii z indeksu.
     const data = notFoundIfClean(identity);

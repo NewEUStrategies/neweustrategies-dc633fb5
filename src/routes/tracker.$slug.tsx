@@ -37,6 +37,7 @@ import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { ensureI18n as ensureTrackerI18n } from "@/lib/i18n-tracker";
 import { ClubAnchorThreads } from "@/components/clubs/organisms/ClubAnchorThreads";
 import { uiLocale } from "@/lib/i18n/format";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -119,6 +120,7 @@ export const Route = createFileRoute("/tracker/$slug")({
     }
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded || timelineDegraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { item, degraded };
   },
   head: ({ loaderData, params }) => {

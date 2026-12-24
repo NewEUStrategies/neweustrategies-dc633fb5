@@ -19,6 +19,7 @@ import { activeLang } from "@/lib/seo/head";
 import { buildContentHead } from "@/lib/seo/meta";
 import { ensureI18n as ensureTrackerI18n } from "@/lib/i18n-tracker";
 import { uiLocale } from "@/lib/i18n/format";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 
@@ -59,6 +60,7 @@ export const Route = createFileRoute("/tracker/changes")({
     // jak baza wróciła do zdrowia.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { degraded };
   },
   head: () => {

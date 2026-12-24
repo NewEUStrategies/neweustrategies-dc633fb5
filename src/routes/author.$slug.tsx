@@ -75,6 +75,7 @@ import { isIndexableProfile, profileRobots } from "@/lib/experts/publicVisibilit
 import { ensureI18n as ensureExpertsI18n } from "@/lib/i18n-experts";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { contentCacheControl } from "@/lib/http/cachePolicy";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { withBudget, withSsrBudget } from "@/lib/asyncBudget";
 import { isSsrRequest } from "@/lib/ssr/isSsrRequest";
@@ -187,6 +188,7 @@ export const Route = createFileRoute("/author/$slug")({
     );
     if (identity.degraded) {
       if (import.meta.env.SSR || import.meta.env.DEV) setCacheControlHeader(NO_STORE);
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       return {
         hub: null,
         degraded: true,

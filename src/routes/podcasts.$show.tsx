@@ -18,6 +18,7 @@ import {
   showEpisodesQueryOptions,
   episodesPeopleQueryOptions,
 } from "@/lib/queries/podcasts";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
 import { buildAvatarSrc } from "@/lib/cropSizes";
@@ -96,6 +97,7 @@ export const Route = createFileRoute("/podcasts/$show")({
     if (show === null) {
       if (import.meta.env.SSR || import.meta.env.DEV)
         setCacheControlHeader(resilientCacheControl(true));
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       return { show: null, degraded: true };
     }
 
@@ -127,6 +129,7 @@ export const Route = createFileRoute("/podcasts/$show")({
         : PEOPLE_NOT_APPLICABLE;
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(anyDegraded(episodes, people)));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(episodes.degraded);
     // Preload LCP okładki programu - WYŁĄCZNIE nagłówek HTTP `Link` (fetch przed
     // parsowaniem HTML, utrwalany przez NES Edge Cache na HIT/STALE; droga do
     // 103 Early Hints). `<head>` dostaje preload od Reacta 19 z `<img

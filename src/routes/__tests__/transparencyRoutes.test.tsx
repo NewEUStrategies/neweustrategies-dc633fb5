@@ -33,6 +33,7 @@ vi.mock("@/lib/http/responseHeaders", () => ({
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://example.com",
+  isSearchCrawlerRequest: () => false,
 }));
 
 vi.mock("@/integrations/supabase/client", async () => {

@@ -1394,8 +1394,22 @@ describe("kontrakt sitemaps.$section - sekcja nieznana, pusta i poza paginacją"
   it("sekcja INNA niż `core` na hoście podglądowym to 404 - nie ma szkieletu do pokazania", async () => {
     state.tenantId = null;
     state.degradeSafe = true;
+    state.host = "localhost";
     const res = await shard("posts.xml");
     expect(res.status).toBe(404);
+  });
+
+  it("host MARKI przy nieosiągalnym katalogu domen: sekcja treści to 503, NIE 404 - 2026-12-24", async () => {
+    // KONSEKWENCJA. Przy bazie bez rekordu DNS katalog tenantów jest pusty,
+    // więc trasa nie dochodziła do gałęzi `read.failed` i odpowiadała 404 -
+    // Search Console uznawał shard wpisów za usunięty.
+    state.tenantId = null;
+    state.degradeSafe = true;
+    const res = await shard("posts.xml");
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("120");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect((await shard("core.xml")).status, "szkielet `core` wychodzi zawsze").toBe(200);
   });
 });
 

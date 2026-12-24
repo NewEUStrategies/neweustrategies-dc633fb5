@@ -99,7 +99,10 @@ vi.mock("@/lib/http/responseHeaders", () => ({
   readRouteCacheDirective: () => null,
 }));
 
-vi.mock("@/lib/seo/request", () => ({ getRequestUrl: () => h.requestUrl }));
+vi.mock("@/lib/seo/request", () => ({
+  getRequestUrl: () => h.requestUrl,
+  isSearchCrawlerRequest: () => false,
+}));
 
 // Kafel linkuje do `/events/$slug`, trasy której w drzewie testowym nie ma.
 vi.mock("@tanstack/react-router", async (importOriginal) => ({

@@ -29,6 +29,7 @@ import { activeLang } from "@/lib/seo/head";
 import { getRequestUrl } from "@/lib/seo/request";
 import { buildContentHead, SITE_NAME } from "@/lib/seo/meta";
 import { ensureI18n as ensureLibraryI18n } from "@/lib/i18n-library";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
@@ -61,6 +62,7 @@ export const Route = createFileRoute("/library")({
     // zamarznąć na brzegu na 15 minut świeżości plus dobę okna `stale`.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(resources.degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(resources.degraded);
     return { degraded: resources.degraded };
   },
   head: () => {

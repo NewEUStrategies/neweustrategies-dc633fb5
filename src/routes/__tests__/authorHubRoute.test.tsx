@@ -210,7 +210,10 @@ vi.mock("@/hooks/usePersonalizedSettings", () => ({
 vi.mock("@/lib/profile/badges", () => ({
   useUserBadges: () => ({ data: h.badges }),
 }));
-vi.mock("@/lib/seo/request", () => ({ getRequestUrl: () => h.requestUrl }));
+vi.mock("@/lib/seo/request", () => ({
+  getRequestUrl: () => h.requestUrl,
+  isSearchCrawlerRequest: () => false,
+}));
 vi.mock("@/lib/http/responseHeaders", () => ({
   setCacheControlHeader: (value: string) => h.cacheHeaders.push(value),
 }));

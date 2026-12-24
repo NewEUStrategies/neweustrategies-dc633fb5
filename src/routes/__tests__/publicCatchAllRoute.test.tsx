@@ -87,6 +87,10 @@ const h = vi.hoisted(() => ({
   aboveFoldLangs: [] as string[],
   /** Czy rozgrzewka nad zgięciem ma oddać sygnał degradacji (rozstrzygnięta SUKCESEM). */
   aboveFoldDegraded: false,
+  /** UA żądania SSR to crawler indeksujący (`isSearchCrawlerRequest`). */
+  crawler: false,
+  /** Ile razy loader oznaczył żądanie do odpowiedzi 503 dla crawlera. */
+  crawlerUnavailable: 0,
 }));
 
 // JĘZYK RENDERU JAKO WSTRZYKIWANE WEJŚCIE, nie jako stan globalny.
@@ -188,11 +192,13 @@ vi.mock("@/lib/http/responseHeaders", async (o) => ({
   appendLinkHeader: (value: string) => {
     h.linkHeaders.push(value);
   },
+  markCrawlerUnavailable: () => void h.crawlerUnavailable++,
 }));
 
 vi.mock("@/lib/seo/request", async (o) => ({
   ...(await o<typeof import("@/lib/seo/request")>()),
   getRequestUrl: () => h.requestUrl,
+  isSearchCrawlerRequest: () => h.crawler,
 }));
 
 // Rozgrzewka zapytań silnika bloków przechwycona po to, żeby ZOBACZYĆ jej
@@ -264,6 +270,8 @@ import { Route } from "@/routes/$";
  * loader nie zdąży zdegradować w tym oknie i test zapali się na czerwono.
  */
 const TERMIN_ZADANIA_MS = 1_500;
+/** `CONTENT_CRAWLER_SSR_BUDGET_MS` w `$.tsx` - kopia liczby z tego samego powodu. */
+const TERMIN_CRAWLERA_MS = 4_000;
 
 // --- dane syntetyczne -------------------------------------------------------
 
@@ -510,6 +518,8 @@ beforeEach(() => {
   h.blocksPrefetch = "ok";
   h.aboveFoldLangs = [];
   h.aboveFoldDegraded = false;
+  h.crawler = false;
+  h.crawlerUnavailable = 0;
   // Domyślnie: adres nie trafia w żadne archiwum taksonomii (gałąź „treści nie ma").
   stub.setResponse("categories", ok(null));
   stub.setResponse("tags", ok(null));
@@ -1363,10 +1373,62 @@ describe("loader trasy `/$` - degradacja zamiast fałszywego 404", () => {
     expect(queryClient.getQueryState(KLUCZ_TRESCI())).toBeUndefined();
   });
 
+  it("AWARIA bazy: crawler indeksujący jest oznaczony do 503, czytelnik nie - 2026-12-24", async () => {
+    // KONSEKWENCJA. Bez znacznika Googlebot dostawał 200 z `noindex` z `head()`
+    // niżej, czyli polecenie usunięcia żywego artykułu z indeksu.
+    h.rpcError = { message: "error code: 1016" };
+    await runLoader("analizy/atom");
+    expect(h.crawlerUnavailable, "czytelnik dostaje 200 z komunikatem").toBe(0);
+
+    h.crawler = true;
+    const { wynik } = await runLoader("analizy/atom");
+    expect(jakoWynik(wynik).kind).toBe("degraded");
+    expect(h.crawlerUnavailable).toBe(1);
+  });
+
+  it("POWOLNA baza: crawler czeka na treść 4 s, a nie 1,5 s czytelnika", async () => {
+    vi.useFakeTimers();
+    try {
+      h.rpcHang = true;
+      h.crawler = true;
+      let gotowe = false;
+      const bieg = runLoader("analizy/atom").then((r) => {
+        gotowe = true;
+        return r;
+      });
+      await vi.advanceTimersByTimeAsync(TERMIN_ZADANIA_MS + 1);
+      expect(gotowe, "termin czytelnika nie kończy żądania crawlera").toBe(false);
+      await vi.advanceTimersByTimeAsync(TERMIN_CRAWLERA_MS - TERMIN_ZADANIA_MS);
+      const { wynik } = await bieg;
+      expect(jakoWynik(wynik).kind).toBe("degraded");
+      expect(h.crawlerUnavailable).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("brak danych POBOCZNYCH przy obecnej treści nie jest dla crawlera awarią", async () => {
+    h.crawler = true;
+    h.blocksPrefetch = "degraded";
+    await runLoader(
+      "analizy/atom",
+      resolvedPost({
+        item: postItem({
+          blocks_data: {
+            pl: { version: 1, blocks: [{ id: "b1", type: "related-posts", data: {} }] },
+            en: { version: 1, blocks: [] },
+          },
+        }),
+      }),
+    );
+    expect(h.cacheControl.at(-1), "render jest zdegradowany pobocznie").toBe("private, no-store");
+    expect(h.crawlerUnavailable).toBe(0);
+  });
+
   it("`head()` renderu zdegradowanego niesie `noindex` - komunikat nie ma prawa wejść do indeksu", () => {
-    // Status jest 200 (inaczej CDN nie zapisze odpowiedzi, a monitory zgłoszą
-    // serwis jako offline), więc `noindex` jest JEDYNĄ obroną indeksu przed
-    // utrwaleniem „nie udało się załadować" pod adresem prawdziwego artykułu.
+    // Crawler indeksujący dostaje ten render z 503 (przypadek wyżej). Czytelnik
+    // i automaty spoza `searchCrawler.ts` dostają 200, więc `noindex` broni tam
+    // przed utrwaleniem „nie udało się załadować" pod adresem artykułu.
     const head = routeHead(Route, {
       loaderData: { kind: "degraded", degraded: true, seoSettings: null },
       params: { _splat: "analizy/atom" },

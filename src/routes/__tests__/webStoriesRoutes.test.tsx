@@ -98,6 +98,7 @@ vi.mock("@/integrations/supabase/client", async () => {
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://nes.example.org",
+  isSearchCrawlerRequest: () => false,
 }));
 
 // Wspólny ekran awarii jest tu ATRAPĄ-MARKEREM: przedmiotem dowodu jest

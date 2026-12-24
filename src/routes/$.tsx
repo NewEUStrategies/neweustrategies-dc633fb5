@@ -75,7 +75,7 @@ import { GiftArticleButton } from "@/components/gifting/GiftArticleButton";
 import { GiftBanner } from "@/components/gifting/GiftBanner";
 import { GooglePreferredSourceBadge } from "@/components/seo/GooglePreferredSourceBadge";
 import { useAuth } from "@/hooks/useAuth";
-import { getRequestUrl } from "@/lib/seo/request";
+import { getRequestUrl, isSearchCrawlerRequest } from "@/lib/seo/request";
 import { publicFacingOrigin } from "@/lib/http/host";
 import {
   buildContentHead,
@@ -210,6 +210,7 @@ import {
 import type { HomepageCandidatePage } from "@/lib/seo/homepagePage";
 
 import { withBudget } from "@/lib/asyncBudget";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { hasSsrQueryData } from "@/lib/ssr/homeSsrBudget";
 import { routeSsrDeadline } from "@/lib/ssr/routeSsrDeadline";
@@ -224,6 +225,15 @@ import { DegradedDataNotice } from "@/components/molecules/DegradedDataNotice";
  * i trzecia dostają wyłącznie RESZTĘ tego jednego budżetu.
  */
 const CONTENT_SSR_BUDGET_MS = 1_500;
+
+/**
+ * Ten sam zegar dla crawlera indeksującego wyszukiwarki - ta sama reguła i ta
+ * sama wartość co `HOME_CRAWLER_CONTENT_BUDGET_MS` na stronie głównej. Crawler
+ * nie mierzy TTFB, a treść, która nie zdążyła w terminie, kończy się dla niego
+ * odpowiedzią 503 (`holdCrawlerWithoutContent` niżej). Przy 1 500 ms zwykłe
+ * spowolnienie bazy byłoby więc w Search Console błędem serwera.
+ */
+const CONTENT_CRAWLER_SSR_BUDGET_MS = 4_000;
 
 // Wall-clock cap on secondary prefetches (blocks data, related config). The
 // primary content query is already awaited; these warmers are best-effort and
@@ -475,8 +485,12 @@ export const Route = createFileRoute("/$")({
     // `pendingComponent` (ContentSkeleton), a loader ma po prostu POCZEKAĆ na
     // dane. Sztywne 5 s, które klient dostawał do 2026-09-20, nie służyło tam
     // niczemu - było tylko terminem, po którym trasa udawała 404.
+    const crawler = isServer && isSearchCrawlerRequest();
     const deadlineAt = isServer
-      ? routeSsrDeadline(context.queryClient, CONTENT_SSR_BUDGET_MS)
+      ? routeSsrDeadline(
+          context.queryClient,
+          crawler ? CONTENT_CRAWLER_SSR_BUDGET_MS : CONTENT_SSR_BUDGET_MS,
+        )
       : undefined;
     // PREFETCHE NIEZALEŻNE OD TREŚCI STARTUJĄ PRZED FAZĄ GŁÓWNĄ. Ustawienia
     // układu wpisu i konfiguracja powiązanych nie potrzebują rozstrzygniętego
@@ -523,7 +537,12 @@ export const Route = createFileRoute("/$")({
     }
     const contentWarm = context.queryClient.ensureQueryData(contentOptions).catch(() => undefined);
     if (deadlineAt === undefined) await contentWarm;
-    else await withBudget(contentWarm, PRIMARY_CONTENT_BUDGET_MS, deadlineAt);
+    else
+      await withBudget(
+        contentWarm,
+        crawler ? CONTENT_CRAWLER_SSR_BUDGET_MS : PRIMARY_CONTENT_BUDGET_MS,
+        deadlineAt,
+      );
     // Faza pierwotna skończona: słuchacz przestaje istnieć NA KAŻDEJ ścieżce
     // wyjścia. Treść oddana z pamięci izolatu jako nieświeża odświeża się
     // w tle fetcherem TEGO żądania - bez wyrejestrowania jej `resolve_path`
@@ -551,6 +570,9 @@ export const Route = createFileRoute("/$")({
       context.queryClient.removeQueries({ queryKey: contentOptions.queryKey, exact: true });
       if (import.meta.env.SSR || import.meta.env.DEV)
         setCacheControlHeader(resilientCacheControl(true));
+      // Crawler dostaje 503 zamiast 200 z `noindex` z `head()` niżej: pod
+      // adresem żywego artykułu `noindex` jest poleceniem usunięcia z indeksu.
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       return { kind: "degraded" as const, degraded: true, seoSettings: null };
     }
     const data = context.queryClient.getQueryData(contentOptions.queryKey) ?? null;
@@ -926,9 +948,13 @@ export const Route = createFileRoute("/$")({
     // `unknown` (zmierzone). Deklaracja zmiennej takiego kandydata nie tworzy.
     const loaderData: ContentDocument | undefined = ctx.loaderData;
     // Render ZDEGRADOWANY niesie komunikat „nie udało się załadować", a nie
-    // treść - i jedzie z HTTP 200, bo status 500 wyrzuciłby żywy wpis z indeksu
-    // i zablokował CDN. `noindex` jest więc jedyną rzeczą, która broni indeksu
-    // przed utrwaleniem tego komunikatu pod adresem prawdziwego artykułu.
+    // treść. Crawler indeksujący dostaje go z HTTP 503 (loader:
+    // `holdCrawlerWithoutContent`), więc `noindex` go nie dotyczy - Google nie
+    // czyta treści odpowiedzi 5xx i zachowuje zaindeksowaną wersję. Znacznik
+    // zostaje dla automatów spoza listy `searchCrawler.ts`, które tak jak
+    // czytelnik dostają 200: nie mają utrwalić tego komunikatu pod adresem
+    // prawdziwego artykułu. NIE wolno polegać na nim wobec Google: 200
+    // z `noindex` USUWA żywy adres z indeksu.
     // Brak `loaderData` (404 / przekierowanie) zostaje bez zmian: tam robotę
     // robi status odpowiedzi.
     if (loaderData?.kind === "degraded") {

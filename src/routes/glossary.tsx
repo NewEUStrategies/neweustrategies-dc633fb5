@@ -11,6 +11,7 @@ import { buildContentHead, SITE_NAME } from "@/lib/seo/meta";
 // Kanoniczny helper JSON-LD - ucieka też `>`, `&`, U+2028/9, więc jedna
 // polityka ucieczki obowiązuje wszystkie pięć sinków JSON-LD w repo.
 import { safeJsonLd } from "@/lib/seo/jsonld";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import type { GlossaryTerm } from "@/lib/queries/glossary";
@@ -48,6 +49,7 @@ export const Route = createFileRoute("/glossary")({
     );
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { degraded };
   },
   head: () => {

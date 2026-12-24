@@ -12,6 +12,7 @@ import {
   PROGRAMS_INDEX_LIMIT,
   type Program,
 } from "@/lib/queries/programs";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/programs/")({
     );
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(resilientCacheControl(degraded));
+    if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(degraded);
     return { degraded };
   },
   head: () => {

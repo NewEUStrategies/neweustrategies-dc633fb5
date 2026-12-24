@@ -47,6 +47,7 @@ import { activeLang } from "@/lib/seo/head";
 import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { buildContentHead, SITE_CANONICAL_ORIGIN, splitUrl } from "@/lib/seo/meta";
 import { getRequestUrl } from "@/lib/seo/request";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 
@@ -117,6 +118,7 @@ export const Route = createFileRoute("/organization/$slug")({
     if (identity.degraded) {
       if (import.meta.env.SSR || import.meta.env.DEV)
         setCacheControlHeader(resilientCacheControl(true));
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       return { org: null, degraded: true, total: 0, page: deps.page, lang };
     }
     if (!identity.data) {

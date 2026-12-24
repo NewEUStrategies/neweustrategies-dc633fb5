@@ -99,6 +99,7 @@ vi.mock("@/lib/analytics/track", () => ({ trackCta: h.trackCta }));
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://example.com",
+  isSearchCrawlerRequest: () => false,
 }));
 // GRANICA KURSU WALUTOWEGO. Moduł `fxRate` sam strzela do api.nbp.pl przy
 // imporcie w przeglądarce - test ma być deterministyczny i BEZ sieci. Stały

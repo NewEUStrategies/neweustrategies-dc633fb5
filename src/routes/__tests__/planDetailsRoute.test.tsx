@@ -95,6 +95,7 @@ vi.mock("@/lib/analytics/track", () => ({ trackCta: h.trackCta }));
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://example.com",
+  isSearchCrawlerRequest: () => false,
 }));
 
 import "@/test/i18nReal";

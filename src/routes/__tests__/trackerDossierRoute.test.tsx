@@ -181,6 +181,7 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@/lib/seo/request", () => ({
   getRequestUrl: () => h.requestUrl,
   getOrigin: () => "https://nes.example.org",
+  isSearchCrawlerRequest: () => false,
 }));
 
 vi.mock("@/lib/http/responseHeaders", () => ({

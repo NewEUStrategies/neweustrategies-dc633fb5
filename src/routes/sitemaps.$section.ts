@@ -6,6 +6,7 @@
 // dopuszcza parametru z sufiksem w nazwie pliku; rozszerzenie zdejmuje
 // `parseSitemapShard`, on też odrzuca nieznane sekcje i nieistniejące numery.
 import { createFileRoute } from "@tanstack/react-router";
+import { isCanonicalSiteHost } from "@/lib/http/host";
 import { parseSitemapShard, shardSlice } from "@/lib/seo/sitemapIndex";
 import { buildUrlsetXml, expandSitemapUrls } from "@/lib/seo/sitemapXml";
 import {
@@ -29,6 +30,15 @@ export const Route = createFileRoute("/sitemaps/$section")({
         // podglądowy/lokalny degraduje do statycznego szkieletu (sekcja "core").
         const { tenantId, blocked } = await resolveSitemapTenant(host);
         if (blocked) return new Response("Unknown host", { status: 404 });
+
+        // Host MARKI bez tenanta to nie „brak treści": jego domena jest w katalogu
+        // zawsze, więc brak wpisu znaczy, że katalogu nie dało się odczytać
+        // (awaria bazy). Bez tej gałęzi `entries` zostaje puste i shard
+        // odpowiadał 404 - tym samym „pliku nie ma", przed którym broni 503
+        // przy awarii odczytu sekcji niżej. `core` nie czyta bazy, więc wychodzi
+        // zawsze; host podglądowy bez tenanta zostaje przy 404.
+        if (!tenantId && parsed.section !== "core" && isCanonicalSiteHost(host))
+          return sitemapUnavailableResponse();
 
         // Sekcja `core` to statyczne huby: nie czyta bazy, więc nie czeka na
         // klienta Supabase ani na kolektory - zostaje jej wyłącznie

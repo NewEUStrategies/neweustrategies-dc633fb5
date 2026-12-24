@@ -31,6 +31,7 @@ import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { archiveFirstCardPreload } from "@/lib/seo/archivePreload";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { contentCacheControl } from "@/lib/http/cachePolicy";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 
@@ -93,6 +94,7 @@ export const Route = createFileRoute("/blog/")({
         { updatedAt: 0 },
       );
       if (import.meta.env.SSR || import.meta.env.DEV) setCacheControlHeader(NO_STORE);
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       // `degraded` JEDZIE DO KOMPONENTU (wzorzec `/tracker`). Bez tej flagi
       // zasiana pustka renderowała się dokładnie jak archiwum bez wpisów
       // („Brak wpisów") - nagłówek `no-store` rozróżniał oba stany od początku,

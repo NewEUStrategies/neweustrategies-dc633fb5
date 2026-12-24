@@ -35,6 +35,7 @@ import { TRACKER_FEED_PATH } from "@/lib/tracker/feedPath";
 import { localizedPath } from "@/lib/i18n/localePath";
 import { withSsrBudget } from "@/lib/asyncBudget";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
+import { holdCrawlerWithoutContent } from "@/lib/ssr/crawlerContentGate";
 import { resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import {
@@ -80,6 +81,7 @@ export const Route = createFileRoute("/tracker/")({
     );
     let items = queryClient.getQueryData<PolicyItem[]>(itemsOptions.queryKey);
     if (!items) {
+      if (import.meta.env.SSR || import.meta.env.DEV) holdCrawlerWithoutContent(true);
       // W PRZEGLĄDARCE ta gałąź jest osiągalna wyłącznie po ODRZUCENIU
       // zapytania: bez budżetu `ensureQueryData` wraca dopiero z wynikiem,
       // więc puste `getQueryData` znaczy tam błąd, nigdy samą powolność.

@@ -197,3 +197,33 @@ test.describe("strona główna dla crawlera indeksującego", () => {
     });
   }
 });
+
+// Zgłoszenie 2026-12-24: przy bazie nieosiągalnej TYLKO strona główna oddawała
+// Googlebotowi 503. Artykuły i strony CMS odpowiadały 200 z `noindex`, czyli
+// poleceniem usunięcia żywego adresu, a listy - 200 z komunikatem o braku danych.
+test.describe("trasy treści dla crawlera indeksującego", () => {
+  for (const path of ["/analizy", "/en/analizy", "/blog", "/events", "/author/redakcja"] as const) {
+    test(`Googlebot ${path}: brak treści to 503, nigdy 200 z \`noindex\``, async ({ request }) => {
+      const res = await request.get(path, {
+        timeout: SSR_BUDGET_MS,
+        headers: { "user-agent": GOOGLEBOT_UA, accept: "text/html" },
+      });
+      if (res.status() === 503) {
+        expect(res.headers()["retry-after"]).toBe("120");
+        expect(res.headers()["cache-control"]).toBe("no-store");
+        return;
+      }
+      if (res.status() === 200) {
+        expect(await res.text()).not.toMatch(/<meta[^>]+name="robots"[^>]+noindex/);
+      }
+    });
+  }
+
+  test("Googlebot /regulamin: dokument z treścią w kodzie pozostaje 200", async ({ request }) => {
+    const res = await request.get("/regulamin", {
+      timeout: SSR_BUDGET_MS,
+      headers: { "user-agent": GOOGLEBOT_UA, accept: "text/html" },
+    });
+    expect(res.status()).toBe(200);
+  });
+});
