@@ -56,7 +56,7 @@
 //   testy w `src/lib/builder/__tests__` - tutaj są prawdziwe i dowodzimy
 //   wyłącznie tego, co panel z ich wyniku POKAZUJE i ODDAJE do bazy.
 // - ORGANIZMÓW SKŁADOWYCH: `SignupPopupContentSection` (edytor wbudowanego
-//   popupu rejestracji), `Chart` i `AdminShell` są atrapami zapisującymi
+//   popupu rejestracji), `Chart` są atrapami zapisującymi
 //   propsy - każdy ma własny test. Przedmiotem dowodu jest to, CO panel im
 //   przekazuje i GDZIE je umieszcza.
 // - NAGŁÓWKÓW SEO: panel jest `noindex` z definicji; sprawdzamy tylko, że
@@ -173,19 +173,6 @@ function propsStub(name: string) {
     h.props[name] = props;
     return <div data-testid={name} />;
   };
-}
-
-/**
- * Powłoka panelu. W odróżnieniu od `propsStub` ta atrapa MUSI renderować
- * dzieci: `/admin/personalized` wkłada w `<AdminShell>` CAŁY swój ekran -
- * także stan wczytywania (`admin.loading`) - więc atrapa pochłaniająca
- * `children` sprowadza każdą asercję na treści panelu do pomiaru pustej
- * strony. Propsy zapisujemy dalej, bo przedmiotem dowodu jest też
- * `hideSidebar` (ta trasa stoi poza layoutem `/admin` i nawigacji nie ma).
- */
-function AdminShellMock(props: { children?: ReactNode; hideSidebar?: boolean }) {
-  h.props.AdminShell = { ...props };
-  return <div data-testid="AdminShell">{props.children}</div>;
 }
 
 interface TabsState {
@@ -449,7 +436,6 @@ vi.mock("@/hooks/useNewsletterSettings", () => ({
   useNewsletterSettings: () => ({ data: h.newsletter }),
 }));
 
-vi.mock("@/components/admin/AdminShell", () => ({ AdminShell: AdminShellMock }));
 vi.mock("@/components/charts/Chart", () => ({ Chart: propsStub("Chart") }));
 vi.mock("@/components/admin/popups/SignupPopupContentSection", () => ({
   SignupPopupContentSection: propsStub("SignupPopupContentSection"),
@@ -2126,13 +2112,11 @@ describe("admin.audience - retencja kohortowa", () => {
 // ---------------------------------------------------------------------------
 
 describe("admin.personalized - odczyt ustawień", () => {
-  it("odczyt W TOKU pokazuje wczytywanie w powłoce panelu", async () => {
+  it("odczyt W TOKU pokazuje wczytywanie, a nie formularz", async () => {
     h.hangTables.add("site_settings");
     await mountPersonalized();
     expect(textOf()).toContain("admin.loading");
     expect(buttonWithText("admin.save")).toBeUndefined();
-    // Powłoka panelu jest bez nawigacji - ta trasa stoi poza layoutem `/admin`.
-    expect(h.props.AdminShell.hideSidebar).toBe(true);
   });
 
   it("BRAK wiersza otwiera panel na wartościach domyślnych z produkcji", async () => {

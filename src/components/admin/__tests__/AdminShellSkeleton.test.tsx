@@ -331,10 +331,7 @@ describe("parytet wysokości - kontener nie kurczy się przy podmianie", () => {
     { path: "/admin/theme-options", label: "opcje motywu" },
   ])("padding treści zgadza się z powłoką ($label)", ({ path }) => {
     const { container } = render(<AdminShellSkeleton path={path} />);
-    const expected = adminContentPaddingClass({
-      isEditRoute: isCompactSidebarRoute(path),
-      isThemeOptions: path.startsWith("/admin/theme-options"),
-    });
+    const expected = adminContentPaddingClass({ isEditRoute: isCompactSidebarRoute(path) });
     const inner = container.querySelector("main > div:last-child")?.getAttribute("class") ?? "";
     for (const token of expected.split(" ")) expect(inner).toContain(token);
     expect(SHELL_SOURCE).toContain("adminContentPaddingClass");

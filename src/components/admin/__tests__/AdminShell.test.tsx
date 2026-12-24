@@ -394,7 +394,7 @@ describe("AdminShell - tryby sidebara", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     const main = screen.getByRole("main");
     expect(main.className).toContain("min-w-0");
-    expect(contentBox().className).toBe("p-2");
+    expect(contentBox()).toHaveClass("p-2");
     // Edytor ma własny pasek akcji, więc pasek kontekstu zostaje tylko na telefonie.
     expect(main.firstElementChild?.className).toBe("sm:hidden");
   });
@@ -487,13 +487,13 @@ describe("AdminShell - tryby sidebara", () => {
     expect(screen.getByRole("main").className).toContain("w-full");
   });
 
-  it("kontener treści ma osobny układ dla opcji motywu i dla zwykłego ekranu", () => {
+  it("opcje motywu mają ten sam kontener treści co każdy zwykły ekran", () => {
     const { unmount } = renderShell({ pathname: "/admin/theme-options" });
-    expect(contentBox().className).toContain("pl-3");
+    const themeOptions = contentBox().className;
     unmount();
 
     renderShell({ pathname: "/admin/users" });
-    expect(contentBox().className).toContain("px-3");
+    expect(contentBox().className).toBe(themeOptions);
   });
 });
 

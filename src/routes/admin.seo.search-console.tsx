@@ -174,10 +174,7 @@ function SearchConsolePanel() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
-          <Search className="w-6 h-6" />
-          {t("admin.gsc.title")}
-        </h1>
+        <h2 className="m-0 font-display">{t("admin.gsc.title")}</h2>
         <p className="text-sm text-muted-foreground mt-1">{t("admin.gsc.subtitle")}</p>
       </div>
 

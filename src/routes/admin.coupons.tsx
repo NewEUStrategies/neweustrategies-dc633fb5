@@ -10,13 +10,14 @@
 // układu - widać go na liście, kampaniach, realizacjach i analityce, bo
 // diagnozy kuponów dotyczą całego modułu. Lekkie opakowanie (`RevenueSignalChip`)
 // zostaje w chunku komponentu, treść jest leniwa i tylko dla roli huba.
-import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { BadgePercent, LayoutList, Send, ListChecks, BarChart3 } from "lucide-react";
+import { LayoutList, Send, ListChecks, BarChart3 } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminSectionNav, type AdminSectionTab } from "@/components/admin/shell/AdminSectionNav";
 import { RevenueSignalChip } from "@/components/admin/revenue/molecules/RevenueSignalChip";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n as ensureAdminCouponsI18n } from "@/lib/i18n-admin-coupons";
-import { cn } from "@/lib/utils";
 
 /** Kod kuponu z adresu: litery, cyfry, `-`, `_`; reszta = brak filtra (nie przycinamy). */
 const COUPON_CODE_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -40,14 +41,8 @@ export const Route = createFileRoute("/admin/coupons")({
 function AdminCouponsLayout() {
   ensureAdminCouponsI18n();
   const { t } = useTranslation();
-  const { pathname } = useLocation();
 
-  const tabs: Array<{
-    to: string;
-    exact?: boolean;
-    label: string;
-    icon: typeof LayoutList;
-  }> = [
+  const tabs: AdminSectionTab[] = [
     {
       to: "/admin/coupons",
       exact: true,
@@ -68,48 +63,16 @@ function AdminCouponsLayout() {
   ];
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold flex items-center gap-2">
-          <BadgePercent className="h-5 w-5" />
-          {t("adminCoupons.layout.title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("adminCoupons.layout.subtitle")}</p>
-        <RevenueSignalChip surface="coupons" variant="bar" />
-      </header>
-
-      <nav
-        role="tablist"
-        aria-label={t("adminCoupons.layout.tabsLabel")}
-        className="flex flex-wrap gap-1 border-b border-border/60"
-      >
-        {tabs.map((tab) => {
-          const active = tab.exact ? pathname === tab.to : pathname.startsWith(tab.to);
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              role="tab"
-              aria-selected={active}
-              className={cn(
-                "inline-flex items-center gap-2 px-3 py-2 text-sm rounded-t-[6px] transition-colors",
-                "hover:bg-muted/40",
-                active
-                  ? "border-b-2 border-brand text-foreground font-medium -mb-px"
-                  : "text-muted-foreground",
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="pt-2">
+    <>
+      <AdminSectionNav label={t("adminCoupons.layout.tabsLabel")} tabs={tabs} />
+      <AdminPageHeader
+        title={t("adminCoupons.layout.title")}
+        description={t("adminCoupons.layout.subtitle")}
+      />
+      <RevenueSignalChip surface="coupons" variant="bar" />
+      <div className="pt-4">
         <Outlet />
       </div>
-    </div>
+    </>
   );
 }

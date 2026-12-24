@@ -27,7 +27,7 @@
 //      błędem sieciowym pokazany jako pusta komórka jest nieodróżnialny od
 //      wiersza niesprawdzonego.
 //
-// GRANICE. Atrapowane są: powłoka panelu (`AdminShell` - własny test),
+// GRANICE. Powłokę panelu montuje layout `/admin`, więc trasa jej nie ma. Atrapowane są:
 // `supabase` (atrapa łańcucha PostgREST z `@/test/supabaseChain`), serwerowa
 // funkcja skanu, schowek i toasty. PRAWDZIWE biegną: `validateSearch` i sklejenie
 // trasy (harness), `useQuery`/`useQueryClient`, oraz - co najważniejsze -
@@ -90,12 +90,6 @@ vi.mock("sonner", () => ({
     success: (...a: unknown[]) => void h.toastSuccess.push(a),
     error: (...a: unknown[]) => void h.toastError.push(a),
   },
-}));
-vi.mock("@/components/admin/AdminShell", () => ({
-  // Atrapa MUSI renderować dzieci: cała treść trasy siedzi w powłoce.
-  AdminShell: ({ children }: { children?: ReactNode }) => (
-    <div data-testid="AdminShell">{children}</div>
-  ),
 }));
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-start")>()),

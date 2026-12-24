@@ -40,7 +40,6 @@ const h = vi.hoisted(() => ({
   rpc: null as unknown,
   rt: null as unknown,
   ensureI18n: vi.fn(),
-  shellProps: [] as Array<{ hideSidebar?: boolean }>,
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -50,16 +49,6 @@ vi.mock("@/lib/adminToasts", () => ({
   adminToast: { deleted: () => "adminToasts.deleted", saved: () => "adminToasts.saved" },
 }));
 vi.mock("@/lib/i18n-ads-admin", () => ({ ensureI18n: h.ensureI18n }));
-
-// Powłoka administracyjna ciągnie router, sesję i motyw - infrastruktura spoza
-// modułu reklam, czyli granica. Atrapa zachowuje jedyną rzecz, którą organizm
-// do niej wysyła: przełącznik ukrycia bocznego menu.
-vi.mock("@/components/admin/AdminShell", () => ({
-  AdminShell: ({ children, hideSidebar }: { children?: ReactNode; hideSidebar?: boolean }) => {
-    h.shellProps.push({ hideSidebar });
-    return <div data-testid="powloka">{children}</div>;
-  },
-}));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
@@ -125,7 +114,6 @@ beforeEach(() => {
   rpc().reset();
   (h.rt as { reset(): void }).reset();
   h.ensureI18n.mockClear();
-  h.shellProps.length = 0;
   pustaBaza();
 });
 
@@ -148,11 +136,9 @@ describe("trasa /admin/ads - sklejenie adresu z panelem", () => {
     cleanup();
   });
 
-  it("panel dostaje powłokę BEZ bocznego menu - trasa nie zmienia tej decyzji", async () => {
-    // Panel reklam potrzebuje pełnej szerokości i sam o to prosi powłokę.
-    // Test trasy pilnuje, że sklejenie nie wsuwa własnej powłoki obok tamtej.
-    await zamontuj();
-    expect(h.shellProps).toEqual([{ hideSidebar: true }]);
+  it("trasa nie wsuwa drugiej powłoki panelu - robi to layout `/admin`", async () => {
+    const { container } = await zamontuj();
+    expect(container.querySelector("[data-admin-shell], main")).toBeNull();
     cleanup();
   });
 

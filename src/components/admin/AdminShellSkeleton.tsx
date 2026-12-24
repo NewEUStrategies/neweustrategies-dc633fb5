@@ -60,7 +60,6 @@ import {
   adminSidebarWidthClass,
   isAdminSidebarCompact,
   type AdminSidebarMode,
-  isAdminThemeOptionsRoute,
 } from "@/components/admin/adminShellGeometry";
 
 /** Ile pozycji nawigacji rysuje szkielet - tyle, ile mieści pierwszy ekran. */
@@ -148,9 +147,7 @@ export function AdminShellSkeleton({
             </div>
           </div>
         )}
-        <div
-          className={`${adminContentPaddingClass({ isEditRoute, isThemeOptions: isAdminThemeOptionsRoute(path) })} space-y-4`}
-        >
+        <div className={`${adminContentPaddingClass({ isEditRoute })} space-y-4`}>
           <Skeleton className="h-7 w-64 max-w-full" />
           <Skeleton className="h-[70vh] w-full" />
         </div>

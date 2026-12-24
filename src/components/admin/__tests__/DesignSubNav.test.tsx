@@ -60,13 +60,10 @@ h.t = (lang) => realT(lang);
 /** Słownik jako źródło asercji - test nie powtarza napisów z komponentu. */
 const dict = (lang: "pl" | "en" = "pl"): TFunction => realT(lang);
 
-/** Klasa, którą komponent maluje wyłącznie na zakładce aktywnej. */
-const ACTIVE_CLASS = "bg-background";
-
 function activeTabNames(): string[] {
   return screen
     .getAllByRole("link")
-    .filter((link) => link.className.includes(ACTIVE_CLASS))
+    .filter((link) => link.getAttribute("aria-current") === "page")
     .map((link) => link.textContent ?? "");
 }
 
@@ -126,12 +123,12 @@ describe("DesignSubNav - dwujęzyczność", () => {
   it.each([
     ["polskim", "pl" as const],
     ["angielskim", "en" as const],
-  ])("w wariancie %s nagłówek i zakładki idą ze słownika", (_opis, lang) => {
+  ])("w wariancie %s nazwa paska i zakładki idą ze słownika", (_opis, lang) => {
     h.lang = lang;
     render(<DesignSubNav />);
 
     expect(
-      screen.getByRole("heading", { name: dict(lang)("admin.navGroups.design") }),
+      screen.getByRole("navigation", { name: dict(lang)("admin.navGroups.design") }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: dict(lang)("admin.nav.themeOptions") }),

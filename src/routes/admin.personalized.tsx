@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,15 +59,10 @@ function PersonalizedAdmin() {
     patch: Partial<PersonalizedSectionConfig>,
   ) => setS({ ...s, sections: { ...s.sections, [k]: { ...s.sections[k], ...patch } } });
 
-  if (!loaded)
-    return (
-      <AdminShell hideSidebar>
-        <p>{t("admin.loading")}</p>
-      </AdminShell>
-    );
+  if (!loaded) return <p>{t("admin.loading")}</p>;
 
   return (
-    <AdminShell hideSidebar>
+    <>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display text-2xl">{t("admin.personalized.title")}</h1>
@@ -227,7 +221,7 @@ function PersonalizedAdmin() {
           </TabsContent>
         ))}
       </Tabs>
-    </AdminShell>
+    </>
   );
 }
 

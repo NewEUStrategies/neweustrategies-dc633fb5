@@ -1,7 +1,8 @@
 // Appearance layout: spójny pasek nawigacji + Outlet dla pod-zakładek.
-import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { DesignSubNav } from "@/components/admin/DesignSubNav";
+import { AdminSectionNav } from "@/components/admin/shell/AdminSectionNav";
 import { ensureI18n as ensureArchiveLayoutI18n } from "@/lib/i18n-archive-layout";
 import { ensureI18n as ensureFontSizesI18n } from "@/lib/i18n-admin-font-sizes";
 export const Route = createFileRoute("/admin/appearance")({
@@ -18,7 +19,6 @@ function AppearanceLayout() {
   ensureArchiveLayoutI18n();
   ensureFontSizesI18n();
   const { t } = useTranslation();
-  const path = useRouterState({ select: (s) => s.location.pathname });
   const tabs = [
     { to: "/admin/appearance/header", label: t("admin.appearance.header") },
     { to: "/admin/appearance/footer", label: t("admin.appearance.footer") },
@@ -30,27 +30,10 @@ function AppearanceLayout() {
     { to: "/admin/appearance/font-sizes", label: t("fontScale.title") },
   ];
   return (
-    <div className="space-y-4">
+    <>
       <DesignSubNav />
-      <nav className="flex flex-wrap gap-1 border-b border-border">
-        {tabs.map((tab) => {
-          const active = path.startsWith(tab.to);
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className={`px-3 py-2 text-sm rounded-t-md border-b-2 -mb-px transition ${
-                active
-                  ? "border-brand text-brand font-medium"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <AdminSectionNav level={2} label={t("admin.nav.appearance")} tabs={tabs} />
       <Outlet />
-    </div>
+    </>
   );
 }

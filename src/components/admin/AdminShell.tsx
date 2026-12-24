@@ -25,7 +25,6 @@ import {
   adminSidebarBrandRowClass,
   adminSidebarWidthClass,
   isAdminSidebarCompact,
-  isAdminThemeOptionsRoute,
   type AdminSidebarMode,
 } from "@/components/admin/adminShellGeometry";
 import {
@@ -161,7 +160,6 @@ function AdminShellInner({
   const sidebarStyle = useTenantSidebarStyle();
 
   const isEditRoute = isCompactSidebarRoute(path);
-  const isThemeOptions = isAdminThemeOptionsRoute(path);
   const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
   const compact = isAdminSidebarCompact({
     isEditRoute,
@@ -370,10 +368,7 @@ function AdminShellInner({
               />
             </div>
           )}
-          <div
-            data-admin-content
-            className={adminContentPaddingClass({ isEditRoute, isThemeOptions })}
-          >
+          <div data-admin-content className={adminContentPaddingClass({ isEditRoute })}>
             {children}
           </div>
         </main>

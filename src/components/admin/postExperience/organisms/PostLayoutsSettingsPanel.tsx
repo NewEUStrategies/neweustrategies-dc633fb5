@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AdminShell } from "@/components/admin/AdminShell";
 import { PanelSaveBar } from "@/components/admin/postExperience/molecules/PanelSaveBar";
 import { PostLayoutGroup } from "@/components/admin/postExperience/molecules/PostLayoutGroup";
 import { PostLayoutRatioSection } from "@/components/admin/postExperience/molecules/PostLayoutRatioSection";
@@ -49,11 +48,7 @@ export function PostLayoutsSettingsPanel() {
   }, [data, draft]);
 
   if (!draft) {
-    return (
-      <AdminShell hideSidebar>
-        <div className="p-6">{t("adminLayouts.postLayouts.loading")}</div>
-      </AdminShell>
-    );
+    return <div className="p-6">{t("adminLayouts.postLayouts.loading")}</div>;
   }
 
   const local = draft.local;
@@ -84,37 +79,35 @@ export function PostLayoutsSettingsPanel() {
   };
 
   return (
-    <AdminShell hideSidebar>
-      <div className="space-y-6">
-        <header className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h1 className="font-display text-xl">{t("adminLayouts.postLayouts.pageTitle")}</h1>
-            <p className="text-xs text-muted-foreground">{t("adminLayouts.postLayouts.intro")}</p>
-          </div>
-          <PanelSaveBar
-            canSave={dirty}
-            // TU reset znaczy „porzuć moje zmiany", nie „wróć do domyślnych":
-            // ten panel nie ma zestawu wartości domyślnych do przywrócenia -
-            // układy przychodzą z katalogu presetów, nie ze schematu ustawień.
-            // Dlatego oba przyciski dzielą warunek, i to jest świadome.
-            canReset={dirty}
-            pending={save.isPending}
-            saveLabel={t("common.save")}
-            savingLabel={t("adminLayouts.postLayouts.saving")}
-            resetLabel={t("common.reset")}
-            onSave={() => void onSave()}
-            onReset={() => setDraft({ ...draft, local: draft.baseline })}
-          />
-        </header>
+    <div className="space-y-6">
+      <header className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="font-display text-xl">{t("adminLayouts.postLayouts.pageTitle")}</h1>
+          <p className="text-xs text-muted-foreground">{t("adminLayouts.postLayouts.intro")}</p>
+        </div>
+        <PanelSaveBar
+          canSave={dirty}
+          // TU reset znaczy „porzuć moje zmiany", nie „wróć do domyślnych":
+          // ten panel nie ma zestawu wartości domyślnych do przywrócenia -
+          // układy przychodzą z katalogu presetów, nie ze schematu ustawień.
+          // Dlatego oba przyciski dzielą warunek, i to jest świadome.
+          canReset={dirty}
+          pending={save.isPending}
+          saveLabel={t("common.save")}
+          savingLabel={t("adminLayouts.postLayouts.saving")}
+          resetLabel={t("common.reset")}
+          onSave={() => void onSave()}
+          onReset={() => setDraft({ ...draft, local: draft.baseline })}
+        />
+      </header>
 
-        {layoutGroups().map((group) => (
-          <PostLayoutGroup key={group.field} group={group} settings={local} onPatch={patch} />
-        ))}
+      {layoutGroups().map((group) => (
+        <PostLayoutGroup key={group.field} group={group} settings={local} onPatch={patch} />
+      ))}
 
-        <PostLayoutRatioSection settings={local} onPatch={patch} />
-        <PostLayoutTypographySection settings={local} onPatch={patch} />
-        <PostLayoutTogglesSection settings={local} onPatch={patch} />
-      </div>
-    </AdminShell>
+      <PostLayoutRatioSection settings={local} onPatch={patch} />
+      <PostLayoutTypographySection settings={local} onPatch={patch} />
+      <PostLayoutTogglesSection settings={local} onPatch={patch} />
+    </div>
   );
 }

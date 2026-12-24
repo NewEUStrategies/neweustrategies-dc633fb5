@@ -396,7 +396,7 @@ describe("/admin/seo - układ zakładek", () => {
     await mount("/admin/seo");
     const active = screen
       .getAllByRole("link")
-      .filter((a) => (a.getAttribute("class") ?? "").includes("border-brand"));
+      .filter((a) => a.getAttribute("aria-current") === "page");
     expect(active.map((a) => a.getAttribute("href"))).toEqual(["/admin/seo"]);
   });
 
@@ -407,7 +407,7 @@ describe("/admin/seo - układ zakładek", () => {
     await mount("/admin/seo/social");
     const active = screen
       .getAllByRole("link")
-      .filter((a) => (a.getAttribute("class") ?? "").includes("border-brand"));
+      .filter((a) => a.getAttribute("aria-current") === "page");
     expect(active.map((a) => a.getAttribute("href"))).toEqual(["/admin/seo/social"]);
   });
 

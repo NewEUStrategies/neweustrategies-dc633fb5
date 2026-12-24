@@ -33,14 +33,6 @@ vi.mock("react-i18next", async () => {
   return reactI18nextStub();
 });
 
-// Powłoka admina ciągnie nawigację, uprawnienia i sesję - tutaj liczy się
-// wyłącznie to, że panel jest w nią wstawiony.
-vi.mock("@/components/admin/AdminShell", () => ({
-  AdminShell: ({ children }: { children: ReactNode }) => (
-    <div data-testid="admin-shell">{children}</div>
-  ),
-}));
-
 // Miniatura układu ma własny test; potrzebne jest tu wyłącznie to, KTÓRY preset
 // i który wariant sidebara dostała.
 vi.mock("@/components/admin/LayoutPreview", () => ({
@@ -134,9 +126,9 @@ beforeEach(() => {
 });
 
 describe("PostLayoutsSettingsPanel - co widać", () => {
-  it("panel stoi w powłoce admina, z tytułem jako nagłówkiem pierwszego poziomu", () => {
-    renderPanel();
-    expect(screen.getByTestId("admin-shell")).toBeInTheDocument();
+  it("panel ma JEDEN nagłówek pierwszego poziomu i nie montuje własnej powłoki", () => {
+    const { container } = renderPanel();
+    expect(container.querySelector("[data-admin-shell]")).toBeNull();
     expect(
       screen.getByRole("heading", { level: 1, name: "adminLayouts.postLayouts.pageTitle" }),
     ).toBeInTheDocument();

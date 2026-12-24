@@ -155,11 +155,6 @@ export function adminContextBarVisibilityClass(isEditRoute: boolean): string {
   return isEditRoute ? "sm:hidden" : "";
 }
 
-/** Trasy, na których powłoka oddaje treści cały oddech (własny pas narzędzi). */
-export function isAdminThemeOptionsRoute(path: string): boolean {
-  return path.startsWith("/admin/theme-options");
-}
-
 /**
  * Kolumna treści. `overflow-x-auto` i `min-w-0` dają tę samą minimalną
  * szerokość elastyczną (element z przewijaniem ma automatyczne minimum 0), ale
@@ -175,20 +170,17 @@ export function adminContentColumnClass(input: {
 }
 
 /**
- * Padding treści - TRZY rozłączne warianty, i to jest druga (cichsza) połowa
- * parytetu. Szkielet rysował dotąd `p-4 md:p-6`, a powłoka na tych samych
- * trasach `px-3 py-4 lg:px-5 lg:py-6` (albo `p-2` w edytorze): każdy ekran
- * panelu przesuwał się więc przy podmianie o 4-16 px w poziomie, na KAŻDEJ
- * trasie naraz, niezależnie od wariantu paska.
+ * Padding treści. Ta sama funkcja karmi szkielet i powłokę, bo różnica choćby
+ * 4 px przesuwa każdy ekran w chwili podmiany.
+ *
+ * `--admin-pad-*` powtarza te same liczby dla elementów, które mają dojść do
+ * krawędzi treści (zakładki sekcji w `AdminSectionNav`): ujemny margines liczony
+ * ze zmiennej nie rozjedzie się z paddingiem na trasach edytorów.
  */
-export function adminContentPaddingClass(input: {
-  isEditRoute: boolean;
-  isThemeOptions: boolean;
-}): string {
-  const { isEditRoute, isThemeOptions } = input;
-  if (isEditRoute) return "p-2";
-  if (isThemeOptions) return "w-full py-4 lg:py-6 pl-3 lg:pl-4 pr-4 lg:pr-6";
-  return "w-full px-3 py-4 lg:px-5 lg:py-6";
+export function adminContentPaddingClass(input: { isEditRoute: boolean }): string {
+  return input.isEditRoute
+    ? "p-2 [--admin-pad-x:0.5rem] [--admin-pad-y:0.5rem]"
+    : "w-full px-3 py-4 [--admin-pad-x:0.75rem] [--admin-pad-y:1rem] lg:px-5 lg:py-6 lg:[--admin-pad-x:1.25rem] lg:[--admin-pad-y:1.5rem]";
 }
 
 /**

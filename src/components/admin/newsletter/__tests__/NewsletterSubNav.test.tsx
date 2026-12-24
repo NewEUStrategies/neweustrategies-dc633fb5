@@ -22,8 +22,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     useRouterState: ({ select }: { select: (s: unknown) => unknown }) =>
       select({ location: { pathname: env.pathname } }),
-    Link: ({ to, children, className }: Record<string, unknown>) =>
-      createElement("a", { href: to as string, className: className as string }, children as never),
+    Link: ({ to, children, "aria-current": current }: Record<string, unknown>) =>
+      createElement("a", { href: to as string, "aria-current": current as "page" }, children as never),
   };
 });
 
@@ -95,11 +95,11 @@ describe("zestaw zakładek", () => {
     expect(hrefs).toContain("/admin/newsletter/campaigns");
   });
 
-  it("nawigacja ma nazwę dostępną i tytuł sekcji", () => {
+  it("nawigacja ma nazwę dostępną i NIE dokłada drugiego nagłówka strony", () => {
     mount();
 
     expect(screen.getByLabelText(N("sectionsNavLabel"))).toBeTruthy();
-    expect(screen.getByText(N("sectionTitle"))).toBeTruthy();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });
 
@@ -107,9 +107,7 @@ describe("zakładka aktywna", () => {
   it("świeci się DOKŁADNIE jedna", () => {
     const { container } = mount("/admin/newsletter/subscribers");
 
-    const active = Array.from(container.querySelectorAll("nav a")).filter((a) =>
-      (a.getAttribute("class") ?? "").includes("bg-background"),
-    );
+    const active = Array.from(container.querySelectorAll("nav a")).filter((a) => a.getAttribute("aria-current") === "page");
 
     expect(active).toHaveLength(1);
     expect(active[0]?.getAttribute("href")).toBe("/admin/newsletter/subscribers");
@@ -119,9 +117,7 @@ describe("zakładka aktywna", () => {
     // Wejście w szczegóły kampanii nie może zgasić zakładki „Kampanie".
     const { container } = mount("/admin/newsletter/campaigns/abc-123");
 
-    const active = Array.from(container.querySelectorAll("nav a")).filter((a) =>
-      (a.getAttribute("class") ?? "").includes("bg-background"),
-    );
+    const active = Array.from(container.querySelectorAll("nav a")).filter((a) => a.getAttribute("aria-current") === "page");
 
     expect(active).toHaveLength(1);
     expect(active[0]?.getAttribute("href")).toBe("/admin/newsletter/campaigns");
@@ -130,9 +126,7 @@ describe("zakładka aktywna", () => {
   it("ścieżka spoza modułu nie zaznacza NICZEGO", () => {
     const { container } = mount("/admin/media");
 
-    const active = Array.from(container.querySelectorAll("nav a")).filter((a) =>
-      (a.getAttribute("class") ?? "").includes("bg-background"),
-    );
+    const active = Array.from(container.querySelectorAll("nav a")).filter((a) => a.getAttribute("aria-current") === "page");
 
     expect(active).toHaveLength(0);
     expect(tabs(container).length).toBeGreaterThan(8);

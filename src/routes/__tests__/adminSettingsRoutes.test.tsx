@@ -593,8 +593,14 @@ describe("admin.settings - powłoka rodziny i przekierowanie", () => {
       path: "/admin/settings",
       initialEntry: "/admin/settings",
     });
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("nav a"));
+    // Ta sama lista stoi dwa razy: pasek zakładek (telefon) i kolumna (od `md`);
+    // o tym, która jest widoczna, decyduje CSS.
+    const [pasek, kolumna] = Array.from(document.querySelectorAll("nav"));
+    const links = Array.from(kolumna.querySelectorAll("a"));
     expect(links.length).toBe(14);
+    expect(Array.from(pasek.querySelectorAll("a"), (a) => a.getAttribute("href"))).toEqual(
+      links.map((a) => a.getAttribute("href")),
+    );
     const hrefs = links.map((link) => link.getAttribute("href"));
     for (const expected of [
       "/admin/settings/general",
@@ -621,9 +627,9 @@ describe("admin.settings - powłoka rodziny i przekierowanie", () => {
       path: "/admin/settings/seo",
       initialEntry: "/admin/settings/seo",
     });
-    const active = Array.from(document.querySelectorAll<HTMLAnchorElement>("nav a")).filter(
-      (link) => link.className.includes("bg-brand"),
-    );
+    const active = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>("nav:not([data-admin-section-nav]) a"),
+    ).filter((link) => link.getAttribute("aria-current") === "page");
     expect(active).toHaveLength(1);
     expect(active[0].getAttribute("href")).toBe("/admin/settings/seo");
   });
@@ -636,9 +642,9 @@ describe("admin.settings - powłoka rodziny i przekierowanie", () => {
       path: "/admin/settings/design/typografia",
       initialEntry: "/admin/settings/design/typografia",
     });
-    const active = Array.from(document.querySelectorAll<HTMLAnchorElement>("nav a")).filter(
-      (link) => link.className.includes("bg-brand"),
-    );
+    const active = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>("nav:not([data-admin-section-nav]) a"),
+    ).filter((link) => link.getAttribute("aria-current") === "page");
     expect(active).toHaveLength(1);
     expect(active[0].getAttribute("href")).toBe("/admin/settings/design");
   });
@@ -649,9 +655,9 @@ describe("admin.settings - powłoka rodziny i przekierowanie", () => {
       path: "/admin/settings",
       initialEntry: "/admin/settings",
     });
-    const active = Array.from(document.querySelectorAll<HTMLAnchorElement>("nav a")).filter(
-      (link) => link.className.includes("bg-brand"),
-    );
+    const active = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>("nav:not([data-admin-section-nav]) a"),
+    ).filter((link) => link.getAttribute("aria-current") === "page");
     expect(active).toHaveLength(0);
   });
 

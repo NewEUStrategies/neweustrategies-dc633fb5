@@ -212,7 +212,7 @@ const ZAKLADKI = {
 
 /** Zakładka paska nawigacji układu - po widocznej etykiecie. */
 function zakladka(nazwa: string): HTMLElement {
-  return screen.getByRole("tab", { name: nazwa });
+  return screen.getByRole("link", { name: nazwa });
 }
 
 beforeEach(() => {
@@ -238,7 +238,7 @@ describe("układ /admin/coupons - miejsce dla podstron", () => {
     expect(
       screen.getByRole("heading", { name: /adminCoupons\.layout\.title/ }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+    expect(screen.getAllByRole("link").map((t) => t.textContent)).toEqual([
       ZAKLADKI.lista,
       ZAKLADKI.kampanie,
       ZAKLADKI.realizacje,
@@ -260,17 +260,17 @@ describe("układ /admin/coupons - miejsce dla podstron", () => {
     // To jest cała różnica między paskiem, który mówi „jesteś w Kampaniach",
     // a paskiem, na którym zakładka listy świeci się pod każdym adresem sekcji.
     await zamontujUklad("/admin/coupons/campaigns");
-    expect(zakladka(ZAKLADKI.lista)).toHaveAttribute("aria-selected", "false");
-    expect(zakladka(ZAKLADKI.kampanie)).toHaveAttribute("aria-selected", "true");
+    expect(zakladka(ZAKLADKI.lista)).not.toHaveAttribute("aria-current");
+    expect(zakladka(ZAKLADKI.kampanie)).toHaveAttribute("aria-current", "page");
     cleanup();
   });
 
   it("pod adresem sekcji wybrana jest zakładka listy, a reszta nie", async () => {
     await zamontujUklad(UKLAD);
-    expect(zakladka(ZAKLADKI.lista)).toHaveAttribute("aria-selected", "true");
-    expect(zakladka(ZAKLADKI.kampanie)).toHaveAttribute("aria-selected", "false");
-    expect(zakladka(ZAKLADKI.realizacje)).toHaveAttribute("aria-selected", "false");
-    expect(zakladka(ZAKLADKI.analityka)).toHaveAttribute("aria-selected", "false");
+    expect(zakladka(ZAKLADKI.lista)).toHaveAttribute("aria-current", "page");
+    expect(zakladka(ZAKLADKI.kampanie)).not.toHaveAttribute("aria-current");
+    expect(zakladka(ZAKLADKI.realizacje)).not.toHaveAttribute("aria-current");
+    expect(zakladka(ZAKLADKI.analityka)).not.toHaveAttribute("aria-current");
     cleanup();
   });
 
@@ -281,16 +281,15 @@ describe("układ /admin/coupons - miejsce dla podstron", () => {
     fireEvent.click(zakladka(ZAKLADKI.analityka));
     await waitFor(() => expect(view.currentPath()).toBe("/admin/coupons/analytics"));
     expect(screen.getByText("PODSTRONA: analityka")).toBeInTheDocument();
-    expect(zakladka(ZAKLADKI.analityka)).toHaveAttribute("aria-selected", "true");
+    expect(zakladka(ZAKLADKI.analityka)).toHaveAttribute("aria-current", "page");
     cleanup();
   });
 
-  it("I9 (SPEC §2.7): pasek Diagnostyki kuponów w nagłówku układu - na każdej podstronie", async () => {
+  it("I9 (SPEC §2.7): pasek Diagnostyki kuponów w układzie - na każdej podstronie", async () => {
     await zamontujUklad(`${UKLAD}/campaigns`);
     const mount = screen.getByTestId("revenue-signal-mount");
     expect(mount).toHaveAttribute("data-surface", "coupons");
     expect(mount).toHaveAttribute("data-variant", "bar");
-    expect(mount.closest("header")).not.toBeNull();
     cleanup();
   });
 
@@ -298,7 +297,7 @@ describe("układ /admin/coupons - miejsce dla podstron", () => {
     // Dawniej napisy układu stały w komponencie jako bliźniak `L(pl, en)`;
     // teraz idą ze słownika, a parytet PL/EN pilnuje bramka słowników.
     await zamontujUklad(UKLAD);
-    expect(screen.getByRole("tablist", { name: "adminCoupons.layout.tabsLabel" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "adminCoupons.layout.tabsLabel" })).toBeTruthy();
     cleanup();
   });
 

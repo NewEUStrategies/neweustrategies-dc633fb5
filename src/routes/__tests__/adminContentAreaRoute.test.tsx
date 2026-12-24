@@ -127,10 +127,7 @@ import { defaultPostLayoutSettings } from "@/lib/postLayouts";
 import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { adminPostLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettingsAdmin";
 import { axeViolations, summarize } from "@/test/axe";
-import {
-  adminContentPaddingClass,
-  isAdminThemeOptionsRoute,
-} from "@/components/admin/adminShellGeometry";
+import { adminContentPaddingClass } from "@/components/admin/adminShellGeometry";
 import { isCompactSidebarRoute } from "@/lib/admin/adminNav";
 
 /** Wiersz najemcy - świadomie RÓŻNY od domyślnych w każdym polu ekranu. */
@@ -629,10 +626,7 @@ describe("/admin/content-area - sklejenie z layoutem /admin i dostępność", ()
     await mountLoaded();
     const header = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
     const path = "/admin/content-area";
-    const padding = adminContentPaddingClass({
-      isEditRoute: isCompactSidebarRoute(path),
-      isThemeOptions: isAdminThemeOptionsRoute(path),
-    })
+    const padding = adminContentPaddingClass({ isEditRoute: isCompactSidebarRoute(path) })
       .split(/\s+/)
       .filter((cls) => /^(lg:)?px-\d+$/.test(cls));
     // `px-3` w kolumnie -> `-mx-3 px-3` w nagłówku (i tak samo od `lg:`).
