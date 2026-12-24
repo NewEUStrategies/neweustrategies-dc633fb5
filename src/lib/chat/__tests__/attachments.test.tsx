@@ -12,7 +12,12 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { CHAT_IDS, storageStub } from "@/test/chat/fixtures";
 
 const h = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -361,6 +366,34 @@ describe("useAttachmentUrl", () => {
       [paths, 900],
     ]);
     vi.useRealTimers();
+  });
+
+  it("REGRESJA: powrót do karty po przerwie podpisuje wygasły adres od razu", async () => {
+    vi.useFakeTimers();
+    render("t/c/u/a.png");
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(() => focusManager.setFocused(false));
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    expect(storage().createSignedUrls).toHaveBeenCalledTimes(1);
+
+    act(() => focusManager.setFocused(true));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(storage().createSignedUrls).toHaveBeenCalledTimes(2);
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
+
+  it("bardzo wiele plików naraz idzie w porcjach, które magazyn przyjmie", async () => {
+    const paths = Array.from({ length: 450 }, (_, i) => `t/c/u/${i}.png`);
+    const { result } = renderHook(() => paths.map((path) => useAttachmentUrl(path).data), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() =>
+      expect(result.current).toEqual(paths.map((path) => `https://signed.test/${path}`)),
+    );
+    expect(storage().createSignedUrls.mock.calls.map(([batch]) => batch.length)).toEqual([
+      200, 200, 50,
+    ]);
   });
 
   it("odmowa dla jednego pliku nie psuje pozostałych", async () => {

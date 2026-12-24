@@ -281,7 +281,8 @@ export const adminCommunityPl = {
       reporterHidden: "Osoba zgłaszająca ukryta",
       resolve: "Rozstrzygnij",
       dismiss: "Oddal",
-      expertRequestsHint: 'Przycisk "Zapytanie do eksperta" na profilach (globalnie)',
+      expertRequestsHint:
+        "Przycisk „Zapytanie do eksperta” na profilach. Działa tylko przy włączonym czacie, bo przyjęte zapytanie otwiera rozmowę.",
       ttlOff: "Bez limitu (domyślnie)",
       ttl24h: "24 godziny",
       ttl7d: "7 dni",
@@ -655,7 +656,8 @@ export const adminCommunityEn = {
       reporterHidden: "Reporter hidden",
       resolve: "Resolve",
       dismiss: "Dismiss",
-      expertRequestsHint: '"Ask the expert" button on profiles (global)',
+      expertRequestsHint:
+        "“Ask the expert” button on profiles. It works only when chat is on, because an accepted request opens a conversation.",
       ttlOff: "No limit (default)",
       ttl24h: "24 hours",
       ttl7d: "7 days",

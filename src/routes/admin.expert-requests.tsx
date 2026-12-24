@@ -2,7 +2,7 @@
 // eksperta" całego obszaru roboczego. Autoryzację, granicę tenanta i przejścia
 // statusu egzekwuje RPC (`resolve_expert_request`, SECURITY DEFINER); panel
 // tylko relayuje intencję i tłumaczy odmowę na klucz i18n.
-import { createFileRoute } from "@tanstack/react-router";
+import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/hooks/useAuth";
 import { ExpertRequestDeclineDialog } from "@/components/chat/ExpertRequestDeclineDialog";
 import { ExpertRequestStatusBadge } from "@/components/chat/ExpertRequestCard";
 import {
@@ -43,9 +44,16 @@ export const Route = createFileRoute("/admin/expert-requests")({
   component: AdminExpertRequests,
 });
 
+/** Ukrycie pozycji w menu niczego nie chroni: baza wpuszcza tu tylko super_admina. */
+function AdminExpertRequests() {
+  const { isSuperAdmin, loading } = useAuth();
+  if (loading) return null;
+  return isSuperAdmin ? <ExpertRequestsPanel /> : <Navigate to="/admin" />;
+}
+
 const STATUSES = ["pending", "approved", "declined", "answered", "cancelled"] as const;
 
-function AdminExpertRequests() {
+function ExpertRequestsPanel() {
   ensureExpertRequestI18n();
   const { t } = useTranslation();
   const filterId = useId();

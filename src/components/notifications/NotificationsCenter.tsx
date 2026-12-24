@@ -417,7 +417,7 @@ export function NotificationsCenter({ mode = "full" }: { mode?: NotificationsCen
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={t("notifications.searchPlaceholder")}
                     aria-label={t("notifications.searchPlaceholder")}
-                    className="h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[38px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="platform-field h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[38px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
                 <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as KindFilter)}>

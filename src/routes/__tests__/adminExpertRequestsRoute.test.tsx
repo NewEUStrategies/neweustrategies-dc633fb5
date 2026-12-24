@@ -33,12 +33,13 @@ const h = vi.hoisted(() => ({
   hangResolve: false,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  superAdmin: true,
 }));
 
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
-// Haki zapytań eksperta importują `useAuth` dla skrzynek użytkownika; panel
-// admina z niego nie korzysta, więc atrapa jest pusta z założenia.
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ user: null, isSuperAdmin: h.superAdmin, loading: false }),
+}));
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseRpcStub } = await import("@/test/supabase/rpc");
   const stub = supabaseRpcStub();
@@ -121,6 +122,7 @@ beforeEach(async () => {
   rpc().reset();
   h.rows = [request()];
   h.hangResolve = false;
+  h.superAdmin = true;
   rpc().setResponse("admin_list_expert_requests", () => ({ data: h.rows, error: null }));
   planResolve({ data: { status: "approved", conversation_id: "c1" } });
 });
@@ -128,6 +130,19 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanup();
   await i18n.changeLanguage("pl");
+});
+
+describe("admin.expert-requests - dostęp", () => {
+  it("bez roli super_admin odsyła do panelu i nie pyta bazy o zapytania", async () => {
+    h.superAdmin = false;
+    const view = await renderRoute({
+      route: AdminExpertRequestsRoute,
+      path: PATH,
+      initialEntry: PATH,
+    });
+    await waitFor(() => expect(view.currentPath()).toBe("/admin"));
+    expect(listCalls()).toHaveLength(0);
+  });
 });
 
 describe("admin.expert-requests - tabela", () => {

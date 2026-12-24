@@ -82,6 +82,11 @@ export function useMessages(
     queryKey: chatKeys.messages(user?.id, conversationId),
     enabled: enabled && !!user,
     staleTime: 30_000,
+    // Otwarcie rozmowy zawsze pyta serwer: historia sprzed kilkunastu sekund nie ma
+    // wiadomości, które potwierdzenie odczytu uznałoby za przeczytane.
+    refetchOnMount: "always",
+    // Nieudana paczka czeka w pamięci karty razem z plikami, więc jej dymek też.
+    gcTime: Infinity,
     initialPageParam: null as MessagesCursor | null,
     queryFn: async ({ pageParam, client, queryKey }): Promise<MessagesPage> => {
       let q = supabase
@@ -122,7 +127,7 @@ export function useMessages(
 
 /** Zapis, który utknął w sieci, nie zatrzyma następnych na dłużej. */
 const INSERT_TURN_MS = 10_000;
-const lastInsert = new Map<string, Promise<unknown>>();
+const lastTurn = new Map<string, Promise<unknown>>();
 
 /**
  * Zapisy jednej rozmowy idą po kolei, bo o miejscu w wątku decyduje czas serwera,
@@ -130,14 +135,14 @@ const lastInsert = new Map<string, Promise<unknown>>();
  * zostaje poza kolejką: tekst napisany po paczce zdjęć nie czeka, aż się wgra.
  */
 function insertInTurn<T>(conversationId: string, insert: () => Promise<T>): Promise<T> {
-  const previous = lastInsert.get(conversationId);
-  const current = previous
-    ? Promise.race([previous, new Promise((resolve) => setTimeout(resolve, INSERT_TURN_MS))]).then(
-        insert,
-        insert,
-      )
-    : insert();
-  lastInsert.set(conversationId, current);
+  const start = lastTurn.get(conversationId) ?? Promise.resolve();
+  const current = start.then(insert);
+  // Limit biegnie od początku własnej kolejki, a nie od chwili ustawienia się w niej.
+  const limit = start.then(() => new Promise((resolve) => setTimeout(resolve, INSERT_TURN_MS)));
+  lastTurn.set(
+    conversationId,
+    Promise.race([current, limit]).catch(() => undefined),
+  );
   return current;
 }
 

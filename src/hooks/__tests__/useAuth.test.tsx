@@ -39,8 +39,11 @@ const h = vi.hoisted(() => ({
   getSessionCalls: 0,
   subscribeCalls: 0,
   cleanUp: vi.fn<(uid: string) => Promise<void>>(),
+  /** Zapisy na „gdy strona się uspokoi": tak wczytuje się moduł porządków. */
+  whenQuiet: vi.fn<(callback: () => void) => () => void>(),
 }));
 
+vi.mock("@/lib/performance/interactionOrQuiet", () => ({ onInteractionOrQuiet: h.whenQuiet }));
 vi.mock("@/lib/auth/signOutCleanup", () => ({ cleanUpBeforeSignOut: h.cleanUp }));
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -117,10 +120,10 @@ import {
   AuthProvider,
   ROLE_SETTLE_TIMEOUT_MS,
   SESSION_SETTLE_TIMEOUT_MS,
-  SIGN_OUT_STEP_LIMIT_MS,
   useAuth,
   useRequiredTenant,
 } from "@/hooks/useAuth";
+import { SIGN_OUT_STEP_LIMIT_MS } from "@/lib/auth/endSession";
 import { activeUserId } from "@/integrations/supabase/activeUser";
 import {
   __resetSupabaseClientRegistryForTests,
@@ -206,6 +209,7 @@ beforeEach(() => {
   h.profilePromise = null;
   h.hasAnon.mockReset().mockReturnValue(false);
   h.mergeAnon.mockReset().mockResolvedValue(undefined);
+  h.whenQuiet.mockReset().mockReturnValue(() => {});
   h.settingsMap = {};
   h.settingsShouldReject = false;
   h.throwOnSubscribe = false;
@@ -563,6 +567,14 @@ describe("AuthProvider - porządki przed końcem sesji", () => {
 
     await act(async () => cleaned.resolve());
     await waitFor(() => expect(h.signOutMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("REGRESJA: ich moduł czeka w pamięci, bo wylogowanie bez sieci już by go nie pobrało", async () => {
+    renderProbe();
+    await act(async () => h.authCb!("INITIAL_SESSION", null));
+    expect(h.whenQuiet).not.toHaveBeenCalled();
+    await act(async () => h.authCb!("SIGNED_IN", makeSession("u9")));
+    expect(h.whenQuiet).toHaveBeenCalledTimes(1);
   });
 
   it("nie zatrzymują wylogowania dłużej niż dwie sekundy", async () => {

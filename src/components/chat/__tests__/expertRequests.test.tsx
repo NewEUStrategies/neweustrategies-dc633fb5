@@ -35,7 +35,7 @@ import type { ExpertRequestQuota, ExpertRequestRow } from "@/lib/chat/useExpertR
 // jej czytać `CHAT_IDS` - tożsamość ustawia `beforeEach`.
 const h = vi.hoisted(() => ({
   user: null as { id: string } | null,
-  modules: { expert_requests_enabled: true },
+  modules: { chat_enabled: true, expert_requests_enabled: true },
   /** Wiersz `profiles_public` odbiorcy. */
   recipient: null as Record<string, unknown> | null,
   /** Wstrzymuje odpowiedź na wysyłkę. */
@@ -144,7 +144,7 @@ function requestRow(overrides: Partial<ExpertRequestRow> = {}): ExpertRequestRow
 
 beforeEach(() => {
   h.user = { id: CHAT_IDS.me };
-  h.modules = { expert_requests_enabled: true };
+  h.modules = { chat_enabled: true, expert_requests_enabled: true };
   h.recipient = {
     display_name: "Zofia Testowa",
     avatar_url: null,
@@ -244,8 +244,11 @@ describe("ExpertRequestDialog - powód odmowy przed formularzem", () => {
     expect(screen.queryByRole("button", { name: T.submit })).toBeNull();
   };
 
-  it("zapytania wyłączone w organizacji", () => {
-    h.modules = { expert_requests_enabled: false };
+  it.each([
+    [true, false],
+    [false, true],
+  ])("moduł wyłączony w organizacji (czat %s, zapytania %s)", (chat, requests) => {
+    h.modules = { chat_enabled: chat, expert_requests_enabled: requests };
     const { props } = renderDialog();
     expect(screen.getByText(T.unavailable.module)).toBeVisible();
     expectNoForm();

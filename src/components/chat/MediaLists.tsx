@@ -43,7 +43,7 @@ export function MediaPhotoGrid({
                 title={name}
               >
                 <ImageOff className="h-4 w-4" aria-hidden />
-                <span className="line-clamp-2 break-all">{name}</span>
+                <span className="line-clamp-2 break-words">{name}</span>
                 <span>{t("chat.files.expiredPhoto")}</span>
               </div>
             )}

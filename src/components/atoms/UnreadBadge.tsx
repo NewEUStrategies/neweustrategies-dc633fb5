@@ -55,7 +55,9 @@ const SIZE_FONT_PX: Record<UnreadBadgeSize, number> = {
 
 const VARIANT_CLASSES: Record<UnreadBadgeVariant, string> = {
   primary: "bg-primary text-primary-foreground ring-1 ring-background shadow-sm",
-  alert: "bg-destructive text-destructive-foreground ring-1 ring-background shadow-sm",
+  // W ciemnym motywie czerwień jest jaśniejsza i białe cyfry na niej się gubią.
+  alert:
+    "bg-destructive text-destructive-foreground dark:text-brand-foreground ring-1 ring-background shadow-sm",
 };
 
 export function UnreadBadge({

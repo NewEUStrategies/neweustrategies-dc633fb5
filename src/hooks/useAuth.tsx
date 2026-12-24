@@ -18,12 +18,14 @@ import {
   onSupabaseClientCreated,
   urlHasAuthParams,
 } from "@/integrations/supabase/sessionHint";
+import { endSession, withinSignOutLimit } from "@/lib/auth/endSession";
 import { hasAnonPersonalization, mergeAnonPersonalization } from "@/lib/personalization/anonMerge";
 import { activeUserId, setActiveUser } from "@/integrations/supabase/activeUser";
 import { AUTH_DEFAULTS, AUTH_SETTINGS_KEY } from "@/lib/authSettings";
 import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { clearReservedSpace } from "@/lib/dock/reservedSpace";
 import { useHydrating } from "@/lib/performance/hydrationIsland";
+import { onInteractionOrQuiet } from "@/lib/performance/interactionOrQuiet";
 
 export type Role = "super_admin" | "admin" | "editor" | "author" | "user";
 
@@ -70,50 +72,10 @@ export const SESSION_SETTLE_TIMEOUT_MS = 5_000;
  */
 export const ROLE_SETTLE_TIMEOUT_MS = 8_000;
 
-/** Najdłużej tyle wylogowanie czeka na każdy krok, który wymaga sieci. */
-export const SIGN_OUT_STEP_LIMIT_MS = 2_000;
-
-/**
- * Sieć, która nie odpowiada, nie może zatrzymać wylogowania na wspólnym komputerze.
- * `undefined`: krok nie zdążył albo się nie udał.
- */
-async function withinSignOutLimit<T>(step: Promise<T>): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), SIGN_OUT_STEP_LIMIT_MS);
-  });
-  const done = step.catch((error: unknown) => {
-    console.warn("[auth] wylogowanie", error);
-    return undefined;
-  });
-  const result = await Promise.race([done, limit]);
-  clearTimeout(timer);
-  return result;
-}
-
 const cleanUp = async (uid: string): Promise<void> => {
   const { cleanUpBeforeSignOut } = await import("@/lib/auth/signOutCleanup");
   await cleanUpBeforeSignOut(uid);
 };
-
-/**
- * Zamyka sesję na serwerze, a gdy ten nie potwierdzi - przynajmniej w tej
- * przeglądarce. Samo `signOut()` zostawia wtedy sesję w magazynie i konto wraca
- * przy następnym wejściu.
- */
-async function endSession(): Promise<void> {
-  const answer = await withinSignOutLimit(supabase.auth.signOut());
-  if (answer && !answer.error) return;
-  await withinSignOutLimit(supabase.auth.signOut({ scope: "local" }));
-  // Z przeterminowanym tokenem także ten krok czeka na sieć, więc sesję usuwamy sami.
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (STORED_SESSION_KEY_RE.test(key)) localStorage.removeItem(key);
-    }
-  } catch (error) {
-    console.warn("[auth] magazyn sesji niedostępny", error);
-  }
-}
 
 /**
  * Pusty zestaw ról jako JEDNA stała. `setRoles([])` z nową tablicą za każdym
@@ -571,6 +533,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub?.subscription.unsubscribe();
     };
   }, []);
+
+  // Porządki przy wylogowaniu muszą zadziałać także bez sieci, więc ich moduł
+  // czeka w pamięci, zanim ktoś naciśnie „Wyloguj".
+  const signedInId = session?.user.id;
+  useEffect(() => {
+    if (!signedInId) return;
+    return onInteractionOrQuiet(
+      () => void import("@/lib/auth/signOutCleanup").catch(() => undefined),
+    );
+  }, [signedInId]);
 
   const signOut = useCallback(async () => {
     // Resolve the admin-configured post-logout destination BEFORE clearing the

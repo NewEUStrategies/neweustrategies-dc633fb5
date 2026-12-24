@@ -27,6 +27,7 @@ export type ExpertRequestErrorKey =
   | "forbidden"
   | "invalidContent"
   | "chatDisabled"
+  | "quietMode"
   | "generic";
 
 /**
@@ -56,6 +57,7 @@ const ERROR_MATCHERS: readonly (readonly [string, ExpertRequestErrorKey])[] = [
   ["too many links", "invalidContent"],
   // Przyjęcie zapytania otwiera rozmowę, a czat bywa wyłączony w organizacji.
   ["module disabled", "chatDisabled"],
+  ["quiet mode", "quietMode"],
 ];
 
 /** Surowy komunikat z dowolnego kształtu błędu (Error, PostgrestError, string). */

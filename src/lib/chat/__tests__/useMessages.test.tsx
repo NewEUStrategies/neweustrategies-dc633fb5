@@ -685,6 +685,19 @@ describe("wysyłka bez sieci i paczki plików", () => {
     expect(sent()).toEqual(["utknęła", "następna"]);
   });
 
+  it("REGRESJA: limit liczy się dla każdego zapisu osobno, więc wolna sieć nie miesza kolejności", async () => {
+    vi.useFakeTimers();
+    const send = openSender(makeClient());
+    const all = ["1", "2", "3", "4"];
+    for (const body of all) await act(async () => send.current.mutate(text(body)));
+    // Cztery zapisy po cztery sekundy: razem dłużej niż limit pojedynczego.
+    for (let done = 1; done <= all.length; done += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(sent()).toEqual(all.slice(0, done));
+      await act(async () => inserts[done - 1].answer(ok(messageRow({ id: `id-${done}` }))));
+    }
+  });
+
   it("tekst napisany po paczce zdjęć nie czeka, aż się wgra", async () => {
     h.rpc.mockReturnValueOnce(new Promise(() => {}));
     const send = openSender(makeClient());

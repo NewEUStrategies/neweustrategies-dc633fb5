@@ -190,7 +190,7 @@ function ExpandableTabBase(props: ExpandableTabProps) {
           <span
             aria-hidden="true"
             data-dock-badge
-            className="absolute -right-1.5 -top-1.5 min-w-4 rounded-[6px] bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground"
+            className="absolute -right-1.5 -top-1.5 min-w-4 rounded-[6px] bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground dark:text-brand-foreground"
           >
             {badgeCount > 99 ? "99+" : badgeCount}
           </span>

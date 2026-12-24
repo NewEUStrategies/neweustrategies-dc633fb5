@@ -116,6 +116,7 @@ vi.mock("@/lib/chat/useMessages", async () => {
       isPending: false,
       isError: false,
       isFetching: false,
+      fetchStatus: "idle",
       isFetchNextPageError: h.isFetchNextPageError,
       fetchNextPage: h.fetchNextPage,
       refetch: vi.fn(),

@@ -43,11 +43,11 @@ export function RequestDetails({ row }: { row: ExpertRequestRow }) {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex min-h-6 items-start gap-1.5 py-1 text-[13px] text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11"
+                  className="inline-flex min-h-6 items-start gap-1.5 py-1 text-[13px] pointer-coarse:min-h-11"
                 >
                   <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                   <span className="min-w-0">
-                    <span className="font-semibold">{host}</span>
+                    <span className="font-semibold underline underline-offset-2">{host}</span>
                     <span className="block break-all text-[11px] text-muted-foreground">
                       {href}
                     </span>

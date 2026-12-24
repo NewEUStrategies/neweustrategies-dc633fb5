@@ -1,9 +1,9 @@
 // Toaster (sonner) - położenie listy i nazwa regionu. Kontrakt opakowania:
 //  - lista toastów stoi nad zajętym pasem dolnej krawędzi: rezerwacją paska
 //    członka (`--mbb-reserve`) i otwartym panelem narzędzia doku
-//    (`--wd-panel-space`). Bez tego toast zasłaniał zakładki paska, kompozytor
-//    skrzynki czatu albo pole wpisywania otwartego panelu. U gościa obu
-//    zmiennych nie ma, więc zostają domyślne odstępy sonnera (24/16 px);
+//    (`--wd-panel-space`) albo polem wiadomości skrzynki
+//    (`--chat-composer-space`). Bez tego toast zasłaniał zakładki paska i pola
+//    wpisywania. U gościa tych zmiennych nie ma, więc zostają domyślne odstępy sonnera (24/16 px);
 //  - region powiadomień ma nazwę w języku interfejsu (słownik rdzenia), a nie
 //    angielskie „Notifications” biblioteki.
 //
@@ -41,7 +41,7 @@ describe("Toaster - położenie i nazwa regionu", () => {
 
     for (const bottom of [desktop, mobile]) {
       expect(bottom).toContain("var(--mbb-reserve, 0px)");
-      expect(bottom).toContain("var(--wd-panel-space, 0px)");
+      expect(bottom).toContain("max(var(--wd-panel-space, 0px), var(--chat-composer-space, 0px))");
     }
     // Odstęp od zajętego pasa: domyślne odstępy sonnera, 24 px i 16 px.
     expect(desktop.endsWith("+ 24px)")).toBe(true);

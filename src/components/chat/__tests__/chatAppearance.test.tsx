@@ -428,7 +428,8 @@ describe("ChatAppearanceDialog - pseudonimy uczestników", () => {
     renderDialog();
     const input = startEdit("Anna Przykładowa");
     fireEvent.change(input, { target: { value: "   " } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    // Przepuszczony Enter nacisnąłby ołówek, na który wraca skupienie, i otworzył edycję na nowo.
+    expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
 
     expect(h.setNickname.calls).toEqual([
       { conversationId: CHAT_IDS.conversation, userId: CHAT_IDS.peer, nickname: "" },

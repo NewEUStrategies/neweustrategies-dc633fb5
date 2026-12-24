@@ -63,6 +63,7 @@ describe("expertRequestErrorI18nKey", () => {
     "recipientDisabled",
     "featureDisabled",
     "chatDisabled",
+    "quietMode",
     "invalidContent",
     "notAvailable",
     "invalidTransition",

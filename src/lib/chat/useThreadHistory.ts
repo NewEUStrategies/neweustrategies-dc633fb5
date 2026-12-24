@@ -65,7 +65,8 @@ export function useThreadHistory(
     enabled:
       !preferencesPending &&
       (preferences?.auto_mark_on_open ?? true) &&
-      !isRefetching &&
+      // Także pobranie wstrzymane bez sieci: `isRefetching` go nie obejmuje.
+      historyQ.fetchStatus === "idle" &&
       !isRefetchError,
     markRead: useMarkConversationRead().mutate,
   });

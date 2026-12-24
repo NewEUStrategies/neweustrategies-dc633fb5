@@ -187,10 +187,13 @@ function NicknameRow({
             placeholder={t("chat.appearance.nicknamePlaceholder")}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") save();
+              if (e.key !== "Enter") return;
+              // Bez tego ten sam Enter naciska ołówek, na który wraca skupienie.
+              e.preventDefault();
+              save();
             }}
             aria-label={t("chat.appearance.nicknameEdit", { name: realName })}
-            className="h-8 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="!h-8 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <button
             type="button"

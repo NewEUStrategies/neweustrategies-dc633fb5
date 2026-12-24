@@ -74,6 +74,8 @@ export const expertRequestPl = {
       forbidden: "Nie masz uprawnień do tej operacji.",
       invalidContent: "Sprawdź długość pól i adresy linków, a potem wyślij ponownie.",
       chatDisabled: "Czat jest obecnie wyłączony, więc nie można otworzyć rozmowy.",
+      quietMode:
+        "Ekspert ma włączony tryb cichy, więc nadawca nie mógłby odpisać. W ustawieniach prywatności zmień „Nikt” na „Tylko dotychczasowi rozmówcy” i przyjmij zapytanie ponownie.",
       generic: "Nie udało się wykonać tej operacji. Spróbuj ponownie.",
     },
     status: {
@@ -227,6 +229,8 @@ export const expertRequestEn = {
       forbidden: "You do not have permission to do this.",
       invalidContent: "Check the length of the fields and the link addresses, then send again.",
       chatDisabled: "Chat is currently turned off, so the conversation cannot be opened.",
+      quietMode:
+        "The expert is in quiet mode, so the sender could not reply. In the privacy settings change “Nobody” to “Existing conversations only” and accept the request again.",
       generic: "This did not work. Please try again.",
     },
     status: {

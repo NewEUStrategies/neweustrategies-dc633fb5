@@ -215,7 +215,7 @@ function StagedTile({
         <>
           <FileText className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0">
-            <span className="line-clamp-2 break-all text-[11px] font-medium leading-tight">
+            <span className="line-clamp-2 break-words text-[11px] font-medium leading-tight">
               {item.name}
             </span>
             <span className="text-[10px] text-muted-foreground">

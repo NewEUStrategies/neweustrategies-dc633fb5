@@ -49,7 +49,7 @@ export function MessageHits({ inbox, myUserId, lang, phrase, onOpen }: MessageHi
           <button
             type="button"
             onClick={() => void hitsQ.refetch()}
-            className="mt-1 inline-flex min-h-6 items-center font-medium text-brand-ink underline-offset-2 hover:underline pointer-coarse:min-h-11"
+            className="mt-1 inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-2 pointer-coarse:min-h-11"
           >
             {t("chat.inbox.retry")}
           </button>

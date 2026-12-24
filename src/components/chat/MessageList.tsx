@@ -49,6 +49,8 @@ const isActionable = (message: ChatMessage): boolean =>
   !message.deleted_at && !message.pending && !message.failed;
 
 export interface MessageListProps extends MessageActionHandlers {
+  /** Rozmowa z historią; podgląd i bot jej nie mają. */
+  conversationId?: string;
   lang: ChatLang;
   myUserId: string;
   /** Od najstarszej do najnowszej. */
@@ -106,7 +108,8 @@ export interface MessageListProps extends MessageActionHandlers {
 }
 
 export function MessageList(props: MessageListProps) {
-  const { lang, myUserId, messages, reactions, reactorProfiles, peerName, peerAvatarUrl } = props;
+  const { conversationId, lang, myUserId, messages, reactions, reactorProfiles } = props;
+  const { peerName, peerAvatarUrl } = props;
   const { isGroup = false, senderProfiles, senderNicknames, mentionNames } = props;
   const { typingNames = NO_NAMES, typingAvatarUrl, peerTyping } = props;
   const { peerLastReadAt, peerLastDeliveredAt, ttlSeconds, wallpaper = "dots" } = props;
@@ -261,6 +264,9 @@ export function MessageList(props: MessageListProps) {
       <div className={cn("relative flex min-h-0 flex-[1_1_3.5rem] flex-col", className)}>
         <div
           ref={scrollRef}
+          // Router przywraca przewinięcie po miejscu w dokumencie, więc bez własnego
+          // znacznika kolejna rozmowa dostawała pozycję poprzedniej.
+          data-scroll-restoration-id={conversationId && `chat-${conversationId}`}
           onScroll={onScroll}
           onClick={handleTap}
           className={cn(

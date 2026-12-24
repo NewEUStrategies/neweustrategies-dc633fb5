@@ -245,6 +245,8 @@ const SIGNED_URL_TTL_SECONDS = 15 * 60;
 
 /** Pliki otwieranego wątku pytają o adres w tej samej chwili, a odświeżają go niemal razem. */
 const SIGN_BATCH_MS = 20;
+/** Magazyn odrzuca w całości zapytanie o więcej niż tysiąc plików. */
+const SIGN_BATCH_MAX = 200;
 
 interface SignBatch {
   readonly paths: Set<string>;
@@ -255,7 +257,7 @@ let openBatch: SignBatch | null = null;
 function newSignBatch(): SignBatch {
   const paths = new Set<string>();
   const urls = new Promise<void>((resolve) => setTimeout(resolve, SIGN_BATCH_MS)).then(async () => {
-    openBatch = null;
+    if (openBatch?.paths === paths) openBatch = null;
     const { data, error } = await supabase.storage
       .from("chat-attachments")
       .createSignedUrls([...paths], SIGNED_URL_TTL_SECONDS);
@@ -271,7 +273,7 @@ function newSignBatch(): SignBatch {
 
 /** Podpisuje plik razem z innymi, o które wątek pyta w tej samej chwili: jedno żądanie na wszystkie. */
 async function signedUrl(path: string): Promise<string> {
-  openBatch ??= newSignBatch();
+  if (!openBatch || openBatch.paths.size >= SIGN_BATCH_MAX) openBatch = newSignBatch();
   openBatch.paths.add(path);
   const url = (await openBatch.urls).get(path);
   if (!url) throw new Error("chat-attachment:sign");
@@ -299,6 +301,8 @@ export function useAttachmentUrl(path: string | null): UseQueryResult<string> {
     // Otwarty wątek stoi godzinami: bez odświeżania „Pobierz" trafiałoby w wygasły
     // adres. Lokalny podgląd własnego zdjęcia zamienia się wtedy na podpisany.
     refetchInterval: (SIGNED_URL_TTL_SECONDS - 300) * 1000,
+    // Karta w tle nie odświeża adresów, więc nadrabia to po powrocie do niej.
+    refetchOnWindowFocus: true,
     gcTime: SIGNED_URL_TTL_SECONDS * 1000,
     queryFn: async (): Promise<string> => {
       if (!path) throw new Error("chat-attachment:path");

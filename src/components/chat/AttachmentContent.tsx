@@ -49,9 +49,7 @@ export function AttachmentAudio({
       <div className="flex max-w-full items-center gap-2 px-2 py-1.5 text-xs" data-icon-inherit>
         <MicOff className="h-4 w-4 shrink-0" aria-hidden />
         {t("chat.files.expiredVoice")}
-        {duration !== null && (
-          <span className="tabular-nums opacity-80">{formatVoiceDuration(duration)}</span>
-        )}
+        {duration !== null && <span className="tabular-nums">{formatVoiceDuration(duration)}</span>}
       </div>
     );
   }

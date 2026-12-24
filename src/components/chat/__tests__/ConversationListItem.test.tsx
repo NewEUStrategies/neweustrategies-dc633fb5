@@ -132,6 +132,19 @@ describe("podgląd ostatniej wiadomości", () => {
     }
   });
 
+  it("dołączenie do kręgu ma własny opis zamiast „Brak wiadomości do pokazania”", () => {
+    renderItem({
+      view: conversationView({
+        conversation: {
+          last_message_kind: "joined",
+          last_message_preview: null,
+          last_message_sender: null,
+        },
+      }),
+    });
+    expect(screen.getByText(chatPl.chat.newMembers)).toBeTruthy();
+  });
+
   it("własna wiadomość dostaje prefiks z etykietą wołającego", () => {
     renderItem({
       view: conversationView({

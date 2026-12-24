@@ -76,7 +76,7 @@ export function AttachmentDocument({
           {name}
         </span>
         {facts.length > 0 && (
-          <span className="block truncate text-[11px] opacity-80">{facts.join(" · ")}</span>
+          <span className="block truncate text-[11px]">{facts.join(" · ")}</span>
         )}
       </span>
       {action}

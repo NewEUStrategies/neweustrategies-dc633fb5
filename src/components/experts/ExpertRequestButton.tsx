@@ -48,9 +48,15 @@ export function ExpertRequestButton({
   const quota = quotaQ.data;
   const blocksQ = useMyBlocks();
 
-  // Bramka funkcji: globalny przełącznik tenanta ORAZ zgoda eksperta. Wyłączenie
+  // Bramka funkcji: globalny przełącznik tenanta (z czatem, bo przyjęte zapytanie
+  // otwiera rozmowę) ORAZ zgoda eksperta. Wyłączenie
   // po którejkolwiek stronie chowa przycisk (serwer i tak odrzuci wysyłkę).
-  if (!expertRequestGateOpen({ globalEnabled: modules.expert_requests_enabled, recipientEnabled }))
+  if (
+    !expertRequestGateOpen({
+      globalEnabled: modules.chat_enabled && modules.expert_requests_enabled,
+      recipientEnabled,
+    })
+  )
     return null;
 
   // Anon / własny profil -> nie serwujemy przycisku.
@@ -119,8 +125,8 @@ export function ExpertRequestButton({
       {hasAllowance && !iconOnly && (
         <span
           className={cn(
-            "ml-0.5 rounded-[6px] px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
-            exhausted ? "bg-brand/15 text-brand-ink dark:text-brand" : "bg-primary/10 text-primary",
+            "ml-0.5 rounded-[6px] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-foreground",
+            exhausted ? "bg-brand/15" : "bg-primary/10",
           )}
         >
           {quota.remaining}/{quota.quota}

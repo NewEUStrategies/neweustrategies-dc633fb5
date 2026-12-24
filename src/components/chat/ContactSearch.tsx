@@ -138,7 +138,7 @@ export function ContactSearch({
 }
 
 const LINK =
-  "inline-flex min-h-6 items-center font-medium text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11";
+  "inline-flex min-h-6 items-center font-medium text-foreground underline underline-offset-2 pointer-coarse:min-h-11";
 
 function NobodyFound({
   query,

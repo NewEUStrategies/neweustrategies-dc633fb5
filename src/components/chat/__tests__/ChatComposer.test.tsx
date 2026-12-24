@@ -188,6 +188,18 @@ it("podkreśla literówki, a menedżerom haseł i kart nie pozwala wejść w pol
   expect(textarea()).toHaveAttribute("data-bwignore", "true");
 });
 
+it("na stronie skrzynki zgłasza swoją wysokość, żeby powiadomienia stawały nad polem", () => {
+  const space = () => document.documentElement.style.getPropertyValue("--chat-composer-space");
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(58);
+  renderComposer();
+  expect(space()).toBe("");
+  cleanup();
+  const { unmount } = renderComposer({ liftToasts: true });
+  expect(space()).toBe("58px");
+  unmount();
+  expect(space()).toBe("");
+});
+
 /** Plik o zadanym typie i rozmiarze bez alokowania megabajtów w teście. */
 function fileOfSize(name: string, mime: string, size: number): File {
   const file = new File(["x"], name, { type: mime });

@@ -448,6 +448,7 @@ function MessagesInner() {
                       <ChatWindow
                         conversationId={selected}
                         autoFocus={false}
+                        liftToasts
                         jumpRequest={
                           jumpRequest && jumpRequest.convId === selected
                             ? { id: jumpRequest.id, nonce: jumpRequest.nonce }

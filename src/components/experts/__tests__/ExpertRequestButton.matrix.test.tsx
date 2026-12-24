@@ -8,7 +8,7 @@ import type { ExpertRequestQuota } from "@/lib/chat/useExpertRequests";
 
 const h = vi.hoisted(() => ({
   user: { id: "me" } as { id: string } | null,
-  modules: { expert_requests_enabled: true },
+  modules: { chat_enabled: true, expert_requests_enabled: true },
   quota: {
     data: undefined as ExpertRequestQuota | undefined,
     isPending: false,
@@ -65,7 +65,7 @@ function quotaFor(overrides: Partial<ExpertRequestQuota>): ExpertRequestQuota {
 
 beforeEach(() => {
   h.user = { id: "me" };
-  h.modules = { expert_requests_enabled: true };
+  h.modules = { chat_enabled: true, expert_requests_enabled: true };
   h.quota = { data: undefined, isPending: false };
   h.blocks = { data: new Set(), isPending: false };
   h.openDialog.mockClear();
@@ -85,8 +85,14 @@ describe("ExpertRequestButton - macierz", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("globalna bramka wylaczona (tenant): nic sie nie renderuje", () => {
-    h.modules = { expert_requests_enabled: false };
+  it.each([
+    ["zapytania", { chat_enabled: true, expert_requests_enabled: false }],
+    [
+      "czat, ktory otwiera przyjete zapytanie",
+      { chat_enabled: false, expert_requests_enabled: true },
+    ],
+  ])("tenant wylaczyl %s: nic sie nie renderuje", (_, modules) => {
+    h.modules = modules;
     h.quota = { data: quotaFor({ quota: 5, remaining: 3 }), isPending: false };
     const { container } = renderButton();
     expect(container).toBeEmptyDOMElement();

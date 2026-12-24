@@ -62,6 +62,8 @@ export interface ChatWindowProps {
   onBack?: () => void;
   onMinimize?: () => void;
   autoFocus?: boolean;
+  /** Okno na stronie skrzynki: powiadomienia mają stawać nad polem wiadomości. */
+  liftToasts?: boolean;
   /** Przewiń do tej wiadomości (wyszukiwarka skrzynki, powiadomienie). */
   jumpRequest?: JumpRequest | null;
   className?: string;
@@ -80,6 +82,7 @@ function Conversation({
   onBack,
   onMinimize,
   autoFocus = true,
+  liftToasts = false,
   jumpRequest = null,
   className,
 }: ChatWindowProps & { myUserId: string }) {
@@ -264,6 +267,7 @@ function Conversation({
                 {/* Awaria jednego dymka zostaje w wątku - lista rozmów i pole żyją dalej. */}
                 <ChatSurfaceBoundary>
                   <MessageList
+                    conversationId={conversationId}
                     lang={lang}
                     myUserId={myUserId}
                     messages={messages}
@@ -333,6 +337,7 @@ function Conversation({
                     onTyping={sendTyping}
                     busyRef={compose.busyRef}
                     autoFocus={autoFocus}
+                    liftToasts={liftToasts}
                   />
                 )}
                 {/* Tu lecą wysłane wiadomości: nad polem i historią, ale przycięte jak ona,

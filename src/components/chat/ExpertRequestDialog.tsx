@@ -72,7 +72,8 @@ function DialogBody({ prefill, onClose }: { prefill: ExpertRequestPrefill; onClo
   const quotaState = quota ? expertRequestQuotaState(quota) : null;
   // Powód, dla którego zapytania nie da się wysłać, pada PRZED formularzem -
   // a nie po napisaniu dwóch tysięcy znaków.
-  const unavailable = !modules.expert_requests_enabled
+  const moduleOn = modules.chat_enabled && modules.expert_requests_enabled;
+  const unavailable = !moduleOn
     ? t("expertRequest.unavailable.module")
     : recipient?.accepting === false
       ? t("expertRequest.unavailable.recipient")
@@ -120,7 +121,7 @@ function DialogBody({ prefill, onClose }: { prefill: ExpertRequestPrefill; onClo
       <Link
         to="/pricing"
         onClick={onClose}
-        className="inline-flex min-h-6 items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline pointer-coarse:min-h-11"
+        className="inline-flex min-h-6 items-center gap-1.5 self-start text-xs font-medium text-foreground underline underline-offset-2 pointer-coarse:min-h-11"
       >
         {t(
           quotaState === "none" ? "expertRequest.plansWithRequests" : "expertRequest.plansWithMore",

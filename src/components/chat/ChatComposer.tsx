@@ -17,6 +17,7 @@ import { Check, Loader2, Mic, Paperclip, Send, Smile } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/hooks/useAuth";
+import { useBottomSpace } from "@/lib/dock/useDockPanelSpace";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
 import { LANDSCAPE_KEYBOARD, LANDSCAPE_PHONE, useLowTouchScreen } from "@/lib/ui/touchScreen";
@@ -89,6 +90,8 @@ export interface ChatComposerProps {
   /** Czy pole zajmuje nowa wiadomość: tekst, plik albo nagranie. */
   busyRef?: RefObject<boolean>;
   autoFocus?: boolean;
+  /** Powiadomienia mają stawać nad tym polem, a nie na nim. */
+  liftToasts?: boolean;
 }
 
 // Memoized: with stable callbacks from ChatWindow, keystrokes and typing
@@ -111,6 +114,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onTyping,
     busyRef,
     autoFocus,
+    liftToasts = false,
   } = props;
   const { t } = useTranslation();
   const uid = useAuth().user?.id;
@@ -128,6 +132,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [waiting, setWaiting] = useState(false);
   const limitId = useId();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useBottomSpace(rootRef, liftToasts, "--chat-composer-space");
   useFieldAboveKeyboard(textareaRef);
   // Telefon poziomo: pole i narzędzia w jednym rzędzie, bo wysokość należy się
   // wiadomościom.
@@ -370,6 +376,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ChatAttachmentTray staged={staged} lang={lang} onEmptied={focusFieldWithMouse} />
       )}
       <div
+        ref={rootRef}
         className={cn(
           "shrink-0 bg-card px-2 pb-2 pt-1.5",
           !trayShown && "border-t border-border/60",

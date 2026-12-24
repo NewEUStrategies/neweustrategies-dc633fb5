@@ -1,8 +1,8 @@
 // Otwarta rozmowa: co wolno zrobić, zanim skończy się odświeżanie historii z pamięci.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   CHAT_IDS,
   conversationView,
@@ -45,8 +45,8 @@ const fresh = messageRow({ id: "nowa", created_at: minutesAgo(1) });
 const older = messageRow({ id: "starsza", created_at: minutesAgo(999) });
 const view = conversationView({ me: { unread_count: 1 } });
 
-/** Wątek z historią sprzed minuty: otwarcie zaczyna jej odświeżanie, a test je kończy. */
-function openStaleThread() {
+/** Wątek z historią w pamięci: otwarcie zaczyna jej odświeżanie, a test je kończy. */
+function openStaleThread(ageMs = 60_000) {
   let finishRefresh: (result: SupabaseResult) => void = () => undefined;
   const refresh = new Promise<SupabaseResult>((resolve) => (finishRefresh = resolve));
   db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
@@ -59,7 +59,7 @@ function openStaleThread() {
       pages: [{ rows: old, nextCursor: { createdAt: last.created_at, id: last.id } }],
       pageParams: [null],
     },
-    { updatedAt: Date.now() - 60_000 },
+    { updatedAt: Date.now() - ageMs },
   );
   const { result } = renderHook(() => useThreadHistory(CHAT_IDS.conversation, view, null), {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -74,6 +74,8 @@ beforeEach(() => {
   db().reset();
   localStorage.clear();
 });
+
+afterEach(() => onlineManager.setOnline(true));
 
 describe("useThreadHistory - odświeżanie po wejściu do rozmowy", () => {
   it("REGRESJA: przewinięcie do starszych nie gubi najnowszych wiadomości", async () => {
@@ -102,6 +104,22 @@ describe("useThreadHistory - odświeżanie po wejściu do rozmowy", () => {
     await act(async () => finishRefresh(ok([fresh])));
     await waitFor(() => expect(h.markRead).toHaveBeenCalledTimes(1));
     expect(h.markRead.mock.calls[0][0]).toBe(CHAT_IDS.conversation);
+  });
+
+  it.each([
+    ["sprzed chwili", 1_000],
+    ["sprzed minuty", 60_000],
+  ])("REGRESJA: bez sieci historia %s niczego nie potwierdza", async (_, ageMs) => {
+    onlineManager.setOnline(false);
+    const { result, finishRefresh } = openStaleThread(ageMs);
+    expect(result.current.messages).toHaveLength(40);
+    expect(h.markRead).not.toHaveBeenCalled();
+
+    await act(async () => onlineManager.setOnline(true));
+    expect(h.markRead).not.toHaveBeenCalled();
+    await act(async () => finishRefresh(ok([fresh])));
+    await waitFor(() => expect(h.markRead).toHaveBeenCalledTimes(1));
+    expect(result.current.messages.at(-1)?.id).toBe("nowa");
   });
 
   it("nieudane odświeżenie zostawia rozmowę nieprzeczytaną", async () => {

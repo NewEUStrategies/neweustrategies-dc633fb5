@@ -250,7 +250,7 @@ export function ChatSideDrawer({
             className={cn(
               TOUCH_ROW,
               FOCUS_CLASS,
-              "rounded-[6px] px-2 py-1 text-[11px] font-medium text-primary hover:underline",
+              "rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground underline underline-offset-2",
             )}
           >
             {t("dock.chat.openAll")}

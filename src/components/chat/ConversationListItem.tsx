@@ -82,6 +82,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
     preview = attachmentPreview(c.last_message_kind, c.last_message_preview, label);
   } else if (c.last_message_kind === "audio") preview = t("chat.voice.message");
   else if (c.last_message_kind === "deleted") preview = t("chat.deletedMessage");
+  else if (c.last_message_kind === "joined") preview = t("chat.newMembers");
   const mineLast = !!preview && c.last_message_sender === myUserId;
   if (mineLast) {
     preview = `${t("chat.you")}: ${preview}`;
