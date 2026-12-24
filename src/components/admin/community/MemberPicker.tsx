@@ -102,7 +102,7 @@ export function MemberPicker({ value, onChange, labels, disabled }: MemberPicker
             type="button"
             disabled={disabled}
             className={cn(
-              "flex h-10 w-full items-center justify-between gap-2 rounded-[6px] border border-border bg-background px-3 text-sm shadow-sm transition-colors hover:border-brand/60 data-[state=open]:border-brand disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+              "flex h-8 pointer-coarse:min-h-11 w-full items-center justify-between gap-2 rounded-[6px] border border-border bg-background px-3 text-sm shadow-sm transition-colors hover:border-brand/60 data-[state=open]:border-brand disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
               selected && "pr-10",
             )}
             aria-label={

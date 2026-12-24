@@ -606,8 +606,14 @@ function FieldWrap({
   /** Legacy builder option retained for schema compatibility. */
   showMark?: boolean;
   error?: string;
-  children: React.ReactElement<{ className?: string; placeholder?: string }>;
+  children: React.ReactElement<{
+    className?: string;
+    placeholder?: string;
+    "aria-labelledby"?: string;
+  }>;
 }) {
+  // Podpis stoi obok pola, nie wokół niego - bez powiązania pole nie ma nazwy.
+  const labelId = React.useId();
   // Floating-label wrapper: wstrzykuje klasę `.input` do dziecka, dzięki czemu
   // label unosi się na obramowanie po focus / gdy pole ma wartość.
   // Placeholder z ustawień widgetu przechodzi dalej bez zmian - CSS ukrywa go,
@@ -618,12 +624,15 @@ function FieldWrap({
   const injectedClass = ["input", children.props.className].filter(Boolean).join(" ");
   const cloned = React.cloneElement(children, {
     className: injectedClass,
+    "aria-labelledby": labelId,
     placeholder: floatingPlaceholder(children.props.placeholder),
   });
   return (
     <div className="input-group" data-invalid={error ? "true" : undefined}>
       {cloned}
-      <label className="user-label">{label}</label>
+      <label id={labelId} className="user-label">
+        {label}
+      </label>
       {error && <span className="mt-1.5 block pl-1 text-[11px] text-destructive">{error}</span>}
     </div>
   );

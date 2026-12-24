@@ -120,6 +120,21 @@
   appearance: none;
   -webkit-appearance: none;
 }
+/* Szeroka tabela przewija się w swojej ramce. Ukryte podpisy dla czytnika
+   (`sr-only`, `position: absolute`) uciekają z ramki bez pozycjonowania i na
+   telefonie poszerzają całą stronę. Warstwa `components` ustępuje klasom
+   `sticky`/`absolute`; podgląd widgetu zostaje taki jak na stronie. */
+@layer components {
+  .admin-compact :where(.overflow-x-auto):where(:not([data-w-id], [data-w-id] *)) {
+    position: relative;
+  }
+}
+/* W formularzu Radix dokłada za listą wyboru ukryty natywny `<select>`, więc
+   przycisk listy przestaje być ostatnim dzieckiem i `space-y-*` daje mu dolny
+   margines: lista stoi wyżej niż pole tekstowe obok. */
+.admin-compact [data-slot="select-trigger"]:has(+ select[aria-hidden="true"]:last-child) {
+  margin-block-end: 0;
+}
 .admin-compact svg,
 .admin-compact :where(a, button, [data-active], [data-state]) svg {
   color: inherit;

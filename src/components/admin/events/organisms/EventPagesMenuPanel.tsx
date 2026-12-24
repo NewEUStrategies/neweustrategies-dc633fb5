@@ -752,7 +752,7 @@ function OtherPageRow({
         </span>
         <PageMeta page={page} />
       </span>
-      <span className="flex shrink-0 items-center gap-1.5">
+      <span className="flex max-w-full flex-wrap items-center gap-1.5 sm:shrink-0">
         <Button variant="outline" size="sm" disabled={busy} onClick={() => onAddToMenu(attached)}>
           {t("adminEvents.studio.pages.rowActions.addToMenu")}
         </Button>

@@ -5,25 +5,13 @@
 // `<input>` with the shared `.input` class (same border/radius/ring tokens as
 // FloatingInput), and swap the raw checkbox for the animated `Checkbox`.
 import { Button } from "@/components/ui/button";
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ControlLabelContext, useControlLabel } from "@/components/admin/atoms/controlLabel";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { Checkbox as AnimatedCheckbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
-
-/** Id podpisu ramki - nazwa dla kontrolek, które nie mają własnej. */
-const FieldLabelContext = createContext<string | undefined>(undefined);
-
-/**
- * Kontrolka bez własnej nazwy bierze ją z podpisu ramki. `aria-labelledby`,
- * a nie `id`, bo w ramce bywa kilka kontrolek, a identyfikator musi być jeden.
- */
-function useFieldName(props: { id?: string; "aria-label"?: string; "aria-labelledby"?: string }) {
-  const labelId = useContext(FieldLabelContext);
-  const named = props.id || props["aria-label"] || props["aria-labelledby"];
-  return named ? undefined : labelId;
-}
 
 export function Field({
   label,
@@ -73,7 +61,7 @@ export function Field({
         ) : null}
       </label>
       <div className="min-w-0">
-        <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
+        <ControlLabelContext.Provider value={labelId}>{children}</ControlLabelContext.Provider>
         {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
       </div>
     </div>
@@ -82,7 +70,7 @@ export function Field({
 
 export function Text(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, type = "text", ...rest } = props;
-  const labelledBy = useFieldName(rest);
+  const labelledBy = useControlLabel(rest);
   return (
     <input
       type={type}
@@ -95,7 +83,7 @@ export function Text(props: React.InputHTMLAttributes<HTMLInputElement>) {
 
 export function NumberInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, ...rest } = props;
-  const labelledBy = useFieldName(rest);
+  const labelledBy = useControlLabel(rest);
   return (
     <input
       type="number"
@@ -111,7 +99,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   // the rest of the admin UI (bg-popover, border, ring, dark mode) instead of
   // the browser's native gray dropdown.
   const { value, defaultValue, onChange, disabled, className, title, children } = props;
-  const labelledBy = useFieldName(props);
+  const labelledBy = useControlLabel(props);
   return (
     <AdminSelect
       value={value as string | number | undefined}

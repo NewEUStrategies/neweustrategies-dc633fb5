@@ -43,6 +43,7 @@ import { useDraft } from "@/lib/admin/useSettings";
 import { mobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawer";
 import { adminMobileDrawerConfigQueryOptions } from "@/lib/mobileDrawerAdmin";
 import { upsertMobileDrawerConfig } from "@/lib/mobileDrawer.functions";
+import { Button } from "@/components/ui/button";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
 
 export const Route = createFileRoute("/admin/super/mobile-drawer")({
@@ -316,19 +317,14 @@ function MobileDrawerEditor() {
 
       {/* Actions */}
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+        <Button type="button" size="sm" className="h-8" onClick={handleSave} disabled={saving}>
+          {saving ? <Loader2 className="animate-spin" /> : <Save />}
           {t("mobileDrawer.admin.save")}
-        </button>
+        </Button>
         <RestoreDefaultsButton
           onRestore={resetDefaults}
           label={t("mobileDrawer.admin.resetDefaults")}
-          className="h-10 px-4"
+          className="h-8"
         />
         {message && (
           <span

@@ -81,6 +81,7 @@ export function GoogleSourceBadgeDeviceSection({ title, placement, onChange }: P
       <div className="grid gap-x-3 border-b border-border sm:grid-cols-2 ">
         <DeviceRow label="Wariant" divider={false}>
           <Select
+            aria-label="Wariant"
             value={placement.variant}
             onChange={(e) => set("variant", e.currentTarget.value as GoogleSourceBadgeVariant)}
           >
@@ -93,6 +94,7 @@ export function GoogleSourceBadgeDeviceSection({ title, placement, onChange }: P
         </DeviceRow>
         <DeviceRow label="Wyrównanie" divider={false}>
           <Select
+            aria-label="Wyrównanie"
             value={placement.align}
             onChange={(e) => set("align", e.currentTarget.value as GoogleSourceBadgeAlign)}
           >

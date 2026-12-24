@@ -91,7 +91,7 @@ function NumberField({
   hint?: string;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
@@ -210,7 +210,7 @@ function ReadingTimeAdmin() {
                   min={0}
                   max={10}
                 />
-                <div className="grid gap-1.5">
+                <div className="grid content-start gap-1.5">
                   <Label htmlFor="rt-rounding">{t("admin.readingTime.rounding")}</Label>
                   <Select
                     value={draft.rounding}

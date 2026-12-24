@@ -1,5 +1,6 @@
 // Atom: numeric input with stepper arrows and an optional unit suffix.
 import { Input } from "@/components/ui/input";
+import { useControlLabel } from "@/components/admin/atoms/controlLabel";
 import { StepperButtons } from "./StepperButtons";
 
 export function NumberInput({
@@ -24,6 +25,7 @@ export function NumberInput({
    *  czytnika ekranu bezimienne. */
   ariaLabel?: string;
 }) {
+  const labelledBy = useControlLabel({ "aria-label": ariaLabel });
   const bump = (delta: number) => {
     const base = typeof value === "number" ? value : 0;
     let n = base + delta;
@@ -41,6 +43,7 @@ export function NumberInput({
         <Input
           type="number"
           aria-label={ariaLabel}
+          aria-labelledby={labelledBy}
           value={value ?? ""}
           min={min}
           max={max}

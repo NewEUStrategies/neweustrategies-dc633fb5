@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useControlLabel } from "@/components/admin/atoms/controlLabel";
 import { StepperButtons } from "./StepperButtons";
 
 interface Props {
@@ -34,6 +35,7 @@ export function StepperInput({
   step = 1,
   className,
 }: Props) {
+  const labelledBy = useControlLabel({});
   const cur = value ?? "";
   const { num, unit } = useMemo(() => parse(cur), [cur]);
 
@@ -49,6 +51,7 @@ export function StepperInput({
   return (
     <div className={cn("relative", className)}>
       <Input
+        aria-labelledby={labelledBy}
         value={cur}
         placeholder={placeholder ?? "16px"}
         className="h-8 text-xs pr-6"
