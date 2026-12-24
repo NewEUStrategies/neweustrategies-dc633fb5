@@ -25,7 +25,7 @@ export interface MessageTouchActionsProps extends MessageActionState {
 }
 
 const BUTTON_CLASS =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex h-11 w-11 min-w-9 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function ActionButton({
   label,
@@ -87,9 +87,9 @@ export function MessageTouchActions(props: MessageTouchActionsProps) {
           onClose();
         }}
         className={cn(
-          "flex min-w-0 flex-wrap rounded-[14px] bg-[var(--chat-peer-surface)] shadow-md ring-1 ring-border/60",
+          "flex min-w-0 rounded-[6px] bg-[var(--chat-peer-surface)] shadow-md ring-1 ring-border/60",
           "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150",
-          mine && "ml-auto justify-end",
+          mine && "ml-auto",
         )}
       >
         {/* Zostaje na miejscu w obu trybach: podmiana na emotki nie gubi fokusu

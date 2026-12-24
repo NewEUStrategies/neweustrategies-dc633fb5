@@ -3,15 +3,7 @@
 import { useId, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
-import {
-  Check,
-  ChevronDown,
-  CircleSlash,
-  Clock,
-  ExternalLink,
-  Undo2,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, ChevronDown, CircleSlash, Clock, Undo2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { filledQuestions, hasMoreToShow, safeLinks } from "@/lib/chat/expertRequestInbox";
 import { relTime } from "@/lib/chat/time";
@@ -22,6 +14,7 @@ import type {
 } from "@/lib/chat/useExpertRequests";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
+import { RequestDetails } from "./RequestDetails";
 
 export interface ExpertRequestCardProps {
   row: ExpertRequestRow;
@@ -212,13 +205,9 @@ export function ExpertRequestCard({
   );
 }
 
-const SECTION = "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground";
-
 function Details({ id, row, hidden }: { id: string; row: ExpertRequestRow; hidden: boolean }) {
-  const { t } = useTranslation();
-  const questions = filledQuestions(row);
-  const links = safeLinks(row);
-  const empty = questions.length === 0 && !row.expected_answers && links.length === 0;
+  const empty =
+    filledQuestions(row).length === 0 && !row.expected_answers && safeLinks(row).length === 0;
   return (
     <div
       id={id}
@@ -227,51 +216,7 @@ function Details({ id, row, hidden }: { id: string; row: ExpertRequestRow; hidde
         !hidden && !empty && "mt-2.5 flex flex-col gap-2.5 border-t border-border/60 pt-2.5",
       )}
     >
-      {questions.length > 0 && (
-        <div>
-          <p className={SECTION}>{t("expertRequest.inbox.questions")}</p>
-          <ol className="mt-1 list-decimal pl-5 text-[13px] text-foreground">
-            {questions.map((question, index) => (
-              <li key={`${index}-${question}`} className="break-words py-0.5">
-                {question}
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-      {row.expected_answers && (
-        <div>
-          <p className={SECTION}>{t("expertRequest.fields.expectedAnswers")}</p>
-          <p className="mt-1 whitespace-pre-line break-words text-[13px] text-foreground">
-            {row.expected_answers}
-          </p>
-        </div>
-      )}
-      {links.length > 0 && (
-        <div>
-          <p className={SECTION}>{t("expertRequest.inbox.links")}</p>
-          <ul className="mt-1 flex flex-col">
-            {links.map(({ href, host }, index) => (
-              <li key={`${index}-${href}`}>
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex min-h-6 items-start gap-1.5 py-1 text-[13px] text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11"
-                >
-                  <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className="min-w-0">
-                    <span className="font-semibold">{host}</span>
-                    <span className="block break-all text-[11px] text-muted-foreground">
-                      {href}
-                    </span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <RequestDetails row={row} />
     </div>
   );
 }

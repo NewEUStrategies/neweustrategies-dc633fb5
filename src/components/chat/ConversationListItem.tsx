@@ -190,16 +190,17 @@ export function ConversationListItem(props: ConversationListItemProps) {
                   />
                 ) : null}
                 <span className="truncate">
-                  {/* Data bez podglądu: ostatnia wiadomość jest sprzed dołączenia
-                      do kręgu albo już zniknęła. */}
-                  {preview || (c.last_message_at ? "\u00A0" : t("chat.conversationEmpty"))}
+                  {/* Data bez podglądu: świeży krąg albo ostatnia wiadomość jest
+                      sprzed dołączenia do niego lub już zniknęła. */}
+                  {preview ||
+                    t(c.last_message_at ? "chat.nothingToShow" : "chat.conversationEmpty")}
                 </span>
               </>
             )}
           </span>
           {unread > 0 && (
             <span
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
+              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
               aria-label={t("chat.unread", { count: unread })}
             >
               {unread > 99 ? "99+" : unread}

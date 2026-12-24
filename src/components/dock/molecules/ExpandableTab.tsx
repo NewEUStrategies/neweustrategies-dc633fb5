@@ -202,7 +202,10 @@ function ExpandableTabBase(props: ExpandableTabProps) {
           i niszczyło węzeł tekstowy; tutaj zmienia się tylko tor siatki
           i przezroczystość, czyli praca dla silnika stylu, nie dla Reacta. */}
       <span className="wd-tab__reveal">
-        <span className={cn("wd-tab__label", compact ? "text-[11px]" : "text-xs")}>{label}</span>
+        {/* Kolor marki niesie ikona; na jasnym tle napis w nim byłby nieczytelny. */}
+        <span className={cn("wd-tab__label text-foreground", compact ? "text-[11px]" : "text-xs")}>
+          {label}
+        </span>
       </span>
       {badgeCount > 0 && badgeLabel ? <span className="sr-only">{badgeLabel}</span> : null}
     </>

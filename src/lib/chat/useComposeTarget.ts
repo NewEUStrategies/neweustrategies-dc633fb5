@@ -1,7 +1,7 @@
 // Do czego odnosi się pole wpisywania: odpowiedź na wiadomość albo poprawka
 // własnej. Poprawka odrzucona przez serwer wraca do pola - także w rozmowie,
 // z której nadawca zdążył wyjść.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { openChatWindow } from "./chatDockBus";
 import { chatKeys } from "./keys";
 import type { ChatMessage } from "./types";
-import { useEditMessage } from "./useMessages";
+import { useEditMessage, useMessages } from "./useMessages";
 
 type ComposeTarget = { kind: "reply" | "edit"; message: ChatMessage } | null;
 
@@ -18,7 +18,19 @@ export function useComposeTarget(conversationId: string) {
   const uid = useAuth().user?.id;
   const qc = useQueryClient();
   const { mutateAsync } = useEditMessage(conversationId);
-  const [target, setTarget] = useState<ComposeTarget>(null);
+  const [chosen, setTarget] = useState<ComposeTarget>(null);
+  // Usuniętej wiadomości nie ma już co poprawiać ani cytować. `false`: historię
+  // pobiera okno rozmowy, tu tylko z niej czytamy.
+  const { data: history } = useMessages(conversationId, false);
+  const deleted = useMemo(
+    () =>
+      !!chosen &&
+      !!history?.pages.some((page) =>
+        page.rows.some((row) => row.id === chosen.message.id && row.deleted_at),
+      ),
+    [chosen, history],
+  );
+  const target = deleted ? null : chosen;
   // Stan z chwili ODMOWY, nie zapisu, stąd refy zamiast wartości z renderu.
   const busyRef = useRef(false);
   const takenRef = useRef(false);

@@ -21,7 +21,14 @@ export interface OutgoingFile {
   height?: number;
 }
 
-interface Entry {
+interface OutgoingHandlers {
+  /** Zdejmuje dymek od razu: wysyłka wstrzymana bez sieci sama by go nie zdjęła. */
+  onCancel?: () => void;
+  /** Karta się zamyka, a pliki giną razem z nią - ostatnia chwila na uratowanie podpisu. */
+  onPageClose?: () => void;
+}
+
+interface Entry extends OutgoingHandlers {
   files: readonly OutgoingFile[];
   uploaded: Map<string, ChatAttachment>;
   loaded: Map<string, number>;
@@ -40,8 +47,32 @@ const subscribe = (listener: () => void): (() => void) => {
   return () => listeners.delete(listener);
 };
 
-export function stashOutgoing(messageId: string, files: readonly OutgoingFile[]): void {
+// Przeglądarka sama pyta, czy zamknąć kartę, dopóki czeka choć jedna paczka.
+const askBeforeClose = (event: BeforeUnloadEvent): void => event.preventDefault();
+const onPageClose = (event: PageTransitionEvent): void => {
+  // Strona odłożona do pamięci „wstecz" może wrócić razem z plikami.
+  if (event.persisted) return;
+  for (const entry of entries.values()) if (!entry.cancelled) entry.onPageClose?.();
+};
+
+/** Nasłuch tylko na czas wysyłki: stały psuje w części przeglądarek powrót „wstecz". */
+function syncCloseGuard(): void {
+  if ([...entries.values()].some((entry) => !entry.cancelled)) {
+    window.addEventListener("beforeunload", askBeforeClose);
+    window.addEventListener("pagehide", onPageClose);
+  } else {
+    window.removeEventListener("beforeunload", askBeforeClose);
+    window.removeEventListener("pagehide", onPageClose);
+  }
+}
+
+export function stashOutgoing(
+  messageId: string,
+  files: readonly OutgoingFile[],
+  handlers: OutgoingHandlers = {},
+): void {
   entries.set(messageId, {
+    ...handlers,
     files,
     uploaded: new Map(),
     loaded: new Map(),
@@ -49,6 +80,7 @@ export function stashOutgoing(messageId: string, files: readonly OutgoingFile[])
     cancelled: false,
     reserved: false,
   });
+  syncCloseGuard();
   notify();
 }
 
@@ -74,6 +106,8 @@ export async function uploadOutgoing(
 ): Promise<ChatAttachment[]> {
   const entry = entries.get(messageId);
   if (!entry) throw new Error("chat-attachment:lost");
+  // Przerwana bez sieci: wysyłka rusza dopiero teraz i ma się na tym skończyć.
+  if (entry.cancelled) throw new Error("chat-attachment:aborted");
   if (entry.controller.signal.aborted) entry.controller = new AbortController();
   const { signal } = entry.controller;
 
@@ -136,6 +170,8 @@ export function cancelOutgoing(messageId: string): void {
   if (!entry) return;
   entry.cancelled = true;
   entry.controller.abort();
+  syncCloseGuard();
+  entry.onCancel?.();
 }
 
 /** Zapomina paczkę. Podglądy zwalnia od razu albo, po wysłaniu, z opóźnieniem. */
@@ -143,6 +179,7 @@ export function dropOutgoing(messageId: string, revokeAfterMs = 0): void {
   const entry = entries.get(messageId);
   if (!entry) return;
   entries.delete(messageId);
+  syncCloseGuard();
   const revoke = (): void =>
     entry.files.forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
   if (revokeAfterMs > 0) setTimeout(revoke, revokeAfterMs);

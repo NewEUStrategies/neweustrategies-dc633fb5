@@ -28,6 +28,17 @@ const REFUSALS: readonly (readonly [string, string])[] = [
   ["member not found", "chat.group.memberGone"],
 ];
 
+/** Kogo baza nie dodała. Powodu nie podajemy, bo zdradzałby blokadę albo ustawienia tej osoby. */
+export function toastSkipped(
+  t: TFunction,
+  skipped: readonly string[],
+  selected: ReadonlyMap<string, string>,
+): void {
+  if (skipped.length === 0) return;
+  const names = skipped.map((id) => selected.get(id)).join(", ");
+  toast.info(t("chat.group.skipped", { names }));
+}
+
 /** `fallback` to komunikat danej czynności, gdy powodu nie da się rozpoznać. */
 export function toastGroupError(t: TFunction, error: unknown, fallback: string): void {
   const message = expertRequestErrorMessage(error).toLowerCase();

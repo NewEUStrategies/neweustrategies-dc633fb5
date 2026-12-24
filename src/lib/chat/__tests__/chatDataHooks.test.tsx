@@ -338,10 +338,15 @@ describe("useBlockUser / useUnblockUser", () => {
 });
 
 describe("mutacje kręgu", () => {
-  it("utworzenie kręgu zwraca id rozmowy i to, czy baza kogoś pominęła", async () => {
+  it("utworzenie kręgu zwraca id rozmowy i osoby, których baza nie dodała", async () => {
     h.rpc.mockImplementation((fn) =>
       fn === "my_conversation_members"
-        ? rpcOk([{ conversation_id: CHAT_IDS.group, members: [{}, {}] }])
+        ? rpcOk([
+            {
+              conversation_id: CHAT_IDS.group,
+              members: [{ user_id: CHAT_IDS.me }, { user_id: CHAT_IDS.peer }],
+            },
+          ])
         : rpcOk(CHAT_IDS.group),
     );
     const client = makeClient();
@@ -359,38 +364,43 @@ describe("mutacje kręgu", () => {
       p_title: "Krąg energetyczny",
       p_member_ids: [CHAT_IDS.peer, CHAT_IDS.peerTwo],
     });
-    // Dwie osoby z trzech (ja i dwoje zaproszonych).
-    expect(created).toEqual({ conversationId: CHAT_IDS.group, someSkipped: true });
+    expect(created).toEqual({ conversationId: CHAT_IDS.group, skipped: [CHAT_IDS.peerTwo] });
   });
 
-  it("dodanie członków zwraca liczbę faktycznie dodanych (serwer filtruje)", async () => {
-    h.rpc.mockImplementation(() => rpcOk(1));
+  it.each([
+    {
+      name: "część: resztę wskazuje skład kręgu",
+      added: 1,
+      expected: { added: 1, skipped: [CHAT_IDS.stranger] },
+    },
+    {
+      name: "nikogo (także pusta odpowiedź): pominięci są wszyscy",
+      added: null,
+      expected: { added: 0, skipped: [CHAT_IDS.peer, CHAT_IDS.stranger] },
+    },
+    { name: "wszystkich: nikt nie jest pominięty", added: 2, expected: { added: 2, skipped: [] } },
+  ])("dodanie osób - serwer dodał $name", async ({ added, expected }) => {
+    h.rpc.mockImplementation((fn) =>
+      fn === "my_conversation_members"
+        ? rpcOk([
+            {
+              conversation_id: CHAT_IDS.group,
+              members: [{ user_id: CHAT_IDS.me }, { user_id: CHAT_IDS.peer }],
+            },
+          ])
+        : rpcOk(added),
+    );
     const client = makeClient();
     const { result } = renderHook(() => useAddGroupMembers(), { wrapper: wrapperFor(client) });
 
-    let added = -1;
+    let outcome: unknown;
     await act(async () => {
-      added = await result.current.mutateAsync({
+      outcome = await result.current.mutateAsync({
         conversationId: CHAT_IDS.group,
         memberIds: [CHAT_IDS.peer, CHAT_IDS.stranger],
       });
     });
-    expect(added).toBe(1);
-  });
-
-  it("brak zwrotki z RPC dodawania czytamy jako zero, nie undefined", async () => {
-    h.rpc.mockImplementation(() => rpcOk(null));
-    const client = makeClient();
-    const { result } = renderHook(() => useAddGroupMembers(), { wrapper: wrapperFor(client) });
-
-    let added = -1;
-    await act(async () => {
-      added = await result.current.mutateAsync({
-        conversationId: CHAT_IDS.group,
-        memberIds: [CHAT_IDS.peer],
-      });
-    });
-    expect(added).toBe(0);
+    expect(outcome).toEqual(expected);
   });
 
   it("wyjście z kręgu i zmiana nazwy przekazują intencję i odświeżają listę", async () => {

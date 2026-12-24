@@ -29,9 +29,14 @@ export function AttachmentPhoto({
   const { t } = useTranslation();
   const urlQ = useAttachmentUrl(path);
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
-  const failed = urlQ.isError || (!!urlQ.data && brokenUrl === urlQ.data);
+  // Adres odświeża się co kilka minut. Zdjęcie już wczytane zostaje przy swoim,
+  // bo nowy podpis kazałby pobrać te same bajty drugi raz.
+  const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
+  const src = loaded?.path === path ? loaded.url : urlQ.data;
+  const failed = src ? brokenUrl === src : urlQ.isError;
 
   const reload = () => {
+    setLoaded(null);
     setBrokenUrl(null);
     void urlQ.refetch();
   };
@@ -53,14 +58,15 @@ export function AttachmentPhoto({
           <span className="line-clamp-2">{t("chat.files.loadFailed")}</span>
           <RefreshCw className="h-3 w-3" aria-hidden />
         </span>
-      ) : urlQ.data ? (
+      ) : src ? (
         <img
-          src={urlQ.data}
+          src={src}
           alt=""
           loading="lazy"
           decoding="async"
           draggable={false}
-          onError={() => setBrokenUrl(urlQ.data)}
+          onLoad={() => setLoaded({ path, url: src })}
+          onError={() => setBrokenUrl(src)}
           className="absolute inset-0 h-full w-full object-cover transition-opacity duration-200 group-hover/photo:opacity-90 motion-reduce:transition-none"
         />
       ) : (

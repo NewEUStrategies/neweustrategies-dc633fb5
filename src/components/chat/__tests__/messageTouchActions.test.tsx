@@ -268,7 +268,6 @@ describe("zawartość rzędu", () => {
 
     fireEvent.click(screen.getByText(THEIRS));
     expect(actionNames().at(-1)).toBe(L.reportMessage);
-    // 6 celów po 44 px mieści się w oknie 360 px; siódmy już by się nie zmieścił.
     expect(actionNames()).toHaveLength(6);
     fireEvent.click(action(L.reportMessage));
     expect(onReport).toHaveBeenCalledWith(theirMessage);
@@ -311,9 +310,10 @@ describe("zawartość rzędu", () => {
     renderList();
     fireEvent.click(screen.getByText(MINE));
     for (const button of within(openActions()).getAllByRole("button")) {
-      expect(button.className).toContain("h-11");
-      expect(button.className).toContain("w-11");
+      expect(button).toHaveClass("h-11", "w-11", "min-w-9", "rounded-[6px]");
     }
+    // Siedem przycisków przy 320 px zwęża się do jednego rzędu, zamiast łamać do dwóch.
+    expect(openActions()).not.toHaveClass("flex-wrap");
   });
 });
 

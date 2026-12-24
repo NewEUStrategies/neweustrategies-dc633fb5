@@ -3,31 +3,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
-import {
-  Activity,
-  Calendar,
-  HelpCircle,
-  MessageCircle,
-  RefreshCcw,
-  Users,
-  UsersRound,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useQuery } from "@tanstack/react-query";
+import { Activity, Calendar, HelpCircle, MessageCircle, Users, UsersRound } from "lucide-react";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { AdminBiStrip } from "@/components/admin/analytics/AdminBiStrip";
-import { Button } from "@/components/ui/button";
+import { CommunityMaintenanceCard } from "@/components/admin/community/CommunityMaintenanceCard";
 import { CommunityModulesCard } from "@/components/admin/community/CommunityModulesCard";
 import { UserReportsQueue } from "@/components/admin/community/UserReportsQueue";
-import {
-  fetchCommunityStats,
-  purgeExpiredMessages,
-  runEventReminders,
-} from "@/lib/admin/community";
+import { fetchCommunityStats } from "@/lib/admin/community";
 import { fetchNetworkStats } from "@/lib/admin/network";
+import { adminPageHead } from "@/lib/adminPageHead";
 
 export const Route = createFileRoute("/admin/community/")({
-  head: () => ({ meta: [{ title: "Community · Admin" }] }),
+  head: () =>
+    adminPageHead(
+      "Społeczność",
+      "Metryki społeczności, dostępność modułów i kolejka zgłoszeń użytkowników. Panel administracyjny New European Strategies.",
+    ),
   component: CommunityOverview,
 });
 
@@ -39,19 +31,6 @@ function CommunityOverview() {
     queryKey: ["admin-community-stats"],
     queryFn: fetchCommunityStats,
     staleTime: 15_000,
-  });
-
-  const purgeM = useMutation({
-    mutationFn: purgeExpiredMessages,
-    onSuccess: (count) => toast.success(t("adminCommunity.overview.purgedMessages", { count })),
-    onError: () => toast.error(t("adminCommunity.overview.purgeFailed")),
-  });
-
-  const remindersM = useMutation({
-    mutationFn: runEventReminders,
-    onSuccess: (count) =>
-      toast.success(t("adminCommunity.overview.remindersDispatched", { count })),
-    onError: () => toast.error(t("adminCommunity.overview.remindersFailed")),
   });
 
   const stats = statsQ.data;
@@ -104,28 +83,7 @@ function CommunityOverview() {
 
       <CommunityModulesCard />
 
-      {/* Akcje serwisowe */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t("adminCommunity.overview.maintenanceActions")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => purgeM.mutate()} disabled={purgeM.isPending}>
-            <RefreshCcw className="w-4 h-4 mr-2" />
-            {t("adminCommunity.overview.purgeExpiredMessages")}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => remindersM.mutate()}
-            disabled={remindersM.isPending}
-          >
-            <Calendar className="w-4 h-4 mr-2" />
-            {t("adminCommunity.overview.runEventReminders")}
-          </Button>
-        </CardContent>
-      </Card>
+      <CommunityMaintenanceCard />
 
       <NetworkPanel />
     </div>

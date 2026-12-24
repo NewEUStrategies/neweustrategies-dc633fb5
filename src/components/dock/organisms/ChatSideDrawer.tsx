@@ -283,7 +283,7 @@ export function ChatSideDrawer({
                 className={cn(
                   TAB_CLASS,
                   tab === id
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary/10 text-foreground"
                     : "text-muted-foreground hover:bg-muted",
                 )}
               >

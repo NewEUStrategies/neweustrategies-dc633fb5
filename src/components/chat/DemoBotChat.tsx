@@ -365,7 +365,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
   const replyAuthor = replyTo ? (replyTo.sender_id === ME_ID ? t("chat.you") : botName) : null;
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
+    <div className="flex h-full min-h-0 w-full flex-col bg-background">
       {/* Header: 1:1 z nagłówkiem realnego ChatWindow (paddingi, rozmiary,
           typografia), plus jasny "Demo" badge przy nazwie. */}
       <header className="flex items-center gap-2.5 border-b border-border/60 bg-card/80 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/70">
@@ -382,7 +382,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
         <span className="relative inline-block shrink-0">
           <ChatAvatar name={botName} avatarUrl={botAvatarUrl} online size="sm" />
           <span
-            className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-[6px] bg-[var(--brand)] text-white shadow-sm ring-2 ring-background"
+            className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-[6px] bg-brand text-brand-foreground shadow-sm ring-2 ring-background"
             aria-hidden
           >
             <Bot className="h-2.5 w-2.5" />
@@ -420,175 +420,179 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
         lang={lang}
       />
 
-      {/* Realny MessageList: separatory dni, godziny, ticki, reakcje,
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Realny MessageList: separatory dni, godziny, ticki, reakcje,
           odpowiedzi z cytatem, tombstone, typing - wszystko jak na żywo.
           Granica błędu jak w realnym wątku: awaria renderowania zostaje
           w panelu i nie wywraca całej strony wiadomości. */}
-      <ChatSurfaceBoundary>
-        <MessageList
-          lang={lang}
-          myUserId={ME_ID}
-          messages={messages}
-          reactions={reactions}
-          reactorProfiles={senderProfiles}
-          peerName={botName}
-          peerAvatarUrl={botAvatarUrl}
-          typingNames={[botName]}
-          typingAvatarUrl={botAvatarUrl}
-          senderProfiles={senderProfiles}
-          peerLastReadAt={peerReadAt}
-          peerLastDeliveredAt={peerDeliveredAt}
-          peerTyping={botTyping}
-          hasOlder={false}
-          loadingOlder={false}
-          onLoadOlder={noop}
-          onReact={handleReact}
-          onReply={handleReply}
-          onEdit={noop}
-          onDelete={handleDelete}
-          onDiscardFailed={noop}
-          flight={flight}
-          canEdit={never}
-        />
-      </ChatSurfaceBoundary>
+        <ChatSurfaceBoundary>
+          <MessageList
+            lang={lang}
+            myUserId={ME_ID}
+            messages={messages}
+            reactions={reactions}
+            reactorProfiles={senderProfiles}
+            peerName={botName}
+            peerAvatarUrl={botAvatarUrl}
+            typingNames={[botName]}
+            typingAvatarUrl={botAvatarUrl}
+            senderProfiles={senderProfiles}
+            peerLastReadAt={peerReadAt}
+            peerLastDeliveredAt={peerDeliveredAt}
+            peerTyping={botTyping}
+            hasOlder={false}
+            loadingOlder={false}
+            onLoadOlder={noop}
+            onReact={handleReact}
+            onReply={handleReply}
+            onEdit={noop}
+            onDelete={handleDelete}
+            onDiscardFailed={noop}
+            flight={flight}
+            canEdit={never}
+          />
+        </ChatSurfaceBoundary>
 
-      {/* Kompozytor: pasek odpowiedzi, staged załącznik i wejście z załącznikiem. */}
-      <div className="border-t border-border/60 bg-background/95 px-2 pb-2 pt-1.5">
-        {replyTo && (
-          <div className="mb-1.5 flex items-start justify-between gap-2 rounded-[6px] bg-muted/60 px-2.5 py-1.5">
-            <div className="min-w-0 text-[11px]">
-              <span className="block font-medium text-foreground">
-                {t("chat.replyingTo")}
-                {replyAuthor ? ` - ${replyAuthor}` : ""}
-              </span>
-              <span className="block truncate text-muted-foreground">
-                {replyTo.deleted_at ? t("chat.deletedMessage") : replyTo.body}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setReplyToId(null)}
-              className="flex shrink-0 items-center justify-center rounded-[6px] p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              aria-label={t("chat.close")}
-            >
-              <X className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          </div>
-        )}
-        {staged && (
-          <div className="mb-1.5 flex items-center gap-2 rounded-[6px] border border-border/60 bg-muted/40 px-2 py-1.5">
-            <div className="shrink-0">
-              {staged.kind === "image" ? (
-                <img
-                  data-staged
-                  src={staged.previewUrl}
-                  alt={staged.file.name}
-                  className="h-10 w-10 rounded-[4px] object-cover"
-                />
-              ) : (
-                <span
-                  data-staged
-                  className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-background text-muted-foreground"
-                  aria-hidden
-                >
-                  <Paperclip className="h-4 w-4" />
+        {/* Kompozytor: pasek odpowiedzi, staged załącznik i wejście z załącznikiem. */}
+        <div className="border-t border-border/60 bg-background/95 px-2 pb-2 pt-1.5">
+          {replyTo && (
+            <div className="mb-1.5 flex items-start justify-between gap-2 rounded-[6px] bg-muted/60 px-2.5 py-1.5">
+              <div className="min-w-0 text-[11px]">
+                <span className="block font-medium text-foreground">
+                  {t("chat.replyingTo")}
+                  {replyAuthor ? ` - ${replyAuthor}` : ""}
                 </span>
-              )}
+                <span className="block truncate text-muted-foreground">
+                  {replyTo.deleted_at ? t("chat.deletedMessage") : replyTo.body}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplyToId(null)}
+                className="flex shrink-0 items-center justify-center rounded-[6px] p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                aria-label={t("chat.close")}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
             </div>
-            <div className="min-w-0 flex-1 text-[11px]">
-              <span className="block truncate font-medium text-foreground">{staged.file.name}</span>
-              <span className="block text-muted-foreground">
-                {formatBytes(staged.file.size, lang)}
-              </span>
+          )}
+          {staged && (
+            <div className="mb-1.5 flex items-center gap-2 rounded-[6px] border border-border/60 bg-muted/40 px-2 py-1.5">
+              <div className="shrink-0">
+                {staged.kind === "image" ? (
+                  <img
+                    data-staged
+                    src={staged.previewUrl}
+                    alt={staged.file.name}
+                    className="h-10 w-10 rounded-[4px] object-cover"
+                  />
+                ) : (
+                  <span
+                    data-staged
+                    className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-background text-muted-foreground"
+                    aria-hidden
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 text-[11px]">
+                <span className="block truncate font-medium text-foreground">
+                  {staged.file.name}
+                </span>
+                <span className="block text-muted-foreground">
+                  {formatBytes(staged.file.size, lang)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={clearStaged}
+                className="flex shrink-0 items-center justify-center rounded-[6px] p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                aria-label={t("chat.close")}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
             </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+            className="flex w-full items-end gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground"
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ATTACHMENT_ACCEPT}
+              className="hidden"
+              onChange={(e) => {
+                handlePickFile(e.target.files?.[0]);
+              }}
+            />
             <button
               type="button"
-              onClick={clearStaged}
-              className="flex shrink-0 items-center justify-center rounded-[6px] p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              aria-label={t("chat.close")}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={botTyping}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              title={t("chat.attach")}
+              aria-label={t("chat.attach")}
             >
-              <X className="h-3.5 w-3.5" aria-hidden />
+              <Paperclip className="h-4 w-4" aria-hidden />
             </button>
-          </div>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-          className="flex w-full items-end gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground"
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={ATTACHMENT_ACCEPT}
-            className="hidden"
-            onChange={(e) => {
-              handlePickFile(e.target.files?.[0]);
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={botTyping}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            title={t("chat.attach")}
-            aria-label={t("chat.attach")}
-          >
-            <Paperclip className="h-4 w-4" aria-hidden />
-          </button>
-          <textarea
-            data-chat-composer-input
-            ref={textareaRef}
-            value={input}
-            autoComplete="one-time-code"
-            spellCheck
-            inputMode="text"
-            enterKeyHint="send"
-            data-form-type="other"
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              } else if (e.key === "Escape" && replyTo) {
-                e.preventDefault();
-                setReplyToId(null);
-              } else if (e.key === "Escape" && staged) {
-                e.preventDefault();
-                clearStaged();
+            <textarea
+              data-chat-composer-input
+              ref={textareaRef}
+              value={input}
+              autoComplete="one-time-code"
+              spellCheck
+              inputMode="text"
+              enterKeyHint="send"
+              data-form-type="other"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                } else if (e.key === "Escape" && replyTo) {
+                  e.preventDefault();
+                  setReplyToId(null);
+                } else if (e.key === "Escape" && staged) {
+                  e.preventDefault();
+                  clearStaged();
+                }
+              }}
+              rows={1}
+              placeholder={
+                staged ? t("chat.attachmentCaptionPlaceholder") : t("chat.inputPlaceholder")
               }
-            }}
-            rows={1}
-            placeholder={
-              staged ? t("chat.attachmentCaptionPlaceholder") : t("chat.inputPlaceholder")
-            }
-            aria-label={t("chat.inputPlaceholder")}
-            className="max-h-[120px] min-h-8 w-full min-w-0 flex-1 resize-none self-center border-0! bg-transparent! px-1 py-1 leading-relaxed shadow-none! outline-none! placeholder:text-muted-foreground"
-            maxLength={500}
-          />
-          <button
-            type="submit"
-            disabled={(input.trim().length === 0 && !staged) || botTyping}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--chat-user-to)] text-[color:var(--chat-user-foreground)] transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            aria-label={t("chat.send")}
-            title={t("chat.send")}
-          >
-            <SendHorizontal className="h-4 w-4" aria-hidden />
-          </button>
-        </form>
-      </div>
+              aria-label={t("chat.inputPlaceholder")}
+              className="max-h-[120px] min-h-8 w-full min-w-0 flex-1 resize-none self-center border-0! bg-transparent! px-1 py-1 leading-relaxed shadow-none! outline-none! placeholder:text-muted-foreground"
+              maxLength={500}
+            />
+            <button
+              type="submit"
+              disabled={(input.trim().length === 0 && !staged) || botTyping}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--chat-user-to)] text-[color:var(--chat-user-foreground)] transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              aria-label={t("chat.send")}
+              title={t("chat.send")}
+            >
+              <SendHorizontal className="h-4 w-4" aria-hidden />
+            </button>
+          </form>
+        </div>
 
-      {/* Wysłana wiadomość leci z pola do wątku nad oboma, jak w prawdziwym oknie. */}
-      <div
-        ref={layerRef}
-        aria-hidden
-        inert
-        className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
-      />
+        {/* Wysłana wiadomość leci z pola do wątku nad oboma, jak w prawdziwym oknie. */}
+        <div
+          ref={layerRef}
+          aria-hidden
+          inert
+          className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+        />
+      </div>
     </div>
   );
 }

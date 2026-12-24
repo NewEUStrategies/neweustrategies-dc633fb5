@@ -71,7 +71,9 @@ export function MfaChallenge({
   const cancel = async () => {
     // A password-only (aal1) session must not linger when the user backs out of
     // the step-up - sign out so the next attempt restarts cleanly.
-    await supabase.auth.signOut().catch(() => {});
+    // On a network error the client keeps the session, so drop it locally.
+    const { error } = await supabase.auth.signOut().catch((e: unknown) => ({ error: e }));
+    if (error) await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     setCode("");
     onCancel();
   };

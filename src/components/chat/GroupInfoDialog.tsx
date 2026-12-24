@@ -21,13 +21,15 @@ import {
 } from "@/lib/chat/groupRules";
 import { textLength } from "@/lib/chat/expertRequestForm";
 import type { ConversationView } from "@/lib/chat/types";
+import { useChatAccess } from "@/lib/chat/useChatAccess";
 import { useSetGroupDescription } from "@/lib/chat/useConversations";
 import { useLeaveGroup, useRenameGroup } from "@/lib/chat/useGroups";
 import { cn } from "@/lib/utils";
 import { ChatConfirmDialog } from "./ChatConfirmDialog";
 import { ChatIconButton } from "./ChatIconButton";
+import { ChatPlanNotice } from "./ChatPlanNotice";
 import { GroupInviteForm } from "./GroupInviteForm";
-import { GroupMembersList } from "./GroupMembersList";
+import { GROUP_ROW_ACTION_CLASS, GroupMembersList } from "./GroupMembersList";
 import { GroupTextForm } from "./GroupTextForm";
 
 /** Otwarty formularz - najwyżej jeden naraz. */
@@ -77,10 +79,14 @@ export function GroupInfoDialog({ view, open, onClose, onLeft }: GroupInfoDialog
           setPanel(null);
         }}
       >
-        <DialogHeader className="border-b border-border/60 py-3 pl-4 pr-12 text-left">
-          <div className="flex min-w-0 items-center gap-2">
-            <UsersRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <DialogTitle className="min-w-0 break-words text-sm leading-snug">
+        {/* Pierwsza linia nazwy, ołówek i krzyżyk okna mają wspólny środek (24 px od
+            góry), także gdy nazwa zajmuje dwie linie. */}
+        <DialogHeader className="border-b border-border/60 pb-3 pl-4 pr-12 pt-2.5 text-left pointer-coarse:pt-0.5">
+          <div className="flex min-w-0 items-start gap-2">
+            <span className="flex h-7 shrink-0 items-center pointer-coarse:h-11">
+              <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
+            </span>
+            <DialogTitle className="min-w-0 break-words py-1 text-sm leading-5 pointer-coarse:py-3">
               {view.conversation.title?.trim() || t("chat.group.circle")}
             </DialogTitle>
             {view.me.role === "owner" && panel !== "title" && (
@@ -126,6 +132,7 @@ function GroupInfoBody({
   const { t } = useTranslation();
   const renameGroup = useRenameGroup();
   const setDescription = useSetGroupDescription();
+  const access = useChatAccess();
   const [leaveOpen, setLeaveOpen] = useState(false);
 
   const conversationId = view.conversation.id;
@@ -209,6 +216,7 @@ function GroupInfoBody({
                     icon={Pencil}
                     label={t("chat.group.descriptionEdit")}
                     onClick={() => onPanel("description")}
+                    className={GROUP_ROW_ACTION_CLASS}
                   />
                 )}
               </div>
@@ -229,6 +237,8 @@ function GroupInfoBody({
         {isOwner &&
           (memberIds.size >= GROUP_MEMBER_LIMIT ? (
             <p className="text-xs text-muted-foreground">{t("chat.group.tooMany")}</p>
+          ) : panel === "invite" && !access.canStart ? (
+            <ChatPlanNotice onNavigate={onClose} />
           ) : panel === "invite" ? (
             <GroupInviteForm
               conversationId={conversationId}

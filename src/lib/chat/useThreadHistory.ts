@@ -5,13 +5,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
-import { usePrefetchAttachmentUrls } from "./attachments";
-import {
-  attachmentPathsOf,
-  firstUnreadMessageId,
-  orderThreadMessages,
-  type UnreadSnapshot,
-} from "./thread";
+import { firstUnreadMessageId, orderThreadMessages, type UnreadSnapshot } from "./thread";
 import type { ConversationView } from "./types";
 import { useAutoMarkRead } from "./useAutoMarkRead";
 import { useMarkConversationRead } from "./useConversations";
@@ -56,11 +50,8 @@ export function useThreadHistory(
     [messages, uid, unread],
   );
 
-  // Jedno wywołanie podpisuje wszystkie wczytane załączniki.
-  const attachmentPaths = useMemo(() => attachmentPathsOf(messages), [messages]);
-  usePrefetchAttachmentUrls(attachmentPaths);
-
   const loaded = historyQ.data !== undefined;
+  const { fetchNextPage, refetch, isRefetching, isRefetchError } = historyQ;
   const { data: preferences, isPending: preferencesPending } = useNotificationPreferences();
   useAutoMarkRead({
     conversationId,
@@ -69,13 +60,22 @@ export function useThreadHistory(
     lastMessage: messages.filter((message) => !message.pending && !message.failed).at(-1),
     historyLoaded: loaded,
     unreadCount: view?.me.unread_count ?? 0,
-    // Zanim ustawienie się wczyta, nie wiadomo, czy wolno potwierdzić odczyt.
-    enabled: !preferencesPending && (preferences?.auto_mark_on_open ?? true),
+    // Zanim ustawienie się wczyta, nie wiadomo, czy wolno potwierdzić odczyt. Historia
+    // z pamięci nie ma jeszcze wiadomości, które potwierdzenie uznałoby za przeczytane.
+    enabled:
+      !preferencesPending &&
+      (preferences?.auto_mark_on_open ?? true) &&
+      !isRefetching &&
+      !isRefetchError,
     markRead: useMarkConversationRead().mutate,
   });
 
-  const { fetchNextPage, refetch } = historyQ;
-  const loadOlder = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+  // Starsza strona przerywała trwające odświeżenie, a po niej cała historia uchodziła
+  // za świeżą, więc najnowsze wiadomości nie dochodziły wcale. Nowa referencja po
+  // odświeżeniu budzi obserwatora góry listy, który wtedy pyta jeszcze raz.
+  const loadOlder = useCallback(() => {
+    if (!isRefetching) void fetchNextPage({ cancelRefetch: false });
+  }, [fetchNextPage, isRefetching]);
   const isLoaded = useCallback(
     (messageId: string) => messages.some((message) => message.id === messageId),
     [messages],

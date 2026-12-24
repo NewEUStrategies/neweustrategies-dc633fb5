@@ -21,6 +21,7 @@ import type { ReactorProfile } from "@/lib/chat/thread";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
+import { keepTakenFocus } from "@/lib/ui/keepTakenFocus";
 import { cn } from "@/lib/utils";
 import { bubbleRadius, OWN_SURFACE, PEER_SURFACE } from "./bubbleSurface";
 import { ChatMessageText } from "./ChatMessageText";
@@ -67,6 +68,9 @@ export interface MessageBubbleProps extends MessageActionHandlers {
 
 const TEXT =
   "text-[14px] font-normal leading-5 tracking-normal pointer-coarse:text-[15px] pointer-coarse:leading-[21px]";
+
+/** Szerokość dymka wyznaczają pliki: podpis i cytat łamią się do niej, zamiast ją rozpychać. */
+const FOLLOWS_MEDIA = "w-0 min-w-full";
 
 /** Im mniej emotek, tym większe - jedna ma wyglądać jak reakcja, nie jak tekst. */
 function emojiSize(count: number): string {
@@ -131,7 +135,13 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
     );
   } else {
     content = (
-      <div className={cn(media ? "p-1" : "px-3 py-1.5", reactions.length > 0 && "pb-3.5")}>
+      <div
+        className={cn(
+          media ? "p-1" : "px-3 py-1.5",
+          media && body && "min-w-52",
+          reactions.length > 0 && "pb-3.5",
+        )}
+      >
         {message.forwarded && (
           <div
             data-icon-inherit
@@ -152,6 +162,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             own={mine}
             mentionNames={mentionNames}
             onJump={onJumpToReply}
+            className={media ? FOLLOWS_MEDIA : undefined}
           />
         )}
         {media}
@@ -161,7 +172,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             className={cn(
               TEXT,
               "flow-root whitespace-pre-wrap [overflow-wrap:anywhere]",
-              media && "px-2 pb-0.5 pt-1.5",
+              media && [FOLLOWS_MEDIA, "px-2 pb-0.5 pt-1.5"],
               emojis > 0 && "text-[1.75rem] leading-9 pointer-coarse:text-[1.75rem]",
             )}
           >
@@ -213,7 +224,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             {bubble}
           </ContextMenuTrigger>
           {actionable && (
-            <ContextMenuContent>
+            <ContextMenuContent onCloseAutoFocus={keepTakenFocus}>
               <ContextMenuItem
                 onSelect={() => {
                   if (onRequestReactions && isCoarsePointer()) onRequestReactions(message);

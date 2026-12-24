@@ -215,6 +215,7 @@ describe("podgląd ostatniej wiadomości", () => {
       }),
     });
     expect(screen.queryByText(chatPl.chat.conversationEmpty)).toBeNull();
+    expect(screen.getByText(chatPl.chat.nothingToShow)).toBeTruthy();
   });
 });
 
@@ -360,7 +361,8 @@ describe("plakietki i licznik", () => {
 
   it("licznik nieprzeczytanych pokazuje liczbę i etykietę", () => {
     renderItem({ view: conversationView({ me: { unread_count: 7 } }) });
-    expect(screen.getByText("7")).toBeTruthy();
+    // Biały na pomarańczowym ma kontrast 2,2:1, więc liczby nie dało się odczytać.
+    expect(screen.getByText("7")).toHaveClass("bg-brand", "text-brand-foreground");
   });
 
   it("licznik powyżej 99 skraca się do 99+, żeby nie rozpychać wiersza", () => {

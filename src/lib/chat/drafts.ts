@@ -193,6 +193,8 @@ const outsideListeners = new Set<(conversationId: string) => void>();
 /** Zapis spoza pola rozmowy; otwarte pole trzyma własny stan, więc słucha osobno. */
 function writeFromOutside(uid: string, conversationId: string, text: string): void {
   setDraft(uid, conversationId, text);
+  // Bez czekania na przerwę w pisaniu: tak ratuje się podpis zdjęć z zamykanej karty.
+  persist(true);
   for (const fn of [...outsideListeners]) fn(conversationId);
 }
 

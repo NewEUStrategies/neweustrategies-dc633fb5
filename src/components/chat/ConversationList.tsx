@@ -37,7 +37,7 @@ export interface ConversationListProps {
 }
 
 const ACTION_CLASS =
-  "mt-1 rounded-[6px] bg-[var(--brand)] px-3 py-1.5 pointer-coarse:min-h-11 text-[11px] font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
+  "mt-1 rounded-[6px] bg-brand px-3 py-1.5 pointer-coarse:min-h-11 text-[11px] font-medium text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
 
 export function ConversationListSkeleton() {
   return (

@@ -2,7 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { toastGroupError } from "@/lib/chat/groupRules";
+import { toastGroupError, toastSkipped } from "@/lib/chat/groupRules";
 import { useAddGroupMembers } from "@/lib/chat/useGroups";
 import { useSelectedPeople } from "@/lib/chat/useSelectedPeople";
 import { GroupMemberPicker } from "./GroupMemberPicker";
@@ -31,10 +31,9 @@ export function GroupInviteForm({
     addMembers.mutate(
       { conversationId, memberIds: [...selected.keys()] },
       {
-        onSuccess: (added) => {
+        onSuccess: ({ added, skipped }) => {
           if (added > 0) toast.success(t("chat.group.added", { count: added }));
-          if (added === 0) toast.info(t("chat.group.noneAdded"));
-          else if (added < selected.size) toast.info(t("chat.group.someSkipped"));
+          toastSkipped(t, skipped, selected);
           onDone();
         },
         onError: (error) => toastGroupError(t, error, "chat.group.addMembersError"),

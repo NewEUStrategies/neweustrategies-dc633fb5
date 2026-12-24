@@ -3,8 +3,7 @@
 // the `messages.attachments` limits (30 files, 50 MB per message). The database
 // enforces the same rules; this module exists so users get instant, translated
 // feedback instead of storage errors.
-import { useEffect } from "react";
-import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { transliterateAtomicLetters } from "@/lib/content/anchorSlug";
 import { chatKeys } from "./keys";
@@ -244,49 +243,58 @@ export async function uploadChatAttachment(params: {
 // break mid-session. (Was 1h - tightened for attachment confidentiality.)
 const SIGNED_URL_TTL_SECONDS = 15 * 60;
 
-/**
- * Batch-sign every not-yet-cached attachment of a thread in ONE storage call
- * (instead of one createSignedUrl round-trip per attachment) and seed the
- * per-path cache entries that useAttachmentUrl reads.
- */
-export function usePrefetchAttachmentUrls(paths: ReadonlyArray<string>): void {
-  const qc = useQueryClient();
-  // Key is order-independent so pagination prepends don't retrigger the batch.
-  const pathsKey = [...paths].sort().join("\n");
-  useEffect(() => {
-    const missing = pathsKey
-      .split("\n")
-      .filter((p) => p.length > 0 && qc.getQueryData(chatKeys.attachmentUrl(p)) === undefined);
-    if (missing.length < 2) return; // a single miss is cheaper via the per-item query
-    let cancelled = false;
-    void supabase.storage
-      .from("chat-attachments")
-      .createSignedUrls(missing, SIGNED_URL_TTL_SECONDS)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        for (const item of data) {
-          if (item.path && item.signedUrl && !item.error) {
-            qc.setQueryData(chatKeys.attachmentUrl(item.path), item.signedUrl);
-          }
-        }
-      })
-      .catch(() => {
-        /* per-item queries remain the fallback */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathsKey, qc]);
+/** Pliki otwieranego wątku pytają o adres w tej samej chwili, a odświeżają go niemal razem. */
+const SIGN_BATCH_MS = 20;
+
+interface SignBatch {
+  readonly paths: Set<string>;
+  readonly urls: Promise<ReadonlyMap<string, string>>;
 }
+let openBatch: SignBatch | null = null;
+
+function newSignBatch(): SignBatch {
+  const paths = new Set<string>();
+  const urls = new Promise<void>((resolve) => setTimeout(resolve, SIGN_BATCH_MS)).then(async () => {
+    openBatch = null;
+    const { data, error } = await supabase.storage
+      .from("chat-attachments")
+      .createSignedUrls([...paths], SIGNED_URL_TTL_SECONDS);
+    if (error) throw error;
+    return new Map(
+      data.flatMap(({ path, signedUrl }) =>
+        path && signedUrl ? [[path, signedUrl] as const] : [],
+      ),
+    );
+  });
+  return { paths, urls };
+}
+
+/** Podpisuje plik razem z innymi, o które wątek pyta w tej samej chwili: jedno żądanie na wszystkie. */
+async function signedUrl(path: string): Promise<string> {
+  openBatch ??= newSignBatch();
+  openBatch.paths.add(path);
+  const url = (await openBatch.urls).get(path);
+  if (!url) throw new Error("chat-attachment:sign");
+  return url;
+}
+
+/**
+ * Local previews only (demo bot, a message still uploading). An http(s) "path"
+ * from the database would open a stranger's page, so it is not a URL.
+ */
+const LOCAL_PREVIEW = /^(blob:|data:image\/)/i;
 
 /**
  * Resolve a signed URL for a private attachment. Cached and refreshed before
  * the URL expires; only conversation members pass the storage RLS check.
  */
 export function useAttachmentUrl(path: string | null): UseQueryResult<string> {
+  // Podgląd z pamięci karty jest gotowy od razu, także bez sieci, która wstrzymuje zapytania.
+  const local = path !== null && LOCAL_PREVIEW.test(path) ? path : undefined;
   return useQuery({
     queryKey: chatKeys.attachmentUrl(path ?? "none"),
-    enabled: !!path,
+    enabled: !!path && !local,
+    initialData: local,
     staleTime: (SIGNED_URL_TTL_SECONDS - 300) * 1000,
     // Otwarty wątek stoi godzinami: bez odświeżania „Pobierz" trafiałoby w wygasły
     // adres. Lokalny podgląd własnego zdjęcia zamienia się wtedy na podpisany.
@@ -294,14 +302,7 @@ export function useAttachmentUrl(path: string | null): UseQueryResult<string> {
     gcTime: SIGNED_URL_TTL_SECONDS * 1000,
     queryFn: async (): Promise<string> => {
       if (!path) throw new Error("chat-attachment:path");
-      // Local previews only (demo bot, a message still uploading). An http(s)
-      // "path" from the database would open a stranger's page, so it is not a URL.
-      if (/^(blob:|data:image\/)/i.test(path)) return path;
-      const { data, error } = await supabase.storage
-        .from("chat-attachments")
-        .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-      if (error || !data) throw error ?? new Error("chat-attachment:sign");
-      return data.signedUrl;
+      return signedUrl(path);
     },
   });
 }

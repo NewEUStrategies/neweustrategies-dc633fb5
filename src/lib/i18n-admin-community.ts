@@ -187,10 +187,9 @@ export const adminCommunityPl = {
     overview: {
       saved: "Zapisano",
       failedSave: "Nie udało się zapisać",
-      purgeFailed:
-        "Nie udało się usunąć wygasłych wiadomości. Może to zrobić tylko administrator całej platformy.",
-      remindersFailed:
-        "Nie udało się wysłać przypomnień. Może to zrobić tylko administrator całej platformy.",
+      purgeFailed: "Nie udało się usunąć wygasłych wiadomości. Spróbuj ponownie.",
+      remindersFailed: "Nie udało się wysłać przypomnień. Spróbuj ponownie.",
+      platformAdminOnly: "Może to zrobić tylko administrator całej platformy.",
       communityPanel: "Panel społeczności",
       moderationConfigurationChatEvents:
         "Moderacja i ustawienia czatu, wydarzeń oraz sesji pytań i odpowiedzi.",
@@ -565,10 +564,9 @@ export const adminCommunityEn = {
     overview: {
       saved: "Saved",
       failedSave: "Failed to save",
-      purgeFailed:
-        "Could not remove the expired messages. Only the administrator of the whole platform can do this.",
-      remindersFailed:
-        "Could not send the reminders. Only the administrator of the whole platform can do this.",
+      purgeFailed: "Could not remove the expired messages. Please try again.",
+      remindersFailed: "Could not send the reminders. Please try again.",
+      platformAdminOnly: "Only the administrator of the whole platform can do this.",
       communityPanel: "Community panel",
       moderationConfigurationChatEvents:
         "Moderation and settings for chat, events and Q&A sessions.",

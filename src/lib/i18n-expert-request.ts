@@ -9,7 +9,8 @@ export const expertRequestPl = {
     dialogTitle: "Zapytanie do eksperta",
     dialogSubtitle:
       "Napisz, w jakiej sprawie chcesz porozmawiać. Gdy odbiorca przyjmie zapytanie, otworzymy Wam rozmowę na czacie.",
-    upgradeCta: "Zobacz plan Rada Instytutu - pozwala pisać do ekspertów bez limitu",
+    plansWithRequests: "Sprawdź w cenniku, które plany obejmują zapytania do ekspertów",
+    plansWithMore: "Sprawdź w cenniku, które plany mają więcej zapytań",
     recipientLabel: "Odbiorca",
     unknownPerson: "Osoba niedostępna",
     close: "Zamknij",
@@ -161,7 +162,8 @@ export const expertRequestEn = {
     dialogTitle: "Expert request",
     dialogSubtitle:
       "Say what you would like to talk about. Once the recipient accepts, we open a chat for the two of you.",
-    upgradeCta: "See the Institute Council plan - message experts with no request limit",
+    plansWithRequests: "See on the pricing page which plans include expert requests",
+    plansWithMore: "See on the pricing page which plans include more requests",
     recipientLabel: "Recipient",
     unknownPerson: "Person unavailable",
     close: "Close",

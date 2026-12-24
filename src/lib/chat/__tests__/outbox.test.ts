@@ -139,6 +139,50 @@ describe("wysyłka paczki", () => {
     await expect(result).rejects.toThrow("aborted");
     expect(wasCancelled(ID)).toBe(true);
   });
+
+  it("przerwana, zanim ruszyła (brak sieci), zdejmuje dymek od razu i już nie wychodzi", async () => {
+    const onCancel = vi.fn();
+    stashOutgoing(ID, [outgoing("a.jpg")], { onCancel });
+    cancelOutgoing(ID);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await expect(uploadOutgoing(ID, TARGET)).rejects.toThrow("aborted");
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(puts).toEqual([]);
+  });
+});
+
+describe("zamknięcie karty w trakcie wysyłki", () => {
+  /** Czy przeglądarka zapyta przed zamknięciem. */
+  const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const closePage = (persisted = false) =>
+    window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted }));
+
+  it("przeglądarka pyta, dopóki jakaś paczka nie wyszła - także nieudana", async () => {
+    expect(asks()).toBe(false);
+    stashOutgoing(ID, [outgoing("a.jpg")]);
+    stashOutgoing("wiadomość-2", [outgoing("b.jpg")]);
+    const result = uploadOutgoing(ID, TARGET);
+    await flush();
+    puts[0].fail();
+    await expect(result).rejects.toThrow("network");
+    cancelOutgoing("wiadomość-2");
+    expect(asks()).toBe(true);
+    dropOutgoing(ID);
+    expect(asks()).toBe(false);
+  });
+
+  it("zamykana karta oddaje podpis niewysłanej paczki, ale nie przerwanej ani odłożonej na „wstecz”", () => {
+    const waiting = vi.fn();
+    const cancelled = vi.fn();
+    stashOutgoing(ID, [outgoing("a.jpg")], { onPageClose: waiting });
+    stashOutgoing("wiadomość-2", [outgoing("b.jpg")], { onPageClose: cancelled });
+    cancelOutgoing("wiadomość-2");
+    closePage(true);
+    expect(waiting).not.toHaveBeenCalled();
+    closePage();
+    expect(waiting).toHaveBeenCalledTimes(1);
+    expect(cancelled).not.toHaveBeenCalled();
+  });
 });
 
 describe("dymek w trakcie wysyłki", () => {

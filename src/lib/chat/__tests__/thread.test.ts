@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 import {
   addTyper,
-  attachmentPathsOf,
   buildReactorProfiles,
   canShowTyping,
   compareByCreatedAtThenId,
@@ -20,9 +19,8 @@ import {
   typingDisplay,
   type UnreadSnapshot,
 } from "../thread";
-import { toAttachmentsColumn } from "../messageAttachments";
 import type { MessagesPage } from "../messageCache";
-import { BASE_ISO, CHAT_IDS, chatAttachment, chatMessage, isoOffset } from "@/test/chat/fixtures";
+import { BASE_ISO, CHAT_IDS, chatMessage, isoOffset } from "@/test/chat/fixtures";
 
 /** Strona historii w konwencji warstwy danych: NAJNOWSZE PIERWSZE. */
 function page(rows: ReturnType<typeof chatMessage>[]): MessagesPage {
@@ -76,6 +74,21 @@ describe("orderThreadMessages", () => {
     expect(result).toHaveLength(1);
     expect(result[0]?.body).toBe("serwer");
     expect(result[0]?.pending).toBe(false);
+  });
+
+  it("wiadomość w drodze stoi na końcu, choć potwierdzona przed nią ma późniejszy czas serwera", () => {
+    const pages = [
+      page([
+        chatMessage({ id: "druga", created_at: isoOffset(2), pending: true }),
+        chatMessage({ id: "trzecia", created_at: isoOffset(3), pending: true }),
+        chatMessage({ id: "pierwsza", created_at: isoOffset(9) }),
+      ]),
+    ];
+    expect(orderThreadMessages(pages, NOW_MS).map((m) => m.id)).toEqual([
+      "pierwsza",
+      "druga",
+      "trzecia",
+    ]);
   });
 
   it("rozstrzyga remis identycznych znaczników czasu po id - stabilnie", () => {
@@ -175,46 +188,6 @@ describe("firstUnreadMessageId", () => {
       lastReadAt: isoOffset(99),
     };
     expect(firstUnreadMessageId(messages, CHAT_IDS.me, snapshot)).toBeNull();
-  });
-});
-
-describe("attachmentPathsOf", () => {
-  it("zbiera ścieżki wyłącznie z żywych, potwierdzonych wiadomości", () => {
-    const messages = [
-      chatMessage({ id: "img", kind: "image", attachment_path: "t/c/u/a.png" }),
-      chatMessage({ id: "file", kind: "file", attachment_path: "t/c/u/b.pdf" }),
-      // Tombstone: trigger sprzątnął obiekt w storage, podpis by padł.
-      chatMessage({
-        id: "removed",
-        kind: "image",
-        attachment_path: "t/c/u/c.png",
-        deleted_at: BASE_ISO,
-      }),
-      // Optymistyczna: jeszcze nie przeszła przez insert.
-      chatMessage({ id: "pending", kind: "image", attachment_path: "t/c/u/d.png", pending: true }),
-      chatMessage({ id: "text", kind: "text" }),
-    ];
-    expect(attachmentPathsOf(messages)).toEqual(["t/c/u/a.png", "t/c/u/b.pdf"]);
-  });
-
-  it("paczka oddaje każdy swój plik, a głosówka swoje nagranie", () => {
-    const messages = [
-      chatMessage({
-        id: "batch",
-        kind: "image",
-        attachment_path: "t/c/u/1.png",
-        attachments: toAttachmentsColumn([
-          chatAttachment({ path: "t/c/u/1.png" }),
-          chatAttachment({ path: "t/c/u/2.png" }),
-        ]),
-      }),
-      chatMessage({ id: "voice", kind: "audio", attachment_path: "t/c/u/v.webm" }),
-    ];
-    expect(attachmentPathsOf(messages)).toEqual(["t/c/u/1.png", "t/c/u/2.png", "t/c/u/v.webm"]);
-  });
-
-  it("zwraca pustą listę dla wątku bez załączników", () => {
-    expect(attachmentPathsOf([chatMessage({ id: "t" })])).toEqual([]);
   });
 });
 

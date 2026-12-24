@@ -12,6 +12,9 @@ import { ChatAvatar } from "./ChatAvatar";
 import { ChatConfirmDialog } from "./ChatConfirmDialog";
 import { ChatIconButton } from "./ChatIconButton";
 
+/** Ikona akcji w wierszu kończy się w jednej linii z krzyżykiem okna, nie jej tło. */
+export const GROUP_ROW_ACTION_CLASS = "-mr-1.5 pointer-coarse:-mr-3.5";
+
 export function GroupMembersList({ view, isOwner }: { view: ConversationView; isOwner: boolean }) {
   const { t } = useTranslation();
   const online = useOnlineUsers();
@@ -40,7 +43,7 @@ export function GroupMembersList({ view, isOwner }: { view: ConversationView; is
           const profile = profilesQ.data?.get(id);
           const name = isMe ? t("chat.group.you") : (profile?.display_name ?? "...");
           return (
-            <li key={id} className="flex min-h-10 items-center gap-2.5 rounded-[6px] px-2 py-1.5">
+            <li key={id} className="flex min-h-10 items-center gap-2.5 py-1.5">
               <ChatAvatar
                 name={profile?.display_name ?? name}
                 avatarUrl={profile?.avatar_url}
@@ -59,6 +62,7 @@ export function GroupMembersList({ view, isOwner }: { view: ConversationView; is
                   icon={UserRoundMinus}
                   label={t("chat.group.remove", { name })}
                   hasPopup="dialog"
+                  className={GROUP_ROW_ACTION_CLASS}
                   onClick={() => {
                     if (!removeMember.isPending) setRemoving({ id, name });
                   }}

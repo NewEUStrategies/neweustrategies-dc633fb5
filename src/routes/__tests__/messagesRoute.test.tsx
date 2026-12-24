@@ -69,7 +69,7 @@ interface ExpertRequestsInboxStubProps {
  * dzieckiem montowanym ZAWSZE, więc to ona podbiera router przez `useRouter()`.
  */
 interface RouterProbe {
-  history: { length: number };
+  history: { length: number; canGoBack: () => boolean; back: () => void };
   subscribe: (event: "onRendered", listener: () => void) => () => void;
 }
 
@@ -593,6 +593,39 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     vi.unstubAllGlobals();
   });
 
+  it("na telefonie systemowe „wstecz” wraca z rozmowy do listy, a nie wychodzi ze skrzynki", async () => {
+    stubTouchScreen(390, 664);
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    fireEvent.click(await screen.findByRole("button", { name: /Jan Przykładowy/ }));
+    await waitFor(() => expect(view.search().c).toBe(CHAT_IDS.otherConversation));
+
+    act(() => routerProbe().history.back());
+    await waitFor(() => expect(screen.queryByTestId("chat-window")).toBeNull());
+    expect(view.search()).toEqual({});
+    expect(screen.getByRole("button", { name: /Jan Przykładowy/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("strzałka w rozmowie cofa ten sam wpis, zamiast dokładać listę drugi raz", async () => {
+    stubTouchScreen(390, 664);
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    fireEvent.click(await screen.findByRole("button", { name: /Jan Przykładowy/ }));
+    await waitFor(() => expect(view.search().c).toBe(CHAT_IDS.otherConversation));
+    act(() => h.chatWindow?.onBack?.());
+    await waitFor(() => expect(view.search()).toEqual({}));
+    expect(routerProbe().history.canGoBack()).toBe(false);
+    cleanup();
+
+    // Rozmowa z odnośnika nie ma listy za sobą, więc strzałka tylko podmienia adres.
+    const direct = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await screen.findByTestId("chat-window");
+    act(() => h.chatWindow?.onBack?.());
+    await waitFor(() => expect(direct.search()).toEqual({}));
+    vi.unstubAllGlobals();
+  });
+
   it("na pulpicie zdjęcie rozmowy z adresu zostawia ją obok listy", async () => {
     h.views = [zofiaThread(), janThread()];
     const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
@@ -736,8 +769,10 @@ describe("trasa /messages - filtry listy rozmów", () => {
 
   it("filtr nieprzeczytanych zostawia tylko wątki z licznikiem", async () => {
     await mountMessages();
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.filters.unread }));
+    const filter = screen.getByRole("button", { name: chatPl.chat.filters.unread });
+    fireEvent.click(filter);
 
+    expect(filter).toHaveClass("text-foreground");
     expect(screen.getByText("Jan Przykładowy")).toBeInTheDocument();
     expect(screen.queryByText("Zofia Testowa")).toBeNull();
     expect(screen.queryByText("Krąg energetyczny")).toBeNull();
@@ -1082,7 +1117,11 @@ describe("trasa /messages - tryb nowej rozmowy", () => {
     expect(screen.getByTestId("new-chat-search")).toBeInTheDocument();
     expect(screen.queryByLabelText(chatPl.chat.searchConversations)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.backToList }));
+    const back = screen.getByRole("button", { name: chatPl.chat.inbox.backToList });
+    // Globalna reguła barwi ikony pod kursorem na kolor marki; wyjątek ma tylko klasa
+    // `bg-brand`, bez niej krzyżyk znikał na pomarańczowym tle.
+    expect(back).toHaveClass("bg-brand", "text-brand-foreground");
+    fireEvent.click(back);
     expect(screen.queryByTestId("new-chat-search")).toBeNull();
     expect(screen.getByLabelText(chatPl.chat.searchConversations)).toBeInTheDocument();
   });

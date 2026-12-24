@@ -105,7 +105,7 @@ function publicPoll(overrides: Partial<PublicPoll> = {}): PublicPoll {
 }
 
 function pollResults(overrides: Partial<PollResults> = {}): PollResults {
-  return { visible: false, my_vote: null, total: 0, counts: [], ...overrides };
+  return { visible: false, my_vote: null, total: 0, counts: {}, ...overrides };
 }
 
 /** Mapa wyników w kształcie, jaki oddaje `fetchPollResults`. */
@@ -138,8 +138,10 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("ClubThreadPoll", () => {
-  const renderPoll = (userId: string | null = ME) =>
-    renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="pl" userId={userId} />);
+  const renderPoll = (userId: string | null = ME, canVote = userId !== null) =>
+    renderWithQueryClient(
+      <ClubThreadPoll pollId="poll-1" lang="pl" userId={userId} canVote={canVote} />,
+    );
 
   it("ankieta w locie pokazuje zastępnik, a nie pustą kartę", () => {
     h.poll.mockReturnValue(wLocie());
@@ -194,7 +196,9 @@ describe("ClubThreadPoll", () => {
   });
 
   it("klik na wariant oddaje głos DOKŁADNIE na ten indeks", async () => {
-    h.vote.mockResolvedValue(pollResults({ visible: true, my_vote: 1, total: 1, counts: [0, 1] }));
+    h.vote.mockResolvedValue(
+      pollResults({ visible: true, my_vote: 1, total: 1, counts: { 1: 1 } }),
+    );
 
     renderPoll();
     fireEvent.click(await screen.findByRole("radio", { name: /Nie/ }));
@@ -205,10 +209,12 @@ describe("ClubThreadPoll", () => {
   it("zmiana głosu jedzie tym samym wywołaniem, tylko z innym indeksem", async () => {
     h.results.mockResolvedValue(
       resultsMap([
-        ["poll-1", pollResults({ visible: true, my_vote: 0, total: 3, counts: [2, 1] })],
+        ["poll-1", pollResults({ visible: true, my_vote: 0, total: 3, counts: { 0: 2, 1: 1 } })],
       ]),
     );
-    h.vote.mockResolvedValue(pollResults({ visible: true, my_vote: 1, total: 3, counts: [1, 2] }));
+    h.vote.mockResolvedValue(
+      pollResults({ visible: true, my_vote: 1, total: 3, counts: { 0: 1, 1: 2 } }),
+    );
 
     renderPoll();
     // Aktualny wybór jest ogłoszony przez `aria-checked` w grupie radiowej,
@@ -235,7 +241,7 @@ describe("ClubThreadPoll", () => {
   it("wynik widoczny PRZY ZERZE GŁOSÓW pokazuje zera, nie NaN", async () => {
     // Dzielenie przez zero: `total = 0` przy `visible = true`.
     h.results.mockResolvedValue(
-      resultsMap([["poll-1", pollResults({ visible: true, total: 0, counts: [0, 0] })]]),
+      resultsMap([["poll-1", pollResults({ visible: true, total: 0, counts: {} })]]),
     );
 
     const { container } = renderPoll();
@@ -250,7 +256,7 @@ describe("ClubThreadPoll", () => {
   it("ankieta ZAMKNIĘTA mówi to plakietką i nie przyjmuje głosu", async () => {
     h.poll.mockResolvedValue(publicPoll({ status: "closed" }));
     h.results.mockResolvedValue(
-      resultsMap([["poll-1", pollResults({ visible: true, total: 4, counts: [3, 1] })]]),
+      resultsMap([["poll-1", pollResults({ visible: true, total: 4, counts: { 0: 3, 1: 1 } })]]),
     );
 
     renderPoll();
@@ -270,8 +276,18 @@ describe("ClubThreadPoll", () => {
     expect(screen.getByRole("radio", { name: /Tak/ })).toBeDisabled();
   });
 
+  it("czytelnik bez prawa głosu w wątku widzi powód, a opcje są wyłączone", async () => {
+    // `vote_poll` odmówiłby mu za każdym razem, więc „spróbuj ponownie” byłoby nieprawdą.
+    renderPoll(ME, false);
+
+    expect(await screen.findByText("club.poll.votersOnly")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /Tak/ }));
+    expect(screen.getByRole("radio", { name: /Tak/ })).toBeDisabled();
+    expect(h.vote).not.toHaveBeenCalled();
+  });
+
   it("pytanie i warianty idą w języku interfejsu", async () => {
-    renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="en" userId={ME} />);
+    renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="en" userId={ME} canVote />);
 
     expect(
       await screen.findByRole("heading", { name: "Do you support the reform?" }),
@@ -293,9 +309,15 @@ describe("ClubThreadPoll", () => {
 // ---------------------------------------------------------------------------
 
 describe("ClubThreadPollsPanel", () => {
-  const renderPanel = (canCurate = true, userId: string | null = ME) =>
+  const renderPanel = (canCurate = true, userId: string | null = ME, canVote = true) =>
     renderWithQueryClient(
-      <ClubThreadPollsPanel threadId={THREAD} lang="pl" userId={userId} canCurate={canCurate} />,
+      <ClubThreadPollsPanel
+        threadId={THREAD}
+        lang="pl"
+        userId={userId}
+        canVote={canVote}
+        canCurate={canCurate}
+      />,
     );
 
   it("zapytanie w locie pokazuje zastępnik panelu", () => {
@@ -389,6 +411,17 @@ describe("ClubThreadPollsPanel", () => {
     expect(screen.getByRole("heading", { name: "Czy popierasz reformę?" })).toBeInTheDocument();
   });
 
+  it.each([true, false])("prawo głosu (%s) dochodzi do karty ankiety", async (canVote) => {
+    threadApiMock.fetchClubThreadPolls.mockResolvedValue([threadPollRow()]);
+
+    renderPanel(false, ME, canVote);
+
+    const option = await screen.findByRole("radio", { name: /Tak/ });
+    if (canVote) expect(option).toBeEnabled();
+    else expect(option).toBeDisabled();
+    expect(screen.queryAllByText("club.poll.votersOnly")).toHaveLength(canVote ? 0 : 1);
+  });
+
   it("odmowa w okienku potwierdzenia NIE odpina ankiety", async () => {
     h.confirmed = false;
     threadApiMock.fetchClubThreadPolls.mockResolvedValue([threadPollRow()]);
@@ -442,7 +475,7 @@ describe("ClubThreadPollsPanel - zakładanie ankiety", () => {
   async function otworzFormularz(): Promise<void> {
     threadApiMock.fetchClubThreadPolls.mockResolvedValue([]);
     renderWithQueryClient(
-      <ClubThreadPollsPanel threadId={THREAD} lang="pl" userId={ME} canCurate />,
+      <ClubThreadPollsPanel threadId={THREAD} lang="pl" userId={ME} canVote canCurate />,
     );
     fireEvent.click(await screen.findByRole("button", { name: "club.workspace.polls.create" }));
   }

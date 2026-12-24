@@ -112,6 +112,13 @@ describe("DemoBotChat", () => {
     expect(send()).toContain("Lecę do wątku");
   });
 
+  it("lecąca wiadomość nie wychodzi nad nagłówek rozmowy", () => {
+    const { container } = renderDemo();
+    const stage = container.querySelector("[inert]")?.parentElement;
+    expect(stage).toContainElement(screen.getByLabelText(chatPl.chat.inputPlaceholder));
+    expect(stage).not.toContainElement(screen.getByText(chatPl.chat.demoBot.name));
+  });
+
   it("separates today's messages from yesterday's welcome with a second day label", () => {
     renderDemo();
     const textarea = screen.getByLabelText(chatPl.chat.inputPlaceholder);

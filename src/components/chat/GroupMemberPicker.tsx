@@ -2,6 +2,7 @@
 // plan) - ta lista jest wygodą, nie bramką.
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
+import { useChatAccess } from "@/lib/chat/useChatAccess";
 import { cn } from "@/lib/utils";
 import { ContactSearch } from "./ContactSearch";
 
@@ -23,10 +24,14 @@ export function GroupMemberPicker({
   onNavigate,
 }: GroupMemberPickerProps) {
   const { t } = useTranslation();
+  const access = useChatAccess();
   const full = selected.size >= capacity;
 
   return (
     <div className="flex min-w-0 flex-col">
+      {!access.canReachGated && (
+        <p className="mb-2 text-[11px] text-muted-foreground">{t("chat.group.gatedHint")}</p>
+      )}
       <ContactSearch
         excludeIds={excludeIds}
         onNavigate={onNavigate}

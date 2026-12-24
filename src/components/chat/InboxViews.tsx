@@ -51,7 +51,7 @@ export function InboxViews({ items, active, className }: InboxViewsProps) {
           {label}
           {badge > 0 && (
             <span
-              className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-[6px] bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
+              className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-[6px] bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
               aria-label={t("chat.unread", { count: badge })}
             >
               {badge > 99 ? "99+" : badge}

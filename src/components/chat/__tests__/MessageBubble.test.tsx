@@ -4,7 +4,7 @@
 //
 // Załączniki mają własne testy, tu są atrapą pokazującą otrzymane dane.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -420,6 +420,19 @@ describe("załączniki", () => {
     expect(screen.getAllByText(clockTime(BASE_ISO, "pl"))).toHaveLength(1);
   });
 
+  it("podpis i cytat łamią się do szerokości zdjęcia, zamiast rozpychać dymek", () => {
+    const { container } = renderBubble({
+      message: chatMessage({ kind: "image", body: "Długi podpis pod zdjęciem" }),
+      repliedMessage: chatMessage({ id: "cytowana", body: "Długi cytat" }),
+    });
+    expect(container.querySelector("[data-bubble-text]")).toHaveClass("w-0", "min-w-full");
+    expect(quote()).toHaveClass("w-0", "min-w-full");
+    cleanup();
+
+    const text = renderBubble();
+    expect(text.container.querySelector("[data-bubble-text]")).not.toHaveClass("w-0");
+  });
+
   it("podpis z samych spacji nie zostawia pustej linii", () => {
     const { container } = renderBubble({ message: chatMessage({ kind: "image", body: "   " }) });
     expect(container.querySelector("[data-bubble-text]")).toBeNull();
@@ -711,6 +724,23 @@ describe("menu kontekstowe", () => {
 
     fireEvent.click(menuItem(t.reply));
     expect(props.onReply).toHaveBeenCalledWith(props.message);
+  });
+
+  it("edycja z menu zostawia ognisko w polu wiadomości, a nie na przycisku menu", async () => {
+    const field = document.body.appendChild(document.createElement("textarea"));
+    // Pole bierze ognisko klatkę później, jak w kompozytorze.
+    renderBubble({
+      mine: true,
+      editable: true,
+      onEdit: () => requestAnimationFrame(() => field.focus()),
+    });
+    screen.getAllByRole("button")[0]!.focus();
+    openContextMenu(screen.getByText(BODY));
+    fireEvent.click(menuItem(t.editMessage));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(field).toHaveFocus();
+    field.remove();
   });
 
   it("kopiowanie wkłada treść do schowka", () => {

@@ -30,7 +30,7 @@ export function DemoBotListItem({ active, onOpen }: DemoBotListItemProps) {
       <span className="relative inline-block shrink-0">
         <ChatAvatar name={name} avatarUrl={botAvatarUrl} online size="md" />
         <span
-          className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-[6px] bg-[var(--brand)] text-white shadow-sm ring-2 ring-background"
+          className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-[6px] bg-brand text-brand-foreground shadow-sm ring-2 ring-background"
           aria-hidden
         >
           <Bot className="h-2.5 w-2.5" />

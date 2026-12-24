@@ -110,7 +110,9 @@ describe("RequestIntroductionDialog - szkielet", () => {
     expect(
       screen.getByText(k("network.introductions.requestTitle", { name: PEER_NAME })),
     ).toBeInTheDocument();
-    expect(screen.getByText(k("network.introductions.requestSubtitle"))).toBeInTheDocument();
+    expect(
+      screen.getByText(k("network.introductions.requestSubtitle", { name: PEER_NAME })),
+    ).toBeInTheDocument();
     expect(screen.getByText(k("network.introductions.bridgeLabel"))).toBeInTheDocument();
   });
 

@@ -11,9 +11,11 @@ export interface ReplyQuoteProps {
   own: boolean;
   mentionNames?: MentionNames;
   onJump?: (messageId: string) => void;
+  className?: string;
 }
 
-export function ReplyQuote({ message, author, own, mentionNames, onJump }: ReplyQuoteProps) {
+export function ReplyQuote(props: ReplyQuoteProps) {
+  const { message, author, own, mentionNames, onJump, className } = props;
   const { t } = useTranslation();
   const snippet = message.deleted_at
     ? t("chat.deletedMessage")
@@ -31,11 +33,12 @@ export function ReplyQuote({ message, author, own, mentionNames, onJump }: Reply
       aria-label={`${t("chat.jumpToReplied")}: ${author}, ${snippet}`}
       title={t("chat.jumpToReplied")}
       className={cn(
-        "relative mb-1 block w-full min-w-0 overflow-hidden rounded-[10px] py-1 pl-3 pr-2 text-left text-xs leading-4 pointer-coarse:min-h-11",
+        "relative mb-1 block w-full min-w-0 overflow-hidden rounded-[6px] py-1 pl-3 pr-2 text-left text-xs leading-4 pointer-coarse:min-h-11",
         "before:absolute before:inset-y-0 before:left-0 before:w-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current",
         own
           ? "bg-[var(--chat-user-inset)] before:bg-current"
           : "bg-[var(--chat-peer-inset)] before:bg-[var(--chat-user-to)]",
+        className,
       )}
     >
       <span className="block truncate font-semibold">{author}</span>

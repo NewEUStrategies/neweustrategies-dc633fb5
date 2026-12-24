@@ -8,11 +8,11 @@
 //   - formatowanie rozmiaru z przecinkiem w PL i kropką w EN,
 //   - ścieżka `<tenant>/<conversation>/<uid>/<uuid>-<nazwa>` wymagana przez RLS,
 //   - kolejność: kwota (RPC) PRZED podpisem uploadu,
-//   - batch podpisów zamiast N round-tripów, z progiem opłacalności.
+//   - jedno żądanie podpisów na wszystkie pliki wątku zamiast N round-tripów.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CHAT_IDS, storageStub } from "@/test/chat/fixtures";
 
 const h = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -45,12 +45,10 @@ import {
   MAX_VOICE_SECONDS,
   megabytes,
   useAttachmentUrl,
-  usePrefetchAttachmentUrls,
   uploadChatAttachment,
   validateAttachment,
   withKnownType,
 } from "../attachments";
-import { chatKeys } from "../keys";
 
 type StorageStub = ReturnType<typeof storageStub>;
 const storage = () => stubs.storage as StorageStub;
@@ -332,126 +330,79 @@ describe("uploadChatAttachment", () => {
 });
 
 describe("useAttachmentUrl", () => {
-  it("podpisuje ścieżkę w prywatnym buckecie", async () => {
-    const client = makeClient();
-    const { result } = renderHook(() => useAttachmentUrl("t/c/u/a.png"), {
-      wrapper: wrapperFor(client),
-    });
+  const render = (path: string | null, client = makeClient()) =>
+    renderHook(() => useAttachmentUrl(path), { wrapper: wrapperFor(client) });
 
+  it("podpisuje ścieżkę w prywatnym buckecie", async () => {
+    const { result } = render("t/c/u/a.png");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBe("https://signed.test/t/c/u/a.png");
     // TTL 15 minut: krótkie okno dla wyciekniętego URL-a, z odświeżeniem
     // ~5 minut przed wygaśnięciem, żeby podgląd nie padał w trakcie sesji.
-    expect(storage().createSignedUrl).toHaveBeenCalledWith("t/c/u/a.png", 900);
+    expect(storage().createSignedUrls).toHaveBeenCalledWith(["t/c/u/a.png"], 900);
   });
 
-  it("lokalny podgląd (demo, plik w drodze) nie potrzebuje podpisu", async () => {
-    const client = makeClient();
-    for (const local of ["blob:abc", "data:image/png;base64,AA"]) {
-      const { result } = renderHook(() => useAttachmentUrl(local), {
-        wrapper: wrapperFor(client),
-      });
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(result.current.data).toBe(local);
-    }
-    expect(storage().createSignedUrl).not.toHaveBeenCalled();
-  });
-
-  it("obcy adres wpisany jako ścieżka nie otworzy cudzej strony", async () => {
-    const { result } = renderHook(() => useAttachmentUrl("https://obca.test/a.png"), {
-      wrapper: wrapperFor(makeClient()),
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(storage().createSignedUrl).toHaveBeenCalledWith("https://obca.test/a.png", 900);
-  });
-
-  it("nie strzela do storage dla braku ścieżki", async () => {
-    const client = makeClient();
-    renderHook(() => useAttachmentUrl(null), { wrapper: wrapperFor(client) });
-    await Promise.resolve();
-    expect(storage().createSignedUrl).not.toHaveBeenCalled();
-  });
-});
-
-describe("usePrefetchAttachmentUrls", () => {
-  it("podpisuje batchem i zasiewa cache per ścieżka", async () => {
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-
-    await waitFor(() =>
-      expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/a.png"))).toBe(
-        "https://signed.test/t/c/u/a.png",
-      ),
+  it("otwarcie wątku i każde odświeżenie adresów to po jednym żądaniu na wszystkie pliki", async () => {
+    vi.useFakeTimers();
+    const paths = ["t/c/u/a.png", "t/c/u/b.pdf", "t/c/u/c.webm"];
+    const { result } = renderHook(
+      () => [useAttachmentUrl(paths[0]), useAttachmentUrl(paths[1]), useAttachmentUrl(paths[2])],
+      { wrapper: wrapperFor(makeClient()) },
     );
-    expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/b.pdf"))).toBe(
-      "https://signed.test/t/c/u/b.pdf",
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(storage().createSignedUrls.mock.calls).toEqual([[paths, 900]]);
+    expect(result.current.map((query) => query.data)).toEqual(
+      paths.map((path) => `https://signed.test/${path}`),
     );
-    expect(storage().createSignedUrls).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(storage().createSignedUrls.mock.calls).toEqual([
+      [paths, 900],
+      [paths, 900],
+    ]);
+    vi.useRealTimers();
   });
 
-  it("pojedynczy brak NIE uruchamia batcha - taniej przez zapytanie per element", async () => {
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png"]), { wrapper: wrapperFor(client) });
-    await Promise.resolve();
-    expect(storage().createSignedUrls).not.toHaveBeenCalled();
-  });
-
-  it("pomija ścieżki JUŻ w cache i nie strzela, gdy nic nie brakuje", async () => {
-    const client = makeClient();
-    client.setQueryData(chatKeys.attachmentUrl("t/c/u/a.png"), "https://cached/a");
-    client.setQueryData(chatKeys.attachmentUrl("t/c/u/b.pdf"), "https://cached/b");
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-    await Promise.resolve();
-    expect(storage().createSignedUrls).not.toHaveBeenCalled();
-  });
-
-  it("KOLEJNOŚĆ ścieżek nie retriggeruje batcha (prepend przy paginacji)", async () => {
-    const client = makeClient();
-    const { rerender } = renderHook(
-      ({ paths }: { paths: string[] }) => usePrefetchAttachmentUrls(paths),
-      {
-        wrapper: wrapperFor(client),
-        initialProps: { paths: ["t/c/u/a.png", "t/c/u/b.pdf"] },
-      },
-    );
-    await waitFor(() => expect(storage().createSignedUrls).toHaveBeenCalledTimes(1));
-
-    rerender({ paths: ["t/c/u/b.pdf", "t/c/u/a.png"] });
-    await Promise.resolve();
-    expect(storage().createSignedUrls).toHaveBeenCalledTimes(1);
-  });
-
-  it("nie wywraca się, gdy batch odmówi", async () => {
-    storage().createSignedUrls.mockRejectedValueOnce(new Error("storage down"));
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-    await Promise.resolve();
-    expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/a.png"))).toBeUndefined();
-  });
-
-  it("pomija pozycje batcha z błędem, zasiewając tylko udane", async () => {
+  it("odmowa dla jednego pliku nie psuje pozostałych", async () => {
     storage().createSignedUrls.mockResolvedValueOnce({
       data: [
         { path: "t/c/u/a.png", signedUrl: "https://signed.test/ok", error: null },
-        { path: "t/c/u/b.pdf", signedUrl: "", error: "not found" },
+        { path: "t/c/u/b.pdf", signedUrl: null, error: "not found" },
       ],
       error: null,
     });
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-    await waitFor(() =>
-      expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/a.png"))).toBe(
-        "https://signed.test/ok",
-      ),
+    const { result } = renderHook(
+      () => ({ a: useAttachmentUrl("t/c/u/a.png"), b: useAttachmentUrl("t/c/u/b.pdf") }),
+      { wrapper: wrapperFor(makeClient()) },
     );
-    expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/b.pdf"))).toBeUndefined();
+    await waitFor(() => expect(result.current.b.isError).toBe(true));
+    expect(result.current.a.data).toBe("https://signed.test/ok");
+  });
+
+  it("awaria magazynu to błąd pliku, a następna próba idzie nowym żądaniem", async () => {
+    storage().createSignedUrls.mockRejectedValueOnce(new Error("storage down"));
+    const { result } = render("t/c/u/a.png");
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    act(() => void result.current.refetch());
+    await waitFor(() => expect(result.current.data).toBe("https://signed.test/t/c/u/a.png"));
+  });
+
+  it("lokalny podgląd (demo, plik w drodze) jest od razu, także bez sieci i bez podpisu", () => {
+    onlineManager.setOnline(false);
+    for (const local of ["blob:abc", "data:image/png;base64,AA"]) {
+      expect(render(local).result.current.data).toBe(local);
+    }
+    onlineManager.setOnline(true);
+    expect(storage().createSignedUrls).not.toHaveBeenCalled();
+  });
+
+  it("obcy adres wpisany jako ścieżka nie otworzy cudzej strony", async () => {
+    const { result } = render("https://obca.test/a.png");
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(storage().createSignedUrls).toHaveBeenCalledWith(["https://obca.test/a.png"], 900);
+  });
+
+  it("nie strzela do storage dla braku ścieżki", () => {
+    expect(render(null).result.current.fetchStatus).toBe("idle");
   });
 });

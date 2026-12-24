@@ -7,7 +7,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { edgeTtlCache } from "@/lib/ssrCache";
-import { parsePollOptions, type PollOption } from "@/lib/community/pollOptions";
+import { parsePollOptions, type PollOption } from "@/lib/queries/pollOptions";
 import { postHref, type PostParentPage } from "@/lib/routing/postHref";
 import { readPostsWithParentPage } from "@/lib/routing/postParentPageRead";
 
@@ -379,7 +379,8 @@ export interface PollResults {
   visible: boolean;
   my_vote: number | null;
   total: number;
-  counts: number[];
+  /** Indeks wariantu -> liczba głosów. Wariantu bez głosów tu nie ma. */
+  counts: Readonly<Record<number, number>>;
 }
 
 function parsePollResult(raw: unknown): PollResults {
@@ -388,7 +389,10 @@ function parsePollResult(raw: unknown): PollResults {
     visible: obj.visible === true,
     my_vote: typeof obj.my_vote === "number" ? obj.my_vote : null,
     total: typeof obj.total === "number" ? obj.total : 0,
-    counts: Array.isArray(obj.counts) ? (obj.counts as number[]) : [],
+    counts:
+      obj.counts !== null && typeof obj.counts === "object"
+        ? (obj.counts as Record<number, number>)
+        : {},
   };
 }
 

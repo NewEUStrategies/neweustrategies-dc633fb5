@@ -13,6 +13,9 @@ function renderCard(box: ExpertRequestBox, over: Partial<ExpertRequestRow> = {})
     subject: "Rynek mocy po 2030 roku",
     reason: "Przygotowuję opinię dla komisji.",
     counterpart_name: "Anna Nowak",
+    questions: [],
+    expected_answers: null,
+    external_links: [],
     ...over,
   } as ExpertRequestRow;
   return render(<ThreadRequestCard row={row} box={box} />);
@@ -46,8 +49,25 @@ describe("ThreadRequestCard", () => {
     fireEvent.click(more);
     const less = screen.getByRole("button", { name: copy.requestLess });
     expect(less).toHaveAttribute("aria-expanded", "true");
-    expect(document.getElementById(less.getAttribute("aria-controls")!)?.className).not.toContain(
-      "line-clamp",
-    );
+    expect(
+      document.getElementById(less.getAttribute("aria-controls")!)?.querySelector(".line-clamp-3"),
+    ).toBeNull();
+  });
+
+  it("pytania, oczekiwana odpowiedź i linki są pod ręką w wątku, w którym się odpowiada", () => {
+    renderCard("received", {
+      questions: ["Jaki będzie koszt?", " "],
+      expected_answers: "Dwie strony z tabelą.",
+      external_links: ["https://example.org/raport", "javascript:alert(1)"],
+    });
+    expect(screen.queryByText("Jaki będzie koszt?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: copy.requestMore }));
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Jaki będzie koszt?",
+      "example.orghttps://example.org/raport",
+    ]);
+    expect(screen.getByText("Dwie strony z tabelą.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: copy.requestLess }));
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

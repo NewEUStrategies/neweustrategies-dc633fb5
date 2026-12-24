@@ -28,6 +28,7 @@ import {
   type MessagesPage,
   type MessagesData,
 } from "./messageCache";
+import { appendDraft } from "./drafts";
 import { forgetUnsent, storedUnsent, storeUnsent } from "./unsentStore";
 import { toAttachmentsColumn } from "./messageAttachments";
 import {
@@ -119,6 +120,27 @@ export function useMessages(
   });
 }
 
+/** Zapis, który utknął w sieci, nie zatrzyma następnych na dłużej. */
+const INSERT_TURN_MS = 10_000;
+const lastInsert = new Map<string, Promise<unknown>>();
+
+/**
+ * Zapisy jednej rozmowy idą po kolei, bo o miejscu w wątku decyduje czas serwera,
+ * a po powrocie sieci wszystkie wstrzymane wiadomości ruszają naraz. Wgrywanie plików
+ * zostaje poza kolejką: tekst napisany po paczce zdjęć nie czeka, aż się wgra.
+ */
+function insertInTurn<T>(conversationId: string, insert: () => Promise<T>): Promise<T> {
+  const previous = lastInsert.get(conversationId);
+  const current = previous
+    ? Promise.race([previous, new Promise((resolve) => setTimeout(resolve, INSERT_TURN_MS))]).then(
+        insert,
+        insert,
+      )
+    : insert();
+  lastInsert.set(conversationId, current);
+  return current;
+}
+
 export interface SendMessageInput {
   /**
    * Id nowego wiersza nadane przez okno rozmowy. Dzięki niemu ponowienie po
@@ -162,30 +184,32 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
               userId: user.id,
             })
           : null;
-      const { data, error } = await supabase
-        .from("messages")
-        .insert({
-          ...(input.id ? { id: input.id } : {}),
-          conversation_id: input.conversationId,
-          tenant_id: tenantId,
-          sender_id: user.id,
-          kind: input.kind,
-          body: input.body ?? null,
-          // Paczka: dawne kolumny `attachment_*` wypełnia serwer pierwszym plikiem.
-          ...(files
-            ? { attachments: toAttachmentsColumn(files) }
-            : {
-                attachment_path: input.attachment?.path ?? null,
-                attachment_name: input.attachment?.name ?? null,
-                attachment_mime: input.attachment?.mime ?? null,
-                attachment_size: input.attachment?.size ?? null,
-                attachment_duration: input.attachment?.duration ?? null,
-              }),
-          reply_to_id: input.replyToId ?? null,
-          forwarded: input.forwarded ?? false,
-        })
-        .select("*")
-        .single();
+      const { data, error } = await insertInTurn(input.conversationId, async () =>
+        supabase
+          .from("messages")
+          .insert({
+            ...(input.id ? { id: input.id } : {}),
+            conversation_id: input.conversationId,
+            tenant_id: tenantId,
+            sender_id: user.id,
+            kind: input.kind,
+            body: input.body ?? null,
+            // Paczka: dawne kolumny `attachment_*` wypełnia serwer pierwszym plikiem.
+            ...(files
+              ? { attachments: toAttachmentsColumn(files) }
+              : {
+                  attachment_path: input.attachment?.path ?? null,
+                  attachment_name: input.attachment?.name ?? null,
+                  attachment_mime: input.attachment?.mime ?? null,
+                  attachment_size: input.attachment?.size ?? null,
+                  attachment_duration: input.attachment?.duration ?? null,
+                }),
+            reply_to_id: input.replyToId ?? null,
+            forwarded: input.forwarded ?? false,
+          })
+          .select("*")
+          .single(),
+      );
       if (!error) return data;
       if (error.code !== "23505" || !input.id) throw error;
       // Poprzednia próba doszła, zginęła tylko odpowiedź.
@@ -210,7 +234,15 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
       // message of a freshly created thread.
       await qc.cancelQueries({ queryKey: key });
       const tempId = input.id ?? crypto.randomUUID();
-      if (input.files?.length) stashOutgoing(tempId, input.files);
+      if (input.files?.length) {
+        stashOutgoing(tempId, input.files, {
+          onCancel: () =>
+            qc.setQueryData<MessagesData>(key, (old) => removeMessageFromCache(old, tempId)),
+          onPageClose: () => {
+            if (input.body) appendDraft(user.id, input.conversationId, input.body);
+          },
+        });
+      }
       const outgoing = outgoingAttachments(tempId);
       const optimistic: ChatMessage = {
         id: tempId,

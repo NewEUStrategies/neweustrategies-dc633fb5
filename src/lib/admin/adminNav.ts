@@ -658,11 +658,16 @@ export function buildAdminNavGroups({
           label: t("admin.nav.emailOutbox"),
           keywords: ["maile", "wysylka", "outbox", "email", "zaproszenia", "log"],
         },
-        {
-          to: "/admin/expert-requests",
-          icon: MessageSquareQuote,
-          label: t("admin.nav.expertRequests"),
-        },
+        // `admin_list_expert_requests` wpuszcza wyłącznie `super_admin`.
+        ...(isSuperAdmin
+          ? [
+              {
+                to: "/admin/expert-requests",
+                icon: MessageSquareQuote,
+                label: t("admin.nav.expertRequests"),
+              },
+            ]
+          : []),
         { to: "/admin/careers", icon: Briefcase, label: t("admin.nav.careers") },
         { to: "/admin/hiring", icon: UserPlus, label: t("admin.nav.hiring") },
       ],

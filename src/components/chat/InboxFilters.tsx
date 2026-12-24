@@ -30,7 +30,7 @@ export function InboxFilters({ value, onChange }: InboxFiltersProps) {
             TOUCH_TAB,
             "rounded-[6px] px-2.5 py-1 pointer-coarse:min-w-11 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === filter
-              ? "bg-[var(--brand)]/15 text-brand-ink"
+              ? "bg-[var(--brand)]/15 text-foreground"
               : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >

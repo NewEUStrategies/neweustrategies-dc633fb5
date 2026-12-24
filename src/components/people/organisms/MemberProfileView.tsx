@@ -4,6 +4,7 @@ import { BadgeCheck, Briefcase, Globe, MapPin, PenLine } from "lucide-react";
 import { Linkedin } from "@/lib/icons/brandIcons";
 import { useTranslation } from "react-i18next";
 import type { MemberProfile } from "@/lib/profile/memberProfile";
+import { ExpertRequestButton } from "@/components/experts/ExpertRequestButton";
 import { MessageOrConnectButton } from "@/components/network/MessageOrConnectButton";
 import { ensureI18n } from "@/lib/i18n-member-profile";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
@@ -121,6 +122,13 @@ export function MemberProfileView({
               className="rounded-[6px] transition-colors duration-200 motion-reduce:transition-none"
             />
           )}
+          {profile.by_request && !profile.is_self ? (
+            <ExpertRequestButton
+              expertId={profile.id}
+              expertName={profile.display_name}
+              expertAvatar={profile.avatar_url}
+            />
+          ) : null}
           {profile.is_author ? (
             <Link
               to="/author/$slug"

@@ -177,7 +177,6 @@ vi.mock("@/lib/chat/attachments", async () => {
     await vi.importActual<typeof import("@/lib/chat/attachments")>("@/lib/chat/attachments");
   return {
     ...actual,
-    usePrefetchAttachmentUrls: () => undefined,
     useAttachmentUrl: () => ({ data: undefined, isSuccess: false }),
   };
 });

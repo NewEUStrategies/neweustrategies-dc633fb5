@@ -21,12 +21,12 @@
 
 /* UnreadBadge: neutralizuje `font-size: 14px !important` z reguł
    `[data-w-id] span:not(...)` widgetów Theme Design, aby licznik
-   powiadomień/wiadomości zachował ustawiony rozmiar (6-7 px). */
+   powiadomień/wiadomości zachował ustawiony rozmiar (10-12 px). */
 [data-unread-badge][data-unread-badge][data-unread-badge] {
   font-size: inherit;
 }
 span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge] {
-  font-size: var(--unread-badge-fs, 6px) !important;
+  font-size: var(--unread-badge-fs, 10px) !important;
 }
 
 /* Red Hat Display z własnego serwera (zmienna oś wag 400-900) zamiast arkusza
@@ -2174,7 +2174,7 @@ html body[data-scroll-locked] {
 /* Musi pozostać na końcu arkusza: widgetowe reguły Theme Design używają
    !important i są generowane później niż bazowe style atomu. */
 span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge] {
-  font-size: var(--unread-badge-fs, 6px) !important;
+  font-size: var(--unread-badge-fs, 10px) !important;
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   [data-widget-grid]:not(.cms-mobile-hscroll) {

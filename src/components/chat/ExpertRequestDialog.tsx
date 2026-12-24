@@ -122,7 +122,9 @@ function DialogBody({ prefill, onClose }: { prefill: ExpertRequestPrefill; onClo
         onClick={onClose}
         className="inline-flex min-h-6 items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline pointer-coarse:min-h-11"
       >
-        {t("expertRequest.upgradeCta")}
+        {t(
+          quotaState === "none" ? "expertRequest.plansWithRequests" : "expertRequest.plansWithMore",
+        )}
         <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
       </Link>
     ) : null;

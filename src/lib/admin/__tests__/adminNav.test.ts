@@ -65,6 +65,14 @@ function hubPathResolves(path: string): boolean {
 }
 
 describe("adminNav", () => {
+  it("zapytania do ekspertów widzi tylko super_admin - innych odrzuca baza", () => {
+    const to = "/admin/expert-requests";
+    expect(routeItem(build(SESSIONS.superAdminOnly), to)).toBeDefined();
+    for (const session of [SESSIONS.admin, SESSIONS.editor, SESSIONS.author]) {
+      expect(routeItem(build(session), to)).toBeUndefined();
+    }
+  });
+
   it("grupuje nawigację i nie duplikuje tras", () => {
     const groups = build();
     const keys = groups.flatMap((g: AdminNavGroup) => g.items.map(adminNavItemKey));

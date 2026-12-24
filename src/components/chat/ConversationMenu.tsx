@@ -21,17 +21,20 @@ import {
   Check,
   Eraser,
   Flag,
+  Images,
   MailCheck,
   MoreVertical,
   Palette,
   Pin,
   PinOff,
+  Search,
   Timer,
   UsersRound,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MUTE_OPTIONS, TTL_MENU_OPTIONS, ttlLabelKey } from "@/lib/chat/menuOptions";
+import { keepTakenFocus } from "@/lib/ui/keepTakenFocus";
 import { cn } from "@/lib/utils";
 import { CHAT_ICON_BUTTON_CLASS, CHAT_ICON_BUTTON_PRESSED_CLASS } from "./ChatIconButton";
 
@@ -50,6 +53,9 @@ export interface ConversationMenuProps {
   /** Null w kręgu - blokuje się osobę, nie krąg. */
   peerId: string | null;
   peerBlocked: boolean;
+  /** Wąski telefon: szukanie i pliki schodzą z nagłówka do menu. */
+  onOpenSearch?: () => void;
+  onOpenMedia?: () => void;
   onOpenGroupInfo: () => void;
   onOpenAppearance: () => void;
   onTogglePin: () => void;
@@ -139,6 +145,7 @@ export function ConversationMenu(props: ConversationMenuProps) {
           event.preventDefault();
           menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
         }}
+        onCloseAutoFocus={keepTakenFocus}
         className="w-60 overflow-y-auto rounded-[6px] border-border/60 bg-popover p-1.5 shadow-xl"
         style={{ maxHeight: "var(--radix-popover-content-available-height)" }}
       >
@@ -150,6 +157,30 @@ export function ConversationMenu(props: ConversationMenuProps) {
           onKeyDown={onKeyDown}
           className="flex flex-col outline-none"
         >
+          {props.onOpenSearch && (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={act(props.onOpenSearch)}
+              className={ITEM_CLASS}
+            >
+              <Search className={ICON_CLASS} aria-hidden />
+              {t("chat.search.inConversation")}
+            </button>
+          )}
+          {props.onOpenMedia && (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={act(props.onOpenMedia)}
+              className={ITEM_CLASS}
+            >
+              <Images className={ICON_CLASS} aria-hidden />
+              {t("chat.mediaPanel.title")}
+            </button>
+          )}
           {isGroup && (
             <button
               type="button"

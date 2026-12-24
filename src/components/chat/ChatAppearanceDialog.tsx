@@ -278,9 +278,9 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
           setEditingId(null);
         }}
       >
-        <DialogHeader className="border-b border-border/60 px-4 py-3">
-          <DialogTitle className="flex items-center gap-2 text-sm">
-            <Palette className="h-4 w-4 text-muted-foreground" aria-hidden />
+        <DialogHeader className="border-b border-border/60 py-3 pl-4 pr-12 text-left">
+          <DialogTitle className="flex min-h-6 items-center gap-2 text-sm">
+            <Palette className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             {t("chat.appearance.title")}
           </DialogTitle>
           <DialogDescription className="text-[12px]">

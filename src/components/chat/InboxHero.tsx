@@ -43,7 +43,7 @@ export function InboxHero({ onNewMessage, onNewCircle }: InboxHeroProps) {
         <button
           type="button"
           onClick={onNewMessage}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-4 pointer-coarse:min-h-11 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-brand px-4 pointer-coarse:min-h-11 text-[13px] font-medium text-brand-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
         >
           <SquarePen className="h-3.5 w-3.5" aria-hidden />
           {t("chat.emptyHero.cta")}

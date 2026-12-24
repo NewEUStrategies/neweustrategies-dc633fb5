@@ -25,7 +25,7 @@ export const directMessagePl = {
     upgrade: {
       title: "Rozmowy w planie Członek",
       description:
-        "Twój plan nie pozwala rozpoczynać rozmów. Aby napisać do: {{name}}, wybierz plan Członek lub wyższy.",
+        "Twój plan nie pozwala rozpoczynać rozmów, więc nie napiszesz teraz do: {{name}}. Od planu Członek możesz pisać do osób ze swojej sieci, a do ekspertów wysyłać zapytania.",
       benefitsHeading: "Co daje plan Członek:",
       benefit1: "Rozmowy z osobami ze swojej sieci kontaktów",
       benefit2: "Pełny dostęp do pogłębionych materiałów analitycznych",
@@ -57,7 +57,7 @@ export const directMessageEn = {
     upgrade: {
       title: "Conversations in the Member plan",
       description:
-        "Your plan does not let you start conversations. To write to {{name}}, choose the Member plan or higher.",
+        "Your plan does not let you start conversations, so you can't write to {{name}} yet. From the Member plan up you can message people in your network and send requests to experts.",
       benefitsHeading: "What the Member plan gives you:",
       benefit1: "Conversations with people in your network",
       benefit2: "Full access to in-depth analysis",

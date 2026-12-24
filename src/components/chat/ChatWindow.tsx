@@ -38,7 +38,7 @@ import type { JumpRequest } from "@/lib/chat/useThreadJump";
 import { useTypingRegistry } from "@/lib/chat/useTypingRegistry";
 import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
-import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/ui/touchScreen";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen, useNarrowPhone } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { BlockedComposerNotice } from "./BlockedComposerNotice";
 import { ChatComposer } from "./ChatComposer";
@@ -86,6 +86,7 @@ function Conversation({
   const { t, i18n } = useTranslation();
   const lang: ChatLang = i18n.language === "en" ? "en" : "pl";
   const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
+  const narrow = useNarrowPhone();
 
   const view = useConversations().data?.find((item) => item.conversation.id === conversationId);
   const history = useThreadHistory(conversationId, view, jumpRequest);
@@ -168,18 +169,22 @@ function Conversation({
   const headerActions = (
     // Na telefonie cele są wysokie na 44 px, ale węższe: inaczej z nazwiska zostaje parę liter.
     <div className="flex shrink-0 items-center gap-1 pointer-coarse:gap-0 max-sm:pointer-coarse:[&_button]:min-w-9">
-      <ChatIconButton
-        icon={Search}
-        label={t("chat.search.inConversation")}
-        onClick={() => setSearchOpen((open) => !open)}
-        pressed={searchOpen}
-      />
-      <ChatIconButton
-        icon={Images}
-        label={t("chat.mediaPanel.title")}
-        onClick={() => setMediaOpen((open) => !open)}
-        pressed={mediaOpen}
-      />
+      {!narrow && (
+        <>
+          <ChatIconButton
+            icon={Search}
+            label={t("chat.search.inConversation")}
+            onClick={() => setSearchOpen((open) => !open)}
+            pressed={searchOpen}
+          />
+          <ChatIconButton
+            icon={Images}
+            label={t("chat.mediaPanel.title")}
+            onClick={() => setMediaOpen((open) => !open)}
+            pressed={mediaOpen}
+          />
+        </>
+      )}
       <ConversationMenu
         open={menuOpen}
         onOpenChange={setMenuOpen}
@@ -191,6 +196,8 @@ function Conversation({
         ttlSeconds={settings.ttlSeconds}
         peerId={peerId}
         peerBlocked={peerBlocked}
+        onOpenSearch={narrow ? () => setSearchOpen(true) : undefined}
+        onOpenMedia={narrow ? () => setMediaOpen(true) : undefined}
         onOpenGroupInfo={() => setDialog({ kind: "group" })}
         onOpenAppearance={() => setDialog({ kind: "appearance" })}
         onOpenBlockDialog={() => setDialog({ kind: "block" })}
@@ -253,80 +260,90 @@ function Conversation({
                   onClose={() => setSearchOpen(false)}
                 />
               )}
-              {/* Awaria jednego dymka zostaje w wątku - lista rozmów i pole żyją dalej. */}
-              <ChatSurfaceBoundary>
-                <MessageList
-                  lang={lang}
-                  myUserId={myUserId}
-                  messages={messages}
-                  reactions={reactions}
-                  reactorProfiles={person.reactorProfiles}
-                  peerName={person.name}
-                  peerAvatarUrl={person.avatarUrl}
-                  isGroup={isGroup}
-                  senderProfiles={isGroup ? person.profiles : undefined}
-                  senderNicknames={person.names}
-                  mentionNames={mentionNames}
-                  typingNames={typing.names}
-                  typingAvatarUrl={typing.avatarUrl}
-                  peerTyping={canShowTyping({ typingCount: typingUserIds.size, isGroup, peerId })}
-                  peerLastReadAt={readState?.lastReadAt ?? null}
-                  peerLastDeliveredAt={readState?.lastDeliveredAt ?? null}
-                  ttlSeconds={settings.ttlSeconds}
-                  wallpaper={normalizeWallpaper(view?.conversation.wallpaper)}
-                  starredIds={starredIds}
-                  firstUnreadId={history.firstUnreadId}
-                  unreadCount={history.unreadCount}
-                  jumpToId={jump.jumpTarget}
-                  onJumpHandled={jump.onJumpHandled}
-                  loading={history.loading}
-                  loadError={history.loadError}
-                  onReload={history.reload}
-                  hasOlder={history.hasOlder}
-                  loadingOlder={history.loadingOlder}
-                  olderError={history.olderError}
-                  onLoadOlder={history.loadOlder}
-                  sinceJoining={!!view && joinedLater(view)}
-                  inserts={inserts}
-                  flight={flight}
-                  onReact={actions.react}
-                  onReply={peerBlocked ? undefined : compose.reply}
-                  onEdit={compose.edit}
-                  onDelete={askDelete}
-                  onDiscardFailed={actions.discard}
-                  onRetryFailed={actions.retry}
-                  onToggleStar={actions.star}
-                  onForward={askForward}
-                  onReport={reportsAvailable ? askReport : undefined}
-                  onOpenPhoto={setPhoto}
-                  canEdit={canEdit}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                {/* Awaria jednego dymka zostaje w wątku - lista rozmów i pole żyją dalej. */}
+                <ChatSurfaceBoundary>
+                  <MessageList
+                    lang={lang}
+                    myUserId={myUserId}
+                    messages={messages}
+                    reactions={reactions}
+                    reactorProfiles={person.reactorProfiles}
+                    peerName={person.name}
+                    peerAvatarUrl={person.avatarUrl}
+                    isGroup={isGroup}
+                    senderProfiles={isGroup ? person.profiles : undefined}
+                    senderNicknames={person.names}
+                    mentionNames={mentionNames}
+                    typingNames={typing.names}
+                    typingAvatarUrl={typing.avatarUrl}
+                    peerTyping={canShowTyping({ typingCount: typingUserIds.size, isGroup, peerId })}
+                    peerLastReadAt={readState?.lastReadAt ?? null}
+                    peerLastDeliveredAt={readState?.lastDeliveredAt ?? null}
+                    ttlSeconds={settings.ttlSeconds}
+                    wallpaper={normalizeWallpaper(view?.conversation.wallpaper)}
+                    starredIds={starredIds}
+                    firstUnreadId={history.firstUnreadId}
+                    unreadCount={history.unreadCount}
+                    jumpToId={jump.jumpTarget}
+                    onJumpHandled={jump.onJumpHandled}
+                    loading={history.loading}
+                    loadError={history.loadError}
+                    onReload={history.reload}
+                    hasOlder={history.hasOlder}
+                    loadingOlder={history.loadingOlder}
+                    olderError={history.olderError}
+                    onLoadOlder={history.loadOlder}
+                    sinceJoining={!!view && joinedLater(view)}
+                    inserts={inserts}
+                    flight={flight}
+                    onReact={actions.react}
+                    onReply={peerBlocked ? undefined : compose.reply}
+                    onEdit={compose.edit}
+                    onDelete={askDelete}
+                    onDiscardFailed={actions.discard}
+                    onRetryFailed={actions.retry}
+                    onToggleStar={actions.star}
+                    onForward={askForward}
+                    onReport={reportsAvailable ? askReport : undefined}
+                    onOpenPhoto={setPhoto}
+                    canEdit={canEdit}
+                  />
+                </ChatSurfaceBoundary>
+                {peerBlocked ? (
+                  <BlockedComposerNotice
+                    onUnblock={settings.toggleBlock}
+                    pending={settings.unblocking}
+                  />
+                ) : (
+                  <ChatComposer
+                    conversationId={conversationId}
+                    lang={lang}
+                    replyTo={compose.replyTo}
+                    replyToAuthor={compose.replyTo && authorName(compose.replyTo.sender_id)}
+                    editing={compose.editing}
+                    quickEmoji={normalizeQuickEmoji(view?.conversation.quick_emoji)}
+                    mentionables={person.mentionables}
+                    mentionNames={mentionNames}
+                    staged={staged}
+                    onClearReply={compose.clearReply}
+                    onSend={actions.send}
+                    onSaveEdit={compose.saveEdit}
+                    onCancelEdit={compose.cancelEdit}
+                    onTyping={sendTyping}
+                    busyRef={compose.busyRef}
+                    autoFocus={autoFocus}
+                  />
+                )}
+                {/* Tu lecą wysłane wiadomości: nad polem i historią, ale przycięte jak ona,
+                  więc wysoki dymek nie zakrywa nagłówka. */}
+                <div
+                  ref={layerRef}
+                  aria-hidden
+                  inert
+                  className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
                 />
-              </ChatSurfaceBoundary>
-              {peerBlocked ? (
-                <BlockedComposerNotice
-                  onUnblock={settings.toggleBlock}
-                  pending={settings.unblocking}
-                />
-              ) : (
-                <ChatComposer
-                  conversationId={conversationId}
-                  lang={lang}
-                  replyTo={compose.replyTo}
-                  replyToAuthor={compose.replyTo && authorName(compose.replyTo.sender_id)}
-                  editing={compose.editing}
-                  quickEmoji={normalizeQuickEmoji(view?.conversation.quick_emoji)}
-                  mentionables={person.mentionables}
-                  mentionNames={mentionNames}
-                  staged={staged}
-                  onClearReply={compose.clearReply}
-                  onSend={actions.send}
-                  onSaveEdit={compose.saveEdit}
-                  onCancelEdit={compose.cancelEdit}
-                  onTyping={sendTyping}
-                  busyRef={compose.busyRef}
-                  autoFocus={autoFocus}
-                />
-              )}
+              </div>
             </div>
             {mediaOpen && (
               <ChatMediaPanel
@@ -338,13 +355,6 @@ function Conversation({
             )}
           </div>
         </ChatDropZone>
-        {/* Tu lecą wysłane wiadomości: nad polem i wątkiem, bo wątek obciąłby je na krawędzi. */}
-        <div
-          ref={layerRef}
-          aria-hidden
-          inert
-          className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
-        />
         <ChatGallery messages={messages} target={photo} onTargetChange={setPhoto} />
         <ChatWindowDialogs
           open={dialog}

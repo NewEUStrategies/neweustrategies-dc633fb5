@@ -260,7 +260,7 @@ describe("ExpertRequestDialog - powód odmowy przed formularzem", () => {
     expect(await screen.findByText(T.unavailable.recipient)).toBeVisible();
     expectNoForm();
     // Inny plan tego nie zmieni, więc cennika tu nie ma.
-    expect(screen.queryByRole("link", { name: T.upgradeCta })).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it.each([
@@ -268,20 +268,22 @@ describe("ExpertRequestDialog - powód odmowy przed formularzem", () => {
       "pula wyczerpana",
       quotaOf({ quota: 3, used: 3, remaining: 0 }),
       () => i18n.t("expertRequest.quota.exhausted", { quota: 3 }),
+      T.plansWithMore,
     ],
     [
       "plan bez zapytań",
       quotaOf({ quota: 0, used: 0, remaining: 0 }),
       () => i18n.t("expertRequest.quota.none"),
+      T.plansWithRequests,
     ],
-  ])("%s: powód i droga do cennika, bez formularza", async (_label, quota, text) => {
+  ])("%s: powód i droga do cennika, bez formularza", async (_label, quota, text, link) => {
     rpc().setData("my_expert_request_quota", quota);
     const { props } = renderDialog();
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(text()));
     expectNoForm();
     // Okno nie może zostać nad cennikiem.
-    fireEvent.click(screen.getByRole("link", { name: T.upgradeCta }));
+    fireEvent.click(screen.getByRole("link", { name: link }));
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -301,7 +303,7 @@ describe("ExpertRequestDialog - powód odmowy przed formularzem", () => {
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent(T.quota.direct);
     expect(status.textContent).not.toMatch(/\d/);
-    expect(screen.queryByRole("link", { name: T.upgradeCta })).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByRole("button", { name: T.submit })).toBeEnabled();
   });
 });

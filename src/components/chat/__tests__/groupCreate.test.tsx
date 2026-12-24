@@ -252,13 +252,18 @@ function selectionSummary(): string {
 }
 
 /** Skład kręgu po zapisie - tylko z niego wiadomo, czy baza kogoś pominęła. */
-function membersAfterCreate(count: number): void {
+function membersAfterCreate(...ids: string[]): void {
   rpcStub().setData("my_conversation_members", [
     {
       conversation_id: CHAT_IDS.group,
-      members: Array.from({ length: count }, (_, i) => ({ user_id: `osoba-${i}` })),
+      members: [CHAT_IDS.me, ...ids].map((id) => ({ user_id: id })),
     },
   ]);
+}
+
+/** Prawa z planu, tak jak oddaje je `my_chat_access`. */
+function chatAccess(access: { can_start: boolean; can_reach_gated: boolean }): void {
+  rpcStub().setData("my_chat_access", { module_enabled: true, ...access });
 }
 
 /** Etykieta licznika z prawdziwego słownika (polska mnogość: 1 / 2-4 / 5+). */
@@ -283,6 +288,7 @@ beforeEach(() => {
   h.rpc = supabaseRpcStub();
   h.rpc.setData("search_chat_contacts", [ZOFIA, JAN]);
   h.rpc.setData("create_group_conversation", CHAT_IDS.group);
+  chatAccess({ can_start: true, can_reach_gated: true });
   h.gates = {};
   h.online = new Set<string>();
   h.toastError = [];
@@ -345,6 +351,18 @@ describe("otwarcie i zamknięcie okna tworzenia kręgu", () => {
     expect(titleInput().value).toBe("");
     expect(selectionSummary()).toBe("");
     expect(createButton()).toBeDisabled();
+  });
+});
+
+describe("plan bez prawa do zakładania kręgów", () => {
+  it("zamiast formularza stoi informacja o planie, a przejście do cennika zamyka okno", async () => {
+    chatAccess({ can_start: false, can_reach_gated: false });
+    const { props } = renderDialog();
+
+    fireEvent.click(await screen.findByRole("link", { name: t.planGate.cta }));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: t.group.create })).toBeNull();
   });
 });
 
@@ -476,8 +494,8 @@ describe("utworzenie kręgu", () => {
     expect(h.toastError).toHaveLength(0);
   });
 
-  it("pominiętą osobę zgłasza neutralnie: bez nazwiska i bez powodu", async () => {
-    membersAfterCreate(2);
+  it("nazywa osobę, której baza nie dodała, ale nie podaje powodu", async () => {
+    membersAfterCreate(ZOFIA.id);
     const { props } = renderDialog();
     fireEvent.click(await candidate("Zofia Testowa"));
     fireEvent.click(await candidate("Jan Przykładowy"));
@@ -485,11 +503,11 @@ describe("utworzenie kręgu", () => {
     fireEvent.click(createButton());
 
     await waitFor(() => expect(props.onCreated).toHaveBeenCalledWith(CHAT_IDS.group));
-    expect(h.toastInfo).toEqual([t.group.someSkipped]);
+    expect(h.toastInfo).toEqual([t.group.skipped.replace("{{names}}", JAN.display_name)]);
   });
 
   it("gdy dołączyli wszyscy, okno nic nie dopowiada", async () => {
-    membersAfterCreate(2);
+    membersAfterCreate(ZOFIA.id);
     const { props } = renderDialog();
     await fillValidForm();
     fireEvent.click(createButton());
@@ -622,6 +640,17 @@ describe("GroupMemberPicker - wyszukiwanie i wybór", () => {
     expect(call.arg("p_query")).toBe("zof");
     expect(call.arg("p_limit")).toBe(30);
     await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Jan/ })).toBeNull());
+  });
+
+  it("uprzedza o ekspertach tylko osobę, której plan nie pozwala dodać ich od razu", async () => {
+    const first = renderPicker();
+    await candidate("Zofia Testowa");
+    expect(screen.queryByText(t.group.gatedHint)).toBeNull();
+    first.unmount();
+
+    chatAccess({ can_start: true, can_reach_gated: false });
+    renderPicker();
+    expect(await screen.findByText(t.group.gatedHint)).toBeVisible();
   });
 
   it("kliknięcie kandydata oddaje rodzicowi jego identyfikator i nazwę", async () => {

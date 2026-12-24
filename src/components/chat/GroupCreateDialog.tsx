@@ -1,9 +1,8 @@
-// Nowy krąg: nazwa i osoby. Kogo wolno dodać, rozstrzyga baza; okno mówi
-// tylko, że kogoś pominięto - nigdy kogo ani dlaczego.
+// Nowy krąg: nazwa i osoby. Kogo wolno dodać, rozstrzyga baza; okno mówi, kogo
+// pominęła (skład kręgu i tak to pokazuje), ale nigdy dlaczego.
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UsersRound } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,9 +16,12 @@ import {
   GROUP_TITLE,
   isGroupTitleValid,
   toastGroupError,
+  toastSkipped,
 } from "@/lib/chat/groupRules";
+import { useChatAccess } from "@/lib/chat/useChatAccess";
 import { useCreateGroup } from "@/lib/chat/useGroups";
 import { useSelectedPeople } from "@/lib/chat/useSelectedPeople";
+import { ChatPlanNotice } from "./ChatPlanNotice";
 import { CountedField } from "./CountedField";
 import { GroupMemberPicker } from "./GroupMemberPicker";
 
@@ -42,8 +44,9 @@ export function GroupCreateDialog({ open, onClose, ...form }: GroupCreateDialogP
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="flex max-h-[90dvh] max-w-md flex-col gap-0 p-0">
         <DialogHeader className="border-b border-border/60 py-3 pl-4 pr-12 text-left">
-          <DialogTitle className="flex items-center gap-2 text-sm">
-            <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
+          {/* `min-h-6`: środek tytułu w jednej linii ze środkiem krzyżyka okna. */}
+          <DialogTitle className="flex min-h-6 items-center gap-2 text-sm">
+            <UsersRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             {t("chat.group.createTitle")}
           </DialogTitle>
           <DialogDescription className="text-[12px]">
@@ -51,18 +54,27 @@ export function GroupCreateDialog({ open, onClose, ...form }: GroupCreateDialogP
           </DialogDescription>
         </DialogHeader>
         {/* Formularz żyje razem z oknem, więc zamknięcie go czyści. */}
-        <CreateForm onClose={onClose} {...form} />
+        <CreateBody onClose={onClose} {...form} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function CreateForm({
-  onClose,
-  onCreated,
-  initialTitle = "",
-  hint,
-}: Omit<GroupCreateDialogProps, "open">) {
+type CreateFormProps = Omit<GroupCreateDialogProps, "open">;
+
+/** Bez prawa do zakładania kręgów informacja o planie stoi zamiast formularza. */
+function CreateBody(form: CreateFormProps) {
+  const access = useChatAccess();
+  return access.canStart ? (
+    <CreateForm {...form} />
+  ) : (
+    <div className="min-h-0 overflow-y-auto">
+      <ChatPlanNotice onNavigate={form.onClose} />
+    </div>
+  );
+}
+
+function CreateForm({ onClose, onCreated, initialTitle = "", hint }: CreateFormProps) {
   const { t } = useTranslation();
   const missingId = useId();
   const [title, setTitle] = useState(initialTitle);
@@ -82,7 +94,7 @@ function CreateForm({
         title: trimmed,
         memberIds: [...selected.keys()],
       });
-      if (created.someSkipped) toast.info(t("chat.group.someSkipped"));
+      toastSkipped(t, created.skipped, selected);
       onClose();
       onCreated(created.conversationId);
     } catch (error) {

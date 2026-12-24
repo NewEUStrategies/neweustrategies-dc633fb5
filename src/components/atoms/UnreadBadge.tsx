@@ -42,15 +42,15 @@ interface UnreadBadgeProps {
 }
 
 const SIZE_CLASSES: Record<UnreadBadgeSize, string> = {
-  sm: "h-[15px] min-w-[15px] px-[4px]",
-  md: "h-[17px] min-w-[17px] px-[4px]",
-  lg: "h-[19px] min-w-[19px] px-[5px]",
+  sm: "h-4 min-w-4 px-1",
+  md: "h-[18px] min-w-[18px] px-1",
+  lg: "h-5 min-w-5 px-1.5",
 };
 
 const SIZE_FONT_PX: Record<UnreadBadgeSize, number> = {
-  sm: 6,
-  md: 7,
-  lg: 8,
+  sm: 10,
+  md: 11,
+  lg: 12,
 };
 
 const VARIANT_CLASSES: Record<UnreadBadgeVariant, string> = {
@@ -78,7 +78,7 @@ export function UnreadBadge({
       data-unread-badge=""
       data-typography-exempt=""
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-[5px] font-display font-bold leading-none tabular-nums whitespace-nowrap",
+        "inline-flex shrink-0 items-center justify-center rounded-[6px] font-display font-bold leading-none tabular-nums whitespace-nowrap",
         "isolate z-[100] overflow-visible pointer-events-none select-none",
         "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-200",
         VARIANT_CLASSES[variant],

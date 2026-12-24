@@ -743,7 +743,12 @@ function ClubThreadView() {
                 <div className="h-40 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
               }
             >
-              <ClubThreadPoll pollId={thread.poll_id} lang={lang} userId={user?.id ?? null} />
+              <ClubThreadPoll
+                pollId={thread.poll_id}
+                lang={lang}
+                userId={user?.id ?? null}
+                canVote={thread.can_reply}
+              />
             </Suspense>
           </div>
         ) : null}

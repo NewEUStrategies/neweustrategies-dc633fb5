@@ -1,7 +1,7 @@
 // Full Messages inbox (Messenger-style two-pane). Registered users only:
 // content is gated by AuthGate and the route is noindex + robots-disallowed,
 // so nothing here is visible to anonymous visitors or crawlers.
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -64,6 +64,9 @@ import { cn } from "@/lib/utils";
 /** Od tej szerokości lista i wątek stoją obok siebie (`md` Tailwinda). */
 const TWO_PANES = "(min-width: 768px)";
 
+/** Znacznik wpisu historii: rozmowę otwarto z listy, która stoi wpis wcześniej. */
+const FROM_LIST = "chatFromList";
+
 export const Route = createFileRoute("/messages")({
   // Auth-only inbox + noindex/robots-disallowed: SSR would render the AuthGate
   // spinner on the server and MessagesInner on the client (session lives in
@@ -98,6 +101,7 @@ function MessagesInner() {
   const { user } = useAuth();
   const { c, m, view } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const router = useRouter();
   const qc = useQueryClient();
   const uid = user?.id;
   // Wyłączony moduł zostawia tu powiadomienia i zgody; widok rozmów mówi wprost,
@@ -201,7 +205,14 @@ function MessagesInner() {
     setJumpRequest(null);
     setSelected(id);
     setMode("list");
-    return navigate({ search: { c: id }, replace: true });
+    // Na telefonie rozmowa zasłania listę jak osobny ekran, więc systemowe „wstecz"
+    // ma do niej wracać. Obok listy kolejne rozmowy nie zaśmiecają historii.
+    const besideList = window.matchMedia(TWO_PANES).matches;
+    return navigate({
+      search: { c: id },
+      replace: besideList,
+      state: (prev) => (besideList ? prev : { ...prev, [FROM_LIST]: true }),
+    });
   };
   const openConversation = (id: string): void => void goToConversation(id);
 
@@ -214,7 +225,8 @@ function MessagesInner() {
 
   const backToList = () => {
     setSelected(null);
-    void navigate({ search: {}, replace: true });
+    if (FROM_LIST in router.state.location.state) router.history.back();
+    else void navigate({ search: {}, replace: true });
   };
 
   // Bez prawa do rozpoczynania rozmów informacja o planie staje w miejscu
@@ -339,7 +351,7 @@ function MessagesInner() {
                   {t("chat.messages")}
                   {unreadTotal > 0 && (
                     <span
-                      className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[6px] bg-[var(--brand)] px-1.5 text-[11px] font-semibold leading-none text-white"
+                      className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[6px] bg-brand px-1.5 text-[11px] font-semibold leading-none text-brand-foreground"
                       aria-label={t("chat.unread", { count: unreadTotal })}
                     >
                       {unreadTotal > 99 ? "99+" : unreadTotal}
@@ -363,7 +375,7 @@ function MessagesInner() {
                     className={cn(
                       "inline-flex h-9 w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-[6px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-transform motion-safe:hover:scale-105",
                       mode === "new"
-                        ? "bg-[var(--brand)] !text-white hover:opacity-90"
+                        ? "bg-brand text-brand-foreground hover:opacity-90"
                         : "bg-background text-foreground shadow-sm hover:bg-muted",
                     )}
                     aria-label={t(mode === "new" ? "chat.inbox.backToList" : "chat.newMessage")}

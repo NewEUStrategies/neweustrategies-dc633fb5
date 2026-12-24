@@ -28,9 +28,11 @@ export interface PollCardProps {
   results: PollResults | undefined;
   lang: "pl" | "en";
   userId: string | null;
+  /** Dlaczego zalogowana osoba nie może tu głosować; podany powód wyłącza opcje. */
+  deniedNote?: string;
 }
 
-export function PollCard({ poll, results, lang, userId }: PollCardProps) {
+export function PollCard({ poll, results, lang, userId, deniedNote }: PollCardProps) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const questionId = useId();
@@ -38,6 +40,7 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
   const visible = results?.visible === true;
   const total = visible ? (results?.total ?? 0) : 0;
   const myChoice = results?.my_vote ?? null;
+  const canVote = !!userId && !closed && !deniedNote;
   const question =
     lang === "en" ? poll.question_en || poll.question_pl : poll.question_pl || poll.question_en;
 
@@ -54,7 +57,7 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
           {question}
         </h2>
         {closed && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <span className="shrink-0 rounded-[6px] bg-muted px-2 py-0.5 text-xs text-muted-foreground">
             {t("community.polls.closed")}
           </span>
         )}
@@ -66,16 +69,19 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
           const n = visible ? (results?.counts[idx] ?? 0) : 0;
           const pct = visible && total > 0 ? Math.round((n / total) * 100) : 0;
           const mine = myChoice === idx;
-          const canVote = !!userId && !closed;
           return (
             <li key={idx} role="none">
               <button
                 type="button"
                 onClick={() => canVote && voteM.mutate(idx)}
                 disabled={!canVote || voteM.isPending}
-                className={`relative w-full overflow-hidden rounded-md border px-4 py-3 text-left text-sm transition-colors ${
-                  mine ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"
-                } ${!canVote ? "cursor-default" : "cursor-pointer"}`}
+                className={`relative w-full overflow-hidden rounded-[6px] border px-4 py-3 text-left text-sm transition-colors ${
+                  mine
+                    ? "border-primary bg-primary/10"
+                    : canVote
+                      ? "border-border hover:border-primary/50"
+                      : "border-border"
+                } ${canVote ? "cursor-pointer" : "cursor-default"}`}
                 role="radio"
                 aria-checked={mine}
               >
@@ -91,7 +97,7 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
                     {mine && <Vote className="h-4 w-4 text-primary" aria-hidden="true" />}
                     {label}
                   </span>
-                  {visible && <AnimatedCount pct={pct} n={n} />}
+                  <AnimatedCount value={visible ? `${pct}% · ${n}` : null} />
                 </span>
               </button>
             </li>
@@ -99,16 +105,22 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
         })}
       </ul>
 
-      <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {visible ? (
           <span>{t("community.polls.totalVotes", { count: total })}</span>
         ) : (
-          <span className="inline-flex items-center gap-1">
-            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-            {t("community.polls.resultsHidden")}
-          </span>
+          // Osobie bez prawa głosu nie obiecujemy wyników „po oddaniu głosu".
+          !closed &&
+          !deniedNote && (
+            <span className="inline-flex items-center gap-1">
+              <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {t("community.polls.resultsHidden")}
+            </span>
+          )
         )}
-        {!userId && !closed && <span>{t("community.polls.signInHint")}</span>}
+        {!closed && !canVote && (
+          <span>{userId ? deniedNote : t("community.polls.signInHint")}</span>
+        )}
         {poll.ends_at && !closed && (
           <span>
             {t("community.polls.endsIn", {
@@ -121,19 +133,23 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
   );
 }
 
-/** Tabularne procenty z krótkim animate-fade-in gdy wartość się zmienia. */
-function AnimatedCount({ pct, n }: { pct: number; n: number }) {
-  const prev = useRef({ pct, n });
-  const changed = prev.current.pct !== pct || prev.current.n !== n;
+/**
+ * Liczby wariantu; `null` = jeszcze ukryte. Zostaje zamontowany także wtedy, bo
+ * odsłonięcie wyników po głosie to zmiana wartości i dostaje krótkie wejście.
+ */
+function AnimatedCount({ value }: { value: string | null }) {
+  const prev = useRef(value);
+  const changed = prev.current !== value;
   useEffect(() => {
-    prev.current = { pct, n };
-  }, [pct, n]);
+    prev.current = value;
+  }, [value]);
+  if (value === null) return null;
   return (
     <span
-      key={`${pct}-${n}`}
-      className={`text-xs tabular-nums text-muted-foreground ${changed ? "animate-fade-in" : ""}`}
+      key={value}
+      className={`shrink-0 text-xs tabular-nums text-muted-foreground ${changed ? "animate-fade-in" : ""}`}
     >
-      {pct}% · {n}
+      {value}
     </span>
   );
 }

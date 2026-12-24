@@ -1,6 +1,6 @@
 // „Zapytanie do eksperta" na profilu eksperta: otwiera globalne okno zapytania
-// z wypełnionym odbiorcą. Osobie, której plan pozwala pisać do ekspertów wprost,
-// pokazujemy je tylko przy braku kontaktu - w sieci działa zwykłe „Napisz".
+// z wypełnionym odbiorcą. Stoi także obok „Napisz", bo ekspert może nie
+// przyjmować nowych rozmów i wtedy zapytanie to jedyna droga - w każdym planie.
 import { useTranslation } from "react-i18next";
 import { MessageSquareQuote } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { useMyExpertRequestQuota } from "@/lib/chat/useExpertRequests";
 import { expertRequestGateOpen } from "@/lib/chat/expertRequestGate";
 import { openExpertRequestDialog } from "@/lib/chat/expertRequestDialogBus";
 import { expertRequestQuotaState } from "@/lib/chat/expertRequestQuota";
-import { useConnectionStatuses } from "@/lib/network/useConnections";
+import { useMyBlocks } from "@/lib/chat/useBlocks";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 
 export interface ExpertRequestButtonProps {
@@ -46,7 +46,7 @@ export function ExpertRequestButton({
   const modules = useCommunityModules();
   const quotaQ = useMyExpertRequestQuota();
   const quota = quotaQ.data;
-  const statusQ = useConnectionStatuses(quota?.direct ? [expertId] : []);
+  const blocksQ = useMyBlocks();
 
   // Bramka funkcji: globalny przełącznik tenanta ORAZ zgoda eksperta. Wyłączenie
   // po którejkolwiek stronie chowa przycisk (serwer i tak odrzuci wysyłkę).
@@ -55,8 +55,11 @@ export function ExpertRequestButton({
 
   // Anon / własny profil -> nie serwujemy przycisku.
   if (!user || user.id === expertId) return null;
+  // Baza odmówi, gdy blokada jest po którejkolwiek stronie, ale mówimy tylko
+  // o własnej: cudza ma zostać niewidoczna aż do neutralnej odmowy.
+  if (blocksQ.data?.has(expertId)) return null;
   // Miejsce zajęte od razu, żeby przycisk nie „wskakiwał" po odpowiedzi serwera.
-  if (quotaQ.isPending || statusQ.isLoading) {
+  if (quotaQ.isPending || blocksQ.isPending) {
     return (
       <Button
         type="button"
@@ -79,8 +82,6 @@ export function ExpertRequestButton({
       </Button>
     );
   }
-
-  if (quota?.direct && statusQ.data?.get(expertId)?.status === "connected") return null;
 
   // Licznik tylko tam, gdzie pula naprawdę ogranicza.
   const state = quota ? expertRequestQuotaState(quota) : null;

@@ -1,9 +1,10 @@
 // Tacka nad polem wiadomości: pliki wybrane do wysłania, limity, jakość zdjęć
 // i zapowiedź, kiedy pliki znikną. Pliki, których nie dodano, są wymienione
-// z nazwy i z powodem.
+// z nazwy i z powodem. Na niskim ekranie (telefon z klawiaturą) to ona oddaje
+// miejsce i się przewija - historia i przycisk wysyłania zostają widoczne.
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, FileText, Loader2, Plus, X } from "lucide-react";
+import { AlertCircle, FileText, Loader2, Plus, Trash2, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import "@/lib/i18n-chat";
 import { MAX_BATCH_BYTES, MAX_BATCH_FILES, formatBytes, megabytes } from "@/lib/chat/attachments";
@@ -24,9 +25,13 @@ export interface ChatAttachmentTrayProps {
 
 export function ChatAttachmentTray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
   const { items, notice } = staged;
-  if (items.length === 0 && !notice) return null;
   return (
-    <div className="mb-1.5 flex flex-col gap-1.5">
+    <div
+      className={cn(
+        "shrink-[999] space-y-1.5 overflow-y-auto overscroll-contain border-t border-border/60 bg-card px-2 pt-1.5",
+        items.length > 0 ? "min-h-16" : "min-h-9",
+      )}
+    >
       {notice && <RefusalNotice text={notice} onDismiss={staged.dismissNotice} />}
       {items.length > 0 && <Tray staged={staged} lang={lang} onEmptied={onEmptied} />}
     </div>
@@ -80,14 +85,19 @@ function Tray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
   return (
     <section
       aria-label={t("chat.staging.label")}
-      className="rounded-[6px] bg-muted/60 px-2.5 py-2 text-[11px]"
+      className="rounded-[6px] bg-muted/60 px-2.5 py-2 text-[11px] pointer-coarse:pb-1.5 pointer-coarse:pt-0"
     >
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span role="status" className="tabular-nums">
+      <div className="mb-1.5 flex items-center gap-x-3 pointer-coarse:mb-0 pointer-coarse:gap-x-2.5">
+        <span role="status" className="whitespace-nowrap tabular-nums">
           <span aria-hidden>{t("chat.staging.count", count)}</span>
           <span className="sr-only">{t("chat.staging.countLabel", count)}</span>
         </span>
-        <span className={cn("tabular-nums", tooHeavy && "font-semibold text-destructive")}>
+        <span
+          className={cn(
+            "whitespace-nowrap tabular-nums",
+            tooHeavy && "font-semibold text-destructive",
+          )}
+        >
           <span aria-hidden>{t("chat.staging.size", size)}</span>
           <span className="sr-only">{t("chat.staging.sizeLabel", size)}</span>
         </span>
@@ -111,9 +121,12 @@ function Tray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
               staged.clear();
               onEmptied();
             }}
-            className="ml-auto rounded-[6px] px-1.5 py-1 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11"
+            title={t("chat.staging.removeAll")}
+            className="ml-auto flex min-w-9 items-center justify-center whitespace-nowrap rounded-[6px] px-1.5 py-1 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11"
           >
-            {t("chat.staging.removeAll")}
+            {/* Na 320 px napis zrzucałby cały rząd do dwóch wierszy. */}
+            <Trash2 className="hidden h-4 w-4 max-[22rem]:block" aria-hidden />
+            <span className="max-[22rem]:sr-only">{t("chat.staging.removeAll")}</span>
           </button>
         )}
       </div>
@@ -130,7 +143,7 @@ function Tray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
             <AttachmentPicker
               onFiles={staged.add}
               label={t("chat.staging.addMore")}
-              className="flex h-16 w-16 items-center justify-center rounded-[6px] border border-dashed border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:h-18 pointer-coarse:w-18"
+              className="flex h-16 w-16 items-center justify-center rounded-[6px] border border-dashed border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <Plus className="h-5 w-5" aria-hidden />
             </AttachmentPicker>
@@ -170,10 +183,8 @@ function StagedTile({
       data-staged={item.id}
       title={item.name}
       className={cn(
-        "relative flex h-16 shrink-0 items-center overflow-hidden rounded-[6px] bg-background pointer-coarse:h-18",
-        item.kind === "image"
-          ? "w-16 pointer-coarse:w-18"
-          : "w-44 gap-2 pl-2.5 pr-8 pointer-coarse:pr-11",
+        "relative flex h-16 shrink-0 items-center overflow-hidden rounded-[6px] bg-background",
+        item.kind === "image" ? "w-16" : "w-44 gap-2 pl-2.5 pr-8 pointer-coarse:pr-11",
       )}
     >
       {item.kind === "image" ? (

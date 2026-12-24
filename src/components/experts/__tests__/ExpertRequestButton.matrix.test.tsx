@@ -13,8 +13,7 @@ const h = vi.hoisted(() => ({
     data: undefined as ExpertRequestQuota | undefined,
     isPending: false,
   },
-  /** Relacja z ekspertem - liczy sie tylko w planie z pisaniem wprost. */
-  status: "none",
+  blocks: { data: new Set<string>() as ReadonlySet<string> | undefined, isPending: false },
   openDialog: vi.fn(),
 }));
 
@@ -39,12 +38,7 @@ vi.mock("@/lib/chat/useExpertRequests", () => ({
   useMyExpertRequestQuota: () => h.quota,
 }));
 
-vi.mock("@/lib/network/useConnections", () => ({
-  useConnectionStatuses: (ids: string[]) => ({
-    data: new Map(ids.map((id) => [id, { status: h.status }])),
-    isLoading: false,
-  }),
-}));
+vi.mock("@/lib/chat/useBlocks", () => ({ useMyBlocks: () => h.blocks }));
 
 vi.mock("@/lib/chat/expertRequestDialogBus", () => ({
   openExpertRequestDialog: (...args: unknown[]) => h.openDialog(...args),
@@ -73,7 +67,7 @@ beforeEach(() => {
   h.user = { id: "me" };
   h.modules = { expert_requests_enabled: true };
   h.quota = { data: undefined, isPending: false };
-  h.status = "none";
+  h.blocks = { data: new Set(), isPending: false };
   h.openDialog.mockClear();
 });
 
@@ -105,6 +99,26 @@ describe("ExpertRequestButton - macierz", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-hidden");
     expect(h.openDialog).not.toHaveBeenCalled();
+  });
+
+  it("ekspert zablokowany przeze mnie: nic sie nie renderuje", () => {
+    h.quota = { data: quotaFor({ quota: 3, remaining: 2 }), isPending: false };
+    h.blocks = { data: new Set(["expert-1"]), isPending: false };
+    expect(renderButton().container).toBeEmptyDOMElement();
+  });
+
+  it("lista blokad w drodze: placeholder zamiast przycisku, ktory zaraz zniknie", () => {
+    h.quota = { data: quotaFor({ quota: 3, remaining: 2 }), isPending: false };
+    h.blocks = { data: undefined, isPending: true };
+    renderButton();
+    expect(screen.getByRole("button", { hidden: true })).toBeDisabled();
+  });
+
+  it("nieudany odczyt blokad nie zabiera przycisku", () => {
+    h.quota = { data: quotaFor({ quota: 3, remaining: 2 }), isPending: false };
+    h.blocks = { data: undefined, isPending: false };
+    renderButton();
+    expect(screen.getByRole("button", { name: /expertRequest.cta/ })).toBeEnabled();
   });
 
   it("tier free/essential (brak puli, quota=0): przycisk niewidoczny (quota.direct=false, quota=0 -> chowa sie? nie - brak allowance ale wciaz widoczny bez licznika)", () => {
@@ -140,29 +154,17 @@ describe("ExpertRequestButton - macierz", () => {
     expect(h.openDialog).toHaveBeenCalledTimes(1);
   });
 
-  describe("plan z pisaniem do ekspertów wprost (direct=true)", () => {
-    beforeEach(() => {
-      h.quota = {
-        data: quotaFor({ quota: 100000, remaining: 100000, direct: true, unlimited: true }),
-        isPending: false,
-      };
-    });
-
-    it("ekspert w sieci: CTA znika - obok stoi zwykle Napisz", () => {
-      h.status = "connected";
-      expect(renderButton().container).toBeEmptyDOMElement();
-    });
-
-    it.each(["none", "pending_out"])(
-      "ekspert poza siecia (%s): zapytanie zostaje jedyna droga, bez licznika",
-      (status) => {
-        h.status = status;
-        renderButton();
-        const button = screen.getByRole("button", { name: /expertRequest.cta/ });
-        expect(button).toBeEnabled();
-        expect(button.textContent).not.toMatch(/\d/);
-      },
-    );
+  // Ekspert moze nie przyjmowac nowych rozmow - wtedy "Napisz" konczy sie odmowa
+  // i zapytanie jest jedyna droga, takze miedzy osobami w sieci.
+  it("plan z pisaniem do ekspertow wprost (direct=true): przycisk zostaje, bez licznika", () => {
+    h.quota = {
+      data: quotaFor({ quota: 100000, remaining: 100000, direct: true, unlimited: true }),
+      isPending: false,
+    };
+    renderButton();
+    const button = screen.getByRole("button", { name: /expertRequest.cta/ });
+    expect(button).toBeEnabled();
+    expect(button.textContent).not.toMatch(/\d/);
   });
 
   it("pula nieograniczona (unlimited, ponizej progu direct): brak licznika, klikalny", () => {

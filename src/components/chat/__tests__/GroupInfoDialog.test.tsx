@@ -30,17 +30,18 @@ import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatContactHit, groupConversationView, peerProfile } from "@/test/chat/fixtures";
 import type { ChatContactHit, ConversationView, PeerProfile } from "@/lib/chat/types";
+import type { AddedMembers } from "@/lib/chat/useGroups";
 
 /** Opcje przekazywane do `mutate` przez komponent (react-query, wariant per-wywołanie). */
 interface MutateOptions {
-  onSuccess?: (data: number) => void;
+  onSuccess?: (data: AddedMembers) => void;
   onError?: (error: Error) => void;
 }
 
 /** Atrapa mutacji: zapisuje argumenty i odgrywa werdykt serwera. */
 interface MutationStub {
   calls: unknown[];
-  outcome: { kind: "success"; data: number } | { kind: "error"; error: Error };
+  outcome: { kind: "success"; data: AddedMembers } | { kind: "error"; error: Error };
   isPending: boolean;
   mutate: (vars: unknown, options?: MutateOptions) => void;
 }
@@ -49,7 +50,7 @@ const h = vi.hoisted(() => {
   const makeMutation = (): MutationStub => {
     const stub: MutationStub = {
       calls: [],
-      outcome: { kind: "success", data: 1 },
+      outcome: { kind: "success", data: { added: 1, skipped: [] } },
       isPending: false,
       mutate: (vars, options) => {
         stub.calls.push(vars);
@@ -60,6 +61,7 @@ const h = vi.hoisted(() => {
     return stub;
   };
   return {
+    access: { canStart: true, canReachGated: true },
     online: new Set<string>() as ReadonlySet<string>,
     profiles: null as ReadonlyMap<string, PeerProfile> | null,
     people: [] as ChatContactHit[],
@@ -73,6 +75,7 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/chat/presence", () => ({ useOnlineUsers: () => h.online }));
+vi.mock("@/lib/chat/useChatAccess", () => ({ useChatAccess: () => h.access }));
 
 vi.mock("@/lib/chat/useConversations", () => ({
   usePeerProfiles: () => ({ data: h.profiles }),
@@ -153,6 +156,7 @@ function expectNoMutations(): void {
 }
 
 beforeEach(() => {
+  h.access = { canStart: true, canReachGated: true };
   h.online = new Set();
   h.profiles = new Map([
     [CHAT_IDS.peer, peerProfile({ id: CHAT_IDS.peer, display_name: "Anna Przykładowa" })],
@@ -164,7 +168,7 @@ beforeEach(() => {
   h.toast.info.mockReset();
   for (const stub of [h.rename, h.addMembers, h.leave, h.remove, h.setDescription]) {
     stub.calls.length = 0;
-    stub.outcome = { kind: "success", data: 1 };
+    stub.outcome = { kind: "success", data: { added: 1, skipped: [] } };
     stub.isPending = false;
   }
 });
@@ -516,7 +520,6 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
   });
 
   it("wysyłka niesie identyfikatory zaznaczonych osób i zamyka panel po sukcesie", () => {
-    h.addMembers.outcome = { kind: "success", data: 1 };
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
@@ -535,9 +538,18 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
     expect(screen.getByText(t.group.newcomers)).toBeTruthy();
   });
 
-  it("część osób pominięta: liczba dodanych i neutralne zdanie, bez wskazywania kogo", () => {
+  it("plan bez prawa do kręgów: informacja o planie zamiast wyboru osób", () => {
+    h.access = { canStart: false, canReachGated: false };
+    const { props } = renderDialog();
+    openInvitePanel();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: t.planGate.cta }));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("część osób pominięta: liczba dodanych i kto nie wszedł, bez powodu", () => {
     h.people.push(chatContactHit({ id: "user-ewa", display_name: "Ewa Przykładowa" }));
-    h.addMembers.outcome = { kind: "success", data: 1 };
+    h.addMembers.outcome = { kind: "success", data: { added: 1, skipped: ["user-ewa"] } };
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
@@ -545,7 +557,7 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
     fireEvent.click(screen.getByRole("button", { name: t.group.addMembers }));
 
     expect(h.toast.success).toHaveBeenCalledWith(i18n.t("chat.group.added", { count: 1 }));
-    expect(h.toast.info).toHaveBeenCalledWith(t.group.someSkipped);
+    expect(h.toast.info).toHaveBeenCalledWith("Nie udało się dodać: Ewa Przykładowa.");
   });
 
   it("pełny krąg mówi o limicie zamiast otwierać wyszukiwarkę", () => {
@@ -560,14 +572,16 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
   });
 
   it("serwer, który nikogo nie dodał (blokady, prywatność), mówi to wprost", () => {
-    // Filtrowanie kandydatów robi RPC - klient dostaje samą LICZBĘ dodanych.
-    h.addMembers.outcome = { kind: "success", data: 0 };
+    h.addMembers.outcome = {
+      kind: "success",
+      data: { added: 0, skipped: [CHAT_IDS.stranger] },
+    };
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
     fireEvent.click(screen.getByRole("button", { name: t.group.addMembers }));
 
-    expect(h.toast.info).toHaveBeenCalledWith(t.group.noneAdded);
+    expect(h.toast.info).toHaveBeenCalledWith("Nie udało się dodać: Jan Przykładowy.");
     expect(h.toast.success).not.toHaveBeenCalled();
   });
 

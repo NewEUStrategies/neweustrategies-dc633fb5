@@ -135,6 +135,27 @@ describe("ChatWindowHeader", () => {
     expect(screen.getByRole("img", { name: chatPl.chat.menu.mutedBadge })).toBeTruthy();
   });
 
+  it("znaczki stoją w drugim wierszu i nie zabierają miejsca nazwie", () => {
+    withTooltips(<ChatWindowHeader {...headerProps({ pinned: true, muted: true })} />);
+    const badge = screen.getByRole("img", { name: chatPl.chat.menu.pinnedBadge });
+    expect(badge.parentElement).toContainElement(screen.getByText(chatPl.chat.offline));
+    expect(badge.parentElement).not.toContainElement(screen.getByText("Anna Nowak"));
+  });
+
+  it("krąg i rozmowa dwóch osób mają zdjęcie tej samej wielkości i ten sam odstęp", () => {
+    const layout = (isGroup: boolean) => {
+      const { container, unmount } = withTooltips(
+        <ChatWindowHeader {...headerProps({ isGroup, name: "Krąg" })} />,
+      );
+      const photo = container.querySelector(".h-10.w-10");
+      const row = photo?.closest(".flex-1");
+      unmount();
+      return [!!photo, row?.classList.contains("gap-2"), row?.classList.contains("sm:gap-2.5")];
+    };
+    expect(layout(true)).toEqual([true, true, true]);
+    expect(layout(false)).toEqual(layout(true));
+  });
+
   it("tożsamość kręgu otwiera jego informacje, a nazwą przycisku jest nazwa kręgu", () => {
     const onOpenGroupInfo = vi.fn();
     withTooltips(

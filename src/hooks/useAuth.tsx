@@ -70,20 +70,49 @@ export const SESSION_SETTLE_TIMEOUT_MS = 5_000;
  */
 export const ROLE_SETTLE_TIMEOUT_MS = 8_000;
 
-/** Najdłużej tyle wylogowanie czeka na porządki, które wymagają ważnej sesji. */
-export const SIGN_OUT_CLEANUP_LIMIT_MS = 2_000;
+/** Najdłużej tyle wylogowanie czeka na każdy krok, który wymaga sieci. */
+export const SIGN_OUT_STEP_LIMIT_MS = 2_000;
 
-/** Sieć, która nie odpowiada, nie może zatrzymać wylogowania na wspólnym komputerze. */
-async function cleanUpWithinLimit(uid: string): Promise<void> {
+/**
+ * Sieć, która nie odpowiada, nie może zatrzymać wylogowania na wspólnym komputerze.
+ * `undefined`: krok nie zdążył albo się nie udał.
+ */
+async function withinSignOutLimit<T>(step: Promise<T>): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const cleanUp = import("@/lib/auth/signOutCleanup")
-    .then(({ cleanUpBeforeSignOut }) => cleanUpBeforeSignOut(uid))
-    .catch((error: unknown) => console.warn("[auth] porządki przy wylogowaniu", error));
-  const limit = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, SIGN_OUT_CLEANUP_LIMIT_MS);
+  const limit = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), SIGN_OUT_STEP_LIMIT_MS);
   });
-  await Promise.race([cleanUp, limit]);
+  const done = step.catch((error: unknown) => {
+    console.warn("[auth] wylogowanie", error);
+    return undefined;
+  });
+  const result = await Promise.race([done, limit]);
   clearTimeout(timer);
+  return result;
+}
+
+const cleanUp = async (uid: string): Promise<void> => {
+  const { cleanUpBeforeSignOut } = await import("@/lib/auth/signOutCleanup");
+  await cleanUpBeforeSignOut(uid);
+};
+
+/**
+ * Zamyka sesję na serwerze, a gdy ten nie potwierdzi - przynajmniej w tej
+ * przeglądarce. Samo `signOut()` zostawia wtedy sesję w magazynie i konto wraca
+ * przy następnym wejściu.
+ */
+async function endSession(): Promise<void> {
+  const answer = await withinSignOutLimit(supabase.auth.signOut());
+  if (answer && !answer.error) return;
+  await withinSignOutLimit(supabase.auth.signOut({ scope: "local" }));
+  // Z przeterminowanym tokenem także ten krok czeka na sieć, więc sesję usuwamy sami.
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (STORED_SESSION_KEY_RE.test(key)) localStorage.removeItem(key);
+    }
+  } catch (error) {
+    console.warn("[auth] magazyn sesji niedostępny", error);
+  }
 }
 
 /**
@@ -557,8 +586,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* settings unavailable - fall back to the homepage */
     }
     const uid = activeUserId();
-    if (uid) await cleanUpWithinLimit(uid);
-    await supabase.auth.signOut();
+    if (uid) await withinSignOutLimit(cleanUp(uid));
+    await endSession();
     // Rezerwacja dolnej krawędzi jest odtwarzana PRZED pierwszym malowaniem
     // z zapamiętanej wysokości paska doku (`lib/dock/reservedSpace.ts`).
     // Po wylogowaniu paska nie ma, więc znacznik musi zniknąć razem z sesją -

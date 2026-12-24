@@ -91,7 +91,7 @@ export function UserReportsQueue() {
         <Flag className="w-4 h-4" aria-hidden="true" />
         {t("adminCommunity.overview.userReports")}
         {total > 0 && (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-semibold text-destructive-foreground">
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-[6px] bg-destructive px-1.5 text-[11px] font-semibold text-destructive-foreground">
             {total}
           </span>
         )}
@@ -180,7 +180,7 @@ function UserReportItem({
       <p className="text-sm font-medium">
         {report.reporter_name ?? t("adminCommunity.overview.reporterHidden")} →{" "}
         {report.reported_name}
-        <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span className="ml-2 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
           {reasonKey ? t(reasonKey) : report.reason}
         </span>
       </p>

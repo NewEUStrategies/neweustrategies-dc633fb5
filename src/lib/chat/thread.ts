@@ -15,7 +15,6 @@
 // dociągać), w komponencie WYŁĄCZNIE złożenie DOM-u i wywołania i18n. Dlatego
 // funkcje zwracają dane (deskryptory), nie gotowe napisy - tłumaczenie zostaje
 // w warstwie widoku, więc PL/EN nie wycieka do logiki.
-import { messageAttachments } from "./messageAttachments";
 import { isExpired } from "./receipts";
 import type { ChatMessage } from "./types";
 import type { MessagesPage } from "./messageCache";
@@ -64,7 +63,11 @@ export function orderThreadMessages(
     seen.add(message.id);
     ordered.push(message);
   }
-  return ordered.sort(compareByCreatedAtThenId);
+  // Wiadomość w drodze stoi na końcu: miejsce da jej dopiero czas serwera, późniejszy
+  // niż wszystko, co już jest w bazie. Inaczej potwierdzona przeskakiwałaby następną.
+  return ordered.sort(
+    (a, b) => Number(!!a.pending) - Number(!!b.pending) || compareByCreatedAtThenId(a, b),
+  );
 }
 
 /** Porządek wątku: rosnąco po `created_at`, remis po `id`. */
@@ -107,21 +110,6 @@ export function firstUnreadMessageId(
     }
   }
   return null;
-}
-
-/**
- * Ścieżki załączników do JEDNEGO wywołania podpisów batch. Wiersze usunięte
- * (tombstone) i optymistyczne są pomijane: pierwsze nie mają już obiektu
- * w storage (trigger go sprząta), drugie jeszcze nie przeszły przez insert,
- * więc próba podpisu skończyłaby się błędem storage RLS zamiast podglądu.
- */
-export function attachmentPathsOf(messages: ReadonlyArray<ChatMessage>): string[] {
-  return messages.flatMap((message) => {
-    if (message.deleted_at || message.pending || message.failed) return [];
-    // Głosówka ma własny odtwarzacz, więc `messageAttachments` jej nie oddaje.
-    if (message.kind === "audio") return message.attachment_path ?? [];
-    return messageAttachments(message).flatMap((file) => file.path ?? []);
-  });
 }
 
 // --- rejestr piszących ------------------------------------------------------

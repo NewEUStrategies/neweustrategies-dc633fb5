@@ -932,6 +932,7 @@ export const clubPl = {
     },
     poll: {
       unavailable: "Ankieta tego wątku nie jest już dostępna. Dyskusja pod nią zostaje.",
+      votersOnly: "Głosować mogą członkowie klubu z prawem głosu, dopóki wątek jest otwarty.",
     },
     propose: {
       action: "Zgłoś klub",
@@ -2804,6 +2805,7 @@ export const clubEn = {
     },
     poll: {
       unavailable: "The poll for this thread is no longer available. The discussion below stays.",
+      votersOnly: "Club members with voting rights can vote while the thread is open.",
     },
     propose: {
       action: "Propose a club",

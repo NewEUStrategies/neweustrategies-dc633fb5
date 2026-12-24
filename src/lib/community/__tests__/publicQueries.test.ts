@@ -754,15 +754,21 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
 
   it("indeksuje wyniki po poll_id i parsuje każdy wiersz", async () => {
     rpc().setData("get_poll_results_bulk", [
-      { poll_id: "p1", result: { visible: true, my_vote: 1, total: 9, counts: [4, 5] } },
+      // Kształt z bazy (`jsonb_object_agg`): wariant bez głosów w obiekcie nie występuje.
+      { poll_id: "p1", result: { visible: true, my_vote: 2, total: 9, counts: { 0: 4, 2: 5 } } },
       { poll_id: "p2", result: { visible: false } },
     ]);
 
     const results = await fetchPollResults(["p1", "p2"]);
 
     expect(rpc().lastCall("get_poll_results_bulk")?.arg("p_poll_ids")).toEqual(["p1", "p2"]);
-    expect(results.get("p1")).toEqual({ visible: true, my_vote: 1, total: 9, counts: [4, 5] });
-    expect(results.get("p2")).toEqual({ visible: false, my_vote: null, total: 0, counts: [] });
+    expect(results.get("p1")).toEqual({
+      visible: true,
+      my_vote: 2,
+      total: 9,
+      counts: { 0: 4, 2: 5 },
+    });
+    expect(results.get("p2")).toEqual({ visible: false, my_vote: null, total: 0, counts: {} });
   });
 
   it("visible zapala się TYLKO na literalnym true - nic prawdziwościowego", async () => {
@@ -770,7 +776,7 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
     // przyjmował wartości prawdziwościowe, `visible: 1` albo `"true"` z jednego
     // starszego wiersza odsłoniłby liczby wbrew regule serwera.
     rpc().setData("get_poll_results_bulk", [
-      { poll_id: "p1", result: { visible: 1, total: 9, counts: [4, 5] } },
+      { poll_id: "p1", result: { visible: 1, total: 9, counts: { 0: 4, 1: 5 } } },
       { poll_id: "p2", result: { visible: "true" } },
     ]);
 
@@ -787,11 +793,11 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
       visible: false,
       my_vote: null,
       total: 0,
-      counts: [],
+      counts: {},
     });
   });
 
-  it("counts o złym typie schodzą do pustej tablicy", async () => {
+  it("counts o złym typie znaczą brak liczb", async () => {
     rpc().setData("get_poll_results_bulk", [
       { poll_id: "p1", result: { visible: true, counts: "4,5", total: "9", my_vote: "1" } },
     ]);
@@ -800,7 +806,7 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
       visible: true,
       my_vote: null,
       total: 0,
-      counts: [],
+      counts: {},
     });
   });
 
@@ -828,14 +834,14 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
 
 describe("głosowanie", () => {
   it("przekazuje ankietę i indeks opcji, oddaje świeże wyniki", async () => {
-    rpc().setData("vote_poll", { visible: true, my_vote: 0, total: 1, counts: [1, 0] });
+    rpc().setData("vote_poll", { visible: true, my_vote: 0, total: 1, counts: { 0: 1 } });
 
     const results = await votePoll("p1", 0);
 
     const call = rpc().lastCall("vote_poll");
     expect(call?.arg("p_poll_id")).toBe("p1");
     expect(call?.arg("p_option_idx")).toBe(0);
-    expect(results).toEqual({ visible: true, my_vote: 0, total: 1, counts: [1, 0] });
+    expect(results).toEqual({ visible: true, my_vote: 0, total: 1, counts: { 0: 1 } });
   });
 
   it("odmowa (zamknięte okno, zła opcja) leci dalej jako błąd", async () => {
@@ -851,7 +857,7 @@ describe("głosowanie", () => {
       visible: false,
       my_vote: null,
       total: 0,
-      counts: [],
+      counts: {},
     });
   });
 });

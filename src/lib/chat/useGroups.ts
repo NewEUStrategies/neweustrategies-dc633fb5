@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { chatKeys } from "./keys";
+import type { ConversationMember } from "./types";
 
 function useInvalidateConversations() {
   const qc = useQueryClient();
@@ -12,19 +13,21 @@ function useInvalidateConversations() {
   return () => void qc.invalidateQueries({ queryKey: chatKeys.conversations(user?.id) });
 }
 
-/** Ile osób jest w kręgu; `null`, gdy nie udało się tego sprawdzić. */
-async function countMembers(conversationId: string): Promise<number | null> {
+/** Kto z wybranych nie wszedł do kręgu; bez odczytu składu nie wskazujemy nikogo. */
+async function findSkipped(conversationId: string, wanted: string[]): Promise<string[]> {
   const { data, error } = await supabase.rpc("my_conversation_members", {
     p_conversation_ids: [conversationId],
   });
-  const members = data?.[0]?.members;
-  return !error && Array.isArray(members) ? members.length : null;
+  if (error || !data?.[0]) return [];
+  const members = data[0].members as unknown as ConversationMember[];
+  const inside = new Set(members.map((member) => member.user_id));
+  return wanted.filter((id) => !inside.has(id));
 }
 
 export interface CreatedGroup {
   conversationId: string;
-  /** Baza pomija osoby, których nie wolno dodać, i nie mówi kogo - tylko tyle wiemy. */
-  someSkipped: boolean;
+  /** Osoby, których baza nie dodała - bez podania powodu. */
+  skipped: string[];
 }
 
 export function useCreateGroup() {
@@ -36,27 +39,36 @@ export function useCreateGroup() {
         p_member_ids: args.memberIds,
       });
       if (error) throw error;
-      const members = await countMembers(data);
-      return {
-        conversationId: data,
-        someSkipped: members !== null && members < args.memberIds.length + 1,
-      };
+      return { conversationId: data, skipped: await findSkipped(data, args.memberIds) };
     },
     onSuccess: invalidate,
   });
 }
 
-/** Tylko właściciel; oddaje liczbę osób, które naprawdę dołączyły. */
+export interface AddedMembers {
+  /** Ile osób naprawdę dołączyło. */
+  added: number;
+  /** Osoby, których baza nie dodała - bez podania powodu. */
+  skipped: string[];
+}
+
+/** Tylko właściciel. */
 export function useAddGroupMembers() {
   const invalidate = useInvalidateConversations();
   return useMutation({
-    mutationFn: async (args: { conversationId: string; memberIds: string[] }): Promise<number> => {
+    mutationFn: async (args: {
+      conversationId: string;
+      memberIds: string[];
+    }): Promise<AddedMembers> => {
       const { data, error } = await supabase.rpc("add_group_members", {
         p_conversation_id: args.conversationId,
         p_member_ids: args.memberIds,
       });
       if (error) throw error;
-      return data ?? 0;
+      const added = data ?? 0;
+      if (added === args.memberIds.length) return { added, skipped: [] };
+      if (added === 0) return { added, skipped: args.memberIds };
+      return { added, skipped: await findSkipped(args.conversationId, args.memberIds) };
     },
     onSuccess: invalidate,
   });

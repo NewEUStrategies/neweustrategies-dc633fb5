@@ -95,6 +95,7 @@ vi.mock("sonner", () => ({
 import { supabaseRpcStub } from "@/test/supabase/rpc";
 import { subscribeExpertRequestDialog } from "@/lib/chat/expertRequestDialogBus";
 import { EXPERT_GATE_SENTINELS } from "@/lib/chat/startConversationErrors";
+import { ContactSearch } from "../ContactSearch";
 import { NewChatSearch } from "../NewChatSearch";
 import { DemoBotListItem } from "../DemoBotListItem";
 
@@ -205,6 +206,42 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe("ContactSearch - pomijanie członków kręgu", () => {
+  const circle = Array.from({ length: 30 }, (_, i) => `user-circle-${i}`);
+  const renderExcluding = (outside: ChatContactHit[]) => {
+    const everyone = [...circle.map((id) => chatContactHit({ id, display_name: id })), ...outside];
+    rpcStub().setResponse("search_chat_contacts", (call) =>
+      ok(
+        everyone
+          .slice(0, Number(call.arg("p_limit")))
+          .map((hit) => ({ ...hit, total_count: everyone.length })),
+      ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ContactSearch
+          excludeIds={new Set(circle)}
+          renderPerson={(_person, content) => <button type="button">{content}</button>}
+        />
+      </QueryClientProvider>,
+    );
+  };
+
+  it("pierwsza porcja z samych członków nie zasłania osób, które da się dodać", async () => {
+    renderExcluding([ZOFIA, JAN]);
+    expect(await personRow("Zofia Testowa")).toBeInTheDocument();
+    expect(resultRows()).toHaveLength(2);
+    expect(screen.queryByText(contacts.allInCircle)).toBeNull();
+    // Nikogo nie ucięto, więc licznik „Pokazujemy 2 z 32" kłamałby.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("gdy naprawdę wszyscy są już w kręgu, mówi to wprost", async () => {
+    renderExcluding([]);
+    expect(await screen.findByText(contacts.allInCircle)).toBeInTheDocument();
+  });
 });
 
 describe("NewChatSearch - pusta fraza", () => {

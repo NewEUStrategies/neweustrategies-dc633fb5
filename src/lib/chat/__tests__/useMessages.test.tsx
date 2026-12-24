@@ -11,7 +11,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   BASE_ISO,
   CHAT_IDS,
@@ -29,6 +29,7 @@ import {
 const h = vi.hoisted(() => ({
   auth: { uid: "user-me" as string | null, tenantId: "tenant-alfa" as string | null },
   toastError: vi.fn(),
+  rpc: vi.fn(async (): Promise<unknown> => ({ data: null, error: null })),
 }));
 
 // Atrapy modułowe muszą powstać w fabryce `vi.mock` (hoisting), więc trzymamy
@@ -46,7 +47,7 @@ vi.mock("@/integrations/supabase/client", async () => {
       from: from.from,
       channel: realtime.channel,
       removeChannel: realtime.removeChannel,
-      rpc: vi.fn(async () => ({ data: null, error: null })),
+      rpc: h.rpc,
     },
   };
 });
@@ -73,8 +74,10 @@ import {
   useSendMessage,
   useToggleReaction,
 } from "../useMessages";
+import { getDraft } from "../drafts";
 import { chatKeys } from "../keys";
 import { upsertMessageInCache, type MessagesData } from "../messageCache";
+import { cancelOutgoing, clearOutbox, hasOutgoing } from "../outbox";
 import { orderThreadMessages } from "../thread";
 
 type FromStub = ReturnType<typeof supabaseFromStub>;
@@ -612,6 +615,109 @@ describe("wysyłka a wczytywanie historii", () => {
     await act(async () => result.current.mutate({ ...input, id: "moja-1" }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(bodies(client)).toEqual(["ważna treść"]);
+  });
+});
+
+describe("wysyłka bez sieci i paczki plików", () => {
+  const bodies = (client: QueryClient) =>
+    client.getQueryData<MessagesData>(messagesKey())?.pages.flatMap((p) => p.rows) ?? [];
+  const text = (body: string) =>
+    ({ id: `id-${body}`, conversationId: CHAT_IDS.conversation, kind: "text", body }) as const;
+  const photo = (body: string) => ({
+    ...text(body),
+    kind: "image" as const,
+    files: [
+      {
+        id: "p1",
+        name: "a.jpg",
+        file: new File(["x"], "a.jpg", { type: "image/jpeg" }),
+        previewUrl: "blob:a",
+      },
+    ],
+  });
+  /** Zapisy czekają na odpowiedź, którą test oddaje w wybranej chwili. */
+  let inserts: Array<{ body: unknown; answer: (result: SupabaseResult) => void }> = [];
+
+  function openSender(client: QueryClient) {
+    inserts = [];
+    db().setResponse(
+      "messages",
+      ((chain: { argsOf: (method: string) => unknown[] }) =>
+        new Promise<SupabaseResult>((answer) => {
+          const [row] = chain.argsOf("insert") as [{ body: string }];
+          inserts.push({ body: row.body, answer });
+        })) as never,
+    );
+    return renderHook(() => useSendMessage(), { wrapper: wrapperFor(client) }).result;
+  }
+  const sent = () => inserts.map((insert) => insert.body);
+
+  afterEach(async () => {
+    onlineManager.setOnline(true);
+    clearOutbox();
+    await act(async () => inserts.forEach((insert) => insert.answer(fail("koniec testu"))));
+  });
+
+  it("REGRESJA: wiadomości napisane bez sieci zapisują się po kolei, także po odmowie jednej z nich", async () => {
+    const send = openSender(makeClient());
+    onlineManager.setOnline(false);
+    for (const body of ["1", "2", "3"]) {
+      await act(async () => send.current.mutate(text(body)));
+    }
+    expect(sent()).toEqual([]);
+
+    await act(async () => onlineManager.setOnline(true));
+    await waitFor(() => expect(sent()).toEqual(["1"]));
+    await act(async () => inserts[0].answer(fail("Failed to fetch")));
+    await waitFor(() => expect(sent()).toEqual(["1", "2"]));
+    await act(async () => inserts[1].answer(ok(messageRow({ id: "id-2" }))));
+    await waitFor(() => expect(sent()).toEqual(["1", "2", "3"]));
+  });
+
+  it("zapis, który utknął w sieci, zatrzymuje następny najwyżej na dziesięć sekund", async () => {
+    vi.useFakeTimers();
+    const send = openSender(makeClient());
+    await act(async () => send.current.mutate(text("utknęła")));
+    await act(async () => send.current.mutate(text("następna")));
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    expect(sent()).toEqual(["utknęła"]);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(sent()).toEqual(["utknęła", "następna"]);
+  });
+
+  it("tekst napisany po paczce zdjęć nie czeka, aż się wgra", async () => {
+    h.rpc.mockReturnValueOnce(new Promise(() => {}));
+    const send = openSender(makeClient());
+    await act(async () => send.current.mutate(photo("podpis")));
+    await act(async () => send.current.mutate(text("tekst")));
+    await waitFor(() => expect(sent()).toEqual(["tekst"]));
+  });
+
+  it("REGRESJA: paczka przerwana bez sieci znika od razu i nie wychodzi po jej powrocie", async () => {
+    const client = makeClient();
+    const send = openSender(client);
+    onlineManager.setOnline(false);
+    await act(async () => send.current.mutate(photo("nie wysyłaj")));
+    expect(bodies(client).map((m) => m.body)).toEqual(["nie wysyłaj"]);
+
+    act(() => cancelOutgoing("id-nie wysyłaj"));
+    expect(bodies(client)).toEqual([]);
+
+    await act(async () => onlineManager.setOnline(true));
+    await waitFor(() => expect(hasOutgoing("id-nie wysyłaj")).toBe(false));
+    expect(sent()).toEqual([]);
+    expect(bodies(client)).toEqual([]);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("karta zamknięta w trakcie wysyłki zdjęć zostawia ich podpis w szkicu", async () => {
+    h.rpc.mockReturnValueOnce(new Promise(() => {}));
+    const send = openSender(makeClient());
+    await act(async () => send.current.mutate(photo("ważny podpis")));
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe("");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe("ważny podpis");
+    expect(localStorage.getItem(`nes.chat.drafts.${CHAT_IDS.me}`)).toContain("ważny podpis");
   });
 });
 

@@ -174,6 +174,11 @@ beforeEach(() => {
   rpc().setData("get_chat_peers", [ANNA, EWA]);
   rpc().setData("get_or_create_direct_conversation", "conv-zofia");
   rpc().setData("create_group_conversation", "conv-krag");
+  rpc().setData("my_chat_access", {
+    module_enabled: true,
+    can_start: true,
+    can_reach_gated: true,
+  });
   setMessages(() => ok(messageRow({ id: "msg-nowa", sender_id: ME })));
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
@@ -586,7 +591,7 @@ describe("krąg roboczy z wątku", () => {
     expect(titleField()).toHaveAccessibleDescription(
       `${share.circleHint}\n${share.circleFirstMessage}`,
     );
-    expect([...new Set(rpc().names())]).toEqual(["search_chat_contacts"]);
+    expect(new Set(rpc().names())).toEqual(new Set(["my_chat_access", "search_chat_contacts"]));
   });
 
   it("wątek zamknięty proponuje nazwę neutralną, Chatham dokłada przypomnienie", async () => {

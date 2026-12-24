@@ -7,7 +7,6 @@ import {
   Suspense,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -149,11 +148,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     action();
   };
 
-  // Zdjęcia wybrane w tej rozmowie nie mogą wyjść w następnej: pole ma klucz
-  // rozmowy, a pliki trzyma okno, które go nie ma.
-  const { clear: clearStaged } = staged;
-  useLayoutEffect(() => clearStaged, [clearStaged]);
-
   const resize = () => {
     const el = textareaRef.current;
     if (!el) return;
@@ -244,12 +238,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (!isCoarsePointer()) focusField();
   };
 
+  useEffect(() => {
+    if (replyTo) focusFieldWithMouse();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replyTo]);
+
   const addFiles = (files: File[]) => {
     staged.add(files);
     focusFieldWithMouse();
   };
 
   const attached = !editing && staged.items.length > 0;
+  const trayShown = attached || (!editing && staged.notice !== null);
   const plan = composerSubmitPlan({
     text,
     editing,
@@ -363,257 +363,271 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
   };
 
+  // Dwa rzędy kolumny okna: tacka oddaje miejsce, pole z „Wyślij" nigdy.
   return (
-    <div className={cn("border-t border-border/60 bg-card px-2 pb-2 pt-1.5", keyboard && "py-1")}>
-      <ComposerContextBar
-        state={replyBarState({ editing: !!editing, replyTo, replyToAuthor })}
-        mentionNames={mentionNames}
-        onCancelEdit={onCancelEdit}
-        onClearReply={() => onClearReply()}
-      />
-
-      {voice.uploading !== null && (
-        <div className="mb-1.5 rounded-[6px] bg-muted/60 px-2.5 py-1.5">
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{t("chat.voice.message")}</span>
-            <span className="shrink-0 tabular-nums">{voice.uploading}%</span>
-          </div>
-          <Progress value={voice.uploading} className="mt-1 h-1" />
-        </div>
-      )}
-
-      {!editing && (
+    <>
+      {trayShown && (
         <ChatAttachmentTray staged={staged} lang={lang} onEmptied={focusFieldWithMouse} />
       )}
+      <div
+        className={cn(
+          "shrink-0 bg-card px-2 pb-2 pt-1.5",
+          !trayShown && "border-t border-border/60",
+          keyboard && "py-1",
+        )}
+      >
+        <ComposerContextBar
+          state={replyBarState({ editing: !!editing, replyTo, replyToAuthor })}
+          mentionNames={mentionNames}
+          onCancelEdit={onCancelEdit}
+          onClearReply={() => onClearReply()}
+        />
 
-      {recorded ? (
-        <VoiceReview
-          voice={recorded}
-          onDelete={voice.discard}
-          onSend={press(voice.send)}
-          labels={{
-            review: t("chat.voice.review"),
-            delete: t("chat.voice.delete"),
-            send: t("chat.voice.send"),
-          }}
-        />
-      ) : voice.recording ? (
-        <VoiceRecordingBar
-          elapsed={formatVoiceDuration(voice.elapsed)}
-          onCancel={voice.cancel}
-          onStop={press(voice.stop)}
-          labels={{
-            recording: t("chat.voice.recording"),
-            cancel: t("chat.voice.cancel"),
-            stop: t("chat.voice.stop"),
-          }}
-        />
-      ) : (
-        // Card-style composer: pełnej szerokości pole tekstowe, a pod nim pasek
-        // narzędzi (emoji + załącznik po lewej, mikrofon/wyślij po prawej).
-        <div
-          className={cn(
-            "flex w-full gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground",
-            landscape ? "items-end" : "flex-col",
-            keyboard && "py-0",
-          )}
-        >
-          {/* `flex`, bo pole w zwykłym bloku dostaje pod spodem lukę linii. */}
-          <div className={cn("relative flex flex-col", landscape && "min-w-0 flex-1")}>
-            <textarea
-              data-chat-composer-input
-              ref={mention.setTextarea}
-              value={text}
-              rows={1}
-              // Safari na iOS ignoruje `off` i pokazuje pasek kart, haseł oraz
-              // adresów. `one-time-code` wyłącza ten AutoFill bez zmiany klawiatury.
-              autoComplete="one-time-code"
-              autoCapitalize="sentences"
-              spellCheck
-              inputMode="text"
-              enterKeyHint="send"
-              data-form-type="other"
-              data-lpignore="true"
-              data-1p-ignore="true"
-              data-bwignore="true"
-              {...(canMention ? mention.textareaProps : null)}
-              onChange={(e) => {
-                setText(e.target.value);
-                mention.handleValueChange(e.target);
-                resize();
-                emitTyping();
-              }}
-              onPaste={(e) => {
-                const files = editing ? [] : pastedFiles(e.clipboardData);
-                if (files.length === 0) return;
-                e.preventDefault();
-                addFiles(files);
-              }}
-              onKeyDown={(e) => {
-                // Enter zatwierdzający konwersję IME (np. japoński) nie wysyła.
-                if (e.keyCode === 229) return;
-                if (canMention) {
-                  mention.textareaProps.onKeyDown(e);
-                  if (e.defaultPrevented) return;
-                  // Klawiatura telefonu potrafi zgłosić Enter w trakcie składania
-                  // słowa. Podpowiedzi go wtedy nie biorą, a otwarta lista i tak
-                  // nie może wysłać wiadomości.
-                  if (mention.open && e.key === "Enter") {
+        {voice.uploading !== null && (
+          <div className="mb-1.5 rounded-[6px] bg-muted/60 px-2.5 py-1.5">
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{t("chat.voice.message")}</span>
+              <span className="shrink-0 tabular-nums">{voice.uploading}%</span>
+            </div>
+            <Progress value={voice.uploading} className="mt-1 h-1" />
+          </div>
+        )}
+
+        {recorded ? (
+          <VoiceReview
+            voice={recorded}
+            onDelete={voice.discard}
+            onSend={press(voice.send)}
+            labels={{
+              review: t("chat.voice.review"),
+              delete: t("chat.voice.delete"),
+              send: t("chat.voice.send"),
+            }}
+          />
+        ) : voice.recording ? (
+          <VoiceRecordingBar
+            elapsed={formatVoiceDuration(voice.elapsed)}
+            onCancel={voice.cancel}
+            onStop={press(voice.stop)}
+            labels={{
+              recording: t("chat.voice.recording"),
+              cancel: t("chat.voice.cancel"),
+              stop: t("chat.voice.stop"),
+            }}
+          />
+        ) : (
+          // Card-style composer: pełnej szerokości pole tekstowe, a pod nim pasek
+          // narzędzi (emoji + załącznik po lewej, mikrofon/wyślij po prawej).
+          <div
+            className={cn(
+              "flex w-full gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground",
+              landscape ? "items-end" : "flex-col",
+              keyboard && "py-0",
+            )}
+          >
+            {/* `flex`, bo pole w zwykłym bloku dostaje pod spodem lukę linii. */}
+            <div className={cn("relative flex flex-col", landscape && "min-w-0 flex-1")}>
+              <textarea
+                data-chat-composer-input
+                ref={mention.setTextarea}
+                value={text}
+                rows={1}
+                // Safari na iOS ignoruje `off` i pokazuje pasek kart, haseł oraz
+                // adresów. `one-time-code` wyłącza ten AutoFill bez zmiany klawiatury.
+                autoComplete="one-time-code"
+                autoCapitalize="sentences"
+                spellCheck
+                inputMode="text"
+                enterKeyHint="send"
+                data-form-type="other"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                {...(canMention ? mention.textareaProps : null)}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  mention.handleValueChange(e.target);
+                  resize();
+                  emitTyping();
+                }}
+                onPaste={(e) => {
+                  const files = editing ? [] : pastedFiles(e.clipboardData);
+                  if (files.length === 0) return;
+                  e.preventDefault();
+                  addFiles(files);
+                }}
+                onKeyDown={(e) => {
+                  // Enter zatwierdzający konwersję IME (np. japoński) nie wysyła.
+                  if (e.keyCode === 229) return;
+                  if (canMention) {
+                    mention.textareaProps.onKeyDown(e);
+                    if (e.defaultPrevented) return;
+                    // Klawiatura telefonu potrafi zgłosić Enter w trakcie składania
+                    // słowa. Podpowiedzi go wtedy nie biorą, a otwarta lista i tak
+                    // nie może wysłać wiadomości.
+                    if (mention.open && e.key === "Enter") {
+                      e.preventDefault();
+                      const picked = mention.suggestions[mention.highlight];
+                      if (picked) mention.choose(picked);
+                      return;
+                    }
+                  }
+                  // Najpierw odpowiedź, bo wybór plików trudniej odtworzyć.
+                  if (e.key === "Escape" && replyTo && !editing) {
                     e.preventDefault();
-                    const picked = mention.suggestions[mention.highlight];
-                    if (picked) mention.choose(picked);
+                    onClearReply();
                     return;
                   }
-                }
-                const intent = composerKeyIntent(e, { editing: !!editing, staged: attached });
-                if (keyIntentPreventsDefault(intent)) e.preventDefault();
-                // Anulowanie edycji NIE może dobiec do handlera Escape okna
-                // w doku - inaczej wyjście z edycji zamyka całą rozmowę.
-                if (keyIntentStopsPropagation(intent)) e.stopPropagation();
-                if (intent === "send") submit();
-                else if (intent === "cancel-edit") onCancelEdit();
-                else if (intent === "clear-staged") clearStaged();
-              }}
-              onBlur={closeMentions}
-              placeholder={placeholder}
-              aria-label={placeholder}
-              aria-invalid={limit.left < 0 || undefined}
-              aria-describedby={nearLimit ? limitId : undefined}
-              // Jeden wiersz na start zamiast globalnych 5rem: pole rośnie z treścią
-              // (`resize`), a miejsce należy się wiadomościom. `!`, bo globalne style pól
-              // spoza warstw rysowałyby drugą ramkę; fokus pokazuje ramka karty.
-              className={cn(
-                "max-h-[120px] min-h-8 w-full resize-none border-0! bg-transparent! px-1 py-1 leading-relaxed shadow-none! outline-none! placeholder:text-muted-foreground pointer-coarse:min-h-11",
-                keyboard && "max-h-14",
-              )}
-            />
-            {nearLimit && (
-              <span
-                id={limitId}
-                // Odlicza bez odczytywania każdego znaku; na głos idzie dopiero przekroczenie.
-                role={limit.left < 0 ? "alert" : undefined}
+                  const intent = composerKeyIntent(e, { editing: !!editing, staged: attached });
+                  if (keyIntentPreventsDefault(intent)) e.preventDefault();
+                  // Anulowanie edycji NIE może dobiec do handlera Escape okna
+                  // w doku - inaczej wyjście z edycji zamyka całą rozmowę.
+                  if (keyIntentStopsPropagation(intent)) e.stopPropagation();
+                  if (intent === "send") submit();
+                  else if (intent === "cancel-edit") onCancelEdit();
+                  else if (intent === "clear-staged") staged.clear();
+                }}
+                onBlur={closeMentions}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                aria-invalid={limit.left < 0 || undefined}
+                aria-describedby={nearLimit ? limitId : undefined}
+                // Jeden wiersz na start zamiast globalnych 5rem: pole rośnie z treścią
+                // (`resize`), a miejsce należy się wiadomościom. `!`, bo globalne style pól
+                // spoza warstw rysowałyby drugą ramkę; fokus pokazuje ramka karty.
                 className={cn(
-                  "px-1 text-[11px] leading-snug tabular-nums",
-                  limit.left < 0 ? "font-medium text-destructive" : "text-muted-foreground",
+                  "max-h-[120px] min-h-8 w-full resize-none border-0! bg-transparent! px-1 py-1 leading-relaxed shadow-none! outline-none! placeholder:text-muted-foreground pointer-coarse:min-h-11",
+                  keyboard && "max-h-14",
                 )}
-              >
-                {limit.left < 0
-                  ? t(`chat.tooLong.${limit.field}`, { max: limit.max, over: -limit.left })
-                  : t("chat.tooLong.left", { left: limit.left })}
-              </span>
-            )}
-            {mention.open && (
-              <Suspense fallback={null}>
-                <MentionSuggestionList
-                  placement="top"
-                  label={t("chat.group.mentionListLabel")}
-                  listId={mention.listId}
-                  suggestions={mention.suggestions}
-                  isFetching={mention.isFetching}
-                  highlight={mention.highlight}
-                  onHighlight={mention.setHighlight}
-                  onChoose={mention.choose}
-                  onNoRoom={mention.dismiss}
-                />
-              </Suspense>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center justify-between gap-2">
-            <div className="flex items-center gap-0.5">
-              <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(TOOL, emojiOpen && "bg-muted text-foreground")}
-                    aria-label={t("chat.emoji")}
-                    title={t("chat.emoji")}
-                  >
-                    <Smile className="h-4 w-4" aria-hidden />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  side="top"
-                  align="start"
-                  sideOffset={8}
-                  className="w-auto overflow-hidden rounded-[6px] border-border/60 bg-popover p-0 shadow-xl"
+              />
+              {nearLimit && (
+                <span
+                  id={limitId}
+                  // Odlicza bez odczytywania każdego znaku; na głos idzie dopiero przekroczenie.
+                  role={limit.left < 0 ? "alert" : undefined}
+                  className={cn(
+                    "px-1 text-[11px] leading-snug tabular-nums",
+                    limit.left < 0 ? "font-medium text-destructive" : "text-muted-foreground",
+                  )}
                 >
-                  <Suspense
-                    fallback={<div className="h-[264px] w-[288px] animate-pulse bg-muted/40" />}
-                  >
-                    <EmojiPicker onPick={insertEmoji} />
-                  </Suspense>
-                </PopoverContent>
-              </Popover>
-
-              {!editing && (
-                <AttachmentPicker
-                  onFiles={addFiles}
-                  label={t("chat.attach")}
-                  title={`${t("chat.attach")} (${MAX_BATCH_FILES}, ${formatBytes(MAX_BATCH_BYTES, lang)})`}
-                  className={TOOL}
-                >
-                  <Paperclip className="h-4 w-4" aria-hidden />
-                </AttachmentPicker>
+                  {limit.left < 0
+                    ? t(`chat.tooLong.${limit.field}`, { max: limit.max, over: -limit.left })
+                    : t("chat.tooLong.left", { left: limit.left })}
+                </span>
               )}
-
-              {/* Szybka emotka znika, gdy jest co wysłać - tak obiecuje okno wyglądu. */}
-              {quickEmojiVisible(surface) && (
-                <button
-                  type="button"
-                  onClick={() => sendQuickEmoji()}
-                  disabled={uploadingVoice}
-                  className={cn(TOOL, "text-base leading-none")}
-                  aria-label={t("chat.quickEmojiSend", { emoji: quickEmoji })}
-                  title={t("chat.quickEmojiSend", { emoji: quickEmoji })}
-                >
-                  <span aria-hidden>{quickEmoji}</span>
-                </button>
+              {mention.open && (
+                <Suspense fallback={null}>
+                  <MentionSuggestionList
+                    placement="top"
+                    label={t("chat.group.mentionListLabel")}
+                    listId={mention.listId}
+                    suggestions={mention.suggestions}
+                    isFetching={mention.isFetching}
+                    highlight={mention.highlight}
+                    onHighlight={mention.setHighlight}
+                    onChoose={mention.choose}
+                    onNoRoom={mention.dismiss}
+                  />
+                </Suspense>
               )}
             </div>
 
-            {primaryAction === "record" ? (
-              // Puste pole pokazuje mikrofon; tekst albo plik zamienia go na wysyłkę.
-              <button
-                type="button"
-                onClick={press(voice.start)}
-                disabled={uploadingVoice}
-                className={cn(TOOL, "shrink-0 text-[var(--chat-user-to)]")}
-                aria-label={t("chat.voice.record")}
-                title={t("chat.voice.record")}
-              >
-                <Mic className="h-4.5 w-4.5" aria-hidden />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={press(submit)}
-                disabled={plan.kind === "none" || plan.kind === "blocked"}
-                className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                style={{ color: "var(--chat-user-foreground)" }}
-                data-icon-inherit
-                aria-label={sendLabel}
-                title={sendLabel}
-              >
-                {editing ? (
-                  <Check className="h-4 w-4" aria-hidden />
-                ) : waiting ? (
-                  <Loader2
-                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                    aria-hidden
-                  />
-                ) : (
-                  <Send className="h-4 w-4" aria-hidden />
+            <div className="flex shrink-0 items-center justify-between gap-2">
+              <div className="flex items-center gap-0.5">
+                <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(TOOL, emojiOpen && "bg-muted text-foreground")}
+                      aria-label={t("chat.emoji")}
+                      title={t("chat.emoji")}
+                    >
+                      <Smile className="h-4 w-4" aria-hidden />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="top"
+                    align="start"
+                    sideOffset={8}
+                    className="w-auto overflow-hidden rounded-[6px] border-border/60 bg-popover p-0 shadow-xl"
+                  >
+                    <Suspense
+                      fallback={<div className="h-[264px] w-[288px] animate-pulse bg-muted/40" />}
+                    >
+                      <EmojiPicker onPick={insertEmoji} />
+                    </Suspense>
+                  </PopoverContent>
+                </Popover>
+
+                {!editing && (
+                  <AttachmentPicker
+                    onFiles={addFiles}
+                    label={t("chat.attach")}
+                    title={`${t("chat.attach")} (${MAX_BATCH_FILES}, ${formatBytes(MAX_BATCH_BYTES, lang)})`}
+                    className={TOOL}
+                  >
+                    <Paperclip className="h-4 w-4" aria-hidden />
+                  </AttachmentPicker>
                 )}
-                <span className={cn("hidden", !landscape && "sm:inline")}>
-                  {editing ? t("chat.saveEdit") : t("chat.send")}
-                </span>
-              </button>
-            )}
+
+                {/* Szybka emotka znika, gdy jest co wysłać - tak obiecuje okno wyglądu. */}
+                {quickEmojiVisible(surface) && (
+                  <button
+                    type="button"
+                    onClick={() => sendQuickEmoji()}
+                    disabled={uploadingVoice}
+                    className={cn(TOOL, "text-base leading-none")}
+                    aria-label={t("chat.quickEmojiSend", { emoji: quickEmoji })}
+                    title={t("chat.quickEmojiSend", { emoji: quickEmoji })}
+                  >
+                    <span aria-hidden>{quickEmoji}</span>
+                  </button>
+                )}
+              </div>
+
+              {primaryAction === "record" ? (
+                // Puste pole pokazuje mikrofon; tekst albo plik zamienia go na wysyłkę.
+                <button
+                  type="button"
+                  onClick={press(voice.start)}
+                  disabled={uploadingVoice}
+                  className={cn(TOOL, "shrink-0 text-[var(--chat-user-to)]")}
+                  aria-label={t("chat.voice.record")}
+                  title={t("chat.voice.record")}
+                >
+                  <Mic className="h-4.5 w-4.5" aria-hidden />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={press(submit)}
+                  disabled={plan.kind === "none" || plan.kind === "blocked"}
+                  className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  style={{ color: "var(--chat-user-foreground)" }}
+                  data-icon-inherit
+                  aria-label={sendLabel}
+                  title={sendLabel}
+                >
+                  {editing ? (
+                    <Check className="h-4 w-4" aria-hidden />
+                  ) : waiting ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Send className="h-4 w-4" aria-hidden />
+                  )}
+                  <span className={cn("hidden", !landscape && "sm:inline")}>
+                    {editing ? t("chat.saveEdit") : t("chat.send")}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 });

@@ -6,7 +6,6 @@
 //
 // RODO: żadnych prawdziwych osób ani treści - nadawcy to identyfikatory
 // z `CHAT_IDS`, adresy w domenie `example.com`, treści zmyślone.
-import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceClock } from "@/test/time";
 import {
@@ -26,7 +25,7 @@ import { chatPl } from "@/lib/i18n-chat";
 import { axeViolations, summarize } from "@/test/axe";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/attachments";
-import { createStagingStore } from "@/lib/chat/stagedFiles";
+import { clearStagedFiles, stagedFilesFor } from "@/lib/chat/stagedFiles";
 import { useStagedFiles } from "@/lib/chat/useStagedFiles";
 import {
   __resetDraftsForTests,
@@ -132,8 +131,10 @@ type HarnessProps = Omit<ChatComposerProps, "staged">;
 
 /** Pliki trzyma okno rozmowy - tak jak w `ChatWindow`. */
 function ComposerInWindow(props: HarnessProps) {
-  const [store] = useState(() => createStagingStore());
-  const staged = useStagedFiles({ lang: props.lang, store });
+  const staged = useStagedFiles({
+    lang: props.lang,
+    store: stagedFilesFor(CHAT_IDS.me, props.conversationId),
+  });
   return <ChatComposer {...props} staged={staged} />;
 }
 
@@ -231,6 +232,7 @@ beforeEach(() => {
   h.recorder.finish = vi.fn(async (): Promise<RecordedVoice | null> => null);
   h.recorder.cancel = vi.fn();
   h.recorderOptions = null;
+  clearStagedFiles();
   createdObjectUrls = [];
   revokedObjectUrls = [];
   let seq = 0;
@@ -530,6 +532,19 @@ it("mówi oknu, czy pole zajmuje nowa wiadomość - edycja się nie liczy", asyn
   expect(busyRef.current).toBe(false);
 });
 
+it("odpowiedź od razu daje pisać, ale pod palcem nie wysuwa klawiatury", async () => {
+  const { rerender, props } = renderComposer();
+  rerender(<ComposerInWindow {...props} replyTo={chatMessage({ id: "pierwsza" })} />);
+  await waitFor(() => expect(textarea()).toHaveFocus());
+
+  textarea().blur();
+  stubTouchScreen(390, 844);
+  rerender(<ComposerInWindow {...props} replyTo={chatMessage({ id: "druga" })} />);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(textarea()).not.toHaveFocus();
+  vi.unstubAllGlobals();
+});
+
 describe("pliki", () => {
   const trayNames = () =>
     [...document.querySelectorAll("li[data-staged]")].map((tile) => tile.getAttribute("title"));
@@ -684,6 +699,15 @@ describe("pliki", () => {
     expect(screen.queryByText(/znikną/)).toBeNull();
   });
 
+  it("Escape przy odpowiedzi zdejmuje odpowiedź, a pliki zostawia", async () => {
+    const { container, props } = renderComposer({ replyTo: chatMessage({ id: "cytowana" }) });
+    await pickFiles(container, photo("a.png"));
+    // Okno w doku zamyka się Escape, którego nikt wcześniej nie obsłużył.
+    expect(fireEvent.keyDown(textarea(), { key: "Escape" })).toBe(false);
+    expect(props.onClearReply).toHaveBeenCalledWith();
+    expect(trayNames()).toEqual(["a.png"]);
+  });
+
   it("Escape zdejmuje wybrane pliki i zwalnia podglądy", async () => {
     const { container } = renderComposer();
     await pickFiles(container, photo("a.png"), photo("b.png"));
@@ -692,15 +716,28 @@ describe("pliki", () => {
     expect(revokedObjectUrls).toEqual(createdObjectUrls);
   });
 
-  it("zdjęcia wybrane w tej rozmowie nie przechodzą do następnej", async () => {
+  it("wybrane pliki czekają w swojej rozmowie, gdy okno pokaże inną albo zniknie", async () => {
     const { container, rerender, props } = renderComposer();
     const inWindow = (conversationId: string) => (
-      <ComposerInWindow {...props} key="okno" conversationId={conversationId} />
+      <ComposerInWindow {...props} key={conversationId} conversationId={conversationId} />
     );
     rerender(inWindow("rozmowa-1"));
     await pickFiles(container, photo("a.png"));
+    rerender(inWindow("rozmowa-2"));
+    expect(trayNames()).toEqual([]);
     rerender(<div />);
-    expect(revokedObjectUrls).toEqual(createdObjectUrls);
+    rerender(inWindow("rozmowa-1"));
+    expect(trayNames()).toEqual(["a.png"]);
+    expect(revokedObjectUrls).toEqual([]);
+  });
+
+  it("tacka oddaje miejsce, a rząd z „Wyślij” nigdy - ekran telefonu go nie utnie", async () => {
+    const { container } = renderComposer();
+    await pickFiles(container, photo("a.png"));
+    const [tray, row] = container.children;
+    expect(row).toContainElement(screen.getByRole("button", { name: t.send }));
+    expect(row).toHaveClass("shrink-0");
+    expect(tray).toHaveClass("shrink-[999]");
   });
 
   it("przy edycji nie da się dołożyć plików do wysłanej wiadomości", async () => {

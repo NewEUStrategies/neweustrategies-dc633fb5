@@ -80,7 +80,7 @@ import type { CommunityModulesSettings, CommunityStats } from "@/lib/admin/commu
 import type { NetworkStats, UserReportRow } from "@/lib/admin/network";
 
 const h = vi.hoisted(() => ({
-  /** Role oddawane przez atrapę `useAuth` - czyta je wyłącznie `AdminBiStrip`. */
+  /** Role oddawane przez atrapę `useAuth` - czytają je `AdminBiStrip` i akcje serwisowe. */
   roles: ["admin"] as string[],
   /** Zalogowany - kolejka zgłoszeń rozpoznaje po nim sprawy, których nie rozstrzygnie. */
   userId: null as string | null,
@@ -105,12 +105,12 @@ const h = vi.hoisted(() => ({
   purgeCount: 0,
   purgeHolds: false,
   releasePurge: null as (() => void) | null,
-  purgeFails: false,
+  purgeFails: null as string | null,
   remindersCalls: 0,
   remindersCount: 0,
   remindersHolds: false,
   releaseReminders: null as (() => void) | null,
-  remindersFails: false,
+  remindersFails: null as string | null,
   toastSuccess: [] as string[],
   toastError: [] as string[],
 }));
@@ -145,7 +145,7 @@ vi.mock("@/lib/admin/community", () => ({
         h.releasePurge = resolve;
       });
     }
-    if (h.purgeFails) throw new Error("test: purge odrzucony");
+    if (h.purgeFails) throw new Error(h.purgeFails);
     return h.purgeCount;
   },
   runEventReminders: async (): Promise<number> => {
@@ -155,7 +155,7 @@ vi.mock("@/lib/admin/community", () => ({
         h.releaseReminders = resolve;
       });
     }
-    if (h.remindersFails) throw new Error("test: przypomnienia odrzucone");
+    if (h.remindersFails) throw new Error(h.remindersFails);
     return h.remindersCount;
   },
 }));
@@ -190,6 +190,7 @@ vi.mock("@/lib/admin/network", async (importOriginal) => ({
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
     roles: h.roles,
+    isSuperAdmin: h.roles.includes("super_admin"),
     loading: false,
     user: h.userId ? { id: h.userId } : null,
   }),
@@ -364,12 +365,12 @@ beforeEach(() => {
   h.purgeCount = 0;
   h.purgeHolds = false;
   h.releasePurge = null;
-  h.purgeFails = false;
+  h.purgeFails = null;
   h.remindersCalls = 0;
   h.remindersCount = 0;
   h.remindersHolds = false;
   h.releaseReminders = null;
-  h.remindersFails = false;
+  h.remindersFails = null;
   h.toastSuccess = [];
   h.toastError = [];
 });
@@ -380,10 +381,11 @@ describe("pulpit społeczności - sklejenie trasy i gdzie stoi bramka uprawnień
   it("head() ustawia tytuł karty przeglądarki", async () => {
     // Czytamy DWIEMA drogami: wprost (kontrakt funkcji) i przez zamontowany
     // router (to, co faktycznie trafiłoby do `<HeadContent/>`).
-    expect(routeHead(CommunityIndexRoute).meta).toContainEqual({ title: "Community · Admin" });
+    const title = "Społeczność | New European Strategies";
+    expect(routeHead(CommunityIndexRoute).meta).toContainEqual({ title });
 
     const { meta } = await mountOverview();
-    expect(meta()).toContainEqual({ title: "Community · Admin" });
+    expect(meta()).toContainEqual({ title });
   });
 
   it("ta trasa NIE bramkuje dostępu sama - renderuje się bez pytania o rolę", async () => {
@@ -732,6 +734,33 @@ describe("pulpit społeczności - przechowywanie plików z czatu", () => {
 });
 
 describe("pulpit społeczności - akcje serwisowe", () => {
+  // Zadania działają w całej instalacji, więc serwer wpuszcza tylko administratora platformy.
+  beforeEach(() => {
+    h.roles = ["super_admin"];
+  });
+
+  it.each(["admin", "editor"])("%s nie widzi akcji, których serwer mu odmówi", async (role) => {
+    h.roles = [role];
+    await mountOverview();
+    await screen.findByText(t("adminCommunity.overview.noOpenReports"));
+    expect(screen.queryByText(t("adminCommunity.overview.maintenanceActions"))).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("adminCommunity.overview.runEventReminders") }),
+    ).toBeNull();
+  });
+
+  it("odmowa z powodu roli mówi, kto może to zrobić", async () => {
+    h.purgeFails = "Forbidden: platform admin role (super_admin) required";
+    await mountOverview();
+    fireEvent.click(purgeButton());
+    await waitFor(() =>
+      expect(h.toastError).toEqual([t("adminCommunity.overview.platformAdminOnly")]),
+    );
+  });
+
   const purgeButton = () =>
     screen.getByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") });
   const remindersButton = () =>
@@ -775,7 +804,7 @@ describe("pulpit społeczności - akcje serwisowe", () => {
   });
 
   it("odmowa czyszczenia mówi o błędzie - cisza sugerowałaby, że kolejka zniknęła", async () => {
-    h.purgeFails = true;
+    h.purgeFails = "test: purge odrzucony";
     await mountOverview();
     fireEvent.click(purgeButton());
     await waitFor(() => expect(h.toastError).toContain(t("adminCommunity.overview.purgeFailed")));
@@ -810,7 +839,7 @@ describe("pulpit społeczności - akcje serwisowe", () => {
   });
 
   it("odmowa przypomnień mówi o błędzie zamiast udawać wysyłkę", async () => {
-    h.remindersFails = true;
+    h.remindersFails = "test: przypomnienia odrzucone";
     await mountOverview();
     fireEvent.click(remindersButton());
     await waitFor(() =>

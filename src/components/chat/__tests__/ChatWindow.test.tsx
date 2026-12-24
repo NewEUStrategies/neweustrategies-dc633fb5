@@ -51,7 +51,6 @@ const h = vi.hoisted(() => ({
   toast: { error: vi.fn(), success: vi.fn() },
   sendTyping: vi.fn(),
   discardFailed: vi.fn(),
-  prefetchedPaths: [] as string[],
   mutations: {} as Record<string, MutationRecord>,
   composerProps: null as Record<string, unknown> | null,
   searchBarProps: null as Record<string, unknown> | null,
@@ -165,9 +164,6 @@ vi.mock("@/lib/chat/attachments", async () => {
     await vi.importActual<typeof import("@/lib/chat/attachments")>("@/lib/chat/attachments");
   return {
     ...actual,
-    usePrefetchAttachmentUrls: (paths: ReadonlyArray<string>) => {
-      h.prefetchedPaths = [...paths];
-    },
     useAttachmentUrl: () => ({ data: undefined, isSuccess: false }),
   };
 });
@@ -264,7 +260,6 @@ beforeEach(() => {
   h.toast.success.mockReset();
   h.sendTyping.mockReset();
   h.discardFailed.mockReset();
-  h.prefetchedPaths = [];
   h.composerProps = null;
   h.searchBarProps = null;
   h.mediaPanelProps = null;
@@ -326,6 +321,35 @@ describe("ChatWindow - nagłówek wątku bezpośredniego", () => {
     renderWindow();
     expect(screen.queryByRole("button", { name: chatPl.chat.inbox.backToList })).toBeNull();
   });
+});
+
+it("telefon 320 px: szukanie i pliki schodzą z nagłówka do menu", () => {
+  const phone = stubTouchScreen(320, 568);
+  renderWindow();
+  const inHeader = (name: string) => screen.queryByRole("button", { name });
+  expect(inHeader(chatPl.chat.search.inConversation)).toBeNull();
+  expect(inHeader(chatPl.chat.mediaPanel.title)).toBeNull();
+
+  openMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: chatPl.chat.search.inConversation }));
+  expect(screen.getByTestId("search-bar")).toBeTruthy();
+  openMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: chatPl.chat.mediaPanel.title }));
+  expect(screen.getByTestId("media-panel")).toBeTruthy();
+
+  phone.resize(390, 844);
+  expect(inHeader(chatPl.chat.search.inConversation)).toBeInTheDocument();
+  openMenu();
+  expect(screen.queryByRole("menuitem", { name: chatPl.chat.search.inConversation })).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+it("lecąca wiadomość nie wychodzi nad nagłówek rozmowy", () => {
+  const { container } = renderWindow();
+  const stage = container.querySelector("[inert]")?.parentElement;
+  expect(stage).toHaveClass("relative");
+  expect(stage).toContainElement(screen.getByTestId("composer"));
+  expect(stage).not.toContainElement(screen.getByRole("button", { name: chatPl.chat.menu.title }));
 });
 
 it("telefon poziomo z klawiaturą: nagłówek wątku oddaje miejsce wiadomościom", () => {
@@ -702,22 +726,7 @@ describe("ChatWindow - wyszukiwanie i skok", () => {
   });
 });
 
-describe("ChatWindow - załączniki i stan pusty", () => {
-  it("podpisuje batchem tylko żywe, potwierdzone załączniki", () => {
-    h.messages = [
-      chatMessage({ id: "img", kind: "image", attachment_path: "t/c/u/a.png" }),
-      chatMessage({
-        id: "gone",
-        kind: "image",
-        attachment_path: "t/c/u/b.png",
-        deleted_at: isoOffset(-1),
-      }),
-      chatMessage({ id: "pending", kind: "image", attachment_path: "t/c/u/c.png", pending: true }),
-    ];
-    renderWindow();
-    expect(h.prefetchedPaths).toEqual(["t/c/u/a.png"]);
-  });
-
+describe("ChatWindow - stan pusty", () => {
   it("brak wczytanej rozmowy renderuje placeholder nagłówka bez wywrotki", () => {
     h.views = [];
     h.messages = [];
@@ -753,6 +762,9 @@ describe("ChatWindow - historia", () => {
         responded_at: isoOffset(-60),
         updated_at: isoOffset(-60),
         counterpart_name: "Anna Nowak",
+        questions: [],
+        expected_answers: null,
+        external_links: [],
       },
     ];
     renderWindow();

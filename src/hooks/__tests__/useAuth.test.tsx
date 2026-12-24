@@ -117,7 +117,7 @@ import {
   AuthProvider,
   ROLE_SETTLE_TIMEOUT_MS,
   SESSION_SETTLE_TIMEOUT_MS,
-  SIGN_OUT_CLEANUP_LIMIT_MS,
+  SIGN_OUT_STEP_LIMIT_MS,
   useAuth,
   useRequiredTenant,
 } from "@/hooks/useAuth";
@@ -570,7 +570,7 @@ describe("AuthProvider - porządki przed końcem sesji", () => {
     await signIn();
     vi.useFakeTimers();
     clickSignOut();
-    await act(() => vi.advanceTimersByTimeAsync(SIGN_OUT_CLEANUP_LIMIT_MS - 1));
+    await act(() => vi.advanceTimersByTimeAsync(SIGN_OUT_STEP_LIMIT_MS - 1));
     expect(h.cleanUp).toHaveBeenCalledTimes(1);
     expect(h.signOutMock).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(1));
@@ -584,6 +584,25 @@ describe("AuthProvider - porządki przed końcem sesji", () => {
     clickSignOut();
     await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/"));
     expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["serwer nie przyjął wylogowania", async () => ({ error: new Error("Failed to fetch") })],
+    ["sieć rzuciła błędem", async () => Promise.reject(new Error("offline"))],
+    ["sieć nie odpowiada", () => new Promise(() => {})],
+  ])("%s: sesja i tak znika z tej przeglądarki", async (_, answer) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.signOutMock.mockImplementation(answer);
+    await signIn();
+    localStorage.setItem("sb-test-auth-token", "sesja");
+    localStorage.setItem("theme", "dark");
+    vi.useFakeTimers();
+    clickSignOut();
+    await act(() => vi.advanceTimersByTimeAsync(2 * SIGN_OUT_STEP_LIMIT_MS));
+    expect(h.signOutMock.mock.calls).toEqual([[], [{ scope: "local" }]]);
+    expect(Object.keys(localStorage)).toEqual(["theme"]);
+    expect(window.location.assign).toHaveBeenCalledWith("/");
+    localStorage.clear();
   });
 
   it("wygasła sesja ich nie uruchamia: szkice czekają na ponowne logowanie", async () => {

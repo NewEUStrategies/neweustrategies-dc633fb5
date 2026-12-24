@@ -74,8 +74,13 @@ const POLL: PublicPoll = {
   ends_at: null,
 };
 
-const HIDDEN: PollResults = { visible: false, my_vote: null, total: 0, counts: [] };
-const VISIBLE: PollResults = { visible: true, my_vote: 1, total: 40, counts: [10, 26, 4] };
+const HIDDEN: PollResults = { visible: false, my_vote: null, total: 0, counts: {} };
+const VISIBLE: PollResults = {
+  visible: true,
+  my_vote: 1,
+  total: 40,
+  counts: { 0: 10, 1: 26, 2: 4 },
+};
 
 function renderCard(
   over: {
@@ -83,6 +88,7 @@ function renderCard(
     results?: PollResults | undefined;
     lang?: "pl" | "en";
     userId?: string | null;
+    deniedNote?: string;
   } = {},
 ) {
   return renderWithQueryClient(
@@ -91,6 +97,7 @@ function renderCard(
       results={"results" in over ? over.results : HIDDEN}
       lang={over.lang ?? "pl"}
       userId={over.userId === undefined ? "user-1" : over.userId}
+      deniedNote={over.deniedNote}
     />,
   );
 }
@@ -175,26 +182,15 @@ describe("anti-anchoring: stan przed oddaniem głosu", () => {
     );
   });
 
-  it.fails("DEFEKT: przy ukrytych wynikach karta i tak pokazuje „0% · 0” przy każdej opcji", () => {
+  it("przy ukrytych wynikach nie ma ŻADNYCH liczb - „0% · 0” też zakotwicza", () => {
     renderCard();
-    // KONSEKWENCJA. `AnimatedCount` renderuje `{pct}% · {n}` BEZ WARUNKU na
-    // `visible`, więc przed oddaniem głosu obok każdej odpowiedzi stoi „0% · 0".
-    // To nie jest neutralny placeholder: czytelnik dostaje LICZBĘ, i to liczbę
-    // FAŁSZYWĄ - „na tę opcję nikt nie zagłosował" o ankiecie z setką głosów.
-    // Zakotwiczenie na zerze jest zakotwiczeniem: opcja „bez głosów" wygląda
-    // na porzuconą. Serwer po to odmawia podania rozkładu (`visible: false`),
-    // żeby widok NIE MIAŁ czego pokazać - a widok pokazuje własne zero.
-    // Naprawa: `AnimatedCount` renderowany wyłącznie gdy `visible`.
+    // Zero przy odpowiedzi nie jest neutralnym zastępnikiem: to liczba FAŁSZYWA
+    // („na tę opcję nikt nie zagłosował”) i opcja wygląda na porzuconą.
     expect(
       distributionsOnCard(),
       "przed głosowaniem na karcie nie ma prawa być rozkładu głosów",
     ).toEqual([]);
     expect(document.body.textContent ?? "", "ani znaku procentu").not.toContain("%");
-  });
-
-  it("kontrola dodatnia: „0% · 0” JEST dziś na ekranie (naprawa wywali it.fails wyżej)", () => {
-    renderCard();
-    expect(distributionsOnCard()).toEqual(["0% · 0", "0% · 0", "0% · 0"]);
   });
 
   it("kontrola dodatnia: gdy wyniki SĄ widoczne, liczby są prawdziwe", () => {
@@ -209,7 +205,7 @@ describe("anti-anchoring: stan przed oddaniem głosu", () => {
 
 describe("oddanie głosu", () => {
   it("kliknięcie opcji wysyła DOKŁADNIE jej indeks i odświeża wyniki", async () => {
-    votePoll.mockResolvedValue({ visible: true, my_vote: 2, total: 1, counts: [0, 0, 1] });
+    votePoll.mockResolvedValue({ visible: true, my_vote: 2, total: 1, counts: { 2: 1 } });
     const { queryClient } = renderCard();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
@@ -265,6 +261,17 @@ describe("kto NIE może zagłosować", () => {
     expect(screen.queryByText(tPl("community.polls.signInHint"))).toBeNull();
   });
 
+  it("zalogowany bez prawa głosu: opcje wyłączone, powód zamiast obietnicy wyników", () => {
+    renderCard({ deniedNote: "Głosują członkowie klubu." });
+    expect(screen.getByText("Głosują członkowie klubu.")).toBeInTheDocument();
+    expect(screen.queryByText(tPl("community.polls.resultsHidden"))).toBeNull();
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).toBeDisabled();
+      fireEvent.click(radio);
+    }
+    expect(votePoll).not.toHaveBeenCalled();
+  });
+
   it("termin zakończenia widać TYLKO w ankiecie otwartej", () => {
     const endsAt = "2099-10-01T12:00:00.000Z";
     // Data liczona TAK JAK w komponencie - format zależy od locale platformy,
@@ -288,15 +295,15 @@ describe("dane niekompletne i język", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(3);
   });
 
-  it("krótsza tablica liczników nie wysypuje karty ani nie gubi opcji", () => {
-    renderCard({ results: { visible: true, my_vote: null, total: 4, counts: [4] } });
+  it("wariant bez głosów, którego baza nie liczy, dostaje zero, a karta nie gubi opcji", () => {
+    renderCard({ results: { visible: true, my_vote: null, total: 4, counts: { 0: 4 } } });
     expect(screen.getByText("100% · 4")).toBeInTheDocument();
     // Dwie opcje bez licznika: zero, a nie „NaN%" ani puste miejsce.
     expect(screen.getAllByText("0% · 0")).toHaveLength(2);
   });
 
   it("suma zero nie dzieli przez zero", () => {
-    renderCard({ results: { visible: true, my_vote: null, total: 0, counts: [0, 0, 0] } });
+    renderCard({ results: { visible: true, my_vote: null, total: 0, counts: {} } });
     expect(screen.getAllByText("0% · 0")).toHaveLength(3);
     expect(document.body.textContent ?? "").not.toContain("NaN");
   });
@@ -334,13 +341,12 @@ describe("dane niekompletne i język", () => {
     expect(screen.getByText(tPl("community.polls.endsIn", { when: british }))).toBeInTheDocument();
   });
 
-  it("zmiana licznika po odświeżeniu wyników odpala krótką animację wartości", () => {
+  it("odsłonięcie wyników po głosie odpala krótką animację liczb", () => {
     const { rerender, queryClient } = renderCard();
     expect(document.querySelector(".animate-fade-in")).toBeNull();
 
-    // Wyniki dojechały (unieważnienie po głosie) - liczba się ZMIENIŁA, więc
-    // wartość dostaje wejście animowane. To jedyny sposób odróżnienia „nowa
-    // liczba" od „ta sama liczba" bez czytania implementacji.
+    // Wyniki dojechały (unieważnienie po głosie): liczby się POJAWIŁY, więc
+    // dostają wejście animowane. To główny moment, dla którego ta animacja jest.
     rerender(
       <QueryClientProvider client={queryClient}>
         <PollCard poll={POLL} results={VISIBLE} lang="pl" userId="user-1" />

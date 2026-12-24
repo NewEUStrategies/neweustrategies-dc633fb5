@@ -42,7 +42,8 @@ function PhotoAlbum({
         name={first.name}
         label={t("chat.files.openOne")}
         onOpen={() => onOpen(0)}
-        className="rounded-[12px]"
+        // Wąskie zdjęcie z podpisem albo dokumentami wypełnia dymek na szerokość.
+        className="min-w-full rounded-[12px]"
       >
         {/* Rozpórka z wymiarów zdjęcia: miejsce jest gotowe przed wczytaniem. */}
         <svg
@@ -119,7 +120,7 @@ export function MessageAttachments({ message, mine, onOpen }: MessageAttachments
     <div
       role="group"
       aria-label={t(voice ? "chat.voice.message" : "chat.files.group")}
-      className="flex w-fit max-w-full flex-col gap-1"
+      className="flex w-fit min-w-full max-w-full flex-col gap-1"
     >
       {voice && (
         <AttachmentAudio
@@ -168,7 +169,7 @@ export function MessageAttachments({ message, mine, onOpen }: MessageAttachments
             <button
               type="button"
               onClick={() => setAllRows(true)}
-              className="block w-full rounded-[12px] px-2.5 py-2 text-left text-xs font-medium hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current pointer-coarse:min-h-11"
+              className="block w-full rounded-[6px] px-2.5 py-2 text-left text-xs font-medium hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current pointer-coarse:min-h-11"
             >
               {t("chat.files.showAll", { total: rows.length })}
             </button>

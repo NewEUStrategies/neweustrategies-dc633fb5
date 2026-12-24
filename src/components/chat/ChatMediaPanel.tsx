@@ -25,7 +25,7 @@ interface Props {
   readonly mentionNames?: ReadonlyMap<string, string>;
 }
 
-const TAB = "gap-1 px-2 text-[11px] pointer-coarse:min-h-11";
+const TAB = "gap-1 px-2 text-[11px] pointer-coarse:min-h-11 data-[state=active]:text-foreground";
 const PANE = "mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2";
 
 export const ChatMediaPanel = memo(function ChatMediaPanel({
@@ -48,7 +48,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
   const panelRef = useFocusWhileOpen();
   // „24+": starsze strony jeszcze nie przyszły.
   const total = (count: number) => (
-    <span className="tabular-nums opacity-70">
+    <span className="font-normal tabular-nums">
       ({count}
       {files.hasMore && "+"})
     </span>

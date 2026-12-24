@@ -76,7 +76,7 @@ export function MessageHoverActions({
           side="top"
           align="center"
           sideOffset={4}
-          className="w-auto rounded-[10px] border-border/60 bg-popover p-1 shadow-xl"
+          className="w-auto rounded-[6px] border-border/60 bg-popover p-1 shadow-xl"
         >
           <div className="flex items-center gap-0.5">
             {QUICK_REACTIONS.map((emoji) => (

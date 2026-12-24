@@ -13,10 +13,13 @@ export function ClubThreadPoll({
   pollId,
   lang,
   userId,
+  canVote,
 }: {
   pollId: string;
   lang: "pl" | "en";
   userId: string | null;
+  /** Prawo do zabierania głosu w wątku - o tę samą regułę pyta `vote_poll`. */
+  canVote: boolean;
 }) {
   ensureClubI18n();
   const { t } = useTranslation();
@@ -39,6 +42,12 @@ export function ClubThreadPoll({
   }
 
   return (
-    <PollCard poll={pollQ.data} results={resultsQ.data?.get(pollId)} lang={lang} userId={userId} />
+    <PollCard
+      poll={pollQ.data}
+      results={resultsQ.data?.get(pollId)}
+      lang={lang}
+      userId={userId}
+      deniedNote={canVote ? undefined : t("club.poll.votersOnly")}
+    />
   );
 }

@@ -46,14 +46,17 @@ export function ContactSearch({
     return () => clearTimeout(handle);
   }, [input]);
 
-  const peopleQ = usePeopleSearch(query, LIMIT);
+  // Baza nie wie, kogo pomijamy, więc prosimy o tyle osób więcej: inaczej pierwsza
+  // porcja złożona z samych członków kręgu udawałaby, że nie ma już kogo dodać.
+  const peopleQ = usePeopleSearch(query, LIMIT + (excludeIds?.size ?? 0));
   const found = peopleQ.data;
   const people = useMemo(
     () => (found ?? []).filter((person) => !excludeIds?.has(person.id)),
     [found, excludeIds],
   );
-  const shown = found?.length ?? 0;
-  const total = found?.[0]?.total_count ?? 0;
+  const shown = people.length;
+  const skipped = (found?.length ?? 0) - shown;
+  const total = (found?.[0]?.total_count ?? 0) - skipped;
 
   return (
     <div className={cn("flex min-w-0 flex-col", className)}>
@@ -96,7 +99,7 @@ export function ContactSearch({
             </Button>
           </div>
         ) : people.length === 0 ? (
-          <NobodyFound query={query} allExcluded={shown > 0} onNavigate={onNavigate} />
+          <NobodyFound query={query} allExcluded={skipped > 0} onNavigate={onNavigate} />
         ) : (
           <ul className="flex flex-col gap-0.5 p-1">
             {people.map((person) => (

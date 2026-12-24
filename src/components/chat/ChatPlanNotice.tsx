@@ -6,7 +6,8 @@ import { MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import "@/lib/i18n-chat";
 
-export function ChatPlanNotice() {
+/** `onNavigate` zamyka okno, w którym informacja stoi, przed przejściem do cennika. */
+export function ChatPlanNotice({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center gap-2.5 px-5 py-8 text-center">
@@ -15,7 +16,9 @@ export function ChatPlanNotice() {
       <p className="text-sm text-muted-foreground">{t("chat.planGate.body")}</p>
       <p className="text-xs text-muted-foreground">{t("chat.planGate.existing")}</p>
       <Button asChild className="mt-1">
-        <Link to="/pricing">{t("chat.planGate.cta")}</Link>
+        <Link to="/pricing" onClick={onNavigate}>
+          {t("chat.planGate.cta")}
+        </Link>
       </Button>
     </div>
   );

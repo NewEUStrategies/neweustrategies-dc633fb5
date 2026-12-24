@@ -258,7 +258,7 @@ export function MessageList(props: MessageListProps) {
     // Plakietki reakcji mają dymki Radix, a te wymagają providera nad sobą. Lista
     // stawia własny, więc działa także poza oknem rozmowy (podgląd, bot).
     <TooltipProvider delayDuration={200}>
-      <div className={cn("relative flex min-h-0 flex-1 flex-col", className)}>
+      <div className={cn("relative flex min-h-0 flex-[1_1_3.5rem] flex-col", className)}>
         <div
           ref={scrollRef}
           onScroll={onScroll}
