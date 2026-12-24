@@ -167,7 +167,7 @@ export function RelationNetwork({ config, lang, className }: Props) {
       footer={<FeatureDataTable label={t.data}>{table}</FeatureDataTable>}
     >
       <div ref={revealRef} className={revealClassName(state)}>
-        <div ref={widthRef} className="relative w-full">
+        <div ref={widthRef} className="relative w-full" style={{ minHeight: layout.height }}>
           <svg
             width={width}
             height={layout.height}

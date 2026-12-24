@@ -13,7 +13,7 @@
 // wstrzykiwać tenanta do kluczy - patrz renderer/tenant.tsx.
 
 import type { BlockRenderer } from "./context";
-import { bool, columnCount, num, str, strList } from "./data";
+import { bool, columnCount, containerBox, num, str, strList } from "./data";
 import { readChildBlocks } from "@/lib/blocks/nested";
 import { tileGrid } from "@/lib/content-model/tileGrid";
 import { readAccountHref } from "@/lib/content-model/accountLinks";
@@ -65,8 +65,7 @@ export const renderColumns: BlockRenderer = ({ block, cls, renderChildren }) => 
 
 /** Grupa - kontener łączący bloki w sekcję (layout group/row/stack/grid). */
 export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
-  const bg = str(block.data, "background");
-  const padding = Math.min(120, Math.max(0, num(block.data, "padding", 16)));
+  const box = containerBox(block);
   const children = readChildBlocks(block.data, "children");
   const layout = str(block.data, "layout", "group");
   const layoutCls =
@@ -81,8 +80,8 @@ export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
   return (
     <div
       {...grid}
-      className={`not-prose rounded-lg ${layoutCls} ${cls}`}
-      style={{ ...style, backgroundColor: bg || undefined, padding }}
+      className={`not-prose ${box.className} ${layoutCls} ${cls}`}
+      style={{ ...style, ...box.style }}
     >
       {renderChildren(children)}
     </div>
@@ -91,8 +90,7 @@ export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
 
 /** Wiersz / stos / siatka - jeden renderer dla trzech pokrewnych układów. */
 export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChildren }) => {
-  const bg = str(block.data, "background");
-  const padding = Math.min(120, Math.max(0, num(block.data, "padding", 0)));
+  const box = containerBox(block);
   const children = readChildBlocks(block.data, "children");
   const layoutCls =
     block.type === "row"
@@ -104,8 +102,8 @@ export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChildren }
   return (
     <div
       {...grid}
-      className={`not-prose rounded-lg ${layoutCls} ${cls}`}
-      style={{ ...style, backgroundColor: bg || undefined, padding: padding || undefined }}
+      className={`not-prose ${box.className} ${layoutCls} ${cls}`}
+      style={{ ...style, ...box.style }}
     >
       {renderChildren(children)}
     </div>

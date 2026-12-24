@@ -167,6 +167,15 @@ describe("MarketingContactFormView - pola", () => {
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
+  it("trzecie pole zajmuje cały wiersz, a cztery stoją parami", () => {
+    const row = (name: string) => screen.getByLabelText(name).closest("label");
+    const { rerender } = render(<ContactFormView lang="pl" />);
+    expect(row("Temat")).toHaveClass("col-span-full");
+    rerender(<ContactFormView showPhone lang="pl" />);
+    expect(row("Temat")).not.toHaveClass("col-span-full");
+    expect(row("Telefon")).not.toHaveClass("col-span-full");
+  });
+
   // NAPRAWIONE 2026-10-18: pola nie miały żadnego limitu długości, choć server
   // fn odrzuca wartości ponad `CONTACT_FIELD_LIMITS`. Wklejona długa wiadomość
   // kończyła się ogólnym „Nie udało się wysłać", bez wskazówki dlaczego.

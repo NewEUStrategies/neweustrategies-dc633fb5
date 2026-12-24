@@ -13,7 +13,7 @@ import { useHydrated } from "@tanstack/react-router";
 import type { CorridorMapConfig, FeatureLang } from "@/lib/features/types";
 import { pickBi } from "@/lib/features/types";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
-import { mapAspect } from "@/lib/charts/geoAspect";
+import { mapAspect, mapBox } from "@/lib/charts/geoAspect";
 import { makeGeoProjector, corridorPath } from "@/lib/features/geoProject";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -142,7 +142,7 @@ export function CorridorMap({ config, lang, className }: Props) {
       footer={<FeatureDataTable label={t.data}>{table}</FeatureDataTable>}
     >
       <div ref={revealRef} className={revealClassName(state)}>
-        <div ref={widthRef} className="relative w-full" style={{ height: mapHeight }}>
+        <div ref={widthRef} className="relative w-full" style={mapBox(aspect)}>
           {hydrated && query.isError ? (
             <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-muted/30 text-sm text-muted-foreground">
               {t.loadError}

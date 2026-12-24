@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
+import { schemeOn } from "@/lib/a11y/contrast";
 import { slugifyAnchor } from "@/lib/content/anchorSlug";
 import { linkHref } from "@/lib/content/linkAddress";
 
@@ -78,6 +79,24 @@ export function objList<T>(
 // ---------------------------------------------------------------------------
 // Pomocniki prezentacyjne
 // ---------------------------------------------------------------------------
+
+/**
+ * Tło i odstęp grupy, wiersza, stosu i siatki. Bloki nie mają koloru tekstu, więc na
+ * wybranym tle obowiązują kolory tego motywu, którego tekst jest na nim czytelny.
+ */
+export function containerBox({ type, data }: Block): { className: string; style: CSSProperties } {
+  const background = str(data, "background");
+  const scheme = schemeOn(background);
+  const padding = Math.min(120, Math.max(0, num(data, "padding", type === "group" ? 16 : 0)));
+  return {
+    className: cn("rounded-lg", scheme && `${scheme} text-foreground`),
+    style: {
+      backgroundColor: background || undefined,
+      colorScheme: scheme || undefined,
+      padding: padding || undefined,
+    },
+  };
+}
 
 const CALLOUT_TONES: Record<string, string> = {
   info: "bg-muted border-border text-foreground",

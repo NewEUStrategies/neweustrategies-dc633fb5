@@ -132,6 +132,9 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
   const step = layout === "full" ? (2 * Math.PI) / items.length : Math.PI / (items.length - 1);
   const share = Math.max((100 * itemSize) / size, Math.min(26, 83 * Math.sin(step / 2) || 26));
   const bubble = `min(${itemSize}px, ${share.toFixed(1)}%)`;
+  const iconSize = Math.round(itemSize * 0.32);
+  // Podpis i ikona maleją razem z kółkiem; na telefonie z podpisu zostawało „Pozycj…".
+  const labelSize = `min(var(--td-meta-size, var(--fs-small, 13px)), ${(share * 0.16).toFixed(2)}cqi)`;
 
   // UWAGA na pozorna "poprawke": `title` / `desc` renderuja sie juz wyzej jako
   // naglowek i wstep NAD kolem (bezwarunkowo). Uzycie ich dodatkowo jako
@@ -271,14 +274,21 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
                     }}
                   />
                 )}
-                <DynamicIcon name={iconName} size={Math.round(itemSize * 0.32)} aria-hidden />
-                {/* W kółku węższym niż dwie litery zostaje sama ikona; nazwę pokazuje środek. */}
-                <span
-                  className="cms-meta mt-1 px-1 truncate max-w-full relative hidden @[15rem]:block"
-                  style={{ color: fg }}
-                >
-                  {label}
-                </span>
+                <DynamicIcon
+                  name={iconName}
+                  size={iconSize}
+                  style={{ width: `min(${iconSize}px, 34%)`, height: "auto" }}
+                  aria-hidden
+                />
+                {/* W małym kółku zostaje sama ikona; nazwę aktywnej pozycji pokazuje środek. */}
+                {itemSize >= 56 && (
+                  <span
+                    className="cms-meta mt-1 px-1 truncate max-w-full relative hidden @[18rem]:block"
+                    style={{ color: fg, fontSize: labelSize }}
+                  >
+                    {label}
+                  </span>
+                )}
               </>
             );
 

@@ -40,6 +40,21 @@ describe("grupa, wiersz, stos i siatka", () => {
     expect(canvas.style.backgroundColor).toBe(page.style.backgroundColor);
   });
 
+  // Blok nie ma koloru tekstu, więc na ciemnym tle napisy były czarne.
+  it.each<[BlockType, string, string]>([
+    ["group", "#0f2230", "dark"],
+    ["stack", "#fff1de", "light"],
+  ])("%s z tłem %s ma kolory motywu „%s”", (type, background, scheme) => {
+    const { canvas, page } = boxes(type, { background });
+    expect(canvas).toHaveClass(scheme, "text-foreground");
+    expect(page).toHaveClass(scheme, "text-foreground");
+  });
+
+  it("tło o nieznanej jasności zostawia kolory strony", () => {
+    const { page } = boxes("group", { background: "var(--muted)" });
+    expect(page).not.toHaveClass("text-foreground");
+  });
+
   it.each<[BlockType, Record<string, Json>, number]>([
     ["grid", {}, 3],
     ["grid", { columns: 4 }, 4],

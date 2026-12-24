@@ -22,7 +22,6 @@ import {
   DATAVIZ_FRAME_PX,
   DATAVIZ_NOTE_PX,
   DATAVIZ_REGION_ASPECT,
-  DATAVIZ_SSR_WIDTH_PX,
   estimateDataVizHeight,
   estimateWidgetHeight,
 } from "@/lib/builder/sectionHeightEstimate";
@@ -38,18 +37,20 @@ describe("kopie liczb silnika", () => {
     expect(Object.keys(DATAVIZ_REGION_ASPECT).sort()).toEqual([...MAP_REGIONS].sort());
   });
 
-  it.each(MAP_REGIONS)("rysunek SSR mapy %s ma wysokość z szerokości SSR i aspektu", (region) => {
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}>
-        <DataMapWidgetView
-          node={widget("data-map", { region, data: "PL; 1\nDE; 2", showLegend: "on" })}
-          lang="pl"
-        />
-      </QueryClientProvider>,
-    );
-    const expected = Math.round(DATAVIZ_SSR_WIDTH_PX * DATAVIZ_REGION_ASPECT[region]);
-    expect(html).toContain(`height:${expected}px`);
-  });
+  it.each(MAP_REGIONS)(
+    "rysunek SSR mapy %s trzyma aspekt, z którego liczy się rezerwa",
+    (region) => {
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <DataMapWidgetView
+            node={widget("data-map", { region, data: "PL; 1\nDE; 2", showLegend: "on" })}
+            lang="pl"
+          />
+        </QueryClientProvider>,
+      );
+      expect(html).toContain(`aspect-ratio:${(1 / DATAVIZ_REGION_ASPECT[region]).toFixed(4)}`);
+    },
+  );
 });
 
 describe("szacunek z treści", () => {

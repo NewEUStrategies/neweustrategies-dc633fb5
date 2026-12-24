@@ -217,6 +217,14 @@ describe("InteractiveCircleWidget - warianty wizualne", () => {
     expect(inactive.style.background).toBe("#111111");
   });
 
+  it("małe kółko pokazuje samą ikonę, a nazwę dalej ma w etykiecie przycisku", () => {
+    renderCircle({ items, itemSize: 40 });
+    expect(screen.getByRole("button", { name: "Handel" })).toHaveTextContent("");
+    cleanup();
+    renderCircle({ items, itemSize: 72 });
+    expect(screen.getByRole("button", { name: "Handel" })).toHaveTextContent("Handel");
+  });
+
   it("renders the semi arc with a pulse halo on the active item", () => {
     const { container } = renderCircle({ items, animation: "pulse" });
     // Półokrąg -> łuk <path> zamiast <circle> w svg tła (ikony Lucide mają

@@ -128,6 +128,8 @@ export function ContactFormView({
   };
 
   const success = successMessage || t.success;
+  // Trzecie pole zajmuje cały wiersz zamiast zostawiać obok siebie puste miejsce.
+  const lone = showPhone !== showSubject ? "col-span-full" : "";
 
   return (
     <div className={`rounded-2xl border border-border bg-card p-6 ${cls ?? ""}`}>
@@ -163,7 +165,7 @@ export function ContactFormView({
             />
           </label>
           {showPhone ? (
-            <label className="block text-xs text-muted-foreground">
+            <label className={`block text-xs text-muted-foreground ${lone}`}>
               {t.phone}
               <input
                 type="tel"
@@ -176,7 +178,7 @@ export function ContactFormView({
             </label>
           ) : null}
           {showSubject ? (
-            <label className="block text-xs text-muted-foreground">
+            <label className={`block text-xs text-muted-foreground ${lone}`}>
               {t.subject}
               <input
                 maxLength={CONTACT_FIELD_LIMITS.subject}

@@ -266,8 +266,10 @@ describe("ChoroplethMap - płótno i cykl życia zasobu geometrii", () => {
     h.geo = null;
     const { container } = await mapa({ ...EUROPA, region: "south-america" }, { awaitSvg: false });
     const box = container.querySelector<HTMLElement>(".skeleton-shimmer")?.parentElement;
-    const oczekiwana = Math.round(720 * REGION_ASPECT_FALLBACK["south-america"]);
-    expect(box?.style.height).toBe(`${oczekiwana}px`);
+    expect(Number.parseFloat(box?.style.aspectRatio ?? "")).toBeCloseTo(
+      1 / REGION_ASPECT_FALLBACK["south-america"],
+      3,
+    );
   });
 
   it("viewBox przychodzi Z ZASOBU - mapa nie zakłada własnej projekcji", async () => {

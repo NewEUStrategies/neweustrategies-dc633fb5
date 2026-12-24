@@ -49,7 +49,8 @@ export function buildTransformedImageUrl(
   src: string,
   size: { width: number; height: number; resize?: "cover" | "contain" | "fill" },
 ): string {
-  if (!src || /\.svg(?:[?#]|$)/i.test(src)) return src;
+  // Rysunek zastępczy to adres `data:`; dopisane parametry psuły go w miniaturach slidera.
+  if (!src || /^data:|\.svg(?:[?#]|$)/i.test(src)) return src;
   const resize = size.resize ?? "cover";
   try {
     const url = src.startsWith("/") ? new URL(src, PUBLIC_MEDIA_ORIGIN) : new URL(src);

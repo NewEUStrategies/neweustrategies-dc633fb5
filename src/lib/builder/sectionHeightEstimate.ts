@@ -154,7 +154,7 @@ export const DATAVIZ_NOTE_PX = 60;
 // Zgodność z oryginałami pilnuje `sectionHeightEstimate.test.ts`.
 /** = `CHART_HEIGHT_DEFAULT` (`src/lib/charts/parse.ts`). */
 export const DATAVIZ_CHART_HEIGHT_DEFAULT = 320;
-/** = `initial` z `useContainerWidth` - szerokość rysunku SSR. */
+/** Szerokość kolumny, dla której liczy się rezerwa mapy (rysunek trzyma tylko aspekt). */
 export const DATAVIZ_SSR_WIDTH_PX = 720;
 /** = `REGION_ASPECT_FALLBACK` (`src/lib/charts/geoAspect.ts`); klucz spoza listy = Europa. */
 export const DATAVIZ_REGION_ASPECT: Readonly<Record<string, number>> = {
@@ -178,9 +178,9 @@ function filledNotes(content: Record<string, unknown>): number {
 
 /**
  * Wykres: rysunek ma wysokość z ustawienia `height` (ta sama klamra co
- * parser, 160-640 px). Mapa: rysunek SSR ma szerokość `DATAVIZ_SSR_WIDTH_PX`
- * i wysokość z aspektu regionu - Ameryka Południowa jest portretowa i jej
- * mapa jest ponad dwa razy wyższa niż mapa świata.
+ * parser, 160-640 px). Mapa: wysokość z aspektu regionu przy szerokości
+ * `DATAVIZ_SSR_WIDTH_PX` - Ameryka Południowa jest portretowa i jej mapa jest
+ * ponad dwa razy wyższa niż mapa świata.
  */
 export function estimateDataVizHeight(node: WidgetNode): number | undefined {
   const content = (node.content ?? {}) as Record<string, unknown>;

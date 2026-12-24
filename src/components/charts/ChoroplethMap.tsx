@@ -7,7 +7,7 @@ import { CHART_SLOTS, type ChartThemeName } from "@/lib/charts/palette";
 import { useMapGeometry, useMapVisible } from "./useMapGeometry";
 import { mapValues, type MapFilter } from "./mapValues";
 import type { MapCanvasProps } from "./MapCanvas";
-import { mapAspect } from "@/lib/charts/geoAspect";
+import { mapAspect, mapBox } from "@/lib/charts/geoAspect";
 
 import type { ChartLang } from "@/lib/charts/format";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
@@ -408,12 +408,10 @@ export function ChoroplethMap({
 
 /** Pusty zestaw: komunikat w pudełku o wysokości rysunku regionu. */
 function MapEmpty({ region, text }: { region: MapRegion; text: string }) {
-  const { ref, width } = useContainerWidth<HTMLDivElement>(720);
   return (
     <div
-      ref={ref}
       className="neh-map-empty flex w-full items-center justify-center text-sm text-muted-foreground"
-      style={{ height: Math.round(width * mapAspect(region, undefined)) }}
+      style={mapBox(mapAspect(region, undefined))}
     >
       <p role="status" className="m-0">
         {text}
@@ -458,7 +456,7 @@ function MapCanvas({
         className="neh-map-canvas relative w-full"
         style={
           maxHeight === undefined
-            ? { height: mapHeight }
+            ? mapBox(aspect)
             : { height: mapHeight, width: drawWidth, marginInline: "auto" }
         }
       >
