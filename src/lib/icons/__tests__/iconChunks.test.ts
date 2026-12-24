@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createLucideIcon, type IconNode } from "lucide-react";
@@ -7,10 +6,12 @@ import { LUCIDE_ICON_NODES, LUCIDE_ICON_ALIASES } from "../lucideIconNodes.gener
 import { iconChunkIndex } from "../iconChunkIndex.js";
 import { unpackIconNode } from "../iconNodePacking";
 import iconNames from "../iconNames.generated.json";
+import icons0 from "../chunks/icons-0";
+import icons1 from "../chunks/icons-1";
+import icons2 from "../chunks/icons-2";
+import icons3 from "../chunks/icons-3";
 
-const chunks: Record<string, unknown>[] = Array.from({ length: 4 }, (_, index) =>
-  JSON.parse(readFileSync(`src/lib/icons/chunks/icons-${index}.json`, "utf8")),
-);
+const chunks = [icons0, icons1, icons2, icons3];
 const normalized = (nodes: (typeof LUCIDE_ICON_NODES)[string]) =>
   nodes.map(([tag, attrs], index) => [tag, { ...attrs, key: String(index) }]);
 

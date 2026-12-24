@@ -7,7 +7,7 @@
 //   1. wyselekcjonowany zestaw ikon (imports nazwane -> tree-shaking) pokrywa
 //      typowe ikony menu/treści i renderuje się synchronicznie,
 //   2. pozostałe nazwy dociągają przez lazy() jedną z 4 porcji danych SVG
-//      (`chunks/icons-N.json`, podział alfabetyczny z `iconChunkIndex.js`,
+//      (`chunks/icons-N.ts`, podział alfabetyczny z `iconChunkIndex.js`,
 //      wspólnego dla generatora i `lazyNamedIcon.ts`).
 //      Pełny katalog pozostaje wyłącznie w pickerze administracyjnym.
 // Fallback Suspense rezerwuje dokładnie wymiar ikony (size), więc doładowanie

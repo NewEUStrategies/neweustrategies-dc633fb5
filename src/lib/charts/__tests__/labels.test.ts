@@ -58,9 +58,11 @@ describe("labels - przerzedzanie", () => {
     // czyli dokładnie na końcu - nic nie trzeba wypychać.
     expect(visibleIndices(21, 5)).toEqual([0, 5, 10, 15, 20]);
     // Krok 5 na dwudziestu dwóch: ostatnia rysowana to 20, koniec osi to 21,
-    // odstęp 1 < 2,5, więc 20 ustępuje - lepiej stracić etykietę pośrednią
+    // odstęp 1 < 5, więc 20 ustępuje - lepiej stracić etykietę pośrednią
     // niż koniec osi.
     expect(visibleIndices(22, 5)).toEqual([0, 5, 10, 15, 21]);
+    // Cztery lata w wąskiej kolumnie: „2023" leżało na „2024".
+    expect(visibleIndices(4, 2)).toEqual([0, 3]);
   });
 
   it("zestaw pusty i jednoelementowy nie rodzą śmieci", () => {

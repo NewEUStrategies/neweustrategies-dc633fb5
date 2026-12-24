@@ -8,7 +8,7 @@
 // Rollupa wszystkich ~1690 modułów ikon w bundlu WEJŚCIOWYM (zmierzone -
 // ~640 KB raw na każdej stronie). Czysty plik danych węzłów SVG nie ma tej
 // właściwości. Aplikacja nie importuje go zresztą wprost: na końcu tego
-// skryptu `generate-icon-chunks.mjs` tnie go na 4 porcje JSON
+// skryptu `generate-icon-chunks.mjs` tnie go na 4 porcje danych
 // (src/lib/icons/chunks), które `lazyNamedIcon.ts` dociąga leniwie, po jednej
 // na żądanie, oraz zapisuje sam katalog nazw (iconNames.generated.json).
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";

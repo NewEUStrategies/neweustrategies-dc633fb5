@@ -33,9 +33,16 @@ for (const [name, canonical] of Object.entries(aliases)) {
   if (nodes[canonical]) chunks[iconChunkIndex(name)][name] = canonical;
 }
 mkdirSync(new URL("chunks/", root), { recursive: true });
-chunks.forEach((chunk, index) =>
-  writeFileSync(new URL(`chunks/icons-${index}.json`, root), `${JSON.stringify(chunk)}\n`),
-);
+// A module with one parsed string, not a JSON file: Vite turns every key of an
+// imported JSON file into a named export, which carried each icon name twice.
+chunks.forEach((chunk, index) => {
+  const json = JSON.stringify(chunk);
+  if (/['\\]/.test(json)) throw new Error("Icon data needs escaping");
+  writeFileSync(
+    new URL(`chunks/icons-${index}.ts`, root),
+    `export default JSON.parse('${json}') as Record<string, unknown>;\n`,
+  );
+});
 
 writeFileSync(
   new URL("iconNames.generated.json", root),

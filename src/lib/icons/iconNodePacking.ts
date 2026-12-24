@@ -1,4 +1,4 @@
-// Format of `chunks/icons-N.json` (written by scripts/generate-icon-chunks.mjs):
+// Format of `chunks/icons-N.ts` (written by scripts/generate-icon-chunks.mjs):
 // each part is the bare path string (a `<path>` whose only attribute is `d`),
 // `[shape, ...numbers]` for a shape listed in `ICON_SHAPES`, or a `[tag, attrs]`
 // tuple without a React key. This rebuilds exactly the node the chunks used to
