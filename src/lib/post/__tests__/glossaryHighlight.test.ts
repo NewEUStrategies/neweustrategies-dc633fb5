@@ -130,6 +130,23 @@ describe("markFirstOccurrences - konteksty pomijane", () => {
     expect(marks(root)).toHaveLength(0);
   });
 
+  // Powód każdego pominięcia: `GLOSSARY_SKIP_CLOSEST`.
+  it.each([
+    ["napis w rysunku SVG", "<svg><text>UE</text></svg>"],
+    ["podpis i legendę wykresu", '<figure class="neh-chart"><p>UE</p></figure>'],
+    ["kartę danych i diagram", '<div class="nes-feature"><p>UE</p></div>'],
+    ["nazwę z kartą", '<span data-nes-ie="e1"><button type="button">UE</button></span>'],
+    ["przycisk", '<button type="button">UE</button>'],
+    ["pytanie rozwijanej odpowiedzi", "<details><summary>UE</summary></details>"],
+    ["arkusz widgetu", "<style>.a{--etykieta: UE}</style>"],
+    ["dane dla wyszukiwarek", '<script type="application/ld+json">{"name":"UE"}</script>'],
+  ])("pomija %s, a oznacza termin w zdaniu niżej", (_name, html) => {
+    const root = article(`${html}<p>Rola UE rośnie.</p>`);
+    expect(markFirstOccurrences(root, labels(["ue", "UE"]))).toEqual(["ue"]);
+    expect(root.innerHTML.startsWith(html)).toBe(true);
+    expect(marks(root)[0].parentElement).toBe(root.querySelector(":scope > p"));
+  });
+
   it("pomija istniejące oznaczenie i przypis (nie oznacza dwa razy tego samego miejsca)", () => {
     const root = article(
       '<p><span data-glossary-term="ue">UE</span> oraz <sup data-fn="1">UE</sup></p>',

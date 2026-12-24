@@ -2,7 +2,7 @@
 // muszą być numerowane sekwencyjnie w kolejności wystąpienia, a wielokrotna
 // hydratacja tego samego payloadu NIE może duplikować numeracji ani rosnąć
 // zbiorów przypisów. Kontrakt: `processWidgetFootnotes` jest idempotentne dla
-// stabilnego payloadu i produkuje marker SAMODZIELNY (src/test/footnoteMarker.ts).
+// stabilnego payloadu (marker: src/test/footnoteMarker.ts).
 
 import { describe, it, expect } from "vitest";
 import { createCounter, processWidgetFootnotes } from "@/lib/footnotes";

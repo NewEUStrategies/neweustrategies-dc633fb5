@@ -119,6 +119,15 @@ describe("GlossaryHighlighter - cykl życia dymka", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("Unia Europejska");
   });
 
+  it("dymek nie znika sam, gdy wskaźnik wszedł na termin z innego akapitu", async () => {
+    const root = await mountGlossary();
+    // Wyjście z zagnieżdżonych elementów to kilka zdarzeń przed wejściem na termin.
+    for (const left of root.querySelectorAll("a, p")) fireEvent.mouseLeave(left);
+    fireEvent.mouseEnter(mark(root));
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Unia Europejska");
+  });
+
   it("wejście na element, który NIE jest terminem, nie otwiera dymka ani nie anuluje chowania", async () => {
     const root = await mountGlossary();
     const link = root.querySelector("a");
@@ -142,6 +151,20 @@ describe("GlossaryHighlighter - cykl życia dymka", () => {
     const tooltip = screen.getByRole("tooltip");
     expect(tooltip.style.left).toBe("120px");
     expect(tooltip.style.top).toBe("292px");
+  });
+
+  // Pełny kontrakt położenia i zamykania: `components/__tests__/wordTooltip.test.tsx`.
+  it("w rogu okna dymek staje pod terminem, w całości w oknie, a Escape go zamyka", async () => {
+    const root = await mountGlossary();
+    vi.spyOn(mark(root), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 10, 8, 18));
+
+    fireEvent.focusIn(mark(root));
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip.style.left).toBe("12px");
+    expect(tooltip.style.top).toBe("36px");
+
+    fireEvent.keyDown(mark(root), { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("oznaczenie terminu, którego słowniczek już nie zna, nie daje pustego dymka", async () => {
@@ -171,7 +194,7 @@ describe("GlossaryHighlighter - cykl życia dymka", () => {
     expect(root.innerHTML).toBe(before);
   });
 
-  it("odmontowanie zdejmuje z kontenera WSZYSTKIE cztery nasłuchy", async () => {
+  it("odmontowanie zdejmuje z kontenera WSZYSTKIE pięć nasłuchów", async () => {
     const root = article("<p>Treść</p>");
     const remove = vi.spyOn(root, "removeEventListener");
     const view = withQuery(
@@ -184,11 +207,12 @@ describe("GlossaryHighlighter - cykl życia dymka", () => {
       expect.arrayContaining([
         "mouseenter:true",
         "focusin:true",
+        "click:true",
         "mouseleave:true",
         "focusout:true",
       ]),
     );
-    expect(removed).toHaveLength(4);
+    expect(removed).toHaveLength(5);
   });
   it("odmontowanie w trakcie opóźnionego chowania kasuje JEGO licznik", async () => {
     const root = await mountGlossary();

@@ -8,7 +8,7 @@
 // `dangerouslySetInnerHTML`. Powód jest twardy: pre-pass zamienia `[fn]…[/fn]`
 // na `<sup class="fn-ref">…</sup>`. Pole renderowane jako węzeł tekstowy React
 // (`{label}`) pokaże ten znacznik DOSŁOWNIE - czytelnik zobaczy
-// `<sup class="fn-ref"><span title="…">[1]</span></sup>` jako tekst na stronie,
+// `<sup class="fn-ref"><a href="#fn-1" …>[1]</a></sup>` jako tekst na stronie,
 // czyli gorzej niż nierozwinięty shortcode.
 //
 // Dlatego każdy wpis niesie odsyłacz do miejsca renderu (źródło prawdy). Przy

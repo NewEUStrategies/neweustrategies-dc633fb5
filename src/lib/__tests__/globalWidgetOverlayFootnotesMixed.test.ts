@@ -1,6 +1,5 @@
 // Regresja: mieszane oraz zagnieżdżone przypisy `[fn]…[/fn]` w overlay
-// globalnych widgetów. Kontrakt (marker SAMODZIELNY - patrz
-// src/test/footnoteMarker.ts):
+// globalnych widgetów. Kontrakt (marker: src/test/footnoteMarker.ts):
 //  - wiele znaczników w tym samym polu numerowane sekwencyjnie (bez dedup po
 //    identycznym tekście - każde wystąpienie ma własny id),
 //  - sąsiadujące `[fn]a[/fn][fn]b[/fn]` traktowane jako dwa oddzielne,

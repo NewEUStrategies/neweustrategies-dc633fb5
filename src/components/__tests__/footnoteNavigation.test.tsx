@@ -127,6 +127,20 @@ describe("nawigacja przypisów - granice", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("Nota źródłowa");
   });
 
+  it("dymek przewija się razem z markerem, a Escape go zamyka", () => {
+    render(<Harness />);
+    const marker = screen.getByRole("link", { name: "[1]" });
+    const rect = vi.spyOn(marker, "getBoundingClientRect");
+    rect.mockReturnValue(new DOMRect(100, 300, 12, 12));
+    fireEvent.focusIn(marker);
+    rect.mockReturnValue(new DOMRect(100, 250, 12, 12));
+    act(() => void window.dispatchEvent(new Event("scroll")));
+    expect(screen.getByRole("tooltip").style.top).toBe("242px");
+
+    fireEvent.keyDown(marker, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("marker bez noty (np. usuniętej) nie otwiera pustego dymka", () => {
     function Orphan() {
       const ref = useRef<HTMLDivElement>(null);

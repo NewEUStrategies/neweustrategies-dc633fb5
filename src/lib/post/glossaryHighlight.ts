@@ -10,22 +10,30 @@
 // przekazanym korzeniu DOM jest sprawdzalna bezpośrednio - także na PRAWDZIWYM
 // wyjściu sanitizera.
 //
-// Zasady oznaczania (bez zmian względem wersji w komponencie):
+// Zasady oznaczania:
 //   - tylko pierwsze wystąpienie terminu w artykule (bez "choinki"),
 //   - dopasowanie bez rozróżniania wielkości liter, na granicach słów
 //     (litery/cyfry po obu stronach dyskwalifikują - "TSI" nie łapie "eTSI"),
-//   - pomijamy linki, kod, nagłówki H1-H4 i istniejące oznaczenia,
+//   - pomijamy linki, przyciski, karty nazw, wykresy i diagramy, kod, arkusze
+//     i skrypty, nagłówki H1-H4 i istniejące oznaczenia,
 //   - terminy dłuższe najpierw (zachłannie - "akt delegowany" przed "akt").
 
 /**
  * Selektor przodków, w których NIE oznaczamy terminów.
+ *
+ * `svg`: przeglądarka nie rysuje HTML-owego `<span>` w tekście rysunku, więc
+ * podpis by zniknął. `style`, `script`: arkusz widgetu i dane dla wyszukiwarek
+ * też są w treści i `<span>` w środku by je zepsuł. Napisy wykresów i kart danych
+ * (`.neh-chart`, `.nes-feature`) React rysuje i zmienia sam: podział węzła zrywa
+ * hydratację całego widgetu. Przycisk i nazwa z kartą (`[data-nes-ie]`)
+ * otwierają już coś własnego.
  *
  * UWAGA - wymienia H1-H4, więc termin w `<h5>`/`<h6>` JEST oznaczany. To
  * zachowanie odziedziczone; test `glossaryHighlight` je przypina, żeby zmiana
  * była decyzją, a nie przypadkiem.
  */
 export const GLOSSARY_SKIP_CLOSEST =
-  "a, code, pre, h1, h2, h3, h4, [data-glossary-term], [data-fn]";
+  "a, button, summary, code, pre, script, style, h1, h2, h3, h4, svg, [data-glossary-term], [data-fn], [data-nes-ie], .neh-chart, .nes-feature";
 
 /** Minimalna długość etykiety terminu - krótsze są ignorowane. */
 export const GLOSSARY_MIN_LABEL_LENGTH = 2;

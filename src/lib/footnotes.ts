@@ -1,37 +1,27 @@
 // Silnik przypisów `[fn]…[/fn]` - JEDYNE źródło prawdy dla całej aplikacji.
 // Obsługuje trzy silniki treści (builder / blocks / html) i widok kanwy admina.
 //
-// Kontrakt wyjścia - dwa warianty tego samego markera:
+// Kontrakt wyjścia - marker jest odsyłaczem, więc działa na dotyk i z klawiatury:
 //
-//   KOTWICZONY (domyślny; treść dokumentu, która MA sekcję końcową):
+//   TREŚĆ DOKUMENTU (domyślnie; ma sekcję końcową `<FootnotesList>`):
 //     <sup class="fn-ref"><a href="#fn-N" id="fnref-N" data-fn="N"
 //          aria-describedby="footnotes-heading" role="doc-noteref">[N]</a></sup>
 //
-//   SAMODZIELNY (`anchored: false`; treść BEZ dokumentowej sekcji końcowej -
-//   dziś globalne widgety, numerowane per-widget):
-//     <sup class="fn-ref"><span title="…" role="note">[N]</span></sup>
-//
-// Rozdzielenie jest celowe: samodzielny marker nie może nieść `id`/`href`/`data-fn`,
-// bo dublowałby id dokumentu i linkował do cudzego przypisu (patrz `ExpandOptions`).
+//   GLOBALNY WIDGET (`processWidgetFootnotes`): to samo z `data-fn-local="<id widgetu>"`.
+//     Notę pokazuje dymek tego widgetu, a nie dymek strony, bo treść przychodzi z bazy
+//     już po przygotowaniu dokumentu. Bez pozycji w sekcji końcowej (`anchored: false`)
+//     marker wskazuje sam siebie, a jego `id` ma przedrostek widgetu.
 //
 // Reguły:
 // - `[fn]  [/fn]` (pusto po trim) → drop bez zużycia numeru.
 // - jeden kolektor = jedna ciągła numeracja; osobny kolektor = numeracja od nowa.
 //   `prepareContentForRender` daje builderowi i HTML-owi OSOBNE kolektory, bo
 //   renderowany jest zawsze dokładnie jeden silnik.
-// - marker kotwiczony nie ma `title`: treść pokazuje wyłącznie wspólny tooltip
-//   aplikacji, bez konkurującego natywnego dymka przeglądarki.
-// - samodzielny marker zachowuje `title`, bo nie montuje warstwy tooltipów.
+// - marker nie ma `title`: treść pokazuje wyłącznie wspólny tooltip aplikacji, bez
+//   konkurującego natywnego dymka przeglądarki.
 // - sanityzacja treści przypisu happens przy renderze `<FootnotesList>`, nie tu.
 
-import type {
-  BuilderDocument,
-  SectionNode,
-  SectionChild,
-  ColumnNode,
-  WidgetNode,
-  Json,
-} from "./builder/types";
+import type { BuilderDocument, ColumnNode, WidgetNode, Json } from "./builder/types";
 import { WIDGET_TEXT_FIELDS, localizedKeys } from "./builder/widgetTextFields";
 
 export type Footnote = { id: number; html: string };
@@ -201,6 +191,40 @@ export function normalizeOfficeFootnoteHtml(html: string): string {
     .replace(/<(div|ol|ul)[^>]*>\s*<\/\1>/gi, "");
 }
 
+// --- Przypisy zapisane w treści na stałe (migracja `htmlToBuilder`) ---
+//
+// Stare wpisy mają w tekście gotowe numery i listę. Same pokazują się bez zmian.
+// Dopisany obok `[fn]` liczyłby się drugi raz od 1, więc:
+// - w tej samej treści stare wracają do `[fn]…[/fn]`: jedna numeracja, jedna lista,
+// - gdy to niemożliwe (lista w innym widgecie, zmieniona ręcznie), nowe liczą się
+//   dalej od najwyższego zapisanego numeru (`reserveBaked`).
+const BAKED_SECTION_RE =
+  /<section\b[^>]*>\s*<h2\b[^>]*\bdata-footnotes-title\b[\s\S]*?<\/ol>\s*<\/section>/i;
+const BAKED_NOTE_RE =
+  /<li\b[^>]*\bid="fn-(\d+)"[^>]*>\s*<span\b[^>]*\bdata-fn-marker\b[^>]*>[^<]*<\/span>\s*<span>([\s\S]*?)<\/span>\s*<a\b[^>]*\bdata-footnote-backlink\b[^>]*>[^<]*<\/a>\s*<\/li>/gi;
+const BAKED_REF_RE = /<sup\b[^>]*>\s*<a\b[^>]*\bhref="#fn-(\d+)"[^>]*>[^<]*<\/a>\s*<\/sup>/gi;
+
+function unbakeFootnotes(html: string): string {
+  const section = html.includes("[fn]") ? BAKED_SECTION_RE.exec(html)?.[0] : undefined;
+  if (!section) return html;
+  const notes = new Map(Array.from(section.matchAll(BAKED_NOTE_RE), (m) => [m[1], m[2]]));
+  const used = new Set<string>();
+  const out = html.replace(section, "").replace(BAKED_REF_RE, (ref, id: string) => {
+    if (!notes.has(id)) return ref;
+    used.add(id);
+    return `[fn]${notes.get(id)}[/fn]`;
+  });
+  // Lista znika tylko wtedy, gdy każda jej pozycja ma odsyłacz w tej treści.
+  return used.size === section.split("<li").length - 1 ? out : html;
+}
+
+/** Zajmuje numery, które treść ma zapisane na stałe - nowe `[fn]` ich nie powtórzą. */
+function reserveBaked(html: string, col: FootnoteCounter): void {
+  for (const m of html.matchAll(/["#]fn-(\d+)"/g)) {
+    col.counter = Math.max(col.counter, Number(m[1]) + 1);
+  }
+}
+
 /**
  * Jedno wejście dla wszystkich odmian obcych przypisów. Kolejność ma znaczenie
  * tylko o tyle, że każdy krok jest no-op dla markupu, którego nie dotyczy -
@@ -212,7 +236,7 @@ export function normalizeLegacyFootnoteHtml(html: string, texts?: Map<string, st
   // automatycznie przed usunięciem legacy markupu, aby tooltip i lista końcowa
   // nigdy nie dziedziczyły skrótu „… Czytaj dalej”.
   const resolvedTexts = texts ?? collectWpFootnoteTexts([html]);
-  return normalizeOfficeFootnoteHtml(normalizeWpFootnoteHtml(html, resolvedTexts));
+  return unbakeFootnotes(normalizeOfficeFootnoteHtml(normalizeWpFootnoteHtml(html, resolvedTexts)));
 }
 
 /** Czy string zawiera jakikolwiek rozpoznawany zapis przypisu. */
@@ -220,7 +244,7 @@ export function containsFootnoteMarkup(v: string): boolean {
   return v.includes("[fn]") || v.includes("footnote_") || OFFICE_HINT_RE.test(v);
 }
 
-/** Escape HTML dla atrybutu `title` i (opcjonalnie) sekcji końcowej. */
+/** Escape HTML dla wartości atrybutu. */
 export function escapeAttr(s: string): string {
   return s
     .replace(/&/g, "&amp;")
@@ -246,21 +270,10 @@ export function createCounter(start = 1, scope = ""): FootnoteCounter {
 }
 
 export interface ExpandOptions {
-  /**
-   * `true` (domyślnie) - marker jest odsyłaczem do sekcji końcowej: `href`,
-   * `id` i `data-fn` wiążą go z wpisem w `<FootnotesList>` i z bąbelkiem
-   * `<FootnoteTooltips>`.
-   *
-   * `false` - marker SAMODZIELNY: bez `href`, `id` i `data-fn`. Dla treści,
-   * której przypisy NIE trafiają do dokumentowej sekcji końcowej (dziś:
-   * globalne widgety, patrz `processWidgetFootnotes`). Kotwiczenie takiego
-   * markera byłoby aktywnie szkodliwe: numeracja jest tam per-widget, więc
-   * `id="fnref-1"` dublowałby id dokumentu (niepoprawny HTML), `href="#fn-1"`
-   * skakałby do CUDZEGO przypisu, a `data-fn="1"` kazałby tooltipowi pokazać
-   * treść cudzej noty. Treść zostaje w `title` (natywny tooltip), co jest
-   * poprawne i wystarczające.
-   */
+  /** `false` - noty nie ma w sekcji końcowej, więc marker wskazuje sam siebie. */
   anchored?: boolean;
+  /** Globalny widget, którego dymek pokazuje noty (`<FootnoteTooltips owner>`). */
+  owner?: string;
 }
 
 /**
@@ -273,18 +286,21 @@ export function expandFootnotes(
   col: FootnoteCounter,
   opts: ExpandOptions = {},
 ): string {
-  const anchored = opts.anchored ?? true;
-  return normalizeLegacyFootnoteHtml(html).replace(FN_RE, (_m, inner: string) => {
+  const { anchored = true, owner } = opts;
+  const scope = col.scope ?? "";
+  const local = owner === undefined ? "" : ` data-fn-local="${escapeAttr(owner)}"`;
+  const source = normalizeLegacyFootnoteHtml(html);
+  reserveBaked(source, col);
+  return source.replace(FN_RE, (_m, inner: string) => {
     const text = String(inner ?? "").trim();
     if (!text) return "";
     const id = col.counter++;
     col.notes.push({ id, html: text });
-    const title = escapeAttr(text.replace(/<[^>]+>/g, ""));
-    if (!anchored) {
-      return `<sup class="fn-ref"><span title="${title}" role="note">[${id}]</span></sup>`;
-    }
-    const scope = col.scope ?? "";
-    return `<sup class="fn-ref"><a href="#${scope}fn-${id}" id="${scope}fnref-${id}" data-fn="${id}" aria-describedby="${scope}footnotes-heading" role="doc-noteref">[${id}]</a></sup>`;
+    const ref = `${scope}fnref-${id}`;
+    const link = anchored
+      ? `href="#${scope}fn-${id}" id="${ref}" data-fn="${id}"${local} aria-describedby="${scope}footnotes-heading"`
+      : `href="#${ref}" id="${ref}" data-fn="${id}"${local}`;
+    return `<sup class="fn-ref"><a ${link} role="doc-noteref">[${id}]</a></sup>`;
   });
 }
 
@@ -324,139 +340,119 @@ export function parseBakedFootnotes(root: ParentNode): Footnote[] {
 
 // -------------------- Builder document walker --------------------
 
-function processStringField(
-  v: Json | undefined,
-  col: FootnoteCounter,
-  opts?: ExpandOptions,
-): Json | undefined {
-  if (typeof v !== "string" || !containsFootnoteMarkup(v)) return v;
-  return expandFootnotes(v, col, opts);
-}
+type MapHtml = (html: string) => string;
+
+const expander =
+  (col: FootnoteCounter, opts?: ExpandOptions): MapHtml =>
+  (html) =>
+    containsFootnoteMarkup(html) ? expandFootnotes(html, col, opts) : html;
 
 /**
- * Rozwija [fn] w polach tekstowych POJEDYNCZEGO widgetu według mapy
- * WIDGET_TEXT_FIELDS. Używane m.in. przez overlay globalnych widgetów w
- * WidgetView - live payload z bazy zawiera surowe shortcody, które muszą
- * zostać przetworzone tak samo jak snapshot w dokumencie, inaczej reader
- * widzi dosłowne `[fn]…[/fn]`.
+ * Rozwija [fn] w polach tekstowych POJEDYNCZEGO widgetu globalnego według mapy
+ * WIDGET_TEXT_FIELDS. Żywy rekord z bazy zawiera surowe shortcody, które muszą
+ * zostać przetworzone tak samo jak migawka w dokumencie, inaczej czytelnik widzi
+ * dosłowne `[fn]…[/fn]`. Domyślnie widget liczy przypisy od 1 we własnym zakresie.
  */
 export function processWidgetFootnotes(
   w: WidgetNode,
   lang: "pl" | "en",
-  col: FootnoteCounter = createCounter(1),
-  // Domyślnie SAMODZIELNY marker: ta ścieżka obsługuje globalne widgety, których
-  // przypisy nie wchodzą do dokumentowej sekcji końcowej (numeracja per-widget),
-  // więc kotwiczenie dublowałoby id i linkowało do cudzych przypisów.
-  opts: ExpandOptions = { anchored: false },
+  col: FootnoteCounter = createCounter(1, `w-${escapeAttr(w.id)}-`),
+  opts: ExpandOptions = { anchored: false, owner: w.id },
 ): { widget: WidgetNode; notes: Footnote[] } {
-  const widget = processWidget(w, lang, col, opts);
+  const widget = mapWidget(w, lang, expander(col, opts));
   return { widget, notes: col.notes };
 }
 
 /**
- * Które warianty językowe pola rozwijać.
- *
- * `"all"` - wszystkie (nakładka globalnych widgetów: markery samodzielne, bez
- * sekcji końcowej, więc drugi język nie ma gdzie zostawić śladu).
- *
- * `"visible"` - tylko ten, który czytelnik TEJ strony zobaczy: bieżący język,
- * a drugi dopiero jako fallback pustego (reguła `pickI18n` rendererów). Ścieżka
- * dokumentu MUSI tak liczyć, bo jej noty trafiają do sekcji końcowej: przy
- * rozwijaniu obu języków polska strona dwujęzycznego wpisu miała w treści
- * markery [1], [3], a w „Przypisach źródłowych” także angielskie noty 2 i 4.
+ * Przypisy żywego rekordu, który zastępuje `snapshot` przetworzony już z dokumentem.
+ * Numery i odsyłacze do sekcji końcowej zostają z migawki, dopóki starcza jej
+ * przypisów - inaczej po wczytaniu rekordu [2] zmieniałoby się w drugie na stronie [1].
  */
-type VariantScope = "all" | "visible";
+export function overlayWidgetFootnotes(
+  live: WidgetNode,
+  snapshot: WidgetNode,
+  lang: "pl" | "en",
+): { widget: WidgetNode; notes: Footnote[] } {
+  const own = processWidgetFootnotes(live, lang);
+  if (own.notes.length === 0) return own;
+  const refs = Array.from(
+    JSON.stringify(snapshot.content).matchAll(/href=\\"#([\w-]*)fn-(\d+)\\"/g),
+  );
+  if (own.notes.length > refs.length) return own;
+  const first = Math.min(...refs.map((ref) => Number(ref[2])));
+  return processWidgetFootnotes(live, lang, createCounter(first, refs[0][1]), { owner: live.id });
+}
 
+/**
+ * Które warianty językowe pola rozwijać: tylko ten, który czytelnik TEJ strony
+ * zobaczy - bieżący język, a drugi dopiero jako fallback pustego (reguła `pickI18n`
+ * rendererów). Przy rozwijaniu obu języków polska strona dwujęzycznego wpisu miała
+ * w treści markery [1], [3], a w „Przypisach źródłowych” także angielskie noty 2 i 4.
+ */
 function variantKeys(
   base: string,
   lang: "pl" | "en",
   bag: { [k: string]: Json },
-  scope: VariantScope,
 ): readonly string[] {
-  const keys = localizedKeys(base, lang);
-  if (scope === "all") return keys;
   const own = `${base}_${lang}`;
   const current = bag[own];
-  return typeof current === "string" && current.trim() ? [own] : keys.filter((k) => k !== own);
+  return typeof current === "string" && current.trim()
+    ? [own]
+    : localizedKeys(base, lang).filter((k) => k !== own);
 }
 
-function processWidget(
-  w: WidgetNode,
+/** Zmienia pola HTML `bases` w obiekcie treści; bez zmian oddaje ten sam obiekt. */
+function mapFields<T extends { [k: string]: Json }>(
+  bag: T,
+  bases: readonly string[],
   lang: "pl" | "en",
-  col: FootnoteCounter,
-  opts?: ExpandOptions,
-  scope: VariantScope = "all",
-): WidgetNode {
+  map: MapHtml,
+): T {
+  let next = bag;
+  for (const base of bases) {
+    for (const key of variantKeys(base, lang, bag)) {
+      const before = bag[key];
+      if (typeof before !== "string") continue;
+      const after = map(before);
+      if (after !== before) next = { ...next, [key]: after };
+    }
+  }
+  return next;
+}
+
+function mapWidget(w: WidgetNode, lang: "pl" | "en", map: MapHtml): WidgetNode {
   const spec = WIDGET_TEXT_FIELDS[w.type];
   if (!spec) return w;
-  let changed = false;
-  const next: WidgetNode["content"] = { ...w.content };
-
   // Skalarne pola (lokalizowane warianty).
-  for (const base of spec.scalar ?? []) {
-    for (const key of variantKeys(base, lang, next, scope)) {
-      if (key in next) {
-        const before = next[key];
-        const after = processStringField(before, col, opts);
-        if (after !== before) {
-          next[key] = after as Json;
-          changed = true;
-        }
-      }
-    }
-  }
-
+  let content = mapFields(w.content, spec.scalar ?? [], lang, map);
   // Tablice obiektów (np. accordion.items[].title_pl).
-  for (const arr of spec.arrays ?? []) {
-    const raw = next[arr.arrayKey];
-    if (!Array.isArray(raw)) continue;
-    let arrChanged = false;
-    const nextArr = raw.map((entry) => {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
-      let itemChanged = false;
-      const nextEntry: { [k: string]: Json } = { ...(entry as { [k: string]: Json }) };
-      for (const base of arr.fields) {
-        for (const key of variantKeys(base, lang, nextEntry, scope)) {
-          if (key in nextEntry) {
-            const before = nextEntry[key];
-            const after = processStringField(before, col, opts);
-            if (after !== before) {
-              nextEntry[key] = after as Json;
-              itemChanged = true;
-            }
-          }
-        }
-      }
-      if (itemChanged) {
-        arrChanged = true;
-        return nextEntry as Json;
-      }
-      return entry;
-    });
-    if (arrChanged) {
-      next[arr.arrayKey] = nextArr as Json;
-      changed = true;
-    }
+  for (const { arrayKey, fields } of spec.arrays ?? []) {
+    const items = content[arrayKey];
+    if (!Array.isArray(items)) continue;
+    const next = items.map((item) =>
+      item && typeof item === "object" && !Array.isArray(item)
+        ? mapFields(item, fields, lang, map)
+        : item,
+    );
+    if (next.some((item, i) => item !== items[i])) content = { ...content, [arrayKey]: next };
   }
-
-  return changed ? { ...w, content: next } : w;
+  return content === w.content ? w : { ...w, content };
 }
 
-function processColumn(c: ColumnNode, lang: "pl" | "en", col: FootnoteCounter): ColumnNode {
-  return {
+function mapDocument(doc: BuilderDocument, lang: "pl" | "en", map: MapHtml): BuilderDocument {
+  const column = (c: ColumnNode): ColumnNode => ({
     ...c,
-    children: c.children.map((w) => processWidget(w, lang, col, undefined, "visible")),
+    children: c.children.map((w) => mapWidget(w, lang, map)),
+  });
+  return {
+    ...doc,
+    sections: doc.sections.map((s) => ({
+      ...s,
+      children: s.children.map((ch) =>
+        ch.kind === "column" ? column(ch) : { ...ch, columns: ch.columns.map(column) },
+      ),
+    })),
   };
-}
-
-function processChild(ch: SectionChild, lang: "pl" | "en", col: FootnoteCounter): SectionChild {
-  return ch.kind === "column"
-    ? processColumn(ch, lang, col)
-    : { ...ch, columns: ch.columns.map((c) => processColumn(c, lang, col)) };
-}
-
-function processSection(s: SectionNode, lang: "pl" | "en", col: FootnoteCounter): SectionNode {
-  return { ...s, children: s.children.map((ch) => processChild(ch, lang, col)) };
 }
 
 /**
@@ -469,9 +465,11 @@ export function processDocFootnotes(
   lang: "pl" | "en",
   col: FootnoteCounter = createCounter(1),
 ): { doc: BuilderDocument; notes: Footnote[]; counter: FootnoteCounter } {
-  const nextDoc: BuilderDocument = {
-    ...doc,
-    sections: doc.sections.map((s) => processSection(s, lang, col)),
-  };
-  return { doc: nextDoc, notes: col.notes, counter: col };
+  // Najpierw numery zapisane na stałe w całym dokumencie: zapisana lista może
+  // stać niżej niż pierwszy nowy przypis.
+  mapDocument(doc, lang, (html) => {
+    if (html.includes("fn-")) reserveBaked(normalizeLegacyFootnoteHtml(html), col);
+    return html;
+  });
+  return { doc: mapDocument(doc, lang, expander(col)), notes: col.notes, counter: col };
 }

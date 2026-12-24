@@ -86,9 +86,9 @@ export function RichHtmlContent({ html, className, style }: RichHtmlProps) {
     setBakedNotes(parseBakedFootnotes(root));
   }, [safe]);
 
-  // Live wygrywa nad baked: gdy autor sam wpisał [fn], to jego stan jest źródłem
-  // prawdy; baked pochodzi tylko z migracji WP i nie współistnieje z live.
-  const notes = liveNotes.length > 0 ? liveNotes : bakedNotes;
+  // Zapisanej listy, której nie dało się zamienić na [fn], dopisany przypis nie
+  // wypiera: `expandFootnotes` nadał mu dalszy numer.
+  const notes = [...bakedNotes, ...liveNotes];
 
   return (
     <>

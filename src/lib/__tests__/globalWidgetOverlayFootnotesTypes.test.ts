@@ -1,8 +1,7 @@
 // Regresja: overlay globalnych widgetów rozwija `[fn]…[/fn]` w tych typach
 // widgetów, które renderują treść jako HTML (`WIDGET_TEXT_FIELDS`), i NIE
 // rusza pól renderowanych jako węzeł tekstowy - inaczej czytelnik zobaczyłby
-// dosłowny `<sup class="fn-ref">…`. Kontrakt markera: SAMODZIELNY
-// (src/test/footnoteMarker.ts).
+// dosłowny `<sup class="fn-ref">…`. Kontrakt markera: src/test/footnoteMarker.ts.
 
 import { describe, it, expect } from "vitest";
 import { createCounter, processWidgetFootnotes } from "@/lib/footnotes";
@@ -22,22 +21,19 @@ function html(w: WidgetNode, key: string): string {
 }
 
 describe("global widget overlay footnotes - widget-type coverage", () => {
-  it("text: html_pl + html_en (fallback) dzielą licznik widgetu", () => {
-    const raw = widget("text", {
-      html_pl: "Akapit[fn]p1[/fn] i[fn]p2[/fn]",
-      html_en: "Paragraph[fn]p3[/fn]",
-    });
-    const { widget: out, notes } = processWidgetFootnotes(raw, "pl");
+  it("text: rozwija tylko język, który widzi czytelnik; drugi dopiero jako zastępstwo", () => {
+    const html_en = "Paragraph[fn]p3[/fn]";
+    const both = widget("text", { html_pl: "Akapit[fn]p1[/fn] i[fn]p2[/fn]", html_en });
+    const { widget: out, notes } = processWidgetFootnotes(both, "pl");
 
-    expect(notes.map((n) => n.id)).toEqual([1, 2, 3]);
-    expect(notes.map((n) => n.html)).toEqual(["p1", "p2", "p3"]);
+    expect(notes.map((n) => n.html)).toEqual(["p1", "p2"]);
     expect(hasMarker(html(out, "html_pl"), 1)).toBe(true);
     expect(hasMarker(html(out, "html_pl"), 2)).toBe(true);
-    expect(hasMarker(html(out, "html_en"), 3)).toBe(true);
-    for (const key of ["html_pl", "html_en"] as const) {
-      expect(html(out, key)).not.toContain("[fn]");
-      expect(html(out, key)).toMatch(/role="note"/);
-    }
+    expect(html(out, "html_en")).toBe(html_en);
+
+    const enOnly = processWidgetFootnotes(widget("text", { html_pl: "", html_en }), "pl");
+    expect(enOnly.notes).toEqual([{ id: 1, html: "p3" }]);
+    expect(hasMarker(html(enOnly.widget, "html_en"), 1)).toBe(true);
   });
 
   it("accordion: numeracja stabilna w odpowiedziach `a_*` wielu itemów", () => {
@@ -61,6 +57,19 @@ describe("global widget overlay footnotes - widget-type coverage", () => {
     expect(joined).not.toContain("[fn]");
     expect(notes.map((n) => n.html)).toEqual(["a-c", "a-c2", "b-c", "c-c"]);
     for (const n of [1, 2, 3, 4]) expect(hasMarker(joined, n)).toBe(true);
+  });
+
+  it("accordion w dwóch językach: numery na polskiej stronie idą po kolei", () => {
+    const raw = widget("accordion", {
+      items: [
+        { a_pl: "AA[fn]a-pl[/fn]", a_en: "AA[fn]a-en[/fn]" },
+        { a_pl: "BB[fn]b-pl[/fn]", a_en: "BB[fn]b-en[/fn]" },
+      ],
+    });
+    expect(processWidgetFootnotes(raw, "pl").notes).toEqual([
+      { id: 1, html: "a-pl" },
+      { id: 2, html: "b-pl" },
+    ]);
   });
 
   // Klucz tablicy musi być TYM, który zapisuje panel i czyta widok (`tabs`):

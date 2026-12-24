@@ -67,7 +67,8 @@ import { hashStyleInput, readStyleSnapshot } from "@/lib/theme/styleSnapshot";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 import { useLcpImage } from "@/lib/builder/aboveFold";
 import { resolveGlobalWidgetInstance, useGlobalWidgetNode } from "@/lib/builder/globalWidgets";
-import { processWidgetFootnotes } from "@/lib/footnotes";
+import { overlayWidgetFootnotes, type Footnote } from "@/lib/footnotes";
+import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
 import { useTheme } from "@/components/ThemeProvider";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { LinkOrText } from "@/components/atoms/LinkOrText";
@@ -202,15 +203,31 @@ function useGlobalWidgetOverlay(instanceNode: WidgetNode, lang: Lang, editable: 
   // Overlay stomps the pre-processed snapshot with the raw live record, więc
   // [fn]…[/fn] w globalnym widgecie znika po hydratacji jeśli tu nie
   // przepuścimy tego przez ten sam silnik przypisów, którego używa
-  // prepareContentForRender. Numeracja jest per-widget (globalne widgety są
-  // reużywalne między stronami, więc nie mogą uczestniczyć w licznikach
-  // dokumentowych) - marker + tooltip w atrybucie title wystarczy do UX.
+  // prepareContentForRender. Noty pokazuje `GlobalWidgetFootnotes`.
   // Jeden `useMemo` na całość: węzeł zachowuje tożsamość między renderami,
   // więc `memo` leniwego dyspozytora niżej nie pęka przy każdym renderze.
   return useMemo(() => {
-    const overlaid = resolveGlobalWidgetInstance(instanceNode, globalData, editable);
-    return globalData && !editable ? processWidgetFootnotes(overlaid, lang).widget : overlaid;
+    const widget = resolveGlobalWidgetInstance(instanceNode, globalData, editable);
+    return globalData && !editable
+      ? overlayWidgetFootnotes(widget, instanceNode, lang)
+      : { widget, notes: [] };
   }, [instanceNode, globalData, editable, lang]);
+}
+
+const FootnoteTooltips = lazy(() =>
+  import("@/components/Footnotes").then((m) => ({ default: m.FootnoteTooltips })),
+);
+
+/** Dymki przypisów żywego rekordu; gdy ich moduł się nie pobierze, widget zostaje. */
+function GlobalWidgetFootnotes({ owner, notes }: { owner: string; notes: Footnote[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <RenderErrorBoundary label={`footnotes:${owner}`} fallback={null}>
+      <Suspense fallback={null}>
+        <FootnoteTooltips owner={owner} notes={notes} />
+      </Suspense>
+    </RenderErrorBoundary>
+  );
 }
 
 /**
@@ -1317,9 +1334,14 @@ const DeferredWidgetView = memo(function DeferredWidgetView(props: WidgetViewPro
 
 /** Instancja widgetu globalnego w pełnym dyspozytorze: nakładka POD granicą Suspense. */
 function GlobalFullWidgetView(props: WidgetViewProps) {
-  const node = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
+  const { widget, notes } = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
   const FullWidgetView = fullWidgetView();
-  return <FullWidgetView {...props} node={node} />;
+  return (
+    <>
+      <FullWidgetView {...props} node={widget} />
+      <GlobalWidgetFootnotes owner={widget.id} notes={notes} />
+    </>
+  );
 }
 
 interface FramedChromeWidgetViewProps extends WidgetViewProps {
@@ -1363,8 +1385,15 @@ function FramedChromeWidgetView({ instanceNode, ...props }: FramedChromeWidgetVi
  * (`GlobalFullWidgetView`).
  */
 function GlobalChromeWidgetView(props: WidgetViewProps) {
-  const node = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
-  return <FramedChromeWidgetView {...props} node={node} instanceNode={props.node} />;
+  const { widget, notes } = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
+  return (
+    <>
+      <FramedChromeWidgetView {...props} node={widget} instanceNode={props.node} />
+      {!requiresFullWidgetView(widget.type) && (
+        <GlobalWidgetFootnotes owner={widget.id} notes={notes} />
+      )}
+    </>
+  );
 }
 
 export const ChromeWidgetView = memo(function ChromeWidgetView(props: WidgetViewProps) {
