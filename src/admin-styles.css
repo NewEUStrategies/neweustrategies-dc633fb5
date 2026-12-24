@@ -1331,37 +1331,3 @@ aside[data-sidebar="sidebar"],
   font-size: 1rem !important;
   line-height: 1.3 !important;
 }
-
-/* When explicitly expanded on a phone, the navigation gets its own scroll
-   area above the content. The narrow rail remains next to the content. */
-@media (max-width: 639px) {
-  /* Switching between the rail and the stacked navigation also changes the
-     flex direction. Avoid animating the aside through the content column. */
-  [data-admin-shell] > aside[data-sidebar] {
-    transition: none;
-  }
-
-  [data-admin-shell]:has(> aside[data-sidebar-expanded="true"]),
-  [data-admin-shell-skeleton]:has(> aside[data-sidebar-mode="expanded"]) {
-    flex-direction: column;
-  }
-
-  [data-admin-shell] > aside[data-sidebar-expanded="true"],
-  [data-admin-shell-skeleton] > aside[data-sidebar-mode="expanded"] {
-    position: relative;
-    width: 100%;
-    height: min(45dvh, 22rem) !important;
-    max-height: min(45dvh, 22rem) !important;
-    margin: 0;
-  }
-
-  [data-admin-shell-skeleton] > aside[data-sidebar-mode="auto"][data-sidebar-expanded="true"] {
-    width: 3rem;
-  }
-
-  [data-admin-shell-skeleton]
-    > aside[data-sidebar-mode="auto"][data-sidebar-expanded="true"]
-    [data-admin-sidebar-search-skeleton] {
-    display: none;
-  }
-}

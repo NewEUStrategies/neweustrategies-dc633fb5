@@ -47,12 +47,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { isCompactSidebarRoute } from "@/lib/admin/adminNav";
 import type { SidebarStyle } from "@/lib/builder/sidebarStyles";
 import {
+  ADMIN_CONTEXT_BAR_CLASS,
   ADMIN_SIDEBAR_BRAND_BOX_CLASS,
   ADMIN_SIDEBAR_FRAME_CLASS,
   ADMIN_SIDEBAR_SEARCH_BOX_CLASS,
   ADMIN_SIDEBAR_SEARCH_FIELD_CLASS,
   adminContentColumnClass,
   adminContentPaddingClass,
+  adminContextBarVisibilityClass,
   adminShellRootClass,
   adminSidebarBrandRowClass,
   adminSidebarWidthClass,
@@ -105,7 +107,6 @@ export function AdminShellSkeleton({
           data-sidebar="sidebar"
           data-sidebar-style={sidebarStyle ?? undefined}
           data-sidebar-expanded={!compact || undefined}
-          data-sidebar-mode={sidebarMode}
           className={`${adminSidebarWidthClass(compact)} ${ADMIN_SIDEBAR_FRAME_CLASS}`}
         >
           {/* Blok marki - `p-3 border-b` + wiersz o przypiętej wysokości. */}
@@ -119,7 +120,7 @@ export function AdminShellSkeleton({
           {/* Pole wyszukiwania panelu - rysowane tylko w wariancie rozwiniętym,
               dokładnie jak w `AdminShell`. */}
           {compact ? null : (
-            <div data-admin-sidebar-search-skeleton className={ADMIN_SIDEBAR_SEARCH_BOX_CLASS}>
+            <div className={ADMIN_SIDEBAR_SEARCH_BOX_CLASS}>
               <Skeleton className={`${ADMIN_SIDEBAR_SEARCH_FIELD_CLASS} w-full`} />
             </div>
           )}
@@ -138,6 +139,15 @@ export function AdminShellSkeleton({
           dokładałoby przesunięcie zamiast je zdejmować. Wspólny jest za to
           PADDING kolumny - i on idzie z tego samego modułu co w powłoce. */}
       <main className={adminContentColumnClass({ hideSidebar, isEditRoute })}>
+        {/* Pasek kontekstu - ta sama klasa wysokości co w powłoce; bez niego
+            treść zjeżdżałaby o 2,5 rem przy podmianie. */}
+        {hideSidebar ? null : (
+          <div className={adminContextBarVisibilityClass(isEditRoute)}>
+            <div data-admin-context-bar-skeleton className={ADMIN_CONTEXT_BAR_CLASS}>
+              <Skeleton className="h-3.5 w-48 max-w-full" />
+            </div>
+          </div>
+        )}
         <div
           className={`${adminContentPaddingClass({ isEditRoute, isThemeOptions: isAdminThemeOptionsRoute(path) })} space-y-4`}
         >

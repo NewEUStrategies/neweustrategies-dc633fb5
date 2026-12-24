@@ -125,7 +125,13 @@ export type AdminNavItem =
     }
   | { href: string; icon: AdminNavIcon; label: string; keywords?: string[] };
 
-export type AdminNavGroup = { id: string; label?: string; items: AdminNavItem[] };
+export type AdminNavGroup = {
+  id: string;
+  label?: string;
+  /** Ikona grupy - w zwiniętym pasku jest jedynym, co z niej widać. */
+  icon?: AdminNavIcon;
+  items: AdminNavItem[];
+};
 
 export type BuildAdminNavArgs = {
   t: TFunction;
@@ -370,6 +376,7 @@ export function buildAdminNavGroups({
     {
       id: "content",
       label: t("admin.navGroups.content"),
+      icon: Newspaper,
       items: [
         { to: "/admin/posts", icon: Newspaper, label: t("admin.nav.posts") },
         { to: "/admin/pages", icon: File, label: t("admin.nav.pages") },
@@ -398,6 +405,7 @@ export function buildAdminNavGroups({
     {
       id: "taxonomy",
       label: t("admin.navGroups.taxonomy"),
+      icon: FolderTree,
       items: [
         { to: "/admin/categories", icon: FolderTree, label: t("admin.nav.categories") },
         { to: "/admin/category-colors", icon: Palette, label: t("admin.nav.categoryColors") },
@@ -408,6 +416,7 @@ export function buildAdminNavGroups({
     {
       id: "media",
       label: t("admin.navGroups.media"),
+      icon: Film,
       items: [
         { to: "/admin/podcasts", icon: Mic, label: t("admin.nav.podcasts") },
         { to: "/admin/web-stories", icon: Film, label: t("admin.nav.webStories") },
@@ -424,6 +433,7 @@ export function buildAdminNavGroups({
     {
       id: "design",
       label: t("admin.navGroups.design"),
+      icon: Palette,
       items: [
         { to: "/admin/appearance", icon: PanelsTopLeft, label: t("admin.nav.appearance") },
         {
@@ -466,6 +476,7 @@ export function buildAdminNavGroups({
     {
       id: "monetization",
       label: t("admin.navGroups.monetization"),
+      icon: TrendingUp,
       items: [
         ...revenueHub,
         { to: "/admin/monetization", icon: TrendingUp, label: t("admin.nav.monetization") },
@@ -488,6 +499,7 @@ export function buildAdminNavGroups({
     {
       id: "billing",
       label: t("admin.navGroups.billing"),
+      icon: CreditCard,
       items: [
         {
           to: "/admin/billing",
@@ -519,6 +531,7 @@ export function buildAdminNavGroups({
     {
       id: "marketing",
       label: t("admin.navGroups.marketing"),
+      icon: Megaphone,
       items: [
         { to: "/admin/newsletter", icon: Mail, label: t("admin.nav.newsletter") },
         { to: "/admin/popups", icon: MousePointerClick, label: t("admin.nav.popups") },
@@ -644,6 +657,7 @@ export function buildAdminNavGroups({
     {
       id: "crm",
       label: t("admin.navGroups.crm"),
+      icon: Inbox,
       items: [
         { to: "/admin/crm", icon: Users, label: t("admin.nav.crm") },
         { to: "/admin/crm/funnel", icon: Funnel, label: t("admin.nav.crmFunnel") },
@@ -670,6 +684,7 @@ export function buildAdminNavGroups({
     {
       id: "community",
       label: t("admin.navGroups.community"),
+      icon: MessagesSquare,
       items: [
         { to: "/admin/community", icon: Users, label: t("admin.nav.community") },
         {
@@ -715,6 +730,7 @@ export function buildAdminNavGroups({
       // a w samym sidebarze nie ma ani jednej pozycji org-wide.
       id: "events",
       label: t("admin.navGroups.events"),
+      icon: CalendarDays,
       items: [
         { to: "/admin/events", icon: CalendarDays, label: t("admin.nav.events") },
         { to: "/admin/events/types", icon: Shapes, label: t("admin.nav.eventTypes") },
@@ -739,6 +755,7 @@ export function buildAdminNavGroups({
       {
         id: "analytics",
         label: t("admin.navGroups.analytics"),
+        icon: ChartLine,
         items: [
           { to: "/admin/analytics", icon: ChartLine, label: t("admin.nav.analytics") },
           { to: "/admin/analytics/bi", icon: BarChart3, label: t("admin.nav.analyticsBi") },
@@ -749,6 +766,7 @@ export function buildAdminNavGroups({
       {
         id: "system",
         label: t("admin.navGroups.system"),
+        icon: Settings,
         items: [
           { to: "/admin/users", icon: Users, label: t("admin.nav.users") },
           { to: "/admin/authors", icon: PenLine, label: t("admin.nav.authors") },
@@ -776,7 +794,7 @@ export function buildAdminNavGroups({
  */
 export function navItemMatchesPath(to: string, path: string): boolean {
   if (path === to) return true;
-  if (to === "/admin" || to === "/admin/appearance") return false;
+  if (to === "/admin") return false;
   // Kontakty CRM podświetlamy tylko na /admin/crm i szczegółach kontaktu,
   // nie w lejku ani firmach.
   if (to === "/admin/crm") return /^\/admin\/crm\/(?!funnel|companies)[^/]+/.test(path);
