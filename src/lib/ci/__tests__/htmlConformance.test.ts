@@ -63,6 +63,7 @@ describe("lista klasyfikacji z repo", () => {
       "accepted:meta-content-language",
       "accepted:css-container-type",
       "accepted:css-container-at-rule",
+      "accepted:css-typed-attr",
       "accepted:css-view-transition-name",
       "accepted:void-element-trailing-slash",
       "accepted:ul-role-list",
@@ -101,6 +102,18 @@ describe("classifyMessages", () => {
       },
       "accepted",
       "css-view-transition-name",
+    ],
+    [
+      "`attr()` z typem w warunku @supports",
+      { type: "error", message: "CSS: “order”: Parse Error." },
+      "accepted",
+      "css-typed-attr",
+    ],
+    [
+      "ten sam błąd składni w innej właściwości zostaje NOWY",
+      { type: "error", message: "CSS: “width”: Parse Error." },
+      "new",
+      null,
     ],
     [
       "ukośnik w elemencie pustym (React)",

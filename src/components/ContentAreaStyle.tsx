@@ -62,7 +62,9 @@ function contentAreaCss(s: PostLayoutSettings): string {
   // - obraz: klasa `object-*` znaczy, że wypełnia ramkę bloku (awatar, slajd, tło,
   //   „przed/po”), a wymiary podaje sam blok;
   // - `.cms-block-image`: obraz wyższy niż limit zwęża pole razem ze sobą, inaczej
-  //   atrybut `width` trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki;
+  //   atrybut `width` trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki
+  //   (pytanie o `attr()` z typem stoi na `order`: walidator HTML go nie zna i zgłasza
+  //   właściwość z warunku, więc wyjątek w raporcie zgodności obejmuje tylko tę regułę);
   // - `.awpa-avatar`: zewnętrzne shortcode awatarów (np. WP Author Profile) nie
   //   rozpychają układu;
   // - odstęp mają tu tylko akapity: listy i cytaty biorą go z tokenów motywu
@@ -78,7 +80,7 @@ function contentAreaCss(s: PostLayoutSettings): string {
 .single-post-content figure.is-wide,
 .single-post-content img.wide { max-width: ${num(s.wide_align_max_width, "1600px")}; margin-left: auto; margin-right: auto; }
 :is(.post-content, .blocks-content, .single-post-content) img:where(:not([class*="object-"])) { max-width: 100%; height: auto; max-height: 50vh; }
-@supports (width: calc(1px * attr(width type(<number>)))) {
+@supports (order: attr(width type(<number>))) {
   .blocks-content .cms-block-image[width][height] { max-width: min(100%, calc(50vh * attr(width type(<number>)) / attr(height type(<number>)))); }
 }
 .blocks-content .awpa-avatar, .post-content .awpa-avatar, .single-post-content .awpa-avatar { max-width: 80px !important; max-height: 80px !important; }
