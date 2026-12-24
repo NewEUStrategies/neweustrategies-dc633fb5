@@ -2,7 +2,7 @@
 // URL: /cookies. Treść dwujęzyczna (PL/EN) - lang wybierany przez activeLang().
 // Centrum preferencji jest już wdrożone w ConsentBanner; ta strona linkuje do
 // niego przez event OPEN_PREFS_EVENT i pokazuje aktualny stan zgód.
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { Cookie, ShieldCheck, Settings, BarChart3, Megaphone, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -345,7 +345,10 @@ function CookiesPage() {
   const url = typeof window !== "undefined" ? window.location.pathname : "/cookies";
   const lang = activeLang(url);
   const c = COPY[lang];
-  const { state, acceptAll, rejectAll } = useConsent();
+  const consent = useConsent();
+  const { acceptAll, rejectAll } = consent;
+  // Serwer nie zna decyzji zapisanej w przeglądarce: pierwsza klatka musi być taka jak jego HTML.
+  const state = useHydrated() ? consent.state : null;
 
   const openPrefs = () => {
     // Helper odkłada żądanie w stanie modułu, więc klik działa także zanim
