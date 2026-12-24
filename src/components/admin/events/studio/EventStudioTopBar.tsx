@@ -257,7 +257,10 @@ export function EventStudioTopBar({
         onClick={() => onStatusChange("published")}
       >
         {isBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-        {t("adminEvents.studio.topBar.publish")}
+        <span className="sm:hidden" aria-hidden="true">
+          {t("adminEvents.studio.topBar.publishShort")}
+        </span>
+        <span className="sr-only sm:not-sr-only">{t("adminEvents.studio.topBar.publish")}</span>
       </Button>
     </header>
   );

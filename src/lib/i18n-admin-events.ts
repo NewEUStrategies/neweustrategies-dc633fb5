@@ -490,6 +490,7 @@ export const adminEventsPl = {
         // nie zobaczy - i wróciłby sprawdzić, czy formularz w ogóle się zapisał.
         previewForm: "Podgląd formularza",
         publish: "Opublikuj wydarzenie",
+        publishShort: "Opublikuj",
       },
 
       // KWOTY OSOBNO DLA KAŻDEJ WALUTY I OSOBNO DLA KAŻDEJ DROGI: zwrot, który
@@ -1716,6 +1717,7 @@ export const adminEventsEn = {
         preview: "Preview event",
         previewForm: "Preview form",
         publish: "Publish event",
+        publishShort: "Publish",
       },
 
       cancelDialog: {
