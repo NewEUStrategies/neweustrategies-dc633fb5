@@ -83,7 +83,7 @@ export function SourceLibrary({ config, lang, className }: Props) {
               type="button"
               onClick={() => setKind("")}
               aria-pressed={kind === ""}
-              className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`h-(--form-field-height) rounded-[6px] px-2.5 text-xs font-medium transition-colors ${
                 kind === ""
                   ? "bg-brand text-brand-foreground"
                   : "bg-muted text-muted-foreground hover:text-foreground"
@@ -97,7 +97,7 @@ export function SourceLibrary({ config, lang, className }: Props) {
                 type="button"
                 onClick={() => setKind(k.key)}
                 aria-pressed={kind === k.key}
-                className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`h-(--form-field-height) rounded-[6px] px-2.5 text-xs font-medium transition-colors ${
                   kind === k.key
                     ? "bg-brand text-brand-foreground"
                     : "bg-muted text-muted-foreground hover:text-foreground"
@@ -120,7 +120,7 @@ export function SourceLibrary({ config, lang, className }: Props) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.search}
               aria-label={t.search}
-              className="h-8 w-44 rounded-md border border-border bg-background pl-8 pr-2 text-xs"
+              className="w-44 rounded-md border border-border bg-background pl-8 pr-2 text-xs"
             />
           </div>
         )}

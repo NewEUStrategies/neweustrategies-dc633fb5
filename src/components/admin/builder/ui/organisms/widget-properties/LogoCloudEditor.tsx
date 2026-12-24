@@ -47,7 +47,7 @@ export function LogoCloudEditor(props: EditorProps) {
         <Input
           value={typeof heading === "string" ? heading : ""}
           onChange={(e) => setContent(`heading_${lang}`, e.target.value)}
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </PropField>
       <SchemaItemList

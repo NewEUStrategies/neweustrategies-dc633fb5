@@ -193,14 +193,14 @@ export function TierBenefitsEditor({
                     placeholder="PL"
                     value={benefit.pl}
                     onChange={(e) => update(i, { pl: e.target.value })}
-                    className="h-8 text-sm"
+                    className="text-sm"
                   />
                   <Input
                     aria-label={`${tb("labelEn")} #${i + 1}`}
                     placeholder="EN"
                     value={benefit.en}
                     onChange={(e) => update(i, { en: e.target.value })}
-                    className="h-8 text-sm"
+                    className="text-sm"
                   />
                 </div>
                 <button
@@ -222,28 +222,28 @@ export function TierBenefitsEditor({
                       placeholder={tb("detailPl")}
                       value={benefit.detail_pl ?? ""}
                       onChange={(e) => update(i, { detail_pl: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <Input
                       aria-label={`${tb("detailEn")} #${i + 1}`}
                       placeholder={tb("detailEn")}
                       value={benefit.detail_en ?? ""}
                       onChange={(e) => update(i, { detail_en: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <Input
                       aria-label={`${tb("groupPl")} #${i + 1}`}
                       placeholder={tb("groupPl")}
                       value={benefit.group_pl ?? ""}
                       onChange={(e) => update(i, { group_pl: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <Input
                       aria-label={`${tb("groupEn")} #${i + 1}`}
                       placeholder={tb("groupEn")}
                       value={benefit.group_en ?? ""}
                       onChange={(e) => update(i, { group_en: e.target.value })}
-                      className="h-8 text-sm"
+                      className="text-sm"
                     />
                     <p className="text-[10px] leading-snug text-muted-foreground sm:col-span-2">
                       {tb("groupHint")}

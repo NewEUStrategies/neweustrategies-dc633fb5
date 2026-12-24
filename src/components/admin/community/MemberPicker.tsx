@@ -134,7 +134,7 @@ export function MemberPicker({ value, onChange, labels, disabled }: MemberPicker
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={labels.search}
-          className="mb-2 h-8 text-sm"
+          className="mb-2 text-sm"
           aria-label={labels.search}
         />
         <div className="max-h-64 overflow-y-auto">

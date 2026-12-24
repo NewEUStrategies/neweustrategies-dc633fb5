@@ -174,7 +174,7 @@ export function LinkPicker({ value, onChange, lang }: Props) {
               value={value.ariaLabel ?? ""}
               placeholder={t("linkPicker.ariaOptional")}
               onChange={(e) => update({ ariaLabel: e.target.value || undefined })}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </PropField>
           <Button
@@ -211,7 +211,7 @@ function ExternalUrlEditor({
           if (!v) onChange(undefined);
           else onChange({ ...(value ?? {}), url: v });
         }}
-        className="h-8 text-xs"
+        className="text-xs"
       />
     </PropField>
   );
@@ -287,7 +287,7 @@ function EntityPicker({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={kind === "post" ? t("linkPicker.searchPosts") : t("linkPicker.searchPages")}
-          className="h-8 pl-8 text-xs"
+          className="pl-8 text-xs"
         />
       </div>
       {q.trim().length >= 2 && (
@@ -400,7 +400,7 @@ function TaxonomyPicker({
           placeholder={
             kind === "category" ? t("linkPicker.searchCategories") : t("linkPicker.searchTags")
           }
-          className="h-8 pl-8 text-xs"
+          className="pl-8 text-xs"
         />
       </div>
       <div className="max-h-64 overflow-y-auto overscroll-contain rounded border border-border bg-popover">

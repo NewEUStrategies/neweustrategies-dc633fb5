@@ -155,7 +155,7 @@ export function MembersDirectoryPanel() {
             aria-hidden="true"
           />
           <Input
-            className="h-12 rounded-[6px] pl-9"
+            className="rounded-[6px] pl-9"
             placeholder={t("adminMembers.filters.search")}
             aria-label={t("adminMembers.filters.search")}
             value={search}

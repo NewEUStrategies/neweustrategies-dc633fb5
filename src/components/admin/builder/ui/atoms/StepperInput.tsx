@@ -83,7 +83,7 @@ export function StepperInput({
         placeholder={placeholder}
         aria-label={ariaLabel}
         autoComplete="off"
-        className={cn("h-8 text-xs", stepper ? "pr-6" : "px-1 text-center")}
+        className={cn("text-xs", stepper ? "pr-6" : "px-1 text-center")}
         onChange={(e) => type(e.target.value)}
         onBlur={settle}
         onKeyDown={(e) => {

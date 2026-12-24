@@ -159,7 +159,7 @@ function Control({ field, data, change }: FieldProps) {
           value={str(data, key, field.default)}
           placeholder={field.placeholder}
           onChange={(e) => set(e.target.value)}
-          className="h-8 text-xs"
+          className="text-xs"
         />,
       );
     case "textarea":

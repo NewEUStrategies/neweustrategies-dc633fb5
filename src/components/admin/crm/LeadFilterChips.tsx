@@ -306,7 +306,7 @@ export function LeadFilterChips({
         onClear={() => update({ company: null })}
       >
         <Input
-          className="h-8 text-[12px]"
+          className="text-[12px]"
           placeholder={t("Dokładna nazwa firmy", "Exact company name")}
           value={value.company ?? ""}
           onChange={(e) => update({ company: e.target.value.trim() ? e.target.value : null })}
@@ -377,9 +377,8 @@ export function LeadFilterChips({
       {!isDefaultLeadFilter(value) && (
         <Button
           variant="ghost"
-          size="sm"
           onClick={() => onChange(DEFAULT_LEAD_FILTER)}
-          className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
         >
           <RotateCcw className="h-3 w-3" aria-hidden />
           {t("Wyczyść filtry", "Clear filters")}
@@ -452,7 +451,7 @@ function TagsEditor({
         }}
       >
         <Input
-          className="h-8 text-[12px]"
+          className="text-[12px]"
           placeholder={lc.filters.tagsPlaceholder}
           value={draft}
           aria-label={lc.filters.tags}
@@ -461,9 +460,8 @@ function TagsEditor({
         />
         <Button
           type="submit"
-          size="sm"
           variant="outline"
-          className="h-8 px-2 text-[11px]"
+          className="px-2 text-[11px]"
           disabled={!trimmed || tooLong || full}
         >
           {lc.filters.tagsAdd}

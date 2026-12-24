@@ -99,7 +99,7 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("search.saved.name_placeholder")}
-            className="h-8 text-xs"
+            className="text-xs"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -111,17 +111,16 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
             }}
           />
           <Button
-            size="sm"
-            className="h-8"
+            aria-label={t("search.saved.save")}
             disabled={!name.trim() || save.isPending}
             onClick={doSave}
           >
             <Save className="w-3.5 h-3.5" />
           </Button>
           <Button
-            size="sm"
+            size="icon"
             variant="ghost"
-            className="h-8 w-8 p-0"
+            aria-label={t("common.cancel")}
             onClick={() => {
               setNaming(false);
               setName("");

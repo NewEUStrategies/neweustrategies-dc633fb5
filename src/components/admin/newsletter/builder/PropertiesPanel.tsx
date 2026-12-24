@@ -1311,7 +1311,7 @@ function WidgetProps({
               max={96}
               value={w.size ?? 32}
               onChange={(e) => onPatch({ size: Number(e.target.value) || 32 } as Partial<NlWidget>)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
           <ColorInput

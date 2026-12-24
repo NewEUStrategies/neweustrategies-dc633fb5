@@ -92,7 +92,6 @@ export function WorkflowRunsPanel({
         </Select>
         <Button
           variant="outline"
-          size="sm"
           className="ml-auto"
           onClick={() => void runsQuery.refetch()}
           disabled={runsQuery.isFetching}

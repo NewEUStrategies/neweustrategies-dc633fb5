@@ -326,13 +326,13 @@ function GreetingsAdmin() {
                                   ? "np. Dzień dobry, {name}!"
                                   : "e.g. Good morning, {name}!"
                               }
-                              className={`h-8 text-sm ${!hasName ? "border-brand/60" : ""}`}
+                              className={`text-sm ${!hasName ? "border-brand/60" : ""}`}
                             />
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive shrink-0"
+                              className="text-muted-foreground hover:text-destructive shrink-0"
                               onClick={() => removeItem(b, i)}
                               aria-label={l === "pl" ? "Usuń" : "Remove"}
                             >

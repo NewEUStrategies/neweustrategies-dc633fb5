@@ -364,7 +364,7 @@ export function AuthorBioView({
               {contactHref && (
                 <a
                   href={contactHref}
-                  className="cms-button inline-flex items-center gap-2 rounded-[6px] bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors"
+                  className="border border-transparent cms-button inline-flex items-center gap-2 rounded-[6px] bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors"
                 >
                   <Mail width={14} height={14} aria-hidden />
                   {t.contact}

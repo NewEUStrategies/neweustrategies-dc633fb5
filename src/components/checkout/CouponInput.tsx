@@ -117,7 +117,7 @@ export function CouponInput({ planId, amountCents, currency, onChange }: Props) 
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder={t("coupon.placeholder")}
-            className="h-9 text-sm uppercase"
+            className="text-sm uppercase"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -128,7 +128,7 @@ export function CouponInput({ planId, amountCents, currency, onChange }: Props) 
             }}
             aria-label={t("coupon.title")}
           />
-          <Button size="sm" onClick={apply} disabled={loading || !code.trim()} className="h-9">
+          <Button onClick={apply} disabled={loading || !code.trim()}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("coupon.apply")}
           </Button>
         </div>

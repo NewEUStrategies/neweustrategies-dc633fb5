@@ -386,7 +386,7 @@ function SortableNavRow({
   };
   const { t } = useTranslation();
   const inputCls =
-    "w-full h-9 px-2 rounded-md border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+    "w-full px-2 rounded-md border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring";
   return (
     <li ref={setNodeRef} style={style} className="p-3 bg-background">
       <div className="flex items-start gap-2">

@@ -502,7 +502,7 @@ function AdminCompaniesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("Szukaj firmy, domeny, miasta…", "Search company, domain, city…")}
-            className="h-8 pl-8 text-[12px]"
+            className="pl-8 text-[12px]"
             aria-label={t("Szukaj firmy", "Search company")}
           />
         </div>
@@ -661,7 +661,7 @@ function AdminCompaniesPage() {
             <div className="flex gap-1.5">
               <Input
                 placeholder={t("Kod / nazwa", "Code / name")}
-                className="h-8 text-[12px]"
+                className="text-[12px]"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     const v = (e.target as HTMLInputElement).value.trim();
@@ -672,9 +672,8 @@ function AdminCompaniesPage() {
               />
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => bulkUpdate.mutate({ country: null })}
-                className="h-8 text-[11px]"
+                className="text-[11px]"
               >
                 {t("Wyczyść", "Clear")}
               </Button>

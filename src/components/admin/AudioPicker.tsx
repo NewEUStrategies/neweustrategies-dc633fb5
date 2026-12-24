@@ -259,7 +259,7 @@ export function AudioPicker({
                 }
               }}
               placeholder="https://…/audio.mp3"
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
         }

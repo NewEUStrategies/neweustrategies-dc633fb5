@@ -173,7 +173,7 @@ export function RegistrationTicketPicker({
               maxLength={REGISTRATION_FIELD_LIMITS.code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder={t("eventRegistration.payment.promoPlaceholder")}
-              className="h-10 w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <button

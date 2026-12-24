@@ -188,7 +188,7 @@ function Inboxes({ L }: { L: typeof PL }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={L.search}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </div>
         <ul className="flex-1 overflow-y-auto divide-y divide-border max-h-[70vh]">

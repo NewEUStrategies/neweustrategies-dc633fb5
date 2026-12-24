@@ -235,7 +235,7 @@ function ResetPasswordPage() {
                       autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10 h-12"
+                      className="pl-10"
                     />
                     <button
                       type="button"
@@ -263,7 +263,7 @@ function ResetPasswordPage() {
                       autoComplete="new-password"
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
-                      className="pl-10 h-12"
+                      className="pl-10"
                     />
                   </div>
                 </div>

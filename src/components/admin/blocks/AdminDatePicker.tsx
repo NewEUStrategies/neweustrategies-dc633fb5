@@ -121,7 +121,7 @@ export function AdminDatePicker({
           onClick={() => onChange(null)}
           disabled={disabled || !parsed}
           aria-label={labels.clear}
-          className="h-9 w-9 shrink-0"
+          className="shrink-0"
         >
           <X className="w-4 h-4" />
         </Button>
@@ -210,7 +210,7 @@ export function AdminDateTimePicker({
           onClick={() => onChange(null)}
           disabled={disabled || !parsed}
           aria-label={labels.clear}
-          className="h-9 w-9 shrink-0"
+          className="shrink-0"
         >
           <X className="w-4 h-4" />
         </Button>

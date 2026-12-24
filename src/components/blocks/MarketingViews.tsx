@@ -122,7 +122,7 @@ export function HeroView({
               {ctaLabel && ctaHref ? (
                 <AppLink
                   href={ctaHref}
-                  className="inline-flex items-center justify-center px-5 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+                  className="border border-transparent inline-flex items-center justify-center px-5 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
                 >
                   {ctaLabel}
                 </AppLink>

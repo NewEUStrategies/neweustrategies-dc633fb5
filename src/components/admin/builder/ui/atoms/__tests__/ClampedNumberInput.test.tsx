@@ -346,6 +346,6 @@ describe("ClampedNumberInput - prezentacja", () => {
     expect(input.placeholder).toBe("auto");
     expect(input.className).toContain("w-20");
     // Klasa bazowa NIE może zniknąć przy nadpisaniu - `cn` scala, nie zamienia.
-    expect(input.className).toContain("h-8");
+    expect(input.className).toContain("text-xs");
   });
 });

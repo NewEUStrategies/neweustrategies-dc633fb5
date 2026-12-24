@@ -17,13 +17,15 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
+      // The default height is the shared form-field dimension, so a button
+      // next to an input or a select always lines up with it.
       // pointer-coarse: on touch devices every size meets the 44px (WCAG
       // 2.5.5 / HIG) target without changing the compact desktop density.
       size: {
-        default: "h-8 px-3 py-1.5 pointer-coarse:min-h-11",
-        sm: "h-7 rounded-md px-2.5 py-1 text-xs pointer-coarse:min-h-11",
-        lg: "h-9 rounded-[6px] px-6 pointer-coarse:min-h-11",
-        icon: "h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        default: "h-(--form-field-height) px-3 py-1.5 pointer-coarse:min-h-11",
+        sm: "h-7 px-2.5 py-1 text-xs pointer-coarse:min-h-11",
+        lg: "h-10 px-6 pointer-coarse:min-h-11",
+        icon: "h-(--form-field-height) w-(--form-field-height) pointer-coarse:min-h-11 pointer-coarse:min-w-11",
       },
     },
     defaultVariants: {

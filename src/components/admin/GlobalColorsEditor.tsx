@@ -732,7 +732,7 @@ function TypographyRow({
               '"Red Hat Display", "Red Hat Display Fallback", system-ui, sans-serif'
             }
             onChange={(e) => onFontFamily(e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
           <datalist id="gc-font-presets">
             {FONT_PRESETS.map((p) => (
@@ -749,7 +749,7 @@ function TypographyRow({
               value={fontSize}
               placeholder={defaultFontSize || "16px"}
               onChange={(e) => onFontSize(e.target.value)}
-              className="h-8 text-xs font-mono pr-6"
+              className="text-xs font-mono pr-6"
             />
             <div className="absolute right-0 top-0 h-8 flex flex-col border-l border-border">
               <button
@@ -977,12 +977,12 @@ function BrandPaletteEditor({
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               placeholder={t("adminGCEditor.namePlaceholder")}
-              className="h-8 text-xs flex-1 min-w-[140px]"
+              className="text-xs flex-1 min-w-[140px]"
             />
-            <Button size="sm" onClick={commit} disabled={!isHexColor(draftValue)}>
+            <Button onClick={commit} disabled={!isHexColor(draftValue)}>
               {adding ? t("adminGCEditor.add") : t("common.save")}
             </Button>
-            <Button size="sm" variant="outline" onClick={cancel}>
+            <Button variant="outline" onClick={cancel}>
               {t("common.cancel")}
             </Button>
           </div>

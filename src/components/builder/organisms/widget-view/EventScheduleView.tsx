@@ -123,7 +123,7 @@ function SessionCard({
           : "border-border/60 bg-card hover:border-[color:var(--speakers-accent,var(--brand))]/40")
       }
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-stretch gap-2">
         {timeRange && (
           <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))]/10 px-2.5 py-1 text-xs font-semibold text-brand-ink">
             <Clock aria-hidden className="h-3.5 w-3.5" />

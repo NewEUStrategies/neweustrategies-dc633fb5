@@ -480,7 +480,7 @@ function AdminResearchPrograms() {
                     type="color"
                     value={accent.value}
                     onChange={accent.onChange}
-                    className="h-9 w-16 p-1"
+                    className="w-16 p-1"
                   />
                   <Input {...accent} />
                 </div>
@@ -575,7 +575,7 @@ function ResearchQuestionsEditor({
             value={q.en}
             onChange={(e) => update(i, "en", e.target.value)}
           />
-          <Button size="sm" variant="ghost" onClick={() => remove(i)}>
+          <Button variant="ghost" onClick={() => remove(i)}>
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>

@@ -199,7 +199,7 @@ export function AdminColorPicker({
             // „Kolor tekstu, Wybierz kolor" - sam przycisk nie mówi, którego pola.
             aria-labelledby={fieldLabel ? `${fieldLabel} ${swatchId}` : undefined}
             className={cn(
-              "h-8 w-8 shrink-0 rounded-[6px] border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "h-(--form-field-height) w-(--form-field-height) shrink-0 rounded-[6px] border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               showInherited && "border-dashed",
               triggerClassName,
             )}
@@ -264,7 +264,7 @@ export function AdminColorPicker({
                       setHexDraft(next);
                       if (isHex(next)) onChange(expandHex(next));
                     }}
-                    className="h-8 text-xs font-mono uppercase pl-5"
+                    className="text-xs font-mono uppercase pl-5"
                     aria-label="HEX"
                     spellCheck={false}
                   />
@@ -288,7 +288,7 @@ export function AdminColorPicker({
                           const next = { ...rgb, [k]: n ?? 0 };
                           commitHex(rgbToHex(next.r, next.g, next.b));
                         }}
-                        className="h-7 px-1 text-center font-mono text-[11px]"
+                        className="px-1 text-center font-mono text-[11px]"
                       />
                       <span className="text-[9px] font-semibold uppercase text-muted-foreground">
                         {k}
@@ -316,7 +316,7 @@ export function AdminColorPicker({
                           const c = hslToRgb(next.h, next.s, next.l);
                           commitHex(rgbToHex(c.r, c.g, c.b));
                         }}
-                        className="h-7 px-1 text-center font-mono text-[11px]"
+                        className="px-1 text-center font-mono text-[11px]"
                       />
                       <span className="text-[9px] font-semibold uppercase text-muted-foreground">
                         {k}
@@ -380,7 +380,7 @@ export function AdminColorPicker({
         }
         onChange={(e) => onChange(e.target.value || undefined)}
         className={cn(
-          "h-8 text-xs font-mono",
+          "text-xs font-mono",
           showInherited && "placeholder:italic placeholder:text-foreground/70",
         )}
         spellCheck={false}
@@ -396,7 +396,7 @@ export function AdminColorPicker({
           aria-label={transparent ? ac("disableTransparency") : ac("setTransparent")}
           title={transparent ? ac("disableTransparency") : ac("setTransparent")}
           className={cn(
-            "h-8 w-8 shrink-0 rounded-[6px] border text-[10px] font-medium transition",
+            "h-(--form-field-height) w-(--form-field-height) shrink-0 rounded-[6px] border text-[10px] font-medium transition",
             transparent ? "" : "border-border text-muted-foreground hover:bg-muted",
           )}
           style={
@@ -420,7 +420,7 @@ export function AdminColorPicker({
           disabled={!hasOverride}
           title={ac("resetDefault")}
           aria-label={ac("resetDefault")}
-          className="h-8 w-8 shrink-0 rounded-[6px] border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+          className="h-(--form-field-height) w-(--form-field-height) shrink-0 rounded-[6px] border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>

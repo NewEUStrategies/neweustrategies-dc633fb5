@@ -174,8 +174,7 @@ function ExpertsDirectoryPage() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-9 text-xs"
+              className="text-xs"
               onClick={() => {
                 setProgramFilter(null);
                 navigate({ search: (prev: ExpertsSearch) => ({ ...prev, area: undefined }) });

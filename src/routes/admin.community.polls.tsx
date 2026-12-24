@@ -315,11 +315,7 @@ function CreatePollButton({ onCreated }: { onCreated: () => void }) {
                     }}
                   />
                   {opts.length > 2 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setOpts(opts.filter((_, j) => j !== i))}
-                    >
+                    <Button variant="ghost" onClick={() => setOpts(opts.filter((_, j) => j !== i))}>
                       <X className="w-4 h-4" />
                     </Button>
                   )}

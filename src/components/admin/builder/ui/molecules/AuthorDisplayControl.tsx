@@ -186,7 +186,7 @@ export function AuthorDisplayControl({
             value={labelValue}
             placeholder={defaultAuthorLabel(lang)}
             onChange={(e) => setContent(labelKey, e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
       )}

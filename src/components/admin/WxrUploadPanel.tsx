@@ -478,7 +478,7 @@ export function WxrUploadPanel({ existingPages, onImported, onClose }: Props) {
                           onChange={(e) =>
                             setRow(p.wpId, { slugOverride: e.target.value.trim() || undefined })
                           }
-                          className="h-7 w-32 text-xs"
+                          className="w-32 text-xs"
                           disabled={isMain}
                         />
                       </td>

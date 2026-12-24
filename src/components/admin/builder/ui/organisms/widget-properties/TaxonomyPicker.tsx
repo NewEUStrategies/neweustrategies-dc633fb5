@@ -147,7 +147,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t("builder.taxonomyPicker.searchPh")}
-            className="h-7 text-xs mb-2"
+            className="text-xs mb-2"
           />
           <div className="max-h-64 overflow-y-auto -mx-1 px-1">
             {isLoading && (

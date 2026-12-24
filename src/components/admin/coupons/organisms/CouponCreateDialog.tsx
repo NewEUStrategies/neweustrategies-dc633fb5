@@ -107,7 +107,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
               // partnerowi.
               onChange={(e) => setCode(normalizeCouponCode(e.target.value))}
               placeholder="NES-B2B-10"
-              className="uppercase h-10 rounded-[6px]"
+              className="uppercase rounded-[6px]"
             />
           </div>
           <div>
@@ -116,7 +116,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
               id="coupon-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="h-10 rounded-[6px]"
+              className="rounded-[6px]"
             />
           </div>
         </div>
@@ -154,7 +154,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
                 max={100}
                 value={percent}
                 onChange={(e) => setPercent(Number(e.target.value))}
-                className="h-10 rounded-[6px]"
+                className="rounded-[6px]"
               />
             </div>
           ) : (
@@ -167,7 +167,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
                   min={1}
                   value={cents}
                   onChange={(e) => setCents(Number(e.target.value))}
-                  className="h-10 rounded-[6px]"
+                  className="rounded-[6px]"
                 />
               </div>
               <div>
@@ -177,7 +177,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
                   maxLength={4}
-                  className="h-10 rounded-[6px]"
+                  className="rounded-[6px]"
                 />
               </div>
             </div>
@@ -194,7 +194,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
               value={maxRedemptions}
               onChange={(e) => setMaxRedemptions(e.target.value)}
               placeholder={t("adminCoupons.unlimited")}
-              className="h-10 rounded-[6px]"
+              className="rounded-[6px]"
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -243,7 +243,7 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
               onChange={(e) => setGrantsDurationDays(e.target.value)}
               placeholder={t("adminCoupons.unlimited2")}
               disabled={!grantsTierKey}
-              className="h-10 rounded-[6px]"
+              className="rounded-[6px]"
             />
           </div>
         </div>

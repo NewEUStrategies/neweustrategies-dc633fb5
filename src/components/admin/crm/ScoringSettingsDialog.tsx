@@ -209,7 +209,7 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
                 max={365}
                 value={form.half_life_days}
                 onChange={(e) => setNum("half_life_days")(e.target.value)}
-                className="h-8 mt-1"
+                className="mt-1"
               />
             </div>
             <div>
@@ -220,7 +220,7 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
                 max={1095}
                 value={form.horizon_days}
                 onChange={(e) => setNum("horizon_days")(e.target.value)}
-                className="h-8 mt-1"
+                className="mt-1"
               />
             </div>
           </div>
@@ -242,7 +242,7 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
                     min={1}
                     value={form[field]}
                     onChange={(e) => setNum(field)(e.target.value)}
-                    className="h-8 mt-0.5"
+                    className="mt-0.5"
                     aria-invalid={!thresholdsValid}
                   />
                 </div>
@@ -273,7 +273,6 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
                           max={1000}
                           value={weights[key].points}
                           onChange={(e) => setWeight(key, "points", e.target.value)}
-                          className="h-7"
                         />
                       </td>
                       <td className="p-2">
@@ -283,7 +282,6 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
                           max={1000}
                           value={weights[key].cap}
                           onChange={(e) => setWeight(key, "cap", e.target.value)}
-                          className="h-7"
                         />
                       </td>
                     </tr>

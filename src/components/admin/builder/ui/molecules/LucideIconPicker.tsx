@@ -756,15 +756,14 @@ export function LucideIconPicker({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("builder.iconPicker.searchPh")}
-                  className="h-8 text-xs pl-8"
+                  className="text-xs pl-8"
                 />
               </div>
               {current ? (
                 <Button
                   type="button"
-                  size="sm"
                   variant="ghost"
-                  className="h-8 px-2"
+                  className="px-2"
                   onClick={() => {
                     onChange(undefined);
                     setOpen(false);

@@ -244,7 +244,7 @@ export function EventGeneralPanel({ row }: { row: AdminEventDetailRow }) {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 shrink-0"
+              className="shrink-0"
               aria-label={t("adminEvents.studio.general.editUrl")}
               onClick={() => setSlugUnlocked((value) => !value)}
             >

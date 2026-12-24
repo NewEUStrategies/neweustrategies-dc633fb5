@@ -127,7 +127,6 @@ export function SliderEditor(props: EditorProps) {
                 step={2}
                 value={navSizePx}
                 onChange={(e) => setContent("navSizePx", Number(e.target.value))}
-                className="h-8"
               />
             </PropField>
             <PropField
@@ -146,7 +145,6 @@ export function SliderEditor(props: EditorProps) {
                   const v = Number(e.target.value);
                   setContent("navRoundedPx", v >= NAV_ROUNDED_FULL ? 999 : v);
                 }}
-                className="h-8"
               />
             </PropField>
             <PropField
@@ -160,7 +158,6 @@ export function SliderEditor(props: EditorProps) {
                 step={0.25}
                 value={navArrowStroke}
                 onChange={(e) => setContent("navArrowStroke", Number(e.target.value))}
-                className="h-8"
               />
             </PropField>
           </PanelSection>

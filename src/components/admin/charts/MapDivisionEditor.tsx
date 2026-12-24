@@ -17,7 +17,7 @@ const colorNames: Record<DivisionColor, string> = {
   21: "mapEditor.focus.raspberry",
 };
 const input =
-  "h-9 min-w-0 w-full rounded-[var(--chart-radius)] border border-input bg-background px-2 text-xs";
+  "min-w-0 w-full rounded-[var(--chart-radius)] border border-input bg-background px-2 text-xs";
 
 type Props = {
   countries: string[];

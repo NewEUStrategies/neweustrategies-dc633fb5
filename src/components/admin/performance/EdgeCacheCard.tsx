@@ -252,12 +252,7 @@ export function EdgeCacheCard() {
                     onChange={(event) => setProbePath(event.target.value)}
                   />
                 </div>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  disabled={probeMutation.isPending}
-                >
+                <Button type="submit" variant="outline" disabled={probeMutation.isPending}>
                   <Search className="h-3.5 w-3.5" aria-hidden />
                   {t("adminEdgeCache.diag.probeRun")}
                 </Button>

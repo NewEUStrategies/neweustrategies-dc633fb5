@@ -138,7 +138,7 @@ function IconsAdmin() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("admin.icons.searchPlaceholder")}
-              className="pl-8 h-9"
+              className="pl-8"
             />
           </div>
           <div className="text-xs text-muted-foreground">
@@ -230,7 +230,6 @@ function NewIconForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="np. nes_logo"
-            className="h-9"
           />
         </div>
         <div>
@@ -241,11 +240,10 @@ function NewIconForm({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder={t("admin.icons.fields.labelPh")}
-            className="h-9"
           />
         </div>
         <div className="flex items-end">
-          <Button onClick={submit} disabled={busy} className="h-9">
+          <Button onClick={submit} disabled={busy}>
             {busy ? "…" : t("admin.icons.add")}
           </Button>
         </div>
@@ -503,7 +501,7 @@ const IconCard = memo(function IconCard({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             onBlur={() => label !== (row.label ?? "") && save({ label })}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </div>
         <div>

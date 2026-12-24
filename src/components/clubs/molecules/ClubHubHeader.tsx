@@ -285,7 +285,7 @@ export function ClubHubHeader({
       {!signedIn && club.join_policy !== "invite" ? (
         // Gość dołącza przez logowanie i wraca do tego klubu. Adres jest
         // stały, nie z `window` - serwer i przeglądarka muszą dać ten sam.
-        <Button asChild size="sm" className={JOIN}>
+        <Button asChild className={JOIN}>
           <Link
             to="/login"
             search={loginSearch({ mode: "signin", next: `/club/${clubSlug}`, intent: "club" })}
@@ -295,7 +295,6 @@ export function ClubHubHeader({
         </Button>
       ) : action?.kind === "join" ? (
         <Button
-          size="sm"
           variant={requested ? "outline" : "default"}
           className={requested ? JOIN_ROW : JOIN}
           disabled={joinM.isPending}

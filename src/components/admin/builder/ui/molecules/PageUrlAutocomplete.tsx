@@ -130,7 +130,7 @@ export function PageUrlAutocomplete({ value, onChange, placeholder, lang, classN
             setOpen(false);
           }
         }}
-        className="h-8 text-xs"
+        className="text-xs"
         aria-autocomplete="list"
         aria-expanded={open}
       />

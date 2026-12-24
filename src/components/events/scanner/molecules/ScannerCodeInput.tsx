@@ -95,7 +95,12 @@ export function ScannerCodeInput({
             placeholder={t("eventScanner.manual.placeholder")}
             className="h-12 min-w-0 flex-1 rounded-[6px] border border-input bg-background px-3 font-mono text-base text-foreground disabled:opacity-50"
           />
-          <Button type="submit" size="lg" disabled={busy || disabled || value.trim() === ""}>
+          <Button
+            className="h-12"
+            type="submit"
+            size="lg"
+            disabled={busy || disabled || value.trim() === ""}
+          >
             {busy ? (
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
             ) : (

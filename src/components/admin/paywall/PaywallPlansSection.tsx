@@ -320,6 +320,7 @@ function PlanRow({
       <td className="p-3">
         <div className="flex items-center justify-end gap-1.5">
           <Button
+            className="h-8"
             size="sm"
             variant="outline"
             aria-label={t("adminPaywall.plans.editLabel", { name })}

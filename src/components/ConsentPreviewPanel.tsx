@@ -59,7 +59,7 @@ export function ConsentPreviewPanel() {
         <button
           type="button"
           onClick={() => setConsentPreview({ functional: true, analytics: true, marketing: true })}
-          className="flex-1 rounded-[6px] bg-foreground px-2 py-1 text-xs text-background"
+          className="border border-transparent flex-1 rounded-[6px] bg-foreground px-2 py-1 text-xs text-background"
         >
           {t("consent.preview.acceptAll")}
         </button>

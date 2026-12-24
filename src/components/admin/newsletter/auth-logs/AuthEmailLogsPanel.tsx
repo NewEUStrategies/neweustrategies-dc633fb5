@@ -112,7 +112,7 @@ export function AuthEmailLogsPanel() {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60">
+        <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
           {RANGES.map((r) => (
             <button
               key={r}
@@ -122,7 +122,7 @@ export function AuthEmailLogsPanel() {
                 resetPage();
               }}
               className={cn(
-                "px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                "rounded px-3 text-xs font-medium transition-colors",
                 days === r
                   ? "bg-background shadow-sm text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -197,7 +197,7 @@ export function AuthEmailLogsPanel() {
             resetPage();
           }}
           className={cn(
-            "h-9 px-3 rounded-[6px] border text-xs font-medium transition-colors",
+            "h-(--form-field-height) px-3 rounded-[6px] border text-xs font-medium transition-colors",
             fallbackOnly
               ? "bg-primary/10 border-primary/30 text-primary"
               : "border-border text-muted-foreground hover:text-foreground",
@@ -215,7 +215,7 @@ export function AuthEmailLogsPanel() {
               resetPage();
             }}
             placeholder={t("authEmailLogs.filters.search")}
-            className="h-9 pl-9 text-xs"
+            className="pl-9 text-xs"
           />
         </div>
       </div>

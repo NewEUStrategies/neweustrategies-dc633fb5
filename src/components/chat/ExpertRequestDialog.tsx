@@ -235,7 +235,7 @@ export function ExpertRequestDialog({ open, onOpenChange, prefill }: ExpertReque
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="mt-1 h-9 w-9 shrink-0"
+                    className="mt-1 shrink-0"
                     aria-label={t("expertRequest.fields.removeQuestion")}
                     onClick={() => setQuestions(questions.filter((_, j) => j !== i))}
                   >
@@ -289,7 +289,7 @@ export function ExpertRequestDialog({ open, onOpenChange, prefill }: ExpertReque
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="mt-1 h-9 w-9 shrink-0"
+                  className="mt-1 shrink-0"
                   aria-label={t("expertRequest.fields.removeLink")}
                   onClick={() => setExternalLinks(externalLinks.filter((_, j) => j !== i))}
                 >

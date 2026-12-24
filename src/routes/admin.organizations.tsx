@@ -354,7 +354,7 @@ function SeatManager({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("adminOrganizations.accountEmail")}
-            className="h-8 pl-8 text-sm"
+            className="pl-8 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -376,8 +376,7 @@ function SeatManager({
           </SelectContent>
         </Select>
         <Button
-          size="sm"
-          className="h-8 shrink-0"
+          className="shrink-0"
           disabled={!email.trim() || addSeat.isPending || atLimit}
           onClick={submitAdd}
           title={atLimit ? t("adminOrganizations.seatLimitReached") : undefined}

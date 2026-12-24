@@ -616,21 +616,21 @@ function MenuNode({
                 <Input
                   value={item.label_pl}
                   onChange={(e) => onUpdate(item.local_id, { label_pl: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label={t("admin.menu.labelEn")}>
                 <Input
                   value={item.label_en}
                   onChange={(e) => onUpdate(item.local_id, { label_en: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label="URL">
                 <Input
                   value={item.href}
                   onChange={(e) => onUpdate(item.local_id, { href: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label={t("admin.menu.target")}>
@@ -672,7 +672,7 @@ function MenuNode({
                 <Input
                   value={item.css_class}
                   onChange={(e) => onUpdate(item.local_id, { css_class: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label={t("admin.menu.icon")}>
@@ -821,19 +821,19 @@ function MegaColumnsEditor({
                 value={col.title_pl}
                 onChange={(e) => updateColumn(idx, { title_pl: e.target.value })}
                 placeholder="Tytuł PL"
-                className="h-7 text-xs"
+                className="text-xs"
               />
               <Input
                 value={col.title_en}
                 onChange={(e) => updateColumn(idx, { title_en: e.target.value })}
                 placeholder="Tytuł EN"
-                className="h-7 text-xs"
+                className="text-xs"
               />
               <Input
                 value={col.href}
                 onChange={(e) => updateColumn(idx, { href: e.target.value })}
                 placeholder="href kolumny (opcjonalnie)"
-                className="h-7 text-xs"
+                className="text-xs"
               />
               <InternalContentPicker
                 onPick={(p) => updateColumn(idx, columnPickedContent(col, p))}
@@ -842,7 +842,7 @@ function MegaColumnsEditor({
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 text-destructive"
+                className="text-destructive"
                 onClick={() => removeColumn(idx)}
               >
                 <Trash2 className="h-3 w-3" />
@@ -865,7 +865,7 @@ function MegaColumnsEditor({
                       onChange(updateMegaLink(config, idx, li, { label_pl: e.target.value }))
                     }
                     placeholder="Etykieta PL"
-                    className="h-7 text-xs"
+                    className="text-xs"
                   />
                   <Input
                     value={l.label_en}
@@ -873,7 +873,7 @@ function MegaColumnsEditor({
                       onChange(updateMegaLink(config, idx, li, { label_en: e.target.value }))
                     }
                     placeholder="EN"
-                    className="h-7 text-xs"
+                    className="text-xs"
                   />
                   <Input
                     value={l.href}
@@ -881,7 +881,7 @@ function MegaColumnsEditor({
                       onChange(updateMegaLink(config, idx, li, { href: e.target.value }))
                     }
                     placeholder="href"
-                    className="h-7 text-xs"
+                    className="text-xs"
                   />
                   <InternalContentPicker
                     onPick={(p) =>
@@ -892,7 +892,7 @@ function MegaColumnsEditor({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-6 w-6 text-destructive"
+                    className="text-destructive"
                     onClick={() => onChange(removeMegaLink(config, idx, li))}
                   >
                     <Trash2 className="h-3 w-3" />
@@ -1116,7 +1116,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_label_pl: e.target.value })}
                 placeholder="Wyróżniony wpis"
                 maxLength={MEGA_FEATURED_LABEL_MAX}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
             <Field label="Napis nad kartą (EN)">
@@ -1125,7 +1125,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_label_en: e.target.value })}
                 placeholder="Featured"
                 maxLength={MEGA_FEATURED_LABEL_MAX}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
             <Field label="Własny tytuł karty (PL)">
@@ -1134,7 +1134,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_title_pl: e.target.value })}
                 placeholder="Puste = tytuł wpisu"
                 maxLength={200}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
             <Field label="Własny tytuł karty (EN)">
@@ -1143,7 +1143,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_title_en: e.target.value })}
                 placeholder="Empty = post title"
                 maxLength={200}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
           </div>
@@ -1314,7 +1314,7 @@ function FeaturedPostPicker({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Szukaj wpisu..."
-            className="h-7 text-xs"
+            className="text-xs"
           />
           <div className="max-h-56 overflow-y-auto rounded border border-border bg-background">
             {isFetching && (
@@ -1492,7 +1492,7 @@ function InternalContentPicker({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Szukaj..."
-            className="h-7 text-xs"
+            className="text-xs"
           />
           <div className="max-h-56 overflow-y-auto rounded border border-border bg-background">
             {isFetching && (

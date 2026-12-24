@@ -396,7 +396,7 @@ function PostsList() {
         </div>
         <div className="flex items-center gap-2">
           <Link to="/admin/import-wordpress">
-            <Button size="sm" variant="outline" className="h-8 text-xs">
+            <Button size="sm" variant="outline" className="text-xs">
               {t("admin.posts.import_wp")}
             </Button>
           </Link>

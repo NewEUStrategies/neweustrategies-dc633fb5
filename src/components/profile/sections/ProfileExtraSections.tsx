@@ -537,9 +537,9 @@ export function SkillsSection({
               }
             }}
             placeholder={t("profile.forms.addSkill")}
-            className="h-8 text-xs"
+            className="text-xs"
           />
-          <Button size="sm" onClick={add} className="h-8 px-3 text-xs">
+          <Button onClick={add} className="px-3 text-xs">
             <Plus className="mr-1 h-3.5 w-3.5" />
             {t("profile.actions.add")}
           </Button>
@@ -994,7 +994,7 @@ function MiniField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          className="h-7 text-xs"
+          className="text-xs"
         />
       )}
     </div>

@@ -168,7 +168,7 @@ export function InteractiveCircleEditor(props: EditorProps) {
           <Input
             value={s(c[`title_${lang}`])}
             onChange={(e) => setContent(`title_${lang}`, e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
         <PropField label={text("desc")}>

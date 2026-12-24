@@ -224,7 +224,7 @@ export function AdminWebhookLogPanel() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("adminBilling.searchTypeIdUser")}
-            className="h-9 max-w-xs rounded-[6px] text-[0.8125rem]"
+            className="max-w-xs rounded-[6px] text-[0.8125rem]"
           />
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger className="h-9 w-40 rounded-[6px] text-[0.8125rem]">
@@ -251,8 +251,7 @@ export function AdminWebhookLogPanel() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-9 rounded-[6px]"
+            className="rounded-[6px]"
             onClick={() => void q.refetch()}
           >
             <RefreshCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

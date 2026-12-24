@@ -732,7 +732,7 @@ function AdminCareersPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={L.search}
-              className="h-8 text-xs"
+              className="text-xs"
             />
             <AdminSelect
               aria-label={L.stage}
@@ -1027,7 +1027,7 @@ function AdminCareersPage() {
                       value={noteDraft}
                       onChange={(e) => setNoteDraft(e.target.value)}
                       placeholder={L.stageNotePh}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   </div>
 

@@ -273,7 +273,7 @@ function SeoContentOverview() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("admin.seoOverview.searchPlaceholder")}
-          className="max-w-xs h-8 text-xs"
+          className="max-w-xs text-xs"
         />
         <Select
           value={kindFilter}

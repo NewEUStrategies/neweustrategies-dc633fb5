@@ -560,7 +560,7 @@ function Users() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("adminUsers.searchNameEmailSlug")}
-            className="pl-8 h-8 text-xs"
+            className="pl-8 text-xs"
           />
         </div>
 
@@ -622,7 +622,7 @@ function Users() {
         </Select>
 
         {filtersActive && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-xs">
+          <Button variant="ghost" onClick={clearFilters} className="text-xs">
             <X className="w-3.5 h-3.5 mr-1" />
             {t("adminUsers.clear")}
           </Button>
@@ -656,8 +656,7 @@ function Users() {
             </SelectContent>
           </Select>
           <Button
-            size="sm"
-            className="h-8 text-xs"
+            className="text-xs"
             disabled={!bulkRole || bulkBusy}
             onClick={openBulkRoleConfirm}
           >
@@ -666,9 +665,8 @@ function Users() {
           </Button>
 
           <Button
-            size="sm"
             variant="outline"
-            className="h-8 text-xs"
+            className="text-xs"
             disabled={bulkBusy}
             onClick={bulkResendInvites}
           >
@@ -677,9 +675,8 @@ function Users() {
           </Button>
 
           <Button
-            size="sm"
             variant="ghost"
-            className="h-8 text-xs ml-auto"
+            className="text-xs ml-auto"
             onClick={clearSelection}
             disabled={bulkBusy}
           >

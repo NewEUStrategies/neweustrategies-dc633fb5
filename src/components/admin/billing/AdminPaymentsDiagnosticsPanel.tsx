@@ -186,8 +186,7 @@ export function AdminPaymentsDiagnosticsPanel() {
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-9 rounded-[6px]"
+              className="rounded-[6px]"
               onClick={() => void diagQ.refetch()}
               disabled={diagQ.isFetching}
             >
@@ -284,8 +283,7 @@ export function AdminPaymentsDiagnosticsPanel() {
             </Select>
             <Button
               type="button"
-              size="sm"
-              className="h-9 rounded-[6px]"
+              className="rounded-[6px]"
               onClick={() => void runTestCheckout()}
               disabled={checkoutLoading || !testPlanId}
             >

@@ -219,7 +219,7 @@ export function MeetingsListPanel({ eventId }: { eventId: string }) {
           </SelectContent>
         </Select>
         {filtered ? (
-          <Button size="sm" variant="ghost" onClick={resetFilters}>
+          <Button variant="ghost" onClick={resetFilters}>
             {t("adminEventMeetings.list.clearFilters")}
           </Button>
         ) : null}

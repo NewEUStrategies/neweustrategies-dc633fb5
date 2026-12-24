@@ -766,7 +766,7 @@ function CustomRangeForm({
           onChange={(event) => setTo(event.target.value)}
         />
       </div>
-      <Button type="submit" size="sm" className="h-9" disabled={!valid}>
+      <Button type="submit" disabled={!valid}>
         {t("adminRevenue.filters.apply")}
       </Button>
     </form>

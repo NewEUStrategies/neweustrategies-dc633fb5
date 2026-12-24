@@ -105,7 +105,7 @@ export function AppearanceBuilderPane({ settingsKey, title, scope }: Props) {
           {scope ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline">
                   <RotateCcw className="w-4 h-4 mr-2" />{" "}
                   {t("adminPanesMisc.appearance.resetLayout")}
                 </Button>

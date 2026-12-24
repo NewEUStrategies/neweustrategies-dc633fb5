@@ -126,7 +126,7 @@ export function EmailOutboxPanel() {
       <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border bg-card p-3">
         <div className="space-y-1">
           <span className="text-xs text-muted-foreground">{t("adminOutbox.range.label")}</span>
-          <div className="flex items-center gap-1 p-1 rounded-[6px] bg-muted/60 border border-border/60">
+          <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
             {PRESETS.map((preset) => (
               <button
                 key={preset.key}
@@ -138,7 +138,7 @@ export function EmailOutboxPanel() {
                   setPage(1);
                 }}
                 className={cn(
-                  "px-3 h-8 rounded-[6px] text-xs font-medium transition-colors",
+                  "rounded px-3 text-xs font-medium transition-colors",
                   !customRange && days === preset.days
                     ? "bg-background shadow-sm text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -170,8 +170,7 @@ export function EmailOutboxPanel() {
         {customRange && (
           <Button
             variant="ghost"
-            size="sm"
-            className="rounded-[6px] h-10"
+            className="rounded-[6px]"
             onClick={() => {
               setFrom("");
               setTo("");
@@ -227,7 +226,7 @@ export function EmailOutboxPanel() {
             value={search}
             onChange={(e) => resetPage(setSearch)(e.target.value)}
             placeholder={t("adminOutbox.filters.search")}
-            className="h-10 rounded-[6px] pl-9"
+            className="rounded-[6px] pl-9"
           />
         </div>
       </div>

@@ -276,6 +276,7 @@ export function OnsiteDeskPanel({ eventId }: { eventId: string }) {
                   </Button>
                 ) : null}
                 <Button
+                  className="h-7 w-7"
                   size="icon"
                   variant="ghost"
                   aria-label={t("adminEventOnsite.actions.printBadge")}

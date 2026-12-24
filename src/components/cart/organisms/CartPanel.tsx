@@ -186,7 +186,7 @@ export function CartPanel() {
                   autoComplete="off"
                   spellCheck={false}
                   placeholder={t("cart.promoPlaceholder")}
-                  className="h-10 w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-xs"
+                  className="w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-xs"
                 />
                 <p className="text-xs text-muted-foreground">{t("cart.promoHint")}</p>
               </div>

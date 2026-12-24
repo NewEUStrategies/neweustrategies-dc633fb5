@@ -96,7 +96,7 @@ export function ExtraFormFields({ label, value, onChange, lang }: Props) {
               value={asStr(entry.id)}
               maxLength={64}
               onChange={(e) => change({ ...entry, id: e.target.value })}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </PropField>
         </>
@@ -142,7 +142,7 @@ function NamedLabel({
             ...(unnamed ? { [nameKey]: freeName(e.target.value, taken) } : {}),
           })
         }
-        className="h-8 text-xs"
+        className="text-xs"
       />
     </PropField>
   );
@@ -202,7 +202,7 @@ function FieldOptions({
             value={asStr(entry[promptKey])}
             maxLength={200}
             onChange={(e) => onChange({ ...entry, [promptKey]: e.target.value })}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
       )}

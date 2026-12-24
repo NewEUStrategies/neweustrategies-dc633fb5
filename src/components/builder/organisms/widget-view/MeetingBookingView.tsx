@@ -233,7 +233,7 @@ function HostManagePanel({
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             placeholder={lang === "pl" ? "np. stolik B2 lub link" : "e.g. table B2 or a link"}
-            className="h-9 rounded-[6px] border border-border/70 bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground/60"
+            className="rounded-[6px] border border-border/70 bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground/60"
           />
         </label>
         <button

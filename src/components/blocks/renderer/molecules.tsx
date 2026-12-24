@@ -583,11 +583,11 @@ export const renderSearch: BlockRenderer = ({ block, cls, t }) => {
         name="q"
         placeholder={placeholder}
         aria-label={placeholder}
-        className="flex-1 h-10 px-3 rounded-md border border-border bg-background text-sm"
+        className="flex-1 px-3 rounded-md border border-border bg-background text-sm"
       />
       <button
         type="submit"
-        className="inline-flex items-center gap-1 px-4 h-10 rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+        className="inline-flex items-center gap-1 px-4 h-(--form-field-height) rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
       >
         <SearchIcon className="h-4 w-4" />
         {buttonLabel}

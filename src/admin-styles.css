@@ -554,19 +554,17 @@
     select,
     [role="combobox"]
   ):where(:not([data-w-id] *)) {
-  height: 32px;
-  min-height: 32px;
+  height: var(--form-field-height);
+  min-height: var(--form-field-height);
   padding-block: 0;
 }
+/* Panel jest gęstszy: pola, listy i przyciski obok nich biorą ten sam, niższy wymiar. */
+.editor-panel {
+  --form-field-height: 32px;
+}
 @media (pointer: coarse) {
-  .editor-panel
-    :is(
-      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
-      select,
-      [role="combobox"]
-    ):where(:not([data-w-id] *)) {
-    height: 44px;
-    min-height: 44px;
+  .editor-panel {
+    --form-field-height: 44px;
   }
 }
 .editor-panel textarea:not([data-w-id] *) {

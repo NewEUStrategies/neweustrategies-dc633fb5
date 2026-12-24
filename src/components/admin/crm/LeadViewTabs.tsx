@@ -150,7 +150,7 @@ export function LeadViewTabs({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={t("np. Gorące leady z UE", "e.g. Hot EU leads")}
-              className="h-8 text-[12px]"
+              className="text-[12px]"
               autoFocus
             />
           </div>
@@ -194,7 +194,7 @@ export function LeadViewTabs({
             <Input
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              className="h-8 text-[12px]"
+              className="text-[12px]"
               autoFocus
             />
             <div className="flex justify-end gap-2">

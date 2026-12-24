@@ -60,7 +60,7 @@ export function CategoriesCard({
             value={newCatPl}
             onChange={(e) => onNewCatPlChange(e.target.value)}
             placeholder={t("adminPostPanes.taxonomy.namePlPlaceholder")}
-            className="h-8 text-sm"
+            className="text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -72,7 +72,7 @@ export function CategoriesCard({
             value={newCatEn}
             onChange={(e) => onNewCatEnChange(e.target.value)}
             placeholder={t("adminPostPanes.taxonomy.nameEnPlaceholder")}
-            className="h-8 text-sm"
+            className="text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();

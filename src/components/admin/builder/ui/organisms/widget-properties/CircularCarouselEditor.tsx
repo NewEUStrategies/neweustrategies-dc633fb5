@@ -65,7 +65,7 @@ export function CircularCarouselEditor(props: EditorProps) {
         <Input
           value={getStr(c, `heading_${lang}`)}
           onChange={(e) => setContent(`heading_${lang}`, e.target.value)}
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </PropField>
       <SchemaItemList

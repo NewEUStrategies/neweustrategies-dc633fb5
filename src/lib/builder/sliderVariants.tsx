@@ -695,8 +695,8 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
  * reguła `transform`. (Nazwy klasy skali z wartością arbitralną celowo nie ma
  * w tym komentarzu: skaner Tailwinda czyta też komentarze i wygenerowałby ją.)
  *
- * Geometria poza kropką bez zmian: kropka siedzi wyśrodkowana w przycisku
- * `h-8 w-8 shrink-0`, więc rozmiar jej pudełka nie wpływa na układ.
+ * Kropka siedzi wyśrodkowana w przycisku `h-8 w-12`, więc rozmiar jej pudełka
+ * nie wpływa na układ.
  */
 
 interface DotsNavProps {
@@ -726,22 +726,24 @@ function DotsNav({ lang, count, active, onSelect, onPrev, onNext, compact = fals
           <AngleChevron side="left" isSm={false} />
         </Button>
       )}
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-0">
+      {/* Kreski w jednym rzędzie: na wąskim ekranie zwężają się zamiast zawijać,
+          więc strzałki stoją zawsze na ich osi. */}
+      <div className="flex min-w-0 items-center justify-center">
         {Array.from({ length: count }).map((_, i) => (
           <Button
             variant="ghost"
-            size="icon"
+            size={null}
             key={i}
             type="button"
             aria-label={`${lang === "en" ? "Slide" : "Slajd"} ${i + 1}`}
             title={`${lang === "en" ? "Slide" : "Slajd"} ${i + 1}`}
             aria-current={i === active ? "true" : undefined}
             onClick={() => onSelect(i)}
-            className="group h-8 w-12 shrink-0 rounded-lg p-0 hover:bg-transparent"
+            className="group h-8 w-12 min-w-0 pointer-coarse:min-h-11 hover:bg-transparent"
           >
             <span
               aria-hidden="true"
-              className={`h-1 w-10 rounded-full bg-foreground transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${i === active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
+              className={`mx-1 h-1 w-full rounded-full bg-foreground transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${i === active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
             />
           </Button>
         ))}

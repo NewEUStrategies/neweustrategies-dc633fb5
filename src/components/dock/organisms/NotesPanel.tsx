@@ -55,7 +55,7 @@ function NoteCard({ note }: { note: UserNote }) {
                 update.mutate({ id: note.id, patch: { title, body } });
                 setEditing(false);
               }}
-              className="rounded-[6px] bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground"
+              className="border border-transparent rounded-[6px] bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground"
             >
               {t("dock.notes.save")}
             </button>

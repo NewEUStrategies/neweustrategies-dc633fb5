@@ -96,14 +96,14 @@ export function ChangelogCard({ postId }: { postId: string }) {
           value={notePl}
           onChange={(e) => setNotePl(e.target.value)}
           placeholder={t("adminPostPanes.changelog.notePlPlaceholder")}
-          className="h-8 text-xs"
+          className="text-xs"
           maxLength={280}
         />
         <Input
           value={noteEn}
           onChange={(e) => setNoteEn(e.target.value)}
           placeholder={t("adminPostPanes.changelog.noteEnPlaceholder")}
-          className="h-8 text-xs"
+          className="text-xs"
           maxLength={280}
         />
         <Button

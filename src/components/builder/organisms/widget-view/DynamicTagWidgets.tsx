@@ -615,7 +615,7 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
       action={action}
       method="get"
       role="search"
-      className="flex items-stretch gap-0 w-full max-w-xl"
+      className="flex items-stretch gap-2 w-full max-w-xl"
     >
       <div className="relative flex-1">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
@@ -624,12 +624,12 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
           name="q"
           placeholder={placeholder}
           aria-label={placeholder}
-          className="icon-input w-full h-11 pr-3 rounded-l-md border border-r-0 border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+          className="icon-input w-full pr-3 rounded-[6px] border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-brand"
         />
       </div>
       <button
         type="submit"
-        className="h-11 px-5 rounded-r-md bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
+        className="px-5 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
       >
         {button}
       </button>

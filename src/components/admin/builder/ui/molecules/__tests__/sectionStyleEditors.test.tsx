@@ -195,7 +195,7 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
 
   it("wideo: zapis i czyszczenie adresu", () => {
     const { last } = renderBg({ type: "video" });
-    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input.h-8"));
+    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input.input"));
     const videoUrl = inputs.at(-1);
     if (!videoUrl) throw new Error("test: brak pola adresu wideo");
     fireEvent.change(videoUrl, { target: { value: "https://cdn.test/v.mp4" } });

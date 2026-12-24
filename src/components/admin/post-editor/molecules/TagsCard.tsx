@@ -57,7 +57,7 @@ export function TagsCard({
             value={newTagName}
             onChange={(e) => onNewTagNameChange(e.target.value)}
             placeholder={t("adminPostPanes.taxonomy.tagNamePlaceholder")}
-            className="h-8 text-sm flex-1"
+            className="text-sm flex-1"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -67,9 +67,7 @@ export function TagsCard({
           />
           <Button
             type="button"
-            size="sm"
             variant="outline"
-            className="h-8"
             onClick={() => onAddTag()}
             disabled={taxonomyBusy === "tag" || !newTagName.trim()}
           >

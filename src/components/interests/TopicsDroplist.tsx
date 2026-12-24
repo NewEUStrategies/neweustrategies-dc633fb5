@@ -276,7 +276,7 @@ export function TopicsDroplist({
               onClick={() => setDropOpen((v) => !v)}
               aria-haspopup="listbox"
               aria-expanded={dropOpen}
-              className="flex w-full items-center justify-between rounded-[6px] border border-border bg-background px-3 py-2 text-sm text-left"
+              className="flex h-(--form-field-height) w-full items-center justify-between rounded-[6px] border border-border bg-background px-3 text-left text-sm"
               style={triggerStyle}
               {...(editTargets ? { "data-edit-target": "placeholderSize" } : {})}
             >

@@ -195,7 +195,7 @@ export function EventListFilters({
             className="w-full sm:w-44"
           />
           {hasFilters ? (
-            <Button variant="ghost" size="sm" onClick={onClear}>
+            <Button variant="ghost" onClick={onClear}>
               <X className="h-4 w-4" aria-hidden="true" />
               {clearLabel}
             </Button>

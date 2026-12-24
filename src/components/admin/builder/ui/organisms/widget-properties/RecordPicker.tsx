@@ -134,7 +134,7 @@ export function RecordPicker<T extends { id: string }>({
           onClick={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          className={cn("h-8 text-xs", value && onClear && "pr-8")}
+          className={cn("text-xs", value && onClear && "pr-8")}
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}

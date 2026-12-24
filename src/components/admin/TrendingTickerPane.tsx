@@ -557,7 +557,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={duplicateActive}
             disabled={settings.variants.length >= MAX_TICKER_VARIANTS}
           >
@@ -566,7 +565,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={removeActive}
             disabled={settings.variants.length <= 1}
           >
@@ -1016,7 +1014,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={undo}
             disabled={past.length === 0}
             title={`${t.undo} (Ctrl+Z)`}
@@ -1027,7 +1024,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={redo}
             disabled={future.length === 0}
             title={`${t.redo} (Ctrl+Shift+Z)`}
@@ -1040,7 +1036,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={cancelChanges}
             disabled={past.length === 0 && future.length === 0}
           >

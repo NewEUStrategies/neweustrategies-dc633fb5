@@ -181,7 +181,7 @@ export function EventStudioSidebar({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("adminEvents.studio.nav.searchPlaceholder")}
             aria-label={t("adminEvents.studio.nav.searchPlaceholder")}
-            className="h-9 pl-8 text-[13px]"
+            className="pl-8 text-[13px]"
           />
         </div>
       </div>

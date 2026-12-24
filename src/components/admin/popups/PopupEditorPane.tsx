@@ -120,7 +120,7 @@ export function PopupEditorPane({ popupId }: { popupId: string }) {
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-9 w-64 font-medium"
+            className="w-64 font-medium"
             placeholder={t("admin.popups.namePlaceholder")}
           />
         </div>

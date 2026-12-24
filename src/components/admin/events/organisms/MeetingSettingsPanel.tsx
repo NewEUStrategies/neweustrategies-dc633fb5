@@ -356,7 +356,7 @@ export function MeetingSettingsPanel({
             onChange={(event) => setNewDay(event.target.value)}
             aria-label={t("adminEventMeetings.settings.daysLabel")}
           />
-          <Button type="button" size="sm" variant="outline" onClick={addDay}>
+          <Button type="button" variant="outline" onClick={addDay}>
             <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
             {t("adminEventMeetings.settings.daysLabel")}
           </Button>

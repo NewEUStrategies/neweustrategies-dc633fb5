@@ -174,7 +174,7 @@ export function ClubElementsCatalog() {
               onChange={(event) => setRawQuery(event.target.value)}
               placeholder={t("clubElements.ui.searchPlaceholder")}
               aria-label={t("clubElements.ui.searchLabel")}
-              className="h-9 pr-9"
+              className="pr-9"
             />
             {rawQuery ? (
               <Button

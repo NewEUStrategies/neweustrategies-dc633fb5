@@ -300,7 +300,7 @@ function RedirectsAdmin() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("admin.redirects.searchPlaceholder")}
-              className="max-w-xs h-8 text-xs"
+              className="max-w-xs text-xs"
             />
             <Select
               value={statusFilter}

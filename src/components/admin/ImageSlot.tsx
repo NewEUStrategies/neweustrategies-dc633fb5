@@ -177,7 +177,7 @@ export function ImageSlot({
             value={brandedMediaUrl(value)}
             placeholder={t("adminPanesMisc.imageSlot.urlPlaceholder")}
             onChange={(e) => onChange(brandedMediaUrl(e.target.value))}
-            className="h-8 text-xs w-full"
+            className="text-xs w-full"
             aria-label={t("adminPanesMisc.imageSlot.urlPlaceholder")}
           />
         }

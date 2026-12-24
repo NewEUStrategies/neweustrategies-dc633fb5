@@ -116,7 +116,7 @@ export function AccountLinkEditor(props: EditorProps) {
   const textField = (key: string, label: string, placeholder?: string) => (
     <PropField label={text(label)}>
       <Input
-        className="h-8 text-xs"
+        className="text-xs"
         value={asStr(c[key])}
         placeholder={placeholder}
         onChange={(e) => setContent(key, e.target.value)}

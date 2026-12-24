@@ -465,7 +465,6 @@ function NumberField({
         min={min}
         max={max}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-9"
       />
     </div>
   );

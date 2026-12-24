@@ -194,7 +194,7 @@ function BlockPalette({ point, onDone }: { point: InsertionPoint | null; onDone:
             setIndex(0);
           }}
           onKeyDown={onKeyDown}
-          className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-md border border-border bg-background pl-8 pr-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
       <div

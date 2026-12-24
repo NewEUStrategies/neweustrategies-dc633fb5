@@ -183,7 +183,7 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("adminCoupons.searchCodeName")}
-            className="h-10 w-56 rounded-[6px]"
+            className="w-56 rounded-[6px]"
           />
           <Select
             value={filterStatus}
@@ -202,7 +202,7 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button className="h-10 rounded-[6px]">
+            <Button className="rounded-[6px]">
               <Plus className="h-4 w-4 mr-2" />
               {t("adminCoupons.newCoupon")}
             </Button>

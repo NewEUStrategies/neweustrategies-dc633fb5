@@ -243,10 +243,17 @@ function AdminPrograms() {
                 <Users className="mr-1 h-4 w-4" />
                 {tp("members")}
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => openEdit(p)} aria-label="edit">
+              <Button
+                className="h-7 w-7"
+                variant="ghost"
+                size="icon"
+                onClick={() => openEdit(p)}
+                aria-label="edit"
+              >
                 <Pencil className="h-4 w-4" />
               </Button>
               <Button
+                className="h-7 w-7"
                 variant="ghost"
                 size="icon"
                 onClick={() => void removeProgram(p)}

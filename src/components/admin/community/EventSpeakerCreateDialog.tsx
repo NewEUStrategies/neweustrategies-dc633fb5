@@ -468,7 +468,7 @@ export function EventSpeakerCreateDialog({
               }
               footer={
                 <Input
-                  className="h-9 w-full"
+                  className="w-full"
                   value={draft.photoUrl}
                   onChange={(e) => set("photoUrl", e.target.value)}
                   placeholder={t("adminCommunityEvents.speakers.create.photoUrlPlaceholder")}

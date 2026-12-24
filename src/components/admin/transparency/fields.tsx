@@ -64,7 +64,6 @@ export function TextField({
         maxLength={maxLength}
         inputMode={inputMode}
         required={required}
-        className="h-9"
       />
     </FieldFrame>
   );

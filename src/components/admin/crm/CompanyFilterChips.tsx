@@ -184,7 +184,7 @@ export function CompanyFilterChips({ lang, value, onChange, countries, branches 
         <Input
           type="number"
           min={0}
-          className="h-8 text-[12px]"
+          className="text-[12px]"
           value={value.minLeads ?? ""}
           onChange={(e) => {
             const n = Number(e.target.value);
@@ -196,9 +196,8 @@ export function CompanyFilterChips({ lang, value, onChange, countries, branches 
       {!isDefaultFilter(value) && (
         <Button
           variant="ghost"
-          size="sm"
           onClick={() => onChange(DEFAULT_COMPANY_FILTER)}
-          className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
         >
           <RotateCcw className="h-3 w-3" aria-hidden />
           {t("Wyczyść filtry", "Clear filters")}

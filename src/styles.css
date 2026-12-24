@@ -497,11 +497,10 @@ html body[data-scroll-locked] {
      Nadpisz per-widget ustawiając te zmienne na shellu widgetu
      (np. .cf-shell{ --form-input-height: 3rem }) lub inline
      style={{ ['--form-input-height' as string]: '3rem' }} */
-  /* JEDEN wzorzec wysokości dla WSZYSTKICH pól formularzy na platformie.
-     Wzorcem jest droplist wyboru tematów (py-2 + text-sm + 1.5px ramki
-     = 35px), więc floating-label inputy (`.input-group > .input`) i zwykłe
-     kontrolki muszą mieć dokładnie tę samą wysokość. */
-  --form-field-height: 35px;
+  /* JEDEN wzorzec wysokości dla WSZYSTKICH pól formularzy na platformie i dla
+     przycisków obok nich. Bierze „Pola tekstowe → Wysokość” z motywu, a bez
+     zapisu 35px. To wymiar domyślny: klasa wysokości na samym polu wygrywa. */
+  --form-field-height: var(--to-input-height, 35px);
   --form-label-height: 1.25rem;
   --form-input-height: var(--form-field-height);
   --input-group-height: var(--form-field-height);
@@ -9324,8 +9323,9 @@ select:not([multiple]):not([size]) option,
   line-height: var(--form-input-line-height);
 }
 @media (pointer: coarse) {
-  :root {
-    --form-field-height: 44px;
+  :root,
+  .light {
+    --form-field-height: max(44px, var(--to-input-height, 35px));
   }
 }
 /* Natywne atomy (PlatformSelect, DateInput, TimeInput): lista systemowa

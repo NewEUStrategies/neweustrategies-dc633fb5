@@ -170,7 +170,7 @@ export function SpeakersEditor(props: EditorProps) {
                       change((current) => ({ ...current, [`category_${lang}`]: category }));
                     }}
                     list={categoriesId}
-                    className="h-8 text-xs"
+                    className="text-xs"
                   />
                 </PropField>
                 <ItemFields

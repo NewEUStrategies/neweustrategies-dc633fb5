@@ -964,7 +964,7 @@ function BulletEditor({
               onChange={(e) => update(idx, e.target.value)}
               maxLength={MAX_BULLET_LEN}
               placeholder="Krótki punkt (max 200 znaków)"
-              className="h-8 border-0 bg-transparent px-1 focus-visible:ring-0"
+              className="border-0 bg-transparent px-1 focus-visible:ring-0"
             />
             <Button
               type="button"
@@ -972,7 +972,7 @@ function BulletEditor({
               size="icon"
               onClick={() => remove(idx)}
               aria-label="remove"
-              className="h-7 w-7 shrink-0"
+              className="shrink-0"
             >
               <BrandIcon name="trash" fallback={Trash2} className="h-3.5 w-3.5" alt="" />
             </Button>

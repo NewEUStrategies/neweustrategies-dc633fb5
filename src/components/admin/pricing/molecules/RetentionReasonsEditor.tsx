@@ -62,7 +62,6 @@ export function RetentionReasonsEditor({
             <Input value={newReasonEn} onChange={(e) => setNewReasonEn(e.target.value)} />
           </div>
           <Button
-            size="sm"
             disabled={addPending || !newReasonPl.trim() || !newReasonEn.trim()}
             onClick={() => {
               // Pola czyścimy TYLKO po udanym zapisie. Gdy baza odmówi, wpisany
@@ -93,12 +92,12 @@ export function RetentionReasonsEditor({
                 <Input
                   value={value.label_pl}
                   onChange={(e) => set({ label_pl: e.target.value })}
-                  className="h-8 text-sm"
+                  className="text-sm"
                 />
                 <Input
                   value={value.label_en}
                   onChange={(e) => set({ label_en: e.target.value })}
-                  className="h-8 text-sm"
+                  className="text-sm"
                 />
                 <label className="flex items-center gap-2 px-1">
                   <Switch checked={value.active} onCheckedChange={(v) => set({ active: v })} />
@@ -124,7 +123,6 @@ export function RetentionReasonsEditor({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7"
                     onClick={() => onSave(reason.id, value)}
                     disabled={savePending || !value.label_pl.trim() || !value.label_en.trim()}
                     aria-label={ta("retention.save")}

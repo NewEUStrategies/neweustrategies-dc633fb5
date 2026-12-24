@@ -226,8 +226,7 @@ function Authors() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-9 text-xs"
+              className="text-xs"
               onClick={() => {
                 setAreaSlug(null);
                 setProgramId(null);

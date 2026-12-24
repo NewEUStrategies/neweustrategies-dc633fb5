@@ -110,12 +110,7 @@ function AdminCommunityChat() {
             placeholder={t("adminCommunity.chat.searchPreview")}
             className="w-[240px]"
           />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => purgeM.mutate()}
-            disabled={purgeM.isPending}
-          >
+          <Button variant="outline" onClick={() => purgeM.mutate()} disabled={purgeM.isPending}>
             <RefreshCcw className="w-4 h-4 mr-2" />
             {t("adminCommunity.chat.purge")}
           </Button>

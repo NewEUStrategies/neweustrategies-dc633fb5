@@ -235,7 +235,7 @@ export function ImageSlot({
               onChange(e.target.value);
             }}
             aria-invalid={urlError ? true : undefined}
-            className={`h-8 min-w-0 flex-1 text-xs ${urlError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+            className={`min-w-0 flex-1 text-xs ${urlError ? "border-destructive focus-visible:ring-destructive" : ""}`}
           />
           {value ? (
             <button

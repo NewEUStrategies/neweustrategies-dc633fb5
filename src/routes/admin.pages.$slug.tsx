@@ -729,12 +729,12 @@ function EditPage() {
             onDiscard={discardToSaved}
           />
 
-          <Button asChild variant="outline" size="sm" title={t("admin.pages.preview")}>
+          <Button asChild variant="outline" title={t("admin.pages.preview")}>
             <a href={previewHref} target="_blank" rel="noopener noreferrer">
               <Eye className="w-4 h-4 mr-1" /> {t("admin.preview")}
             </a>
           </Button>
-          <Button variant="ghost" size="sm" onClick={del}>
+          <Button variant="ghost" onClick={del}>
             <Trash2 className="w-4 h-4 mr-1 text-destructive" /> {t("admin.delete")}
           </Button>
           <Button onClick={save} disabled={busy}>

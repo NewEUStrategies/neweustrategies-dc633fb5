@@ -206,7 +206,7 @@ export function TeamMemberGridEditor(props: EditorProps) {
           <Input
             value={strOf(c[`badge_${lang}`])}
             onChange={(e) => setContent(`badge_${lang}`, e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
             placeholder={tg("badgePlaceholder")}
           />
         </PropField>
@@ -214,7 +214,7 @@ export function TeamMemberGridEditor(props: EditorProps) {
           <Input
             value={strOf(c[`heading_${lang}`])}
             onChange={(e) => setContent(`heading_${lang}`, e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
         <PropField label={tg("intro") + suffix}>

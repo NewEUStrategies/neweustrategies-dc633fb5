@@ -487,7 +487,7 @@ function MessagesInner() {
                         onChange={(e) => setFilter(e.target.value)}
                         placeholder={t("chat.searchConversations")}
                         aria-label={t("chat.searchConversations")}
-                        className="h-10 pointer-coarse:min-h-11 w-full rounded-md border border-input bg-background !pl-[42px] pr-4 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="pointer-coarse:min-h-11 w-full rounded-md border border-input bg-background !pl-[42px] pr-4 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </label>
                   </div>
@@ -753,7 +753,7 @@ function MessagesInner() {
                     <button
                       type="button"
                       onClick={() => setMode("new")}
-                      className="inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-4 py-2 pointer-coarse:min-h-11 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
+                      className="border border-transparent inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-4 py-2 pointer-coarse:min-h-11 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
                     >
                       <SquarePen className="h-3.5 w-3.5" aria-hidden />
                       {t("chat.emptyHero.cta")}

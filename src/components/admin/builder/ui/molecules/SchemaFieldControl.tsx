@@ -234,7 +234,7 @@ function SchemaFieldInput({
             value={displayText(read(field.key))}
             placeholder={placeholder}
             onChange={(e) => setContent(field.key, e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
       );
@@ -304,7 +304,7 @@ function SchemaFieldInput({
               onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
                 setContent(i18nKey, e.target.value)
               }
-              className={field.rows ? "text-xs" : "h-8 text-xs"}
+              className="text-xs"
               aria-describedby={describedBy}
             />,
             (tag) => setContent(i18nKey, [text.trimEnd(), tag].filter(Boolean).join(" ")),

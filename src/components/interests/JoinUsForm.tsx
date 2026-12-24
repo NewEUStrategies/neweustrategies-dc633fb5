@@ -699,8 +699,7 @@ export function JoinUsForm({
     );
   }
 
-  const inputCls =
-    "h-10 px-3 rounded border border-border bg-background font-sans leading-none w-full";
+  const inputCls = "px-3 rounded border border-border bg-background font-sans leading-none w-full";
   const inputStyle = placeholderSize
     ? ({ fontSize: `${placeholderSize}px` } satisfies CSSProperties)
     : ({ fontSize: "14px" } satisfies CSSProperties);

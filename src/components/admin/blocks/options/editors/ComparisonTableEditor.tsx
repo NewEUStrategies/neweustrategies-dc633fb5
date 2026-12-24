@@ -74,7 +74,7 @@ export function ComparisonTableEditor({ block, onChange }: BlockFormProps) {
                 <Input
                   value={column.name}
                   onChange={(e) => onColumnChange({ ...column, name: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </PanelField>
               <PanelField label={t("blockForm.highlightColumn")} inline>
@@ -106,7 +106,7 @@ export function ComparisonTableEditor({ block, onChange }: BlockFormProps) {
                 <Input
                   value={row.feature}
                   onChange={(e) => onRowChange({ ...row, feature: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </PanelField>
               {row.values.map((value, index) => (
@@ -119,7 +119,7 @@ export function ComparisonTableEditor({ block, onChange }: BlockFormProps) {
                         values: row.values.map((cell, i) => (i === index ? e.target.value : cell)),
                       })
                     }
-                    className="h-8 text-xs"
+                    className="text-xs"
                   />
                 </PanelField>
               ))}

@@ -159,7 +159,7 @@ export function OrganizationCreateForm({
             id="org-name"
             value={form.name}
             onChange={set("name")}
-            className="h-9 rounded-md text-[13px]"
+            className="rounded-md text-[13px]"
             required
             autoFocus
             maxLength={200}
@@ -218,7 +218,7 @@ export function OrganizationCreateForm({
               value={form.website}
               onChange={set("website")}
               placeholder="https://"
-              className="h-9 rounded-md text-[13px]"
+              className="rounded-md text-[13px]"
               maxLength={300}
             />
           </FieldRow>
@@ -228,7 +228,7 @@ export function OrganizationCreateForm({
               value={form.domain}
               onChange={set("domain")}
               placeholder="example.org"
-              className="h-9 rounded-md text-[13px]"
+              className="rounded-md text-[13px]"
               maxLength={200}
             />
           </FieldRow>
@@ -237,7 +237,7 @@ export function OrganizationCreateForm({
               id="org-branch"
               value={form.branch}
               onChange={set("branch")}
-              className="h-9 rounded-md text-[13px]"
+              className="rounded-md text-[13px]"
               maxLength={200}
             />
           </FieldRow>
@@ -246,7 +246,7 @@ export function OrganizationCreateForm({
               id="org-country"
               value={form.country}
               onChange={set("country")}
-              className="h-9 rounded-md text-[13px]"
+              className="rounded-md text-[13px]"
               maxLength={120}
             />
           </FieldRow>
@@ -255,7 +255,7 @@ export function OrganizationCreateForm({
               id="org-city"
               value={form.city}
               onChange={set("city")}
-              className="h-9 rounded-md text-[13px]"
+              className="rounded-md text-[13px]"
               maxLength={120}
             />
           </FieldRow>
@@ -264,7 +264,7 @@ export function OrganizationCreateForm({
               id="org-postal"
               value={form.postal_code}
               onChange={set("postal_code")}
-              className="h-9 rounded-md text-[13px]"
+              className="rounded-md text-[13px]"
               maxLength={20}
             />
           </FieldRow>
@@ -274,7 +274,7 @@ export function OrganizationCreateForm({
             id="org-address"
             value={form.address}
             onChange={set("address")}
-            className="h-9 rounded-md text-[13px]"
+            className="rounded-md text-[13px]"
             maxLength={300}
           />
         </FieldRow>
@@ -284,7 +284,7 @@ export function OrganizationCreateForm({
             type="tel"
             value={form.phone}
             onChange={set("phone")}
-            className="h-9 rounded-md text-[13px]"
+            className="rounded-md text-[13px]"
             maxLength={60}
           />
         </FieldRow>

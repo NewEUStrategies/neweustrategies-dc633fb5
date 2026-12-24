@@ -62,7 +62,7 @@ export function AddressField({
             value={value}
             placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         )}
       </div>

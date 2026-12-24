@@ -30,7 +30,7 @@ export function LimitField({
         min={0}
         max={max}
         inputMode="numeric"
-        className="h-9 rounded-[6px] tabular-nums"
+        className="rounded-[6px] tabular-nums"
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value) || 0)}

@@ -209,7 +209,7 @@ export function ClampedNumberInput({
           bump(e.shiftKey ? -step * 10 : -step);
         }
       }}
-      className={cn("h-8 text-xs", stepper && "pr-6", className)}
+      className={cn("text-xs", stepper && "pr-6", className)}
     />
   );
   if (!stepper) return input;

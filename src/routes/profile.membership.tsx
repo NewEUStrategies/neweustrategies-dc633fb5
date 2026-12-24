@@ -381,9 +381,8 @@ function SeatManager({ orgId }: { orgId: string }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder={t("membership.organization.invitePlaceholder")}
-          className="h-8"
         />
-        <Button size="sm" onClick={onAdd} disabled={addSeat.isPending || !email.trim()}>
+        <Button onClick={onAdd} disabled={addSeat.isPending || !email.trim()}>
           <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
           {t("membership.organization.invite")}
         </Button>

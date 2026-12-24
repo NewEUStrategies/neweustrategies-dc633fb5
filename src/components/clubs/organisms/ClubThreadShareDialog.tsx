@@ -186,7 +186,7 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
             aria-label={t("chat.threadShare.searchPlaceholder")}
             // Fokus ląduje tu od razu, więc bez tego czytnik ekranu pominąłby ostrzeżenie.
             aria-describedby={share.closed ? NOTICE_ID : undefined}
-            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>

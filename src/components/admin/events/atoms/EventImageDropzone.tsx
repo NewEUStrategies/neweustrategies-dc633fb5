@@ -136,7 +136,7 @@ export function EventImageDropzone({
       footer={
         <>
           <Input
-            className="h-9 w-full rounded-[6px]"
+            className="w-full rounded-[6px]"
             value={value}
             onChange={(e) => onValueChange(e.target.value)}
             placeholder="https://"

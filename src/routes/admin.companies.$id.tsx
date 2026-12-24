@@ -431,7 +431,7 @@ function AdminCompanyDetailPage() {
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button className="h-8" size="sm" variant="ghost" onClick={() => setEditing(false)}>
                 {t("Anuluj", "Cancel")}
               </Button>
               <Button

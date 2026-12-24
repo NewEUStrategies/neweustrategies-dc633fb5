@@ -276,7 +276,7 @@ export function TypographyControl({ value, device, onChange, measured = {} }: Pr
               stepTo(next >= 0 ? String(next) : "");
             }
           }}
-          className="h-8 text-xs pr-12"
+          className="text-xs pr-12"
         />
         <span className="pointer-events-none absolute right-7 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
           {unitLabel}

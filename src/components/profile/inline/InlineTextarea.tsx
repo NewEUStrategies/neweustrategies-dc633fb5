@@ -103,7 +103,7 @@ export function InlineTextarea({
             type="button"
             onClick={() => void commit()}
             disabled={busy}
-            className="inline-flex items-center gap-1 rounded-[6px] bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
+            className="border border-transparent inline-flex items-center gap-1 rounded-[6px] bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
           >
             <Check className="h-3.5 w-3.5" /> ⌘⏎
           </button>

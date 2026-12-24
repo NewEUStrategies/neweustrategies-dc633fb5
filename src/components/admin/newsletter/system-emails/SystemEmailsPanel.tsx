@@ -131,7 +131,7 @@ export function SystemEmailsPanel() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+          <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
             {RANGES.map((r) => (
               <button
                 key={r}
@@ -141,7 +141,7 @@ export function SystemEmailsPanel() {
                   setPage(1);
                 }}
                 className={cn(
-                  "px-3 py-1.5 rounded-[6px] text-xs font-medium transition-colors",
+                  "rounded px-3 text-xs font-medium transition-colors",
                   days === r
                     ? "bg-background shadow-sm text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -151,12 +151,7 @@ export function SystemEmailsPanel() {
               </button>
             ))}
           </div>
-          <Button
-            variant="outline"
-            className="h-9 rounded-[6px]"
-            onClick={() => report.refetch()}
-            disabled={report.isFetching}
-          >
+          <Button variant="outline" onClick={() => report.refetch()} disabled={report.isFetching}>
             <RefreshCw className={cn("w-4 h-4 mr-2", report.isFetching && "animate-spin")} />
             {t("systemEmails.refresh")}
           </Button>
@@ -210,7 +205,7 @@ export function SystemEmailsPanel() {
               setPage(1);
             }}
             placeholder={t("systemEmails.filters.search")}
-            className="pl-9 h-9 rounded-[6px] text-[0.8125rem]"
+            className="pl-9 rounded-[6px] text-[0.8125rem]"
           />
         </div>
         <Select
@@ -315,7 +310,6 @@ export function SystemEmailsPanel() {
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            className="h-9 rounded-[6px]"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
@@ -323,7 +317,6 @@ export function SystemEmailsPanel() {
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-[6px]"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => p + 1)}
           >

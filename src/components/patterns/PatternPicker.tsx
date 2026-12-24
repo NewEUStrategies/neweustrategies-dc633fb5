@@ -539,11 +539,7 @@ function FieldInput({
           className="mt-1 text-xs font-mono"
         />
       ) : (
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="mt-1 h-8 text-sm"
-        />
+        <Input value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 text-sm" />
       )}
     </label>
   );

@@ -434,7 +434,7 @@ export function SpeakersWidget({
           {enableSearch && (
             <label className="relative flex-1">
               <span className="sr-only">{lang === "pl" ? "Szukaj" : "Search"}</span>
-              <span className="pointer-events-none absolute left-3 top-0 flex h-10 w-10 items-center justify-center">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex w-10 items-center justify-center">
                 <SearchIcon aria-hidden className="h-4 w-4 text-muted-foreground/60" />
               </span>
               <input
@@ -449,7 +449,7 @@ export function SpeakersWidget({
                     ? "Szukaj po imieniu, roli, organizacji, opisie…"
                     : "Search by name, role, organization, description…"
                 }
-                className="h-10 w-full rounded-[6px] border border-border/60 bg-background pl-11 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
+                className="w-full rounded-[6px] border border-border/60 bg-background pl-11 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
               />
             </label>
           )}
@@ -464,7 +464,7 @@ export function SpeakersWidget({
                   setSort(e.target.value as SortKey);
                   resetPagination();
                 }}
-                className="h-10 rounded-[6px] border border-border/60 bg-background px-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
+                className="rounded-[6px] border border-border/60 bg-background px-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
               >
                 {sortOptions.map((o) => (
                   <option key={o.value} value={o.value}>

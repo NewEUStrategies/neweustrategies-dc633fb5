@@ -255,7 +255,7 @@ function BulletListInput({
             value={item}
             placeholder={placeholder}
             aria-label={`${ariaLabel} ${index + 1}`}
-            className="h-8 min-w-0 flex-1 rounded-[6px] border border-border bg-background px-2.5 text-sm outline-none focus:border-primary"
+            className="min-w-0 flex-1 rounded-[6px] border border-border bg-background px-2.5 text-sm outline-none focus:border-primary"
             onChange={(event) =>
               commit(items.map((current, i) => (i === index ? event.target.value : current)))
             }
@@ -264,7 +264,7 @@ function BulletListInput({
             type="button"
             onClick={() => commit(items.filter((_, i) => i !== index))}
             aria-label={`${ariaLabel} ${index + 1} - usuń`}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid h-(--form-field-height) w-(--form-field-height) shrink-0 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -282,7 +282,7 @@ function BulletListInput({
             autoFocus
             placeholder={placeholder}
             aria-label={`${ariaLabel} ${items.length + 1}`}
-            className="h-8 min-w-0 flex-1 rounded-[6px] border border-border bg-background px-2.5 text-sm outline-none focus:border-primary"
+            className="min-w-0 flex-1 rounded-[6px] border border-border bg-background px-2.5 text-sm outline-none focus:border-primary"
             onChange={(event) => {
               const next = event.target.value;
               if (next.trim() === "") {

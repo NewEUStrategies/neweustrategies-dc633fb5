@@ -382,7 +382,7 @@ function TocTab({
           max={20}
           value={value.position ?? defaults.position}
           onChange={(e) => patch({ position: parseInt(e.target.value || "0", 10) })}
-          className="h-9 w-[100px]"
+          className="w-[100px]"
         />
       </RowOverride>
 

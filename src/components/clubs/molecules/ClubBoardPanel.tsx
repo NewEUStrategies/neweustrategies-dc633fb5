@@ -157,7 +157,7 @@ export function ClubBoardComposer({
           maxLength={CLUB_NOTICE_MAX_LENGTH * 2}
           placeholder={t(`club.network.board.placeholder.${kind}`)}
           aria-label={t(`club.network.board.placeholder.${kind}`)}
-          className="h-9 rounded-lg text-sm"
+          className="rounded-lg text-sm"
         />
         <p className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">
           {normalized.length} / {CLUB_NOTICE_MAX_LENGTH}

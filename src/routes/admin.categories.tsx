@@ -363,7 +363,7 @@ function Categories() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("admin.list.searchCategories")}
-            className="pl-8 h-8 text-xs"
+            className="pl-8 text-xs"
           />
         </div>
         <Select value={langFilter} onValueChange={(v) => setLangFilter(v as LangFilter)}>
@@ -381,12 +381,11 @@ function Categories() {
         {isFiltered && (
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               setSearch("");
               setLangFilter("all");
             }}
-            className="h-8 text-xs"
+            className="text-xs"
           >
             <X className="w-3.5 h-3.5 mr-1" /> {t("admin.list.clear")}
           </Button>

@@ -593,7 +593,7 @@ export function MediaPickerDialog({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("adminTeamMedia.mediaPicker.searchPlaceholder")}
-              className="pl-8 h-8 text-xs placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="pl-8 text-xs placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-primary/40"
             />
           </div>
           <Popover
@@ -610,7 +610,7 @@ export function MediaPickerDialog({
                 role="combobox"
                 aria-expanded={folderPickerOpen}
                 aria-label={t("adminTeamMedia.mediaPicker.folderFilter")}
-                className="h-8 min-w-[190px] max-w-[260px] justify-between gap-2 rounded-[6px] border-border/70 bg-background/80 px-2.5 text-xs font-medium shadow-sm backdrop-blur-md hover:border-primary/40 hover:bg-muted/60 focus-visible:ring-primary/30"
+                className="min-w-[190px] max-w-[260px] justify-between gap-2 rounded-[6px] border-border/70 bg-background/80 px-2.5 text-xs font-medium shadow-sm backdrop-blur-md hover:border-primary/40 hover:bg-muted/60 focus-visible:ring-primary/30"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <Folder className="size-3.5 shrink-0 text-primary" aria-hidden />
@@ -648,7 +648,7 @@ export function MediaPickerDialog({
                     value={folderQuery}
                     onChange={(event) => setFolderQuery(event.target.value)}
                     placeholder={t("adminTeamMedia.mediaPicker.folderSearchPlaceholder")}
-                    className="h-8 rounded-[6px] border-border/70 bg-background/70 pl-8 pr-2 text-xs placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-primary/30"
+                    className="rounded-[6px] border-border/70 bg-background/70 pl-8 pr-2 text-xs placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-primary/30"
                   />
                 </div>
               </div>
@@ -740,8 +740,7 @@ export function MediaPickerDialog({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-8 text-xs"
+            className="text-xs"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -771,11 +770,10 @@ export function MediaPickerDialog({
                 if (event.key === "Escape") setNewFolderOpen(false);
               }}
               placeholder={t("adminTeamMedia.mediaPicker.folderNamePlaceholder")}
-              className="h-8 min-w-0 flex-1 text-xs"
+              className="min-w-0 flex-1 text-xs"
             />
             <Button
               type="button"
-              size="sm"
               disabled={!newFolderName.trim() || creatingFolder}
               onClick={() => void createNewFolder()}
             >
@@ -792,7 +790,6 @@ export function MediaPickerDialog({
               variant="ghost"
               aria-label={t("adminTeamMedia.mediaPicker.cancel")}
               onClick={() => setNewFolderOpen(false)}
-              className="size-8"
             >
               <X className="size-3.5" />
             </Button>
@@ -948,7 +945,7 @@ export function MediaPickerDialog({
               value={filenameDraft}
               onChange={(e) => setFilenameDraft(e.target.value.slice(0, 255))}
               maxLength={255}
-              className="h-8 text-xs"
+              className="text-xs"
             />
             {pickedIsImage && (
               <>

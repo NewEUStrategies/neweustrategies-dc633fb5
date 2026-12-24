@@ -584,7 +584,7 @@ export function AuthPortal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="youremail@example.com"
-                    className="icon-input h-12 placeholder:text-muted-foreground/50 placeholder:font-normal transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="icon-input placeholder:text-muted-foreground/50 placeholder:font-normal transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
                   />
                 </Field>
 
@@ -609,7 +609,7 @@ export function AuthPortal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={t("authPortal.passwordPlaceholder")}
-                      className="icon-input icon-input-with-action h-12 placeholder:text-muted-foreground/50 placeholder:font-normal tracking-wide transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
+                      className="icon-input icon-input-with-action placeholder:text-muted-foreground/50 placeholder:font-normal tracking-wide transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
                     />
                     <button
                       type="button"

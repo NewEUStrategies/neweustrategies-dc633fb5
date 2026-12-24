@@ -123,7 +123,7 @@ export function CampaignBlockProperties({
             max={96}
             value={block.size}
             onChange={(e) => onChange({ ...block, size: spacerSize(e.target.value) })}
-            className="h-8 mt-1"
+            className="mt-1"
           />
         </div>
       );
@@ -208,7 +208,7 @@ function TextField({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 mt-1 text-[12px]"
+        className="mt-1 text-[12px]"
       />
     </div>
   );
@@ -377,7 +377,7 @@ function PostListProps({
               max={MAX_POST_LIST_ITEMS}
               value={block.count}
               onChange={(e) => onChange({ ...block, count: clampPostCount(e.target.value) })}
-              className="h-8 mt-1 text-[12px]"
+              className="mt-1 text-[12px]"
             />
           </div>
           <TextField
@@ -432,7 +432,7 @@ function ManualPostPicker({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("adminNewsletter.blockProps.searchPost")}
-          className="pl-8 h-8 text-[12px]"
+          className="pl-8 text-[12px]"
         />
       </div>
       <p className="text-[11px] text-muted-foreground">

@@ -250,7 +250,7 @@ function ContributorsInner() {
               ))}
             </SelectContent>
           </Select>
-          <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <Button asChild variant="outline" className="gap-1.5">
             <Link to="/people">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
               {t("community.reputation.peopleLink")}

@@ -49,7 +49,7 @@ export function PermissionMatrixToolbar({
           onChange={(event) => onChange({ ...filter, query: event.target.value })}
           placeholder={t("adminPermissions.toolbar.search")}
           aria-label={t("adminPermissions.toolbar.searchLabel")}
-          className="h-8 pl-8 text-sm"
+          className="pl-8 text-sm"
         />
       </div>
 
@@ -106,7 +106,7 @@ export function PermissionMatrixToolbar({
           onClick={() =>
             onChange({ query: "", actorKind: "all", onlyEnforced: false, group: "all" })
           }
-          className="inline-flex items-center gap-1 rounded-[6px] border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="h-(--form-field-height) inline-flex items-center gap-1 rounded-[6px] border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           {t("adminPermissions.toolbar.reset")}

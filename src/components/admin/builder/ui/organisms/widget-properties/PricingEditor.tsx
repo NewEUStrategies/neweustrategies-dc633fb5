@@ -103,7 +103,7 @@ export function PricingEditor(props: EditorProps) {
               value={asStr(c.tierKeysCsv)}
               onChange={(e) => setContent("tierKeysCsv", e.target.value)}
               placeholder="plus,pro"
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </PropField>
           <PropField label={text("planLimit")} hint={text("planLimitHint")}>
@@ -118,7 +118,7 @@ export function PricingEditor(props: EditorProps) {
             <Input
               value={asStr(c[`cta_${lang}`])}
               onChange={(e) => setContent(`cta_${lang}`, e.target.value)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </PropField>
         </>

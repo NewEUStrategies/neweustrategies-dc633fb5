@@ -754,7 +754,7 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={L.search}
-            className="pl-8 h-8 text-[13px]"
+            className="pl-8 text-[13px]"
           />
         </div>
         <LeadColumnManager lang={lang} active={config.columns} onChange={setColumns} />
@@ -784,15 +784,15 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
             />
             Live
           </span>
-          <Button variant="outline" size="sm" onClick={() => q.refetch()}>
+          <Button variant="outline" onClick={() => q.refetch()}>
             <RefreshCw className="w-3.5 h-3.5 mr-1" />
             {L.refresh}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
             <Upload className="w-3.5 h-3.5 mr-1" />
             {L.importCsv}
           </Button>
-          <Button variant="outline" size="sm" onClick={onExport}>
+          <Button variant="outline" onClick={onExport}>
             <Download className="w-3.5 h-3.5 mr-1" />
             {L.export}
           </Button>
@@ -800,7 +800,6 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
           <AssignUnassignedTasksButton />
           <Button
             variant="outline"
-            size="sm"
             onClick={async () => {
               const { data, error } = await supabase.rpc("crm_backfill_all_leads");
               if (error) {
@@ -1008,12 +1007,12 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
               <Input
                 name="add"
                 placeholder={lang === "pl" ? "Dodaj" : "Add"}
-                className="h-8 text-[12px]"
+                className="text-[12px]"
               />
               <Input
                 name="remove"
                 placeholder={lang === "pl" ? "Usuń" : "Remove"}
-                className="h-8 text-[12px]"
+                className="text-[12px]"
               />
               <Button type="submit" size="sm" className="h-7 w-full text-[11px]">
                 {lang === "pl" ? "Zastosuj" : "Apply"}
@@ -1701,27 +1700,19 @@ function OverviewForm({
   return (
     <div className="grid grid-cols-2 gap-2">
       <Field label={L.detail.firstName}>
-        <Input
-          value={first}
-          onChange={(e) => setFirst(e.target.value)}
-          className="h-8 text-[13px]"
-        />
+        <Input value={first} onChange={(e) => setFirst(e.target.value)} className="text-[13px]" />
       </Field>
       <Field label={L.detail.lastName}>
-        <Input value={last} onChange={(e) => setLast(e.target.value)} className="h-8 text-[13px]" />
+        <Input value={last} onChange={(e) => setLast(e.target.value)} className="text-[13px]" />
       </Field>
       <Field label={L.detail.phone}>
-        <Input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          className="h-8 text-[13px]"
-        />
+        <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="text-[13px]" />
       </Field>
       <Field label={L.detail.company}>
         <Input
           value={company}
           onChange={(e) => setCompany(e.target.value)}
-          className="h-8 text-[13px]"
+          className="text-[13px]"
         />
       </Field>
       <Field label={L.detail.stage}>
@@ -1741,11 +1732,7 @@ function OverviewForm({
       <Field label={L.detail.tags}>
         <div className="flex items-center gap-1">
           <TagIcon className="w-3 h-3 text-muted-foreground" />
-          <Input
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            className="h-8 text-[13px]"
-          />
+          <Input value={tags} onChange={(e) => setTags(e.target.value)} className="text-[13px]" />
         </div>
       </Field>
       <div className="col-span-2 flex justify-end pt-1">

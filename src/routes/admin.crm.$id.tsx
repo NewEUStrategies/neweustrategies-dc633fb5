@@ -405,14 +405,14 @@ function AdminCrmDetailPage() {
                       <Input
                         value={form.first_name ?? ""}
                         onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))}
-                        className="h-7 text-[12px]"
+                        className="text-[12px]"
                       />
                     </Field>
                     <Field label={t("Nazwisko", "Last")}>
                       <Input
                         value={form.last_name ?? ""}
                         onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))}
-                        className="h-7 text-[12px]"
+                        className="text-[12px]"
                       />
                     </Field>
                   </div>
@@ -420,28 +420,28 @@ function AdminCrmDetailPage() {
                     <Input
                       value={form.phone ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label={t("Stanowisko", "Position")}>
                     <Input
                       value={form.position ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label={t("Firma", "Company")}>
                     <Input
                       value={form.company ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label={t("Kraj", "Country")}>
                     <Input
                       value={form.country ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label="LinkedIn URL">
@@ -450,7 +450,7 @@ function AdminCrmDetailPage() {
                       placeholder="https://linkedin.com/in/..."
                       value={form.linkedin_url ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, linkedin_url: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <div className="flex justify-end gap-1.5 pt-1">

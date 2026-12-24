@@ -227,7 +227,7 @@ export function WidgetResizeOverlay({ containerRef, widgetId, name, device, onRe
           draggable
           title={t("builder.resize.moveWidget")}
           onMouseDownCapture={releaseEditor}
-          className="flex cursor-grab items-center gap-1 rounded bg-brand pl-1 pr-1.5 text-brand-foreground shadow-sm active:cursor-grabbing"
+          className="flex cursor-grab items-center gap-1 rounded-[6px] bg-brand pl-1 pr-1.5 text-brand-foreground shadow-sm active:cursor-grabbing"
         >
           <GripVertical className="size-3" />
           {name}

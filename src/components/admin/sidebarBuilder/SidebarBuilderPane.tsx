@@ -345,7 +345,7 @@ export function SidebarBuilderPane() {
             type="button"
             onClick={() => draft && saveMutation.mutate(draft)}
             disabled={!draft || saveMutation.isPending}
-            className="px-3 py-1.5 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50"
+            className="h-(--form-field-height) px-3 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50"
           >
             {saveMutation.isPending
               ? lang === "pl"

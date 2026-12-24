@@ -108,13 +108,13 @@ export function EpisodesListPane({
             className="pl-9"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-[6px] bg-muted/60 border border-border">
+        <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
           {PODCAST_STATUS_FILTERS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => onStatusFilterChange(s)}
-              className={`px-3 py-1.5 text-xs rounded font-medium ${statusFilter === s ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              className={`rounded px-3 text-xs font-medium ${statusFilter === s ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
               {s === "all"
                 ? t("adminPodcasts.filterAll")
