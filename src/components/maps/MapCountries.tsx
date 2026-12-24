@@ -12,6 +12,7 @@ import {
 import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 import { MovingMapTooltip, type TooltipHandle } from "@/components/charts/MovingMapTooltip";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
+import { countryName } from "@/lib/charts/countryName";
 import type { GeoAssetCountry } from "@/lib/charts/types";
 import type { Point2D, ViewBox } from "@/lib/maps/worldMapGeo";
 import { COUNTRY_HIGHLIGHT_CSS, CountryHighlight } from "./CountryHighlight";
@@ -93,7 +94,7 @@ export function MapCountries({
   border: string;
   /** Wygląd wybranych państw; reszta ma kolor lądu. */
   styleOf?: CountryStyle;
-  /** Wskazano państwo. */
+  /** Wskaźnik jest nad mapą, na państwie albo na morzu. */
   onPoint?: () => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -110,13 +111,13 @@ export function MapCountries({
   }, []);
   useTapAwayDismiss(pointed !== null, svg, leave);
   const point = (e: MouseEvent<SVGSVGElement>) => {
+    onPoint?.();
     const id = (e.target as Element).getAttribute("data-country");
     if (!id) return leave();
     clearTimeout(resting.current);
     const box = e.currentTarget.getBoundingClientRect();
     const at = { x: e.clientX - box.left, y: e.clientY - box.top };
     tooltip.current?.move(at);
-    onPoint?.();
     setPointed((now) => (now?.id === id && !now.left ? now : { id, ...at, width: box.width }));
   };
 
@@ -152,7 +153,7 @@ export function MapCountries({
         containerWidth={pointed?.width ?? 0}
         avoidAnchor
         nameOnly
-        title={shown?.[lang] ?? ""}
+        title={shown ? countryName(shown, lang) : ""}
         rows={[]}
       />
     </>

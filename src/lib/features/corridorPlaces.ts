@@ -1,7 +1,13 @@
 // Miejscowości mapy połączeń: węzły i przystanki tras jako jedna lista bez powtórzeń.
 import { CORRIDOR_SAMPLE } from "./corridorSample";
 import { parseCorridors } from "./parse";
-import { pickBi, type CorridorMapConfig, type CorridorPoint, type FeatureLang } from "./types";
+import {
+  pickBi,
+  type BiText,
+  type CorridorMapConfig,
+  type CorridorPoint,
+  type FeatureLang,
+} from "./types";
 
 export interface CorridorPlace {
   lat: number;
@@ -14,11 +20,21 @@ export interface CorridorPlace {
   routes: number[];
 }
 
-/** Tyle stopni (ok. 25 km) dzieli najwyżej dwa wpisy tej samej miejscowości. */
-const SAME_DEG = 0.23;
+/** Tyle stopni (ok. 25 km) dzieli najwyżej dwa wpisy miejscowości o tej samej nazwie. */
+const SAME_NAME_DEG = 0.23;
+/** Wpis bez nazwy łączy się z sąsiadem z ok. 6 km: Gdańsk i Gdynię dzieli 20 km. */
+const NAMELESS_DEG = 0.06;
+/** W tym samym punkcie (ok. 1 km) stoi jedna miejscowość, choćby wpisy różniły się nazwą. */
+const SAME_POINT_DEG = 0.01;
 
 const apart = (a: CorridorPoint, b: CorridorPoint) =>
   Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180));
+
+/** Z jakiej odległości dwa wpisy to ta sama miejscowość. */
+const reach = (a?: BiText, b?: BiText) => {
+  if (!a || !b) return NAMELESS_DEG;
+  return a.pl === b.pl || a.en === b.en ? SAME_NAME_DEG : SAME_POINT_DEG;
+};
 
 // Mapy wstawione, zanim przykład dostał nazwy, mają te same współrzędne bez podpisów.
 const SAMPLE = parseCorridors(CORRIDOR_SAMPLE).flatMap((corridor) => corridor.points);
@@ -28,32 +44,30 @@ export function corridorPlaces(
   { corridors, markers }: Pick<CorridorMapConfig, "corridors" | "markers">,
   lang: FeatureLang,
 ): { places: CorridorPlace[]; routes: number[][] } {
-  const places: CorridorPlace[] = [];
-  const find = (point: CorridorPoint): number => {
-    const named = point.label ?? SAMPLE.find((s) => apart(s, point) < SAME_DEG / 4)?.label;
-    const name = named ? pickBi(named, lang) : "";
-    // Sąsiednie miasta o różnych nazwach zostają osobno, jak Gdańsk i Gdynia.
+  const found: Array<CorridorPoint & Pick<CorridorPlace, "node" | "routes">> = [];
+  const find = (point: CorridorPoint) => {
     let index = -1;
-    places.forEach((place, i) => {
-      const same = !name || !place.name || place.name === name;
-      const closest = index < 0 ? SAME_DEG : apart(places[index], point);
-      if (same && apart(place, point) < closest) index = i;
+    found.forEach((place, i) => {
+      const distance = apart(place, point);
+      const closer = index < 0 || distance < apart(found[index], point);
+      if (closer && distance < reach(place.label, point.label)) index = i;
     });
-    if (index < 0) {
-      index = places.length;
-      places.push({ lat: point.lat, lon: point.lon, name, node: false, routes: [] });
-    }
-    places[index].name ||= name;
+    if (index < 0) index = found.push({ ...point, node: false, routes: [] }) - 1;
+    found[index].label ??= point.label;
     return index;
   };
-  for (const marker of markers) places[find(marker)].node = true;
+  for (const marker of markers) found[find(marker)].node = true;
   const routes = corridors.map((corridor, route) =>
     corridor.points.map((point) => {
       const index = find(point);
-      if (!places[index].routes.includes(route)) places[index].routes.push(route);
+      if (!found[index].routes.includes(route)) found[index].routes.push(route);
       return index;
     }),
   );
+  const places = found.map(({ label, ...place }) => {
+    const known = label ?? SAMPLE.find((point) => apart(point, place) < NAMELESS_DEG)?.label;
+    return { ...place, name: known ? pickBi(known, lang) : "" };
+  });
   return { places, routes };
 }
 

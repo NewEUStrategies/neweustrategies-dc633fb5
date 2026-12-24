@@ -68,17 +68,7 @@ export function worldMapConnections(c: WidgetContent): WorldMapConnection[] {
   }));
 }
 
-/** Etykieta punktu: żywy profil (tryb ekspercki) wygrywa z wpisaną ręcznie. */
-function pointLabel(
-  labelPl: string,
-  labelEn: string,
-  lang: WorldMapLang,
-  profile: WorldMapProfile | undefined,
-): string {
-  if (profile?.displayName) return profile.displayName;
-  const own = lang === "pl" ? labelPl : labelEn;
-  return own || labelPl || labelEn;
-}
+type PointLabel = Record<WorldMapLang, string>;
 
 /**
  * Odsyłacz punktu: publiczny hub eksperta, a w jego braku link własny łuku.
@@ -106,8 +96,21 @@ export function worldMapArcs(
   profiles: ReadonlyArray<WorldMapProfile> = [],
 ): MapArc[] {
   const byId = new Map(profiles.map((p) => [p.userId, p]));
+  const connections = worldMapConnections(c);
+  const labels = connections.flatMap((conn): PointLabel[] => [
+    { pl: conn.startLabel_pl, en: conn.startLabel_en },
+    { pl: conn.endLabel_pl, en: conn.endLabel_en },
+  ]);
+  const other = lang === "pl" ? "en" : "pl";
+  // Żywy profil (tryb ekspercki) wygrywa z nazwą wpisaną ręcznie. Tłumaczenie podane przy jednym
+  // połączeniu służy pozostałym: różne nazwy tego samego punktu dałyby dwie kropki obok siebie.
+  const nameOf = (label: PointLabel, profile: WorldMapProfile | undefined): string => {
+    if (profile?.displayName) return profile.displayName;
+    if (label[lang] || !label[other]) return label[lang];
+    return labels.find((l) => l[other] === label[other] && l[lang])?.[lang] ?? label[other];
+  };
   const out: MapArc[] = [];
-  for (const conn of worldMapConnections(c)) {
+  for (const conn of connections) {
     const startLat = coerceLat(conn.startLat);
     const startLng = coerceLng(conn.startLng);
     const endLat = coerceLat(conn.endLat);
@@ -119,7 +122,7 @@ export function worldMapArcs(
       start: {
         lat: startLat,
         lng: startLng,
-        label: pointLabel(conn.startLabel_pl, conn.startLabel_en, lang, startProfile),
+        label: nameOf({ pl: conn.startLabel_pl, en: conn.startLabel_en }, startProfile),
         href: pointHref(conn.href, startProfile, lang),
         avatar: startProfile?.avatarUrl || undefined,
         role: startProfile?.role || undefined,
@@ -127,7 +130,7 @@ export function worldMapArcs(
       end: {
         lat: endLat,
         lng: endLng,
-        label: pointLabel(conn.endLabel_pl, conn.endLabel_en, lang, endProfile),
+        label: nameOf({ pl: conn.endLabel_pl, en: conn.endLabel_en }, endProfile),
         href: pointHref(conn.href, endProfile, lang),
         avatar: endProfile?.avatarUrl || undefined,
         role: endProfile?.role || undefined,

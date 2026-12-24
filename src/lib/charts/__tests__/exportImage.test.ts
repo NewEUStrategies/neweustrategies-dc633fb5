@@ -103,12 +103,16 @@ describe("svgZWklejonaFarba", () => {
   });
 
   it("linia o stałej grubości jest w pliku tak gruba, jak na stronie", () => {
-    // Mapa w połowie swojej szerokości: 1 px na ekranie to 2 jednostki rysunku.
+    // Mapa w połowie swojej szerokości: 1 px na ekranie to 2 jednostki rysunku. Powiększony kraj
+    // stoi w zagnieżdżonym `<svg>`, a `getCTM` podaje skalę tylko względem niego.
     const svg = rysunek(
       `<path d="M0 0h9" vector-effect="non-scaling-stroke" stroke-width="1px" stroke-dasharray="3px, 1.5px" />`,
     );
     const linia = svg.querySelector("path");
-    Object.defineProperty(linia, "getCTM", { value: () => ({ a: 0.5, b: 0, c: 0, d: 0.5 }) });
+    Object.defineProperty(linia, "getScreenCTM", {
+      value: () => ({ a: 0.5, b: 0, c: 0, d: 0.5 }),
+    });
+    Object.defineProperty(linia, "getCTM", { value: () => ({ a: 2, b: 0, c: 0, d: 2 }) });
     const kopia = svgZWklejonaFarba(svg).querySelector("path");
     expect(kopia?.getAttribute("stroke-width")).toBe("2px");
     expect(kopia?.getAttribute("stroke-dasharray")).toBe("6px, 3px");

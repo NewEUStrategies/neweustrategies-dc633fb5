@@ -37,7 +37,7 @@ const L = {
     loadError: "Nie udało się wczytać mapy.",
     help: {
       elements:
-        "Każde państwo ze stanowiskiem ma kolor tego stanowiska. Szare państwa są poza zestawieniem.",
+        "Każde państwo z zestawienia ma kolor swojego stanowiska z legendy. Państwa spoza zestawienia są jaśniejszym tłem i pokazują tylko nazwę.",
       colours:
         "Znaczenie kolorów i liczbę państw podaje legenda nad mapą. Kolor oznacza stanowisko, a nie jego siłę.",
       interactions:
@@ -51,7 +51,7 @@ const L = {
     loadError: "Map failed to load.",
     help: {
       elements:
-        "Each country with a position has the colour of that position. Grey countries are outside this overview.",
+        "Each country in this overview has the colour of its position in the legend. Countries outside it are a paler background and show only their name.",
       colours:
         "The legend above the map explains the colours and counts the countries. A colour stands for the position, not for its strength.",
       interactions:
@@ -264,7 +264,7 @@ export function PolicyPositionsMap({
                     d={c.d}
                     className="neh-country"
                     data-pale="both"
-                    fillOpacity={c.near ? 0.5 : undefined}
+                    fillOpacity={0.5}
                     style={{ fill: MAP_NODATA_SWATCH }}
                     fillRule="evenodd"
                     vectorEffect="non-scaling-stroke"

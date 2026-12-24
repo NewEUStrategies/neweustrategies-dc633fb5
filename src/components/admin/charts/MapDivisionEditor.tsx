@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
-import { countryDetailQueryOptions, countryLabel } from "@/lib/charts/mapFocus";
+import { countryLabel } from "@/lib/charts/countryName";
+import { countryDetailQueryOptions } from "@/lib/charts/mapFocus";
 import { parseDivisionData } from "@/lib/charts/parse";
 import { DIVISION_COLORS, type DivisionColor, type DivisionData } from "@/lib/charts/types";
 import { useChartEditorT, type EditorLang } from "./chartEditorI18n";

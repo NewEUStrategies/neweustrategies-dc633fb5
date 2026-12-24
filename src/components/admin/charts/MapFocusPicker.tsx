@@ -8,7 +8,8 @@ import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { chartLangFrom } from "@/lib/charts/format";
-import { MAP_DETAIL_CODES, countryLabel, parseMapFocus } from "@/lib/charts/mapFocus";
+import { countryLabel } from "@/lib/charts/countryName";
+import { MAP_DETAIL_CODES, parseMapFocus } from "@/lib/charts/mapFocus";
 import { useChartEditorT } from "./chartEditorI18n";
 
 const MapDivisionEditor = lazy(() => import("./MapDivisionEditor"));

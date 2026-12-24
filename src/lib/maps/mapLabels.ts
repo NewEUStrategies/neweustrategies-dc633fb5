@@ -94,7 +94,7 @@ const between = (size: LabelSize) => {
 export const LABEL_PLACES_CSS = LABEL_SIZES.map((size) => {
   const { widths } = SIZES[size];
   const spots = SPOTS.map(([spot, , , css]) => {
-    const names = ["x", "y", "left", "top", "w", "h"];
+    const names = ["x", "y", "line-x", "line-y", "line-w", "line-h"];
     const vars = css.split("|").map((value, i) => `--nes-map-${names[i]}:calc(${value})`);
     return `.nes-map-label[data-${size}="${spot}"]{${vars.join(";")}}`;
   });
@@ -216,7 +216,7 @@ export function placeLabels(
   const widths: Range = width ? [width - 1, width] : SIZES[size].widths;
   /** Koszt tego, że do podanej szerokości mapy nazwy albo kropki nie widać. */
   const loss = (upTo: number) =>
-    (12 * Math.min(1, Math.max(0, upTo - widths[0]) / (widths[1] - widths[0]))) ** 2;
+    144 * Math.min(1, Math.max(0, upTo - widths[0]) / (widths[1] - widths[0]));
   /** Na tylu pikselach mierzy się zakrycie trasy. */
   const typical = width ?? { wide: 800, small: 320, tiny: 190 }[size];
   // Położenie w ułamkach SZEROKOŚCI mapy, żeby oba kierunki skalowały się jedną liczbą.
@@ -230,12 +230,17 @@ export function placeLabels(
     .sort((a, b) => b.marker.weight - a.marker.weight);
   const dots = markers.map((m) => share2D(m.xy));
   const routes = path.map(share2D);
+  /** Bez nazwy centrali połączeń albo węzła reszta mapy traci sens, więc kosztuje to więcej. */
+  const lightest = items.at(-1)?.marker.weight;
+  const rank = items.map(({ marker }) => (marker.weight === lightest ? 1 : 3));
 
   const options = items.map(({ marker, dot }) => {
     const [w, h] = chipSize(marker.point, size);
     return SPOTS.map(([spot, cost, corner]) => {
       const box: Box = [...corner(w, h), w, h];
-      let extra = cost;
+      const fits = fitsFrom(dot, box, ratio, widths);
+      // Nazwa, która czeka na wskazanie kropki, może przykryć inne, ale nie może wyjść poza mapę.
+      let extra = cost + 2 * loss(fits);
       for (const d of dots) {
         if (d.x === dot.x && d.y === dot.y) continue;
         extra += loss(overlapUpTo(dot, box, d, DOT, 0, widths));
@@ -245,7 +250,7 @@ export function placeLabels(
         const y = (p.y - dot.y) * typical - box[1];
         if (x > 0 && x < w && y > 0 && y < h) extra += 0.15;
       }
-      return { spot, extra, box, from: fitsFrom(dot, box, ratio, widths) };
+      return { spot, extra, box, from: fits };
     });
   });
 
@@ -253,68 +258,79 @@ export function placeLabels(
   const n = items.length;
   const s = SPOTS.length;
   const clash = new Float64Array(n * s * n * s);
+  /** Nazwy, które w jakimś miejscu stykają się z daną: tylko one zmieniają jej koszt. */
+  const near: number[][] = items.map(() => []);
   for (let i = 0; i < n; i++)
-    for (let j = 0; j < i; j++)
+    for (let j = 0; j < i; j++) {
+      let touch = false;
       for (let a = 0; a < s; a++)
         for (let b = 0; b < s; b++) {
-          clash[(i * s + a) * n * s + j * s + b] = overlapUpTo(
-            items[i].dot,
-            options[i][a].box,
-            items[j].dot,
-            options[j][b].box,
-            CLEAR,
-            widths,
-          );
+          const [boxA, boxB] = [options[i][a].box, options[j][b].box];
+          const upTo = overlapUpTo(items[i].dot, boxA, items[j].dot, boxB, CLEAR, widths);
+          clash[(i * s + a) * n * s + j * s + b] = upTo;
+          touch ||= upTo > 0;
         }
+      if (touch) {
+        near[i].push(j);
+        near[j].push(i);
+      }
+    }
 
   const from = (pick: number[], i: number) => {
     let needed = options[i][pick[i]].from;
-    for (let j = 0; j < i; j++) {
-      needed = Math.max(needed, clash[(i * s + pick[i]) * n * s + j * s + pick[j]]);
+    for (const j of near[i]) {
+      if (j < i) needed = Math.max(needed, clash[(i * s + pick[i]) * n * s + j * s + pick[j]]);
     }
     return needed;
   };
-  const costOf = (pick: number[], i: number) => loss(from(pick, i)) + options[i][pick[i]].extra;
-  /** Koszt układu; liczenie urywa się, gdy przekroczy `limit`. */
-  const cost = (pick: number[], limit = Infinity) => {
-    let sum = 0;
-    for (let i = 0; i < n && sum < limit; i++) sum += costOf(pick, i);
-    return sum;
-  };
-  /** Poprawia układ po jednej nazwie; nazwa `held` zostaje na miejscu. */
-  const settle = (pick: number[], held = -1): number => {
-    let sum = cost(pick);
-    for (let round = 0, changed = true; changed && round < 6; round++) {
-      changed = false;
-      for (let i = 0; i < n; i++) {
-        if (i === held) continue;
-        let keep = pick[i];
-        for (let a = 0; a < s; a++) {
-          pick[i] = a;
-          const next = cost(pick, sum);
-          if (next < sum - 1e-9) {
-            sum = next;
-            keep = a;
-            changed = true;
-          }
+  const costOf = (pick: number[], i: number) =>
+    rank[i] * loss(from(pick, i)) + options[i][pick[i]].extra;
+  /** Poprawia układ po jednej nazwie, zaczynając od `names`; nazwa `held` zostaje na miejscu. */
+  const settle = (pick: number[], names: Iterable<number>, held = -1): number => {
+    const queue = new Set(names);
+    for (let left = 6 * n; left > 0 && queue.size > 0; left--) {
+      const [i] = queue;
+      queue.delete(i);
+      if (i === held) continue;
+      const local = () => {
+        let sum = costOf(pick, i);
+        for (const k of near[i]) if (k > i) sum += costOf(pick, k);
+        return sum;
+      };
+      const before = pick[i];
+      let keep = before;
+      let least = local();
+      for (let a = 0; a < s; a++) {
+        pick[i] = a;
+        const next = local();
+        if (next < least - 1e-9) {
+          least = next;
+          keep = a;
         }
-        pick[i] = keep;
       }
+      pick[i] = keep;
+      if (keep !== before) for (const k of near[i]) queue.add(k);
     }
-    return sum;
+    return pick.reduce((sum, _, i) => sum + costOf(pick, i), 0);
   };
 
   let best = items.map(() => 0);
-  let lowest = settle(best);
+  let lowest = settle(best, best.keys());
   // Po jednej nazwie nie da się zamienić miejscami dwóch sąsiadek: ta, która stoi źle, dostaje
-  // po kolei każde miejsce, a pozostałe dopasowują się do niej.
-  for (let round = 0, changed = n <= 24; changed && round < 4; round++) {
+  // po kolei każde lepsze dla siebie miejsce, a pozostałe dopasowują się do niej. Prób jest tym
+  // mniej, im więcej nazw: rachunek idzie na serwerze i drugi raz w przeglądarce.
+  let tries = 700 / n;
+  for (let round = 0, changed = true; changed && round < 4; round++) {
     changed = false;
     for (let i = 0; i < n; i++) {
-      for (let a = 0; a < s && costOf(best, i) >= 1; a++) {
+      for (let a = 0; a < s && tries > 0; a++) {
+        const own = costOf(best, i);
+        if (own < 1) break;
+        if (rank[i] * loss(options[i][a].from) + options[i][a].extra >= own) continue;
+        tries--;
         const pick = [...best];
         pick[i] = a;
-        const sum = settle(pick, i);
+        const sum = settle(pick, near[i], i);
         if (sum < lowest - 1e-9) {
           lowest = sum;
           best = pick;

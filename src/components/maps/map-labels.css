@@ -10,15 +10,30 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  container: nes-map / inline-size;
+  text-transform: none;
+  container: nes-map / size;
 }
 /* Lewy górny róg etykiety stoi na kropce, a zmienne wybranego miejsca przesuwają ją na jedną
-   ze stron i prowadzą do kropki kreskę (`LABEL_PLACES_CSS` w lib/maps/mapLabels.ts). */
+   ze stron i prowadzą do kropki kreskę (`LABEL_PLACES_CSS` w lib/maps/mapLabels.ts). Nazwa, która
+   czeka na wskazanie kropki, bywa dłuższa niż miejsce przy niej: zatrzymuje się na ramce mapy. */
 .nes-map-label {
   position: absolute;
+  left: calc(var(--nes-map-left) * 1%);
+  top: calc(var(--nes-map-top) * 1%);
   z-index: 1;
   width: max-content;
-  transform: translate(var(--nes-map-x), var(--nes-map-y));
+  transform: translate(
+    clamp(
+      3px - var(--nes-map-left) * 1cqw,
+      var(--nes-map-x),
+      (100 - var(--nes-map-left)) * 1cqw - 100% - 3px
+    ),
+    clamp(
+      3px - var(--nes-map-top) * 1cqh,
+      var(--nes-map-y),
+      (100 - var(--nes-map-top)) * 1cqh - 100% - 3px
+    )
+  );
   pointer-events: auto;
   text-decoration: none;
   transition: opacity 200ms ease;
@@ -29,10 +44,10 @@
 .nes-map-label::after {
   content: "";
   position: absolute;
-  left: var(--nes-map-left);
-  top: var(--nes-map-top);
-  width: var(--nes-map-w);
-  height: var(--nes-map-h);
+  left: var(--nes-map-line-x);
+  top: var(--nes-map-line-y);
+  width: var(--nes-map-line-w);
+  height: var(--nes-map-line-h);
   background: color-mix(in oklab, var(--foreground) 24%, transparent);
   pointer-events: none;
 }
@@ -114,6 +129,13 @@
   .nes-map-chip .nes-map-chip__photo.nes-map-chip__photo {
     width: 16px;
     height: 16px;
+  }
+}
+
+/* Najmniejsza mapa: przysunięta do ramki nazwa stoi obok kropki, więc kreska by ją gubiła. */
+@container nes-map (max-width: 229.98px) {
+  .nes-map-label::after {
+    display: none;
   }
 }
 

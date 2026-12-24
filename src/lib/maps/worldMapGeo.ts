@@ -209,10 +209,30 @@ export interface ResolvedArc {
   path: string;
 }
 
-export function resolveArcs(arcs: ReadonlyArray<MapArc>, sheet: MapSheet = DOTS): ResolvedArc[] {
+/**
+ * Łuki na arkuszu. Punkty o różnych nazwach w tym samym miejscu (np. dwie osoby z jednego kraju,
+ * który ma jedne współrzędne) stają obok siebie co `step`, bo jedna kropka zgubiłaby drugą nazwę.
+ */
+export function resolveArcs(
+  arcs: ReadonlyArray<MapArc>,
+  sheet: MapSheet = DOTS,
+  step = 0,
+): ResolvedArc[] {
+  const names = new Map<string, string[]>();
+  const namesAt = (xy: Point2D) => names.get(placeKey(xy)) ?? [];
+  for (const { lat, lng, label } of arcs.flatMap(({ start, end }) => [start, end])) {
+    const xy = sheet.at(lat, lng);
+    if (label && !namesAt(xy).includes(label)) names.set(placeKey(xy), [...namesAt(xy), label]);
+  }
+  const place = ({ lat, lng, label = "" }: MapPoint): Point2D => {
+    const xy = sheet.at(lat, lng);
+    const here = namesAt(xy);
+    const index = Math.max(0, here.indexOf(label));
+    return { x: xy.x + (index - Math.max(0, here.length - 1) / 2) * step, y: xy.y };
+  };
   return arcs.map((arc, i) => {
-    const startPoint = sheet.at(arc.start.lat, arc.start.lng);
-    const endPoint = sheet.at(arc.end.lat, arc.end.lng);
+    const startPoint = place(arc.start);
+    const endPoint = place(arc.end);
     const lift = arcLift(startPoint, endPoint, sheet.lift);
     return {
       key: `${i}-${arc.start.lat},${arc.start.lng}-${arc.end.lat},${arc.end.lng}`,
@@ -444,7 +464,9 @@ export function mapFrame(
     fit === "europe" || (fit === "auto" && points.length > 0 && !inEurope.includes(false));
   const sheet = dots ? DOTS : europe ? EUROPE : WORLD;
   if (europe) return { sheet, view: sheet.europe };
-  const full = { x: 0, y: 0, w: sheet.w, h: sheet.h };
+  // Arkusz państw kończy się nad Antarktydą, więc punkt położony dalej wydłuża kadr.
+  const lowest = Math.max(...points.map(({ lat, lng }) => sheet.at(lat, lng).y + EDGE));
+  const full = { x: 0, y: 0, w: sheet.w, h: Math.max(sheet.h, lowest) };
   if (fit === "world" || points.length === 0) return { sheet, view: full };
   const box = around(points.map(({ lat, lng }) => sheet.at(lat, lng)));
   let [left, right] = [box.x, box.x + box.w];
@@ -481,6 +503,10 @@ export function opticalScale(view: ViewBox): number {
 }
 
 /** Pozycja punktu w kadrze wyrażona w procentach - do warstwy HTML nad SVG. */
+/** Punkt poza kadrem nie ma na mapie ani kropki, ani nazwy. */
+export const isInside = (view: ViewBox, { x, y }: Point2D): boolean =>
+  x >= view.x && x <= view.x + view.w && y >= view.y && y <= view.y + view.h;
+
 export function pointPercent(view: ViewBox, p: Point2D): { left: number; top: number } {
   return {
     left: ((p.x - view.x) / view.w) * 100,

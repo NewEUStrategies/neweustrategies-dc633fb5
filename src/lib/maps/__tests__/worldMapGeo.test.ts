@@ -177,6 +177,20 @@ describe("resolveMarkers", () => {
     expect(hub?.point.label).toBe("Bruksela");
     expect(hub?.point.href).toBe("/o-nas");
   });
+
+  it("dwie osoby z jednego kraju stoją obok siebie, a ta sama osoba ma jeden punkt", () => {
+    const hub = { lat: 50.85, lng: 4.35, label: "Bruksela" };
+    const poland = (label: string) => ({ start: hub, end: { lat: 52.1, lng: 19.3, label } });
+    const arcs = [poland("Anna Kowalczyk"), poland("Piotr Zawadzki"), poland("Anna Kowalczyk")];
+    const markers = resolveMarkers(resolveArcs(arcs, EUROPE, 12));
+    expect(markers.map((m) => m.point.label)).toEqual([
+      "Bruksela",
+      "Anna Kowalczyk",
+      "Piotr Zawadzki",
+    ]);
+    expect(markers[2].xy.x - markers[1].xy.x).toBeCloseTo(12, 6);
+    expect(markers[0].xy).toEqual(EUROPE.at(hub.lat, hub.lng));
+  });
 });
 
 const city = (lat: number, lng: number): MapPoint => ({ lat, lng });
@@ -193,6 +207,13 @@ describe("mapFrame", () => {
   it("cały świat: na życzenie i wtedy, gdy nie ma punktów", () => {
     expect(mapFrame([BRUSSELS, WARSAW], "world")).toEqual({ sheet: WORLD, view: whole });
     expect(mapFrame([], "auto").view).toEqual(whole);
+  });
+
+  it("punkt na Antarktydzie wydłuża cały świat w dół, zamiast z niego wypaść", () => {
+    const station = city(-77.85, 166.67);
+    const { sheet, view } = mapFrame([WARSAW, station], "world");
+    expect(view.h).toBeGreaterThan(sheet.h);
+    expect(inside(view, sheet.at(station.lat, station.lng))).toBe(true);
   });
 
   it("punkty w samej Europie dają całą Europę z otoczeniem, a nie wycinek wokół nich", () => {

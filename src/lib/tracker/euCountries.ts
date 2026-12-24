@@ -73,9 +73,9 @@ export interface StanceMeta {
  * "Podzielone" bierze ochrę (slot 2) jako punkt środkowy skali - ten sam,
  * którym idzie środek macierzy ryzyka i środek skali Web Vitals, więc trzy
  * miejsca w repo mówią o "pośrodku" jednym kolorem. "Brak stanowiska" dostaje
- * kolor osi: neutralny, wyraźnie ciemniejszy niż kraje spoza UE
- * (`--secondary`), żeby mapa odróżniała "śledzimy, brak deklaracji" od "poza
- * zakresem".
+ * kolor osi: neutralny, wyraźnie ciemniejszy niż kraje spoza zestawienia
+ * (ton lądu z połową krycia), żeby mapa odróżniała "śledzimy, brak deklaracji"
+ * od "poza zakresem".
  *
  * `hex` jest awaryjną kopią wartości JASNEJ dla miejsc, które nie umieją
  * podać `var()` (kanwa, eksport PNG) - musi być zgodny z tokenem, więc przy

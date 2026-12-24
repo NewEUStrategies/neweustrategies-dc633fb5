@@ -97,7 +97,7 @@ const ZAPIS_ARKUSZA = /var\(|color-mix\(|color\(|oklab\(|oklch\(/i;
  */
 function skalowalnaLinia(oryginal: Element, kopia: Element): void {
   if (kopia.getAttribute("vector-effect") !== "non-scaling-stroke") return;
-  const m = (oryginal as Partial<SVGGraphicsElement>).getCTM?.();
+  const m = (oryginal as Partial<SVGGraphicsElement>).getScreenCTM?.();
   const skala = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 0;
   if (skala === 0) return;
   for (const nazwa of ["stroke-width", "stroke-dasharray"]) {

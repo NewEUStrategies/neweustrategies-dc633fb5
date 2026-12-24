@@ -28,7 +28,16 @@ import worldMapCssUrl from "./world-map.css?url";
 // Dostępność: SVG to `role="group"` z etykietą (nie `img` - punkty bywają linkami do profili,
 // a wnętrze `role="img"` jest dla czytnika prezentacyjne), a KOMPLET połączeń jest dostępny jako
 // lista tekstowa (`.sr-only`).
-import { Suspense, lazy, useId, useMemo, useRef, type CSSProperties } from "react";
+import {
+  Suspense,
+  lazy,
+  useId,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { useMapVisible } from "@/hooks/useMapVisible";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { schemeOn } from "@/lib/a11y/contrast";
@@ -38,6 +47,7 @@ import {
   ARC_STAGGER_S,
   arcKeyframes,
   arcTiming,
+  isInside,
   mapFrame,
   opticalScale,
   placeKey,
@@ -49,10 +59,16 @@ import {
 } from "@/lib/maps/worldMapGeo";
 import { arcPoints, labelLayout } from "@/lib/maps/mapLabels";
 import { MAP_BORDER } from "@/lib/maps/mapTone";
-import { MapLabels } from "./MapLabels";
+import { MapLabels, MapLabelStyles } from "./MapLabels";
 import { usePointedPlace } from "./usePointedPlace";
 
-const WorldMapCountries = lazy(() => import("./WorldMapCountries"));
+// Bez warstwy państw zostaje obraz lądu z trasami i nazwami. Nieobsłużony błąd wczytania zdjąłby
+// ze strony całą mapę.
+const WorldMapCountries = lazy(() =>
+  import("./WorldMapCountries").catch(
+    (): Pick<typeof import("./WorldMapCountries"), "default"> => ({ default: () => null }),
+  ),
+);
 
 export type WorldMapLang = "pl" | "en";
 
@@ -170,12 +186,16 @@ export function WorldMap({
       ),
     [dots, fit, dotted],
   );
-  const arcs = useMemo(() => resolveArcs(dots, sheet), [dots, sheet]);
+  const arcs = useMemo(() => resolveArcs(dots, sheet, view.w * 0.02), [dots, sheet, view]);
   // Skala optyczna: przy kadrze na Europę jednostka płótna jest ~3x większa na
   // ekranie, więc wszystkie grubości i promienie muszą się o tyle skurczyć.
   const k = opticalScale(view);
-  // Znaczniki liczymy z punktów, nie z końców łuków.
-  const markers = useMemo(() => resolveMarkers(arcs), [arcs]);
+  // Znaczniki liczymy z punktów, nie z końców łuków. Punkt poza kadrem zostaje na liście połączeń,
+  // ale nie jest przystankiem klawiatury, którego nie widać.
+  const markers = useMemo(
+    () => resolveMarkers(arcs).filter(({ xy }) => isInside(view, xy)),
+    [arcs, view],
+  );
   const layout = useMemo(
     () => (showLabels ? labelLayout(markers, arcPoints(arcs), view) : null),
     [showLabels, markers, arcs, view],
@@ -214,6 +234,20 @@ export function WorldMap({
       .filter((ends) => active && ends.includes(active.key))
       .flat(),
   );
+  // Na dotyku pierwsze stuknięcie kropki z linkiem odsłania jej schowaną nazwę, a drugie otwiera
+  // stronę. Decyzja zapada przy dotknięciu, bo zanim przyjdzie `click`, kropka jest już wskazana.
+  const held = useRef(false);
+  const linkEvents = (key: string) => ({
+    onPointerDown: (e: PointerEvent) => {
+      const name = root.current?.querySelector(`[data-place="${key}"]`);
+      held.current =
+        e.pointerType === "touch" && !!name && getComputedStyle(name).visibility === "hidden";
+    },
+    onClick: (e: MouseEvent) => {
+      if (held.current) e.preventDefault();
+      held.current = false;
+    },
+  });
   const viewBox = `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`;
   const gradientId = `nes-wm-grad-${uid}`;
   const maskId = `nes-wm-mask-${uid}`;
@@ -250,6 +284,7 @@ export function WorldMap({
       onMouseLeave={clear}
     >
       <link rel="stylesheet" href={worldMapCssUrl} precedence="default" />
+      <MapLabelStyles />
       {keyframesCss && <style>{keyframesCss}</style>}
 
       {near && sheet.shapes && (
@@ -425,6 +460,7 @@ export function WorldMap({
             <a
               key={key}
               {...common}
+              {...linkEvents(key)}
               href={href}
               aria-label={place.label || `${place.lat}, ${place.lng}`}
             >

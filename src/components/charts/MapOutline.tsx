@@ -9,6 +9,7 @@ import { MAP_BORDER } from "@/lib/maps/mapTone";
 const CSS = `
 :root,.light{--neh-pale-light:${MAP_BORDER};--neh-pale-dark:var(--card)}
 .dark{--neh-pale-light:var(--card);--neh-pale-dark:${MAP_BORDER}}
+@media print{.dark .neh-map-canvas{--neh-pale-light:${MAP_BORDER};--neh-pale-dark:var(--card)}}
 .neh-map-canvas .neh-country[data-pale=both]{stroke:${MAP_BORDER}}
 .neh-map-canvas .neh-country[data-pale=light]{stroke:var(--neh-pale-light)}
 .neh-map-canvas .neh-country[data-pale=dark]{stroke:var(--neh-pale-dark)}

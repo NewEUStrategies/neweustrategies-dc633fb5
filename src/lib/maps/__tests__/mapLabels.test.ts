@@ -1,7 +1,7 @@
 // Rozmieszczenie nazw na mapie: co widzi czytelnik na mapie o danej szerokości.
 import { describe, expect, it } from "vitest";
 import { arcPoints, labelLayout, type LabelPlace } from "../mapLabels";
-import { mapFrame, pointPercent, resolveArcs, resolveMarkers } from "../worldMapGeo";
+import { mapFrame, pointPercent, resolveArcs, resolveMarkers, type MapFit } from "../worldMapGeo";
 
 type City = [name: string, lat: number, lng: number];
 const HUB: City = ["Bruksela", 50.85, 4.35];
@@ -20,13 +20,32 @@ const DENSE: City[] = [
   ["Madryt", 40.42, -3.7],
 ];
 
+const CAPITALS: City[] = [
+  ...DENSE,
+  ["Ateny", 37.98, 23.73],
+  ["Sztokholm", 59.33, 18.07],
+  ["Helsinki", 60.17, 24.94],
+  ["Tallinn", 59.44, 24.75],
+  ["Ryga", 56.95, 24.1],
+  ["Wilno", 54.69, 25.28],
+  ["Bratysława", 48.15, 17.11],
+  ["Budapeszt", 47.5, 19.04],
+  ["Bukareszt", 44.43, 26.1],
+  ["Sofia", 42.7, 23.32],
+  ["Lizbona", 38.72, -9.14],
+  ["Dublin", 53.35, -6.26],
+  ["Kopenhaga", 55.68, 12.57],
+  ["Lublana", 46.06, 14.51],
+  ["Zagrzeb", 45.81, 15.98],
+];
+
 const point = ([label, lat, lng]: City) => ({ label, lat, lng });
 
-function layout(cities: City[]) {
+function layout(cities: City[], fit: MapFit = "auto") {
   const routes = cities.map((c) => ({ start: point(HUB), end: point(c) }));
   const { sheet, view } = mapFrame(
     routes.flatMap(({ start, end }) => [start, end]),
-    "auto",
+    fit,
   );
   const arcs = resolveArcs(routes, sheet);
   const markers = resolveMarkers(arcs);
@@ -62,6 +81,7 @@ describe("nazwy na mapie", () => {
   it.each([
     ["kilka miast", FEW],
     ["dziewięć stolic obok siebie", DENSE],
+    ["dwadzieścia cztery stolice", CAPITALS],
   ])("%s: nazwy nie nachodzą na siebie ani nie wychodzą poza mapę", (_, cities) => {
     const map = layout(cities);
     for (const width of [167, 180, 237, 294, 420, 600, 800, 1200]) {
@@ -91,9 +111,16 @@ describe("nazwy na mapie", () => {
   });
 
   it("na małej mapie zostaje nazwa centrali połączeń, a na telefonie mieszczą się wszystkie", () => {
-    const map = layout(FEW);
-    expect(visible(map, 167).map((b) => b.name)).toContain("Bruksela");
-    expect(visible(map, 294)).toHaveLength(5);
+    for (const cities of [FEW, DENSE, CAPITALS]) {
+      for (const fit of ["auto", "world"] as const) {
+        const map = layout(cities, fit);
+        for (const width of [167, 190, 237, 294, 360]) {
+          const names = visible(map, width).map((b) => b.name);
+          expect(names, `${cities.length} miast, ${fit}, ${width} px`).toContain("Bruksela");
+        }
+      }
+    }
+    expect(visible(layout(FEW), 294)).toHaveLength(5);
   });
 
   it("punkt bez nazwy nie zajmuje miejsca, a ten sam układ wychodzi za każdym razem", () => {

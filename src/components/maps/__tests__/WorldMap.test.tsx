@@ -46,7 +46,7 @@
 // worldMapGeo.test.ts`; tutaj sprawdzamy WYŁĄCZNIE, co komponent z tym robi.
 //
 // RODO: nazwiska w etykietach są zmyślone, adresy zdjęć wskazują na example.com.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import type { MapArc } from "@/lib/maps/worldMapGeo";
@@ -67,8 +67,8 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({
 // Atrapa to adres `data:`, który happy-dom wczytuje bez sieci: render klienta wstawia
 // `<link precedence>` do `<head>`, a React odrzuca obietnicę arkusza (`_p`) przy błędzie
 // wczytania bez obsługi - adres wskazujący na nieistniejący plik dawał „Unhandled Rejection"
-// w przebiegu suity (CI na da9fde7). Samo `data:` nie wystarcza: happy-dom domyślnie
-// zgłasza błąd dla KAŻDEGO arkusza, więc plik włącza ich wczytywanie (`beforeAll` niżej).
+// w przebiegu suity (CI na da9fde7). Samo `data:` nie wystarcza: potrzebne jest też wczytywanie
+// arkuszy (`loadStylesheets` niżej).
 const WORLD_MAP_CSS_URL = "data:text/css,.nes-world-map%7B%7D";
 vi.mock("@/components/maps/world-map.css?url", () => ({
   default: "data:text/css,.nes-world-map%7B%7D",
@@ -97,6 +97,7 @@ vi.mock("@/lib/charts/geoQuery", () => ({
 import { WorldMap } from "@/components/maps/WorldMap";
 import { axeViolations, summarize } from "@/test/axe";
 import { renderWithQueryClient as render } from "@/test/renderWithQueryClient";
+import { loadStylesheets } from "@/test/stylesheetLoading";
 
 const BRUSSELS = { lat: 50.85, lng: 4.35 };
 const WARSAW = { lat: 52.23, lng: 21.01 };
@@ -113,23 +114,7 @@ const oneArc: MapArc[] = [
   { start: { ...BRUSSELS, label: "Bruksela" }, end: { ...WARSAW, label: "Warszawa" } },
 ];
 
-/** Ustawienia przeglądarki happy-dom; brak kontrolera ma dać czytelny błąd, nie ciszę. */
-function happyDomSettings(): object {
-  const api: unknown = Reflect.get(window, "happyDOM");
-  const settings: unknown = typeof api === "object" && api ? Reflect.get(api, "settings") : null;
-  if (typeof settings !== "object" || !settings) throw new Error("brak `happyDOM.settings`");
-  return settings;
-}
-
-const cssLoadingBefore: unknown = Reflect.get(happyDomSettings(), "enableCSSFileLoading");
-
-beforeAll(() => {
-  Reflect.set(happyDomSettings(), "enableCSSFileLoading", true);
-});
-
-afterAll(() => {
-  Reflect.set(happyDomSettings(), "enableCSSFileLoading", cssLoadingBefore);
-});
+loadStylesheets();
 
 afterEach(() => {
   cleanup();
@@ -569,6 +554,37 @@ describe("WorldMap - podświetlenie po najechaniu i ognisku", () => {
   });
 });
 
+describe("WorldMap - link w kropce na dotyku", () => {
+  const tap = (el: HTMLElement) => {
+    fireEvent.pointerDown(el, { pointerType: "touch" });
+    // `false`, gdy strona wstrzymała przejście pod adres linku.
+    return fireEvent.click(el);
+  };
+
+  it("pierwsze stuknięcie odsłania schowaną nazwę, dopiero drugie otwiera stronę", () => {
+    const { container } = render(
+      <WorldMap
+        dots={[
+          {
+            start: { ...BRUSSELS, label: "Bruksela" },
+            end: { ...WARSAW, label: "Anna Kowalczyk", href: "/author/anna" },
+          },
+        ]}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Anna Kowalczyk" });
+    const name = container.querySelectorAll<HTMLElement>(".nes-map-label")[1];
+    name.style.visibility = "hidden";
+    expect(tap(link)).toBe(false);
+    name.style.visibility = "visible";
+    expect(tap(link)).toBe(true);
+    // Mysz pokazuje nazwę już po najechaniu, więc jej kliknięcie działa od razu.
+    name.style.visibility = "hidden";
+    fireEvent.pointerDown(link, { pointerType: "mouse" });
+    expect(fireEvent.click(link)).toBe(true);
+  });
+});
+
 describe("WorldMap - państwa", () => {
   const country = (container: HTMLElement, id: string) =>
     waitFor(() => {
@@ -604,6 +620,18 @@ describe("WorldMap - państwa", () => {
     expect(outline(container)).toBe(poland.getAttribute("d"));
     fireEvent.pointerDown(document.body);
     await waitFor(() => expect(outline(container)).toBeUndefined());
+  });
+
+  it("bez warstwy państw zostaje obraz lądu z trasami i nazwami", async () => {
+    // Wdrożenie nowej wersji usuwa pliki, o które prosi strona otwarta wcześniej.
+    vi.resetModules();
+    vi.doMock("../WorldMapCountries", () => Promise.reject(new Error("brak pliku")));
+    const { WorldMap: Reloaded } = await import("@/components/maps/WorldMap");
+    const { container } = render(<Reloaded dots={oneArc} />);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(container.querySelectorAll(".nes-map-label")).toHaveLength(2);
+    expect(container.querySelector("image")).not.toBeNull();
+    vi.doUnmock("../WorldMapCountries");
   });
 
   it("mapa z kropek nie pobiera kształtów państw", async () => {

@@ -1,6 +1,7 @@
 import type { ChartLang } from "@/lib/charts/format";
 import type { DataMapConfig, GeoAsset, MapDatum, DivisionColor } from "@/lib/charts/types";
-import { countryLabel, MAP_DETAIL_CODES } from "@/lib/charts/mapFocus";
+import { countryLabel, countryName } from "@/lib/charts/countryName";
+import { MAP_DETAIL_CODES } from "@/lib/charts/mapFocus";
 import { mapScale } from "@/lib/charts/kinds/mapScale";
 import { rankById } from "./mapPaint";
 
@@ -22,7 +23,7 @@ export function mapValues(
   const labels = new Map<string, string>();
   let total = 0;
   for (const c of geo?.countries ?? []) {
-    const country = c[lang] || c.en || c.pl || c.id;
+    const country = countryName(c, lang) || c.en || c.pl || c.id;
     names.set(c.id, country);
     if (!focus.length || config.showDivisions === false) continue;
     total += c.divisions?.length || 1;

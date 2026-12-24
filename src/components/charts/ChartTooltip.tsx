@@ -168,6 +168,7 @@ export function ChartTooltip({
       // Typografia widgetu buildera omija dymek i jego potomków - wiersze
       // `dt`/`dd` i `span` dostawałyby inaczej rozmiar opisu widgetu.
       data-typography-exempt=""
+      data-keep-color=""
     >
       {title && (
         <div className="neh-tip-head" style={nameOnly ? { margin: 0, fontSize: 12 } : undefined}>

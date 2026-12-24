@@ -17,7 +17,7 @@ import { corridorPlaces, routeText } from "@/lib/features/corridorPlaces";
 import { bendPoint, corridorPath, makeGeoProjector } from "@/lib/features/geoProject";
 import { curvePoints, placeLabels, SMALL_MAP } from "@/lib/maps/mapLabels";
 import { MAP_BORDER, MAP_NODATA_SWATCH } from "@/lib/maps/mapTone";
-import { closeUp } from "@/lib/maps/worldMapGeo";
+import { closeUp, isInside } from "@/lib/maps/worldMapGeo";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useMapVisible } from "@/hooks/useMapVisible";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
@@ -25,7 +25,7 @@ import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 import { MovingMapTooltip, type TooltipHandle } from "@/components/charts/MovingMapTooltip";
 import { MapCountries, type CountryStyle } from "@/components/maps/MapCountries";
-import { MapLabels } from "@/components/maps/MapLabels";
+import { MapLabels, MapLabelStyles } from "@/components/maps/MapLabels";
 import { usePointedPlace } from "@/components/maps/usePointedPlace";
 import { FeatureFrame, FeatureDataTable, FEATURE_TABLE_CLS } from "./FeatureFrame";
 
@@ -81,12 +81,30 @@ interface Props {
   className?: string;
 }
 
-export function CorridorMap({ config, lang, className }: Props) {
-  const t = L[lang];
+export function CorridorMap(props: Props) {
+  const { config, lang, className } = props;
   const empty = config.corridors.length === 0 && config.markers.length === 0;
+  return (
+    <>
+      <MapLabelStyles />
+      {empty ? (
+        <div
+          className={`not-prose my-6 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground ${className ?? ""}`}
+        >
+          {L[lang].empty}
+        </div>
+      ) : (
+        <Corridors {...props} />
+      )}
+    </>
+  );
+}
+
+function Corridors({ config, lang, className }: Props) {
+  const t = L[lang];
   const { ref: mapRef, width } = useContainerWidth<HTMLDivElement>(720);
   const { ref: revealRef, state } = useRevealOnScroll<HTMLDivElement>(config.animate);
-  const near = useMapVisible(mapRef, !empty);
+  const near = useMapVisible(mapRef, true);
   const query = useQuery({ ...geoAssetQueryOptions(config.region), enabled: near });
   const geo = near ? query.data : undefined;
 
@@ -135,7 +153,9 @@ export function CorridorMap({ config, lang, className }: Props) {
     [marked],
   );
 
-  const [route, setRoute] = useState<number | null>(null);
+  const [pointedRoute, setRoute] = useState<number | null>(null);
+  // W edytorze wskazana trasa mogła właśnie zniknąć z listy.
+  const route = pointedRoute !== null && config.corridors[pointedRoute] ? pointedRoute : null;
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
   const tooltip = useRef<TooltipHandle>(null);
   const pointRoute = (e: MouseEvent<SVGPathElement>, i: number) => {
@@ -154,15 +174,11 @@ export function CorridorMap({ config, lang, className }: Props) {
   useTapAwayDismiss(route !== null, revealRef, leaveRoute);
   const { pointed, clear, eventsOf } = usePointedPlace(revealRef, leaveRoute);
 
-  if (empty) {
-    return (
-      <div
-        className={`not-prose my-6 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground ${className ?? ""}`}
-      >
-        {t.empty}
-      </div>
-    );
-  }
+  /** Wskazanie z legendy: trasa jest wyróżniona, a dymek z mapy należał do poprzedniej. */
+  const pickRoute = (i: number) => {
+    setTip(null);
+    setRoute(i);
+  };
 
   const aspect = mapAspect(config.region, geo);
   const active = drawing?.dots.find((dot) => dot.key === pointed);
@@ -279,36 +295,40 @@ export function CorridorMap({ config, lang, className }: Props) {
                     </g>
                   );
                 })}
-                {drawing.dots.map(({ key, xy, point: { label }, node, routes: through }) => (
-                  <g
-                    key={key}
-                    className="nes-corridor-place"
-                    data-node={node ? "" : undefined}
-                    data-active={pointed === key ? "" : undefined}
-                    data-dim={isDim(key) ? "" : undefined}
-                    tabIndex={label ? 0 : undefined}
-                    role={label ? "img" : undefined}
-                    aria-label={[label, ...through.map(nameOf)].filter(Boolean).join(", ")}
-                    aria-hidden={label ? undefined : true}
-                    {...eventsOf(key)}
-                  >
-                    <circle
-                      cx={xy.x}
-                      cy={xy.y}
-                      r={(node ? 5 : 3.6) * px}
-                      className="nes-corridor-dot"
-                      data-tip-avoid=""
-                      style={{
-                        stroke: node
-                          ? "var(--card)"
-                          : through.length === 1
-                            ? colorOf(through[0])
-                            : "var(--foreground)",
-                      }}
-                    />
-                    <circle cx={xy.x} cy={xy.y} r={11 * px} className="nes-corridor-hit-dot" />
-                  </g>
-                ))}
+                {drawing.dots.map(({ key, xy, point: { label }, node, routes: through }) => {
+                  // Miejscowość bez nazwy albo poza kadrem nie jest celem dla klawiatury.
+                  const named = label !== "" && isInside(drawing.view, xy);
+                  return (
+                    <g
+                      key={key}
+                      className="nes-corridor-place"
+                      data-node={node ? "" : undefined}
+                      data-active={pointed === key ? "" : undefined}
+                      data-dim={isDim(key) ? "" : undefined}
+                      tabIndex={named ? 0 : undefined}
+                      role={named ? "img" : undefined}
+                      aria-label={named ? [label, ...through.map(nameOf)].join(", ") : undefined}
+                      aria-hidden={named ? undefined : true}
+                      {...eventsOf(key)}
+                    >
+                      <circle
+                        cx={xy.x}
+                        cy={xy.y}
+                        r={(node ? 5 : 3.6) * px}
+                        className="nes-corridor-dot"
+                        data-tip-avoid=""
+                        style={{
+                          stroke: node
+                            ? "var(--card)"
+                            : through.length === 1
+                              ? colorOf(through[0])
+                              : "var(--foreground)",
+                        }}
+                      />
+                      <circle cx={xy.x} cy={xy.y} r={11 * px} className="nes-corridor-hit-dot" />
+                    </g>
+                  );
+                })}
               </svg>
               <MapLabels
                 places={drawing.dots}
@@ -352,8 +372,9 @@ export function CorridorMap({ config, lang, className }: Props) {
               <li
                 key={i}
                 className="flex items-center gap-1.5"
-                onPointerEnter={() => setRoute(i)}
+                onPointerEnter={(e) => e.pointerType !== "touch" && pickRoute(i)}
                 onPointerLeave={(e) => e.pointerType !== "touch" && leaveRoute()}
+                onClick={() => pickRoute(i)}
               >
                 <span
                   aria-hidden

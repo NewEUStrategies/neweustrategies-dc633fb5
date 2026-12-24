@@ -214,9 +214,16 @@ export function parseNetworkGroups(text: string): NetworkGroupAssignment[] {
 // Korytarz: "Nazwa|Name; slot 1-8; lat,lon Miejscowość|Place > lat,lon > lat,lon"
 // Marker:   "lat,lon; Etykieta|Label"
 
-/** Współrzędne z kropką dziesiętną (przecinek rozdziela lat od lon) i nazwa po odstępie. */
+/**
+ * Współrzędne z kropką dziesiętną (przecinek rozdziela lat od lon) i nazwa po odstępie albo
+ * przecinku. Liczba z ułamkiem w miejscu nazwy oznacza współrzędne z przecinkiem dziesiętnym:
+ * z „52,23 21,01” wyszedłby punkt w Rosji, więc taki wpis nie jest miejscem.
+ */
+const PLACE =
+  /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:[\s,]+(?![\s,]|-?\d+[.,]\d)(.+?))?[\s,]*$/;
+
 function parsePlace(token: string): CorridorPoint | null {
-  const m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s+(.+))?$/.exec(token.trim());
+  const m = PLACE.exec(token.trim());
   if (!m) return null;
   const [lat, lon] = [Number(m[1]), Number(m[2])];
   if (lat < -85 || lat > 85 || lon < -180 || lon > 180) return null;
