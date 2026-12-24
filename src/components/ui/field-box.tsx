@@ -58,7 +58,8 @@ export const FieldBox = forwardRef<HTMLInputElement, FieldBoxProps>(function Fie
         {required ? " *" : ""}
       </label>
       {trailing && (
-        <span className="absolute right-2 top-1/2 z-10 -translate-y-1/2">{trailing}</span>
+        // `flex`: w zwykłym bloku przycisk stałby na linii pisma, ponad osią pola.
+        <span className="absolute right-2 top-1/2 z-10 flex -translate-y-1/2">{trailing}</span>
       )}
     </div>
   );
