@@ -2155,7 +2155,6 @@ html body[data-scroll-locked] {
   object-fit: var(--widget-media-fit, cover) !important;
   object-position: center !important;
   transform: none !important;
-  z-index: 2;
 }
 
 /* Widget grids: collapse to fewer columns on small viewports so tiles stay
@@ -2889,6 +2888,7 @@ select option {
   --muted: color-mix(in oklab, var(--own-color) 8%, transparent);
   --border: color-mix(in oklab, var(--own-color) 24%, transparent);
   --slider-arrow-ink: var(--own-color);
+  --slider-arrow-hover: color-mix(in oklab, var(--own-color) 20%, transparent);
 }
 [data-own-color].text-white {
   --own-color: #fff;

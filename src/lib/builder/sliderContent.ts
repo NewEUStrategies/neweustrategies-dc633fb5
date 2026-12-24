@@ -10,8 +10,6 @@
 import { asBool, asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
 import {
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
@@ -81,16 +79,9 @@ export function sliderConfig(
     titleWeight: optionalNum(c.titleWeight),
     subtitleSizePx: optionalNum(c.subtitleSizePx),
     subtitleWeight: optionalNum(c.subtitleWeight),
-    navSizePx: isSet(c.navSizePx) ? asNumInRange(c.navSizePx, 52, 28, 96) : undefined,
-    navRoundedPx: isSet(c.navRoundedPx) ? asNum(c.navRoundedPx, 999) : undefined,
     navBgColor: asStr(c.navBgColor) || undefined,
     navArrowColor: asStr(c.navArrowColor) || undefined,
-    navBgStyle: asOneOf(c.navBgStyle, NAV_BG_STYLES, "glass"),
     navPosition: asOneOf(c.navPosition, NAV_POSITIONS, "mid"),
-    navArrowVariant: asOneOf(c.navArrowVariant, NAV_ARROW_VARIANT_VALUES, "chevron"),
-    navArrowStroke: isSet(c.navArrowStroke)
-      ? asNumInRange(c.navArrowStroke, 2.25, 0.5, 4)
-      : undefined,
     typography,
     showExcerpt: asBool(c.showExcerpt, true),
     showCover: asBool(c.showCover, true),

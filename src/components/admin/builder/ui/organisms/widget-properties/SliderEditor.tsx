@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
 import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
-import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import type { SchemaField } from "@/lib/builder/schemas";
@@ -12,15 +11,13 @@ import { sliderConfig, storedSlides } from "@/lib/builder/sliderContent";
 import {
   SLIDER_VARIANTS,
   SliderRender,
-  NAV_ARROW_VARIANTS,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
   SLIDER_VARIANT_VALUES,
   type SliderItem,
 } from "@/lib/builder/sliderVariants";
-import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { CAROUSEL_DEFAULTS, useCarouselDefaults } from "@/lib/theme/carouselDefaults";
 import { PropField } from "../../atoms";
 import { AuthorSection } from "../../molecules/AuthorDisplayControl";
@@ -32,13 +29,9 @@ import { ItemFields } from "./SchemaItemList";
 import { itemText, itemsOf, saveItems, type EditorProps, type Item } from "./shared";
 import { TaxonomyPicker } from "./TaxonomyPicker";
 
-/** Zaokrąglenie strzałki od tej wartości w górę to koło. */
-const NAV_ROUNDED_FULL = 64;
-
 export function SliderEditor(props: EditorProps) {
   const { c, lang, setContent } = props;
   const { t } = useTranslation();
-  const bl = useBuilderLabel();
   const text = (key: string, values?: Record<string, unknown>) =>
     t(`builder.sliderEditor.${key}`, values);
   // Bez własnego ustawienia obowiązują karuzele motywu - jak w `SliderRender`.
@@ -65,9 +58,8 @@ export function SliderEditor(props: EditorProps) {
 
   const variant = asOneOf(c.variant, SLIDER_VARIANT_VALUES, "editorial-hero");
   const source = asOneOf(c.source, ["manual", "posts"], "manual");
-  const navSizePx = asNumInRange(c.navSizePx, 52, 28, 96);
-  const navRoundedPx = asNum(c.navRoundedPx, 999);
-  const navArrowStroke = asNumInRange(c.navArrowStroke, 2.25, 0.5, 4);
+  // W tych wariantach treść leży na zdjęciu, więc strzałki są domyślnie białe.
+  const textOnPhoto = variant === "cinematic-overlay" || variant === "minimal-strip";
 
   return (
     <EditorParts
@@ -87,79 +79,31 @@ export function SliderEditor(props: EditorProps) {
               : null}
             {select("ratio", "ratio", SLIDER_RATIOS, "16/9")}
             {select("rounded", "rounded", SLIDER_ROUNDED_VALUES, "md")}
-            {number({
-              key: "overlayOpacity",
-              label: text("overlay"),
-              hint: text("overlayHint"),
-              min: 0,
-              max: 1,
-              step: 0.05,
-              default: 0.45,
-            })}
+            {variant === "cinematic-overlay"
+              ? number({
+                  key: "overlayOpacity",
+                  label: text("overlay"),
+                  hint: text("overlayHint"),
+                  min: 0,
+                  max: 1,
+                  step: 0.05,
+                  default: 0.45,
+                })
+              : null}
           </LookSection>
           <PanelSection id="style.slider.arrows" title={text("navTitle")}>
             {select("navPosition", "position", NAV_POSITIONS, "mid")}
             {field({
-              key: "navArrowVariant",
-              type: "select",
-              label: text("arrowShape"),
-              default: "chevron",
-              options: NAV_ARROW_VARIANTS.map((v) => ({ value: v.value, label: bl(v.label) })),
-            })}
-            {select("navBgStyle", "navBgStyle", NAV_BG_STYLES, "glass")}
-            {field({
               key: "navBgColor",
               type: "color",
               label: text("navBgColor"),
-              inheritedValue: "#ffffff",
             })}
             {field({
               key: "navArrowColor",
               type: "color",
               label: text("navArrowColor"),
-              inheritedValue: "#ffffff",
+              inheritedValue: textOnPhoto ? "#ffffff" : "var(--foreground)",
             })}
-            <PropField label={text("navSize", { px: navSizePx })}>
-              <Input
-                type="range"
-                min={28}
-                max={96}
-                step={2}
-                value={navSizePx}
-                onChange={(e) => setContent("navSizePx", Number(e.target.value))}
-              />
-            </PropField>
-            <PropField
-              label={text("navRounded", {
-                val:
-                  navRoundedPx >= NAV_ROUNDED_FULL ? text("navRoundedFull") : `${navRoundedPx} px`,
-              })}
-            >
-              <Input
-                type="range"
-                min={0}
-                max={NAV_ROUNDED_FULL}
-                step={1}
-                value={Math.min(NAV_ROUNDED_FULL, navRoundedPx)}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setContent("navRoundedPx", v >= NAV_ROUNDED_FULL ? 999 : v);
-                }}
-              />
-            </PropField>
-            <PropField
-              label={text("arrowStroke", { val: navArrowStroke.toFixed(2) })}
-              hint={text("navHint")}
-            >
-              <Input
-                type="range"
-                min={0.5}
-                max={4}
-                step={0.25}
-                value={navArrowStroke}
-                onChange={(e) => setContent("navArrowStroke", Number(e.target.value))}
-              />
-            </PropField>
           </PanelSection>
           <AuthorSection part="style" c={c} lang={lang} setContent={setContent} />
         </>

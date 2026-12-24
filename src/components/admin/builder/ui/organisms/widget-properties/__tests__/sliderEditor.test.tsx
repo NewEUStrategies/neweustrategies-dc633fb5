@@ -10,8 +10,6 @@ import { itemTitles, openItem } from "@/test/editorPanel";
 import { enterNumber } from "@/test/numberField";
 import type { Json, WidgetContent } from "@/lib/builder/types";
 import {
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
@@ -124,8 +122,6 @@ describe("SliderEditor - opcje", () => {
     ["Proporcje", "ratio", "16/9", SLIDER_RATIOS],
     ["Zaokrąglenie", "rounded", "md", SLIDER_ROUNDED_VALUES],
     ["Pozycja", "navPosition", "mid", NAV_POSITIONS],
-    ["Kształt strzałki", "navArrowVariant", "chevron", NAV_ARROW_VARIANT_VALUES],
-    ["Tło strzałki", "navBgStyle", "glass", NAV_BG_STYLES],
     ["Sortowanie", "orderBy", "newest", ["newest", "oldest", "title"]],
   ])("„%s” (%s): domyślnie %s, wybór z całego katalogu", (label, key, def, values) => {
     const { last } = renderEditor({ source: "posts" });
@@ -145,7 +141,8 @@ describe("SliderEditor - opcje", () => {
     ["Czas slajdu (ms)", "intervalMs", 4500, 1500, 20000, "6000"],
     ["Przyciemnienie zdjęcia", "overlayOpacity", 0.45, 0, 1, "0.25"],
   ])("„%s” (%s): domyślna, zakres i liczba z napisu", (label, key, def, min, max, text) => {
-    const base: WidgetContent = { source: "posts", variant: "multi-card" };
+    const variant = key === "overlayOpacity" ? "cinematic-overlay" : "multi-card";
+    const base: WidgetContent = { source: "posts", variant };
     const { last } = renderEditor(base);
     expect(field(label).value).toBe(String(def));
     enterNumber(field(label), "99999");
@@ -187,17 +184,12 @@ describe("SliderEditor - opcje", () => {
     expect(last("authorAvatarSizePx")).toBe(36);
   });
 
-  it.each([
-    [/^Rozmiar \(/, "navSizePx", { "10": 28, "40": 40, "500": 96 }],
-    // Koniec skali to koło (999), a nie 64 px.
-    [/^Zaokrąglenie \(/, "navRoundedPx", { "8": 8, "64": 999 }],
-    [/^Grubość linii/, "navArrowStroke", { "0.25": 0.5, "3": 3, "9": 4 }],
-  ] as const)("suwak %s zapisuje %s w zakresie strony", (label, key, cases) => {
-    const { last } = renderEditor({ source: "posts" });
-    for (const [typed, saved] of Object.entries(cases)) {
-      fireEvent.change(field(label), { target: { value: typed } });
-      expect(last(key)).toBe(saved);
-    }
+  it("przyciemnienie zdjęcia pokazuje tylko wariant, który je rysuje", () => {
+    renderEditor({ source: "posts" });
+    expect(screen.queryByLabelText("Przyciemnienie zdjęcia")).toBeNull();
+    cleanup();
+    renderEditor({ source: "posts", variant: "cinematic-overlay" });
+    expect(field("Przyciemnienie zdjęcia")).toBeInTheDocument();
   });
 
   it.each([

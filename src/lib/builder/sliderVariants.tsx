@@ -29,14 +29,10 @@ import {
   pickI18n,
 } from "@/lib/content-model/contentValue";
 import {
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
   SLIDER_VARIANT_VALUES,
-  type NavArrowVariant,
-  type NavBgStyle,
   type NavPosition,
   type SliderAuthorDisplay,
   type SliderRatio,
@@ -58,9 +54,6 @@ import { Button } from "@/components/ui/button";
 // Reacta), żeby miejsca wywołania mogły zawężać treść widgetu bez wciągania
 // tego renderera do głównego bundla. Re-eksport utrzymuje stare importy.
 export {
-  NAV_ARROW_VARIANTS,
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_AUTHOR_DISPLAYS,
   SLIDER_RATIOS,
@@ -69,8 +62,6 @@ export {
   SLIDER_VARIANT_VALUES,
 } from "./sliderOptions";
 export type {
-  NavArrowVariant,
-  NavBgStyle,
   NavPosition,
   SliderAuthorDisplay,
   SliderRatio,
@@ -148,43 +139,34 @@ export interface SliderConfig {
   typography?: WidgetTypography;
   /** Number of cards visible per row (only multi-card variant). 1-4, default 3. */
   columns?: 1 | 2 | 3 | 4;
-  /** Navigation-button styling (side arrows). */
-  navSizePx?: number;
-  navRoundedPx?: number;
+  /** Strzałki po bokach zdjęcia: kształt i rozmiar są wspólne dla całego serwisu. */
   navBgColor?: string;
   navArrowColor?: string;
-  navBgStyle?: NavBgStyle;
   navPosition?: NavPosition;
-  navArrowVariant?: NavArrowVariant;
-  /** Arrow stroke thickness override (0.5..4). Ignored for filled variants (caret). */
-  navArrowStroke?: number;
 }
 
 export interface NavStyleResolved {
-  sizePx: number;
-  radiusCss: string;
-  bgColor: string;
-  arrowColor: string;
-  bgStyle: NavBgStyle;
   position: NavPosition;
-  arrowVariant: NavArrowVariant;
-  arrowStroke: number;
+  /** Zmienne wspólnej reguły `.eh-slider-arrow`; brak kolorów = wygląd domyślny. */
+  style: CSSProperties | undefined;
 }
 
 function resolveNavStyle(cfg: SliderConfig): NavStyleResolved {
-  const sizePx = asNumInRange(cfg.navSizePx, 52, 28, 96);
-  const radiusRaw = asNum(cfg.navRoundedPx, 999);
-  const radiusCss = radiusRaw >= 999 ? "9999px" : `${Math.max(0, radiusRaw)}px`;
-  const arrowStroke = asNumInRange(cfg.navArrowStroke, 2.25, 0.5, 4);
+  const ink = asStr(cfg.navArrowColor);
+  const bg = asStr(cfg.navBgColor);
+  const vars = {
+    ...(ink ? { "--slider-arrow-ink": ink } : null),
+    ...(bg
+      ? {
+          "--slider-arrow-bg": bg,
+          "--slider-arrow-hover": `color-mix(in oklab, ${bg} 85%, currentcolor)`,
+        }
+      : null),
+    ...(ink || bg ? { "--slider-arrow-opacity": 1 } : null),
+  };
   return {
-    sizePx,
-    radiusCss,
-    bgColor: asStr(cfg.navBgColor) || "#ffffff",
-    arrowColor: asStr(cfg.navArrowColor) || "#ffffff",
-    bgStyle: asOneOf(cfg.navBgStyle, NAV_BG_STYLES, "glass"),
     position: asOneOf(cfg.navPosition, NAV_POSITIONS, "mid"),
-    arrowVariant: asOneOf(cfg.navArrowVariant, NAV_ARROW_VARIANT_VALUES, "chevron"),
-    arrowStroke,
+    style: ink || bg ? (vars as CSSProperties) : undefined,
   };
 }
 
@@ -463,20 +445,9 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider[data-hide-cover="true"] .eh-card-media,
 .eh-slider[data-hide-cover="true"] [data-thumb-strip] button { background: var(--muted); }
 
-/* Side arrow buttons - base (position + transitions). Visual style comes from
-   .eh-nav-<variant> modifier + inline CSS vars (--nav-bg / --nav-arrow / --nav-size / --nav-radius). */
-.eh-slider .eh-side-nav {
-  position: absolute; z-index: 5;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: var(--nav-size, 52px); height: var(--nav-size, 52px);
-  border-radius: var(--nav-radius, 9999px);
-  color: var(--nav-arrow, #fff);
-  border: 1.5px solid transparent;
-  cursor: pointer; opacity: 1;
-  transition: background 180ms ease, transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease;
-}
-@media (max-width: 767px) { .eh-slider .eh-side-nav { width: calc(var(--nav-size, 52px) - 8px); height: calc(var(--nav-size, 52px) - 8px); } }
-.eh-slider .eh-side-nav:focus-visible { outline: 2px solid var(--nav-arrow, #fff); outline-offset: 2px; }
+/* Strzałki po bokach zdjęcia: tu tylko położenie; wygląd daje wspólna
+   reguła .eh-slider-arrow (styles.css). */
+.eh-slider .eh-side-nav { position: absolute; z-index: 5; }
 
 /* Positioning presets (transform is set inline so hover can compose scale) */
 .eh-slider .eh-side-nav[data-pos="mid"].eh-prev,
@@ -492,40 +463,11 @@ const SHARED_STYLES = /* @nes-static-css */ `
   .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { right: 8px; }
 }
 .eh-slider .eh-side-nav[data-pos="bottom"] { top: auto; bottom: 16px; transform: none; }
-.eh-slider .eh-side-nav[data-pos="bottom"].eh-prev { left: auto; right: calc(24px + var(--nav-size, 52px)); }
+.eh-slider .eh-side-nav[data-pos="bottom"].eh-prev { left: auto; right: 76px; }
 .eh-slider .eh-side-nav[data-pos="bottom"].eh-next { right: 16px; left: auto; }
 .eh-slider .eh-side-nav[data-pos="top"] { top: 16px; bottom: auto; transform: none; }
-.eh-slider .eh-side-nav[data-pos="top"].eh-prev { left: auto; right: calc(24px + var(--nav-size, 52px)); }
+.eh-slider .eh-side-nav[data-pos="top"].eh-prev { left: auto; right: 76px; }
 .eh-slider .eh-side-nav[data-pos="top"].eh-next { right: 16px; left: auto; }
-
-/* Style variants */
-.eh-slider .eh-side-nav.eh-nav-glass {
-  background: color-mix(in oklab, var(--nav-bg, #ffffff) 18%, transparent);
-  border-color: color-mix(in oklab, var(--nav-bg, #ffffff) 40%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  box-shadow: 0 8px 32px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-.eh-slider .eh-side-nav.eh-nav-glass:hover { background: color-mix(in oklab, var(--nav-bg, #ffffff) 32%, transparent); border-color: color-mix(in oklab, var(--nav-bg, #ffffff) 60%, transparent); }
-.eh-slider .eh-side-nav.eh-nav-solid { background: var(--nav-bg, #141414); }
-.eh-slider .eh-side-nav.eh-nav-solid:hover { background: color-mix(in oklab, var(--nav-bg, #141414) 85%, #fff 15%); }
-.eh-slider .eh-side-nav.eh-nav-outline { background: transparent; border: 2px solid var(--nav-bg, #ffffff); }
-.eh-slider .eh-side-nav.eh-nav-outline:hover { background: color-mix(in oklab, var(--nav-bg, #ffffff) 15%, transparent); }
-.eh-slider .eh-side-nav.eh-nav-soft {
-  background: color-mix(in oklab, var(--nav-bg, #ffffff) 22%, transparent);
-  border-color: color-mix(in oklab, var(--nav-bg, #ffffff) 35%, transparent);
-  backdrop-filter: blur(6px);
-}
-.eh-slider .eh-side-nav.eh-nav-soft:hover { background: color-mix(in oklab, var(--nav-bg, #ffffff) 38%, transparent); }
-.eh-slider .eh-side-nav.eh-nav-gradient {
-  background: linear-gradient(135deg, var(--nav-bg, #141414), color-mix(in oklab, var(--nav-bg, #141414) 55%, #000 45%));
-}
-.eh-slider .eh-side-nav.eh-nav-gradient:hover { filter: brightness(1.12); }
-.eh-slider .eh-side-nav.eh-nav-shadow {
-  background: var(--nav-bg, #ffffff);
-  box-shadow: 0 16px 40px -10px rgba(0,0,0,0.55), 0 6px 14px -4px rgba(0,0,0,0.35);
-}
-.eh-slider .eh-side-nav.eh-nav-shadow:hover { box-shadow: 0 22px 50px -8px rgba(0,0,0,0.6), 0 8px 18px -4px rgba(0,0,0,0.4); }
 
 /* Hover scale composes with position transform via .eh-hover-scale wrapper trick: apply via inline style */
 .eh-slider .eh-side-nav[data-pos="mid"]:hover,
@@ -631,13 +573,7 @@ interface NavArrowsProps {
   nav: NavStyleResolved;
 }
 function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps) {
-  const cssVars: CSSProperties = {
-    ["--nav-bg" as string]: nav.bgColor,
-    ["--nav-arrow" as string]: nav.arrowColor,
-    ["--nav-size" as string]: `${nav.sizePx}px`,
-    ["--nav-radius" as string]: nav.radiusCss,
-  };
-  const cls = `eh-side-nav eh-nav-${nav.bgStyle} eh-slider-arrow`;
+  const cls = "eh-side-nav eh-slider-arrow";
   return (
     <>
       <Button
@@ -653,7 +589,7 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
         }}
         onPointerDown={(e) => e.stopPropagation()}
         className={`${cls} eh-prev`}
-        style={cssVars}
+        style={nav.style}
       >
         <AngleChevron side="left" isSm={false} />
       </Button>
@@ -670,7 +606,7 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
         }}
         onPointerDown={(e) => e.stopPropagation()}
         className={`${cls} eh-next`}
-        style={cssVars}
+        style={nav.style}
       >
         <AngleChevron side="right" isSm={false} />
       </Button>
@@ -1635,9 +1571,11 @@ function CinematicOverlayVariant(p: VariantProps) {
   const { title, sub, cat, href, catColor } = pickSlideStrings(cur, p.lang);
   return (
     <>
+      {/* Kolor treści niesie cały kadr: na zdjęciu białe są i tekst, i strzałki. */}
       <div
         data-widget-media
-        className={`relative w-full overflow-hidden bg-black eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
+        data-own-color=""
+        className={`relative w-full overflow-hidden bg-black text-white eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
         style={{ ...p.aspectStyle, borderRadius: p.rounded }}
         onPointerDown={p.onPointerDown}
         onPointerMove={p.onPointerMove}
@@ -1682,10 +1620,7 @@ function CinematicOverlayVariant(p: VariantProps) {
           }}
         />
         {/* Text */}
-        <div
-          data-own-color=""
-          className="absolute inset-x-0 bottom-0 p-5 md:p-8 lg:p-10 text-white"
-        >
+        <div className="absolute inset-x-0 bottom-0 p-5 md:p-8 lg:p-10">
           {/* Tytuł tego wariantu nie ma klasy `text-*`: bez rozmiaru slidera
               bierze skalę H3 motywu (`h3` - szacunek bylinu w `styles.css`),
               z rozmiarem slidera - jego wartość (`--abl-title-fs` instancji). */}
@@ -1929,7 +1864,8 @@ function MinimalStripVariant(p: VariantProps) {
     <>
       <div
         data-widget-media
-        className={`relative w-full overflow-hidden bg-muted eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
+        data-own-color=""
+        className={`relative w-full overflow-hidden bg-muted text-white eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
         style={{ ...p.aspectStyle, borderRadius: p.rounded }}
         onPointerDown={p.onPointerDown}
         onPointerMove={p.onPointerMove}
@@ -1977,8 +1913,7 @@ function MinimalStripVariant(p: VariantProps) {
         )}
         {/* Bottom caption strip */}
         <div
-          data-own-color=""
-          className="absolute inset-x-0 bottom-0 p-3 md:p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white"
+          className="absolute inset-x-0 bottom-0 p-3 md:p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent"
           data-author-title-scope={p.showAuthor ? "" : undefined}
         >
           {cat && (

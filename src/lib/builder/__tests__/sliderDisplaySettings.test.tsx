@@ -70,8 +70,6 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import {
-  NAV_BG_STYLES,
-  NAV_POSITIONS,
   SliderRender,
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
@@ -761,44 +759,6 @@ describe("slider - pusty stan bez slajdów", () => {
   it("czytelnik nie widzi polecenia dla redaktora", () => {
     const { container } = renderSlider({ items: [] }, "en");
     expect(container.innerHTML).toBe("");
-  });
-});
-
-describe("slider - koercja ustawień strzałek bocznych", () => {
-  const renderNav = (config: Partial<SliderConfig> = {}) =>
-    renderSlider({ variant: "editorial-hero", items: THREE_SLIDES, ...config });
-
-  const prevOf = (root: HTMLElement): HTMLElement | null =>
-    root.querySelector<HTMLElement>("button.eh-prev");
-  const nextOf = (root: HTMLElement): HTMLElement | null =>
-    root.querySelector<HTMLElement>("button.eh-next");
-
-  it.each(NAV_BG_STYLES)("nadaje obu przyciskom klasę modyfikatora eh-nav-%s", (navBgStyle) => {
-    const { container } = renderNav({ navBgStyle });
-    expect(prevOf(container)?.className).toContain(`eh-nav-${navBgStyle}`);
-    expect(nextOf(container)?.className).toContain(`eh-nav-${navBgStyle}`);
-  });
-
-  it.each(NAV_POSITIONS)("ustawia pozycję przycisków na %s", (navPosition) => {
-    const { container } = renderNav({ navPosition });
-    expect(prevOf(container)?.getAttribute("data-pos")).toBe(navPosition);
-    expect(nextOf(container)?.getAttribute("data-pos")).toBe(navPosition);
-  });
-
-  it.each([
-    [999, "9999px"],
-    [-20, "0px"],
-    [12, "12px"],
-  ])("przekłada zapisany promień przycisku %s na %s", (navRoundedPx, radius) => {
-    const { container } = renderNav({ navRoundedPx });
-    expect(prevOf(container)?.style.getPropertyValue("--nav-radius")).toBe(radius);
-  });
-
-  it("przenosi zapisane kolory chromu do zmiennych CSS przycisku", () => {
-    const { container } = renderNav({ navBgColor: "#101010", navArrowColor: "#f5f5f5" });
-    const button = prevOf(container);
-    expect(button?.style.getPropertyValue("--nav-bg")).toBe("#101010");
-    expect(button?.style.getPropertyValue("--nav-arrow")).toBe("#f5f5f5");
   });
 });
 

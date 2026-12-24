@@ -2,7 +2,7 @@
 // arkusz CSS instancji i reguły mobilne.
 //
 // `sliderVariants.tsx` nie eksportuje ANI JEDNEJ ze swoich funkcji czystych -
-// `resolveNavStyle`, `NavArrowGlyph`, `cssLen`, `pickSlideStrings` i cały
+// `resolveNavStyle`, `cssLen`, `pickSlideStrings` i cały
 // generator arkusza instancji są modulo-prywatne. Jedynym wejściem jest
 // `<SliderRender>`, więc ten plik steruje nimi WYŁĄCZNIE konfiguracją widgetu
 // i asertuje DOM. Świadomie nie ma tu ani jednego `fireEvent`, ani jednego
@@ -11,12 +11,11 @@
 //
 // CO TU JEST NAPRAWDĘ DO OBRONY
 //
-// 1. KATALOG JEST KONTRAKTEM, NIE PODPOWIEDZIĄ. `sliderOptions` wystawia osiem
-//    zamkniętych zbiorów, a panel buduje z nich kontrolki. Renderer musi umieć
-//    narysować KAŻDĄ wartość z katalogu (osiem kształtów strzałek, sześć stylów
-//    tła, cztery pozycje, pięć wariantów) i musi cofnąć się do wartości
-//    domyślnej dla wartości spoza katalogu. Inaczej redaktor wybiera opcję,
-//    która „nic nie robi" - najczęstsza skarga na ten widget.
+// 1. KATALOG JEST KONTRAKTEM, NIE PODPOWIEDZIĄ. `sliderOptions` wystawia
+//    zamknięte zbiory, a panel buduje z nich kontrolki. Renderer musi umieć
+//    narysować KAŻDĄ wartość z katalogu (cztery pozycje strzałek, pięć
+//    wariantów) i musi cofnąć się do wartości domyślnej dla wartości spoza
+//    katalogu. Inaczej redaktor wybiera opcję, która „nic nie robi".
 //
 // 2. TYPOGRAFIA INSTANCJI TO BIAŁA LISTA, A NIE CZYSZCZENIE. Rozmiary z panelu
 //    trafiają do zmiennych w stylu korzenia, a klasa-znacznik włącza statyczną
@@ -44,11 +43,13 @@
 //  * Gałęzie osiągalne wyłącznie zdarzeniem (przeciąganie, klik w strzałkę,
 //    nawigacja, autoplay) leżą poza tym plikiem z premedytacją - mają własne
 //    pliki i własne atrapy routera.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { parseCssRules } from "@/test/cssRules";
 import { renderWithQueryClient as render } from "@/test/renderWithQueryClient";
 import { minifyStaticCss } from "@/lib/css/minifyStaticCss";
 import type { SupabaseFromStub } from "@/test/supabase";
@@ -84,12 +85,9 @@ vi.mock("@tanstack/react-router", () => ({
 import * as sliderOptions from "../sliderOptions";
 import * as sliderVariants from "../sliderVariants";
 import {
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_VARIANT_VALUES,
   SliderRender,
-  type NavBgStyle,
   type NavPosition,
   type SliderConfig,
   type SliderItem,
@@ -240,9 +238,6 @@ describe("sliderVariants - krawędź modułu wobec sliderOptions", () => {
     expect(sliderVariants.SLIDER_AUTHOR_DISPLAYS).toBe(sliderOptions.SLIDER_AUTHOR_DISPLAYS);
     expect(sliderVariants.SLIDER_RATIOS).toBe(sliderOptions.SLIDER_RATIOS);
     expect(sliderVariants.SLIDER_ROUNDED_VALUES).toBe(sliderOptions.SLIDER_ROUNDED_VALUES);
-    expect(sliderVariants.NAV_ARROW_VARIANTS).toBe(sliderOptions.NAV_ARROW_VARIANTS);
-    expect(sliderVariants.NAV_ARROW_VARIANT_VALUES).toBe(sliderOptions.NAV_ARROW_VARIANT_VALUES);
-    expect(sliderVariants.NAV_BG_STYLES).toBe(sliderOptions.NAV_BG_STYLES);
     expect(sliderVariants.NAV_POSITIONS).toBe(sliderOptions.NAV_POSITIONS);
   });
 
@@ -253,9 +248,6 @@ describe("sliderVariants - krawędź modułu wobec sliderOptions", () => {
     expect([...sliderVariants.SLIDER_VARIANT_VALUES]).toEqual(
       sliderVariants.SLIDER_VARIANTS.map((v) => v.value),
     );
-    expect([...sliderVariants.NAV_ARROW_VARIANT_VALUES]).toEqual(
-      sliderVariants.NAV_ARROW_VARIANTS.map((v) => v.value),
-    );
   });
 });
 
@@ -264,48 +256,22 @@ describe("sliderVariants - krawędź modułu wobec sliderOptions", () => {
 // ------------------------------------------------------------------
 
 describe("SliderRender - ujednolicone strzałki nawigacji", () => {
-  it.each(NAV_ARROW_VARIANT_VALUES)(
-    "rysuje wspólny kąt dla wariantu %s w obu przyciskach",
-    (arrowVariant) => {
-      const { container } = renderSlider({ navArrowVariant: arrowVariant });
-      const prev = prevButton(container);
-      const next = nextButton(container);
-      expect(prev).not.toBeNull();
-      expect(next).not.toBeNull();
-      // Ten sam znak po obu stronach: lewy kąt o otwartym wierzchołku.
-      expect(prev?.querySelector("svg polyline")?.getAttribute("points")).toBe(
-        "7.5 1.8 3.5 5 7.5 8.2",
+  it("rysuje wspólny, cienki kąt w obu przyciskach", () => {
+    const { container } = renderSlider();
+    const prev = prevButton(container);
+    const next = nextButton(container);
+    const points = (button: Element | null) =>
+      button?.querySelector("svg polyline")?.getAttribute("points");
+    // Prawy kąt to lustrzana geometria, nie transformacja.
+    expect(points(prev)).toBe("7.5 1.8 3.5 5 7.5 8.2");
+    expect(points(next)).toBe("3.5 1.8 7.5 5 3.5 8.2");
+    for (const button of [prev, next]) {
+      expect(button?.className).toContain("eh-slider-arrow");
+      expect(button?.querySelector("svg")?.getAttribute("stroke-width")).toBe("0.85");
+      expect(button?.querySelector("polyline")?.getAttribute("vector-effect")).toBe(
+        "non-scaling-stroke",
       );
-      // Prawy kąt - lustrzana geometria, nie transformacja.
-      expect(next?.querySelector("svg polyline")?.getAttribute("points")).toBe(
-        "3.5 1.8 7.5 5 3.5 8.2",
-      );
-      // Oba przyciski niosą wspólną klasę traktowania (subtelny, ghostowy).
-      expect(prev?.className).toContain("eh-slider-arrow");
-      expect(next?.className).toContain("eh-slider-arrow");
-    },
-  );
-
-  it("daje każdemu wariantowi kształtu identyczną geometrię kąta", () => {
-    // Bramka na „wariant z katalogu narysował coś innego": wszystkie warianty
-    // muszą prowadzić do tego samego znaku, bo strzałki są ujednolicone.
-    const drawn = NAV_ARROW_VARIANT_VALUES.map((arrowVariant) => {
-      const { container, unmount } = renderSlider({ navArrowVariant: arrowVariant });
-      const points =
-        prevButton(container)?.querySelector("svg polyline")?.getAttribute("points") ?? "";
-      unmount();
-      return points;
-    });
-    expect(new Set(drawn).size).toBe(1);
-  });
-
-  it("trzyma kreskę kąta cienką (hairline) niezależnie od ustawienia panelu", () => {
-    const { container } = renderSlider({ navArrowVariant: "chevron-bold", navArrowStroke: 4 });
-    const svg = prevButton(container)?.querySelector("svg");
-    expect(svg?.getAttribute("stroke-width")).toBe("0.85");
-    expect(svg?.querySelector("polyline")?.getAttribute("vector-effect")).toBe(
-      "non-scaling-stroke",
-    );
+    }
   });
 
   it("trzyma kąt otwarty, a nie ostry szpic", () => {
@@ -322,37 +288,13 @@ describe("SliderRender - ujednolicone strzałki nawigacji", () => {
     expect(angle).toBeGreaterThan(70);
     expect(angle).toBeLessThan(95);
   });
-
-  it("grubość kreski z panelu nie zmienia geometrii ujednoliconego kąta", () => {
-    for (const stroke of [0.1, 9]) {
-      const { container, unmount } = renderSlider({ navArrowStroke: stroke });
-      expect(prevButton(container)?.querySelector("svg polyline")?.getAttribute("points")).toBe(
-        "7.5 1.8 3.5 5 7.5 8.2",
-      );
-      expect(prevButton(container)?.querySelector("svg")?.getAttribute("stroke-width")).toBe(
-        "0.85",
-      );
-      unmount();
-    }
-  });
 });
 
 // ------------------------------------------------------------------
-// Katalog stylów i geometrii przycisków nawigacji
+// Położenie i kolory strzałek
 // ------------------------------------------------------------------
 
-describe("SliderRender - katalog stylów i pozycji nawigacji", () => {
-  it.each(NAV_BG_STYLES)("nadaje obu przyciskom klasę modyfikatora eh-nav-%s", (bgStyle) => {
-    const { container } = renderSlider({ navBgStyle: bgStyle });
-    expect(prevButton(container)?.className).toContain(`eh-nav-${bgStyle}`);
-    expect(nextButton(container)?.className).toContain(`eh-nav-${bgStyle}`);
-  });
-
-  it("wraca do stylu glass dla wartości spoza katalogu stylów tła", () => {
-    const { container } = renderSlider({ navBgStyle: "neon" as unknown as NavBgStyle });
-    expect(prevButton(container)?.className).toContain("eh-nav-glass");
-  });
-
+describe("SliderRender - położenie i kolory strzałek", () => {
   it.each(NAV_POSITIONS)("ustawia na obu przyciskach data-pos=%s", (position) => {
     const { container } = renderSlider({ navPosition: position });
     expect(prevButton(container)?.getAttribute("data-pos")).toBe(position);
@@ -364,73 +306,42 @@ describe("SliderRender - katalog stylów i pozycji nawigacji", () => {
     expect(prevButton(container)?.getAttribute("data-pos")).toBe("mid");
   });
 
-  it("podnosi zbyt mały rozmiar przycisku do dolnej granicy 28 px", () => {
-    const { container } = renderSlider({ navSizePx: 5 });
-    expect(prevButton(container)?.style.getPropertyValue("--nav-size")).toBe("28px");
-  });
-
-  it("obcina zbyt duży rozmiar przycisku do górnej granicy 96 px", () => {
-    const { container } = renderSlider({ navSizePx: 500 });
-    expect(prevButton(container)?.style.getPropertyValue("--nav-size")).toBe("96px");
-  });
-
-  it("czyta rozmiar przycisku zapisany przez panel jako string liczbowy", () => {
-    // Kontrolki panelu commitują stringi - "40" musi znaczyć 40 px, a nie
-    // „brak wartości".
-    const { container } = renderSlider({ navSizePx: "40" as unknown as number });
-    expect(prevButton(container)?.style.getPropertyValue("--nav-size")).toBe("40px");
-  });
-
-  it("zamienia promień 999 i większy na pełne koło", () => {
-    const { container } = renderSlider({ navRoundedPx: 999 });
-    expect(prevButton(container)?.style.getPropertyValue("--nav-radius")).toBe("9999px");
-  });
-
-  it("zamienia promień ujemny na zero zamiast wpisywać ujemną długość do CSS", () => {
-    const { container } = renderSlider({ navRoundedPx: -20 });
-    expect(prevButton(container)?.style.getPropertyValue("--nav-radius")).toBe("0px");
-  });
-
-  it("przepuszcza promień pośredni bez zmian", () => {
-    const { container } = renderSlider({ navRoundedPx: 12 });
-    expect(prevButton(container)?.style.getPropertyValue("--nav-radius")).toBe("12px");
-  });
-
-  it("domyślnie rysuje przyciski jako pełne koła o boku 52 px", () => {
+  it("bez kolorów strzałka nie niesie żadnego stylu, więc rządzi wspólna reguła", () => {
     const { container } = renderSlider();
-    const prev = prevButton(container);
-    expect(prev?.style.getPropertyValue("--nav-size")).toBe("52px");
-    expect(prev?.style.getPropertyValue("--nav-radius")).toBe("9999px");
+    expect(prevButton(container)?.hasAttribute("style")).toBe(false);
   });
 
-  it("przenosi kolor tła i kolor strzałki z panelu do zmiennych CSS przycisku", () => {
+  it("kolory z panelu trafiają do zmiennych, które czyta wspólna reguła strzałek", () => {
     const { container } = renderSlider({ navBgColor: "#101820", navArrowColor: "#f5c518" });
-    const prev = prevButton(container);
-    expect(prev?.style.getPropertyValue("--nav-bg")).toBe("#101820");
-    expect(prev?.style.getPropertyValue("--nav-arrow")).toBe("#f5c518");
-  });
-
-  it("ikona śledzie em przycisku z arkusza wspólnego, niezależnie od rozmiaru przycisku", () => {
-    // Rozmiar ikony żyje we wspólnym arkuszu `.eh-slider-arrow svg` (11x10 px)
-    // i w `AngleChevron` (calc(0.85em - 1px)); nie skaluje się z rozmiarem
-    // przycisku z panelu - geometria strzałek jest ujednolicona.
-    for (const size of [28, 52, 96]) {
-      const { container, unmount } = renderSlider({ navSizePx: size });
-      const svg = prevButton(container)?.querySelector("svg");
-      expect(svg?.style.width).toBe("calc(0.85em - 1px)");
-      expect(svg?.getAttribute("viewBox")).toBe("0 0 11 10");
-      unmount();
+    for (const button of [prevButton(container), nextButton(container)]) {
+      expect(button?.style.getPropertyValue("--slider-arrow-bg")).toBe("#101820");
+      expect(button?.style.getPropertyValue("--slider-arrow-ink")).toBe("#f5c518");
+      // Bez domyślnej półprzezroczystości: wybrany kolor widać takim, jaki jest.
+      expect(button?.style.getPropertyValue("--slider-arrow-opacity")).toBe("1");
     }
   });
 
-  it("trzyma kreskę ikony na 0.85 niezależnie od ustawienia grubości panelu", () => {
-    for (const stroke of [0.1, 2.25, 9]) {
-      const { container, unmount } = renderSlider({ navArrowStroke: stroke });
-      expect(prevButton(container)?.querySelector("svg")?.getAttribute("stroke-width")).toBe(
-        "0.85",
-      );
-      unmount();
-    }
+  it.each(["cinematic-overlay", "minimal-strip"] as const)(
+    "%s: tekst i strzałki na zdjęciu mają wspólny kolor treści",
+    (variant) => {
+      const { container } = renderSlider({ variant });
+      const scope = prevButton(container)?.closest("[data-own-color]");
+      expect(scope).toHaveClass("text-white");
+      expect(scope?.querySelector(".cms-post-title")).not.toBeNull();
+    },
+  );
+
+  it("zdjęcie nie wychodzi ponad tekst, który leży na nim", () => {
+    const { container } = renderSlider({ variant: "cinematic-overlay" });
+    container.setAttribute("data-builder-renderer", "");
+    const image = container.querySelector("img[data-fill-image]");
+    expect(image).not.toBeNull();
+    // Reguły ogólne (np. `*`) nie wchodzą w grę: podnosić mogłaby tylko reguła kadru.
+    const lifting = parseCssRules(readFileSync("src/styles.css", "utf8"))
+      .filter((rule) => rule.declarations.has("z-index"))
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => selector.includes("widget-media") && image?.matches(selector));
+    expect(lifting).toEqual([]);
   });
 });
 
