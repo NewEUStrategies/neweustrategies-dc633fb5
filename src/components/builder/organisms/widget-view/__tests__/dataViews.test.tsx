@@ -182,6 +182,16 @@ describe("RatedListView (manual source)", () => {
     expect(container.textContent).toContain("Pierwszy temat");
   });
 
+  it("numer za tytułem należy do wysokości wiersza, więc krótki wiersz go nie ucina", () => {
+    const { container } = wrap(<RatedListView c={{ source: "manual", items }} lang="pl" />);
+    for (const row of container.querySelectorAll<HTMLElement>(".rl-item")) {
+      const [number, body] = row.children as unknown as HTMLElement[];
+      expect(row).toHaveClass("grid");
+      expect(number.className).not.toContain("absolute");
+      expect(number.style.gridArea).toBe(body.style.gridArea);
+    }
+  });
+
   it("localizes titles for EN", () => {
     const { container } = wrap(<RatedListView c={{ source: "manual", items }} lang="en" />);
     expect(container.textContent).toContain("First");

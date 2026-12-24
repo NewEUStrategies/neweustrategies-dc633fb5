@@ -48,6 +48,13 @@ const autoDark = (light: string, dark: string): string =>
 const RL_TABLET_MIN_PX = 641;
 const RL_DESKTOP_MIN_PX = 1024;
 
+/**
+ * Numer za tytułem dzieli z treścią jedną komórkę siatki, więc wiersz jest co
+ * najmniej tak wysoki jak cyfra (0,75 rozmiaru pisma) i nic jej nie ucina.
+ */
+const BEHIND_CELL: CSSProperties = { gridArea: "1 / 1" };
+const NUMBER_BEHIND: CSSProperties = { ...BEHIND_CELL, justifySelf: "end", lineHeight: 0.75 };
+
 /** Sentinel: "uzytkownik nie ustawil liczby" (odrozniane od zera). */
 const UNSET_NUMBER = Number.NaN;
 
@@ -378,7 +385,7 @@ export function RatedListView({
           return (
             <li
               key={i}
-              className={`rl-item relative min-w-0 ${isLeft ? "flex items-start gap-3 sm:gap-4" : ""}`}
+              className={`rl-item relative min-w-0 ${isLeft ? "flex items-start gap-3 sm:gap-4" : isTop ? "" : "grid"}`}
               // Wiersz jest zakresem pomiaru „tytuł minus 2 px”: byline idzie za
               // `h3` TEGO wiersza, nie za pierwszym tytułem listy. Wartość `h3`:
               // tytuł bez klasy `text-*` bierze skalę H3 motywu (szacunek CSS).
@@ -394,14 +401,11 @@ export function RatedListView({
                   {n}
                 </span>
               ) : (
-                <span
-                  className={`absolute -top-2 right-0 ${numCls} pointer-events-none`}
-                  style={numStyle}
-                >
+                <span className={numCls} style={{ ...numStyle, ...NUMBER_BEHIND }}>
                   {n}
                 </span>
               )}
-              <div className={isLeft ? "flex-1 min-w-0" : "min-w-0"}>
+              <div className={isLeft ? "flex-1 min-w-0" : "min-w-0"} style={BEHIND_CELL}>
                 {showBookmark && BookmarkIcon && (
                   <div className="float-right ml-2">
                     <BookmarkIcon

@@ -301,6 +301,22 @@ describe("SliderRender - położenie i kolory strzałek", () => {
     expect(nextButton(container)?.getAttribute("data-pos")).toBe(position);
   });
 
+  it.each(["editorial-hero", "cinematic-overlay", "split-feature", "minimal-strip"] as const)(
+    "%s: strzałki „obok slajdu” stoją poza kadrem, który przycina zdjęcie",
+    (variant) => {
+      const beside = renderSlider({ variant, navPosition: "mid-outside" }).container;
+      expect(beside.querySelectorAll("button.eh-prev, button.eh-next")).toHaveLength(2);
+      expect(prevButton(beside)?.closest("[data-widget-media]")).toBeNull();
+      const onPhoto = renderSlider({ variant, navPosition: "mid" }).container;
+      expect(prevButton(onPhoto)?.closest("[data-widget-media]")).not.toBeNull();
+    },
+  );
+
+  it("etykieta na dolnej krawędzi zdjęcia nie jest przez kadr ucinana", () => {
+    const { getByText } = renderSlider({ variant: "editorial-hero" });
+    expect(getByText("Analiza").closest("[data-widget-media]")).toBeNull();
+  });
+
   it("wraca do pozycji mid dla wartości spoza katalogu pozycji", () => {
     const { container } = renderSlider({ navPosition: "lewa" as unknown as NavPosition });
     expect(prevButton(container)?.getAttribute("data-pos")).toBe("mid");
@@ -319,6 +335,15 @@ describe("SliderRender - położenie i kolory strzałek", () => {
       // Bez domyślnej półprzezroczystości: wybrany kolor widać takim, jaki jest.
       expect(button?.style.getPropertyValue("--slider-arrow-opacity")).toBe("1");
     }
+  });
+
+  it("jeden wybrany kolor nie gasi strzałki: drugi dobiera się do kontrastu", () => {
+    const onLight = prevButton(renderSlider({ navBgColor: "#ffffff" }).container);
+    expect(onLight?.style.getPropertyValue("--slider-arrow-ink")).toBe("#000000");
+    const onDark = prevButton(renderSlider({ navBgColor: "#101820" }).container);
+    expect(onDark?.style.getPropertyValue("--slider-arrow-ink")).toBe("#ffffff");
+    const darkArrow = prevButton(renderSlider({ navArrowColor: "#141414" }).container);
+    expect(darkArrow?.style.getPropertyValue("--eh-tile")).toBe("255 255 255");
   });
 
   it.each(["cinematic-overlay", "minimal-strip"] as const)(

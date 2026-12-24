@@ -380,7 +380,7 @@ export function OnboardingFormView({
   if (done) {
     return (
       <div
-        className="animate-fade-in rounded-[6px] border border-border bg-card p-6 text-center"
+        className="animate-in fade-in duration-200 rounded-[6px] border border-border bg-card p-6 text-center"
         style={shellStyle}
       >
         <Check className="mx-auto h-6 w-6 text-[var(--ob-accent,var(--color-primary))]" />
@@ -411,7 +411,7 @@ export function OnboardingFormView({
           </div>
         </div>
 
-        <div key={current} className="animate-fade-in space-y-4 px-5 py-5">
+        <div key={current} className="animate-in fade-in duration-200 space-y-4 px-5 py-5">
           {current === "personal" && (
             <>
               <div className="space-y-2">

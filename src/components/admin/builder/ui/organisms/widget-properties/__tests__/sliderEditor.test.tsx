@@ -184,6 +184,14 @@ describe("SliderEditor - opcje", () => {
     expect(last("authorAvatarSizePx")).toBe(36);
   });
 
+  it("ustawień strzałek nie ma w wariancie, w którym nic nie zmieniają", () => {
+    renderEditor({ ...MANUAL, variant: "multi-card" });
+    expect(screen.queryByLabelText("Pozycja")).toBeNull();
+    cleanup();
+    renderEditor({ ...MANUAL, variant: "split-feature" });
+    expect(screen.queryByLabelText("Pozycja")).not.toBeNull();
+  });
+
   it("przyciemnienie zdjęcia pokazuje tylko wariant, który je rysuje", () => {
     renderEditor({ source: "posts" });
     expect(screen.queryByLabelText("Przyciemnienie zdjęcia")).toBeNull();

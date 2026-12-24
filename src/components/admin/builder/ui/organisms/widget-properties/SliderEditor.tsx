@@ -58,8 +58,6 @@ export function SliderEditor(props: EditorProps) {
 
   const variant = asOneOf(c.variant, SLIDER_VARIANT_VALUES, "editorial-hero");
   const source = asOneOf(c.source, ["manual", "posts"], "manual");
-  // W tych wariantach treść leży na zdjęciu, więc strzałki są domyślnie białe.
-  const textOnPhoto = variant === "cinematic-overlay" || variant === "minimal-strip";
 
   return (
     <EditorParts
@@ -91,20 +89,23 @@ export function SliderEditor(props: EditorProps) {
                 })
               : null}
           </LookSection>
-          <PanelSection id="style.slider.arrows" title={text("navTitle")}>
-            {select("navPosition", "position", NAV_POSITIONS, "mid")}
-            {field({
-              key: "navBgColor",
-              type: "color",
-              label: text("navBgColor"),
-            })}
-            {field({
-              key: "navArrowColor",
-              type: "color",
-              label: text("navArrowColor"),
-              inheritedValue: textOnPhoto ? "#ffffff" : "var(--foreground)",
-            })}
-          </PanelSection>
+          {/* Karty mają strzałki tylko przy kreskach pod spodem - te ustawienia ich nie dotyczą. */}
+          {variant === "multi-card" ? null : (
+            <PanelSection id="style.slider.arrows" title={text("navTitle")}>
+              {select("navPosition", "position", NAV_POSITIONS, "mid")}
+              {field({
+                key: "navBgColor",
+                type: "color",
+                label: text("navBgColor"),
+              })}
+              {field({
+                key: "navArrowColor",
+                type: "color",
+                label: text("navArrowColor"),
+                inheritedValue: c.navPosition === "mid-outside" ? "var(--foreground)" : "#ffffff",
+              })}
+            </PanelSection>
+          )}
           <AuthorSection part="style" c={c} lang={lang} setContent={setContent} />
         </>
       }
