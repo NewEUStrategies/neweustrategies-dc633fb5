@@ -86,8 +86,8 @@ export function NewCompanyDialog({ lang, onCreated }: NewCompanyDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(v) => !mutation.isPending && setOpen(v)}>
       <DialogTrigger asChild>
-        <Button size="sm" className="h-8 gap-1.5 text-[12px]">
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+        <Button>
+          <Plus className="size-3.5" aria-hidden />
           {t("Nowa firma", "New company")}
         </Button>
       </DialogTrigger>

@@ -190,7 +190,7 @@ describe("listCrmCompanies", () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
-  it("filtry i fraza trafiają do zapytania, fraza bez metaznaków", async () => {
+  it("filtry i fraza trafiają do zapytania, znaki specjalne frazy są dosłowne", async () => {
     db.setResponse("crm_companies", () => ok([]));
     await callServerFn(companies.listCrmCompanies, {
       data: {
@@ -198,7 +198,7 @@ describe("listCrmCompanies", () => {
         branch: "Energetyka",
         updated_from: "2026-08-01T00:00:00.000Z",
         updated_to: "2026-08-31T00:00:00.000Z",
-        search: 'Ac%me_,("x")',
+        search: "Ac%me_ sp,z",
       },
       context: context(),
     });
@@ -209,15 +209,31 @@ describe("listCrmCompanies", () => {
     ]);
     expect(chain?.argsOf("gte")).toEqual(["updated_at", "2026-08-01T00:00:00.000Z"]);
     expect(chain?.argsOf("lte")).toEqual(["updated_at", "2026-08-31T00:00:00.000Z"]);
-    // Fraza traci metaznaki `.or()` i wieloznaczniki LIKE, więc nie może
-    // dopisać do zapytania piątego warunku ani rozszerzyć wzorca.
-    const or = String(chain?.argsOf("or")?.[0] ?? "");
-    expect(or.split(",")).toEqual([
-      "name.ilike.%acmex%",
-      "domain.ilike.%acmex%",
-      "city.ilike.%acmex%",
-      "country.ilike.%acmex%",
-    ]);
+    // Każde słowo musi pasować do którejś kolumny, a `%`, `_` i przecinek są
+    // zwykłymi znakami: nie rozszerzają wzorca ani nie dopisują warunku.
+    const ors = chain?.calls.filter((c) => c.method === "or").map((c) => String(c.args[0]));
+    expect(ors).toHaveLength(2);
+    expect(ors?.[0]).toContain(String.raw`name.ilike."%ac\\%me\\_%"`);
+    expect(ors?.[1]).toContain('city.ilike."%sp,z%"');
+  });
+
+  it("czyta kartotekę do końca, a nie do pierwszego tysiąca", async () => {
+    const page = Array.from({ length: 1000 }, (_, i) => ({
+      id: `a${String(i).padStart(4, "0")}`,
+      name: `Firma ${i}`,
+      updated_at: "2026-08-01T00:00:00.000Z",
+    }));
+    const last = { id: "b0001", name: "Ostatnia", updated_at: "2026-09-01T00:00:00.000Z" };
+    db.setResponse("crm_companies", (chain) => ok(chain.has("gt") ? [last] : page));
+    rpcResults.crm_companies_aggregates = ok([]);
+
+    const result = await callServerFn(companies.listCrmCompanies, { data: {}, context: context() });
+
+    const list = parsed(result) as Array<{ name: string }>;
+    expect(list).toHaveLength(1001);
+    expect(list[0]?.name).toBe("Ostatnia");
+    // Liczniki idą porcjami - odpowiedź RPC też urywa się na 1000 wierszach.
+    expect(rpcCalls).toHaveLength(2);
   });
 
   it("błąd listy wychodzi na zewnątrz", async () => {

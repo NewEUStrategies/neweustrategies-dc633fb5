@@ -103,6 +103,8 @@ function defaultDb(): void {
     }
     return ok(null);
   });
+  // Nowy adres: karty CRM jeszcze nie ma.
+  db.setResponse("crm_leads", ok(null));
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -763,6 +765,20 @@ describe("ślad zgody i źródła", () => {
     // Nazwisko też jedzie - kontakt w CRM bez nazwiska jest bezużyteczny.
     expect(h.rpc.mock.calls.find((c) => c[0] === "crm_upsert_from_form")?.[1]).toMatchObject({
       _last_name: "Nowak",
+    });
+  });
+
+  it("istniejącej karty CRM formularz nie uzupełnia - adres wpisuje każdy", async () => {
+    db.setResponse("crm_leads", () => ok({ id: "lead-1", tags: [] }));
+    await subscribeToNewsletter({
+      data: input({ firstName: "Obcy", lastName: "Ktoś", meta: { phone: "+48 111 222 333" } }),
+    });
+
+    expect(h.rpc.mock.calls.find((c) => c[0] === "crm_upsert_from_form")?.[1]).toMatchObject({
+      _email: "nowy@example.test",
+      _first_name: "",
+      _last_name: "",
+      _phone: "",
     });
   });
 

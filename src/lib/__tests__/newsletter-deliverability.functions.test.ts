@@ -344,22 +344,22 @@ describe("listSuppressions - sanityzacja frazy szukania", () => {
     expect(db.lastChain(SUPPRESSIONS)?.has("eq")).toBe(false);
   });
 
-  it("usuwa znaki sterujące PostgREST - filtra nie da się rozszerzyć", async () => {
-    await listSuppressions({ data: { search: 'a%_,()"\\b' } });
+  it("znaki specjalne frazy są dosłowne - filtra nie da się rozszerzyć", async () => {
+    await listSuppressions({ data: { search: "jan_nowak%" } });
 
-    const args = db.lastChain(SUPPRESSIONS)?.argsOf("ilike");
-    // Zostają wyłącznie znaki treści; `%` na brzegach dokłada sam handler.
-    expect(args).toEqual(["email", "%ab%"]);
-    expect(String(args?.[1]).slice(1, -1)).not.toMatch(/[%_,()"\\]/);
+    // Podkreślnik jest częścią adresu, więc zostaje; ucieczka odbiera mu (i `%`)
+    // znaczenie wieloznacznika.
+    expect(db.lastChain(SUPPRESSIONS)?.argsOf("ilike")).toEqual([
+      "email",
+      String.raw`%jan\_nowak\%%`,
+    ]);
   });
 
-  it("fraza złożona z samych znaków sterujących NIE tworzy filtra", async () => {
-    await listSuppressions({ data: { search: '%%,,(("' } });
+  it("fraza z samych wieloznaczników nie pokazuje całej listy", async () => {
+    await listSuppressions({ data: { search: "%%" } });
 
-    // Bez tego `%%` weszłoby do zapytania i „filtrowałoby" całą listę.
-    expect(db.lastChain(SUPPRESSIONS)?.has("ilike")).toBe(false);
-    // Zapytanie i tak POSZŁO - odrzucamy filtr, nie całe pobranie.
-    expect(db.chainsFor(SUPPRESSIONS).length).toBeGreaterThan(0);
+    // Szukany jest dosłowny procent, a nie „cokolwiek".
+    expect(db.lastChain(SUPPRESSIONS)?.argsOf("ilike")).toEqual(["email", String.raw`%\%\%%`]);
   });
 
   it("pusta fraza nie dokłada filtra", async () => {

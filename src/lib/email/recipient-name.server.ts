@@ -1,3 +1,4 @@
+import { whereEmail } from "@/lib/crm/emailMatch";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { polishVocative, type PolishGender } from "@/lib/i18n/polishVocative";
@@ -31,10 +32,10 @@ export async function resolveRecipientName(
   let gender: PolishGender = metaGender;
 
   if (!firstName && email) {
-    const { data } = await supabase
-      .from("newsletter_subscribers")
-      .select("first_name, display_name")
-      .ilike("email", email)
+    const { data } = await whereEmail(
+      supabase.from("newsletter_subscribers").select("first_name, display_name"),
+      email,
+    )
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
