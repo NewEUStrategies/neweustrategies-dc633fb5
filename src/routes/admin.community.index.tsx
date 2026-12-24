@@ -18,6 +18,7 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdminBiStrip } from "@/components/admin/analytics/AdminBiStrip";
 import { Switch } from "@/components/ui/switch";
@@ -109,12 +110,10 @@ function CommunityOverview() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">{t("adminCommunity.overview.communityPanel")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("adminCommunity.overview.moderationConfigurationChatEvents")}
-        </p>
-      </header>
+      <AdminPageHeader
+        title={t("adminCommunity.overview.communityPanel")}
+        description={t("adminCommunity.overview.moderationConfigurationChatEvents")}
+      />
 
       {/* Analityka modułu 17 - te same funkcje serwerowe co /admin/analytics */}
       <AdminBiStrip days={14} />

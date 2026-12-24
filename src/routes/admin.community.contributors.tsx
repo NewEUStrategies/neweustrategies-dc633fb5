@@ -8,7 +8,9 @@ import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-communi
 import { uiLocale } from "@/lib/i18n/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { UserPlus, Check, X, Clock } from "lucide-react";
+import { Check, X, Clock } from "lucide-react";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -75,39 +77,43 @@ function ContributorsAdmin() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2">
-          <UserPlus className="w-4 h-4" />
-          <h2 className="text-lg font-semibold">{t("adminCommunity.contributors.contributors")}</h2>
-        </div>
-        <div className="flex items-center gap-2">
-          <Select value={language} onValueChange={(v) => setLanguage(v as LangFilter)}>
-            <SelectTrigger className="w-[140px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("adminCommunity.contributors.allLanguages")}</SelectItem>
-              <SelectItem value="pl">PL</SelectItem>
-              <SelectItem value="en">EN</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={status} onValueChange={(v) => setStatus(v as ContributorStatus | "all")}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("adminCommunity.contributors.all")}</SelectItem>
-              <SelectItem value="pending">{statusLabel("pending")}</SelectItem>
-              <SelectItem value="approved">{statusLabel("approved")}</SelectItem>
-              <SelectItem value="rejected">{statusLabel("rejected")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("adminCommunity.contributors.contributors")}
+        actions={
+          <>
+            <Select value={language} onValueChange={(v) => setLanguage(v as LangFilter)}>
+              <SelectTrigger
+                className="w-[140px]"
+                aria-label={t("adminCommunity.filters.language")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("adminCommunity.contributors.allLanguages")}</SelectItem>
+                <SelectItem value="pl">PL</SelectItem>
+                <SelectItem value="en">EN</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={status} onValueChange={(v) => setStatus(v as ContributorStatus | "all")}>
+              <SelectTrigger className="w-[180px]" aria-label={t("adminCommunity.filters.status")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("adminCommunity.contributors.all")}</SelectItem>
+                <SelectItem value="pending">{statusLabel("pending")}</SelectItem>
+                <SelectItem value="approved">{statusLabel("approved")}</SelectItem>
+                <SelectItem value="rejected">{statusLabel("rejected")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        }
+      />
 
       <Card>
         <CardContent className="p-0">
-          {q.isLoading ? (
+          {q.isError ? (
+            <AdminLoadError onRetry={() => void q.refetch()} retrying={q.isFetching} />
+          ) : q.isLoading ? (
             <div className="p-4 text-sm text-muted-foreground">
               {t("adminCommunity.contributors.loading")}
             </div>

@@ -900,22 +900,13 @@ describe("/admin/community/contributors - kolejka zgłoszeń", () => {
     ).toBeInTheDocument();
   });
 
-  it.fails("DEFEKT: odmowa odczytu kolejki wygląda jak pusta kolejka", async () => {
-    // KONSEKWENCJA: to jest kolejka MODERACYJNA. „Brak zgłoszeń" znaczy dla
-    // redaktora „nie ma czego robić" i zamyka panel. Jeśli w rzeczywistości
-    // odczyt padł (RLS, awaria, wygasła sesja), zgłoszenia autorów leżą
-    // nierozpatrzone, a panel twierdzi, że kolejka jest czysta. Trasa nie
-    // czyta `q.error` w ogóle, więc nie ma jak tego odróżnić.
+  it("odmowa odczytu kolejki to błąd z ponowieniem, nie pusta kolejka", async () => {
+    // Kolejka MODERACYJNA: „Brak zgłoszeń” zamyka panel, choć zgłoszenia czekają.
     h.fetchSubmissions.mockRejectedValue(new Error("odmowa bazy"));
     await mountContributors();
-    await waitFor(() => expect(h.fetchSubmissions).toHaveBeenCalled());
 
-    await waitFor(() =>
-      expect(
-        screen.queryByText(t("adminCommunity.contributors.noSubmissions")),
-        "awaria odczytu nie może udawać pustej kolejki",
-      ).toBeNull(),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(t("admin.loadFailed"));
+    expect(screen.queryByText(t("adminCommunity.contributors.noSubmissions"))).toBeNull();
   });
 
   it("stan ładowania jest osobnym komunikatem, nie pustką", async () => {
@@ -1136,28 +1127,17 @@ describe("/admin/community/contributors - widoczność wierszy i granica dowodu"
 });
 
 describe("/admin/community/contributors - dostępność", () => {
-  it("KONTROLA DODATNIA: jedyne dzisiejsze naruszenie to nienazwane droplisty", async () => {
+  it("filtry języka i statusu mają nazwy, a ekran nie ma naruszeń axe", async () => {
     h.fetchSubmissions.mockResolvedValue([submission()]);
     const { container } = await mountContributors();
     await screen.findByText("Reforma rynku energii - trzy scenariusze");
 
-    const violations = await axeViolations(container);
-    expect(violations.map((violation) => violation.id)).toEqual(["button-name"]);
-    // DWA węzły, bo obie droplisty filtrów są bezimienne.
-    expect(violations[0].nodes).toHaveLength(2);
-  });
-
-  it.fails("DEFEKT: filtry kolejki to droplisty bez nazwy dostępnej", async () => {
-    // KONSEKWENCJA: `role="combobox"` nie bierze nazwy z treści, a żaden z tych
-    // dwóch triggerów nie ma `aria-label`. Czytnik ekranu ogłasza dwie
-    // identyczne „listy rozwijane" stojące obok siebie - jedna filtruje po
-    // JĘZYKU, druga po STATUSIE, i nie da się ich rozróżnić inaczej niż
-    // zgadując po bieżącej wartości. To jest ta sama przyczyna, dla której
-    // `pickInSelect` w tym pliku szuka triggera po widocznym tekście.
-    h.fetchSubmissions.mockResolvedValue([submission()]);
-    const { container } = await mountContributors();
-    await screen.findByText("Reforma rynku energii - trzy scenariusze");
-
+    expect(
+      screen.getByRole("combobox", { name: t("adminCommunity.filters.language") }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("combobox", { name: t("adminCommunity.filters.status") }),
+    ).toBeVisible();
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
   });

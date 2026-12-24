@@ -23,6 +23,8 @@ import i18n from "@/lib/i18n";
 
 export const adminCommunityPl = {
   adminCommunity: {
+    filters: { status: "Status", language: "Język" },
+
     contributors: {
       saved: "Zapisano",
       failed: "Błąd",
@@ -373,6 +375,8 @@ export const adminCommunityPl = {
 // pilnuje test, który normalizuje sufiksy liczby mnogiej przed porównaniem.
 export const adminCommunityEn = {
   adminCommunity: {
+    filters: { status: "Status", language: "Language" },
+
     contributors: {
       saved: "Saved",
       failed: "Failed",

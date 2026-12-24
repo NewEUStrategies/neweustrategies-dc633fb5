@@ -12,7 +12,6 @@ import { uiLocale } from "@/lib/i18n/format";
 import { pickLocalized, type LocaleCode } from "@/lib/i18n/pickLocalized";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BarChart3,
   Bell,
   Calendar,
   CalendarClock,
@@ -27,6 +26,7 @@ import {
   Users,
   Vote,
 } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fetchEngagementOverview } from "@/lib/admin/community";
@@ -56,12 +56,7 @@ function EngagementAdmin() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <BarChart3 className="w-4 h-4" />
-        <h2 className="text-lg font-semibold">
-          {t("adminCommunity.engagement.engagementConversion")}
-        </h2>
-      </div>
+      <AdminPageHeader title={t("adminCommunity.engagement.engagementConversion")} />
 
       <Card>
         <CardHeader>

@@ -630,7 +630,7 @@ describe("/admin/community/qa - lista sesji: trzy stany odczytu", () => {
     const { container } = await mount();
     await screen.findByText("Sesja o zmyślonym akcie");
     const row = sessionRow("Sesja o zmyślonym akcie");
-    expect(within(row).getByText("open")).toBeInTheDocument();
+    expect(within(row).getByText(t("adminCommunity.qa.open"))).toBeInTheDocument();
     expect(row.textContent).toContain("/zmyslony-akt-2026");
     expect(container.querySelectorAll("li")).toHaveLength(1);
   });
@@ -643,31 +643,10 @@ describe("/admin/community/qa - lista sesji: trzy stany odczytu", () => {
     expect(await screen.findByText("Fallback session title")).toBeInTheDocument();
   });
 
-  /**
-   * ZŁAMANY KONTRAKT: ODMOWA ODCZYTU WYGLĄDA JAK PUSTA BAZA.
-   * `const rows = sessionsQ.data ?? []` sprowadza błąd zapytania do tej samej
-   * gałęzi co pustka (`admin.community.qa.tsx:107,147`), więc gdy RLS odmówi
-   * albo sieć padnie, moderator czyta „Brak sesji." - komunikat, który mówi
-   * coś o STANIE BAZY, a nie o tym, że odczyt w ogóle nie doszedł. To jest ta
-   * sama klasa błędu, którą panel powiadomień rozwiązał kafelkiem „-" zamiast
-   * „0" (`adminCommunityNotificationsRoute.test.tsx`).
-   *
-   * Skutek operacyjny: sesja z pytaniami oczekującymi na moderację wygląda na
-   * nieistniejącą, a pytania czekają dalej. To samo dotyczy listy pytań
-   * w dialogu (`rows = questionsQ.data ?? []`, linia 355).
-   *
-   * OCZEKIWANY KONTRAKT: `sessionsQ.isError` daje własny komunikat, różny od
-   * `noSessions`.
-   *
-   * Zapisane jako `it.fails`, bo naprawa wymaga zmiany pliku trasy i nowego
-   * klucza i18n, a ten plik nie zmienia zachowania produkcyjnego. KONTROLA
-   * DODATNIA: test „pusta baza mówi wprost, że sesji nie ma" wyżej dowodzi, że
-   * ta sama technika oczekiwania wykrywa poprawny przypadek pustki.
-   */
-  it.fails("odmowa odczytu NIE wygląda jak pusta baza", async () => {
+  it("odmowa odczytu to błąd z ponowieniem, a nie pusta baza", async () => {
     h.sessionsError = "odmowa RLS";
     await mount();
-    await settled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(t("admin.loadFailed"));
     expect(screen.queryByText(t("adminCommunity.qa.noSessions"))).toBeNull();
   });
 
@@ -1115,7 +1094,7 @@ describe("/admin/community/qa - drill do pytań sesji", () => {
     await openQuestions();
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Sesja o zmyślonym akcie/)).toBeInTheDocument();
-    expect(within(dialog).getByText("open")).toBeInTheDocument();
+    expect(within(dialog).getByText(t("adminCommunity.qa.open"))).toBeInTheDocument();
   });
 
   it("w trakcie pobierania pytań mówi, że ładuje", async () => {
@@ -1769,43 +1748,7 @@ describe("/admin/community/qa - dostępność", () => {
     return container;
   }
 
-  it("widok główny ma DOKŁADNIE JEDNO znane naruszenie axe - i ani jednego więcej", async () => {
-    // To jest wersja ZIELONA i to ona pilnuje regresji: każde NOWE naruszenie
-    // (przycisk ikonowy bez `title`, zła kolejność nagłówków, lista bez
-    // semantyki) wywróci tę asercję, bo lista identyfikatorów musi się zgadzać
-    // co do joty. Jedyny dopuszczony wpis jest opisany w `it.fails` niżej.
-    const violations = await axeViolations(await mountForAxe());
-    expect(
-      violations.map((violation) => violation.id),
-      summarize(violations),
-    ).toEqual(["button-name"]);
-    // Jeden węzeł, nie pięć: ikonowe przyciski akcji w wierszach mają `title`
-    // i axe je akceptuje. Gdyby ktoś dołożył szósty przycisk bez nazwy, ta
-    // liczba wzrośnie i test padnie.
-    expect(violations[0].nodes).toHaveLength(1);
-    expect(violations[0].nodes[0].html).toContain('role="combobox"');
-  });
-
-  /**
-   * ZŁAMANY KONTRAKT: droplista filtra statusu nie ma nazwy dostępnej.
-   * `SelectTrigger` z `@/components/ui/select` renderuje `<button
-   * role="combobox">`, a rola `combobox` w ARIA ma `nameFrom: author` - NIE
-   * bierze nazwy z treści. Widoczne w środku „Wszystkie" jest więc dla
-   * czytnika ekranu WARTOŚCIĄ, nie nazwą kontrolki: użytkownik słyszy
-   * „Wszystkie, lista rozwijana" i nie wie, czego dotyczy filtr (statusu sesji?
-   * języka? autora?). Na ekranie z drugą, identycznie wyglądającą droplistą
-   * w oknie pytań to jest realna dwuznaczność.
-   *
-   * OCZEKIWANY KONTRAKT: `SelectTrigger` niesie `aria-label` z klucza i18n
-   * (albo `aria-labelledby` wskazujące widoczną etykietę).
-   *
-   * Zapisane jako `it.fails`, bo naprawa wymaga zmiany pliku trasy i nowego
-   * klucza i18n, a ten plik nie zmienia zachowania produkcyjnego. KONTROLA
-   * DODATNIA stoi w teście wyżej: ta sama maszyneria axe przechodzi po całym
-   * widoku i NIE znajduje niczego innego, więc `it.fails` nie jest efektem
-   * zepsutego narzędzia.
-   */
-  it.fails("widok główny nie ma ŻADNYCH naruszeń axe", async () => {
+  it("widok główny nie ma ŻADNYCH naruszeń axe", async () => {
     const violations = await axeViolations(await mountForAxe());
     expect(violations, summarize(violations)).toEqual([]);
   });
