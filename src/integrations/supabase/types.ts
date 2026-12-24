@@ -11120,10 +11120,11 @@ export type Database = {
           last_error: string | null
           next_attempt_at: string
           origin: string
+          package_order_id: string | null
           payment_order_id: string | null
           provider_refund_id: string | null
           refund_deadline_at: string | null
-          registration_id: string
+          registration_id: string | null
           requested_by: string | null
           review_note: string | null
           review_reason: string | null
@@ -11147,10 +11148,11 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           origin?: string
+          package_order_id?: string | null
           payment_order_id?: string | null
           provider_refund_id?: string | null
           refund_deadline_at?: string | null
-          registration_id: string
+          registration_id?: string | null
           requested_by?: string | null
           review_note?: string | null
           review_reason?: string | null
@@ -11173,10 +11175,11 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           origin?: string
+          package_order_id?: string | null
           payment_order_id?: string | null
           provider_refund_id?: string | null
           refund_deadline_at?: string | null
-          registration_id?: string
+          registration_id?: string | null
           requested_by?: string | null
           review_note?: string | null
           review_reason?: string | null
