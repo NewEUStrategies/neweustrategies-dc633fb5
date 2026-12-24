@@ -36,7 +36,7 @@ it("stores no React keys and keeps `d`-only paths as bare strings", () => {
     for (const entry of Object.values(chunk)) {
       if (typeof entry === "string") continue;
       for (const part of entry as unknown[]) {
-        if (typeof part === "string") continue;
+        if (typeof part === "string" || typeof (part as unknown[])[0] === "number") continue;
         const [tag, attrs] = part as [string, Record<string, string>];
         expect(attrs).not.toHaveProperty("key");
         expect(tag === "path" && Object.keys(attrs).join() === "d").toBe(false);
@@ -60,4 +60,6 @@ it("rejects entries of an unknown shape", () => {
   expect(unpackIconNode([["script", { src: "x" }]])).toBeNull();
   expect(unpackIconNode([["path", null]])).toBeNull();
   expect(unpackIconNode([42])).toBeNull();
+  expect(unpackIconNode([[99, 1, 2, 3]])).toBeNull();
+  expect(unpackIconNode([[0, 12, 12]])).toBeNull();
 });

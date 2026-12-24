@@ -42,7 +42,7 @@ import {
   speakersSource,
 } from "@/lib/builder/speakersQuery";
 import { newsletterShowsForm } from "@/lib/builder/newsletterVariant";
-import { worldMapProfileIds } from "@/lib/builder/worldMapContent";
+import { worldMapProfileIds } from "@/lib/builder/worldMapPeople";
 import { collectProfileSpeakerIds, parseScheduleDays } from "@/lib/events/schedule";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 

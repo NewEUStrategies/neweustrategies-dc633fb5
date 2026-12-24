@@ -18,7 +18,7 @@ import {
 import { countryNamer } from "@/lib/admin/dashboard/labels";
 import { useAdminLang } from "@/lib/builder/labelsEn";
 import { WIDGET_SCHEMAS, type SchemaField } from "@/lib/builder/schemas";
-import { worldMapSource } from "@/lib/builder/worldMapContent";
+import { worldMapSource } from "@/lib/builder/worldMapPeople";
 import { asNum, asStr } from "@/lib/content-model/contentValue";
 import { COUNTRY_CENTROIDS } from "@/lib/maps/countryCentroids";
 import { coerceLat, coerceLng } from "@/lib/maps/geoCoords";

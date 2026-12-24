@@ -6,16 +6,14 @@
 // a renderem (bramka wierności ustawień porównuje DOKŁADNE klucze magazynowe).
 import type { WidgetContent } from "./types";
 import { safeWidgetColor } from "./cssColor";
-import { asBool, asNum } from "@/lib/content-model/contentValue";
+import { asBool, asNum, asStr as strOf } from "@/lib/content-model/contentValue";
 import { coerceLat, coerceLng } from "@/lib/maps/geoCoords";
 import type { MapArc, MapFit } from "@/lib/maps/worldMapGeo";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
+import { worldMapRows } from "./worldMapPeople";
 
 export type WorldMapLang = "pl" | "en";
-
-/** Skąd biorą się etykiety i odsyłacze końców łuków. */
-export type WorldMapSource = "manual" | "experts";
 
 /**
  * Pojedyncze połączenie w treści widgetu (para punktów, jak `dots` w pierwowzorze).
@@ -47,25 +45,14 @@ export interface WorldMapProfile {
   role: string;
 }
 
-const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
 const numOf = (v: unknown, fallback: number): number => {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : fallback;
 };
 
-/** Rekordy tablicy `connections` bez zgadywania kształtu (treść z JSONB). */
-function rowsOf(value: unknown): Array<Record<string, unknown>> {
-  return Array.isArray(value)
-    ? value.filter(
-        (x): x is Record<string, unknown> =>
-          typeof x === "object" && x !== null && !Array.isArray(x),
-      )
-    : [];
-}
-
 /** Znormalizowana lista połączeń - jedyne źródło współrzędnych widgetu. */
 export function worldMapConnections(c: WidgetContent): WorldMapConnection[] {
-  return rowsOf(c.connections).map((row, i) => ({
+  return worldMapRows(c).map((row, i) => ({
     id: strOf(row.id) || `wm-${i}`,
     startLabel_pl: strOf(row.startLabel_pl),
     startLabel_en: strOf(row.startLabel_en),
@@ -79,26 +66,6 @@ export function worldMapConnections(c: WidgetContent): WorldMapConnection[] {
     endUserId: strOf(row.endUserId),
     href: strOf(row.href),
   }));
-}
-
-/** Źródło danych widgetu (treść bez pola = tryb ręczny, zgodnie z historią). */
-export function worldMapSource(c: WidgetContent): WorldMapSource {
-  return strOf(c.source) === "experts" ? "experts" : "manual";
-}
-
-/**
- * Identyfikatory profili przypiętych do końców łuków - wejście zapytania
- * `speakersByIdsQueryOptions`. Zwraca posortowaną listę bez duplikatów, żeby
- * kolejność wpisów w panelu nie unieważniała cache.
- */
-export function worldMapProfileIds(c: WidgetContent): string[] {
-  if (worldMapSource(c) !== "experts") return [];
-  const ids = new Set<string>();
-  for (const conn of worldMapConnections(c)) {
-    if (conn.startUserId) ids.add(conn.startUserId);
-    if (conn.endUserId) ids.add(conn.endUserId);
-  }
-  return Array.from(ids).sort();
 }
 
 /** Etykieta punktu: żywy profil (tryb ekspercki) wygrywa z wpisaną ręcznie. */

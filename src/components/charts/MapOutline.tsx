@@ -4,13 +4,14 @@ import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/wid
 import { MAP_BORDER } from "@/lib/maps/mapTone";
 
 // Na bladym wypełnieniu linia w kolorze karty ginie, więc granica jest tam z tuszu (`paleIn`).
-// Przeglądarka bez `light-dark()` zostaje przy linii w kolorze karty.
+// Zmienne stoją na zakresach motywu jak pozostałe kolory, więc jasna sekcja na ciemnej
+// stronie (i odwrotnie) dostaje właściwą linię.
 const CSS = `
+:root,.light{--neh-pale-light:${MAP_BORDER};--neh-pale-dark:var(--card)}
+.dark{--neh-pale-light:var(--card);--neh-pale-dark:${MAP_BORDER}}
 .neh-map-canvas .neh-country[data-pale=both]{stroke:${MAP_BORDER}}
-@supports (color:light-dark(red,red)){
-.neh-map-canvas .neh-country[data-pale=light]{stroke:light-dark(${MAP_BORDER},var(--card))}
-.neh-map-canvas .neh-country[data-pale=dark]{stroke:light-dark(var(--card),${MAP_BORDER})}
-}
+.neh-map-canvas .neh-country[data-pale=light]{stroke:var(--neh-pale-light)}
+.neh-map-canvas .neh-country[data-pale=dark]{stroke:var(--neh-pale-dark)}
 @media (prefers-reduced-motion:no-preference){.neh-map-outline path{animation:neh-map-outline .2s ease-out}}
 @keyframes neh-map-outline{from{opacity:0}}
 `;

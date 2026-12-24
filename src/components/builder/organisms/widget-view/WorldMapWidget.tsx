@@ -19,12 +19,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { WidgetContent } from "@/lib/builder/types";
 import { speakersByIdsQueryOptions } from "@/lib/builder/speakersQuery";
-import {
-  worldMapArcs,
-  worldMapProfileIds,
-  worldMapView,
-  type WorldMapProfile,
-} from "@/lib/builder/worldMapContent";
+import { worldMapArcs, worldMapView, type WorldMapProfile } from "@/lib/builder/worldMapContent";
+import { worldMapProfileIds } from "@/lib/builder/worldMapPeople";
 import { WorldMap } from "@/components/maps/WorldMap";
 import type { Lang } from "./frame";
 

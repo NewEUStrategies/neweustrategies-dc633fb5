@@ -3,15 +3,11 @@
 // panel tylko go prezentuje, więc jest testowalny bez serwera autoryzacji.
 import { useTranslation } from "react-i18next";
 
-import { Logo } from "@/components/atoms/Logo";
-import {
-  LangSwitcherDropdown,
-  ThemeToggleWidget,
-} from "@/components/builder/organisms/widget-view/chromeWidgets";
 import { Button } from "@/components/ui/button";
 import "@/lib/i18n-oauth-consent";
 import { Check, Loader2, ShieldCheck, TriangleAlert } from "@/lib/lucide-shim";
 import { describeScopes, redirectHost } from "@/lib/oauth/consent";
+import { ConsentShell } from "./OAuthConsentShell";
 
 export interface ConsentClientView {
   name: string;
@@ -21,29 +17,6 @@ export interface ConsentClientView {
 }
 
 type Decision = "approve" | "deny";
-
-interface ConsentShellProps {
-  children: React.ReactNode;
-}
-
-/** Wspólna oprawa: tło, przełącznik motywu i języka jak w portalu logowania. */
-export function ConsentShell({ children }: ConsentShellProps) {
-  const { t } = useTranslation();
-  return (
-    <main className="relative min-h-screen w-full bg-muted/40 dark:bg-background flex items-center justify-center p-4 sm:p-8">
-      <div className="absolute top-6 right-6 z-20 flex items-center gap-2">
-        <ThemeToggleWidget />
-        <LangSwitcherDropdown label={t("mobileDrawer.language")} />
-      </div>
-      <section className="w-full max-w-md rounded-2xl border border-border bg-card text-card-foreground shadow-lg shadow-foreground/5 p-6 sm:p-8">
-        <div className="mb-6 flex justify-center">
-          <Logo size="lg" withWordmark={false} />
-        </div>
-        {children}
-      </section>
-    </main>
-  );
-}
 
 interface ConsentErrorProps {
   message: string;
