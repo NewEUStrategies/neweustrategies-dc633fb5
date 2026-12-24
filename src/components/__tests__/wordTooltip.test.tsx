@@ -118,6 +118,41 @@ describe("WordTooltip - otwieranie i zamykanie", () => {
     expect(tooltip()).toBeNull();
   });
 
+  it("mysz odłożona na innym słowie nie zamyka dymka wskazanego klawiaturą", () => {
+    render(
+      <>
+        <a href="#a" data-word="Jeden">
+          1
+        </a>
+        <a href="#b" data-word="Dwa">
+          2
+        </a>
+        <WordTooltip selector="[data-word]">{(word) => word.dataset.word}</WordTooltip>
+      </>,
+    );
+    const word = screen.getByText("2");
+    act(() => word.focus());
+    fireEvent.mouseLeave(screen.getByText("1"));
+    wait(500);
+    expect(tooltip()).toHaveTextContent("Dwa");
+
+    act(() => word.blur());
+    wait(200);
+    expect(tooltip()).toBeNull();
+  });
+
+  it("dotknięcie trzyma dymek, choć mysz odłożona obok zgłasza zejście ze słowa", () => {
+    const word = mount();
+    fireEvent(word, new PointerEvent("click", { bubbles: true, pointerType: "touch" }));
+    fireEvent.mouseLeave(word);
+    wait(500);
+    expect(tooltip()).not.toBeNull();
+
+    fireEvent.focusOut(word);
+    wait(200);
+    expect(tooltip()).toBeNull();
+  });
+
   it("Escape zamyka dymek, a okno ze słowem dopiero następnym razem", () => {
     const word = mount();
     const dialog = vi.fn();

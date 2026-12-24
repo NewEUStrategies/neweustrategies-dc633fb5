@@ -28,9 +28,6 @@ const pl = {
       cached: "Z pamięci podręcznej",
     },
     listen: {
-      listen: "Odsłuchaj artykuł",
-      pause: "Pauza",
-      resume: "Wznów",
       loading: "Generuję audio…",
       error: "Nie udało się wygenerować audio",
     },
@@ -87,9 +84,6 @@ const en = {
       cached: "From cache",
     },
     listen: {
-      listen: "Listen to article",
-      pause: "Pause",
-      resume: "Resume",
       loading: "Generating audio…",
       error: "Could not generate audio",
     },

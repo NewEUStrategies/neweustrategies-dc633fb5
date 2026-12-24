@@ -4,8 +4,6 @@ import i18n from "./i18n";
 
 export const oauthConsentPl = {
   oauthConsent: {
-    metaTitle: "Połącz aplikację",
-    metaDescription: "Zgoda na połączenie zewnętrznej aplikacji z kontem New European Strategies.",
     title: "Połącz {{client}} z New European Strategies",
     unknownClient: "aplikację",
     intro: "{{client}} będzie mogła korzystać z narzędzi New European Strategies w Twoim imieniu.",
@@ -44,8 +42,6 @@ export const oauthConsentPl = {
 
 export const oauthConsentEn = {
   oauthConsent: {
-    metaTitle: "Connect an app",
-    metaDescription: "Consent to connect an external app to your New European Strategies account.",
     title: "Connect {{client}} to New European Strategies",
     unknownClient: "an app",
     intro: "{{client}} will be able to use New European Strategies tools on your behalf.",

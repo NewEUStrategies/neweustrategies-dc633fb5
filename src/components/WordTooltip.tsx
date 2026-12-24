@@ -66,15 +66,19 @@ export function WordTooltip({ selector, containerRef, also, children, className,
   const tip = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const timer = useRef<number>(undefined);
+  const tapped = useRef(false);
   const id = useId();
 
   // Zwłoka daje czas przejść wskaźnikiem ze słowa na dymek, a wskaźnik na dymku
-  // go zatrzymuje - inaczej nie dałoby się kliknąć odnośnika w środku.
+  // go zatrzymuje - inaczej nie dałoby się kliknąć odnośnika w środku. Fokus klawiatury
+  // i dotknięcie też trzymają dymek: mysz odłożona na innym słowie zgłasza zejście z niego,
+  // gdy strona sama się przewinie.
   const hideSoon = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       const box = tip.current;
-      if (!box?.matches(":hover") && !box?.contains(document.activeElement)) setAt(null);
+      if (tapped.current || box?.matches(":hover") || box?.contains(document.activeElement)) return;
+      setAt((now) => (now?.word.matches(":focus-visible") ? now : null));
     }, 200);
   }, []);
 
@@ -98,6 +102,7 @@ export function WordTooltip({ selector, containerRef, also, children, className,
           ? word.matches(":focus:not(:focus-visible)")
           : Boolean(buttons) || window.getSelection()?.isCollapsed === false;
       if (quiet) return;
+      tapped.current = (e as PointerEvent).pointerType === "touch";
       window.clearTimeout(timer.current);
       const line = Math.max(
         Array.from(word.getClientRects()).findIndex(
@@ -108,7 +113,9 @@ export function WordTooltip({ selector, containerRef, also, children, className,
       setAt((prev) => (prev?.word === word && prev.line === line ? prev : { word, line }));
     };
     const hide = (e: Event) => {
-      if (wordAt(e) === e.target) hideSoon();
+      if (wordAt(e) !== e.target) return;
+      if (e.type === "focusout") tapped.current = false;
+      hideSoon();
     };
     const off = listen(document, {
       mouseenter: show,

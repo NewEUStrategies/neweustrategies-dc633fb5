@@ -46,9 +46,6 @@ const pl = {
       no: "Nie",
       thanks: "Dziękujemy za opinię.",
     },
-    actions: {
-      download: "Pobierz artykuł",
-    },
   },
 };
 
@@ -79,9 +76,6 @@ const en = {
       yes: "Yes, useful",
       no: "No",
       thanks: "Thank you for your feedback.",
-    },
-    actions: {
-      download: "Download article",
     },
   },
 };
