@@ -15,6 +15,7 @@
 // `newsletter staff read`, kolumny wyłącznie z ekranu.
 //
 // Autoryzacja i RLS zapisów: pgTAP. Tutaj kształt, zgoda, audyt, ścieżka błędu.
+import { decodeOrParam } from "@/test/supabase/postgrestGrammar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ok, fail, supabaseFromStub, type SupabaseResult } from "@/test/supabaseChain";
 import {
@@ -184,22 +185,44 @@ describe("odczyt lejka - granica najemcy i roli pod service-role", () => {
 });
 
 describe("listFunnelSubscribers", () => {
-  it("czyta widok lejka z domyślnym limitem i porządkiem", async () => {
-    admin.setResponse("crm_funnel_view", () => ok([{ id: SUB_ID }]));
+  it("czyta stronę widoku lejka z licznikiem i jednoznacznym porządkiem", async () => {
+    admin.setResponse("crm_funnel_view", () => ({ ...ok([{ id: SUB_ID }]), count: 1515 }));
     const result = await callServerFn(funnel.listFunnelSubscribers, {
-      data: {},
+      data: { page: 3, limit: 100 },
       context: context(),
     });
     expect(parsed(result)).toEqual([{ id: SUB_ID }]);
+    expect(result).toMatchObject({ total: 1515, page: 3, pageSize: 100 });
     const chain = admin.lastChain("crm_funnel_view");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([200]);
+    // Import daje setkom osób jeden `created_at`; `id` rozstrzyga remisy.
+    expect(chain?.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: true }],
+    ]);
+    expect(chain?.argsOf("range")).toEqual([200, 299]);
+  });
+
+  it("strona za końcem zbioru wraca na pierwszą zamiast błędu", async () => {
+    admin.setResponse("crm_funnel_view", (chain) =>
+      chain.argsOf("range")?.[0] === 0
+        ? { ...ok([{ id: SUB_ID }]), count: 1 }
+        : fail("Requested range not satisfiable", "PGRST103"),
+    );
+    const result = await callServerFn(funnel.listFunnelSubscribers, {
+      data: { page: 4 },
+      context: context(),
+    });
+    expect(result).toMatchObject({ total: 1, page: 1 });
+    expect(parsed(result)).toEqual([{ id: SUB_ID }]);
   });
 
   it("pyta o kolumny ekranu, nie o `*` - bez `consents` i bez kolumn spoza listy", async () => {
     admin.setResponse("crm_funnel_view", () => ok([]));
     await callServerFn(funnel.listFunnelSubscribers, { data: {}, context: context() });
-    expect(admin.lastChain("crm_funnel_view")?.argsOf("select")).toEqual([KOLUMNY_LEJKA]);
+    expect(admin.lastChain("crm_funnel_view")?.argsOf("select")).toEqual([
+      KOLUMNY_LEJKA,
+      { count: "exact" },
+    ]);
   });
 
   it("każdy wariant odbiorcy zawęża zapytanie po swojej fladze", async () => {
@@ -249,19 +272,22 @@ describe("listFunnelSubscribers", () => {
     expect(chain?.argsOf("lte")).toEqual(["created_at", "2026-08-31T00:00:00.000Z"]);
   });
 
-  it("fraza traci metaznaki, więc nie dopisze warunku do zapytania", async () => {
+  it("każde słowo frazy ma własny warunek, a metaznaki są dosłowne", async () => {
     admin.setResponse("crm_funnel_view", () => ok([]));
     await callServerFn(funnel.listFunnelSubscribers, {
-      data: { search: 'Kowal%ska_,("x")' },
+      data: { search: 'Anna kowal_ska,("x")' },
       context: context(),
     });
-    const or = String(admin.lastChain("crm_funnel_view")?.argsOf("or")?.[0] ?? "");
-    expect(or.split(",")).toEqual([
-      "email.ilike.%Kowalskax%",
-      "first_name.ilike.%Kowalskax%",
-      "last_name.ilike.%Kowalskax%",
-      "display_name.ilike.%Kowalskax%",
+    const trees = admin
+      .lastChain("crm_funnel_view")
+      ?.calls.filter((c) => c.method === "or")
+      .map((c) => decodeOrParam(`(${String(c.args[0])})`));
+    expect(trees?.map((leaves) => leaves.map((leaf) => leaf.column))).toEqual([
+      ["email", "first_name", "last_name", "display_name"],
+      ["email", "first_name", "last_name", "display_name"],
     ]);
+    expect(trees?.[0]?.[0]).toMatchObject({ op: "ilike", value: "%anna%" });
+    expect(trees?.[1]?.[0]).toMatchObject({ op: "ilike", value: '%kowal\\_ska,("x")%' });
   });
 
   it("pusta fraza nie dokłada warunku", async () => {
@@ -374,8 +400,15 @@ describe("funnelStats", () => {
 });
 
 describe("bulkUnsubscribeFunnel", () => {
+  it("zero zmienionych wierszy to błąd, nie „wypisano”", async () => {
+    db.setResponse("newsletter_subscribers", () => ok([]));
+    await expect(
+      callServerFn(funnel.bulkUnsubscribeFunnel, { data: { ids: [SUB_ID] }, context: context() }),
+    ).rejects.toThrow("not_found");
+  });
+
   it("ustawia status i stempel wypisania", async () => {
-    db.setResponse("newsletter_subscribers", () => ok(null));
+    db.setResponse("newsletter_subscribers", () => ok([{ id: SUB_ID }, { id: OTHER_SUB }]));
     const result = await callServerFn(funnel.bulkUnsubscribeFunnel, {
       data: { ids: [SUB_ID, OTHER_SUB] },
       context: context(),
@@ -445,6 +478,79 @@ describe("convertFunnelToContacts", () => {
     expect(upsertOptions).toEqual({ onConflict: "tenant_id,email_norm" });
   });
 
+  it("istniejący kontakt nie traci imienia, nazwiska ani źródła", async () => {
+    // Puste imię subskrybenta kasowało nazwisko na karcie, a `source_type`
+    // zmieniało np. „prelegenta" w „newsletter".
+    db.setResponse("newsletter_subscribers", () =>
+      ok([
+        subscriber({ first_name: null, last_name: "" }),
+        subscriber({
+          id: OTHER_SUB,
+          email: "ewa@example.test",
+          first_name: "E.",
+          last_name: "Lis",
+        }),
+      ]),
+    );
+    db.setResponse("crm_leads", (chain) =>
+      chain.has("upsert")
+        ? ok(null)
+        : ok([
+            {
+              tenant_id: TENANT,
+              email_norm: "anna@example.test",
+              first_name: "Anna",
+              last_name: "Kowalska",
+            },
+            {
+              tenant_id: TENANT,
+              email_norm: "ewa@example.test",
+              first_name: "Ewa",
+              last_name: null,
+            },
+          ]),
+    );
+    db.setResponse("audit_log", () => ok(null));
+    await callServerFn(funnel.convertFunnelToContacts, {
+      data: { ids: [SUB_ID, OTHER_SUB] },
+      context: context(),
+    });
+    const rows = db
+      .chainsFor("crm_leads")
+      .filter((c) => c.has("upsert"))
+      .flatMap((c) => c.argsOf("upsert")?.[0] as Array<Record<string, unknown>>);
+    const anna = rows.find((r) => r.email_norm === "anna@example.test");
+    const ewa = rows.find((r) => r.email_norm === "ewa@example.test");
+    expect(Object.keys(anna ?? {})).toEqual(
+      expect.not.arrayContaining(["first_name", "last_name", "source_type"]),
+    );
+    expect(ewa).toMatchObject({ last_name: "Lis" });
+    expect(Object.keys(ewa ?? {})).toEqual(
+      expect.not.arrayContaining(["first_name", "source_type"]),
+    );
+  });
+
+  it("w jednej paczce wszystkie wiersze mają te same pola", async () => {
+    // PostgREST bierze listę kolumn z całej paczki - brakujące pole to NULL.
+    db.setResponse("newsletter_subscribers", () =>
+      ok([subscriber(), subscriber({ id: OTHER_SUB, email: "x@example.test", first_name: null })]),
+    );
+    db.setResponse("crm_leads", () => ok(null));
+    db.setResponse("audit_log", () => ok(null));
+    await callServerFn(funnel.convertFunnelToContacts, {
+      data: { ids: [SUB_ID, OTHER_SUB] },
+      context: context(),
+    });
+    const batches = db
+      .chainsFor("crm_leads")
+      .filter((c) => c.has("upsert"))
+      .map((c) => c.argsOf("upsert")?.[0] as Array<Record<string, unknown>>);
+    expect(batches).toHaveLength(2);
+    for (const batch of batches) {
+      expect(new Set(batch.map((row) => Object.keys(row).join())).size).toBe(1);
+    }
+  });
+
   it("sami subskrybenci bez dowodu = jeden upsert, bez kolumny zgody", async () => {
     db.setResponse("newsletter_subscribers", () =>
       ok([subscriber({ consents: null, confirmed_at: null })]),
@@ -493,7 +599,7 @@ describe("convertFunnelToContacts", () => {
 
   it("błąd upsertu przerywa konwersję", async () => {
     db.setResponse("newsletter_subscribers", () => ok([subscriber()]));
-    db.setResponse("crm_leads", () => fail("upsert failed"));
+    db.setResponse("crm_leads", (chain) => (chain.has("upsert") ? fail("upsert failed") : ok([])));
     await expect(
       callServerFn(funnel.convertFunnelToContacts, { data: { ids: [SUB_ID] }, context: context() }),
     ).rejects.toThrow("upsert failed");
@@ -513,7 +619,7 @@ describe("convertFunnelToContacts", () => {
 
 describe("updateFunnelStatus", () => {
   it("ręczna zmiana statusu NIE wytwarza stempla potwierdzenia zgody", async () => {
-    db.setResponse("newsletter_subscribers", () => ok(null));
+    db.setResponse("newsletter_subscribers", () => ok([{ id: SUB_ID }]));
     db.setResponse("audit_log", () => ok(null));
     await callServerFn(funnel.updateFunnelStatus, {
       data: { id: SUB_ID, status: "subscribed" },
@@ -528,7 +634,7 @@ describe("updateFunnelStatus", () => {
   });
 
   it("wypisanie dokłada stempel wypisania", async () => {
-    db.setResponse("newsletter_subscribers", () => ok(null));
+    db.setResponse("newsletter_subscribers", () => ok([{ id: SUB_ID }]));
     db.setResponse("audit_log", () => ok(null));
     await callServerFn(funnel.updateFunnelStatus, {
       data: { id: SUB_ID, status: "unsubscribed" },
@@ -561,7 +667,7 @@ describe("updateFunnelStatus", () => {
   });
 
   it("awaria audytu nie wywraca zmiany statusu", async () => {
-    db.setResponse("newsletter_subscribers", () => ok(null));
+    db.setResponse("newsletter_subscribers", () => ok([{ id: SUB_ID }]));
     db.setResponse("audit_log", () => {
       throw new Error("audit down");
     });

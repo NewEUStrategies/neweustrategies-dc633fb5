@@ -14,6 +14,7 @@
 // przekroczyć 100% - a „ponad 100%" unieważniało dotąd cały kafelek.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ok, okCount, fail, supabaseFromStub, type RecordedChain } from "@/test/supabaseChain";
+import { rpcRows } from "@/test/rpcRows";
 import { setServerFnContext, resetServerFnContext, serverFnMeta } from "@/test/serverFn";
 
 const h = vi.hoisted(() => ({
@@ -99,7 +100,7 @@ beforeEach(() => {
   db.setResponse(PROFILES, ok({ tenant_id: TENANT }));
   db.setResponse(CAMPAIGNS, (chain: RecordedChain) => {
     if (chain.has("insert")) return ok({ id: "nowa-kampania" });
-    if (chain.has("update") || chain.has("delete")) return ok(null);
+    if (chain.has("update") || chain.has("delete")) return ok({ id: CAMPAIGN_ID });
     return ok(campaign());
   });
   db.setResponse(SUBSCRIBERS, okCount(42));
@@ -293,6 +294,17 @@ describe("zapis kampanii", () => {
     expect(chain?.argsOf("eq")).toEqual(["id", CAMPAIGN_ID]);
   });
 
+  it("kampania, która w międzyczasie ruszyła, zgłasza błąd zamiast cichego „zapisano”", async () => {
+    // Filtr statusu nie trafił w żaden wiersz: baza zmienia zero wierszy bez błędu.
+    db.setResponse(CAMPAIGNS, (chain: RecordedChain) =>
+      chain.has("update") ? ok(null) : ok(campaign()),
+    );
+
+    await expect(upsertCampaign({ data: upsertInput({ id: CAMPAIGN_ID }) })).rejects.toThrow(
+      "campaign_not_editable",
+    );
+  });
+
   it("edycja zwraca ten sam identyfikator", async () => {
     const res = await upsertCampaign({ data: upsertInput({ id: CAMPAIGN_ID }) });
 
@@ -378,6 +390,14 @@ describe("kasowanie kampanii", () => {
     expect(chain?.argsOf("in")).toEqual(["status", ["draft", "scheduled", "failed", "cancelled"]]);
   });
 
+  it("kasowanie, które nie usunęło wiersza, zgłasza błąd", async () => {
+    db.setResponse(CAMPAIGNS, ok(null));
+
+    await expect(deleteCampaign({ data: { id: CAMPAIGN_ID } })).rejects.toThrow(
+      "campaign_not_deletable",
+    );
+  });
+
   it("błąd kasowania leci w górę", async () => {
     db.setResponse(CAMPAIGNS, fail("delete rejected"));
 
@@ -433,15 +453,17 @@ describe("licznik audiencji", () => {
       SUBSCRIBERS,
       ok([{ email: "wczlonek@example.test" }, { email: "obcy@example.test" }]),
     );
-    h.rpc.mockResolvedValue({
-      data: [{ email: "wczlonek@example.test" }],
-      error: null,
-    });
+    h.rpc.mockImplementation(() =>
+      rpcRows({
+        data: [{ email: "wczlonek@example.test" }],
+        error: null,
+      }),
+    );
 
     const res = await countCampaignAudience({ data: { min_tier_rank: 2 } });
 
     expect(res.count).toBeLessThanOrEqual(2);
-    expect(db.lastChain(SUBSCRIBERS)?.argsOf("select")).toEqual(["email"]);
+    expect(db.lastChain(SUBSCRIBERS)?.argsOf("in")).toEqual(["status", ["subscribed"]]);
   });
 });
 

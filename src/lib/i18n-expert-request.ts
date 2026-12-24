@@ -116,6 +116,7 @@ export const expertRequestPl = {
       hiddenPerson: "Osoba z ukrytym profilem",
       empty: "Nie ma zapytań w tym statusie.",
       loadFailed: "Nie udało się wczytać zapytań.",
+      noAccess: "Zapytania rozpatruje superadministrator. Twoje konto nie ma do nich dostępu.",
     },
     profile: {
       title: "Zapytania do ekspertów",
@@ -242,6 +243,7 @@ export const expertRequestEn = {
       hiddenPerson: "Person with a hidden profile",
       empty: "No requests with this status.",
       loadFailed: "Could not load the requests.",
+      noAccess: "A super administrator handles these requests. Your account cannot open them.",
     },
     profile: {
       title: "Expert requests",

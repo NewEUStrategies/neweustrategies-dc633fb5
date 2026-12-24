@@ -143,10 +143,11 @@ describe("listCrmLeads", () => {
     expect(chain?.argsOf("range")).toEqual([10, 19]);
   });
 
-  it("zakres „wszystkie tenanty” czyta osobny widok", async () => {
-    lead.setResponse("crm_leads_all", () => ({ data: [], error: null, count: 0 }));
+  it("dawny zakres „wszystkie tenanty” z otwartej karty jest pomijany", async () => {
+    // Każda polityka CRM wymaga najemcy, więc osobny widok dawał to samo.
+    lead.setResponse("crm_leads", () => ({ data: rows, error: null, count: 1 }));
     await callServerFn(crm.listCrmLeads, { data: { scope: "all" }, context: context() });
-    expect(lead.lastChain("crm_leads_all")).toBeTruthy();
+    expect(lead.chains.map((chain) => chain.table)).toEqual(["crm_leads"]);
   });
 
   it("filtry i sort trafiają do zapytania (nie do pamięci klienta)", async () => {
@@ -188,7 +189,7 @@ describe("listCrmLeads", () => {
 });
 
 describe("exportCrmLeadsCsv", () => {
-  it("eksport widzi ten sam zbiór filtrów co lista i ma sufit wierszy", async () => {
+  it("eksport widzi ten sam zbiór filtrów co lista", async () => {
     lead.setResponse("crm_leads", () => ok([]));
     await callServerFn(crm.exportCrmLeadsCsv, {
       data: { stage: "won", sort: "created", sort_dir: "desc" },
@@ -196,8 +197,31 @@ describe("exportCrmLeadsCsv", () => {
     });
     const chain = lead.lastChain("crm_leads");
     expect(chain?.argsOf("eq")).toEqual(["stage", "won"]);
-    expect(chain?.argsOf("limit")).toEqual([5000]);
     expect(chain?.has("range")).toBe(false);
+  });
+
+  it("eksportuje WSZYSTKIE leady, także ponad 1000 wierszy PostgREST, w kolejności listy", async () => {
+    // Baza oddaje najwyżej 1000 wierszy na zapytanie bez względu na `.limit()`.
+    const rows = Array.from({ length: 2300 }, (_, i) => ({
+      id: `${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`,
+      email: `lead${i}@example.test`,
+      score: i % 100,
+      last_activity_at: "2026-08-01T10:00:00.000Z",
+    }));
+    lead.setResponse("crm_leads", (chain) => {
+      const after = /^id\.gt\.(.+)$/.exec(String(chain.argsOf("or")?.[0] ?? ""))?.[1] ?? "";
+      const limit = Math.min(Number(chain.argsOf("limit")?.[0]), 1000);
+      return ok(rows.filter((r) => r.id > after).slice(0, limit));
+    });
+    const result = await callServerFn<{ csv: string; count: number }>(crm.exportCrmLeadsCsv, {
+      data: { sort: "score", sort_dir: "desc" },
+      context: context(),
+    });
+    expect(result.count).toBe(2300);
+    const lines = result.csv.trim().split("\n").slice(1);
+    expect(new Set(lines.map((line) => line.split(",")[0])).size).toBe(2300);
+    expect(lines[0]).toContain("lead99@example.test");
+    expect(lines.at(-1)).toContain("lead2200@example.test");
   });
 
   it("plik ma nagłówek, wiersze i neutralizuje formuły", async () => {
@@ -293,6 +317,22 @@ describe("getCrmLead", () => {
       profile_avatar_url: AVATAR,
     });
   });
+
+  it.each(["getCrmLead", "getCrmLeadTimeline"] as const)(
+    "%s: adres z podkreślnikiem nie ściąga wiadomości ani zgód innej osoby",
+    async (fn) => {
+      // `_` w surowym `.ilike` znaczy „dowolny znak": karta jan_nowak@ pokazywała
+      // korespondencję i zgody janxnowak@.
+      planCard({ ...LEAD, email: "Jan_Nowak@Example.test" });
+      await callServerFn(crm[fn], { data: { id: LEAD_ID }, context: context() });
+      for (const table of ["contact_messages", "newsletter_subscribers", "crm_consent_log"]) {
+        expect(lead.lastChain(table)?.argsOf("ilike")).toEqual([
+          "email",
+          "Jan\\_Nowak@Example.test",
+        ]);
+      }
+    },
+  );
 
   it("klient wołającego nie pyta o kolumny bez grantu - tylko o własny tenant", async () => {
     planCard();
@@ -422,6 +462,35 @@ describe("updateCrmLead", () => {
       ["id", LEAD_ID],
       ["tenant_id", TENANT],
     ]);
+  });
+
+  it("zmiana nazwy firmy zdejmuje powiązanie z poprzednią, ta sama nazwa go nie rusza", async () => {
+    lead.setResponse("crm_leads", (chain) =>
+      chain.has("update")
+        ? ok(null)
+        : ok({ id: LEAD_ID, tenant_id: TENANT, company: "Acme", company_id: OTHER_ID }),
+    );
+    lead.setResponse("crm_companies", () => ok({ id: OTHER_ID, tenant_id: TENANT }));
+    const save = async (data: Record<string, unknown>) => {
+      await callServerFn(crm.updateCrmLead, {
+        data: { id: LEAD_ID, ...data },
+        context: context(),
+      });
+      return lead.lastChain("crm_leads")?.argsOf("update")?.[0];
+    };
+    expect(await save({ company: "Beta" })).toEqual({
+      company: "Beta",
+      company_id: null,
+      tenant_id: TENANT,
+    });
+    // Szybki podgląd wysyła komplet pól, także niezmienioną nazwę.
+    expect(await save({ company: " Acme " })).toEqual({ company: " Acme ", tenant_id: TENANT });
+    // Wybór z kartoteki niesie własne powiązanie.
+    expect(await save({ company: "Beta", company_id: OTHER_ID })).toEqual({
+      company: "Beta",
+      company_id: OTHER_ID,
+      tenant_id: TENANT,
+    });
   });
 
   it("nieznany lead nie jest zapisywany", async () => {
@@ -927,7 +996,7 @@ describe("operacje zbiorcze", () => {
     expect(writes).toEqual([{ tags: ["eu", "nowe"] }, { tags: ["nowe"] }]);
   });
 
-  it("wyczyszczenie wszystkich tagów zapisuje NULL, nie pustą tablicę", async () => {
+  it("wyczyszczenie wszystkich tagów zapisuje pustą tablicę - kolumna jest NOT NULL", async () => {
     lead.setResponse("crm_leads", (chain) =>
       chain.has("update") ? ok(null) : ok([{ id: LEAD_ID, tags: ["stare"] }]),
     );
@@ -937,7 +1006,7 @@ describe("operacje zbiorcze", () => {
       context: context(),
     });
     const write = lead.chainsFor("crm_leads").find((c) => c.has("update"));
-    expect(write?.argsOf("update")).toEqual([{ tags: null }]);
+    expect(write?.argsOf("update")).toEqual([{ tags: [] }]);
   });
 
   it("odznaczenie zgody marketingowej idzie RPC z wierszem given=false, nie gołym UPDATE (R12)", async () => {
@@ -974,14 +1043,34 @@ describe("operacje zbiorcze", () => {
     expect(lead.lastChain("crm_leads")?.argsOf("update")).toEqual([{ stage: "contacted" }]);
   });
 
-  it("zaznaczenie zgody zostaje zwykłą łatką - bez RPC wycofania", async () => {
+  it("nadanie zgody idzie RPC z wpisem w rejestrze, nie gołym UPDATE", async () => {
+    // Goły UPDATE stawiał flagę bez śladu, kto i kiedy ją nadał.
+    rpcResults.crm_leads_marketing_consent_grant = ok(1);
+    lead.setResponse("crm_leads", () => ok(null));
+    lead.setResponse("audit_log", () => ok(null));
+    const result = await callServerFn<{ updated: number }>(crm.bulkUpdateCrmLeads, {
+      data: { ids: [LEAD_ID, OTHER_ID], marketing_consent: true },
+      context: context(),
+    });
+    expect(rpcCalls).toEqual([
+      { fn: "crm_leads_marketing_consent_grant", args: { p_lead_ids: [LEAD_ID, OTHER_ID] } },
+    ]);
+    expect(lead.chainsFor("crm_leads").filter((c) => c.has("update"))).toHaveLength(0);
+    expect(result.updated).toBe(2);
+    const audit = lead.lastChain("audit_log")?.argsOf("insert")?.[0] as {
+      metadata: { fields: string[] };
+    };
+    expect(audit.metadata.fields).toEqual(["marketing_consent"]);
+  });
+
+  it("nadanie zgody na bazie bez RPC: dotychczasowy UPDATE", async () => {
+    rpcResults.crm_leads_marketing_consent_grant = fail("function not found", "PGRST202");
     lead.setResponse("crm_leads", () => ok(null));
     lead.setResponse("audit_log", () => ok(null));
     await callServerFn(crm.bulkUpdateCrmLeads, {
       data: { ids: [LEAD_ID], marketing_consent: true },
       context: context(),
     });
-    expect(rpcCalls).toEqual([]);
     expect(lead.lastChain("crm_leads")?.argsOf("update")).toEqual([{ marketing_consent: true }]);
   });
 

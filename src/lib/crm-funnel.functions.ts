@@ -30,6 +30,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireCrmStaff } from "@/integrations/supabase/require-staff";
 import { funnelMarketingConsent } from "@/lib/crm/funnelConsent";
 import { resolveCallerTenantId } from "@/lib/crm/callerTenant";
+import { chunked } from "@/lib/crm/leadAvatars";
+import { searchOrFilters } from "@/lib/crm/textSearch";
+import { postgrestQuotedList } from "@/lib/supabase/postgrestFilterValue";
 import { z } from "zod";
 import { looseClient, looseTable, rowsOf } from "@/lib/supabase/looseQuery";
 
@@ -106,8 +109,15 @@ const ListInput = z.object({
   language: z.enum(["pl", "en"]).optional(),
   created_from: z.string().datetime().optional(),
   created_to: z.string().datetime().optional(),
-  limit: z.number().int().min(1).max(500).default(200),
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).max(200).default(50),
 });
+
+/** Kolumny przeszukiwane frazą z ekranu lejka. */
+const FUNNEL_SEARCH_COLUMNS = ["email", "first_name", "last_name", "display_name"] as const;
+
+/** PostgREST: strona zaczyna się za końcem zbioru (np. po wypisaniu ostatnich). */
+const RANGE_PAST_END = "PGRST103";
 
 export const listFunnelSubscribers = createServerFn({ method: "POST" })
   .middleware([requireCrmStaff])
@@ -115,49 +125,51 @@ export const listFunnelSubscribers = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const tenantId = await funnelReaderTenant(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // `tenant_id` z sesji to JEDYNA granica najemcy tego zapytania - RLS pod
-    // service-role nie działa. Stoi przed każdym filtrem z ładunku.
-    let q = looseClient({ supabase: supabaseAdmin })
-      .from("crm_funnel_view")
-      .select(FUNNEL_COLUMNS)
-      .eq("tenant_id", tenantId)
-      .order("created_at", { ascending: false })
-      .limit(data.limit);
+    const readPage = (page: number) => {
+      const from = (page - 1) * data.limit;
+      // `tenant_id` z sesji to JEDYNA granica najemcy tego zapytania - RLS pod
+      // service-role nie działa. Stoi przed każdym filtrem z ładunku.
+      let q = looseClient({ supabase: supabaseAdmin })
+        .from("crm_funnel_view")
+        .select(FUNNEL_COLUMNS, { count: "exact" })
+        .eq("tenant_id", tenantId)
+        .order("created_at", { ascending: false })
+        // Import zapisuje setki osób z jednym `created_at` - bez unikalnego
+        // klucza wiersze przeskakiwałyby między stronami.
+        .order("id", { ascending: true })
+        .range(from, from + data.limit - 1);
 
-    if (data.search && data.search.length > 0) {
-      // Strip LIKE wildcards and PostgREST .or() metacharacters so the search
-      // phrase cannot inject extra filter conditions.
-      const term = data.search.replace(/[%_,()"\\]/g, "");
-      q = q.or(
-        `email.ilike.%${term}%,first_name.ilike.%${term}%,last_name.ilike.%${term}%,display_name.ilike.%${term}%`,
-      );
+      for (const filter of searchOrFilters(data.search ?? "", FUNNEL_SEARCH_COLUMNS)) {
+        q = q.or(filter);
+      }
+      if (data.status) q = q.eq("status", data.status);
+      if (data.source) q = q.eq("source", data.source);
+      if (data.language) q = q.eq("language", data.language);
+      if (data.created_from) q = q.gte("created_at", data.created_from);
+      if (data.created_to) q = q.lte("created_at", data.created_to);
+
+      switch (data.audience) {
+        case "registered":
+          return q.eq("is_registered", true);
+        case "unregistered":
+          return q.eq("is_registered", false);
+        case "contact":
+          return q.eq("is_contact", true);
+        case "non_contact":
+          return q.eq("is_contact", false);
+        default:
+          return q;
+      }
+    };
+
+    let page = data.page;
+    let result = await readPage(page);
+    if (result.error?.code === RANGE_PAST_END && page > 1) {
+      page = 1;
+      result = await readPage(page);
     }
-    if (data.status) q = q.eq("status", data.status);
-    if (data.source) q = q.eq("source", data.source);
-    if (data.language) q = q.eq("language", data.language);
-    if (data.created_from) q = q.gte("created_at", data.created_from);
-    if (data.created_to) q = q.lte("created_at", data.created_to);
-
-    switch (data.audience) {
-      case "registered":
-        q = q.eq("is_registered", true);
-        break;
-      case "unregistered":
-        q = q.eq("is_registered", false);
-        break;
-      case "contact":
-        q = q.eq("is_contact", true);
-        break;
-      case "non_contact":
-        q = q.eq("is_contact", false);
-        break;
-      default:
-        break;
-    }
-
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return { json: j(rows ?? []) };
+    if (result.error) throw new Error(result.error.message);
+    return { json: j(result.data ?? []), total: result.count ?? 0, page, pageSize: data.limit };
   });
 
 export const getFunnelSubscriber = createServerFn({ method: "POST" })
@@ -239,12 +251,19 @@ export const bulkUnsubscribeFunnel = createServerFn({ method: "POST" })
   .middleware([requireCrmStaff])
   .validator((d) => BulkInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await looseTable(context, "newsletter_subscribers")
+    const { data: changed, error } = await looseTable(context, "newsletter_subscribers")
       .update({ status: "unsubscribed", unsubscribed_at: new Date().toISOString() })
-      .in("id", data.ids);
+      .in("id", data.ids)
+      .select("id");
     if (error) throw new Error(error.message);
-    return { ok: true, count: data.ids.length };
+    // RLS nie zgłasza błędu, tylko zmienia zero wierszy - to nie jest sukces.
+    const count = changed?.length ?? 0;
+    if (count === 0) throw new Error("not_found");
+    return { ok: true, count };
   });
+
+/** Adresów na jedno zapytanie o karty - lista jedzie w adresie URL. */
+const LEAD_LOOKUP_CHUNK = 100;
 
 const ConvertInput = z.object({
   ids: z.array(z.guid()).min(1).max(500),
@@ -253,6 +272,7 @@ const ConvertInput = z.object({
 /**
  * Konwersja zaznaczonych subskrybentów do Kontaktów CRM. Idempotentne dzięki
  * unique (tenant_id, email_norm) - nie duplikuje istniejących kontaktów.
+ * Istniejąca karta dostaje tylko brakujące imię i nazwisko, bez zmiany źródła.
  * Zgoda marketingowa i status newslettera są PRZEPISYWANE ze stanu
  * subskrybenta (patrz lib/crm/funnelConsent.ts), nigdy ustawiane w ciemno.
  */
@@ -278,38 +298,63 @@ export const convertFunnelToContacts = createServerFn({ method: "POST" })
     const list = (subs as Sub[] | null) ?? [];
     if (list.length === 0) return { ok: true, count: 0 };
 
-    const now = new Date().toISOString();
-    const base = (s: Sub) => ({
-      tenant_id: s.tenant_id,
-      email: s.email,
-      email_norm: s.email.toLowerCase(),
-      first_name: s.first_name,
-      last_name: s.last_name,
-      source_type: "newsletter" as const,
-      newsletter_status: s.status,
-      last_activity_at: now,
-    });
-
-    // Dwa upserty, bo PostgREST nadpisuje na konflikcie WSZYSTKIE kolumny z
-    // payloadu: dla subskrybenta bez dowodu zgody `marketing_consent` musi
-    // zostać poza payloadem, inaczej konwersja zdjęłaby zgodę udowodnioną z
-    // innego źródła (np. formularza kontaktowego).
-    const consented = list.filter((s) => funnelMarketingConsent(s));
-    const unproven = list.filter((s) => !funnelMarketingConsent(s));
-
-    if (consented.length > 0) {
-      const { error: upErr } = await write(context, "crm_leads").upsert(
-        consented.map((s) => ({ ...base(s), marketing_consent: true })),
-        { onConflict: "tenant_id,email_norm" },
-      );
-      if (upErr) throw new Error(upErr.message);
+    // Imiona na istniejących kartach. Kontakt prawie zawsze już jest (zakłada go
+    // trigger zapisu), a kartę prowadzi zespół: konwersja uzupełnia PUSTE pola,
+    // nie nadpisuje wypełnionych i nie zmienia źródła pozyskania.
+    type Card = {
+      tenant_id: string;
+      email_norm: string;
+      first_name: string | null;
+      last_name: string | null;
+    };
+    const keyOf = (tenantId: string, email: string) => `${tenantId} ${email}`;
+    const normOf = (s: Sub) => s.email.trim().toLowerCase();
+    const cards = new Map<string, Card>();
+    for (const part of chunked([...new Set(list.map(normOf))], LEAD_LOOKUP_CHUNK)) {
+      const found = await looseTable(context, "crm_leads")
+        .select("tenant_id,email_norm,first_name,last_name")
+        // Cytowanie: adres z przecinkiem rozbiłby listę `in.(...)`.
+        .or(`email_norm.in.(${postgrestQuotedList(part)})`)
+        .returns<Card>();
+      if (found.error) throw new Error(found.error.message);
+      for (const card of rowsOf(found)) cards.set(keyOf(card.tenant_id, card.email_norm), card);
     }
-    if (unproven.length > 0) {
-      const { error: upErr } = await write(context, "crm_leads").upsert(unproven.map(base), {
+
+    const now = new Date().toISOString();
+    const filled = (value: string | null | undefined) => (value ?? "").trim() !== "";
+    const payload = (s: Sub): Record<string, unknown> => {
+      const card = cards.get(keyOf(s.tenant_id, normOf(s)));
+      const row: Record<string, unknown> = {
+        tenant_id: s.tenant_id,
+        email: s.email,
+        email_norm: normOf(s),
+        newsletter_status: s.status,
+        last_activity_at: now,
+      };
+      if (!card) row.source_type = "newsletter";
+      if (filled(s.first_name) && !filled(card?.first_name)) row.first_name = s.first_name;
+      if (filled(s.last_name) && !filled(card?.last_name)) row.last_name = s.last_name;
+      // Bez dowodu zgody pole zostaje poza ładunkiem - inaczej konwersja
+      // zdjęłaby zgodę udowodnioną z innego źródła (np. formularza kontaktowego).
+      if (funnelMarketingConsent(s)) row.marketing_consent = true;
+      return row;
+    };
+
+    // PostgREST nadpisuje na konflikcie WSZYSTKIE kolumny z ładunku, a kolumny
+    // bierze z całej paczki - wiersz bez pola dostałby NULL. Dlatego jedna
+    // paczka to wiersze o tym samym zestawie pól.
+    const batches = new Map<string, Record<string, unknown>[]>();
+    for (const row of list.map(payload)) {
+      const shape = Object.keys(row).join(",");
+      batches.set(shape, [...(batches.get(shape) ?? []), row]);
+    }
+    for (const rows of batches.values()) {
+      const { error: upErr } = await write(context, "crm_leads").upsert(rows, {
         onConflict: "tenant_id,email_norm",
       });
       if (upErr) throw new Error(upErr.message);
     }
+    const consented = list.filter((s) => funnelMarketingConsent(s)).length;
 
     try {
       await write(context, "audit_log").insert({
@@ -319,8 +364,8 @@ export const convertFunnelToContacts = createServerFn({ method: "POST" })
         entity_id: null,
         metadata: {
           count: list.length,
-          with_marketing_consent: consented.length,
-          without_marketing_consent: unproven.length,
+          with_marketing_consent: consented,
+          without_marketing_consent: list.length - consented,
           subscriber_ids: list.map((s) => s.id),
         },
       });
@@ -344,10 +389,12 @@ export const updateFunnelStatus = createServerFn({ method: "POST" })
     // nie wytwarza, bo byłby to fałszywy dowód zgody.
     const patch: Record<string, unknown> = { status: data.status };
     if (data.status === "unsubscribed") patch.unsubscribed_at = new Date().toISOString();
-    const { error } = await looseTable(context, "newsletter_subscribers")
+    const { data: changed, error } = await looseTable(context, "newsletter_subscribers")
       .update(patch)
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .select("id");
     if (error) throw new Error(error.message);
+    if ((changed?.length ?? 0) === 0) throw new Error("not_found");
 
     try {
       await write(context, "audit_log").insert({

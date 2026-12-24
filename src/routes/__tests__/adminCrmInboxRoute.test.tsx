@@ -20,6 +20,10 @@ const h = vi.hoisted(() => ({
   detail: null as unknown,
   timeline: null as unknown,
   savedViews: [] as unknown[],
+  savedAfterUpsert: null as unknown[] | null,
+  listFails: false,
+  listPending: false,
+  exportFails: false,
   dueTasks: [] as unknown[],
   listArgs: [] as unknown[],
   exportArgs: [] as unknown[],
@@ -35,7 +39,6 @@ const h = vi.hoisted(() => ({
   timelineCsv: [] as unknown[],
   toastError: [] as string[],
   toastSuccess: [] as string[],
-  isSuperAdmin: false,
   isAdmin: false,
   lang: "pl",
   savedUpserts: [] as unknown[],
@@ -55,6 +58,8 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/crm.functions", () => ({
   listCrmLeads: async (input: unknown) => {
     h.listArgs.push(input);
+    if (h.listPending) return new Promise(() => undefined);
+    if (h.listFails) throw new Error("odczyt listy odrzucony");
     return { json: JSON.stringify(h.rows), total: h.total };
   },
   getCrmLead: async () => ({ json: JSON.stringify(h.detail) }),
@@ -65,6 +70,7 @@ vi.mock("@/lib/crm.functions", () => ({
   },
   exportCrmLeadsCsv: async (input: unknown) => {
     h.exportArgs.push(input);
+    if (h.exportFails) throw new Error("eksport listy odrzucony");
     return { csv: "email\nanna@example.test\n" };
   },
   getCrmLeadTimeline: async () => ({ json: JSON.stringify(h.timeline) }),
@@ -114,6 +120,7 @@ vi.mock("@/lib/crm-saved-views.functions", () => ({
   upsertSavedView: async (input: unknown) => {
     if (h.savedFails) throw new Error("widok odrzucony");
     h.savedUpserts.push(input);
+    if (h.savedAfterUpsert) h.savedViews = h.savedAfterUpsert;
     return { ok: true, id: "view-new" };
   },
   deleteSavedView: async (input: unknown) => {
@@ -146,7 +153,7 @@ vi.mock("@/lib/crm-tasks.functions", () => ({
   }),
 }));
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ isAdmin: h.isAdmin, isSuperAdmin: h.isSuperAdmin }),
+  useAuth: () => ({ isAdmin: h.isAdmin }),
 }));
 vi.mock("@/lib/realtime/useModuleRealtime", () => ({
   // Atrapa szyny zdarzeń: zapisujemy callback, żeby test mógł „wysłać” zdarzenie.
@@ -273,6 +280,10 @@ beforeEach(() => {
   h.detail = null;
   h.timeline = null;
   h.savedViews = [];
+  h.savedAfterUpsert = null;
+  h.listFails = false;
+  h.listPending = false;
+  h.exportFails = false;
   h.dueTasks = [];
   h.listArgs = [];
   h.exportArgs = [];
@@ -288,7 +299,6 @@ beforeEach(() => {
   h.timelineCsv = [];
   h.toastError = [];
   h.toastSuccess = [];
-  h.isSuperAdmin = false;
   h.isAdmin = false;
   h.lang = "pl";
   h.savedUpserts = [];
@@ -404,17 +414,40 @@ describe("skrzynka CRM - lista", () => {
     expect((h.exportArgs[0] as { data: Record<string, unknown> }).data).toMatchObject({
       search: "acme",
       band: "hot",
-      scope: "tenant",
     });
   });
 
-  it("zakres „wszystkie tenanty” jest dostępny tylko dla super admina", async () => {
+  it("nieudany eksport mówi o błędzie i nie zapisuje pliku", async () => {
+    const createObjectURL = vi.fn(() => "blob:csv");
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    h.exportFails = true;
     await mount();
-    expect(screen.queryByText("Wszystkie tenanty (super admin)")).toBeNull();
-    cleanup();
-    h.isSuperAdmin = true;
+    fireEvent.click(await screen.findByRole("button", { name: /Eksport CSV/ }));
+    await waitFor(() =>
+      expect(h.toastError).toContain("Eksport się nie powiódł. Plik nie został zapisany."),
+    );
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("nie ma przełącznika najemców: lista nie wysyła zakresu", async () => {
     await mount();
-    expect(await screen.findByText("Mój tenant")).toBeInTheDocument();
+    await waitFor(() => expect(h.listArgs.length).toBeGreaterThan(0));
+    expect(screen.queryByText("Mój tenant")).toBeNull();
+    expect(lastListArgs()).not.toHaveProperty("scope");
+  });
+
+  it("podczas wczytywania lista nie mówi „Brak kontaktów”", async () => {
+    h.listPending = true;
+    await mount();
+    expect(await screen.findByText("Wczytuję kontakty…")).toBeInTheDocument();
+    expect(screen.queryByText(/Brak kontaktów/)).toBeNull();
+  });
+
+  it("błąd odczytu listy nie udaje pustego wyniku", async () => {
+    h.listFails = true;
+    await mount();
+    expect(await screen.findByText(/Nie udało się wczytać kontaktów/)).toBeInTheDocument();
+    expect(screen.queryByText(/Brak kontaktów/)).toBeNull();
   });
 
   it("wejście do CRM zdejmuje zaległe dostawy integracji", async () => {
@@ -457,6 +490,12 @@ describe("skrzynka CRM - operacje zbiorcze", () => {
     await mount();
     const bar = await selectFirst();
     fireEvent.click(within(bar).getByRole("button", { name: "Zgoda: TAK" }));
+    // Samo kliknięcie niczego nie zapisuje: najpierw ostrzeżenie o dowodzie zgody.
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Zaznaczone kontakty: 1");
+    expect(dialog).toHaveTextContent("wcześniej ją wycofały");
+    expect(h.bulkUpdated).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz zgodę" }));
     await waitFor(() => expect(h.bulkUpdated).toHaveLength(1));
     expect(
       (h.bulkUpdated[0] as { data: { marketing_consent: boolean } }).data.marketing_consent,
@@ -803,6 +842,50 @@ describe("skrzynka CRM - obudowa listy", () => {
     });
   });
 
+  it("po zapisaniu widoku ekran zostaje przy zapisanych filtrach", async () => {
+    h.savedAfterUpsert = [
+      savedView({
+        id: "view-new",
+        name: "Gorące PL",
+        config: {
+          columns: ["name", "email"],
+          filter: { band: "hot" },
+          sort: { key: "score", dir: "desc" },
+        },
+      }),
+    ];
+    const view = await mount("/admin/crm?view=builtin:hot");
+    await waitFor(() => expect(lastListArgs().band).toBe("hot"));
+    fireEvent.click(await screen.findByRole("button", { name: /Zapisz widok/ }));
+    fireEvent.change(await screen.findByPlaceholderText(/np\./), {
+      target: { value: "Gorące PL" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByRole("button", { name: /Gorące PL/ })).toBeInTheDocument();
+    expect(lastListArgs().band).toBe("hot");
+    expect(view.search()).toMatchObject({ view: "view-new" });
+  });
+
+  it("odświeżenie listy widoków nie kasuje bieżących filtrów", async () => {
+    h.savedViews = [savedView()];
+    h.savedAfterUpsert = [savedView({ name: "Moi klienci PL" })];
+    h.rows = [lead()];
+    h.total = 1;
+    await mount("/admin/crm?view=view-1");
+    await waitFor(() => expect(lastListArgs()).toMatchObject({ sort: "created" }));
+    // Bieżące sortowanie po zmianie nazwy widoku musi zostać.
+    fireEvent.click(await screen.findByRole("button", { name: "Osoba" }));
+    await waitFor(() => expect(lastListArgs().sort).toBe("name"));
+    fireEvent.click(await screen.findByLabelText("Opcje widoku"));
+    fireEvent.click(await screen.findByRole("button", { name: "Zmień nazwę" }));
+    fireEvent.change(await screen.findByDisplayValue("Moi klienci"), {
+      target: { value: "Moi klienci PL" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByRole("button", { name: /Moi klienci PL/ })).toBeInTheDocument();
+    expect(lastListArgs().sort).toBe("name");
+  });
+
   it("zmiana nazwy, udostępnienie i usunięcie widoku idą na serwer", async () => {
     h.savedViews = [savedView()];
     await mount();
@@ -985,16 +1068,6 @@ describe("skrzynka CRM - obudowa listy", () => {
     await waitFor(() => expect(lastListArgs()).toMatchObject({ page: 1, limit: 100 }));
   });
 
-  it("super admin może przełączyć zakres na wszystkie tenanty", async () => {
-    h.isSuperAdmin = true;
-    await mount();
-    // Selektor zakresu jest pierwszym comboboxem na stronie (przed paginacją).
-    const trigger = (await screen.findAllByRole("combobox"))[0];
-    fireEvent.keyDown(trigger, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("option", { name: /Wszystkie tenanty/ }));
-    await waitFor(() => expect(lastListArgs().scope).toBe("all"));
-  });
-
   it("odświeżenie ponawia zapytanie listy", async () => {
     await mount();
     await waitFor(() => expect(h.listArgs.length).toBe(1));
@@ -1030,7 +1103,7 @@ describe("skrzynka CRM - obudowa listy", () => {
     await mount();
     fireEvent.click(await screen.findByLabelText("anna@example.test"));
     const bar = await screen.findByRole("region", { name: "Akcje zbiorcze" });
-    fireEvent.click(within(bar).getByRole("button", { name: "Zgoda: TAK" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Zgoda: NIE" }));
     await waitFor(() => expect(h.toastError).toContain("operacja odrzucona"));
   });
 

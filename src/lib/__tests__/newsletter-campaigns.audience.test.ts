@@ -12,6 +12,7 @@
 // kampania KUPONOWA w tej samej sytuacji nie wysyła NIC.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ok, supabaseFromStub, type RecordedChain } from "@/test/supabaseChain";
+import { rpcRows } from "@/test/rpcRows";
 import { resetServerFnContext, setServerFnContext } from "@/test/serverFn";
 
 const h = vi.hoisted(() => ({
@@ -224,16 +225,18 @@ describe("liczenie audiencji z segmentem", () => {
       count: 3,
     });
     const chain = db.lastChain(SUBSCRIBERS);
-    expect(chain?.argsOf("select")).toEqual(["email, meta"]);
+    expect(String(chain?.argsOf("select")?.[0])).toContain("meta");
     expect(chain?.argsOf("eq")).toEqual(["tenant_id", TENANT]);
     expect(chain?.argsOf("in")).toEqual(["status", ["subscribed"]]);
   });
 
   it("segment + ranga warstwy = część wspólna obu warunków", async () => {
-    h.rpc.mockResolvedValue({
-      data: [{ email: "S2@example.test" }, { email: "s4@example.test" }],
-      error: null,
-    });
+    h.rpc.mockImplementation(() =>
+      rpcRows({
+        data: [{ email: "S2@example.test" }, { email: "s4@example.test" }],
+        error: null,
+      }),
+    );
 
     await expect(
       countCampaignAudience({ data: { segment: "ekonomia", min_tier_rank: 10 } }),

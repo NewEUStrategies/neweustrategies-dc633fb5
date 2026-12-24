@@ -241,7 +241,10 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     const isRebuildWaitlist = data.formId === REBUILD_WAITLIST_FORM_ID;
     if (isRebuildWaitlist) {
       if (!data.consent) throw new Error("relaunch consent required");
-      Object.assign(data, rebuildWaitlistPayload({ email: data.email, consent: true, lang: data.lang }));
+      Object.assign(
+        data,
+        rebuildWaitlistPayload({ email: data.email, consent: true, lang: data.lang }),
+      );
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -425,6 +428,25 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       .map((entry) => ({ ...entry, received_at: receivedAt }));
     const measurementDeclared = hasMeasurementDeclaration(newsletterConsents);
 
+    // Czy kontakt istniał PRZED tym zgłoszeniem. Odczyt musi stać przed zapisem
+    // wiadomości: wyzwalacz `contact_messages_to_lead` zakłada kartę w tej samej
+    // transakcji, więc pytanie zadane później zawsze widziało „istniejący"
+    // kontakt i LinkedIn czy stanowisko nie trafiały na nową kartę. Błąd odczytu
+    // znaczy „istnieje" - publiczny formularz nie uzupełnia cudzej karty.
+    let leadExisted = true;
+    try {
+      const existingLead = await supabaseAdmin
+        .from("crm_leads")
+        .select("id")
+        .eq("tenant_id", hostTenantId)
+        .eq("email_norm", publicLeadEmailNorm(data.email))
+        .limit(1)
+        .maybeSingle();
+      leadExisted = existingLead.error !== null || existingLead.data !== null;
+    } catch (e) {
+      console.error("[contact] crm lookup threw", e);
+    }
+
     const { data: inserted, error } = await supabaseAdmin
       .from("contact_messages")
       .insert({
@@ -459,8 +481,15 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     if (isRebuildWaitlist) {
       const { notifyOwner } = await import("@lovable.dev/email-js");
       const result = await notifyOwner(
-        { subject: "New European Strategies - zapis na listę oczekujących", text: `E-mail: ${data.email}\nJęzyk: ${data.lang}\n\n${data.message}`, replyTo: data.email },
-        { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `rebuild-waitlist-${inserted.id}` },
+        {
+          subject: "New European Strategies - zapis na listę oczekujących",
+          text: `E-mail: ${data.email}\nJęzyk: ${data.lang}\n\n${data.message}`,
+          replyTo: data.email,
+        },
+        {
+          apiKey: process.env["LOVABLE_API_KEY"],
+          idempotencyKey: `rebuild-waitlist-${inserted.id}`,
+        },
       );
       console.log("owner notification", JSON.stringify(result));
     }
@@ -477,27 +506,16 @@ export const submitContactMessage = createServerFn({ method: "POST" })
 
       // Formularz jest publiczny, więc nie wolno mu uzupełniać cudzej karty:
       // istniejący kontakt dostaje tylko historię, a nowy nie jest dopasowywany
-      // po samym imieniu i nazwisku (reguła w `publicFormLead.ts`). Błąd
-      // odczytu traktujemy jak „kontakt istnieje" - bezpieczniejsza strona.
-      const existingLead = await supabaseAdmin
-        .from("crm_leads")
-        .select("id")
-        .eq("tenant_id", inserted.tenant_id)
-        .eq("email_norm", publicLeadEmailNorm(data.email))
-        .limit(1)
-        .maybeSingle();
-      const leadPlan = planPublicLeadSync(
-        existingLead.error !== null || existingLead.data !== null,
-        {
-          firstName: data.firstName?.trim() ?? "",
-          lastName: data.lastName?.trim() ?? "",
-          phone: data.phone?.trim() ?? "",
-          company: data.company?.trim() ?? "",
-          position: pickCustom("position"),
-          linkedin: pickCustom("linkedin"),
-          country: pickCustom("country"),
-        },
-      );
+      // po samym imieniu i nazwisku (reguła w `publicFormLead.ts`).
+      const leadPlan = planPublicLeadSync(leadExisted, {
+        firstName: data.firstName?.trim() ?? "",
+        lastName: data.lastName?.trim() ?? "",
+        phone: data.phone?.trim() ?? "",
+        company: data.company?.trim() ?? "",
+        position: pickCustom("position"),
+        linkedin: pickCustom("linkedin"),
+        country: pickCustom("country"),
+      });
 
       const { data: leadId, error: crmErr } = await supabaseAdmin.rpc("crm_upsert_from_form", {
         _tenant: inserted.tenant_id,

@@ -22,6 +22,9 @@ const h = vi.hoisted(() => ({
   notesAdded: [] as unknown[],
   notesDeleted: [] as unknown[],
   pushed: [] as unknown[],
+  companies: [] as unknown[],
+  companySearchFails: false,
+  companyQueries: [] as unknown[],
   toastError: [] as string[],
   toastSuccess: [] as string[],
   lang: "pl",
@@ -62,6 +65,22 @@ vi.mock("@/lib/crm-tasks.functions", () => ({
   updateCrmTask: async () => ({ ok: true }),
   deleteCrmTask: async () => ({ ok: true }),
 }));
+vi.mock("@/integrations/supabase/client", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/integrations/supabase/client")>();
+  const rpc = async (name: string, args: { p_query: string }) => {
+    if (name !== "crm_company_search") throw new Error(`nieoczekiwane RPC: ${name}`);
+    h.companyQueries.push(args.p_query);
+    return h.companySearchFails
+      ? { data: null, error: new Error("wyszukiwanie odrzucone") }
+      : { data: h.companies, error: null };
+  };
+  return {
+    ...original,
+    supabase: new Proxy(original.supabase, {
+      get: (target, key, receiver) => (key === "rpc" ? rpc : Reflect.get(target, key, receiver)),
+    }),
+  };
+});
 vi.mock("sonner", () => ({
   toast: {
     error: (m: string) => h.toastError.push(m),
@@ -148,6 +167,9 @@ beforeEach(() => {
   h.notesAdded = [];
   h.notesDeleted = [];
   h.pushed = [];
+  h.companies = [];
+  h.companySearchFails = false;
+  h.companyQueries = [];
   h.toastError = [];
   h.toastSuccess = [];
   h.lang = "pl";
@@ -509,6 +531,34 @@ describe("karta osoby CRM", () => {
     h.detail = detail({ lead: { company: null, company_id: null } });
     await mount();
     expect(await screen.findByText("Brak firmy.")).toBeInTheDocument();
+  });
+
+  it("kontakt bez powiązania: szuka nazwy z karty i zapisuje wybraną firmę", async () => {
+    h.companies = [{ id: COMPANY_ID, name: "Acme S.A.", city: "Warszawa", country: "Poland" }];
+    await mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Powiąż z firmą" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Acme S\.A\./ }));
+    await waitFor(() =>
+      expect(h.updated).toEqual([
+        { data: { id: LEAD_ID, company_id: COMPANY_ID, company: "Acme S.A." } },
+      ]),
+    );
+    expect(h.companyQueries).toEqual(["Acme"]);
+  });
+
+  it("odłączenie firmy zapisuje brak powiązania i nie rusza nazwy", async () => {
+    h.detail = detail({ lead: { company_id: COMPANY_ID } });
+    await mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Odłącz firmę" }));
+    await waitFor(() => expect(h.updated).toEqual([{ data: { id: LEAD_ID, company_id: null } }]));
+  });
+
+  it("błąd wyszukiwania firm nie udaje braku firmy", async () => {
+    h.companySearchFails = true;
+    await mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Powiąż z firmą" }));
+    expect(await screen.findByText("Nie udało się wczytać firm.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nie ma takiej firmy/)).toBeNull();
   });
 
   it("sekcja sidebaru zwija się i wtedy nie renderuje swojej zawartości", async () => {

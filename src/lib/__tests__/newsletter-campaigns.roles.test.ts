@@ -64,7 +64,9 @@ const SOURCE = readFileSync(
 /** Ustawia, co widzi UŻYTKOWNIK: admin/editor - wiersz; autor - nic (RLS). */
 function userSeesCampaign(visible: boolean): void {
   userDb.setResponse(CAMPAIGNS, (chain: RecordedChain) => {
-    if (chain.has("update") || chain.has("insert")) return ok(null);
+    // Zapis oddaje wiersz tylko wtedy, gdy RLS go przepuściło.
+    if (chain.has("update")) return ok(visible ? { id: CAMPAIGN_ID } : null);
+    if (chain.has("insert")) return ok(null);
     return ok(visible ? { status: "draft" } : null);
   });
 }

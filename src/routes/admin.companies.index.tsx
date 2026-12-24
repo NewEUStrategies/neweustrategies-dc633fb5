@@ -4,7 +4,7 @@
 // `/admin/companies/:id` renderowanego przez nadrzędny layout.
 // RLS scope'uje po tenancie (server functions używają `requireStaff`).
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useTranslation } from "react-i18next";
@@ -196,10 +196,15 @@ function AdminCompaniesPage() {
   const [config, setConfig] = useState<CompanyViewConfig>(DEFAULT_COMPANY_VIEW_CONFIG);
   const [activeViewId, setActiveViewId] = useState<string>(urlView ?? "builtin:all");
 
+  // Widok z adresu nakładamy RAZ. Lista widoków odświeża się po każdym zapisie
+  // i bez tego cofała ekran do konfiguracji z adresu, kasując bieżące filtry.
+  const appliedView = useRef<string | null>(null);
+
   const setActive = (id: string, cfg: CompanyViewConfig) => {
+    appliedView.current = id;
     setActiveViewId(id);
     setConfig(cfg);
-    void navigate({
+    return navigate({
       search: (prev: { company?: string; view?: string }) => ({ ...prev, view: id }),
       replace: true,
     });
@@ -223,31 +228,41 @@ function AdminCompaniesPage() {
     staleTime: 60_000,
   });
 
-  const saved = savedQuery.data ?? [];
+  const saved = useMemo(() => savedQuery.data ?? [], [savedQuery.data]);
 
   // Podnieś aktywny widok z URL jeśli udostępniony link zawiera zapisany id.
   useEffect(() => {
-    if (!urlView) return;
+    if (!urlView || appliedView.current === urlView) return;
     const builtin = BUILTIN_COMPANY_VIEWS.find((v) => v.id === urlView);
     if (builtin) {
+      appliedView.current = builtin.id;
       setActiveViewId(builtin.id);
       setConfig(builtin.config);
       return;
     }
     const s = saved.find((v) => v.id === urlView);
     if (s) {
+      appliedView.current = s.id;
       setActiveViewId(s.id);
       setConfig(parseCompanyViewConfig(s.config));
     }
   }, [urlView, saved]);
 
   const createView = useMutation({
-    mutationFn: async ({ name, isShared }: { name: string; isShared: boolean }) =>
-      upsertFn({ data: { entity: "company", name, config, is_shared: isShared } }),
-    onSuccess: async (res) => {
+    mutationFn: async (view: { name: string; isShared: boolean; config: CompanyViewConfig }) =>
+      upsertFn({
+        data: {
+          entity: "company",
+          name: view.name,
+          config: view.config,
+          is_shared: view.isShared,
+        },
+      }),
+    onSuccess: async (res, view) => {
       toast.success(t("Widok zapisany", "View saved"));
+      // Zapisany widok staje się aktywny razem ze swoimi filtrami i adresem.
+      if (res.id) await setActive(res.id, view.config);
       await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "company"] });
-      if (res.id) setActiveViewId(res.id);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -292,8 +307,7 @@ function AdminCompaniesPage() {
     onSuccess: async () => {
       toast.success(t("Widok usunięty", "View deleted"));
       await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "company"] });
-      setActiveViewId("builtin:all");
-      setConfig(DEFAULT_COMPANY_VIEW_CONFIG);
+      await setActive("builtin:all", DEFAULT_COMPANY_VIEW_CONFIG);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -441,30 +455,30 @@ function AdminCompaniesPage() {
       <section className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-5">
         <StatCard
           label={t("Wszystkie firmy", "Total companies")}
-          value={stats.total}
+          value={companiesQuery.isError ? "-" : stats.total}
           icon={<Building2 className="h-3.5 w-3.5" aria-hidden />}
         />
         <StatCard
           label={t("Kontakty", "Contacts")}
-          value={stats.totalContacts}
+          value={companiesQuery.isError ? "-" : stats.totalContacts}
           icon={<Users className="h-3.5 w-3.5" aria-hidden />}
           tone="sky"
         />
         <StatCard
           label={t("Leady", "Leads")}
-          value={stats.totalLeads}
+          value={companiesQuery.isError ? "-" : stats.totalLeads}
           icon={<Target className="h-3.5 w-3.5" aria-hidden />}
           tone="amber"
         />
         <StatCard
           label={t("Z leadami", "With leads")}
-          value={stats.withLeads}
+          value={companiesQuery.isError ? "-" : stats.withLeads}
           icon={<Target className="h-3.5 w-3.5" aria-hidden />}
           tone="emerald"
         />
         <StatCard
           label={t("Nowe (30 dni)", "New (30d)")}
-          value={stats.newThisMonth}
+          value={companiesQuery.isError ? "-" : stats.newThisMonth}
           icon={<Plus className="h-3.5 w-3.5" aria-hidden />}
           tone="violet"
         />
@@ -474,11 +488,11 @@ function AdminCompaniesPage() {
       <CompanyViewTabs
         lang={lang}
         activeId={activeViewId}
-        onSelect={setActive}
+        onSelect={(id, cfg) => void setActive(id, cfg)}
         saved={saved}
         currentConfig={config}
         onCreate={async (name, isShared) => {
-          await createView.mutateAsync({ name, isShared });
+          await createView.mutateAsync({ name, isShared, config });
         }}
         onRename={async (id, name) => {
           await renameView.mutateAsync({ id, name });
@@ -571,6 +585,19 @@ function AdminCompaniesPage() {
                     </td>
                   </tr>
                 ))
+              ) : companiesQuery.isError ? (
+                <tr>
+                  <td
+                    colSpan={visibleCols.length + 2}
+                    role="alert"
+                    className="px-6 py-12 text-center text-sm text-muted-foreground"
+                  >
+                    {t(
+                      "Nie udało się wczytać firm. Odśwież stronę.",
+                      "Could not load the companies. Reload the page.",
+                    )}
+                  </td>
+                </tr>
               ) : filtered.length === 0 ? (
                 <tr>
                   <td
@@ -887,7 +914,7 @@ function StatCard({
   tone = "primary",
 }: {
   label: string;
-  value: number;
+  value: number | string;
   icon: React.ReactNode;
   tone?: "primary" | "sky" | "amber" | "emerald" | "violet";
 }) {

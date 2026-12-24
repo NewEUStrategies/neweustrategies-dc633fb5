@@ -199,10 +199,23 @@ describe("admin.expert-requests - tabela", () => {
     );
   });
 
-  it("odmowa odczytu jest BŁĘDEM z ponowieniem, a nie pustą kolejką", async () => {
-    rpc().setError("admin_list_inmails", "expert_request: forbidden");
+  it("nieudany odczyt jest BŁĘDEM z ponowieniem, a nie pustą kolejką", async () => {
+    rpc().setError("admin_list_inmails", "connection reset");
     await mount();
     expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wczytać zapytań.");
+    expect(screen.getByRole("button", { name: "Spróbuj ponownie" })).toBeEnabled();
+    expect(screen.queryByText("Nie ma zapytań w tym statusie.")).toBeNull();
+  });
+
+  it("brak uprawnień jest nazwany wprost i nie proponuje ponowienia", async () => {
+    // Redaktor wchodzi z menu, a listę oddaje tylko superadministratorowi.
+    rpc().setError("admin_list_inmails", "expert_request: forbidden");
+    await mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Twoje konto nie ma do nich dostępu.",
+    );
+    expect(screen.queryByRole("button", { name: "Spróbuj ponownie" })).toBeNull();
+    expect(screen.queryByText(/Łącznie/)).toBeNull();
     expect(screen.queryByText("Nie ma zapytań w tym statusie.")).toBeNull();
   });
 

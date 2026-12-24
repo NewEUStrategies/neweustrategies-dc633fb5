@@ -64,11 +64,8 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { PopupPreview } from "@/components/admin/newsletter/PopupPreview";
 import { PopupEventsPanel } from "@/components/admin/newsletter/PopupEventsPanel";
-import {
-  SUBSCRIBER_KPI_LIMIT,
-  computeKpis,
-  type SubscriberKpiRow,
-} from "@/components/admin/newsletter/overviewKpis";
+import { kpisFromCounts, kpiWindows } from "@/components/admin/newsletter/overviewKpis";
+import { ensureI18n as ensureNewsletterAdminI18n } from "@/lib/i18n-newsletter-admin";
 
 /** Grupa kolumn tego edytora - biala lista po stronie TS i SQL (PLAN S1 §4.2). */
 const SETTINGS_GROUP = "overview" as const;
@@ -77,22 +74,39 @@ function useKpis() {
   return useQuery({
     queryKey: newsletterKeys.kpis(),
     queryFn: async () => {
-      // Pobieramy tylko niezbedne kolumny; agregujemy po stronie klienta -
-      // dla tenantow z do ~50k adresow to nadal <200KB payloadu i pozwala na
-      // szybkie miekkie filtry (30d/60d) bez roundtripow. Powyzej tej skali
-      // przeniesiemy to na server function z SQL group by.
-      const { data, error } = await supabase
-        .from("newsletter_subscribers")
-        .select("status, created_at, confirmed_at, unsubscribed_at")
-        .limit(SUBSCRIBER_KPI_LIMIT);
-      if (error) throw error;
-      return computeKpis((data ?? []) as SubscriberKpiRow[], Date.now());
+      const { recentFrom, previousFrom } = kpiWindows(Date.now());
+      // Same liczniki, bez wierszy: API oddaje najwyzej 1000 wierszy, wiec
+      // liczenie po stronie przegladarki zanizalo kazda wieksza liste.
+      const counter = () =>
+        supabase.from("newsletter_subscribers").select("id", { count: "exact", head: true });
+      const [subscribed, pending, newRecent, newPrevious, unsubRecent, unsubPrevious] =
+        await Promise.all([
+          counter().eq("status", "subscribed"),
+          counter().eq("status", "pending"),
+          counter().gte("created_at", recentFrom),
+          counter().gte("created_at", previousFrom).lt("created_at", recentFrom),
+          counter().gte("unsubscribed_at", recentFrom),
+          counter().gte("unsubscribed_at", previousFrom).lt("unsubscribed_at", recentFrom),
+        ]);
+      const countOf = (result: { count: number | null; error: Error | null }): number => {
+        if (result.error) throw result.error;
+        return result.count ?? 0;
+      };
+      return kpisFromCounts({
+        subscribed: countOf(subscribed),
+        pending: countOf(pending),
+        newRecent: countOf(newRecent),
+        newPrevious: countOf(newPrevious),
+        unsubscribedRecent: countOf(unsubRecent),
+        unsubscribedPrevious: countOf(unsubPrevious),
+      });
     },
   });
 }
 
 export function OverviewPanel() {
   ensurePaywallSyncI18n();
+  ensureNewsletterAdminI18n();
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: settings } = useNewsletterSettings();
@@ -188,34 +202,39 @@ export function OverviewPanel() {
         <KpiCard
           icon={Users}
           label="Subskrybenci"
-          value={kpis.data?.total ?? 0}
-          hint={`+${kpis.data?.new30 ?? 0} w 30 dni`}
+          value={kpis.data?.total ?? "-"}
+          hint={kpis.data && `+${kpis.data.new30} w 30 dni`}
           loading={kpis.isLoading}
         />
         <KpiCard
           icon={TrendingUp}
           label="Wzrost 30d"
-          value={`${kpis.data?.growthPct ?? 0}%`}
-          hint={kpis.data && kpis.data.growthPct >= 0 ? "vs poprzednie 30d" : "spadek vs 30d"}
+          value={kpis.data ? `${kpis.data.growthPct}%` : "-"}
+          hint={kpis.data && (kpis.data.growthPct >= 0 ? "vs poprzednie 30d" : "spadek vs 30d")}
           tone={kpis.data && kpis.data.growthPct >= 0 ? "up" : "down"}
           loading={kpis.isLoading}
         />
         <KpiCard
           icon={MailCheck}
           label="Opt-in rate"
-          value={`${kpis.data?.optInRate ?? 0}%`}
+          value={kpis.data ? `${kpis.data.optInRate}%` : "-"}
           hint={cur.double_opt_in ? "Double opt-in aktywny" : "Bez double opt-in"}
           loading={kpis.isLoading}
         />
         <KpiCard
           icon={UserMinus}
           label="Wypisania 30d"
-          value={kpis.data?.unsub30 ?? 0}
-          hint={`${kpis.data?.unsubDeltaPct ?? 0}% vs 30d wczesniej`}
+          value={kpis.data?.unsub30 ?? "-"}
+          hint={kpis.data && `${kpis.data.unsubDeltaPct}% vs 30d wczesniej`}
           tone={kpis.data && kpis.data.unsubDeltaPct > 0 ? "down" : "up"}
           loading={kpis.isLoading}
         />
       </section>
+      {kpis.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("adminNewsletter.kpiError")}
+        </p>
+      )}
 
       <section className="bg-card border border-border rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between">

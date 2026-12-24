@@ -4,6 +4,7 @@
 // operator na wierszu, jak wygląda porządek (kolumny, NULL-e, tiebreaker) oraz
 // jak opis renderuje się do składni PostgREST. Zgodność obu WYKONAŃ (SQL vs JS)
 // pilnuje osobna bramka: `leadListParity.test.ts`.
+import { decodeOrParam } from "@/test/supabase/postgrestGrammar";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LIFECYCLE_STAGES } from "@/lib/crm/lifecycle";
@@ -22,7 +23,6 @@ import {
   compareLeadRows,
   filterLeadRows,
   inferLeadSource,
-  leadSearchPattern,
   leadSortSteps,
   leafToOrTerm,
   matchesLeadRow,
@@ -235,10 +235,30 @@ describe("buildLeadFilterSpec - źródło leada", () => {
 });
 
 describe("wyszukiwanie", () => {
-  it("fraza traci wieloznaczniki LIKE i metaznaki .or (nie doklei warunku)", () => {
-    // Metaznaki są USUWANE (nie zastępowane), więc fraza nie może zamienić się
-    // w dodatkowy warunek `.or()` ani we wzorzec LIKE o innym zasięgu.
-    expect(leadSearchPattern('Kowal%ska_,(x)"\\')).toBe("%kowalskax%");
+  it("metaznaki frazy są dosłowne: nie doklejają warunku i nie są wieloznacznikiem", () => {
+    // Do 24.12.2026 były USUWANE, więc adres z `_` nie znajdował właściciela.
+    const [call] = record({ search: 'Kowal%ska_,(x)"\\' });
+    const leaves = decodeOrParam(`(${String(call?.args[0])})`);
+    expect(leaves).toHaveLength(LEAD_SEARCH_COLUMNS.length);
+    expect(leaves[0]).toMatchObject({
+      column: "email",
+      op: "ilike",
+      value: '%kowal\\%ska\\_,(x)"\\\\%',
+    });
+  });
+
+  it("„Anna Kowalska” znajduje osobę, której imię i nazwisko stoją w dwóch kolumnach", () => {
+    const spec = buildLeadFilterSpec({ search: "Anna Kowalska" });
+    const anna = row({ email: "ak@example.test", first_name: "Anna", last_name: "Kowalska" });
+    const other = row({ email: "x@example.test", first_name: "Anna", last_name: "Nowak" });
+    expect(matchesLeadRow(anna, spec)).toBe(true);
+    expect(matchesLeadRow({ ...other, company: null }, spec)).toBe(false);
+  });
+
+  it("podkreślnik w adresie jest podkreślnikiem, a nie dowolnym znakiem", () => {
+    const spec = buildLeadFilterSpec({ search: "jan_nowak@example.test" });
+    expect(matchesLeadRow(row({ email: "jan_nowak@example.test" }), spec)).toBe(true);
+    expect(matchesLeadRow(row({ email: "janxnowak@example.test" }), spec)).toBe(false);
   });
 
   it("fraza szuka w e-mailu, imieniu, nazwisku i firmie - jednym .or", () => {
@@ -247,7 +267,7 @@ describe("wyszukiwanie", () => {
       {
         method: "or",
         args: [
-          "email.ilike.%kowal%,first_name.ilike.%kowal%,last_name.ilike.%kowal%,company.ilike.%kowal%",
+          'email.ilike."%kowal%",first_name.ilike."%kowal%",last_name.ilike."%kowal%",company.ilike."%kowal%"',
         ],
       },
     ]);
@@ -460,7 +480,9 @@ describe("renderowanie liści do składni PostgREST", () => {
     expect(leafToOrTerm({ op: "notNull", column: "newsletter_status" })).toBe(
       "newsletter_status.not.is.null",
     );
-    expect(leafToOrTerm({ op: "ilike", column: "email", pattern: "%a%" })).toBe("email.ilike.%a%");
+    expect(leafToOrTerm({ op: "ilike", column: "email", pattern: "%a%" })).toBe(
+      'email.ilike."%a%"',
+    );
     expect(leafToOrTerm({ op: "eq", column: "stage", value: "new" })).toBe("stage.eq.new");
     expect(leafToOrTerm({ op: "gte", column: "score", value: 10 })).toBe("score.gte.10");
     expect(leafToOrTerm({ op: "lte", column: "score", value: 90 })).toBe("score.lte.90");
@@ -474,7 +496,7 @@ describe("renderowanie liści do składni PostgREST", () => {
     const q = applyLeadFilterSpec(new RecordingQuery(), [
       { op: "ilike", column: "email", pattern: "%a%" },
     ]);
-    expect(q.calls).toEqual([{ method: "or", args: ["email.ilike.%a%"] }]);
+    expect(q.calls).toEqual([{ method: "or", args: ['email.ilike."%a%"'] }]);
   });
 });
 

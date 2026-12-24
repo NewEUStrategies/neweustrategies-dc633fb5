@@ -34,6 +34,7 @@ import {
   processDueCampaigns,
   type CampaignRow,
 } from "@/lib/newsletter-campaigns.functions";
+import { campaignErrorText } from "@/components/admin/newsletter/campaignErrors";
 import { JobRunnerCard } from "@/components/admin/newsletter/runner/JobRunnerCard";
 import { DisabledReason } from "@/components/admin/pricing/atoms/DisabledReason";
 import { useAuth } from "@/hooks/useAuth";
@@ -203,7 +204,7 @@ function CampaignsList() {
       qc.invalidateQueries({ queryKey: newsletterKeys.campaignsAll() });
     },
     onError: (err: Error) => {
-      toast.error(err.message);
+      toast.error(campaignErrorText(err.message, t));
       qc.invalidateQueries({ queryKey: newsletterKeys.campaignsAll() });
     },
   });
@@ -236,7 +237,7 @@ function CampaignsList() {
       toast.success(t("adminCampaigns.deleted"));
       qc.invalidateQueries({ queryKey: newsletterKeys.campaignsAll() });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(campaignErrorText(err.message, t)),
   });
 
   return (

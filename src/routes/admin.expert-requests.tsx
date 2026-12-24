@@ -29,7 +29,7 @@ import {
   useResolveExpertRequest,
   type ExpertRequestRow,
 } from "@/lib/chat/useExpertRequests";
-import { expertRequestErrorI18nKey } from "@/lib/chat/expertRequestErrors";
+import { expertRequestErrorI18nKey, expertRequestErrorKey } from "@/lib/chat/expertRequestErrors";
 import { usePeerProfiles } from "@/lib/chat/useConversations";
 import { formatDateTime } from "@/lib/i18n/format";
 import { EXPERT_REQUEST_RESULT_STATUS } from "@/lib/chat/expertRequestStatus";
@@ -106,7 +106,11 @@ function AdminExpertRequests() {
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card p-0!">
-        {q.isError ? (
+        {q.isError && expertRequestErrorKey(q.error) === "forbidden" ? (
+          <p role="alert" className="m-0 p-8 text-center text-muted-foreground">
+            {t("expertRequest.admin.noAccess")}
+          </p>
+        ) : q.isError ? (
           <AdminLoadError
             message={t("expertRequest.admin.loadFailed")}
             onRetry={() => void q.refetch()}

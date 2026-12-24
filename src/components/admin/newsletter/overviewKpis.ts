@@ -1,10 +1,11 @@
 // Reguły wskaźników podsumowania newslettera.
 //
 // PO CO OSOBNO. Te cztery liczby są jedynym miejscem, w którym operator widzi,
-// czy lista rośnie. Liczone są po stronie przeglądarki z surowych wierszy, więc
-// pomyłka nie wywala się - podaje po prostu inną liczbę, a nikt nie ma jej z
-// czym porównać:
+// czy lista rośnie. Pomyłka nie wywala się - podaje po prostu inną liczbę,
+// a nikt nie ma jej z czym porównać:
 //
+//   * LICZY BAZA. Do 24.12.2026 panel ściągał wiersze i liczył je sam, a API
+//     oddaje najwyżej 1000 - przy 1300 subskrybentach pokazywał 1000.
 //   * OKNA CZASOWE. „30 dni" i „poprzednie 30 dni" muszą się nie zachodzić -
 //     inaczej wzrost liczy się częściowo sam ze siebie.
 //   * WSKAŹNIK POTWIERDZEŃ (opt-in). Dzielenie przez zero przy pustej liście
@@ -17,18 +18,27 @@
 
 export const DAY_MS = 86_400_000;
 
-/**
- * Limit wierszy ściąganych do przeglądarki. Agregacja idzie po stronie klienta,
- * więc limit jest częścią kontraktu: powyżej niego wskaźniki byłyby liczone z
- * URWANEJ próbki i cicho zaniżone.
- */
-export const SUBSCRIBER_KPI_LIMIT = 50_000;
+/** Granice okien: `recentFrom` do teraz oraz `previousFrom` do `recentFrom`. */
+export interface KpiWindows {
+  readonly recentFrom: string;
+  readonly previousFrom: string;
+}
 
-export interface SubscriberKpiRow {
-  status: string;
-  created_at: string;
-  confirmed_at: string | null;
-  unsubscribed_at: string | null;
+export function kpiWindows(now: number): KpiWindows {
+  return {
+    recentFrom: new Date(now - 30 * DAY_MS).toISOString(),
+    previousFrom: new Date(now - 60 * DAY_MS).toISOString(),
+  };
+}
+
+/** Liczniki z bazy (`count: "exact"`), z których powstają wskaźniki. */
+export interface NewsletterKpiCounts {
+  readonly subscribed: number;
+  readonly pending: number;
+  readonly newRecent: number;
+  readonly newPrevious: number;
+  readonly unsubscribedRecent: number;
+  readonly unsubscribedPrevious: number;
 }
 
 export interface NewsletterKpis {
@@ -50,45 +60,17 @@ export function pctDelta(recent: number, previous: number): number {
   return Math.round(((recent - previous) / previous) * 100);
 }
 
-/** Czy znacznik czasu wpada w ostatnie 30 dni (licząc od `now`). */
-export function within30Days(iso: string | null, now: number): boolean {
-  return iso ? now - Date.parse(iso) <= 30 * DAY_MS : false;
-}
-
-/**
- * Czy znacznik czasu wpada w POPRZEDNIE 30 dni (31-60 dni temu). Okna nie mogą
- * się zachodzić - inaczej wzrost liczyłby się częściowo sam ze siebie.
- */
-export function withinPrevious30Days(iso: string | null, now: number): boolean {
-  if (!iso) return false;
-  const age = now - Date.parse(iso);
-  return age > 30 * DAY_MS && age <= 60 * DAY_MS;
-}
-
-/** Wskaźniki podsumowania z surowych wierszy subskrybentów. */
-export function computeKpis(rows: readonly SubscriberKpiRow[], now: number): NewsletterKpis {
-  const in30 = (iso: string | null) => within30Days(iso, now);
-  const in60 = (iso: string | null) => withinPrevious30Days(iso, now);
-
-  // Subskrybentem jest TYLKO potwierdzony adres - „pending" to zgoda, której
-  // nikt nie potwierdził.
-  const total = rows.filter((r) => r.status === "subscribed").length;
-  const pending = rows.filter((r) => r.status === "pending").length;
-  const unsub30 = rows.filter((r) => in30(r.unsubscribed_at)).length;
-  const unsub60 = rows.filter((r) => in60(r.unsubscribed_at)).length;
-  const new30 = rows.filter((r) => in30(r.created_at)).length;
-  const new60 = rows.filter((r) => in60(r.created_at)).length;
-  const attempted = total + pending;
-  // Pusta lista to 100%, nie NaN i nie 0%: nie ma nikogo, kto by nie potwierdził.
-  const optInRate = attempted > 0 ? Math.round((total / attempted) * 100) : 100;
-
+/** Wskaźniki podsumowania z liczników bazy. */
+export function kpisFromCounts(counts: NewsletterKpiCounts): NewsletterKpis {
+  const attempted = counts.subscribed + counts.pending;
   return {
-    total,
-    pending,
-    new30,
-    growthPct: pctDelta(new30, new60),
-    unsub30,
-    unsubDeltaPct: pctDelta(unsub30, unsub60),
-    optInRate,
+    total: counts.subscribed,
+    pending: counts.pending,
+    new30: counts.newRecent,
+    growthPct: pctDelta(counts.newRecent, counts.newPrevious),
+    unsub30: counts.unsubscribedRecent,
+    unsubDeltaPct: pctDelta(counts.unsubscribedRecent, counts.unsubscribedPrevious),
+    // Pusta lista to 100%, nie NaN i nie 0%: nie ma nikogo, kto by nie potwierdził.
+    optInRate: attempted > 0 ? Math.round((counts.subscribed / attempted) * 100) : 100,
   };
 }

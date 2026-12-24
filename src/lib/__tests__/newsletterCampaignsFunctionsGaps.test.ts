@@ -26,6 +26,7 @@
 // i `check:authz-snapshot`.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ok, fail, supabaseFromStub, type RecordedChain } from "@/test/supabaseChain";
+import { rpcRows } from "@/test/rpcRows";
 import { setServerFnContext, resetServerFnContext } from "@/test/serverFn";
 
 const h = vi.hoisted(() => ({
@@ -204,7 +205,7 @@ beforeEach(() => {
 
   setServerFnContext({ supabase: { from: db.from, rpc: h.rpc }, userId: "user-1" });
 
-  h.rpc.mockResolvedValue({ data: [], error: null });
+  h.rpc.mockImplementation(() => rpcRows({ data: [], error: null }));
   h.sendEmail.mockResolvedValue({ ok: true, messageId: "prov-1", provider: "resend" });
   h.fetchSuppressedEmails.mockResolvedValue(new Map());
   h.evaluateSendGate.mockResolvedValue({ allowed: true, errorCode: null });
@@ -230,10 +231,12 @@ describe("segment członkowski - treść dla członków nie może wyjść do ca�
       { email: "Gosc@example.test" },
       { email: "inny@example.test" },
     ];
-    h.rpc.mockResolvedValue({
-      data: [{ email: "CZLONEK@example.test" }, { email: "ktos-spoza-listy@example.test" }],
-      error: null,
-    });
+    h.rpc.mockImplementation(() =>
+      rpcRows({
+        data: [{ email: "CZLONEK@example.test" }, { email: "ktos-spoza-listy@example.test" }],
+        error: null,
+      }),
+    );
 
     const res = await countCampaignAudience({ data: { min_tier_rank: 20 } });
 
@@ -280,7 +283,7 @@ describe("segment członkowski - treść dla członków nie może wyjść do ca�
   });
 
   it("awaria RPC warstw zatrzymuje licznik - inaczej segment „schodziłby” do zera", async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: "tier rpc down" } });
+    h.rpc.mockImplementation(() => rpcRows({ data: null, error: { message: "tier rpc down" } }));
 
     await expect(countCampaignAudience({ data: { min_tier_rank: 5 } })).rejects.toThrow(
       "tier rpc down",
@@ -291,10 +294,12 @@ describe("segment członkowski - treść dla członków nie może wyjść do ca�
     // Konto bez e-maila nie ma jak dostać newslettera; wpuszczone do zbioru
     // dawałoby pusty adres w porównaniu i fałszywe trafienia.
     plan.audience = [{ email: "czlonek@example.test" }, { email: "" }];
-    h.rpc.mockResolvedValue({
-      data: [{ email: null }, { email: "czlonek@example.test" }],
-      error: null,
-    });
+    h.rpc.mockImplementation(() =>
+      rpcRows({
+        data: [{ email: null }, { email: "czlonek@example.test" }],
+        error: null,
+      }),
+    );
 
     expect(await countCampaignAudience({ data: { min_tier_rank: 1 } })).toEqual({ count: 1 });
   });
@@ -303,7 +308,7 @@ describe("segment członkowski - treść dla członków nie może wyjść do ca�
     // PostgREST i RPC oddają `data: null` zamiast pustej tablicy. Panel ma
     // wtedy pokazać zero odbiorców, a nie wywalić ekran ustawień kampanii.
     db.setResponse(SUBSCRIBERS, ok(null));
-    h.rpc.mockResolvedValue({ data: null, error: null });
+    h.rpc.mockImplementation(() => rpcRows({ data: null, error: null }));
 
     expect(await countCampaignAudience({ data: { min_tier_rank: 40 } })).toEqual({ count: 0 });
   });
@@ -314,7 +319,9 @@ describe("segment członkowski - treść dla członków nie może wyjść do ca�
       subscriber({ id: "sub-1", email: "czlonek@example.test" }),
       subscriber({ id: "sub-2", email: "gosc@example.test" }),
     ];
-    h.rpc.mockResolvedValue({ data: [{ email: "czlonek@example.test" }], error: null });
+    h.rpc.mockImplementation(() =>
+      rpcRows({ data: [{ email: "czlonek@example.test" }], error: null }),
+    );
 
     await sendCampaign({ data: { id: CAMPAIGN_ID } });
 

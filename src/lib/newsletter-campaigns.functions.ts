@@ -75,6 +75,7 @@ import { evaluateSendGate } from "@/lib/email/reputationGate.server";
 // wywołania gatewaya, a kolejka drugą, z innym formatem błędów i bez
 // identyfikatora wiadomości do korelacji webhooków.
 import { sendEmail } from "@/lib/email/provider.server";
+import { readAllByKey } from "@/lib/crm/keysetPages";
 
 type DbClient = SupabaseClient<Database>;
 
@@ -85,12 +86,15 @@ async function minTierEmailSet(
   tenantId: string,
   minRank: number,
 ): Promise<Set<string>> {
-  const { data, error } = await admin.rpc("newsletter_min_tier_emails", {
-    p_tenant: tenantId,
-    p_min: minRank,
-  });
-  if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((r) => normalizeEmail(r.email)).filter(Boolean));
+  const rows = await readAllByKey<{ email: string }>(
+    (row) => row.email,
+    (after, limit) => {
+      let q = admin.rpc("newsletter_min_tier_emails", { p_tenant: tenantId, p_min: minRank });
+      if (after !== null) q = q.gt("email", after);
+      return q.order("email", { ascending: true }).limit(limit);
+    },
+  );
+  return new Set(rows.map((r) => normalizeEmail(r.email)).filter(Boolean));
 }
 
 const BATCH_SIZE = 20;
@@ -102,6 +106,8 @@ const MAX_EMAILS_PER_INVOCATION = 200;
 // Dzierżawa aktywnego procesora: chroni przed równoległym podwójnym
 // przetwarzaniem; wygasa sama, gdyby proces zginął w trakcie porcji.
 const LEASE_MS = 3 * 60 * 1000;
+// Ile razy zapisujemy wpis dziennika po wysłanym mailu, zanim staniemy.
+const LOG_ATTEMPTS = 3;
 
 const AudienceFilter = z.object({
   languages: z
@@ -169,6 +175,71 @@ function onMailingList(meta: unknown, segment: string): boolean {
   return readPreferences(bag).mailingLists.includes(segment);
 }
 
+/**
+ * Odbiorcy kampanii wg filtra - JEDNO miejsce dla licznika w panelu i dla
+ * wysyłki, żeby „do ilu osób pójdzie" i „do ilu poszło" nie mogły się rozjechać.
+ * Czyta wszystkie strony w stałej kolejności po `id`: kolejność nie zależy od
+ * zmian w wierszach między porcjami, a lista nie kończy się na 1000 osobach.
+ */
+async function loadAudience(
+  admin: DbClient,
+  tenantId: string,
+  filter: AudienceFilter,
+): Promise<AudienceSubscriber[]> {
+  const statuses = filter.statuses?.length ? filter.statuses : ["subscribed"];
+  const segment = filter.segment;
+  let audience = await readAllByKey<AudienceSubscriber>(
+    (sub) => sub.id,
+    (after, limit) => {
+      let q = admin
+        .from("newsletter_subscribers")
+        .select("id, email, first_name, last_name, language, unsubscribe_token, meta")
+        .eq("tenant_id", tenantId)
+        .in("status", statuses);
+      if (filter.languages?.length) q = q.in("language", filter.languages);
+      if (filter.source) q = q.eq("source", filter.source);
+      if (after !== null) q = q.gt("id", after);
+      return q.order("id", { ascending: true }).limit(limit).returns<AudienceSubscriber[]>();
+    },
+  );
+  if (segment) audience = audience.filter((sub) => onMailingList(sub.meta, segment));
+  // Segment członkowski: zostają tylko subskrybenci, których e-mail należy do
+  // konta o randze warstwy >= min_tier_rank (personalizacja komunikacji).
+  if (filter.min_tier_rank && filter.min_tier_rank > 0) {
+    const tierSet = await minTierEmailSet(admin, tenantId, filter.min_tier_rank);
+    audience = audience.filter((sub) => tierSet.has(normalizeEmail(sub.email)));
+  }
+  return audience;
+}
+
+/** Dziennik wysyłki kampanii: status po adresie znormalizowanym (wszystkie strony). */
+async function loadRecipientLog(
+  admin: DbClient,
+  tenantId: string,
+  campaignId: string,
+): Promise<Map<string, string>> {
+  const rows = await readAllByKey<{ id: string; email: string; status: string }>(
+    (row) => row.id,
+    (after, limit) => {
+      let q = admin
+        .from("newsletter_campaign_recipients")
+        .select("id, email, status")
+        .eq("tenant_id", tenantId)
+        .eq("campaign_id", campaignId);
+      if (after !== null) q = q.gt("id", after);
+      return q.order("id", { ascending: true }).limit(limit);
+    },
+  );
+  const log = new Map<string, string>();
+  for (const row of rows) {
+    const key = normalizeEmail(row.email);
+    // Dziennik jest unikalny po adresie DOSŁOWNYM, więc ta sama osoba może mieć
+    // dwa wiersze różniące się wielkością liter - `sent` wygrywa zawsze.
+    if (log.get(key) !== "sent") log.set(key, row.status);
+  }
+  return log;
+}
+
 /** Identyfikatory list mailingowych najemcy (`newsletter_settings.popup_mailing_lists`). */
 async function tenantMailingListIds(admin: DbClient, tenantId: string): Promise<Set<string>> {
   const { data, error } = await admin
@@ -210,6 +281,9 @@ export const COUPON_SEND_ERRORS = {
 } as const;
 
 const COUPON_TAG = "{{coupon_code}}";
+
+/** `last_error` kampanii, w której ponowienia nie dają żadnej wysyłki (`:<ile>`). */
+export const SEND_STALLED = "send_stalled";
 
 /**
  * Embed kampanii kuponowej przy odczycie kampanii newslettera (relacja
@@ -716,13 +790,17 @@ export const upsertCampaign = createServerFn({ method: "POST" })
       // „zapisano" bez zapisu. Odczyt klientem użytkownika zamienia to
       // w jawną odmowę (def. 10).
       await readCampaignAsUser(context, data.id, tenantId);
-      const { error } = await context.supabase
+      const { data: saved, error } = await context.supabase
         .from("newsletter_campaigns")
         // editor/content_doc są nowsze niż wygenerowane typy -> cast payloadu.
         .update(payload as never)
         .eq("id", data.id)
-        .in("status", ["draft", "scheduled", "failed"]);
+        .in("status", ["draft", "scheduled", "failed"])
+        .select("id")
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      // Kampania w międzyczasie ruszyła (tick, druga karta): nic nie zapisano.
+      if (!saved) throw new Error("campaign_not_editable");
       return { id: data.id };
     }
     const { data: inserted, error } = await context.supabase
@@ -741,12 +819,15 @@ export const deleteCampaign = createServerFn({ method: "POST" })
   .middleware([requireStaff])
   .validator((data: unknown) => z.object({ id: z.guid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const { data: deleted, error } = await context.supabase
       .from("newsletter_campaigns")
       .delete()
       .eq("id", data.id)
-      .in("status", ["draft", "scheduled", "failed", "cancelled"]);
+      .in("status", ["draft", "scheduled", "failed", "cancelled"])
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!deleted) throw new Error("campaign_not_deletable");
     return { ok: true };
   });
 
@@ -759,33 +840,17 @@ export const countCampaignAudience = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ count: number }> => {
     const tenantId = await getTenantId(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const statuses = data.statuses?.length ? data.statuses : ["subscribed"];
 
     // Segment po warstwie (min_tier_rank) i lista mailingowa (segment)
     // wymagają przecięcia po wierszach, więc zamiast szybkiego head-count
-    // pobieramy e-maile (i preferencje) i liczymy część wspólną - tym samym
-    // predykatem co wysyłka, inaczej podgląd „do ilu osób pójdzie" kłamałby.
-    const tierRank = data.min_tier_rank && data.min_tier_rank > 0 ? data.min_tier_rank : 0;
-    if (tierRank > 0 || data.segment) {
-      let q = supabaseAdmin
-        .from("newsletter_subscribers")
-        .select(data.segment ? "email, meta" : "email")
-        .eq("tenant_id", tenantId)
-        .in("status", statuses);
-      if (data.languages?.length) q = q.in("language", data.languages);
-      if (data.source) q = q.eq("source", data.source);
-      const { data: subs, error } = await q;
-      if (error) throw new Error(error.message);
-      let rows = (subs ?? []) as unknown as { email: string; meta?: unknown }[];
-      const segment = data.segment;
-      if (segment) rows = rows.filter((s) => onMailingList(s.meta, segment));
-      if (tierRank > 0) {
-        const tierSet = await minTierEmailSet(supabaseAdmin, tenantId, tierRank);
-        rows = rows.filter((s) => tierSet.has(normalizeEmail(s.email)));
-      }
-      return { count: rows.length };
+    // idzie ten sam odczyt co wysyłka - inaczej podgląd „do ilu osób pójdzie"
+    // kłamałby.
+    if ((data.min_tier_rank ?? 0) > 0 || data.segment) {
+      const audience = await loadAudience(supabaseAdmin, tenantId, data);
+      return { count: audience.length };
     }
 
+    const statuses = data.statuses?.length ? data.statuses : ["subscribed"];
     let q = supabaseAdmin
       .from("newsletter_subscribers")
       .select("id", { count: "exact", head: true })
@@ -1275,41 +1340,12 @@ async function runCampaignSend(
     const filter = coupon
       ? await couponAudienceFilter(admin, tenantId, camp.audience_filter, coupon)
       : readAudienceFilter(camp.audience_filter);
-    const statuses = filter.statuses?.length ? filter.statuses : ["subscribed"];
-    let q = admin
-      .from("newsletter_subscribers")
-      .select(
-        filter.segment
-          ? "id, email, first_name, last_name, language, unsubscribe_token, meta"
-          : "id, email, first_name, last_name, language, unsubscribe_token",
-      )
-      .eq("tenant_id", tenantId)
-      .in("status", statuses);
-    if (filter.languages?.length) q = q.in("language", filter.languages);
-    if (filter.source) q = q.eq("source", filter.source);
-    const { data: subs, error: subsErr } = await q;
-    if (subsErr) throw new Error(subsErr.message);
-    let audience = (subs ?? []) as unknown as AudienceSubscriber[];
-
-    // Lista mailingowa: ten sam predykat co licznik audiencji w panelu.
-    const segment = filter.segment;
-    if (segment) audience = audience.filter((sub) => onMailingList(sub.meta, segment));
-
-    // Segment członkowski: zostaw tylko subskrybentów, których e-mail należy do
-    // konta o randze warstwy >= min_tier_rank (personalizacja komunikacji).
-    if (filter.min_tier_rank && filter.min_tier_rank > 0) {
-      const tierSet = await minTierEmailSet(admin, tenantId, filter.min_tier_rank);
-      audience = audience.filter((sub) => tierSet.has(normalizeEmail(sub.email)));
-    }
+    const audience = await loadAudience(admin, tenantId, filter);
 
     // Resume-idempotency: skip recipients already logged as "sent" by a
     // previous (crashed) run; retry "failed"/"skipped" ones.
-    const { data: logged, error: loggedErr } = await admin
-      .from("newsletter_campaign_recipients")
-      .select("email, status")
-      .eq("tenant_id", tenantId)
-      .eq("campaign_id", camp.id);
-    if (loggedErr) throw new Error(loggedErr.message);
+    const log = await loadRecipientLog(admin, tenantId, camp.id);
+    const statusOf = (sub: AudienceSubscriber) => log.get(normalizeEmail(sub.email));
     // Porównanie po adresie ZNORMALIZOWANYM do małych liter.
     //
     // Adres wchodzi na listę trzema drogami (formularz publiczny, import CSV,
@@ -1322,9 +1358,9 @@ async function runCampaignSend(
     // budżetu) wysyłała tej osobie drugą wiadomość. Ta strona porównania jest
     // dokładnie tą, po której idzie sygnał skargi na spam.
     const alreadySent = new Set(
-      (logged ?? []).filter((r) => r.status === "sent").map((r) => normalizeEmail(r.email)),
+      [...log].filter(([, status]) => status === "sent").map(([email]) => email),
     );
-    const notYetSent = audience.filter((sub) => !alreadySent.has(normalizeEmail(sub.email)));
+    const notYetSent = audience.filter((sub) => statusOf(sub) !== "sent");
 
     // HIGIENA LISTY: adresy z aktywną blokadą (twarde odbicie, skarga na spam,
     // blokada ręczna) wypadają z audiencji ZANIM powstanie choćby jeden request
@@ -1343,13 +1379,8 @@ async function runCampaignSend(
     // Log pominięcia piszemy RAZ na odbiorcę: kampania na dużej liście robi
     // wiele wywołań po MAX_EMAILS_PER_INVOCATION, a upsert tych samych wierszy
     // przy każdej porcji byłby czystym marnotrawstwem zapisów.
-    const alreadyLoggedSuppressed = new Set(
-      (logged ?? []).filter((r) => r.status === "suppressed").map((r) => normalizeEmail(r.email)),
-    );
     const blocked = notYetSent.filter(
-      (sub) =>
-        suppressed.has(normalizeEmail(sub.email)) &&
-        !alreadyLoggedSuppressed.has(normalizeEmail(sub.email)),
+      (sub) => suppressed.has(normalizeEmail(sub.email)) && statusOf(sub) !== "suppressed",
     );
     if (blocked.length > 0) {
       await Promise.all(
@@ -1368,8 +1399,6 @@ async function runCampaignSend(
       );
     }
 
-    // Porcja tego wywołania; reszta zostaje na kolejne wywołania/tick.
-    const pending = allPending.slice(0, maxEmails);
     // Mianownik postępu ("wysłano X z Y") liczy tylko adresy, na które WOLNO
     // wysłać - inaczej kampania z blokadami nigdy nie dobiłaby do 100%.
     // Mianownik liczony po adresach ZNORMALIZOWANYCH: `alreadySent` trzyma już
@@ -1381,7 +1410,6 @@ async function runCampaignSend(
     ]).size;
 
     let sent = alreadySent.size;
-    let failed = 0;
 
     // KAŻDY zapis stanu kampanii w tej funkcji jest przypięty PARĄ
     // (id, tenant_id) - ten i trzy kolejne (odnowienie dzierżawy, oddanie
@@ -1424,6 +1452,51 @@ async function runCampaignSend(
       // skończyłaby jako "sent" z zerem maili). Zatrzymujemy z jasnym błędem.
       if (!docHtmlPl && !docHtmlEn) throw new Error("empty_content_doc");
     }
+
+    // Odbiorca bez treści w swoim języku nie zajmuje miejsca w porcji: dostaje
+    // jeden wpis `skipped`. Wcześniej stał w kolejce i był „ponawiany" przy
+    // każdej porcji, więc ponad 200 takich osób blokowało kampanię na zawsze.
+    const contentOf = (sub: AudienceSubscriber) =>
+      sub.language === "en"
+        ? { lang: "en" as const, subject: camp.subject_en, html: docHtmlEn }
+        : { lang: "pl" as const, subject: camp.subject_pl, html: docHtmlPl };
+    const hasContent = (sub: AudienceSubscriber) => {
+      const content = contentOf(sub);
+      return Boolean(content.subject && content.html);
+    };
+    const withoutContent = allPending.filter(
+      (sub) => !hasContent(sub) && statusOf(sub) !== "skipped",
+    );
+    for (let i = 0; i < withoutContent.length; i += BATCH_SIZE) {
+      await Promise.all(
+        withoutContent.slice(i, i + BATCH_SIZE).map((sub) =>
+          logRecipient(admin, {
+            tenantId,
+            campaignId: camp.id,
+            subscriberId: sub.id,
+            email: sub.email,
+            language: contentOf(sub).lang,
+            status: "skipped",
+            error: "missing_content_for_language",
+          }),
+        ),
+      );
+    }
+
+    // Kolejka: najpierw osoby, do których ta kampania jeszcze nie próbowała
+    // pisać, potem ponowienia. Odwrotna kolejność (samo `id`) stawiałaby stale
+    // odrzucane adresy na czele każdej porcji i reszta listy by nie dostała nic.
+    const wasTried = (sub: AudienceSubscriber) =>
+      statusOf(sub) === "failed" || statusOf(sub) === "skipped";
+    const sendable = allPending.filter(hasContent);
+    const queue = [
+      ...sendable.filter((sub) => !wasTried(sub)),
+      ...sendable.filter((sub) => wasTried(sub)),
+    ];
+    // Porcja tego wywołania; reszta zostaje na kolejne wywołania/tick.
+    const pending = queue.slice(0, maxEmails);
+    // Nieudani spoza porcji nadal są nieudani - licznik panelu ich nie gubi.
+    let failed = queue.slice(maxEmails).filter((sub) => statusOf(sub) === "failed").length;
 
     // Tag kuponu w kampanii BEZ kampanii kuponowej wyszedłby do odbiorców
     // surowy („{{coupon_code}}") - zatrzymujemy, zanim cokolwiek wyjdzie.
@@ -1476,23 +1549,9 @@ async function runCampaignSend(
 
     for (let i = 0; i < pending.length; i += BATCH_SIZE) {
       const chunk = pending.slice(i, i + BATCH_SIZE);
-      await Promise.all(
+      const attempts = await Promise.allSettled(
         chunk.map(async (sub) => {
-          const lang = (sub.language === "en" ? "en" : "pl") as "pl" | "en";
-          const subject = lang === "pl" ? camp.subject_pl : camp.subject_en;
-          const rawHtml = lang === "pl" ? docHtmlPl : docHtmlEn;
-          if (!subject || !rawHtml) {
-            await logRecipient(admin, {
-              tenantId,
-              campaignId: camp.id,
-              subscriberId: sub.id,
-              email: sub.email,
-              language: lang,
-              status: "skipped",
-              error: "missing_content_for_language",
-            });
-            return;
-          }
+          const { lang, subject, html: rawHtml } = contentOf(sub);
           // Kod odbiorcy: najpierw ten JUŻ przypisany (wznowienie wysyła ten
           // sam kod, nie drugi), potem wolny z puli - przypisany warunkowo, więc
           // przegrany wyścig bierze następny. Pusta pula w trakcie porcji (kody
@@ -1604,12 +1663,22 @@ async function runCampaignSend(
         } as never)
         .eq("id", camp.id)
         .eq("tenant_id", tenantId);
+      // Wyjątek z paczki (np. nieudany zapis dziennika) zatrzymuje kampanię
+      // dopiero, gdy cała paczka się rozliczy - inaczej trwające wysyłki
+      // skończyłyby się po oznaczeniu kampanii jako nieudanej.
+      const broken = attempts.find((a): a is PromiseRejectedResult => a.status === "rejected");
+      if (broken) throw broken.reason;
       if (i + BATCH_SIZE < pending.length) {
         await new Promise((r) => setTimeout(r, BATCH_DELAY_MS));
       }
     }
 
-    const remaining = allPending.length - pending.length;
+    const remaining = queue.length - pending.length;
+    // Porcja z samych ponowień, z której nie wyszło nic, zapętliłaby kampanię
+    // na tych samych adresach. Zatrzymujemy ją jako `failed` (do wznowienia),
+    // zamiast zamknąć jako wysłaną z ludźmi czekającymi w kolejce.
+    const progressed = sent > alreadySent.size || pending.some((sub) => !wasTried(sub));
+    if (remaining > 0 && !progressed) throw new Error(`${SEND_STALLED}:${failed}`);
     if (remaining > 0) {
       // Porcja wyczerpana - kampania zostaje w `sending` z oddaną dzierżawą,
       // gotowa do natychmiastowego podjęcia przez kolejne wywołanie.
@@ -1739,22 +1808,40 @@ async function logRecipient(
 ): Promise<void> {
   // provider_message_id / delivery_state pochodzą z migracji nowszej niż
   // wygenerowane typy Supabase -> cast payloadu (precedens: lease_until).
-  await admin.from("newsletter_campaign_recipients").upsert(
-    {
-      tenant_id: row.tenantId,
-      campaign_id: row.campaignId,
-      subscriber_id: row.subscriberId,
-      email: row.email,
-      language: row.language,
-      status: row.status,
-      error: row.error ?? null,
-      sent_at: row.sentAt ?? null,
-      provider_message_id: row.providerMessageId ?? null,
-      delivery_state: row.status === "sent" ? "sent" : row.status,
-      measured: row.status === "sent" ? (row.measured ?? null) : null,
-    } as never,
-    { onConflict: "campaign_id,email" },
-  );
+  const entry = {
+    tenant_id: row.tenantId,
+    campaign_id: row.campaignId,
+    subscriber_id: row.subscriberId as string | null,
+    email: row.email,
+    language: row.language,
+    status: row.status,
+    error: row.error ?? null,
+    sent_at: row.sentAt ?? null,
+    provider_message_id: row.providerMessageId ?? null,
+    delivery_state: row.status === "sent" ? "sent" : row.status,
+    measured: row.status === "sent" ? (row.measured ?? null) : null,
+  };
+  let message = "";
+  for (let attempt = 0; attempt < LOG_ATTEMPTS; attempt++) {
+    const { error } = await admin
+      .from("newsletter_campaign_recipients")
+      .upsert(entry as never, { onConflict: "campaign_id,email" });
+    if (!error) return;
+    message = error.message;
+    // Subskrybent usunięty w trakcie porcji: wpis zostaje po samym adresie.
+    if (error.code === "23503") entry.subscriber_id = null;
+  }
+  console.error("[newsletter-campaigns] recipient log not saved", {
+    campaignId: row.campaignId,
+    status: row.status,
+    message,
+  });
+  // Bez wpisu o próbie następna porcja napisałaby do tej osoby drugi raz, więc
+  // kampania staje. `suppressed`/`skipped` są informacyjne: brak wpisu nie
+  // zmienia tego, kto dostanie wiadomość.
+  if (row.status === "sent" || row.status === "failed") {
+    throw new Error(`recipient_log_failed:${message}`);
+  }
 }
 
 // ----------------------------------------------------------------------------

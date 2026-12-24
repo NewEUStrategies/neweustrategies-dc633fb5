@@ -56,6 +56,7 @@ import { eventActivitySummary } from "@/lib/crm/eventActivity";
 import { CrmEventActivityLink } from "@/components/admin/crm/CrmEventActivityLink";
 import { CrmJourneyActivityLink } from "@/components/admin/crm/CrmJourneyActivityLink";
 import { nullIfBlank } from "@/lib/crm/text";
+import { LeadCompanyPicker } from "@/components/admin/crm/LeadCompanyPicker";
 import { LeadScoreBadge } from "@/components/admin/crm/LeadScoreBadge";
 import { ScoreBreakdownCard } from "@/components/admin/crm/ScoreBreakdownCard";
 import { LeadTasksPanel } from "@/components/admin/crm/LeadTasksPanel";
@@ -225,8 +226,12 @@ function AdminCrmDetailPage() {
   const updateMut = useMutation({
     mutationFn: async (patch: Record<string, unknown>) =>
       updateCrmLead({ data: { id, ...patch } as { id: string; stage?: Stage } }),
-    onSuccess: () => {
+    onSuccess: (_result, patch) => {
       toast.success(t("Zapisano", "Saved"));
+      // Ekran firm liczy kontakty po powiązaniu.
+      if ("company" in patch || "company_id" in patch) {
+        qc.invalidateQueries({ queryKey: crmKeys.companies() });
+      }
       qc.invalidateQueries({ queryKey: crmKeys.lead(id) });
       qc.invalidateQueries({ queryKey: crmKeys.leadsAll() });
       // Zmiana etapu sprzedaży zostawia wpis historii (wyzwalacz S4).
@@ -840,6 +845,19 @@ function AdminCrmDetailPage() {
                 {t("Brak firmy.", "No company.")}
               </div>
             )}
+            <LeadCompanyPicker
+              lang={lang}
+              companyId={lead.company_id}
+              companyName={lead.company}
+              disabled={updateMut.isPending}
+              onChange={(company) =>
+                updateMut.mutate(
+                  company
+                    ? { company_id: company.id, company: company.name }
+                    : { company_id: null },
+                )
+              }
+            />
           </SidebarCard>
 
           <SidebarCard

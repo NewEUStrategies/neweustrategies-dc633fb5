@@ -3,8 +3,7 @@
 // pipeline stages, notes, and multi-partner push controls (crm_webhook_endpoints
 // over the integration_deliveries outbox). Saved views (saved_views, entity
 // "lead") drive columns/filters/sort; the list is server-paginated with an
-// exact total. Super Admins can switch to a cross-tenant view via the scope
-// toggle.
+// exact total. The list always covers the caller's own tenant.
 //
 // Hub „Przychód i lejek" (I9, SPEC §2.7): pasek Diagnostyki obszarów CRM
 // i windykacji pod nagłówkiem LISTY (nie w układzie `admin.crm.tsx` - karta
@@ -12,7 +11,7 @@
 // chunku i tylko dla roli huba. Akcja „Przypisz zadania bez osoby" (P24)
 // woła ten sam zapis modułu, co szybka naprawa huba.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -225,8 +224,6 @@ const PL = {
   title: "CRM",
   subtitle: "Kontakty z formularzy kontaktowych i newslettera",
   search: "Szukaj po e-mailu, imieniu, firmie…",
-  scopeTenant: "Mój tenant",
-  scopeAll: "Wszystkie tenanty (super admin)",
   refresh: "Odśwież",
   export: "Eksport CSV",
   importCsv: "Import CSV",
@@ -234,6 +231,16 @@ const PL = {
   pipeline: "Pipeline",
   list: "Lista",
   empty: "Brak kontaktów dla wybranych filtrów.",
+  loading: "Wczytuję kontakty…",
+  loadError: "Nie udało się wczytać kontaktów. Kliknij „Odśwież”.",
+  exportError: "Eksport się nie powiódł. Plik nie został zapisany.",
+  consentGrant: {
+    title: "Zapisać zgodę marketingową? Zaznaczone kontakty:",
+    description:
+      "Zrób to tylko wtedy, gdy te osoby wyraziły zgodę i masz na to dowód. Dotyczy to też osób, które wcześniej ją wycofały. W rejestrze zgód powstanie wpis, że zgodę wpisał personel, a nie ta osoba.",
+    confirm: "Zapisz zgodę",
+    cancel: "Anuluj",
+  },
   avatarsError: "Nie udało się wczytać zdjęć profilowych kontaktów",
   stage: {
     new: "Nowy",
@@ -300,8 +307,6 @@ const EN = {
   title: "CRM",
   subtitle: "Contacts from contact forms and newsletter",
   search: "Search by email, name, company…",
-  scopeTenant: "My tenant",
-  scopeAll: "All tenants (super admin)",
   refresh: "Refresh",
   export: "Export CSV",
   importCsv: "Import CSV",
@@ -309,6 +314,16 @@ const EN = {
   pipeline: "Pipeline",
   list: "List",
   empty: "No contacts for the selected filters.",
+  loading: "Loading contacts…",
+  loadError: "Could not load the contacts. Click “Refresh”.",
+  exportError: "The export failed. No file was saved.",
+  consentGrant: {
+    title: "Record marketing consent? Selected contacts:",
+    description:
+      "Do this only if these people gave consent and you can prove it. This includes people who withdrew it earlier. The consent log will record that the consent was entered by staff, not by the person.",
+    confirm: "Record consent",
+    cancel: "Cancel",
+  },
   avatarsError: "Could not load the contacts' profile photos",
   stage: {
     new: "New",
@@ -375,7 +390,6 @@ function AdminCrmPage() {
   const { i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "pl";
   const L = lang === "pl" ? PL : EN;
-  const { isSuperAdmin } = useAuth();
 
   // Opportunistyczny tick dispatchera integracji (ta sama doktryna co
   // publish_due_posts): wejście staffu do CRM zdejmuje zaległe dostawy z
@@ -420,7 +434,7 @@ function AdminCrmPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="leads" className="mt-3">
-          <LeadsTab L={L} canSeeAll={isSuperAdmin} />
+          <LeadsTab L={L} />
         </TabsContent>
         <TabsContent value="integrations" className="mt-3">
           <CrmPartnerEndpointsPanel lang={lang} stageLabels={L.stage} />
@@ -430,11 +444,10 @@ function AdminCrmPage() {
   );
 }
 
-function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
+function LeadsTab({ L }: { L: typeof PL }) {
   const urlSearch = Route.useSearch();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [scope, setScope] = useState<"tenant" | "all">("tenant");
   // Konfiguracja widoku (kolumny + filtry + sort) - ten sam kontrakt co
   // saved_views (entity "lead"), więc bieżący stan można zapisać jako widok.
   const [config, setConfig] = useState<LeadViewConfig>(DEFAULT_LEAD_VIEW_CONFIG);
@@ -484,11 +497,16 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
   });
   const saved = useMemo(() => savedQuery.data ?? [], [savedQuery.data]);
 
+  // Widok z adresu nakładamy RAZ. Lista widoków odświeża się po każdym zapisie
+  // i bez tego cofała ekran do konfiguracji z adresu, kasując bieżące filtry.
+  const appliedView = useRef<string | null>(null);
+
   const setActive = (id: string, cfg: LeadViewConfig) => {
+    appliedView.current = id;
     setActiveViewId(id);
     setConfig(cfg);
     setPage(1);
-    void navigate({
+    return navigate({
       to: "/admin/crm",
       search: (prev: CrmSearch) => ({ ...prev, view: id }),
       replace: true,
@@ -497,28 +515,34 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
 
   // Podnieś aktywny widok z URL, jeśli udostępniony link zawiera zapisany id.
   useEffect(() => {
-    if (!urlSearch.view) return;
+    if (!urlSearch.view || appliedView.current === urlSearch.view) return;
     const builtin = BUILTIN_LEAD_VIEWS.find((v) => v.id === urlSearch.view);
     if (builtin) {
+      appliedView.current = builtin.id;
       setActiveViewId(builtin.id);
       setConfig(builtin.config);
       return;
     }
     const s = saved.find((v) => v.id === urlSearch.view);
     if (s) {
+      appliedView.current = s.id;
       setActiveViewId(s.id);
       setConfig(parseLeadViewConfig(s.config));
     }
   }, [urlSearch.view, saved]);
 
   const createView = useMutation({
-    mutationFn: async ({ name, isShared }: { name: string; isShared: boolean }) =>
-      upsertSavedView({ data: { entity: "lead", name, config, is_shared: isShared } }),
-    onSuccess: async (res) => {
+    mutationFn: async (view: { name: string; isShared: boolean; config: LeadViewConfig }) =>
+      upsertSavedView({
+        data: { entity: "lead", name: view.name, config: view.config, is_shared: view.isShared },
+      }),
+    onSuccess: async (res, view) => {
       toast.success(lang === "pl" ? "Widok zapisany" : "View saved");
-      await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "lead"] });
+      // Zapisany widok staje się aktywny razem ze swoimi filtrami i adresem -
+      // przed odświeżeniem listy, żeby ekran nie mignął poprzednim widokiem.
       const id = (res as { id: string | null }).id;
-      if (id) setActiveViewId(id);
+      if (id) await setActive(id, view.config);
+      await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "lead"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -557,7 +581,7 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
     onSuccess: async () => {
       toast.success(lang === "pl" ? "Widok usunięty" : "View deleted");
       await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "lead"] });
-      setActive("builtin:all", DEFAULT_LEAD_VIEW_CONFIG);
+      await setActive("builtin:all", DEFAULT_LEAD_VIEW_CONFIG);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -565,19 +589,18 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
   // ---- Lista: filtry/sort liczone w SQL + paginacja z totalem -------------
   const serverParams = useMemo(() => leadViewToServerParams(config), [config]);
 
-  // Zmiana filtrów/wyszukiwania/zakresu wraca na stronę 1 (okno paginacji
+  // Zmiana filtrów/wyszukiwania wraca na stronę 1 (okno paginacji
   // liczone od nowego zbioru).
   useEffect(() => {
     setPage(1);
-  }, [search, scope, serverParams]);
+  }, [search, serverParams]);
 
   const q = useQuery({
-    queryKey: crmKeys.leads({ search, scope, serverParams, page, pageSize }),
+    queryKey: crmKeys.leads({ search, serverParams, page, pageSize }),
     queryFn: async () => {
       const r = await listCrmLeads({
         data: {
           search: search || undefined,
-          scope,
           page,
           limit: pageSize,
           ...serverParams,
@@ -603,14 +626,17 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
   const onExport = async () => {
     // Eksport dziedziczy KOMPLET aktywnych filtrów i sortowanie widoku -
     // plik odpowiada dokładnie temu, co admin widzi na liście (bez paginacji).
-    const r = await exportCrmLeadsCsv({
-      data: {
-        search: search || undefined,
-        scope,
-        ...serverParams,
-      },
-    });
-    const blob = new Blob([(r as { csv: string }).csv], { type: "text/csv;charset=utf-8" });
+    let csv: string;
+    try {
+      const r = await exportCrmLeadsCsv({
+        data: { search: search || undefined, ...serverParams },
+      });
+      csv = (r as { csv: string }).csv;
+    } catch {
+      toast.error(L.exportError);
+      return;
+    }
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `crm-leads-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -731,11 +757,11 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
       <LeadViewTabs
         lang={lang}
         activeId={activeViewId}
-        onSelect={setActive}
+        onSelect={(id, cfg) => void setActive(id, cfg)}
         saved={saved}
         currentConfig={config}
         onCreate={async (name, isShared) => {
-          await createView.mutateAsync({ name, isShared });
+          await createView.mutateAsync({ name, isShared, config });
         }}
         onRename={async (id, name) => {
           await renameView.mutateAsync({ id, name });
@@ -758,17 +784,6 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
           />
         </div>
         <LeadColumnManager lang={lang} active={config.columns} onChange={setColumns} />
-        {canSeeAll && (
-          <Select value={scope} onValueChange={(v) => setScope(v as "tenant" | "all")}>
-            <SelectTrigger className="h-8 w-[210px] text-[13px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tenant">{L.scopeTenant}</SelectItem>
-              <SelectItem value="all">{L.scopeAll}</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
         <div className="ml-auto flex items-center gap-2">
           {isAdmin && <ScoringSettingsDialog lang={lang} />}
           <span
@@ -884,9 +899,10 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
                 <tr>
                   <td
                     colSpan={visibleCols.length + 2}
+                    role={q.isError ? "alert" : undefined}
                     className="p-4 text-center text-muted-foreground"
                   >
-                    {L.empty}
+                    {q.isError ? L.loadError : q.isPending ? L.loading : L.empty}
                   </td>
                 </tr>
               )}
@@ -1022,14 +1038,27 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
           </PopoverContent>
         </Popover>
 
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 text-[11px]"
-          onClick={() => bulkUpdate.mutate({ marketing_consent: true })}
-        >
-          {lang === "pl" ? "Zgoda: TAK" : "Consent: YES"}
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button size="sm" variant="outline" className="h-7 text-[11px]">
+              {lang === "pl" ? "Zgoda: TAK" : "Consent: YES"}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {L.consentGrant.title} {selected.size}
+              </AlertDialogTitle>
+              <AlertDialogDescription>{L.consentGrant.description}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{L.consentGrant.cancel}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => bulkUpdate.mutate({ marketing_consent: true })}>
+                {L.consentGrant.confirm}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <Button
           size="sm"
           variant="outline"

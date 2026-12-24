@@ -12,6 +12,7 @@ import { renderRoute } from "@/test/routeHarness";
 
 const h = vi.hoisted(() => ({
   rows: [] as unknown[],
+  total: null as number | null,
   stats: { total: 0, subscribed: 0, pending: 0, unsubscribed: 0, registered: 0, contacts: 0 },
   listArgs: [] as unknown[],
   unsubscribed: [] as unknown[],
@@ -26,7 +27,13 @@ vi.mock("@/lib/crm-funnel.functions", () => ({
   listFunnelSubscribers: async (input: unknown) => {
     h.listArgs.push(input);
     if (h.listThrows) throw new Error("read failed");
-    return { json: JSON.stringify(h.rows) };
+    const { page = 1, limit = 50 } = (input as { data: { page?: number; limit?: number } }).data;
+    return {
+      json: JSON.stringify(h.rows),
+      total: h.total ?? h.rows.length,
+      page,
+      pageSize: limit,
+    };
   },
   funnelStats: async () => h.stats,
   bulkUnsubscribeFunnel: async (input: unknown) => {
@@ -81,6 +88,7 @@ const mountFunnel = () =>
 
 beforeEach(() => {
   h.rows = [];
+  h.total = null;
   h.stats = { total: 0, subscribed: 0, pending: 0, unsubscribed: 0, registered: 0, contacts: 0 };
   h.listArgs = [];
   h.unsubscribed = [];
@@ -168,8 +176,24 @@ describe("trasa lejka marketingowego", () => {
   it("błąd odczytu nie wywraca strony", async () => {
     h.listThrows = true;
     await mountFunnel();
-    // Strona zostaje na miejscu (nagłówek + pusty stan), zamiast białego ekranu.
+    // Strona zostaje na miejscu i mówi o błędzie - „Brak subskrybentów" byłoby
+    // nieprawdą.
     expect(await screen.findByRole("heading", { name: "Lejek marketingowy" })).toBeInTheDocument();
+    expect(await screen.findByText(/Nie udało się wczytać listy/)).toBeInTheDocument();
+    expect(screen.queryByText(/Brak subskrybentów/)).toBeNull();
+  });
+
+  it("długi lejek ma stronicowanie z pełną liczbą, a zmiana strony zdejmuje zaznaczenie", async () => {
+    h.rows = [subscriber()];
+    h.total = 1515;
+    await mountFunnel();
+    fireEvent.click(await screen.findByLabelText("Select anna@example.test"));
+    expect(await screen.findByRole("region", { name: /Akcje zbiorcze/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    await waitFor(() =>
+      expect((h.listArgs.at(-1) as { data: { page: number } }).data.page).toBe(2),
+    );
+    expect(screen.queryByRole("region", { name: /Akcje zbiorcze/ })).toBeNull();
   });
 
   it("zaznaczenie wszystkich obejmuje listę i da się cofnąć", async () => {

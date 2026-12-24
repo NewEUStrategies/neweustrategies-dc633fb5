@@ -28,6 +28,19 @@ export const newsletterAdminPl = {
       sendConfirmHeading: "Rozpocząć wysyłkę?",
       sendConfirmCount:
         "Kampania zostanie wysłana do {{count}} odbiorców. Ta operacja jest nieodwracalna.",
+      sendConfirmSaves: "Najpierw zapiszemy bieżącą wersję formularza - wyjdzie to, co widzisz.",
+      sendConfirmCounting: "Liczymy odbiorców…",
+      sendConfirmCountError:
+        "Nie udało się policzyć odbiorców. Zamknij okno i spróbuj ponownie - bez tej liczby nie wysyłamy.",
+      notEditable:
+        "Kampania już wychodzi albo została wysłana, więc zmian nie zapisano. Odśwież stronę.",
+      notSendable: "Tej kampanii nie da się teraz wysłać - ktoś już ją wysyła albo jest wysłana.",
+      notDeletable:
+        "Kampanii nie usunięto - jest w trakcie wysyłki albo nie masz uprawnień do usuwania.",
+      sendStalled:
+        "Wysyłka stanęła: {{count}} adresów jest wciąż odrzucanych, a ponowienie nic nie dało. Sprawdź dostarczalność i wznów wysyłkę.",
+      recipientLogFailed:
+        "Wysyłka stanęła, bo nie udało się zapisać, do kogo już wyszła. Sprawdź kampanię przed wznowieniem - część osób mogła dostać mail.",
       sendingPaused: "Wysyłka wstrzymana",
       riskIntro:
         "Wskaźniki dostarczalności przekroczyły próg bezpieczeństwa. Kolejna masowa wysyłka pogłębi problem z reputacją domeny.",
@@ -118,8 +131,7 @@ export const newsletterAdminPl = {
       heading: "Subskrybenci ({{count}})",
       subtitle: "Zarzadzaj lista mailingowa - filtruj, eksportuj, usuwaj.",
       exportCsv: "Eksportuj CSV",
-      capWarning:
-        "Pokazano pierwsze {{count}} subskrybentów (najnowsi). Lista i eksport CSV mogą być niekompletne - zawęź filtrami, aby dotrzeć do starszych wpisów.",
+      importRoleRequired: "Subskrybentów importuje administrator albo redaktor.",
       searchPlaceholder: "Szukaj po e-mailu lub imieniu",
       langPlaceholder: "Jezyk",
       allStatuses: "Wszystkie statusy",
@@ -134,7 +146,21 @@ export const newsletterAdminPl = {
       loading: "Ladowanie...",
       emptyFiltered: "Brak subskrybentow spelniajacych kryteria.",
       deleteAria: "Usun",
+      headingPlain: "Subskrybenci",
+      loadError: "Nie udało się wczytać listy subskrybentów. Odśwież stronę.",
+      noAccess: "Listę subskrybentów widzi administrator albo redaktor.",
+      exporting: "Przygotowuję plik...",
+      exportError: "Eksport się nie powiódł. Plik nie został zapisany.",
+      deleteDenied: "Nie usunięto subskrybenta. Usuwać może tylko administrator.",
+      resubscribeTitle: "Przywrócić subskrypcję {{email}}?",
+      resubscribeWarning:
+        "Ta osoba jest wypisana z newslettera. Przywróć ją tylko wtedy, gdy sama o to poprosiła. W rejestrze zgód powstanie wpis, że zgodę wpisał personel, a nie ta osoba.",
+      resubscribeConfirm: "Ta osoba poprosiła, przywróć",
+      resubscribeUnavailable: "Przywracanie będzie dostępne po najbliższej aktualizacji systemu.",
+      resubscribedSuppressed:
+        "Subskrypcja przywrócona, ale adres jest na liście wykluczeń. Wiadomości nie wyjdą, dopóki go stamtąd nie zdejmiesz.",
     },
+    kpiError: "Nie udało się policzyć wskaźników. Odśwież stronę.",
 
     nav: {
       sectionTitle: "Newsletter",
@@ -319,6 +345,20 @@ export const newsletterAdminEn: typeof newsletterAdminPl = {
       sendNow: "Send now",
       sendConfirmHeading: "Start sending?",
       sendConfirmCount: "The campaign will be sent to {{count}} recipients. This cannot be undone.",
+      sendConfirmSaves: "The current form is saved first - what you see is what goes out.",
+      sendConfirmCounting: "Counting recipients…",
+      sendConfirmCountError:
+        "The recipients could not be counted. Close this window and try again - we do not send without this number.",
+      notEditable:
+        "The campaign is already going out or has been sent, so your changes were not saved. Refresh the page.",
+      notSendable:
+        "This campaign cannot be sent right now - it is already being sent or has been sent.",
+      notDeletable:
+        "The campaign was not deleted - it is being sent, or you do not have permission to delete it.",
+      sendStalled:
+        "Sending stopped: {{count}} addresses keep being rejected and retrying did not help. Check deliverability, then resume.",
+      recipientLogFailed:
+        "Sending stopped because we could not record who has already received it. Check the campaign before resuming - some people may have got the email.",
       sendingPaused: "Sending paused",
       riskIntro:
         "Deliverability rates crossed the safety threshold. Another bulk send will deepen the domain reputation problem.",
@@ -403,8 +443,7 @@ export const newsletterAdminEn: typeof newsletterAdminPl = {
       heading: "Subscribers ({{count}})",
       subtitle: "Manage your mailing list - filter, export, remove.",
       exportCsv: "Export CSV",
-      capWarning:
-        "Showing the first {{count}} subscribers (newest). The list and CSV export may be incomplete - narrow with filters to reach older entries.",
+      importRoleRequired: "Subscribers are imported by an administrator or an editor.",
       searchPlaceholder: "Search by e-mail or name",
       langPlaceholder: "Language",
       allStatuses: "All statuses",
@@ -419,7 +458,21 @@ export const newsletterAdminEn: typeof newsletterAdminPl = {
       loading: "Loading...",
       emptyFiltered: "No subscribers match the criteria.",
       deleteAria: "Delete",
+      headingPlain: "Subscribers",
+      loadError: "Could not load the subscriber list. Refresh the page.",
+      noAccess: "The subscriber list is visible to administrators and editors.",
+      exporting: "Preparing the file...",
+      exportError: "The export failed. No file was saved.",
+      deleteDenied: "The subscriber was not deleted. Only an administrator can delete.",
+      resubscribeTitle: "Restore the subscription of {{email}}?",
+      resubscribeWarning:
+        "This person is unsubscribed from the newsletter. Restore them only if they asked for it. The consent log will record that the consent was entered by staff, not by this person.",
+      resubscribeConfirm: "They asked for it, restore",
+      resubscribeUnavailable: "Restoring will be available after the next system update.",
+      resubscribedSuppressed:
+        "Subscription restored, but the address is on the suppression list. No messages will be sent until you remove it from there.",
     },
+    kpiError: "Could not count the metrics. Refresh the page.",
 
     nav: {
       sectionTitle: "Newsletter",

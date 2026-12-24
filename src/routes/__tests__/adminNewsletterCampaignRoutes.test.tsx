@@ -86,6 +86,9 @@ const env = vi.hoisted(() => ({
   testCalls: [] as Record<string, unknown>[],
   testError: null as string | null,
   countCalls: [] as unknown[],
+  countError: null as string | null,
+  /** Podsłuch kolejności wywołań serwera. */
+  onCall: null as ((kind: string) => void) | null,
   audience: 128,
   listRows: [] as unknown[],
   listRejects: null as string | null,
@@ -175,6 +178,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-start")>()),
   useServerFn: (fn: { kind?: string }) => async (input?: { data?: Record<string, unknown> }) => {
+    env.onCall?.(String(fn.kind));
     switch (fn.kind) {
       case "getCampaign":
         if (env.campaignPending) return new Promise(() => undefined);
@@ -188,6 +192,7 @@ vi.mock("@tanstack/react-start", async (importOriginal) => ({
         return env.createResult;
       case "count":
         env.countCalls.push(input?.data);
+        if (env.countError) throw new Error(env.countError);
         return { count: env.audience };
       case "test":
         env.testCalls.push(input?.data ?? {});
@@ -471,6 +476,8 @@ beforeEach(() => {
   env.testCalls = [];
   env.testError = null;
   env.countCalls = [];
+  env.countError = null;
+  env.onCall = null;
   env.audience = 128;
   env.listRows = [];
   env.listRejects = null;
@@ -1060,7 +1067,107 @@ describe("wysyłka z edytora", () => {
     await zamontujEdytor();
     fireEvent.click(screen.getByRole("button", { name: /campaigns\.send$/ }));
 
-    await waitFor(() => expect(env.toastError).toHaveBeenCalledWith("campaign_not_sendable"));
+    await waitFor(() =>
+      expect(env.toastError).toHaveBeenCalledWith("adminNewsletter.campaigns.notSendable"),
+    );
+  });
+
+  it("„Wyślij teraz” najpierw ZAPISUJE to, co jest w formularzu", async () => {
+    // Serwer czyta kampanię z bazy - bez zapisu wyszedłby poprzedni temat,
+    // do odbiorców z poprzedniego filtra.
+    const kolejnosc: string[] = [];
+    env.onCall = (kind) => kolejnosc.push(kind);
+    await zamontujEdytor();
+    fireEvent.change(screen.getByLabelText("adminNewsletter.campaigns.subjectPl"), {
+      target: { value: "Nowy temat" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /campaigns\.send$/ }));
+
+    await waitFor(() => expect(env.sendCalls).toHaveLength(1));
+    expect(env.savePayloads).toHaveLength(1);
+    expect(env.savePayloads[0]).toMatchObject({ id: CAMPAIGN_ID, subject_pl: "Nowy temat" });
+    expect(kolejnosc.filter((k) => k === "upsert" || k === "send")).toEqual(["upsert", "send"]);
+  });
+
+  it("nieudany zapis ZATRZYMUJE wysyłkę", async () => {
+    env.saveError = "campaign_not_editable";
+    await zamontujEdytor();
+    fireEvent.click(screen.getByRole("button", { name: /campaigns\.send$/ }));
+
+    await waitFor(() =>
+      expect(env.toastError).toHaveBeenCalledWith("adminNewsletter.campaigns.notEditable"),
+    );
+    expect(env.sendCalls).toHaveLength(0);
+  });
+
+  it("wznowienie wysyłki NIE zapisuje formularza - część listy dostała już zapisaną wersję", async () => {
+    env.campaign = kampania({ status: "sending" });
+    await zamontujEdytor();
+    fireEvent.click(screen.getByRole("button", { name: /campaigns\.resume/ }));
+
+    await waitFor(() => expect(env.sendCalls).toHaveLength(1));
+    expect(env.savePayloads).toHaveLength(0);
+  });
+
+  it("test wysyła bieżącą treść: zmieniony formularz jest najpierw zapisywany", async () => {
+    await zamontujEdytor();
+    fireEvent.change(screen.getByLabelText("adminNewsletter.campaigns.subjectPl"), {
+      target: { value: "Temat do sprawdzenia" },
+    });
+    fireEvent.change(screen.getByLabelText("adminNewsletter.campaigns.testEmail"), {
+      target: { value: "redakcja@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sendTest/ }));
+
+    await waitFor(() => expect(env.testCalls).toHaveLength(1));
+    expect(env.savePayloads).toHaveLength(1);
+    expect(env.savePayloads[0]).toMatchObject({ subject_pl: "Temat do sprawdzenia" });
+  });
+
+  it("test bez zmian w formularzu niczego nie zapisuje", async () => {
+    await zamontujEdytor();
+    fireEvent.change(screen.getByLabelText("adminNewsletter.campaigns.testEmail"), {
+      target: { value: "redakcja@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sendTest/ }));
+
+    await waitFor(() => expect(env.testCalls).toHaveLength(1));
+    expect(env.savePayloads).toHaveLength(0);
+  });
+
+  it("zapis przy okazji testu nie zostawia terminu z przeszłości - automat wysłałby kampanię do wszystkich", async () => {
+    env.campaign = kampania({ scheduled_at: "2026-08-01T08:00:00.000Z", status: "failed" });
+    await zamontujEdytor();
+    fireEvent.change(screen.getByLabelText("adminNewsletter.campaigns.subjectPl"), {
+      target: { value: "Poprawiony" },
+    });
+    fireEvent.change(screen.getByLabelText("adminNewsletter.campaigns.testEmail"), {
+      target: { value: "redakcja@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sendTest/ }));
+
+    await waitFor(() => expect(env.testCalls).toHaveLength(1));
+    expect(env.savePayloads[0]).toMatchObject({ scheduled_at: null, subject_pl: "Poprawiony" });
+    expect(poleHarmonogramu().value).toBe("");
+  });
+
+  it("okno potwierdza liczbę osób, do których wyjdzie TA wysyłka - bez tych, które już dostały", async () => {
+    env.campaign = kampania({ status: "failed", sent_count: 28, recipient_count: 128 });
+    await zamontujEdytor();
+
+    await waitFor(() => expect(screen.getByText(/sendConfirmCount\(count=100\)/)).toBeTruthy());
+  });
+
+  it("nieudane liczenie odbiorców to błąd w oknie, nie „0 odbiorców”", async () => {
+    env.countError = "boom";
+    await zamontujEdytor();
+
+    await waitFor(
+      () =>
+        expect(screen.getByText(/adminNewsletter\.campaigns\.sendConfirmCountError/)).toBeTruthy(),
+      { timeout: 10_000 },
+    );
+    expect(screen.queryByText(/sendConfirmCount\(/)).toBeNull();
   });
 
   it("kampania W TRAKCIE wysyłki daje wznowienie z poziomu edytora", async () => {
@@ -1246,7 +1353,9 @@ describe("lista kampanii - komu wolno zaproponować WZNOWIENIE", () => {
     await zamontujListe();
     fireEvent.click(screen.getByRole("button", { name: /campaigns\.resume/ }));
 
-    await waitFor(() => expect(env.toastError).toHaveBeenCalledWith("campaign_not_sendable"));
+    await waitFor(() =>
+      expect(env.toastError).toHaveBeenCalledWith("adminNewsletter.campaigns.notSendable"),
+    );
   });
 });
 

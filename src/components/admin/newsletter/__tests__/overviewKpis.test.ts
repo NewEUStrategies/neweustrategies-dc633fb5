@@ -7,28 +7,23 @@
 import { describe, it, expect } from "vitest";
 import {
   DAY_MS,
-  SUBSCRIBER_KPI_LIMIT,
-  computeKpis,
+  kpisFromCounts,
+  kpiWindows,
   pctDelta,
-  within30Days,
-  withinPrevious30Days,
-  type SubscriberKpiRow,
+  type NewsletterKpiCounts,
 } from "@/components/admin/newsletter/overviewKpis";
 
 const NOW = Date.parse("2026-08-19T12:00:00.000Z");
 
-/** Znacznik czasu sprzed `days` dni. */
-const daysAgo = (days: number) => new Date(NOW - days * DAY_MS).toISOString();
-
-function row(overrides: Partial<SubscriberKpiRow> = {}): SubscriberKpiRow {
-  return {
-    status: "subscribed",
-    created_at: daysAgo(200),
-    confirmed_at: daysAgo(200),
-    unsubscribed_at: null,
-    ...overrides,
-  };
-}
+const counts = (over: Partial<NewsletterKpiCounts> = {}): NewsletterKpiCounts => ({
+  subscribed: 0,
+  pending: 0,
+  newRecent: 0,
+  newPrevious: 0,
+  unsubscribedRecent: 0,
+  unsubscribedPrevious: 0,
+  ...over,
+});
 
 describe("zmiana procentowa", () => {
   it("wzrost ze ZERA na cokolwiek to 100%, nie nieskończoność", () => {
@@ -61,158 +56,38 @@ describe("zmiana procentowa", () => {
 });
 
 describe("okna czasowe", () => {
-  it("wczoraj wpada w ostatnie 30 dni", () => {
-    expect(within30Days(daysAgo(1), NOW)).toBe(true);
-    expect(within30Days(daysAgo(29), NOW)).toBe(true);
-  });
-
-  it("45 dni temu NIE wpada w ostatnie 30 dni", () => {
-    expect(within30Days(daysAgo(45), NOW)).toBe(false);
-    // Granica: 31 dni też jest poza oknem.
-    expect(within30Days(daysAgo(31), NOW)).toBe(false);
-  });
-
-  it("45 dni temu wpada w POPRZEDNIE 30 dni", () => {
-    expect(withinPrevious30Days(daysAgo(45), NOW)).toBe(true);
-    // Okna się NIE zachodzą - inaczej ten sam zapis liczyłby się dwa razy.
-    expect(within30Days(daysAgo(45), NOW)).toBe(false);
-  });
-
-  it("okna NIE ZACHODZĄ na siebie - inaczej wzrost liczy się sam ze siebie", () => {
-    for (const days of [1, 15, 29, 31, 45, 59]) {
-      const iso = daysAgo(days);
-      expect(
-        within30Days(iso, NOW) && withinPrevious30Days(iso, NOW),
-        `${days} dni temu wpada w oba okna`,
-      ).toBe(false);
-    }
-  });
-
-  it("starsze niż 60 dni nie wpada w żadne okno", () => {
-    expect(within30Days(daysAgo(90), NOW)).toBe(false);
-    expect(withinPrevious30Days(daysAgo(90), NOW)).toBe(false);
-  });
-
-  it("BRAK znacznika czasu nie wpada w żadne okno", () => {
-    // `null` w `unsubscribed_at` znaczy „nie wypisał się" - nie „wypisał się dziś".
-    expect(within30Days(null, NOW)).toBe(false);
-    expect(withinPrevious30Days(null, NOW)).toBe(false);
+  it("30 i 60 dni wstecz, stykają się i nie zachodzą na siebie", () => {
+    const { recentFrom, previousFrom } = kpiWindows(NOW);
+    expect(NOW - Date.parse(recentFrom)).toBe(30 * DAY_MS);
+    // Poprzednie okno to [previousFrom, recentFrom) - jego koniec jest początkiem
+    // bieżącego, więc żaden zapis nie liczy się dwa razy.
+    expect(Date.parse(recentFrom) - Date.parse(previousFrom)).toBe(30 * DAY_MS);
   });
 });
 
-describe("wskaźniki z listy subskrybentów", () => {
-  it("subskrybentem jest TYLKO potwierdzony adres", () => {
-    // Wliczenie „pending" zawyżałoby listę o adresy bez potwierdzonej zgody.
-    const kpis = computeKpis(
-      [row(), row(), row({ status: "pending" }), row({ status: "unsubscribed" })],
-      NOW,
-    );
-
-    expect(kpis.total).toBe(2);
-    expect(kpis.pending).toBe(1);
+describe("wskaźniki z liczników bazy", () => {
+  it("przepisuje liczniki bez progu tysiąca wierszy", () => {
+    const kpis = kpisFromCounts(counts({ subscribed: 12_345, pending: 40, newRecent: 1300 }));
+    expect(kpis.total).toBe(12_345);
+    expect(kpis.pending).toBe(40);
+    expect(kpis.new30).toBe(1300);
   });
 
-  it("nowe zapisy liczą się z ostatnich 30 dni", () => {
-    const kpis = computeKpis(
-      [
-        row({ created_at: daysAgo(5) }),
-        row({ created_at: daysAgo(20) }),
-        row({ created_at: daysAgo(50) }),
-      ],
-      NOW,
+  it("wzrost i wypisania porównują ostatnie 30 dni z POPRZEDNIMI 30", () => {
+    const kpis = kpisFromCounts(
+      counts({ newRecent: 3, newPrevious: 2, unsubscribedRecent: 1, unsubscribedPrevious: 4 }),
     );
-
-    expect(kpis.new30).toBe(2);
-    // Trzeci zapis nie znika z sumy całkowitej, tylko z okna 30 dni.
-    expect(kpis.total).toBe(3);
-  });
-
-  it("wzrost porównuje ostatnie 30 dni z POPRZEDNIMI 30", () => {
-    const kpis = computeKpis(
-      [
-        row({ created_at: daysAgo(5) }),
-        row({ created_at: daysAgo(10) }),
-        row({ created_at: daysAgo(40) }),
-      ],
-      NOW,
-    );
-
-    expect(kpis.new30).toBe(2);
-    expect(kpis.growthPct).toBe(100);
-  });
-
-  it("wypisania liczą się po dacie wypisania, nie po statusie", () => {
-    // Adres wypisany 40 dni temu nie może psuć wskaźnika bieżącego miesiąca.
-    const kpis = computeKpis(
-      [
-        row({ status: "unsubscribed", unsubscribed_at: daysAgo(3) }),
-        row({ status: "unsubscribed", unsubscribed_at: daysAgo(40) }),
-      ],
-      NOW,
-    );
-
+    expect(kpis.growthPct).toBe(50);
     expect(kpis.unsub30).toBe(1);
-    expect(kpis.unsubDeltaPct).toBe(0);
-  });
-
-  it("spadek wypisań jest ujemny", () => {
-    const kpis = computeKpis(
-      [
-        row({ status: "unsubscribed", unsubscribed_at: daysAgo(3) }),
-        row({ status: "unsubscribed", unsubscribed_at: daysAgo(40) }),
-        row({ status: "unsubscribed", unsubscribed_at: daysAgo(45) }),
-      ],
-      NOW,
-    );
-
-    expect(kpis.unsub30).toBe(1);
-    expect(kpis.unsubDeltaPct).toBe(-50);
+    expect(kpis.unsubDeltaPct).toBe(-75);
   });
 
   it("wskaźnik potwierdzeń to udział potwierdzonych w podjętych próbach", () => {
-    const kpis = computeKpis([row(), row(), row(), row({ status: "pending" })], NOW);
-
-    expect(kpis.optInRate).toBe(75);
-    // Oczekujący nie wchodzi do licznika potwierdzonych.
-    expect(kpis.total).toBe(3);
+    expect(kpisFromCounts(counts({ subscribed: 3, pending: 1 })).optInRate).toBe(75);
+    expect(kpisFromCounts(counts({ pending: 5 })).optInRate).toBe(0);
   });
 
   it("PUSTA lista daje 100%, nie NaN i nie 0%", () => {
-    // „NaN%" to widoczna awaria, ale „0%" sugerowałoby, że NIKT nie potwierdza
-    // adresu - a nie ma jeszcze nikogo, kto by mógł.
-    const kpis = computeKpis([], NOW);
-
-    expect(kpis.optInRate).toBe(100);
-    expect(Number.isNaN(kpis.optInRate)).toBe(false);
-  });
-
-  it("lista z samych oczekujących daje 0% potwierdzeń", () => {
-    const kpis = computeKpis([row({ status: "pending" }), row({ status: "pending" })], NOW);
-
-    expect(kpis.optInRate).toBe(0);
-    expect(kpis.total).toBe(0);
-  });
-
-  it("wypisani nie liczą się do wskaźnika potwierdzeń", () => {
-    // Wypisanie to nie odmowa potwierdzenia - adres był potwierdzony wcześniej.
-    const kpis = computeKpis([row(), row({ status: "unsubscribed" })], NOW);
-
-    expect(kpis.optInRate).toBe(100);
-    expect(kpis.total).toBe(1);
-  });
-
-  it("wszystkie wskaźniki są LICZBAMI, także dla pustej listy", () => {
-    const kpis = computeKpis([], NOW);
-
-    for (const [key, value] of Object.entries(kpis)) {
-      expect(Number.isFinite(value), `${key} nie jest liczbą`).toBe(true);
-    }
-  });
-
-  it("limit pobrania jest częścią kontraktu wskaźników", () => {
-    // Agregacja idzie po stronie przeglądarki: powyżej limitu wskaźniki byłyby
-    // liczone z URWANEJ próbki i cicho zaniżone.
-    expect(SUBSCRIBER_KPI_LIMIT).toBe(50_000);
-    expect(Number.isInteger(SUBSCRIBER_KPI_LIMIT)).toBe(true);
+    expect(kpisFromCounts(counts()).optInRate).toBe(100);
   });
 });

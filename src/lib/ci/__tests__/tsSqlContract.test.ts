@@ -1703,13 +1703,11 @@ describe("stan repozytorium", () => {
       file: "src/lib/crm-companies.functions.ts",
     });
     // Zapadka `select` z tych plików: tylko miejsca, których reguła nie umie
-    // odczytać (tabela z warunku, tablica `join`, stała funkcji).
+    // odczytać (tablica `join`, stała funkcji).
     expect(
       repo.coverage.uncheckedSelects.filter((site) => crm.some((f) => site.startsWith(f))),
     ).toEqual([
       "src/lib/crm.functions.ts: buildLeadTimeline: .from(crm_consent_log).select(CONSENT_LOG_TIMELINE_SELECT)",
-      'src/lib/crm.functions.ts: exportCrmLeadsCsv: .from(?).select("*")',
-      'src/lib/crm.functions.ts: listCrmLeads: .from(?).select("*")',
       "src/lib/crm.functions.ts: listStaffUsers: .from(profiles).select(cols)",
     ]);
   });
@@ -1760,6 +1758,7 @@ describe("stan repozytorium", () => {
       "admin_crm_set_lifecycle_stage: authenticated: p_lead_id,p_stage",
       "admin_journey_lead_enrollments: authenticated: p_lead_id",
       "crm_enqueue_lead_push: authenticated: p_endpoint_id,p_lead_id",
+      "crm_leads_marketing_consent_grant: authenticated: p_lead_ids",
       "crm_leads_marketing_consent_withdraw: authenticated: p_lead_ids",
       "has_role: authenticated: _role,_user_id",
       "has_role: authenticated: _role,_user_id",

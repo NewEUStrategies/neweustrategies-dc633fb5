@@ -139,11 +139,11 @@ describe("obudowa - kto w ogóle może wołać te funkcje", () => {
   // więc jedyne, co można tu uczciwie przybić, to DEKLARACJA bramki. TRZY różne
   // bramki, bo to trzy różne zasoby - zrównanie ich z powrotem do `requireStaff`
   // ma być czerwonym testem, a nie niezauważoną regresją.
-  it("import listy (dane najemcy) stoi na roli redakcyjnej", () => {
-    // Import cudzych danych osobowych bez bramki stanąłby otworem dla każdego
-    // zalogowanego - i to jest jedyna z trzech funkcji, która jest tenantowa.
+  it("import listy (dane najemcy) stoi na administratorze i redaktorze - BEZ autora", () => {
+    // Import dopisuje adresy jako potwierdzone, ze zgodą marketingową, spod
+    // service_role. RLS tabeli autora nie wpuszcza, a `requireStaff` wpuszczał.
     expect(serverFnMeta(importNewsletterSubscribers)?.middleware).toEqual([
-      { __mw: "requireStaff" },
+      { __mw: "requireAdminEditor" },
     ]);
   });
 
