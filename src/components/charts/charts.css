@@ -418,15 +418,13 @@
   stroke-width: 2px;
 }
 
-/* TABELA KLUCZA obok pierścienia. Wskazany wiersz oznaczony WAGĄ FONTU
-   i promocją koloru liczb z recesywnego na pełny tusz - nigdy tłem: wash pod
-   próbką koloru zmieniałby przez kontrast jednoczesny jej wygląd, czyli
-   podświetlenie fałszowałoby klucz. Szerokości kolumn są stałe (`colgroup`
-   w komponencie), więc pogrubienie nie rozpycha tabeli. */
-.neh-chart .neh-pie-key tr[data-active="true"] th,
-.neh-chart .neh-pie-key tr[data-active="true"] td {
-  font-weight: 650;
+/* TABELA KLUCZA obok pierścienia. Wskazany wiersz ma GRUBSZĄ KRESKĘ i pełny
+   tusz - nigdy tło: wash pod próbką koloru zmieniałby przez kontrast
+   jednoczesny jej wygląd, czyli podświetlenie fałszowałoby klucz. Kreska, a nie
+   grubszy krój, bo ten jest szerszy: łamał napis i karta rosła pod kursorem. */
+.neh-chart .neh-pie-key tr[data-active="true"] :is(th, td) {
   color: var(--foreground);
+  -webkit-text-stroke: 0.4px;
 }
 /* Telefon i trzecia część strony: liczby tyle, ile zajmują, reszta dla nazwy. */
 @container (max-width: 400px) {
@@ -578,6 +576,7 @@
 /* Ćwiartka kolumny: na tekst zostaje ok. 90 px, więc wartość stoi pod nazwą, a cztery przyciski ramy w rzędzie. */
 @container (max-width: 200px) {
   .neh-tools .neh-btn {
+    min-width: 24px;
     padding: 0 2px;
   }
   .neh-tooltip {
@@ -735,7 +734,9 @@
 .neh-tools {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
 }
 .neh-btn {
   display: inline-flex;

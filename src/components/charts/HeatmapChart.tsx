@@ -469,19 +469,25 @@ export function HeatmapChart({
   // (sekcja 8: podaj n). Siatka 8 na 9 z dwiema policzonymi parami wygląda
   // tak samo jak siatka wypełniona, a znaczy co innego, więc liczba stoi
   // w legendzie, a nie w dymku - dymka nie ma ani w druku, ani na zrzucie.
-  const legendParts = [
-    legendTitle,
-    `${t("heatmap.table.count")} ${formatChartValue(model.filled, lang, "")}`,
-  ];
-  const legendHead = legendParts.join(ADDRESS_SEP);
-  const legendLines = textWidth(legendHead, FONT_AXIS) <= right ? [legendHead] : legendParts;
-  const lineWidths = legendLines.map((line) => textWidth(line, FONT_AXIS));
+  const nameWidth = (text: string): number => textWidth(text, FONT_AXIS);
+  const shortTitle = clipToWidth(legendTitle, right, nameWidth);
+  const count = `${t("heatmap.table.count")} ${formatChartValue(model.filled, lang, "")}`;
   const gapW =
-    model.gaps > 0
-      ? textWidth(t("heatmap.legend.empty"), FONT_AXIS) + LEGEND_BAND_H + 3 * LABEL_AIR
-      : 0;
+    model.gaps > 0 ? nameWidth(t("heatmap.legend.empty")) + LEGEND_BAND_H + 3 * LABEL_AIR : 0;
+  const rowsOf = (lines: string[]): number =>
+    lines.length + (nameWidth(lines[lines.length - 1]) + gapW > right ? 1 : 0);
+  // W najniższym wykresie na trzeci wiersz legendy brakuje miejsca: licznik zostaje w tabeli.
+  const spare = height - PAD_TOP - COLUMN_AXIS_H - LEGEND_H - MIN_INNER_H;
+  const legendHead = legendTitle + ADDRESS_SEP + count;
+  const legendLines =
+    nameWidth(legendHead) <= right
+      ? [legendHead]
+      : (rowsOf([shortTitle, count]) - 1) * LEGEND_ROW_H <= spare
+        ? [shortTitle, count]
+        : [shortTitle];
+  const lineWidths = legendLines.map(nameWidth);
   const lastRowW = lineWidths[lineWidths.length - 1] + gapW;
-  const legendRows = legendLines.length + (lastRowW > right ? 1 : 0);
+  const legendRows = rowsOf(legendLines);
 
   // `useTapAwayDismiss` MUSI stać przed jakimkolwiek wczesnym wyjściem - hooki
   // nie mogą się warunkowo pomijać, a wyjście "pusta macierz" jest niżej.
@@ -535,12 +541,14 @@ export function HeatmapChart({
   // więc raz, w nagłówku legendy.
   const cellTexts = useMemo(() => {
     if (!heatmapValueLabelFit(model, { cellWidth: cellW, cellHeight: cellH })) return null;
-    const written = [formatChartValue, formatAxisTick].map((format) =>
-      model.cells.map((cell) => (cell.value === null ? "-" : format(cell.value, lang))),
-    );
-    const fit = (texts: string[]): boolean =>
-      texts.every((text) => textWidth(text, FONT_AXIS, 600) <= cellW);
-    return written.find(fit) ?? null;
+    // Bez prześwitu sąsiednie liczby czytają się jak jedna; skróconą kończy słowo.
+    const written = (format: typeof formatAxisTick, air: number): string[] | null => {
+      const texts = model.cells.map((cell) =>
+        cell.value === null ? "-" : format(cell.value, lang),
+      );
+      return texts.every((text) => textWidth(text, FONT_AXIS, 600) + air <= cellW) ? texts : null;
+    };
+    return written(formatChartValue, LABEL_AIR) ?? written(formatAxisTick, LABEL_AIR / 2);
   }, [model, cellW, cellH, lang, textWidth]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -669,8 +677,6 @@ export function HeatmapChart({
   // pełnego napisu jest zakazany (sekcja 4), a przy mapie ciepła etykieta osi
   // jest WARTOŚCIĄ PARAMETRU - jej utrata znaczy, że nie wiadomo, czego dotyczy
   // cały wiersz albo cała kolumna.
-  const nameWidth = (text: string): number => textWidth(text, FONT_AXIS);
-
   const table = heatmapTable(model);
 
   // DYMEK DAJE TO, CZEGO KOLOR DAĆ NIE MOŻE: dokładną liczbę i przedział
@@ -995,6 +1001,7 @@ export function HeatmapChart({
                 {line}
               </tspan>
             ))}
+            {shortTitle !== legendTitle && <title>{legendTitle}</title>}
           </text>
 
           {showBand &&

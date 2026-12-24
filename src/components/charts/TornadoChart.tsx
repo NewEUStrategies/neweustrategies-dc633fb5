@@ -467,9 +467,12 @@ export function TornadoChart({
 
   // WYNIK BAZOWY stoi nad swoją linią, ale nie wychodzi za rysunek i nie
   // wchodzi na „Parametr". Gdy obok tej nazwy jest na niego za mało miejsca,
-  // ma wiersz powyżej; w kolumnie węższej niż on sam zostaje sama liczba.
+  // ma wiersz powyżej; w kolumnie węższej niż on sam zostaje liczba z jednostką,
+  // a przy długiej jednostce sama liczba.
   const baseFull = t("tornado.base.label", { value: num(model.base) });
-  const baseText = textWidth(baseFull, FONT_AXIS, 600) > width ? num(model.base) : baseFull;
+  const baseText =
+    [baseFull, num(model.base)].find((text) => textWidth(text, FONT_AXIS, 600) <= width) ??
+    formatChartValue(model.base ?? 0, lang);
   const baseHalf = textWidth(baseText, FONT_AXIS, 600) / 2;
   const baseFrom = labelBlock + 2 * baseHalf > width ? 0 : labelBlock;
 

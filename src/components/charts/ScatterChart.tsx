@@ -119,7 +119,6 @@ import {
   type ScatterModel,
   type ScatterPoint,
 } from "@/lib/charts/kinds/scatter";
-import { visibleIndices } from "@/lib/charts/labels";
 import {
   axisName,
   clipToWidth,
@@ -127,6 +126,7 @@ import {
   placeLabel,
   placePointLabels,
   segmentBoxes,
+  spacedTicks,
   type LabelBox,
   type LabelPlace,
 } from "@/lib/charts/pointLabels";
@@ -148,7 +148,6 @@ import {
   pointerToPlot,
   type PlotPoint,
 } from "@/lib/charts/plot";
-import { estimateLabelWidth } from "@/lib/charts/measureText";
 import { SCATTER_LABELS_MAX_POINTS } from "@/lib/charts/valueLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -198,17 +197,6 @@ const MARKER_EDGE_PAD = SCATTER_MARKER_R + SCATTER_MARKER_STROKE;
  * pozycja, a ta zostaje nieruchoma (sekcja 6).
  */
 const MARKER_HOVER_GROWTH = 1;
-
-/**
- * Minimalny odstęp między etykietami podziałki osi X, w pikselach.
- *
- * Ta sama liczba i to samo wyprowadzenie co w histogramie: etykieta liczby
- * przy `FONT_AXIS` zajmuje około 34 px (pięć znaków plus powietrze), więc
- * podziałki gęstsze niż to stykałyby się bokami. Przerzedzamy co n-tą,
- * zostawiając pierwszą i ostatnią - bez nich nie wiadomo, jaki zakres
- * pokazuje rysunek (sekcja 4, pierwszy szczebel drabiny kolizji).
- */
-const TICK_LABEL_MIN_PX = 34;
 
 /** Odsunięcie etykiety trendu od końca odcinka - ze skali odstępów sekcji 3. */
 const TREND_LABEL_PAD = 8;
@@ -387,13 +375,11 @@ export function ScatterChart({
     // MIERZ, POTEM UKŁADAJ (sekcja 4): margines lewy wynika ze szerokości
     // najszerszej etykiety podziałki plus zapas na tytuł osi. Odwrotna
     // kolejność jest jedyną przyczyną uciętych etykiet.
-    const tickW = Math.max(
-      ...yScale.ticks.map((tk) => estimateLabelWidth(formatAxisTick(tk, lang), FONT_AXIS)),
-      0,
-    );
+    const tickWidth = (tick: number): number => textWidth(formatAxisTick(tick, lang), FONT_AXIS);
+    const tickW = Math.max(...yScale.ticks.map(tickWidth), 0);
     const padLeft = Math.max(PAD_LEFT_MIN, Math.ceil(tickW) + PAD_SIDE + AXIS_TITLE_PX);
-    const lastTick = formatAxisTick(xScale.ticks[xScale.ticks.length - 1], lang);
-    const padRight = lastTickPad(textWidth(lastTick, FONT_AXIS) - 2 * MARKER_EDGE_PAD, width);
+    const lastTick = xScale.ticks[xScale.ticks.length - 1];
+    const padRight = lastTickPad(tickWidth(lastTick) - 2 * MARKER_EDGE_PAD, width);
     const innerW = Math.max(MIN_INNER_W, width - padLeft - padRight);
     const innerH = Math.max(MIN_INNER_H, height - PAD_TOP - X_AXIS_H);
     const left = padLeft;
@@ -467,15 +453,6 @@ export function ScatterChart({
     const posInWalk = new Map<number, number>();
     walk.forEach((flat, pos) => posInWalk.set(flat, pos));
 
-    // Przerzedzenie etykiet podziałki X: co n-tą, licząc n z rzeczywistej
-    // szerokości najszerszej etykiety, a nie ze stałej liczby podziałek.
-    const xTickW = Math.max(
-      ...xScale.ticks.map((tk) => estimateLabelWidth(formatAxisTick(tk, lang), FONT_AXIS)),
-      TICK_LABEL_MIN_PX,
-    );
-    const perTick = xScale.ticks.length > 1 ? innerW / (xScale.ticks.length - 1) : innerW;
-    const xTickStep = Math.max(1, Math.ceil(xTickW / Math.max(perTick, 1)));
-
     return {
       xScale,
       yScale,
@@ -496,9 +473,84 @@ export function ScatterChart({
       trends,
       walk,
       posInWalk,
-      xTickStep,
+      xTicks: spacedTicks(xScale.ticks, tickWidth, toX(lastTick) - toX(xScale.ticks[0])),
     };
   }, [model, height, width, lang, textWidth]);
+
+  // NAPISY W POLU RYSUNKU rozstawiane po kolei: każdy omija postawione przed
+  // nim. Najpierw podpisy trendów, potem nazwy punktów. RAZ na układ, nie przy
+  // każdym `pointermove`: w tłoku podpis przegląda kilka tysięcy miejsc.
+  const { trendLabels, pointLabels } = useMemo(() => {
+    const { innerW, left, right, top, bottom, markers, trends } = geometry;
+    const plot = { left, right, top, bottom };
+    // Kropka z obwódką i 2 px światła, żeby napis do niej nie przylegał.
+    const dotR = SCATTER_MARKER_R + SCATTER_MARKER_STROKE / 2 + 2;
+    const dots: LabelBox[] = markers.map(({ cx, cy }) => ({
+      left: cx - dotR,
+      right: cx + dotR,
+      top: cy - dotR,
+      bottom: cy + dotR,
+    }));
+    const lines = trends.flatMap(segmentBoxes);
+    const trendBoxes: LabelBox[] = [];
+    const trendLabels = trends.map((tr) => {
+      const parts = [
+        t("scatter.trend.r2", { value: formatChartValue(r2ToDisplay(tr.r2), lang) }),
+        t("scatter.trend.n", { count: tr.n }),
+      ];
+      const whole = parts.join(TREND_SEP);
+      const rows = textWidth(whole, FONT_AXIS) <= innerW ? [whole] : parts;
+      const w = Math.max(...rows.map((row) => textWidth(row, FONT_AXIS)));
+      const h = rows.length * TREND_LINE_PX;
+      const away = 1 + h / 2;
+      // Nad odcinkiem i pod nim na całej długości napisu, żeby linia nie szła
+      // przez tekst; `end` to prawy koniec napisu, `gap` - odstęp od linii.
+      const beside = (end: number, gap: number): LabelPlace[] => {
+        const [y1, y2] = [end - w, end].map((x) => {
+          const along = Math.min(tr.x2, Math.max(tr.x1, x)) - tr.x1;
+          return tr.y1 + ((tr.y2 - tr.y1) * along) / (tr.x2 - tr.x1);
+        });
+        return [
+          { x: end, y: Math.min(y1, y2) - away - gap, anchor: "end" },
+          { x: end, y: Math.max(y1, y2) + away + gap, anchor: "end" },
+        ];
+      };
+      const places: LabelPlace[] = [
+        // Za końcem odcinka albo, gdy tam nie ma już pola, tuż przed nim.
+        { x: tr.x2 + TREND_LABEL_PAD, y: tr.y2 - away, anchor: "start" },
+        ...beside(Math.max(tr.x2 - TREND_LABEL_PAD, left + w), 0),
+        // W tłoku: najbliższe wolne miejsce wzdłuż odcinka.
+        ...Array.from({ length: 17 }, (_, i) => i * 3).flatMap((gap) =>
+          Array.from({ length: (innerW - w) / 4 + 1 }, (_, i) => beside(right - i * 4, gap)).flat(),
+        ),
+      ];
+      const place = placeLabel(
+        places,
+        { width: w, height: h },
+        { plot, busy: trendBoxes, avoid: [...dots, ...lines] },
+      );
+      if (place) trendBoxes.push(place.box);
+      return { cloud: tr.cloud, rows, place };
+    });
+    const pointLabels =
+      config.showValues && markers.length <= SCATTER_LABELS_MAX_POINTS
+        ? placePointLabels(
+            markers.map((m) => ({
+              x: m.cx,
+              y: m.cy,
+              width: textWidth(m.point.label, FONT_AXIS, 600),
+            })),
+            {
+              offset: SCATTER_MARKER_R + 4,
+              height: FONT_AXIS,
+              plot,
+              busy: [...trendBoxes, ...dots],
+              avoid: lines,
+            },
+          )
+        : [];
+    return { trendLabels, pointLabels };
+  }, [geometry, textWidth, t, lang, config.showValues]);
 
   const {
     xScale,
@@ -516,7 +568,7 @@ export function ScatterChart({
     trends,
     walk,
     posInWalk,
-    xTickStep,
+    xTicks,
   } = geometry;
 
   /** Jeden nadawca wskazania - kliknięcie i klawisz składają TEN SAM ładunek. */
@@ -824,77 +876,6 @@ export function ScatterChart({
     nameW,
   );
 
-  // NAPISY W POLU RYSUNKU rozstawiane po kolei: każdy omija postawione przed
-  // nim. Najpierw podpisy trendów, potem nazwy punktów.
-  const plot = { left, right, top, bottom };
-  // Kropka z obwódką i 2 px światła, żeby napis do niej nie przylegał.
-  const dotR = SCATTER_MARKER_R + SCATTER_MARKER_STROKE / 2 + 2;
-  const dots: LabelBox[] = markers.map(({ cx, cy }) => ({
-    left: cx - dotR,
-    right: cx + dotR,
-    top: cy - dotR,
-    bottom: cy + dotR,
-  }));
-  const lines = trends.flatMap(segmentBoxes);
-  const trendBoxes: LabelBox[] = [];
-  const trendLabels = trends.map((tr) => {
-    const parts = [
-      t("scatter.trend.r2", { value: liczba(r2ToDisplay(tr.r2), "") }),
-      t("scatter.trend.n", { count: tr.n }),
-    ];
-    const whole = parts.join(TREND_SEP);
-    const rows = textWidth(whole, FONT_AXIS) <= innerW ? [whole] : parts;
-    const w = Math.max(...rows.map((row) => textWidth(row, FONT_AXIS)));
-    const h = rows.length * TREND_LINE_PX;
-    const away = 1 + h / 2;
-    // Nad odcinkiem i pod nim na całej długości napisu, żeby linia nie szła
-    // przez tekst; `end` to prawy koniec napisu, `gap` - odstęp od linii.
-    const beside = (end: number, gap: number): LabelPlace[] => {
-      const [y1, y2] = [end - w, end].map((x) => {
-        const along = Math.min(tr.x2, Math.max(tr.x1, x)) - tr.x1;
-        return tr.y1 + ((tr.y2 - tr.y1) * along) / (tr.x2 - tr.x1);
-      });
-      return [
-        { x: end, y: Math.min(y1, y2) - away - gap, anchor: "end" },
-        { x: end, y: Math.max(y1, y2) + away + gap, anchor: "end" },
-      ];
-    };
-    const place = placeLabel(
-      [
-        // Za końcem odcinka albo, gdy tam nie ma już pola, tuż przed nim.
-        { x: tr.x2 + TREND_LABEL_PAD, y: tr.y2 - away, anchor: "start" },
-        ...beside(Math.max(tr.x2 - TREND_LABEL_PAD, left + w), 0),
-        // W tłoku: najbliższe wolne miejsce wzdłuż odcinka.
-        ...[0, 10, 20, 30, 40].flatMap((gap) =>
-          Array.from({ length: (innerW - w) / 10 + 1 }, (_, i) =>
-            beside(right - i * 10, gap),
-          ).flat(),
-        ),
-      ],
-      { width: w, height: h },
-      { plot, busy: trendBoxes, avoid: [...dots, ...lines] },
-    );
-    if (place) trendBoxes.push(place.box);
-    return { cloud: tr.cloud, rows, place };
-  });
-  const pointLabels =
-    config.showValues && markers.length <= SCATTER_LABELS_MAX_POINTS
-      ? placePointLabels(
-          markers.map((m) => ({
-            x: m.cx,
-            y: m.cy,
-            width: textWidth(m.point.label, FONT_AXIS, 600),
-          })),
-          {
-            offset: SCATTER_MARKER_R + 4,
-            height: FONT_AXIS,
-            plot,
-            busy: [...trendBoxes, ...dots],
-            avoid: lines,
-          },
-        )
-      : [];
-
   return (
     <div ref={revealRef} className={revealClassName(revealState)}>
       <div
@@ -976,26 +957,22 @@ export function ScatterChart({
             </text>
           ))}
 
-          {/* Podziałka osi X - przerzedzona, z ZAWSZE podpisaną pierwszą
-              i ostatnią: bez skrajnych nie wiadomo, jaki zakres pokazuje
-              rysunek. */}
-          {visibleIndices(xScale.ticks.length, xTickStep).map((i) => {
-            const tick = xScale.ticks[i];
-            return (
-              <text
-                key={`tx${tick}`}
-                x={px(toX(tick), left)}
-                y={bottom + 16}
-                textAnchor="middle"
-                fontSize={FONT_AXIS}
-                fill="var(--chart-ink3)"
-                className="tabular-nums"
-                data-role="tick-x"
-              >
-                {formatAxisTick(tick, lang)}
-              </text>
-            );
-          })}
+          {/* Podziałka osi X - przerzedzona; skrajne liczby niosą zakres
+              rysunku, więc odpadają ostatnie. */}
+          {xTicks.map((tick) => (
+            <text
+              key={`tx${tick}`}
+              x={px(toX(tick), left)}
+              y={bottom + 16}
+              textAnchor="middle"
+              fontSize={FONT_AXIS}
+              fill="var(--chart-ink3)"
+              className="tabular-nums"
+              data-role="tick-x"
+            >
+              {formatAxisTick(tick, lang)}
+            </text>
+          ))}
 
           {/* OBIE OSIE JAKO LINIE. Żadna nie jest linią zera: punktowy koduje
               położeniem, więc oś jest tu granicą pola odczytu, a nie krawędzią
@@ -1083,7 +1060,7 @@ export function ScatterChart({
                   y={place.y + 3.5 - ((rows.length - 1) * TREND_LINE_PX) / 2}
                   textAnchor={place.anchor}
                   fontSize={FONT_AXIS}
-                  fill="var(--chart-ink3)"
+                  fill={(paints.length > 1 && paints[cloud]?.textColor) || "var(--chart-ink3)"}
                   className="neh-fade tabular-nums"
                   data-role="trend-label"
                   data-cloud={cloud}

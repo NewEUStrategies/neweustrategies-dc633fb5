@@ -145,8 +145,8 @@ function centreLayout(
   return { size: fit(fit(22)), lines };
 }
 
-/** O tyle napis może wyjść poza łuk: tyle zajmuje obwódka liter. */
-const ARC_SPILL_PX = 2;
+/** O tyle napis może wyjść poza łuk: tyle ma światło litery. */
+const ARC_SPILL_PX = 0.5;
 
 /** Czy prostokąt o środku (x, y) leży w całości na wycinku. */
 function insideSlice(
@@ -254,7 +254,8 @@ export function PieChart({ config, lang, onSelect, ariaLabel }: PieChartProps) {
   const cx = width / 2;
   const cy = height / 2;
   const rOuter = Math.max(40, Math.min(width, height) / 2 - 12);
-  const rInner = donut ? rOuter * 0.62 : 0;
+  // Pierścień ma co najmniej 22 px grubości - tyle, ile zajmuje „35%” pod kątem.
+  const rInner = donut ? Math.min(rOuter * 0.62, rOuter - 22) : 0;
   // PRZERWA 2,5 px LICZONA NA OSI PIERŚCIENIA, czyli w promieniu środkowym -
   // nie stały kąt. Stały kąt dawałby przy pierścieniu wąskim przerwę
   // niewidoczną, a przy szerokim rozjeżdżającą się szczelinę; przerwa
@@ -296,18 +297,30 @@ export function PieChart({ config, lang, onSelect, ariaLabel }: PieChartProps) {
   // przy pierścieniu grubym 38 px mieszczą napis, a przy cienkim nie. Liczymy
   // więc dostępną długość łuku w promieniu środkowym i porównujemy
   // z szerokością napisu oszacowaną tą samą heurystyką, co marginesy osi.
+  const shareText = (s: PieSlice): string => formatPercent(s.share, lang);
   const labelled = slices.filter(
     (s) =>
       (s.endAngle - s.startAngle - 2 * gap) * rMid >=
-      estimateLabelWidth(formatPercent(s.share, lang), 12) + ARC_LABEL_PAD,
+      estimateLabelWidth(shareText(s), 12) + ARC_LABEL_PAD,
   );
+  // Wspólny stopień pisma: 12 px, a w cienkim pierścieniu taki, przy którym
+  // najdłuższy udział mieści się w jego grubości pod każdym kątem.
+  const longest = Math.max(0, ...labelled.map((s) => textWidth(shareText(s), 12, 600)));
+  const shareSize = donut
+    ? Math.min(12, Math.max(10, (12 * (rOuter - rInner)) / Math.hypot(longest, 9)))
+    : 12;
+  const valueSize = Math.min(11, shareSize);
   const labelAt = (s: PieSlice): [number, number] =>
     polar(cx, cy, donut ? rMid : rOuter * 0.66, (s.startAngle + s.endAngle) / 2);
-  const valueFits = (s: PieSlice, unit: string): boolean => {
+  /** Czy wiersz pisma `size` o środku `dy` pod punktem etykiety leży na wycinku. */
+  const rowFits = (s: PieSlice, text: string, dy: number, size: number, weight?: number) => {
     const [lx, ly] = labelAt(s);
-    const w = textWidth(formatChartValue(s.value, lang, unit), 11);
-    return insideSlice(s, [cx, cy, rOuter, rInner], [lx, ly + 7, w, 9]);
+    const w = textWidth(text, size, weight);
+    return insideSlice(s, [cx, cy, rOuter, rInner], [lx, ly + dy, w, size * 0.75]);
   };
+  const valueFits = (s: PieSlice, unit: string): boolean =>
+    rowFits(s, shareText(s), -6, shareSize, 600) &&
+    rowFits(s, formatChartValue(s.value, lang, unit), 7, valueSize);
   // Jednostka stoi też nad rysunkiem, więc gdy choć jedna wartość się z nią nie
   // mieści, schodzi ze wszystkich łuków naraz.
   const arcUnit =
@@ -451,19 +464,19 @@ export function PieChart({ config, lang, onSelect, ariaLabel }: PieChartProps) {
                       x={lx}
                       y={ly + dy}
                       textAnchor="middle"
-                      fontSize={12}
+                      fontSize={shareSize}
                       fill={ink.fill}
                       {...haloProps(ink.halo)}
                       className="neh-arc-label neh-value-label tabular-nums"
                     >
-                      {formatPercent(s.share, lang)}
+                      {shareText(s)}
                     </text>
                     {withValue && (
                       <text
                         x={lx}
                         y={ly + 11}
                         textAnchor="middle"
-                        fontSize={11}
+                        fontSize={valueSize}
                         fill={ink.fill}
                         {...haloProps(ink.halo)}
                         className="neh-arc-label neh-pie-value tabular-nums"
@@ -593,8 +606,8 @@ function PieKeyTable({
 }) {
   // W wąskiej karcie (`charts.css`) kolumny liczb mają szerokość swoich
   // napisów, a resztę dostaje nazwa: stały procent łamał liczbę w środku.
-  // Odstępy i przecinki są węższe od cyfr, a 2 px to zapas na pogrubienie
-  // wskazanego wiersza; długa jednostka schodzi do drugiego wiersza.
+  // Odstępy i przecinki są węższe od cyfr, a długa jednostka schodzi do drugiego
+  // wiersza.
   const column = (texts: string[]) =>
     Math.ceil(
       Math.max(
@@ -602,7 +615,7 @@ function PieKeyTable({
         ...texts.map(
           (text) => estimateLabelWidth(text, 12) - 3 * (text.split(/[\s.,]/).length - 1),
         ),
-      ) + 2,
+      ),
     );
   const number = column(slices.map((s) => formatChartValue(s.value, lang)));
   const value = column(slices.map((s) => formatChartValue(s.value, lang, unit)));
@@ -615,13 +628,8 @@ function PieKeyTable({
       }}
     >
       <caption className="sr-only">{label}</caption>
-      {/* KOLUMNY O STAŁEJ SZEROKOŚCI, i to nie jest kwestia gustu. Wskazany
-          wiersz jest oznaczony WAGĄ FONTU (tak jak wiersz serii we wspólnym
-          tooltipie), a nie tłem: tło leżałoby wprost pod próbką koloru
-          i przez kontrast jednoczesny zmieniałoby jej wygląd, czyli
-          podświetlenie fałszowałoby klucz. Ale przy szerokościach liczonych
-          z treści pogrubienie jednego wiersza rozpycha kolumnę i cała tabela
-          skacze pod kursorem. Stałe kolumny zdejmują ten efekt do zera. */}
+      {/* KOLUMNY O STAŁEJ SZEROKOŚCI: udział i wartość stoją jedna pod drugą
+          także wtedy, gdy nazwy mają różną długość. */}
       <colgroup>
         <col className="w-1/2" />
         <col className="w-[22%]" />

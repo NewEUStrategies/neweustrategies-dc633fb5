@@ -406,7 +406,9 @@ export function PercentStackedChart({
       const x = catCenter(i);
       if (slanted)
         return { x, text: clipToWidth(name, (x - FONT_AXIS / 2) * Math.SQRT2, nameWidth) };
-      return axisName(name, { x, half: (plan.step * band - LABEL_GAP) / 2, width }, nameWidth);
+      // Skrajne nazwy stoją zawsze, więc przy kilku kategoriach dzieli je mniej niż krok.
+      const room = Math.min(plan.step, Math.max(1, n - 1)) * band;
+      return axisName(name, { x, half: (room - LABEL_GAP) / 2, width }, nameWidth);
     });
     const longest = (texts: string[]): number => Math.max(0, ...texts.map(nameWidth));
     const saved = slanted

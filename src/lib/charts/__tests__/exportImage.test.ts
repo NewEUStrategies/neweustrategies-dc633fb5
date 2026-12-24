@@ -119,6 +119,19 @@ describe("svgZWklejonaFarba", () => {
     expect(kopia?.hasAttribute("vector-effect")).toBe(false);
   });
 
+  it("napis zajmuje w pliku tyle miejsca, ile na stronie", () => {
+    const svg = rysunek(`<text>Luty<title>pełna</title></text><text> <tspan>R²</tspan></text>`);
+    for (const [i, el] of svg.querySelectorAll("text, tspan").entries())
+      Object.defineProperty(el, "getComputedTextLength", { value: () => 20.004 + i });
+    const klon = svgZWklejonaFarba(svg);
+    const [luty, pusty, r2] = klon.querySelectorAll("text, tspan");
+    expect([luty, r2].map((el) => el.getAttribute("textLength"))).toEqual(["20", "22"]);
+    expect(luty.getAttribute("lengthAdjust")).toBe("spacingAndGlyphs");
+    // Napis złożony z wierszy ma szerokość każdego z nich, a nie jedną wspólną.
+    expect(pusty.hasAttribute("textLength")).toBe(false);
+    expect(klon.querySelector("title")?.hasAttribute("textLength")).toBe(false);
+  });
+
   it("nie zmienia ORYGINAŁU w drzewie strony", () => {
     // Eksport, który po sobie nie sprząta, zostawiłby na stronie rysunek
     // z zamrożoną farbą - i przełączenie motywu przestałoby na niego działać.

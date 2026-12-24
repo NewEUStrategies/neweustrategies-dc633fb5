@@ -111,6 +111,18 @@ function skalowalnaLinia(oryginal: Element, kopia: Element): void {
   kopia.removeAttribute("vector-effect");
 }
 
+/**
+ * SZEROKOŚĆ NAPISU jak na stronie. Kroju strony nie ma w pliku, a zastępczy bywa
+ * szerszy: napisy, które na stronie stoją obok siebie, w pliku by się zderzały.
+ */
+function szerokoscNapisu(oryginal: Element, kopia: Element): void {
+  if (![...oryginal.childNodes].some((n) => n.nodeType === 3 && n.nodeValue?.trim())) return;
+  const dlugosc = (oryginal as Partial<SVGTextContentElement>).getComputedTextLength?.() ?? 0;
+  if (dlugosc === 0) return;
+  kopia.setAttribute("textLength", String(zaokr(dlugosc)));
+  kopia.setAttribute("lengthAdjust", "spacingAndGlyphs");
+}
+
 /** Czy napis jest wartością, której nie ma sensu wklejać. */
 function pusta(value: string): boolean {
   return value === "" || value === "auto" || value === "normal";
@@ -162,6 +174,7 @@ export function svgZWklejonaFarba(zrodlo: SVGSVGElement): SVGSVGElement {
       if (wartosc !== null && ZAPIS_ARKUSZA.test(wartosc)) kopia.removeAttribute(nazwa);
     }
     skalowalnaLinia(el, kopia);
+    szerokoscNapisu(el, kopia);
     kopia.removeAttribute("class");
     kopia.removeAttribute("style");
   }

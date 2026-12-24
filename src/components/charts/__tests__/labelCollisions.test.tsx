@@ -122,6 +122,26 @@ const PODZIAL = (categories: string[]) => ({
     values: seria(categories.length, 30 + i, 4),
   })),
 });
+/** Trzy równoległe trendy: nad skrajnym i pod nim stoi już sąsiedni. */
+const TRZY_TRENDY = {
+  categories: wiersze(10),
+  series: [
+    { name: "Dochód", values: wiersze(10).map((_, i) => 10 + i * 3) },
+    ...["Miasta", "Wsie", "Regiony"].map((name, s) => ({
+      name,
+      values: wiersze(10).map((_, i) => 14 + 3 * s + 1.2 * i + (i % 2 ? -0.6 : 0.6)),
+    })),
+  ],
+};
+/** Obie osie w tysiącach: „1 400 tys." zajmuje jedną trzecią ćwiartki strony. */
+const TYSIACE = {
+  categories: wiersze(8),
+  series: [
+    { name: "Ludność", values: seria(8, 210_000, 160_000) },
+    { name: "Handel", values: seria(8, 12_500, 11_000) },
+  ],
+};
+const DLUGIE = ["Bezpieczeństwo energetyczne", "Ochrona zdrowia i opieka", "Szkolnictwo wyższe"];
 const PUDELKA = {
   unit: " zł",
   showValues: true,
@@ -146,6 +166,7 @@ const RYSUNKI: Record<string, ReactElement> = {
   rój: <BeeswarmChart config={cfg(ROJ)} lang="pl" />,
   "rozrzut z nazwami": <ScatterChart config={cfg(KRAJE)} lang="pl" />,
   "rozrzut z dwoma trendami": <ScatterChart config={cfg(DWA_TRENDY)} lang="pl" />,
+  "rozrzut w tysiącach": <ScatterChart config={cfg(TYSIACE)} lang="pl" />,
   "mapa ciepła z luką": <HeatmapChart config={cfg(MACIERZ)} lang="pl" />,
   "mapa ciepła obu znaków": <HeatmapChart config={cfg(ODCHYLENIA)} lang="pl" />,
   "mapa ciepła w milionach": <HeatmapChart config={cfg(MILIONY)} lang="pl" />,
@@ -156,6 +177,12 @@ const RYSUNKI: Record<string, ReactElement> = {
     />
   ),
   "stos 100%": <PercentStackedChart config={cfg(PODZIAL(WOJEWODZTWA))} lang="pl" />,
+  "niski stos z dwiema nazwami": (
+    <PercentStackedChart config={cfg({ ...PODZIAL(DLUGIE.slice(0, 2)), height: 200 })} lang="pl" />
+  ),
+  "niski stos z trzema nazwami": (
+    <PercentStackedChart config={cfg({ ...PODZIAL(DLUGIE), height: 200 })} lang="pl" />
+  ),
   pudełkowy: <BoxplotChart config={cfg(PUDELKA)} lang="pl" />,
   pierścień: <PieChart config={cfg({ ...UDZIALY, kind: "donut" })} lang="pl" />,
   koło: <PieChart config={cfg({ ...UDZIALY, kind: "pie" })} lang="pl" />,
@@ -188,6 +215,12 @@ describe("co ustępuje, gdy brakuje miejsca", () => {
     );
   });
 
+  it("tornado: przy długiej jednostce zostaje sama liczba bazy", () => {
+    const dane = { ...TORNADO, unit: " MWh na mieszkańca" };
+    const root = draw(<TornadoChart config={cfg(dane)} lang="pl" />, 134);
+    expect(role(root, "base-label")).toEqual(["1200"]);
+  });
+
   it("rój: liczebność skraca się do „n =”", () => {
     const n = (width: number) =>
       all(draw(RYSUNKI["rój"], width), ".neh-bee-n").map((e) => labelRect(e).text);
@@ -205,6 +238,15 @@ describe("co ustępuje, gdy brakuje miejsca", () => {
       expect(napisy.length).toBeGreaterThan(1);
       expect(napisy.flatMap(labelRows).flatMap((r) => kropkiPod(root, r))).toEqual([]);
     }
+  });
+
+  it.each([720, 260])("rozrzut: podpis trendu ma barwę swojej chmury (%i px)", (width) => {
+    // Podpis środkowego trendu nie ma miejsca, z którego do swojej prostej byłoby bliżej.
+    const root = draw(<ScatterChart config={cfg(TRZY_TRENDY)} lang="pl" />, width);
+    const podpisy = all(root, "[data-role='trend-label']");
+    expect(podpisy).toHaveLength(3);
+    expect(new Set(podpisy.map((el) => el.getAttribute("fill"))).size).toBe(3);
+    expect(podpisy.flatMap(labelRows).flatMap((r) => kropkiPod(root, r))).toEqual([]);
   });
 
   it.each([720, 260, 134])("rozrzut: nazwa stoi najbliżej własnej kropki (%i px)", (width) => {
@@ -253,6 +295,35 @@ describe("co ustępuje, gdy brakuje miejsca", () => {
     expect(role(draw(luka, 134), "legend-head")).toEqual(["Skala (mld zł)", "Komórki 14"]);
   });
 
+  it.each([
+    // Komórka ma 52,7 px: „1 250 400" zostawiłoby 1,4 px prześwitu, a „1,3 mln" - 0,9 px.
+    ["na zapis skrócony", 5.7, ["1,3 mln"]],
+    ["do dymka", 7.4, []],
+  ])("mapa ciepła: liczba dzielona włosem od sąsiedniej przechodzi %s", (_, znak, pierwsza) => {
+    withCanvas(
+      (text) => text.length * znak,
+      () => {
+        const root = draw(RYSUNKI["mapa ciepła w milionach"], 720);
+        expect(role(root, "cell-value").slice(0, 1)).toEqual(pierwsza);
+      },
+    );
+  });
+
+  it("mapa ciepła: w najniższym wykresie legenda zostaje na rysunku, a jej długi tytuł jest skrócony", () => {
+    const niska = { ...MACIERZ, height: 160, unit: " MWh na mieszkańca rocznie" };
+    const root = draw(<HeatmapChart config={cfg(niska)} lang="pl" />, 134);
+    const dol = all(root, "[data-role^='legend']").map((el) =>
+      el.tagName === "rect"
+        ? Number(el.getAttribute("y")) + Number(el.getAttribute("height"))
+        : Math.max(...labelRows(el).map((r) => r.y)),
+    );
+    expect(dol.length).toBeGreaterThan(3);
+    expect(Math.max(...dol)).toBeLessThanOrEqual(160);
+    const glowa = root.querySelector("[data-role='legend-head']") as Element;
+    expect(role(root, "legend-head")[0]).toMatch(/^Skala \(MWh.*…$/);
+    expect(glowa.querySelector("title")?.textContent).toBe("Skala (MWh na mieszkańca rocznie)");
+  });
+
   it("pudełkowy: mediana stoi obok pudła, potem w nim, a na końcu tylko w dymku", () => {
     const dwie = { ...PUDELKA, series: PUDELKA.series.slice(0, 2) };
     const obok = draw(<BoxplotChart config={cfg(dwie)} lang="pl" />, 720);
@@ -283,6 +354,23 @@ describe("co ustępuje, gdy brakuje miejsca", () => {
     }
   });
 
+  it.each([134, 125])("pierścień w ćwiartce (%i px): każdy udział leży na swoim łuku", (width) => {
+    // Jasna cyfra poza łukiem znika na jasnej płycie.
+    const dane = { ...UDZIALY, kind: "donut", palette: "categorical", showValues: false };
+    const root = draw(<PieChart config={cfg(dane)} lang="pl" />, width);
+    const luk = all(root, "[data-role='slice']")[0].getAttribute("d") ?? "";
+    const [zewnetrzny, wewnetrzny] = [...luk.matchAll(/A([\d.]+)/g)].map((m) => Number(m[1]));
+    const udzialy = all(root, "text.neh-value-label").flatMap(labelRows);
+    expect(udzialy.map((r) => r.text)).toEqual(["39%", "24%", "18%"]);
+    for (const { left, right, y } of udzialy) {
+      const rogi = [left, right].flatMap((x) =>
+        [y - 4, y].map((wys) => Math.hypot(x - width / 2, wys - 160)),
+      );
+      expect(Math.max(...rogi)).toBeLessThanOrEqual(zewnetrzny + 0.5);
+      expect(Math.min(...rogi)).toBeGreaterThanOrEqual(wewnetrzny - 0.5);
+    }
+  });
+
   it("klucz pod tarczą: kolumna mieści całą liczbę, a za długa jednostka zostawia miejsce nazwie", () => {
     const kolumna = (unit: string): number => {
       const dane = {
@@ -294,8 +382,8 @@ describe("co ustępuje, gdy brakuje miejsca", () => {
       const klucz = root.querySelector<HTMLElement>("table.neh-pie-key");
       return Number.parseFloat(klucz?.style.getPropertyValue("--pie-value-w") ?? "");
     };
-    // W przeglądarce „41 250,5 mln zł" ma 85 px, a w pogrubionym wierszu 89 px.
-    expect(kolumna(" mln zł")).toBeGreaterThanOrEqual(90);
+    // W przeglądarce „41 250,5 mln zł" ma 85 px.
+    expect(kolumna(" mln zł")).toBeGreaterThanOrEqual(86);
     const waska = kolumna(" tys. ton ekwiwalentu dwutlenku węgla");
     expect(waska).toBeGreaterThan(50);
     expect(waska).toBeLessThanOrEqual(112);
