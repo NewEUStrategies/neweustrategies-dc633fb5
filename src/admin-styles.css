@@ -1421,9 +1421,20 @@ aside[data-sidebar="sidebar"],
   line-height: 1rem;
 }
 .event-dialog-compact
-  :is(input, button, [role="combobox"]):not([type="checkbox"]):not([role="switch"]):not(.h-auto) {
+  :is(input, button, [role="combobox"]):not([type="checkbox"], [type="radio"]):not(
+    [role="switch"]
+  ):not(.h-auto) {
   min-height: 2rem;
   height: 2rem;
+}
+/* Na dotyku lista wyboru ma 44 px; pole tekstowe w tym samym oknie ma tę samą wysokość. */
+@media (pointer: coarse) {
+  .event-dialog-compact.event-dialog-compact
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]):not([role="switch"]):not(
+      .h-auto
+    ) {
+    min-height: 2.75rem;
+  }
 }
 .event-dialog-compact textarea {
   font-size: inherit;

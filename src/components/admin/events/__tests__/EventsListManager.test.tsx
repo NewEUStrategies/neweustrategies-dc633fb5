@@ -239,6 +239,11 @@ vi.mock("@/lib/events/useEventTypes", () => ({
   useEventTypes: () => ({ data: h.types }),
 }));
 
+vi.mock("@/components/admin/events/organisms/EventSalesSettingsDialog", () => ({
+  EventSalesSettingsDialog: ({ event }: { event: { id: string } | null }) =>
+    event === null ? null : <div data-testid="okno-ceny">{event.id}</div>,
+}));
+
 vi.mock("@/lib/admin/community", () => ({
   deleteEvent: (id: string) => {
     h.deleted.push(id);
@@ -1200,6 +1205,22 @@ describe("nowa edycja z zaznaczonego wiersza", () => {
 
     expect(screen.getByText("adminEvents.list.select.count(count=2)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: KOPIA })).toBeNull();
+  });
+
+  it("redaktor otwiera cenę i zapisy, a nie studio, do którego nie ma wstępu", async () => {
+    await panelZWierszami({}, { canManage: false });
+    fireEvent.click(przycisk("adminEvents.list.row.salesAction(title=Kongres)"));
+
+    expect(screen.getByTestId("okno-ceny").textContent).toBe("ev-1");
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
+  it("administrator nadal wchodzi z listy do studia", async () => {
+    await panelZWierszami();
+    fireEvent.click(przycisk("adminEvents.list.row.editAction(title=Kongres)"));
+
+    expect(ostatniAdres().to).toBe("/admin/events/$eventId/general");
+    expect(screen.queryByTestId("okno-ceny")).toBeNull();
   });
 
   it("bez roli administratora: ani tworzenia, ani kopii, ani usuwania", async () => {

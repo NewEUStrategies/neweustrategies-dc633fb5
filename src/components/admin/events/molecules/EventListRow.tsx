@@ -41,9 +41,11 @@ import {
   ExternalLink,
   Mic,
   MoveVertical,
+  Pencil,
   Video,
 } from "@/lib/lucide-shim";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
@@ -281,6 +283,7 @@ export function EventListRow({
   speakersCount,
   editLabel,
   onEdit,
+  editButtonText = null,
   publicHref,
   publicLabel,
   hasStream,
@@ -316,6 +319,11 @@ export function EventListRow({
   speakersCount: number;
   editLabel: string;
   onEdit: () => void;
+  /**
+   * Widoczny napis akcji pod tytułem - dla redaktora, któremu tytuł nie otwiera
+   * studia, tylko okno z ceną i zapisami. `null` = sam tytuł.
+   */
+  editButtonText?: string | null;
   /** Adres strony publicznej; `null` dla szkicu - nie ma czego otwierać. */
   publicHref: string | null;
   publicLabel: string;
@@ -382,6 +390,19 @@ export function EventListRow({
             </Badge>
           ))}
         </div>
+        {/* Własna linia: przy plakietkach przycisk stał raz obok, raz pod nimi. */}
+        {editButtonText === null ? null : (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-1.5 h-7 gap-1.5 px-2 text-xs"
+            onClick={onEdit}
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            {editButtonText}
+            <span className="sr-only">: {title}</span>
+          </Button>
+        )}
       </TableCell>
 
       <TableCell className="align-top">

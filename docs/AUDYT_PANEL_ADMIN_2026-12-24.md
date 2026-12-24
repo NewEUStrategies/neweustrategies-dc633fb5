@@ -82,7 +82,7 @@ GitHub Actions kończy każde zadanie bez uruchomienia, bo budżet organizacji j
 
 ## Decyzje podjęte (2026-12-24)
 
-- **Cena biletu:** redaktor może zmieniać cenę, link do spotkania i tryb zapisów. Baza na to pozwala i pilnuje tego test. Studio wydarzenia otwiera jednak tylko administrator, więc redaktor nie ma dziś ekranu z tym polem.
+- **Cena biletu:** redaktor może zmieniać cenę, link do spotkania i tryb zapisów. Baza na to pozwala i pilnuje tego test. Studio wydarzenia otwiera tylko administrator, więc redaktor ma na liście wydarzeń osobne okno „Cena i zapisy” z tymi polami (przy rejestracji zewnętrznej także z jej adresem). Okno nie nadpisuje zmian, które ktoś zapisał w międzyczasie.
 - **Kupony:** istniejące kody z samą datą działają do końca ostatniego dnia (wpis 0489). Kody biletowe z godziną zostają bez zmian.
 - **Ustawienia bez efektu:** usunięte z panelu, a zapisane wartości zostają w bazie. Zniknęły: ikona, logo i adres strony, e-mail administratora, język, strefa, formaty daty i czasu oraz pierwszy dzień tygodnia; w opcjach motywu układ nagłówka, menu główne, wyszukiwarka, nagłówek mobilny, przyciski logowania, logo organizacji, zakładki, domyślny rozmiar przycisku i etykieta nad polem. Pole „Logo wydawcy” w SEO pokazuje teraz tylko to, czego używa strona.
 

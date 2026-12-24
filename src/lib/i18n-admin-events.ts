@@ -174,8 +174,29 @@ export const adminEventsPl = {
         chathamHouse: "Chatham House",
         membersOnly: "Tylko członkowie",
         editAction: "Edytuj wydarzenie {{title}}",
+        salesAction: "Cena i zapisy: {{title}}",
         openPublicAction: "Otwórz stronę wydarzenia {{title}}",
         noDate: "Bez terminu",
+      },
+
+      // Okno redaktora: tylko cena, adres spotkania i tryb zapisów.
+      salesSettings: {
+        title: "Cena i zapisy",
+        loading: "Wczytuję ustawienia wydarzenia…",
+        loadFailed: "Nie udało się wczytać ustawień tego wydarzenia.",
+        retry: "Spróbuj ponownie",
+        formHint: "Uczestnik wypełnia formularz zgłoszenia przygotowany przez administratora.",
+        urlHint: "Pełny adres https, na który odeślemy zapisujących się.",
+        priceHint: "Na przykład 250,00. Puste pole znaczy „wydarzenie bezpłatne”.",
+        joinUrlLabel: "Link do spotkania",
+        joinUrlHint: "Pełny adres https. Widzą go tylko uczestnicy z dostępem.",
+        cancel: "Anuluj",
+        save: "Zapisz",
+        saving: "Zapisuję…",
+        saved: "Zapisano cenę i zapisy",
+        saveFailed: "Nie udało się zapisać zmian. Spróbuj ponownie.",
+        changedElsewhere:
+          "Ktoś zmienił to wydarzenie, zanim zapisano Twoje zmiany. Wczytaliśmy aktualne ustawienia - wprowadź zmiany jeszcze raz.",
       },
 
       status: {
@@ -1443,8 +1464,28 @@ export const adminEventsEn = {
         chathamHouse: "Chatham House",
         membersOnly: "Members only",
         editAction: "Edit the {{title}} event",
+        salesAction: "Price and sign-ups: {{title}}",
         openPublicAction: "Open the public page of {{title}}",
         noDate: "No date",
+      },
+
+      salesSettings: {
+        title: "Price and sign-ups",
+        loading: "Loading the event settings…",
+        loadFailed: "The settings of this event could not be loaded.",
+        retry: "Try again",
+        formHint: "The attendee fills in the application form prepared by an administrator.",
+        urlHint: "A full https address we send people to when they sign up.",
+        priceHint: "For example 250.00. An empty field means the event is free.",
+        joinUrlLabel: "Meeting link",
+        joinUrlHint: "A full https address. Only attendees with access can see it.",
+        cancel: "Cancel",
+        save: "Save",
+        saving: "Saving…",
+        saved: "Price and sign-ups saved",
+        saveFailed: "The changes could not be saved. Try again.",
+        changedElsewhere:
+          "Someone changed this event before your changes were saved. The current settings are loaded - please make your changes again.",
       },
 
       status: {

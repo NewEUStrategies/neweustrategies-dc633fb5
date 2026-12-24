@@ -13,6 +13,7 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [ ] Wyszukiwanie użycia pliku w pozostałych modułach i pokazanie go przed usunięciem.
 - [ ] Informacja o obciętej liście: linki prezentowe, dziennik, zgłoszenia, kontakt, kalendarz, relacja na żywo.
 - [x] Decyzje: redaktor zmienia cenę biletu, stare kupony działają do końca ostatniego dnia, pola bez efektu usunięte z panelu.
+- [x] Okno „Cena i zapisy” dla redaktora na liście wydarzeń.
 - [ ] Pozostałe decyzje właściciela z ostatniej sekcji dokumentu.
 
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)

@@ -41,7 +41,6 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import {
   colorPickerInputs,
-  colorPickerResets,
   controlFor,
   mountSettingsPane,
   paneToastSpies,

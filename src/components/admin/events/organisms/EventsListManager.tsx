@@ -40,6 +40,7 @@ import { Table, TableBody, TableHeader } from "@/components/ui/table";
 import { AdminCatalogListState } from "@/components/admin/molecules/AdminCatalogListState";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { EventSalesSettingsDialog } from "@/components/admin/events/organisms/EventSalesSettingsDialog";
 import { EventListFilters } from "@/components/admin/events/molecules/EventListFilters";
 import {
   EventListHeaderRow,
@@ -300,6 +301,9 @@ export function EventsListManager({
   // zastosowania: filtr jest wart linku, a „mam zaznaczone trzy wiersze” nie -
   // adres otwierajacy komus zaznaczenie przed operacja masowa to pulapka.
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+
+  /** Wydarzenie otwarte w oknie redaktora „Cena i zapisy”. */
+  const [salesEvent, setSalesEvent] = useState<{ id: string; title: string } | null>(null);
 
   const rowIds = useMemo(() => rows.map((row) => row.id), [rows]);
 
@@ -602,19 +606,31 @@ export function EventsListManager({
                     registrationsCount={row.going_count}
                     registrationNotes={registrationNotesFor(row)}
                     speakersCount={row.speakers_count}
-                    editLabel={t("adminEvents.list.row.editAction", { title })}
+                    editLabel={t(
+                      canManage
+                        ? "adminEvents.list.row.editAction"
+                        : "adminEvents.list.row.salesAction",
+                      { title },
+                    )}
+                    editButtonText={canManage ? null : t("adminEvents.list.salesSettings.title")}
                     // EDYCJA PROWADZI DO STUDIA, nie do starej listy w sekcji
                     // społeczności z wydarzeniem wyszukanym po slugu. Tamten
                     // adres dawał wynik wyszukiwania, a nie wydarzenie: jeden
                     // formularz z częścią pól i zero dojścia do stron, brandingu
                     // czy zapisów. Studio otwiera to samo wydarzenie ze wszystkimi
                     // sekcjami i bez pośrednika w postaci frazy szukania.
-                    onEdit={() =>
+                    // REDAKTOR nie ma studia (odmowa roli), więc dostaje okno
+                    // z tym, co wolno mu zmienić: ceną, linkiem i trybem zapisów.
+                    onEdit={() => {
+                      if (!canManage) {
+                        setSalesEvent({ id: row.id, title });
+                        return;
+                      }
                       void navigate({
                         to: "/admin/events/$eventId/general",
                         params: { eventId: row.id },
-                      })
-                    }
+                      });
+                    }}
                     publicHref={row.status === "published" ? `/events/${row.slug}` : null}
                     publicLabel={t("adminEvents.list.row.openPublicAction", { title })}
                     hasStream={row.has_stream}
@@ -653,6 +669,8 @@ export function EventsListManager({
           }
         />
       </AdminCatalogListState>
+
+      <EventSalesSettingsDialog event={salesEvent} onClose={() => setSalesEvent(null)} />
 
       <Dialog open={confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(false)}>
         <DialogContent className="event-dialog-compact">
