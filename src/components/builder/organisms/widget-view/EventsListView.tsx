@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
@@ -166,7 +167,7 @@ function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }:
   return (
     <AppLink
       href={`/events/${row.slug}`}
-      className="group flex items-center gap-4 rounded-[6px] border border-border/60 bg-card p-3 transition-colors hover:border-[color:var(--speakers-accent,var(--brand))]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50"
+      className="group flex flex-wrap items-center gap-4 rounded-[6px] border border-border/60 bg-card p-3 transition-colors hover:border-[color:var(--speakers-accent,var(--brand))]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50"
       aria-label={title}
     >
       <div
@@ -178,13 +179,13 @@ function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }:
           {dateBlock ? dateBlock.month : ""}
         </span>
       </div>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-20 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
           {showKindBadge && <KindBadge kind={row.kind} lang={lang} />}
           {countdown && <CountdownChip label={countdown} />}
           {going !== null && going > 0 && <RsvpChip going={going} lang={lang} />}
         </div>
-        <h3 className="cms-post-title truncate font-display text-sm font-semibold text-foreground">
+        <h3 className="cms-post-title font-display text-sm font-semibold text-foreground">
           {title}
         </h3>
         <p className="truncate text-xs text-muted-foreground">
@@ -243,24 +244,14 @@ export function EventsListView({
 
   const accentStyle = eventAccentStyle(c.accentColor, mode);
 
-  const gridClass =
-    columns === 2
-      ? "sm:grid-cols-2"
-      : columns === 4
-        ? "sm:grid-cols-2 lg:grid-cols-4"
-        : "sm:grid-cols-2 lg:grid-cols-3";
+  const cardGrid = { ...tileGrid(columns), className: "grid gap-4 sm:gap-5" };
 
   return (
     <section className="cms-event-list space-y-5" style={accentStyle}>
       {heading ? <h2 className="cms-block-heading text-foreground">{heading}</h2> : null}
 
       {eventsQ.isLoading ? (
-        <div
-          aria-hidden
-          className={
-            variant === "cards" ? `grid grid-cols-1 gap-4 sm:gap-5 ${gridClass}` : "space-y-2"
-          }
-        >
+        <div aria-hidden {...(variant === "cards" ? cardGrid : { className: "space-y-2" })}>
           {[0, 1, 2].map((i) => (
             <div
               key={i}
@@ -276,7 +267,7 @@ export function EventsListView({
           {emptyText}
         </p>
       ) : variant === "cards" ? (
-        <div className={`grid grid-cols-1 gap-4 sm:gap-5 ${gridClass}`}>
+        <div {...cardGrid}>
           {rows.map((row) => (
             <EventCard
               key={row.id}

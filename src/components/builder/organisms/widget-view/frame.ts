@@ -26,6 +26,7 @@ export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "
  * wypełniają kolumnę, bo:
  *  - akordeon i metodologia zmieniały szerokość po otwarciu, a mapa korytarzy
  *    mierzy ramkę, która sama czeka na mapę;
+ *  - siatki kafelków z szerokości kolumny liczą, ile kafelków się w niej mieści;
  *  - pozostałe nie mają własnej szerokości (kadr o proporcjach, siatka
  *    `minmax(0, 1fr)`, przewijany rząd). Przy wyrównaniu „automatycznym"
  *    mapa, galeria i okładka wpisu zwijały się do zera, a film z YouTube
@@ -33,11 +34,20 @@ export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "
  */
 export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
   "accordion",
+  "event-list",
+  "event-schedule",
+  "event-sponsors",
   "feature-methodology",
   "feature-corridor-map",
   "gallery",
   "map",
+  "podcast-latest",
   "post-cover",
+  "post-list",
+  "pricing",
+  "speakers",
+  "tailored-must-reads",
+  "team-member-grid",
   "video",
   "web-stories-carousel",
 ]);
@@ -57,9 +67,6 @@ export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "cta",
   "dark-featured-card",
   "donations",
-  "event-list",
-  "event-schedule",
-  "event-sponsors",
   "feature-compare",
   "feature-indicator",
   "feature-network",
@@ -70,12 +77,9 @@ export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "hot-topic-bar",
   "join-us",
   "meeting-booking",
-  "podcast-latest",
   "post-author-card",
-  "pricing",
   "purchase-confirmation",
   "rated-list",
-  "speakers",
   "testimonial",
 ]);
 /** Kadr bierze szerokość z ramki, a wysokość z własnych proporcji. */

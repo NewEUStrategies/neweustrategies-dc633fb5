@@ -35,6 +35,7 @@
 // twarzy, a hydratacja podmieniałaby inicjały na zdjęcia.
 import { useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
@@ -59,7 +60,6 @@ import { RichText } from "./RichText";
 import {
   TEAM_GRID_SOCIAL_LABEL,
   teamGridColumns,
-  teamGridColumnsClass,
   teamGridHeader,
   teamGridInitials,
   teamGridMembers,
@@ -171,7 +171,8 @@ export function TeamMemberGridWidget({
       {/* Linie siatki rysują krawędzie kart, nie tło: przy niepełnym wierszu
           tło w kolorze linii zostawiało po prawej ciemniejsze, puste pole. */}
       <div
-        className={`mt-10 grid grid-cols-1 overflow-hidden rounded-[var(--tg-radius)] border border-border bg-card ${teamGridColumnsClass(columns)}`}
+        {...tileGrid(columns)}
+        className="mt-10 grid overflow-hidden rounded-[var(--tg-radius)] border border-border bg-card"
       >
         {members.map((member, index) => (
           <TeamGridCard
@@ -239,7 +240,7 @@ function TeamGridCard({
 }) {
   const body = (
     <>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         {member.avatar ? (
           <WidgetMediaImage
             src={member.avatar}
@@ -259,7 +260,7 @@ function TeamGridCard({
             {teamGridInitials(member.name)}
           </span>
         )}
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex min-w-20 flex-1 flex-col items-start gap-1 break-words">
           {member.department && (
             <span className="inline-flex items-center rounded-[var(--tg-radius)] bg-secondary px-2.5 py-0.5 text-[10px] font-normal text-secondary-foreground">
               {member.department}

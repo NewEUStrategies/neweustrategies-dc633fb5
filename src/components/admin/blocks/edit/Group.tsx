@@ -2,7 +2,7 @@
 // stronie (`renderGroup`/`renderRowStackGrid`). Tło, odstęp i liczbę kolumn
 // ustawia się w opcjach po lewej.
 import type { Block } from "@/lib/blocks/types";
-import { blockClass, num, str } from "@/components/blocks/renderer/data";
+import { blockClass, columnCount, num, str } from "@/components/blocks/renderer/data";
 import { cn } from "@/lib/utils";
 import { NestedBlocksEditor } from "../molecules/NestedBlocksEditor";
 
@@ -17,7 +17,6 @@ export function GroupBlock({ block }: { block: Block }) {
   const layout = type === "group" ? str(data, "layout") : type;
   // Domyślne jak na stronie: grupa ma 16 px, a wiersz, stos i siatka - zero.
   const padding = Math.min(120, Math.max(0, num(data, "padding", type === "group" ? 16 : 0)));
-  const columns = Math.min(6, Math.max(1, Math.round(num(data, "columns", 3))));
   return (
     <div
       data-block-container
@@ -29,11 +28,7 @@ export function GroupBlock({ block }: { block: Block }) {
         list="children"
         flow={layout === "row" || layout === "grid"}
         className={LAYOUT_CLASSES[layout]}
-        style={
-          layout === "grid"
-            ? { gridTemplateColumns: `repeat(${type === "grid" ? columns : 2}, minmax(0, 1fr))` }
-            : undefined
-        }
+        columns={layout === "grid" ? (type === "grid" ? columnCount(data) : 2) : undefined}
       />
     </div>
   );

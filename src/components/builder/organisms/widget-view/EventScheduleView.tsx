@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl, safeUrl } from "@/lib/sanitizePure";
@@ -288,8 +289,6 @@ export function EventScheduleView({
     return <CanvasHint>{t("builder.eventHints.schedule")}</CanvasHint>;
   }
 
-  const gridClass = columns === 1 ? "" : "md:grid-cols-2";
-
   return (
     <section className="cms-event-schedule space-y-6" style={accentStyle}>
       {(heading || intro) && (
@@ -337,7 +336,8 @@ export function EventScheduleView({
             </h3>
           )}
           <div
-            className={`grid animate-in fade-in-0 duration-200 grid-cols-1 gap-4 sm:gap-5 ${gridClass}`}
+            {...tileGrid(columns, 240)}
+            className="grid animate-in fade-in-0 duration-200 gap-4 sm:gap-5"
           >
             {day.sessions.map((session) => (
               <SessionCard

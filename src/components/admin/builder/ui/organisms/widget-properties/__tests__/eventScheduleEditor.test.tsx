@@ -178,7 +178,7 @@ describe("EventScheduleEditor - ustawienia widgetu", () => {
         ...(stored === undefined ? {} : { columns: stored }),
       };
       const page = renderWithQueryClient(<EventScheduleView c={content} lang="pl" />);
-      const two = page.container.querySelector('[class*="md:grid-cols-2"]') !== null;
+      const two = page.container.querySelector('[data-widget-grid="2"]') !== null;
       page.unmount();
 
       const { last } = renderEditor(content);

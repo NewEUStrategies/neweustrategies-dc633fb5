@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { fitColumns } from "@/lib/content-model/tileGrid";
 import type { WidgetContent } from "@/lib/builder/types";
 import { getBool, getStr } from "./frame";
 import { asNum } from "@/lib/content-model/contentValue";
@@ -263,8 +264,9 @@ export function PostListView({
       const skeletonCount = Math.max(1, Math.min(limit, cols * 2));
       return (
         <div
+          data-widget-grid={cols}
           className="grid gap-4 w-full"
-          style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
+          style={fitColumns(cols)}
           aria-busy="true"
           aria-live="polite"
         >
@@ -681,7 +683,7 @@ export function PostListView({
       <div
         data-widget-grid={effectiveCols}
         className={`w-full grid gap-3 sm:gap-4 ${mobileHScroll ? "cms-mobile-hscroll" : ""}`}
-        style={{ gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))` }}
+        style={fitColumns(effectiveCols)}
       >
         {rows.map((p) => (
           <AppLink
@@ -727,7 +729,7 @@ export function PostListView({
     <div
       data-widget-grid={effectiveCols}
       className={`w-full grid gap-4 ${mobileHScroll ? "cms-mobile-hscroll" : ""}`}
-      style={{ gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))` }}
+      style={fitColumns(effectiveCols)}
     >
       {rows.map((p, i) => (
         <PostCard

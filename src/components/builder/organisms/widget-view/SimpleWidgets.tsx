@@ -25,7 +25,7 @@ import {
   getNum,
   type Lang,
 } from "./frame";
-import { planGridClass } from "@/lib/content-model/planGrid";
+import { planGrid } from "@/lib/content-model/planGrid";
 import { asBool, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { linkAddress, realHref } from "@/lib/content/linkAddress";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
@@ -1588,7 +1588,7 @@ export function renderSimpleWidget(
       }
       const plans = objectEntries(c.plans);
       return (
-        <div className={planGridClass(plans.length)}>
+        <div className="grid gap-4" style={planGrid(plans.length)}>
           {plans.map((p, i) => {
             const name = textOf(p[`name_${lang}`]) || textOf(p.name_pl);
             const price = textOf(p.price);
@@ -1609,7 +1609,7 @@ export function renderSimpleWidget(
                 className={`rounded-lg border p-6 flex flex-col ${featured ? "border-brand bg-brand/5 shadow-lg" : "border-border bg-card"}`}
               >
                 <h3 className="cms-post-title mb-2">{name}</h3>
-                <div className="flex items-baseline gap-1 mb-4">
+                <div className="mb-4 flex flex-wrap items-baseline gap-x-1">
                   <span className="text-3xl font-bold">{price}</span>
                   <span className="cms-meta text-muted-foreground">
                     {currency}
@@ -1626,7 +1626,7 @@ export function renderSimpleWidget(
                 </ul>
                 <LinkOrText
                   href={realHref(p.href)}
-                  className={`text-center px-4 py-2 rounded-[6px] font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border hover:bg-muted"}`}
+                  className={`text-center px-4 py-2 rounded-[6px] font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border text-foreground hover:bg-muted"}`}
                 >
                   {cta}
                 </LinkOrText>

@@ -1,6 +1,6 @@
 // Jedna reguła wartości na urządzeniu dla strony, kanwy i panelu opcji.
 import { describe, expect, it } from "vitest";
-import { columnSpan, ownOnDevice, setOnDevice, valueOnDevice } from "../deviceValue";
+import { columnSpan, ownOnDevice, rowShares, setOnDevice, valueOnDevice } from "../deviceValue";
 import type { Device } from "../types";
 
 const DEVICES: readonly Device[] = ["desktop", "tablet", "mobile"];
@@ -74,5 +74,17 @@ describe("columnSpan", () => {
     expect(columnSpan({ desktop: 6, tablet: 12 }, "tablet")).toBe(12);
     expect(columnSpan(undefined, "desktop")).toBe(12);
     expect(columnSpan({}, "desktop", 6)).toBe(6);
+  });
+});
+
+describe("rowShares", () => {
+  it.each([
+    ["cztery powielone kolumny na cały wiersz", [12, 12, 12, 12], [1, 1, 1, 1]],
+    ["dwie trzecie i jedna trzecia", [8, 4], [2, 1]],
+    ["bez wspólnego dzielnika", [5, 7], [5, 7]],
+    ["zapis ułamkowy zostaje bez zmian", [4.5, 7.5], [4.5, 7.5]],
+    ["pusta sekcja", [], []],
+  ])("%s", (_label, spans, shares) => {
+    expect(rowShares(spans)).toEqual(shares);
   });
 });

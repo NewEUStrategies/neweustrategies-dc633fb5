@@ -3,9 +3,10 @@
 // logotypow o rozmiarze zaleznym od rangi (lg/md/sm), opcjonalnymi opisami
 // i linkami. Logotypy moga byc wyszarzone do hovera (spójnie z logo-cloud).
 // i18n PL/EN, dark/light przez tokeny, 6px rounding, akcent --speakers-accent.
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { fitColumns } from "@/lib/content-model/tileGrid";
 import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Handshake } from "@/lib/lucide-shim";
@@ -18,10 +19,11 @@ import {
 } from "@/lib/events/sponsors";
 import { getBool, getStr, type Lang } from "./frame";
 
-const GRID_BY_SIZE: Record<TierSize, string> = {
-  lg: "grid-cols-1 sm:grid-cols-2",
-  md: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
-  sm: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6",
+/** Na telefonie wychodzi odpowiednio 1, 2 i 3 w rzędzie. */
+const GRID_BY_SIZE: Record<TierSize, CSSProperties> = {
+  lg: fitColumns(2, 240),
+  md: fitColumns(4, 132),
+  sm: fitColumns(6, 88),
 };
 
 const LOGO_H_BY_SIZE: Record<TierSize, string> = {
@@ -141,7 +143,7 @@ export function EventSponsorsView({
                 <span aria-hidden className="h-px flex-1 bg-border/70" />
               </h3>
             )}
-            <div className={`grid gap-3 sm:gap-4 ${GRID_BY_SIZE[tier.size]}`}>
+            <div className="grid gap-3 sm:gap-4" style={GRID_BY_SIZE[tier.size]}>
               {tier.sponsors.map((sponsor) => (
                 <SponsorCard
                   key={sponsor.id}

@@ -45,7 +45,7 @@ import { afterPrerendering } from "@/lib/prerender";
 import { sanitizeHtmlId, sanitizeCssClass, safeImageUrl } from "@/lib/sanitizePure";
 import { StyleSink } from "@/components/theme/StyleSink";
 import { columnOrderGate, cssOrder, mobileColumnOrderCss } from "@/lib/builder/columnOrderGate";
-import { columnSpan } from "@/lib/builder/deviceValue";
+import { columnSpan, rowShares } from "@/lib/builder/deviceValue";
 import {
   sectionWrapperStyle,
   sectionContainerStyle,
@@ -1287,11 +1287,10 @@ const RenderSection = memo(function RenderSection({
     : allChildren;
   const showEmptyPicker = !!emptyPicker && visibleCols.length === 0;
   const layoutDevice = gridDevice(device);
-  const colsSum =
-    visibleCols.reduce(
-      (a, c) => a + (c.kind === "column" ? columnSpan(c.span, layoutDevice) : 12),
-      0,
-    ) || 12;
+  const shares = rowShares(
+    visibleCols.map((c) => (c.kind === "column" ? columnSpan(c.span, layoutDevice) : 12)),
+  );
+  const colsSum = shares.reduce((a, b) => a + b, 0) || 12;
   const Tag = (section.layout?.htmlTag ?? "section") as ElementType;
   // Próg 0: sekcja bywa wyższa niż dziesięć ekranów i nie pokazałaby 10% naraz.
   const motion = useEnterMotion<HTMLElement>(section.advanced, 0);
@@ -1443,9 +1442,8 @@ const RenderSection = memo(function RenderSection({
                 />
               </Suspense>
             ) : (
-              visibleCols.map((c) => {
-                const span = c.kind === "column" ? columnSpan(c.span, layoutDevice) : 12;
-                const gridColumn = `span ${span}`;
+              visibleCols.map((c, i) => {
+                const gridColumn = `span ${shares[i]}`;
                 const order = c.kind === "column" ? resolveOrder(c.order, device) : undefined;
                 const orderRelease = orderGate?.release.get(c.id);
                 return (
@@ -1509,7 +1507,8 @@ const RenderInner = memo(function RenderInner({
       !!c && !hiddenOnDevice(c.advanced, device) && evaluateAccess(c.advanced?.access, accessCtx),
   );
   const layoutDevice = gridDevice(device);
-  const colsSum = columns.reduce((a, c) => a + columnSpan(c.span, layoutDevice, 6), 0) || 12;
+  const shares = rowShares(columns.map((c) => columnSpan(c.span, layoutDevice, 6)));
+  const colsSum = shares.reduce((a, b) => a + b, 0) || 12;
   const searchScope = { device, accessCtx };
   const hostsSearch = columns.some((c) => childHostsSearchWidget(c, searchScope));
   const motion = useEnterMotion<HTMLDivElement>(inner.advanced, 0);
@@ -1542,14 +1541,14 @@ const RenderInner = memo(function RenderInner({
           className="min-w-0 max-w-full overflow-hidden"
           style={{ ...columnsRowStyle(inner, colsSum), ...peopleColsVar(columns) }}
         >
-          {columns.map((c) => (
+          {columns.map((c, i) => (
             <div
               key={c.id}
               data-column-slot
               data-hide-on-mobile={hideOnMobileAttr(c.advanced)}
               data-search-overflow={searchOverflowAttr(childHostsSearchWidget(c, searchScope))}
               className="min-w-0 max-w-full overflow-hidden"
-              style={{ gridColumn: `span ${columnSpan(c.span, layoutDevice, 6)}` }}
+              style={{ gridColumn: `span ${shares[i]}` }}
             >
               <BuilderImageSlotContext.Provider
                 value={columnImageSlot(inner, c, columns, parentSlot)}

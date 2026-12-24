@@ -127,6 +127,12 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
 
   const containerHeight = layout === "semi" ? size * 0.62 : size;
 
+  // Średnica kółka: w wąskiej kolumnie i na telefonie maleje tyle, żeby sąsiednie
+  // na siebie nie zachodziły. Przy pełnym rozmiarze koła zostaje wybrana wartość.
+  const step = layout === "full" ? (2 * Math.PI) / items.length : Math.PI / (items.length - 1);
+  const share = Math.max((100 * itemSize) / size, Math.min(26, 83 * Math.sin(step / 2) || 26));
+  const bubble = `min(${itemSize}px, ${share.toFixed(1)}%)`;
+
   // UWAGA na pozorna "poprawke": `title` / `desc` renderuja sie juz wyzej jako
   // naglowek i wstep NAD kolem (bezwarunkowo). Uzycie ich dodatkowo jako
   // fallbacku srodka pokazywaloby ten sam tekst dwa razy na jednym ekranie.
@@ -147,7 +153,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
 
   return (
     <div
-      className="w-full flex flex-col items-center text-center"
+      className="@container w-full flex flex-col items-center text-center"
       onMouseEnter={() => (pausedRef.current = true)}
       onMouseLeave={() => (pausedRef.current = false)}
       onFocusCapture={() => (pausedRef.current = true)}
@@ -156,127 +162,153 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
       {title && <h3 className="font-display mb-2 mt-0 text-foreground">{title}</h3>}
       {desc && <RichText html={desc} className="cms-post-excerpt max-w-2xl mx-auto mb-6" />}
 
-      <div className="relative" style={{ width: "100%", maxWidth: size, height: containerHeight }}>
-        {/* Circle / semicircle */}
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className={`absolute inset-0 w-full h-full pointer-events-none ${arcCls}`}
-          data-motion-loop={arcCls ? "" : undefined}
-          aria-hidden
-        >
-          {layout === "full" ? (
-            <circle
-              cx="50"
-              cy="50"
-              r="42"
-              fill="none"
-              stroke={circleColor || "currentColor"}
-              strokeWidth={circleThickness}
-              vectorEffect="non-scaling-stroke"
-              style={circleColor ? undefined : { color: "var(--border)" }}
-            />
-          ) : (
-            <path
-              d="M 8 50 A 42 42 0 0 1 92 50"
-              fill="none"
-              stroke={circleColor || "currentColor"}
-              strokeWidth={circleThickness}
-              vectorEffect="non-scaling-stroke"
-              style={circleColor ? undefined : { color: "var(--border)" }}
-            />
-          )}
-        </svg>
-
-        {/* Center panel with the active item's title/description (animowany crossfade). */}
-        <div
-          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center text-center px-6"
-          style={{
-            top: layout === "semi" ? "62%" : "50%",
-            transform: "translate(-50%, -50%)",
-            width: "min(100%, 22rem)",
-          }}
-        >
-          <div
-            key={`${active}-${activeTitle}`}
-            className="animate-fade-in"
-            style={{ animationDuration: "260ms" }}
+      {/* Odstęp po bokach mieści skrajne kółka: ich środki stoją 8% od krawędzi. */}
+      <div
+        className="w-full"
+        style={{
+          maxWidth: size,
+          paddingInline: `max(0px, ${bubble} * ${activeScale / 2} - 8% + 4px)`,
+        }}
+      >
+        <div className="relative" style={{ height: containerHeight }}>
+          {/* Circle / semicircle */}
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className={`absolute inset-0 w-full h-full pointer-events-none ${arcCls}`}
+            data-motion-loop={arcCls ? "" : undefined}
+            aria-hidden
           >
-            {activeTitle && <h4 className="font-display text-foreground m-0">{activeTitle}</h4>}
-            {activeDesc && <RichText html={activeDesc} className="cms-post-excerpt mt-2 mb-0" />}
+            {layout === "full" ? (
+              <circle
+                cx="50"
+                cy="50"
+                r="42"
+                fill="none"
+                stroke={circleColor || "currentColor"}
+                strokeWidth={circleThickness}
+                vectorEffect="non-scaling-stroke"
+                style={circleColor ? undefined : { color: "var(--border)" }}
+              />
+            ) : (
+              <path
+                d="M 8 50 A 42 42 0 0 1 92 50"
+                fill="none"
+                stroke={circleColor || "currentColor"}
+                strokeWidth={circleThickness}
+                vectorEffect="non-scaling-stroke"
+                style={circleColor ? undefined : { color: "var(--border)" }}
+              />
+            )}
+          </svg>
+
+          {/* Center panel with the active item's title/description (animowany crossfade). */}
+          <div
+            className="absolute left-1/2 flex flex-col items-center justify-center text-center"
+            style={{
+              top: layout === "semi" ? "62%" : "50%",
+              transform: "translate(-50%, -50%)",
+              width: `min(19rem, 84% - ${bubble} * ${activeScale} - 1rem)`,
+            }}
+          >
+            <div
+              key={`${active}-${activeTitle}`}
+              className="animate-fade-in"
+              style={{ animationDuration: "260ms" }}
+            >
+              {activeTitle && <h4 className="font-display text-foreground m-0">{activeTitle}</h4>}
+              {activeDesc && <RichText html={activeDesc} className="cms-post-excerpt mt-2 mb-0" />}
+            </div>
           </div>
-        </div>
 
-        {/* Items along the arc */}
-        {items.map((it, i) => {
-          const pos = positions[i];
-          if (!pos) return null;
-          const isActive = i === active;
-          const iconName = it.icon || "star";
-          const label = loc(it as Record<string, unknown>, "label", lang) || `#${i + 1}`;
+          {/* Items along the arc */}
+          {items.map((it, i) => {
+            const pos = positions[i];
+            if (!pos) return null;
+            const isActive = i === active;
+            const iconName = it.icon || "star";
+            const label = loc(it as Record<string, unknown>, "label", lang) || `#${i + 1}`;
 
-          const bg = isActive ? activeBg || "var(--primary)" : itemBg || "var(--card)";
-          // Bez wybranego koloru ikona i podpis same dobierają się do własnego tła.
-          const fg = isActive
-            ? activeColor || inkOn(activeBg, BRAND_INK) || "var(--primary-foreground)"
-            : itemColor || inkOn(itemBg, BRAND) || "var(--primary)";
+            const bg = isActive ? activeBg || "var(--primary)" : itemBg || "var(--card)";
+            // Bez wybranego koloru ikona i podpis same dobierają się do własnego tła.
+            const fg = isActive
+              ? activeColor || inkOn(activeBg, BRAND_INK) || "var(--primary-foreground)"
+              : itemColor || inkOn(itemBg, BRAND) || "var(--primary)";
 
-          const btnStyle: CSSProperties = {
-            position: "absolute",
-            left: `${pos.x}%`,
-            top: `${pos.y}%`,
-            width: itemSize,
-            height: itemSize,
-            background: bg,
-            color: fg,
-            borderColor: circleColor || "var(--border)",
-            transform: `translate(-50%, -50%) scale(${isActive ? activeScale : 1})`,
-            transition:
-              "transform 300ms cubic-bezier(.2,.8,.2,1), background-color 220ms ease, color 220ms ease, box-shadow 220ms ease",
-            boxShadow: isActive
-              ? `0 10px 24px -8px color-mix(in oklab, ${activeBg || "var(--primary)"} 55%, transparent), 0 0 0 4px color-mix(in oklab, ${activeBg || "var(--primary)"} 18%, transparent)`
-              : "0 1px 2px rgba(0,0,0,.06)",
-            zIndex: isActive ? 2 : 1,
-          };
+            const btnStyle: CSSProperties = {
+              position: "absolute",
+              left: `${pos.x.toFixed(2)}%`,
+              top: `${pos.y.toFixed(2)}%`,
+              width: bubble,
+              minHeight: 0,
+              aspectRatio: "1",
+              background: bg,
+              color: fg,
+              borderColor: circleColor || "var(--border)",
+              transform: `translate(-50%, -50%) scale(${isActive ? activeScale : 1})`,
+              transition:
+                "transform 300ms cubic-bezier(.2,.8,.2,1), background-color 220ms ease, color 220ms ease, box-shadow 220ms ease",
+              boxShadow: isActive
+                ? `0 10px 24px -8px color-mix(in oklab, ${activeBg || "var(--primary)"} 55%, transparent), 0 0 0 4px color-mix(in oklab, ${activeBg || "var(--primary)"} 18%, transparent)`
+                : "0 1px 2px rgba(0,0,0,.06)",
+              zIndex: isActive ? 2 : 1,
+            };
 
-          const handleActivate = () => setActive(i);
-          const hoverHandlers =
-            trigger === "hover" ? { onMouseEnter: handleActivate, onFocus: handleActivate } : {};
+            const handleActivate = () => setActive(i);
+            const hoverHandlers =
+              trigger === "hover" ? { onMouseEnter: handleActivate, onFocus: handleActivate } : {};
 
-          const inner = (
-            <>
-              {animation === "pulse" && isActive && (
+            const inner = (
+              <>
+                {animation === "pulse" && isActive && (
+                  <span
+                    aria-hidden
+                    data-motion-loop=""
+                    className="absolute inset-0 rounded-full animate-ping"
+                    style={{
+                      background: activeBg || "var(--primary)",
+                      opacity: 0.35,
+                    }}
+                  />
+                )}
+                <DynamicIcon name={iconName} size={Math.round(itemSize * 0.32)} aria-hidden />
+                {/* W kółku węższym niż dwie litery zostaje sama ikona; nazwę pokazuje środek. */}
                 <span
-                  aria-hidden
-                  data-motion-loop=""
-                  className="absolute inset-0 rounded-full animate-ping"
-                  style={{
-                    background: activeBg || "var(--primary)",
-                    opacity: 0.35,
-                  }}
-                />
-              )}
-              <DynamicIcon name={iconName} size={Math.round(itemSize * 0.32)} aria-hidden />
-              <span
-                className="cms-meta mt-1 px-1 truncate max-w-full relative"
-                style={{ color: fg }}
-              >
-                {label}
-              </span>
-            </>
-          );
+                  className="cms-meta mt-1 px-1 truncate max-w-full relative hidden @[15rem]:block"
+                  style={{ color: fg }}
+                >
+                  {label}
+                </span>
+              </>
+            );
 
-          const commonCls =
-            "relative rounded-full border flex flex-col items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+            const commonCls =
+              "relative rounded-full border flex flex-col items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
-          // Fallback "" (nie "#"): niebezpieczny adres zostawia przycisk wyboru
-          // zamiast martwego odnośnika na górę strony.
-          const href = realHref(it.href);
-          if (href) {
+            // Fallback "" (nie "#"): niebezpieczny adres zostawia przycisk wyboru
+            // zamiast martwego odnośnika na górę strony.
+            const href = realHref(it.href);
+            if (href) {
+              return (
+                <a
+                  key={i}
+                  href={href}
+                  style={btnStyle}
+                  data-icon-inherit=""
+                  data-own-surface=""
+                  className={commonCls}
+                  onClick={handleActivate}
+                  {...hoverHandlers}
+                  aria-label={label}
+                >
+                  {inner}
+                </a>
+              );
+            }
             return (
-              <a
+              <button
                 key={i}
-                href={href}
+                type="button"
                 style={btnStyle}
                 data-icon-inherit=""
                 data-own-surface=""
@@ -284,28 +316,13 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
                 onClick={handleActivate}
                 {...hoverHandlers}
                 aria-label={label}
+                aria-pressed={isActive}
               >
                 {inner}
-              </a>
+              </button>
             );
-          }
-          return (
-            <button
-              key={i}
-              type="button"
-              style={btnStyle}
-              data-icon-inherit=""
-              data-own-surface=""
-              className={commonCls}
-              onClick={handleActivate}
-              {...hoverHandlers}
-              aria-label={label}
-              aria-pressed={isActive}
-            >
-              {inner}
-            </button>
-          );
-        })}
+          })}
+        </div>
       </div>
     </div>
   );

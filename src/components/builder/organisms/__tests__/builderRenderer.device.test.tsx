@@ -422,7 +422,8 @@ describe("resolveSpan - rezerwa responsywna szerokości kolumn", () => {
     );
     const slots = [...container.querySelectorAll<HTMLElement>("[data-column-slot]")];
     const wewnetrzne = slots.filter((el) => !el.hasAttribute("data-col-id"));
-    expect(wewnetrzne.map((el) => el.style.gridColumn)).toEqual(["span 6", "span 4"]);
+    // 6 i 4 dwunaste to ta sama proporcja co 3 i 2.
+    expect(wewnetrzne.map((el) => el.style.gridColumn)).toEqual(["span 3", "span 2"]);
   });
 });
 
@@ -507,9 +508,9 @@ describe("resolveOrder - kolejność kolumn", () => {
 
 describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", () => {
   it.each([
-    [1, "repeat(2, minmax(0, 1fr))"],
-    [3, "repeat(6, minmax(0, 1fr))"],
-    [6, "repeat(12, minmax(0, 1fr))"],
+    [1, "repeat(1, minmax(0, 1fr))"],
+    [3, "repeat(3, minmax(0, 1fr))"],
+    [6, "repeat(6, minmax(0, 1fr))"],
   ])("%i kolumn po 2: na telefonie inline jak na desktopie - %s", (ile, oczekiwane) => {
     const kolumny = Array.from({ length: ile }, (_, i) =>
       column(`k${i}`, [widget(`w${i}`)], { span: { desktop: 2 } }),
@@ -536,7 +537,7 @@ describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", ()
     expect(row?.style.gridTemplateColumns).toBe("repeat(12, minmax(0, 1fr))");
   });
 
-  it("na desktopie siatka trzyma sumę spanów, nie liczbę kolumn", () => {
+  it("na desktopie siatka trzyma proporcje spanów, nie liczbę kolumn", () => {
     const { container } = renderWithQueryClient(
       <BuilderRenderer
         doc={doc([
@@ -550,7 +551,9 @@ describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", ()
       />,
     );
     const row = container.querySelector<HTMLElement>("[data-columns-row]");
-    expect(row?.style.gridTemplateColumns).toBe("repeat(12, minmax(0, 1fr))");
+    expect(row?.style.gridTemplateColumns).toBe("repeat(3, minmax(0, 1fr))");
+    expect(slot(container, "a")?.style.gridColumn).toBe("span 1");
+    expect(slot(container, "b")?.style.gridColumn).toBe("span 2");
   });
 
   it("sekcja ZAGNIEŻDŻONA na telefonie: inline jak na desktopie (domyślny span 6)", () => {
@@ -567,7 +570,7 @@ describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", ()
     );
     const wiersze = [...container.querySelectorAll<HTMLElement>("[data-columns-row]")];
     expect(wiersze).toHaveLength(2);
-    expect(wiersze[1].style.gridTemplateColumns).toBe("repeat(24, minmax(0, 1fr))");
+    expect(wiersze[1].style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
   });
 
   it("przełączenie desktop -> telefon (pomiar kontenera) nie przepisuje inline stylu wierszy ani kolumn (K16)", async () => {

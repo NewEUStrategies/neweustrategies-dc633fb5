@@ -205,7 +205,7 @@ describe("EventsListView", () => {
       <EventsListView c={{ variant: "cards", columns: "4" }} lang="pl" />,
     );
     await screen.findByText("Szczyt Cyber");
-    expect(container.querySelector(".lg\\:grid-cols-4")).not.toBeNull();
+    expect(container.querySelector('[data-widget-grid="4"]')).not.toBeNull();
   });
 
   it("shows RSVP counts when enabled", async () => {

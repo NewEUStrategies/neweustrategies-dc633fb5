@@ -22,6 +22,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import type { Mode, WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl } from "@/lib/sanitizePure";
@@ -296,13 +297,6 @@ export function SpeakersWidget({
   const canLoadMore = pageSize > 0 && paginated.length < filtered.length;
   const hasActiveFilters = active !== ALL_KEY || query.trim() !== "" || sort !== "default";
 
-  const gridClass =
-    columns === 2
-      ? "sm:grid-cols-2"
-      : columns === 4
-        ? "sm:grid-cols-2 lg:grid-cols-4"
-        : "sm:grid-cols-2 lg:grid-cols-3";
-
   const accentStyle =
     eventAccentStyle(c.accentColor, mode) ??
     ({ "--speakers-accent": "var(--brand)" } as CSSProperties);
@@ -380,7 +374,7 @@ export function SpeakersWidget({
 
   return (
     <section className="cms-speakers space-y-6" style={accentStyle}>
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         {heading ? (
           <h2 className="cms-block-heading text-foreground tracking-tight">{heading}</h2>
         ) : (
@@ -430,9 +424,9 @@ export function SpeakersWidget({
       </header>
 
       {(enableSearch || enableSort) && speakers.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
           {enableSearch && (
-            <label className="relative flex-1" data-own-surface="">
+            <label className="relative min-w-0 grow basis-44" data-own-surface="">
               <span className="sr-only">{lang === "pl" ? "Szukaj" : "Search"}</span>
               <SearchIcon
                 aria-hidden
@@ -489,7 +483,8 @@ export function SpeakersWidget({
 
       <div
         key={`${active}-${sort}-${query}`}
-        className={`grid grid-cols-1 ${gridClass} gap-4 sm:gap-5`}
+        {...tileGrid(columns)}
+        className="grid gap-4 sm:gap-5"
       >
         {paginated.map(({ item, id }, i) => (
           <SpeakerCard

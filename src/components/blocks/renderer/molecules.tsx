@@ -25,7 +25,7 @@ import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
-import { bool, jsonList, link, num, objList, sanitize, str, strList } from "./data";
+import { bool, columnCount, jsonList, link, num, objList, sanitize, str, strList } from "./data";
 import { CodeBlockView } from "../CodeBlockView";
 import { GalleryBlock } from "../GalleryBlock";
 import { ReviewBlockView } from "../ReviewBlockView";
@@ -1019,7 +1019,7 @@ export const renderTeamGrid: BlockRenderer = ({ block, cls, lang }) => {
     <TeamGridView
       title={str(block.data, "title")}
       items={jsonList(block.data, "items")}
-      columns={num(block.data, "columns", 3)}
+      columns={columnCount(block.data)}
       shape={s === "square" ? "square" : "circle"}
       lang={lang}
       cls={cls}
@@ -1031,7 +1031,7 @@ export const renderLogoGrid: BlockRenderer = ({ block, cls }) => (
   <LogoGridView
     title={str(block.data, "title")}
     items={jsonList(block.data, "items")}
-    columns={num(block.data, "columns", 5)}
+    columns={columnCount(block.data, 5)}
     grayscale={bool(block.data, "grayscale", true)}
     bordered={block.data.bordered === true}
     cls={cls}
@@ -1046,7 +1046,7 @@ export const renderFeatureGrid: BlockRenderer = ({ block, cls, lang }) => {
       title={str(block.data, "title")}
       subtitle={str(block.data, "subtitle")}
       items={jsonList(block.data, "items")}
-      columns={num(block.data, "columns", 3)}
+      columns={columnCount(block.data)}
       style={style}
       lang={lang}
       cls={cls}

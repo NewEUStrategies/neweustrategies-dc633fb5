@@ -46,10 +46,11 @@ describe("grupa, wiersz, stos i siatka", () => {
     ["grid", { columns: 2.4 }, 2],
     ["grid", { columns: 99 }, 6],
     ["group", { layout: "grid" }, 2],
-  ])("%s z %j ma tyle kolumn, ile na stronie na szerokim ekranie", (type, data, columns) => {
+  ])("%s z %j ma tyle kolumn, ile na stronie", (type, data, columns) => {
     const { page, list } = boxes(type, data);
-    expect(list?.style.gridTemplateColumns).toBe(`repeat(${columns}, minmax(0, 1fr))`);
-    expect(page.className).toMatch(new RegExp(`(lg|md):grid-cols-${columns}\\b`));
+    expect(list).toHaveAttribute("data-widget-grid", String(columns));
+    expect(page).toHaveAttribute("data-widget-grid", String(columns));
+    expect(list?.style.gridTemplateColumns).toBe(page.style.gridTemplateColumns);
   });
 
   it("układ zapisany jako obiekt nie wywraca kanwy", () => {

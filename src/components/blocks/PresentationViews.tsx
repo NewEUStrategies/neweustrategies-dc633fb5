@@ -10,7 +10,8 @@ import { useRevealOnScroll, type RevealState } from "@/hooks/useRevealOnScroll";
 import { AppLink } from "@/components/atoms/AppLink";
 import { Star, Check, ChevronRight } from "lucide-react";
 import { clampAnimationMs, STATS_COUNTER_DURATION_RANGE } from "@/lib/blocks/animationRanges";
-import { planGridClass } from "@/lib/content-model/planGrid";
+import { planGrid } from "@/lib/content-model/planGrid";
+import { fitColumns, tileGrid } from "@/lib/content-model/tileGrid";
 import { blockIcon } from "./blockIcons";
 import { BlockSliderArrow } from "./BlockSliderArrow";
 import "@/lib/i18n-public";
@@ -204,10 +205,8 @@ export function StatsCounterView({
   return (
     <div
       ref={ref}
-      className={[
-        "grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 text-center",
-        cls ?? "",
-      ].join(" ")}
+      className={`grid gap-6 text-center ${cls ?? ""}`}
+      style={fitColumns(Math.min(4, parsed.length), 140)}
     >
       {parsed.map((it, idx) => {
         const c = it.countable;
@@ -363,7 +362,7 @@ export function TestimonialsView({ items, layout = "grid", lang = "pl", cls }: T
   }
 
   return (
-    <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${cls ?? ""}`}>
+    <div {...tileGrid(Math.min(3, parsed.length), 208)} className={`grid gap-4 ${cls ?? ""}`}>
       {parsed.map((t, i) => (
         <TestimonialCard key={i} t={t} ratingLabel={ratingLabel(t.rating)} />
       ))}
@@ -426,7 +425,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
   const parsed = useMemo(() => parsePlans(plans), [plans]);
   if (parsed.length === 0) return null;
   return (
-    <div className={`${planGridClass(parsed.length)} ${cls ?? ""}`}>
+    <div className={`grid gap-4 ${cls ?? ""}`} style={planGrid(parsed.length)}>
       {parsed.map((p, idx) => {
         const featured = p.featured;
         return (
@@ -434,7 +433,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
             key={idx}
             className={[
               "relative rounded-2xl border p-6 flex flex-col bg-card transition-shadow",
-              featured ? "border-primary shadow-lg md:scale-[1.03]" : "border-border",
+              featured ? "border-primary shadow-lg" : "border-border",
             ].join(" ")}
           >
             {featured ? (
@@ -445,7 +444,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
             {p.name ? (
               <div className="text-sm font-semibold text-muted-foreground">{p.name}</div>
             ) : null}
-            <div className="mt-3 flex items-baseline gap-1">
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-1">
               <span className="text-3xl font-bold text-foreground">{p.price}</span>
               {p.period ? <span className="text-sm text-muted-foreground">{p.period}</span> : null}
             </div>

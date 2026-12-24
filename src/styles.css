@@ -2175,11 +2175,15 @@ html body[data-scroll-locked] {
 span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge] {
   font-size: var(--unread-badge-fs, 6px) !important;
 }
-/* Tablet: najwyżej dwie kolumny. Siatka z jedną zostaje przy jednej. */
+/* Tablet: najwyżej dwie kolumny, a w wąskim miejscu jedna (`fitColumns` podaje najmniejszy
+   kafelek). Siatka z jedną zostaje przy jednej. */
 @media (min-width: 768px) and (max-width: 1023px) {
   .cms-text-columns,
   [data-widget-grid]:not(.cms-mobile-hscroll, [data-widget-grid="1"]) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(var(--tile-min, 4.5rem), 50% - 1.5rem)), 1fr)
+    ) !important;
     column-count: 2 !important;
   }
 }
@@ -2190,7 +2194,10 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
 }
 [data-builder-renderer][data-device="tablet"]
   :is(.cms-text-columns, [data-widget-grid]:not(.cms-mobile-hscroll, [data-widget-grid="1"])) {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(var(--tile-min, 4.5rem), 50% - 1.5rem)), 1fr)
+  ) !important;
   column-count: 2 !important;
 }
 
@@ -2768,6 +2775,11 @@ select option {
 [data-builder-renderer] {
   max-width: 100%;
   overflow-x: clip;
+}
+/* Słowo dłuższe niż kolumna łamie się, zamiast znikać za ramką karty. */
+[data-builder-renderer],
+.blocks-content {
+  overflow-wrap: break-word;
 }
 /* W warstwie bazowej, żeby klasa rozmiaru z widgetu wygrywała. Bez warstwy
    mapa i film z YouTube miały 150 px wysokości, a karty Web Stories 2 px

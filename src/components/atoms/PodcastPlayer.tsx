@@ -350,7 +350,7 @@ export function PodcastPlayer({
       {/* Pełny zestaw kontrolek mieści się w jednym rzędzie dopiero od 28 rem
           własnej szerokości. W węższej kolumnie i na telefonie oś czasu schodzi
           pod przyciski, zamiast znikać pod listą prędkości. */}
-      <div className={`flex items-center gap-3 ${compact ? "" : "flex-wrap @md:flex-nowrap"}`}>
+      <div className="flex flex-wrap items-center gap-3 @md:flex-nowrap">
         <button
           type="button"
           onClick={toggle}
@@ -382,10 +382,10 @@ export function PodcastPlayer({
         )}
 
         <div
-          className={`min-w-0 grow ${compact ? "basis-0" : "order-last basis-full @md:order-none @md:basis-0"}`}
+          className={`min-w-0 grow ${compact ? "basis-[140px]" : "order-last basis-full @md:order-none @md:basis-0"}`}
         >
           {title && !compact && <div className="text-xs font-medium truncate mb-1">{title}</div>}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* `role="timer"` z `aria-live="off"` JEST decyzja dostepnosciowa, nie
               brakiem jej: tekst zmienia sie raz na sekunde przez cala dlugosc
               odcinka, wiec region "polite" zamienilby czytnik ekranu w licznik
@@ -410,11 +410,11 @@ export function PodcastPlayer({
               onChange={onSeek}
               aria-label={label("seek")}
               aria-valuetext={formatDuration(time)}
-              className="flex-1 min-w-0 h-1 accent-brand"
+              className="order-last h-1 min-w-0 grow basis-full accent-brand @[10rem]:order-none @[10rem]:basis-0"
             />
             <span
               aria-label={label("total")}
-              className="text-[11px] tabular-nums text-muted-foreground w-12 text-right"
+              className="text-[11px] tabular-nums text-muted-foreground"
             >
               {formatDuration(duration)}
             </span>

@@ -4,6 +4,7 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
+import { fitColumns } from "@/lib/content-model/tileGrid";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { PersonPhoto } from "@/components/atoms/PersonPhoto";
@@ -285,11 +286,11 @@ export function LoginOutView({
   }, []);
 
   const baseCls =
-    "inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted transition-colors";
+    "cms-button inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted transition-colors";
 
   if (!email) {
     return (
-      <AppLink href={loginHref} className={`${baseCls} ${cls ?? ""}`}>
+      <AppLink href={loginHref} data-icon-inherit="" className={`${baseCls} ${cls ?? ""}`}>
         <LogIn className="w-4 h-4" aria-hidden />
         <span>{t.signIn}</span>
       </AppLink>
@@ -314,7 +315,7 @@ export function LoginOutView({
       <span className="text-sm text-foreground hidden sm:inline truncate max-w-[160px]">
         {name ?? email}
       </span>
-      <button type="button" onClick={onSignOut} className={baseCls}>
+      <button type="button" onClick={onSignOut} data-icon-inherit="" className={baseCls}>
         <LogOut className="w-4 h-4" aria-hidden />
         <span>{t.signOut}</span>
       </button>
@@ -374,7 +375,7 @@ export function MorePostsView({
       aria-label={h}
     >
       <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground mb-3">{h}</h3>
-      <ul role="list" className="not-prose grid grid-cols-2 md:grid-cols-4 gap-3">
+      <ul role="list" className="not-prose grid gap-3" style={fitColumns(4, 120)}>
         {posts.map((p) => {
           const title =
             (lang === "pl" ? p.title_pl : p.title_en) ?? p.title_pl ?? p.title_en ?? p.slug;

@@ -1,5 +1,6 @@
 // Publiczne renderery dla Phase 4 batch 12 (data + social proof).
 import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { fitColumns, tileGrid } from "@/lib/content-model/tileGrid";
 import { externalHref, linkHref } from "@/lib/content/linkAddress";
 import { htmlToPlainText } from "@/lib/sanitize";
 
@@ -13,14 +14,6 @@ import "@/lib/i18n-public";
 
 /** Język treści bloku - napisy interfejsu idą w nim, nie w języku panelu. */
 type Lang = "pl" | "en";
-
-const COLS_CLS: Record<number, string> = {
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
-  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
-};
 
 // ===== Team Grid =====
 
@@ -65,7 +58,6 @@ export function TeamGridView({
     })
     .filter(hasContent);
   if (list.length === 0) return null;
-  const gridCls = COLS_CLS[columns] ?? COLS_CLS[3];
 
   return (
     <section className={`space-y-6 ${cls ?? ""}`}>
@@ -74,7 +66,7 @@ export function TeamGridView({
           {title}
         </h2>
       ) : null}
-      <ul role="list" className={`not-prose grid gap-6 ${gridCls}`}>
+      <ul role="list" {...tileGrid(columns)} className="not-prose grid gap-6">
         {list.map((m, idx) => {
           const card = (
             <>
@@ -197,7 +189,6 @@ export function LogoGridView({
     })
     .filter((l) => l.url);
   if (list.length === 0) return null;
-  const gridCls = COLS_CLS[columns] ?? COLS_CLS[5];
 
   return (
     <section className={`space-y-4 ${cls ?? ""}`}>
@@ -206,7 +197,11 @@ export function LogoGridView({
           {title}
         </h2>
       ) : null}
-      <ul role="list" className={`not-prose grid items-center gap-4 ${gridCls}`}>
+      <ul
+        role="list"
+        className="not-prose grid items-center gap-4"
+        style={fitColumns(columns, 112)}
+      >
         {list.map((l, idx) => {
           const img = (
             <img
@@ -292,7 +287,6 @@ export function FeatureGridView({
     })
     .filter((f) => f.title || f.description);
   if (list.length === 0) return null;
-  const gridCls = COLS_CLS[columns] ?? COLS_CLS[3];
   const itemCls =
     style === "card"
       ? "rounded-2xl border border-border bg-card p-6"
@@ -314,7 +308,7 @@ export function FeatureGridView({
           ) : null}
         </header>
       ) : null}
-      <ul role="list" className={`not-prose grid gap-6 ${gridCls}`}>
+      <ul role="list" {...tileGrid(columns)} className="not-prose grid gap-6">
         {list.map((f, idx) => {
           const Icon = blockIcon(f.icon);
           const inner = (

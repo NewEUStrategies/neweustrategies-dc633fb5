@@ -29,7 +29,7 @@ describe("rozmiar elementów w treści z CMS Elementor", () => {
   it("na tablecie siatka dostaje najwyżej dwie kolumny, a jedna zostaje jedną", () => {
     const tablet = RULES.filter(
       (rule) =>
-        rule.declarations.get("grid-template-columns") === "repeat(2, minmax(0, 1fr)) !important" &&
+        rule.declarations.get("grid-template-columns")?.includes("50% - 1.5rem") &&
         rule.selectors.some((s) => s.includes("[data-widget-grid]")),
     );
     expect(tablet).toHaveLength(2);
@@ -50,7 +50,7 @@ describe("rozmiar elementów w treści z CMS Elementor", () => {
   });
 
   it.each([
-    ["src/components/builder/organisms/widget-view/PostListView.tsx", 2],
+    ["src/components/builder/organisms/widget-view/PostListView.tsx", 3],
     ["src/components/builder/organisms/widget-view/SimpleWidgets.tsx", 3],
   ])("%s podaje liczbę kolumn w `data-widget-grid`", (path, count) => {
     const source = readFileSync(path, "utf8");

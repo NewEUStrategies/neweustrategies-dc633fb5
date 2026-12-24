@@ -604,6 +604,16 @@ describe("widget bez własnej szerokości wypełnia kolumnę", () => {
     "accordion",
     "feature-methodology",
     "feature-corridor-map",
+    // liczą kafelki z szerokości kolumny
+    "event-list",
+    "event-schedule",
+    "event-sponsors",
+    "podcast-latest",
+    "post-list",
+    "pricing",
+    "speakers",
+    "tailored-must-reads",
+    "team-member-grid",
     // nie mają własnej szerokości
     "gallery",
     "map",
@@ -647,9 +657,9 @@ describe("widget bez własnej szerokości wypełnia kolumnę", () => {
     expect(shell?.style.alignItems).toBe("var(--nes-col-align, center)");
   });
 
-  // Lista wydarzeń, cennik czy wezwanie do działania miały szerokość najdłuższego
+  // Lista ocen, formularz czy wezwanie do działania miały szerokość najdłuższego
   // napisu, więc te same widgety w sąsiednich kolumnach nie były równe.
-  describe.each(["event-list", "cta", "pricing", "contact-form"] as const)("%s", (type) => {
+  describe.each(["rated-list", "cta", "contact-form"] as const)("%s", (type) => {
     it("bez wyrównania zajmuje całą kolumnę, chyba że wyrównuje ją kolumna", () => {
       const { container } = renderNode(type, {});
       const shell = container.querySelector<HTMLElement>("[data-w-id]");
@@ -723,7 +733,9 @@ describe("accordion / testimonial / pricing (rich blocks)", () => {
     expect(container.textContent).toContain("Start");
     expect(container.textContent).toContain("Pro");
     // Dwa plany w trzech kolumnach zostawiały puste miejsce z boku.
-    expect(container.querySelector(".grid")?.className).toBe("grid gap-4 md:grid-cols-2");
+    expect(container.querySelector<HTMLElement>(".grid")?.style.gridTemplateColumns).toContain(
+      "100% / 2 ",
+    );
   });
 });
 

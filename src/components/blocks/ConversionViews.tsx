@@ -2,6 +2,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { htmlToPlainText } from "@/lib/sanitize";
 import { firstFrameVideoSrc, useGatedVideoAutoplay } from "@/lib/performance/motionGate";
 
@@ -62,10 +63,7 @@ export function StepListView({
             {title}
           </h2>
         ) : null}
-        <ol
-          role="list"
-          className="not-prose grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-        >
+        <ol role="list" {...tileGrid(Math.min(4, list.length))} className="not-prose grid gap-6">
           {list.map((s, idx) => (
             <li key={idx} className="rounded-2xl border border-border bg-card p-6 space-y-3">
               <div className={numCls}>{idx + 1}</div>

@@ -317,16 +317,15 @@ describe("speakers widget - warianty językowe i gałęzie odmowy", () => {
     expect(screen.getByText("Nie masz jeszcze zapisanych prelegentów.")).toBeTruthy();
   });
 
-  it.each([
-    [2, "sm:grid-cols-2"],
-    [4, "sm:grid-cols-2 lg:grid-cols-4"],
-  ])("liczba kolumn %s przekłada się na klasy siatki", (columns, expected) => {
+  it.each([2, 4])("siatka ma najwyżej tyle kolumn, ile wybrano: %s", (columns) => {
     const { container } = renderSpeakers(
       { columns, speakers: [speaker(1)] } as unknown as WidgetContent,
       `w-cols-${columns}`,
     );
-    const grid = container.querySelector("div.grid.grid-cols-1");
-    expect(grid?.className).toContain(expected);
+    expect(container.querySelector("[data-widget-grid]")).toHaveAttribute(
+      "data-widget-grid",
+      String(columns),
+    );
   });
 
   it("NIE-tablica w localStorage nie hydratuje zakładek ani nie wywraca widgetu", () => {

@@ -278,9 +278,9 @@ describe("wyczyszczone pole liczbowe znaczy wartość domyślną", () => {
     db.from.setResponse("events", ok([event()]));
     const list = onPage(<EventsListView c={{ columns: empty }} lang="pl" />);
     await screen.findByText("Szczyt");
-    expect(list.container.querySelector(".lg\\:grid-cols-3")).not.toBeNull();
+    expect(list.container.querySelector('[data-widget-grid="3"]')).not.toBeNull();
 
     const grid = onPage(speakers({ columns: empty, speakers: [{ id: "a", name: "A" }] }));
-    expect(grid.container.querySelector(".lg\\:grid-cols-3")).not.toBeNull();
+    expect(grid.container.querySelector('[data-widget-grid="3"]')).not.toBeNull();
   });
 });

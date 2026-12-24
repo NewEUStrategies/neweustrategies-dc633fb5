@@ -1,6 +1,7 @@
 // Publiczne renderery dla Phase 2 batch 7: author-bio, related-posts.
 import { htmlToPlainText } from "@/lib/sanitize";
 import { externalHref } from "@/lib/content/linkAddress";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 // Korzystają z CurrentPostCtx (author, categories, tags); dociąganie danych
 // idzie przez react-query (blocks.ts), więc prefetch SSR w loaderze $.tsx
 // renderuje powiązane wpisy również dla crawlerów.
@@ -521,14 +522,15 @@ export function RelatedPostsView({
   }
 
   const isGrid = layout === "grid";
-  const container = isGrid
-    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
-    : "flex flex-col gap-5";
 
   return (
     <section className={`not-prose ${cls ?? ""}`} aria-label={title}>
       <h3 className="font-serif text-xl font-semibold text-foreground mb-4">{title}</h3>
-      <ul role="list" className={`${container} list-none m-0 p-0`}>
+      <ul
+        role="list"
+        {...(isGrid && tileGrid(3))}
+        className={`${isGrid ? "grid" : "flex flex-col"} gap-5 list-none m-0 p-0`}
+      >
         {posts.map((p) => {
           const tt = relatedTitle(p, lang);
           const href = postHref(p);
@@ -555,7 +557,7 @@ export function RelatedPostsView({
               )}
               <div className={isGrid ? "" : "flex-1 min-w-0"}>
                 <h4 className="font-serif text-base leading-tight m-0">
-                  <AppLink href={href} className="hover:text-primary">
+                  <AppLink href={href} className="text-foreground hover:text-primary">
                     {tt}
                   </AppLink>
                 </h4>

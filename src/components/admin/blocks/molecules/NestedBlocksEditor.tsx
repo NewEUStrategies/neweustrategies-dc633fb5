@@ -1,11 +1,11 @@
 // Zawartość kontenera (grupa, wiersz, stos, siatka, kolumna) w kanwie - ta sama
 // lista bloków co w dokumencie, tylko głębiej w drzewie.
-import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import type { ChildKey } from "@/lib/blocks/nested";
 import { readChildBlocks } from "@/lib/blocks/nested";
 import type { Block } from "@/lib/blocks/types";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { cn } from "@/lib/utils";
 import { BlockInserter } from "../BlockInserter";
 import { BlockRows, SortableBlocks } from "./BlockRows";
@@ -17,12 +17,20 @@ interface Props {
   /** Bloki stoją też obok siebie (wiersz, siatka). */
   flow?: boolean;
   className?: string;
-  style?: CSSProperties;
+  /** Siatka z tą liczbą kolumn, taka sama jak na stronie. */
+  columns?: number;
   /** Napis nad przyciskiem w pustym kontenerze. */
   emptyLabel?: string;
 }
 
-export function NestedBlocksEditor({ container, list, flow, className, style, emptyLabel }: Props) {
+export function NestedBlocksEditor({
+  container,
+  list,
+  flow,
+  className,
+  columns,
+  emptyLabel,
+}: Props) {
   const { t } = useTranslation();
   const blocks = readChildBlocks(container.data, list);
   if (blocks.length === 0) {
@@ -38,10 +46,10 @@ export function NestedBlocksEditor({ container, list, flow, className, style, em
   return (
     <SortableBlocks blocks={blocks} flow={flow}>
       <div
+        {...(columns && tileGrid(columns))}
         data-nested-canvas
         data-block-flow={className ? undefined : ""}
         className={cn("relative", className)}
-        style={style}
       >
         <BlockRows blocks={blocks} nested />
       </div>

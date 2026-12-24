@@ -15,6 +15,7 @@ import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { toPlVocative } from "@/lib/i18n/plVocative";
 import { localizedPath } from "@/lib/i18n/localePath";
 import { profileHref } from "@/lib/profile/profileHref";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import type { WidgetContent } from "@/lib/builder/types";
 import { asBool, asNumInRange, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
@@ -24,30 +25,13 @@ import { WidgetStyleSheet } from "./widgetStyleSheets";
 type Lang = "pl" | "en";
 
 /**
- * Klasy siatki dla 1-4 kolumn. Zawsze jedna kolumna na telefonie, dwie od
- * `sm`, docelowa liczba od `lg` - dzieki temu wariant 4-kolumnowy nie sciska
- * kart do nieczytelnej szerokosci na tablecie.
- *
- * Klucze sa liczbami, bo `columns` czytamy przez `asNum`: schemat zapisuje
- * wybor selecta jako string ("1".."4"), a stary odczyt przez `getNum`
- * odrzucal stringi i siatka ZAWSZE miala 3 kolumny, niezaleznie od wyboru.
+ * Liczba kolumn od 1 do 4. Czytamy ja przez `asNum`: schemat zapisuje wybor
+ * selecta jako string ("1".."4"), a stary odczyt przez `getNum` odrzucal
+ * stringi i siatka ZAWSZE miala 3 kolumny, niezaleznie od wyboru.
  */
-const GRID_COLS: Readonly<Record<1 | 2 | 3 | 4, string>> = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
-};
-
-/** Liczba kolumn zawezona do zakresu obslugiwanego przez `GRID_COLS`. */
 export function tailoredColumns(c: WidgetContent): 1 | 2 | 3 | 4 {
   const n = Math.round(asNumInRange(c["columns"], 3, 1, 4));
   return (n === 1 || n === 2 || n === 4 ? n : 3) as 1 | 2 | 3 | 4;
-}
-
-/** Klasy siatki dla aktualnego ustawienia kolumn (eksport dla testow). */
-export function tailoredGridClass(c: WidgetContent): string {
-  return GRID_COLS[tailoredColumns(c)];
 }
 
 const DEFAULT_LABEL_PL = "Twoje wybrane must-reads, {name}";
@@ -207,7 +191,8 @@ export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lan
     );
   }
 
-  const gridCols = tailoredGridClass(c);
+  const columns = tailoredColumns(c);
+  const grid = tileGrid(columns);
 
   return (
     <section className="w-full" data-widget="tailored-must-reads">
@@ -226,7 +211,7 @@ export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lan
       </header>
 
       {isLoading ? (
-        <div className={`grid gap-6 ${gridCols}`}>
+        <div className="grid gap-6" {...grid}>
           {Array.from({ length: limit }).map((_, i) => (
             <div key={i} className="animate-pulse space-y-3">
               <div className="aspect-[16/9] w-full rounded-md bg-muted" />
@@ -242,7 +227,7 @@ export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lan
             : "We will start recommending posts once you pick your interests."}
         </p>
       ) : (
-        <ul className={`grid gap-6 ${gridCols} list-none p-0 m-0`}>
+        <ul className="grid gap-6 list-none p-0 m-0" {...grid}>
           {posts.map((p) => {
             const title = (lang === "pl" ? p.title_pl : p.title_en) || p.title_pl || p.title_en;
             const excerpt =

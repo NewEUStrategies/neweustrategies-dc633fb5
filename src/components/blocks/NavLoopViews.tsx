@@ -10,6 +10,7 @@ import {
 } from "@/lib/queries/blocks";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import {
   buildPublicMenuTree,
@@ -183,7 +184,7 @@ export function PostNavigationLinkView({
     <div className={`not-prose ${cls}`}>
       <AppLink
         href={data.href}
-        className="inline-flex items-center gap-2 text-sm font-medium hover:text-primary"
+        className="inline-flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary"
       >
         {direction === "prev" && <span>{arrow}</span>}
         <span className="flex flex-col">
@@ -232,13 +233,14 @@ export function QueryLoopView({
   if (posts.length === 0) return null;
 
   const isGrid = layout === "grid";
-  const container = isGrid
-    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-    : "flex flex-col gap-6";
 
   return (
     <div className={`not-prose ${cls}`}>
-      <ul role="list" className={`${container} list-none m-0 p-0`}>
+      <ul
+        role="list"
+        {...(isGrid && tileGrid(3))}
+        className={`${isGrid ? "grid" : "flex flex-col"} gap-6 list-none m-0 p-0`}
+      >
         {posts.map((p) => {
           const title = postTitle(p, lang);
           const excerpt = (lang === "en" ? p.excerpt_en : p.excerpt_pl) ?? "";
@@ -262,7 +264,7 @@ export function QueryLoopView({
                 </AppLink>
               )}
               <h3 className="font-serif text-lg leading-tight m-0">
-                <AppLink href={href} className="hover:text-primary">
+                <AppLink href={href} className="text-foreground hover:text-primary">
                   {title}
                 </AppLink>
               </h3>

@@ -112,7 +112,7 @@ export function PostAuthorView({
           // odnośnikach do profilu autora.
           <AppLink
             href={localizedPath(profileHref({ slug: a.slug, isAuthor: true }), lang)}
-            className="font-medium hover:text-primary"
+            className="font-medium text-foreground hover:text-primary"
           >
             {a.name}
           </AppLink>

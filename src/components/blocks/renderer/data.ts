@@ -30,6 +30,10 @@ export function num(data: Record<string, Json>, key: string, fallback: number): 
   return Number.isFinite(n) ? n : fallback;
 }
 
+/** Liczba kolumn siatki z zapisu bloku: całkowita, od 1 do 6. */
+export const columnCount = (data: Record<string, Json>, fallback = 3): number =>
+  Math.min(6, Math.max(1, Math.round(num(data, "columns", fallback))));
+
 /**
  * Wartość `data[key]` jako boolean z jawną wartością domyślną. Wzorzec
  * "domyślnie włączone" (`data.showX !== false`) uzyskuje się przez `bool(d,

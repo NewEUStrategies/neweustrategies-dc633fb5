@@ -50,3 +50,16 @@ export function columnSpan(
 ): number {
   return device === "mobile" ? 12 : (valueOnDevice(span, device) ?? fallback);
 }
+
+const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a);
+
+/**
+ * Udziały kolumn w wierszu w najmniejszych liczbach całkowitych (12 i 6 -> 2 i 1).
+ * Szerokość kolumny zależy tylko od proporcji, a każda ścieżka siatki dokłada własny
+ * odstęp: cztery powielone kolumny 12/12 dawały 48 ścieżek i 940 px samych odstępów,
+ * więc ostatnia wychodziła poza ekran.
+ */
+export function rowShares(spans: readonly number[]): number[] {
+  const unit = spans.every(Number.isInteger) ? spans.reduce(divisor, 0) || 1 : 1;
+  return spans.map((span) => span / unit);
+}

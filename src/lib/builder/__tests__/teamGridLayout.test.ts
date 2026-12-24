@@ -13,7 +13,6 @@ import { describe, expect, it } from "vitest";
 import {
   TEAM_GRID_DEFAULT_RADIUS,
   teamGridColumns,
-  teamGridColumnsClass,
   teamGridMembers,
   teamGridRadius,
 } from "../teamGrid";
@@ -39,14 +38,6 @@ describe("teamGridColumns - liczba kolumn, którą rysuje siatka", () => {
     ["wartość logiczna", { columns: true }],
   ])("%s daje domyślne 3 kolumny", (_label, content) => {
     expect(teamGridColumns(content)).toBe(3);
-  });
-
-  it("każda znormalizowana wartość ma własną klasę siatki", () => {
-    expect(teamGridColumnsClass(teamGridColumns({ columns: 2 }))).toBe("sm:grid-cols-2");
-    expect(teamGridColumnsClass(teamGridColumns({ columns: 9 }))).toBe(
-      "sm:grid-cols-2 lg:grid-cols-4",
-    );
-    expect(teamGridColumnsClass(teamGridColumns({}))).toBe("sm:grid-cols-2 lg:grid-cols-3");
   });
 });
 

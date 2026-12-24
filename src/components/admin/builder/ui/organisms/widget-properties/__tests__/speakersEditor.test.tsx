@@ -325,13 +325,14 @@ describe("SpeakersEditor - ustawienia listy", () => {
         ...(stored === undefined ? {} : { columns: stored }),
       };
       const page = renderPage(content);
-      const grid = page.container.querySelector('[class*="sm:grid-cols-2"]')?.className ?? "";
+      const grid = page.container.querySelector("[data-widget-grid]");
+      const columns = grid?.getAttribute("data-widget-grid");
       page.unmount();
 
       const { last } = renderEditor(content);
       const group = within(screen.getByRole("group", { name: `${T}columns` }));
       const pressed = group.getByRole("button", { pressed: true }).textContent;
-      expect(pressed).toBe(/lg:grid-cols-(\d)/.exec(grid)?.[1] ?? "2");
+      expect(pressed).toBe(columns);
       const other = pressed === "4" ? 3 : 4;
       fireEvent.click(group.getByRole("button", { name: String(other) }));
       expect(last("columns")).toBe(other);

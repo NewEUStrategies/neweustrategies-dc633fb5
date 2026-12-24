@@ -13,8 +13,9 @@
 // wstrzykiwać tenanta do kluczy - patrz renderer/tenant.tsx.
 
 import type { BlockRenderer } from "./context";
-import { bool, num, str, strList } from "./data";
+import { bool, columnCount, num, str, strList } from "./data";
 import { readChildBlocks } from "@/lib/blocks/nested";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { readAccountHref } from "@/lib/content-model/accountLinks";
 import type { CurrentPostAuthor } from "@/lib/content-model/postContext";
 import { readProfileCardStyle } from "@/lib/content-model/profileCardStyle";
@@ -74,51 +75,37 @@ export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
       : layout === "stack"
         ? "flex flex-col gap-4"
         : layout === "grid"
-          ? "grid grid-cols-1 md:grid-cols-2 gap-4"
+          ? "grid gap-4"
           : "cms-flow";
+  const { style, ...grid } = layout === "grid" ? tileGrid(2) : {};
   return (
     <div
+      {...grid}
       className={`not-prose rounded-lg ${layoutCls} ${cls}`}
-      style={{ backgroundColor: bg || undefined, padding }}
+      style={{ ...style, backgroundColor: bg || undefined, padding }}
     >
       {renderChildren(children)}
     </div>
   );
 };
 
-/**
- * Klasa kolumn siatki na `lg` jako PEŁNE literały: Tailwind generuje tylko
- * klasy, które widzi w źródle, więc szablon `lg:grid-cols-${cols}` działał
- * wyłącznie przypadkiem (gdy ta sama klasa padła gdzieś indziej). Indeks =
- * liczba kolumn - 1.
- */
-const GRID_LG_COLS = [
-  "lg:grid-cols-1",
-  "lg:grid-cols-2",
-  "lg:grid-cols-3",
-  "lg:grid-cols-4",
-  "lg:grid-cols-5",
-  "lg:grid-cols-6",
-] as const;
-
 /** Wiersz / stos / siatka - jeden renderer dla trzech pokrewnych układów. */
 export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChildren }) => {
   const bg = str(block.data, "background");
   const padding = Math.min(120, Math.max(0, num(block.data, "padding", 0)));
   const children = readChildBlocks(block.data, "children");
-  // Zaokrąglenie: ułamek (np. „2.5" z ręcznie edytowanego JSON-a) dawał klasę
-  // `lg:grid-cols-2.5`, której nie ma - siatka spadała wtedy do 2 kolumn.
-  const cols = Math.min(6, Math.max(1, Math.round(num(block.data, "columns", 3))));
   const layoutCls =
     block.type === "row"
       ? "flex flex-row flex-wrap gap-4"
       : block.type === "stack"
         ? "flex flex-col gap-4"
-        : `grid grid-cols-1 sm:grid-cols-2 ${GRID_LG_COLS[cols - 1]} gap-4`;
+        : "grid gap-4";
+  const { style, ...grid } = block.type === "grid" ? tileGrid(columnCount(block.data)) : {};
   return (
     <div
+      {...grid}
       className={`not-prose rounded-lg ${layoutCls} ${cls}`}
-      style={{ backgroundColor: bg || undefined, padding: padding || undefined }}
+      style={{ ...style, backgroundColor: bg || undefined, padding: padding || undefined }}
     >
       {renderChildren(children)}
     </div>

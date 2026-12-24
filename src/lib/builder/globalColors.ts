@@ -965,17 +965,19 @@ export function globalColorsToCss(value: GlobalColorsValue): string {
 const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     :where(.rl-wrap :is(.rl-num, .rl-cat, .rl-title:hover, .rl-format)){color:var(--own-color, var(--gc-highlight, currentColor));}
     :where(.rl-wrap .rl-bookmark){color:var(--own-color, var(--gc-bookmark-hover, currentColor));}
-    :where(:is(.article-body, .prose, [data-cms-prose]) a:not(.btn, [class*="button"], [class*="bg-brand"], [class*="bg-gradient"], [data-slot="button"])){color:var(--own-color, var(--gc-highlight, inherit));}
+    :where(:is(.article-body, .prose, [data-cms-prose]) a:not(.btn, .text-foreground, [class*="button"], [class*="bg-brand"], [class*="bg-gradient"], [data-slot="button"])){color:var(--own-color, var(--gc-highlight, inherit));}
     :where(.review-star-bg){background:var(--gc-review-bg, transparent);}
     :where(.review-star-icon){color:var(--gc-review-icon, currentColor);}
-    :where(.sponsor-label){color:var(--gc-sponsor-label, currentColor);font-family:var(--gc-sponsor-label-font, inherit);font-size:var(--gc-sponsor-label-size, inherit);font-weight:var(--gc-sponsor-label-weight, inherit);font-style:var(--gc-sponsor-label-style, inherit);text-decoration:var(--gc-sponsor-label-decoration, inherit);}
+    /* revert-layer: gdy motyw nie ustawia pisma, obowiązują klasy elementu. Dawne inherit dawało
+       przyciskom i etykietom wielkość oraz grubość otaczającego tekstu. */
+    :where(.sponsor-label){color:var(--gc-sponsor-label, currentColor);font-family:var(--gc-sponsor-label-font, revert-layer);font-size:var(--gc-sponsor-label-size, revert-layer);font-weight:var(--gc-sponsor-label-weight, revert-layer);font-style:var(--gc-sponsor-label-style, revert-layer);text-decoration:var(--gc-sponsor-label-decoration, inherit);}
     :where(.popular-counter){color:var(--gc-popular-counter, currentColor);font-family:var(--gc-popular-counter-font, inherit);font-size:var(--gc-popular-counter-size, inherit);font-weight:var(--gc-popular-counter-weight, inherit);font-style:var(--gc-popular-counter-style, inherit);text-decoration:var(--gc-popular-counter-decoration, inherit);}
     :where(.live-blog-dot){color:var(--gc-live-blog, currentColor);background:var(--gc-live-blog, transparent);}
     :where(.toc-wrap, .share-bar){background:var(--gc-toc-bg, transparent);}
     :where(.verified-tick){color:var(--gc-verified-tick, currentColor);}
     :where(.mode-switcher-light){color:var(--gc-switcher-light-icon, currentColor);background:var(--gc-switcher-light-bg, transparent);}
     :where(.mode-switcher-dark){color:var(--gc-switcher-dark-icon, currentColor);background:var(--gc-switcher-dark-bg, transparent);}
-    :where(button.btn-primary, .btn-primary, button.bg-primary, .bg-primary){background:var(--gc-btn-bg, var(--primary));color:var(--gc-btn-text, var(--primary-foreground));font-family:var(--gc-btn-text-font, inherit);font-size:var(--gc-btn-text-size, inherit);font-weight:var(--gc-btn-text-weight, inherit);font-style:var(--gc-btn-text-style, inherit);text-decoration:var(--gc-btn-text-decoration, inherit);}
+    :where(button.btn-primary, .btn-primary, button.bg-primary, .bg-primary){background:var(--gc-btn-bg, var(--primary));color:var(--gc-btn-text, var(--primary-foreground));font-family:var(--gc-btn-text-font, revert-layer);font-size:var(--gc-btn-text-size, revert-layer);font-weight:var(--gc-btn-text-weight, revert-layer);font-style:var(--gc-btn-text-style, revert-layer);text-decoration:var(--gc-btn-text-decoration, inherit);}
     :where(button.btn-primary:hover, .btn-primary:hover, button.bg-primary:hover, .bg-primary:hover){background:var(--gc-btn-hover-bg, var(--gc-btn-bg, var(--primary)));color:var(--gc-btn-hover-text, var(--gc-btn-text, var(--primary-foreground)));}
     @layer utilities {
       :where(main svg, article svg, .content svg, .card svg, [class*="card"] svg, [data-card] svg){color:var(--own-color, var(--gc-icon, var(--gc-highlight, currentColor)));}
@@ -1070,7 +1072,7 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     :where([data-dark-accent]:hover){background:var(--gc-dark-accent-hover, var(--gc-dark-accent, transparent));}
     :where(.bookmark-icon:hover){color:var(--gc-bookmark-hover-hover, var(--gc-bookmark-hover, currentColor));}
     :where(sup.fn-ref, sup.fn-ref a){color:var(--gc-fn-ref, inherit);font-family:var(--gc-fn-ref-font, inherit);font-size:var(--gc-fn-ref-size, inherit);font-weight:var(--gc-fn-ref-weight, inherit);font-style:var(--gc-fn-ref-style, inherit);text-decoration:var(--gc-fn-ref-decoration, none);}
-    :where([data-footnotes-title]){color:var(--gc-fn-list-title, inherit);font-family:var(--gc-fn-list-title-font, inherit);font-size:var(--gc-fn-list-title-size, inherit);font-weight:var(--gc-fn-list-title-weight, inherit);font-style:var(--gc-fn-list-title-style, inherit);text-decoration:var(--gc-fn-list-title-decoration, inherit);}
+    :where([data-footnotes-title]){color:var(--gc-fn-list-title, inherit);font-family:var(--gc-fn-list-title-font, revert-layer);font-size:var(--gc-fn-list-title-size, revert-layer);font-weight:var(--gc-fn-list-title-weight, revert-layer);font-style:var(--gc-fn-list-title-style, revert-layer);text-decoration:var(--gc-fn-list-title-decoration, inherit);}
     :where([data-footnotes-list] li){color:var(--gc-fn-list-text, inherit);font-family:var(--gc-fn-list-text-font, inherit);font-size:var(--gc-fn-list-text-size, inherit);font-weight:var(--gc-fn-list-text-weight, inherit);font-style:var(--gc-fn-list-text-style, inherit);text-decoration:var(--gc-fn-list-text-decoration, inherit);}
     :where([data-footnotes-list] [data-fn-marker]){color:var(--gc-fn-list-marker, inherit);font-family:var(--gc-fn-list-marker-font, inherit);font-size:var(--gc-fn-list-marker-size, inherit);font-weight:var(--gc-fn-list-marker-weight, inherit);font-style:var(--gc-fn-list-marker-style, inherit);text-decoration:var(--gc-fn-list-marker-decoration, inherit);}
     :where([data-footnote-backlink]){color:var(--gc-fn-backlink, inherit);}
