@@ -697,8 +697,8 @@ export function SearchButtonWidget({
   const h = Math.max(28, Math.min(36, height || 36));
   const pad = Math.max(8, Math.round(h * 0.28));
 
-  // Trailing icon cluster width (X + Search + divider + Mic). Reserved as
-  // right padding so text never slides under the icons.
+  // Trailing icon cluster width (X + Search + divider + Mic), reserved through `--field-end`
+  // so neither the text nor the label slides under the icons.
   // REGRESJA CLS: rezerwa jest STAŁA i liczona z KOMPLETEM ikon. Wcześniej
   // odejmowała 27 px, gdy obsługa dyktowania była fałszem - a ta flaga jest
   // fałszem przy renderze serwerowym i w PIERWSZEJ klatce klienta, bo
@@ -738,7 +738,14 @@ export function SearchButtonWidget({
       ) : null}
       <div
         className="input-group"
-        style={{ height: `${h}px`, minHeight: `${h}px`, overflow: "visible" }}
+        style={
+          {
+            height: `${h}px`,
+            minHeight: `${h}px`,
+            overflow: "visible",
+            "--field-end": `${trailingPad}px`,
+          } as React.CSSProperties
+        }
       >
         {/* `type="text"`, nie `search`: ARIA in HTML dopuszcza na `type="search"`
             (bez `list`) wyłącznie rolę `searchbox`, a to pole jest comboboxem.
@@ -789,8 +796,6 @@ export function SearchButtonWidget({
             // Rozmiar pól formularzy jest ujednolicony globalnie (13px);
             // konfiguracja widgetu nie może rozjeżdżać typografii formularzy.
             fontSize: "16px",
-            paddingLeft: "0.9rem",
-            paddingRight: `${trailingPad}px`,
             textAlign: "left",
             direction: "ltr",
             unicodeBidi: "plaintext",

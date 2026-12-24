@@ -5771,7 +5771,8 @@ textarea::placeholder {
        offset from the line-box center does not depend on line-height. */
     line-height: 1.4;
     padding: 0;
-    max-width: calc(100% - 1.7rem);
+    /* `--field-end` on the wrapper: room for the icon or button lying on the field. */
+    max-width: calc(100% - 0.85rem - var(--field-end, 0.85rem));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -9474,7 +9475,9 @@ button,
   min-height: var(--input-group-height, 3rem) !important;
   height: auto !important;
   padding-block: 0 !important;
-  padding-inline: 0.9rem !important;
+  /* Miejsce na flagę, ikonę albo przycisk leżący na polu podają zmienne: własny odstęp
+     pola przegrywa z tą regułą i tekst wchodzi pod ikonę. */
+  padding-inline: var(--field-start, 0.9rem) var(--field-end, 0.9rem) !important;
 }
 
 /* Wyjątek: pasek wyszukiwania w nagłówku to akcesorium nawigacji, nie pole

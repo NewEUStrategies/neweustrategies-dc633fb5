@@ -122,6 +122,23 @@ describe("przyciski i pola", () => {
     expect(other.map(({ at, tag }) => `${at} ${short(tag)}`)).toEqual([]);
   });
 
+  it("miejsce na ikonę i flagę w polu idzie zmienną, bo własny odstęp przegrywa z motywem", () => {
+    const rules = parseCssRules(readFileSync("src/styles.css", "utf8"));
+    const forced = rules.filter(({ selectors, declarations }) => {
+      const gap = declarations.get("padding-inline") ?? declarations.get("padding") ?? "";
+      return gap.includes("!important") && selectors.some((s) => s.startsWith(".input-group >"));
+    });
+    expect(forced.map(({ declarations }) => declarations.get("padding-inline"))).toEqual([
+      "var(--field-start, 0.9rem) var(--field-end, 0.9rem) !important",
+    ]);
+    // Etykieta leżąca w polu kończy się tam, gdzie tekst.
+    const label = rules.find(
+      ({ selectors, declarations }) =>
+        selectors.includes(".input-group > .user-label") && declarations.has("max-width"),
+    );
+    expect(label?.declarations.get("max-width")).toContain("var(--field-end");
+  });
+
   it("pole nie ma własnej wysokości, a przycisk w jego rzędzie nie odstaje", () => {
     // Klasa pola daty i godziny trafia na opakowanie, więc wysokość przesuwa samą ikonę.
     const fields = tags.filter(

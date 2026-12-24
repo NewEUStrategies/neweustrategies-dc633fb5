@@ -18,7 +18,15 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // 3. Warianty (`card` / `flat` / `inline`) renderują się REALNIE inaczej;
 //    historyczne wartości `plain` i `split` są mapowane na `flat` / `card`.
 
-import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   buildSignupMetadata,
@@ -195,7 +203,11 @@ function PasswordField({
 }) {
   return (
     // Ikona leży na polu, więc bierze kolor strony, a nie sekcji.
-    <div className={cx("relative", className)} data-own-surface="">
+    <div
+      className={cx("relative", className)}
+      data-own-surface=""
+      style={withToggle ? ({ "--field-end": "2.75rem" } as CSSProperties) : undefined}
+    >
       <FloatingInput
         placeholder={phOrNone(placeholder)}
         id={id}
@@ -206,7 +218,6 @@ function PasswordField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         label={label}
-        className={withToggle ? "pr-11!" : undefined}
       />
       {withToggle && (
         <button

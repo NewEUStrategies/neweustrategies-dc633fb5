@@ -15,7 +15,7 @@ import {
   SEARCH_SORTS,
   type SearchInput,
 } from "@/lib/search/searchParams";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Search as SearchIcon,
@@ -694,7 +694,7 @@ function SearchPage() {
           className="search-page-form relative z-40 mb-2"
           role="search"
         >
-          <div className="input-group" style={{ height: "40px" }}>
+          <div className="input-group" style={{ "--field-end": "84px" } as CSSProperties}>
             {/* `type="text"`: rola `combobox` jest niedozwolona na `type="search"`
                 bez `list` (ARIA in HTML); Escape obsługuje `onInputKeyDown`. */}
             <input
@@ -710,12 +710,6 @@ function SearchPage() {
               placeholder=" "
               aria-label={t("search.placeholder")}
               className="input"
-              style={{
-                height: "40px",
-                paddingLeft: "0.9rem",
-                paddingRight: "84px",
-                fontSize: "1rem",
-              }}
               name="site_search_query"
               autoComplete="one-time-code"
               autoCorrect="off"

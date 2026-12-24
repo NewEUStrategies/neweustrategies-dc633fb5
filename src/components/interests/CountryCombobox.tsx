@@ -45,10 +45,8 @@ interface CountryComboboxProps {
  * Slot flagi wewnątrz pola. Wszystko w `em`, żeby proporcje trzymały się przy
  * dowolnym `placeholderSize` z buildera:
  *   [ 0.9rem wcięcia ][ flaga 1.5em ][ 0.5em ][ kreska 1px ][ 0.5em ][ tekst ]
- * `paddingLeft` idzie STYLEM INLINE, a nie klasą `pl-*`, bo wartość zależy od
- * rozmiaru czcionki pola (`em`) - żadne utility tego nie wyrazi. Klasa i tak
- * by tu zadziałała: baseline pól siedzi w `@layer components` (patrz
- * `src/lib/ci/cssLayers.ts`), więc utility go nadpisują.
+ * Odstęp idzie zmienną `--field-start`: arkusz pól ustawia wcięcie z `!important`,
+ * więc własny `padding-left` pola nie działał i flaga leżała na nazwie kraju.
  */
 const FLAG_GUTTER = "0.9rem";
 const FLAG_WIDTH = "1.5em";
@@ -240,7 +238,11 @@ export function CountryCombobox({
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         className="input"
-        style={selectedCode ? { ...style, paddingLeft: TEXT_PADDING_WITH_FLAG } : style}
+        style={
+          selectedCode
+            ? ({ ...style, "--field-start": TEXT_PADDING_WITH_FLAG } as CSSProperties)
+            : style
+        }
         data-edit-target="placeholderSize"
       />
       <label htmlFor={inputId} className="user-label" data-edit-target={labelEditTarget}>
