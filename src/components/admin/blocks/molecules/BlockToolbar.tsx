@@ -73,7 +73,7 @@ export function BlockToolbar({ icon: Icon, menu, slotRef }: Props) {
       data-widget-toolbar="block"
       style={position}
       onClick={(e) => e.stopPropagation()}
-      className="absolute z-40 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 shadow-md"
+      className="absolute z-40 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 rounded-[6px] border border-border bg-popover p-0.5 shadow-md"
     >
       {menu.transforms.length > 0 ? (
         <ActionMenu

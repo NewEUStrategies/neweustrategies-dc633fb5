@@ -69,7 +69,7 @@ export function BlockInserter({ point, variant, near = false }: Props) {
     return popover(
       <button
         type="button"
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[6px] border border-dashed border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Plus className="h-4 w-4" />
         {label}
@@ -82,7 +82,7 @@ export function BlockInserter({ point, variant, near = false }: Props) {
         type="button"
         aria-label={label}
         title={label}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-foreground text-background transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-foreground text-background transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <Plus className="h-4 w-4" />
       </button>,
@@ -113,7 +113,7 @@ export function BlockInserter({ point, variant, near = false }: Props) {
           title={label}
           tabIndex={near || open ? 0 : -1}
           className={cn(
-            "relative z-20 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group-hover/insert:opacity-100",
+            "relative z-20 flex h-6 w-6 items-center justify-center rounded-[6px] bg-foreground text-background transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group-hover/insert:opacity-100",
             near || open ? "opacity-100" : "opacity-0",
           )}
         >
@@ -215,7 +215,7 @@ function BlockPalette({ point, onDone }: { point: InsertionPoint | null; onDone:
             onClick={() => pick(item)}
             onMouseMove={() => setIndex(i)}
             className={cn(
-              "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-md border p-1.5 text-center",
+              "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-[6px] border p-1.5 text-center",
               i === current ? "border-brand bg-brand/10" : "border-border",
             )}
           >
@@ -238,7 +238,7 @@ function BlockPalette({ point, onDone }: { point: InsertionPoint | null; onDone:
             onDone();
             browse(point);
           }}
-          className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border text-[13px] font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-[6px] border border-border text-[13px] font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <LayoutGrid className="h-4 w-4" />
           {t("blocks.inserter.browseAll")}

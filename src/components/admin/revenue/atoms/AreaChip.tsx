@@ -42,7 +42,7 @@ export function AreaChip({ area, className }: AreaChipProps) {
     <span
       data-area={area}
       className={cn(
-        "inline-flex items-center rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground",
+        "inline-flex items-center rounded-[6px] border border-border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground",
         className,
       )}
     >

@@ -154,7 +154,7 @@ export function AuthEmailPreviewPanel() {
                   type="button"
                   onClick={() => setActiveType(p.type)}
                   className={
-                    "text-left px-3 py-2 rounded-md text-[0.8125rem] transition-colors " +
+                    "text-left px-3 py-2 rounded-[6px] text-[0.8125rem] transition-colors " +
                     (isActive
                       ? "bg-primary/10 text-foreground font-medium"
                       : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")

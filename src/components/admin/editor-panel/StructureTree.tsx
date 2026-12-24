@@ -187,7 +187,7 @@ export function StructureRow({
             e.stopPropagation();
             onToggle?.();
           }}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Chevron className="h-3.5 w-3.5" />
         </button>
@@ -211,7 +211,7 @@ export function StructureRow({
             onToggleHidden();
           }}
           className={cn(
-            "flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground",
             // Ukryty element pokazuje przekreślone oko zawsze; pozostałe
             // dopiero pod kursorem i przy fokusie - na dotyku stale.
             !hidden &&

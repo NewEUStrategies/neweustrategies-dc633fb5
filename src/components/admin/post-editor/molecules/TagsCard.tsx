@@ -38,7 +38,7 @@ export function TagsCard({
               onClick={() =>
                 onSelectedTagsChange((s) => (active ? s.filter((x) => x !== tg.id) : [...s, tg.id]))
               }
-              className={`px-2 py-1 text-xs rounded border transition ${active ? "bg-brand text-brand-foreground border-brand" : "bg-muted/30 border-border"}`}
+              className={`px-2 py-1 text-xs rounded-[6px] border transition ${active ? "bg-brand text-brand-foreground border-brand" : "bg-muted/30 border-border"}`}
             >
               {tg.name}
             </button>

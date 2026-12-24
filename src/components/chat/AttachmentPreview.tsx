@@ -144,7 +144,7 @@ export function ImageLightbox({
           <span className="min-w-40 flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
           {total > 1 && (
             <span
-              className="mr-1 shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-[11px] tabular-nums"
+              className="mr-1 shrink-0 rounded-[6px] bg-white/10 px-2 py-0.5 text-[11px] tabular-nums"
               aria-live="polite"
             >
               {t("chat.preview.counter", {
@@ -281,7 +281,7 @@ function ToolbarButton({
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
       )}
     >
       {children}
@@ -312,7 +312,7 @@ function ToolbarLink({
       rel={rel}
       aria-label={label}
       title={label}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
     >
       {children}
     </a>
@@ -347,7 +347,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="order-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="order-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("chat.preview.close")}
             title={t("chat.preview.close")}
           >
@@ -358,7 +358,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
               <a
                 href={url}
                 download={name ?? undefined}
-                className="inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 items-center justify-center gap-1 rounded-[6px] px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={t("chat.preview.download")}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden />
@@ -368,7 +368,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 items-center justify-center gap-1 rounded-[6px] px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={t("chat.preview.openInNewTab")}
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />

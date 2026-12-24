@@ -1334,7 +1334,7 @@ function EditorialHeroVariant(p: VariantProps) {
           <div className="absolute left-1/2 -translate-x-1/2 -bottom-3 z-10">
             <span
               className="inline-block px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider text-white shadow-md"
-              style={{ background: catColor, borderRadius: 2 }}
+              style={{ background: catColor, borderRadius: 6 }}
             >
               {cat}
             </span>
@@ -1539,7 +1539,7 @@ function MultiCardVariant(p: VariantProps) {
                       {cat && (
                         <span
                           className="absolute left-3 top-3 inline-block px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow"
-                          style={{ background: catColor, borderRadius: 2 }}
+                          style={{ background: catColor, borderRadius: 6 }}
                         >
                           {cat}
                         </span>
@@ -1705,7 +1705,7 @@ function CinematicOverlayVariant(p: VariantProps) {
             {cat && (
               <span
                 className="inline-block mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider shadow"
-                style={{ background: catColor, borderRadius: 2 }}
+                style={{ background: catColor, borderRadius: 6 }}
               >
                 {cat}
               </span>
@@ -1853,7 +1853,7 @@ function SplitFeatureVariant(p: VariantProps) {
         {cat && (
           <span
             className="inline-block mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider text-white shadow"
-            style={{ background: catColor, borderRadius: 2 }}
+            style={{ background: catColor, borderRadius: 6 }}
           >
             {cat}
           </span>
@@ -1996,7 +1996,7 @@ function MinimalStripVariant(p: VariantProps) {
           {cat && (
             <span
               className="inline-block mb-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-              style={{ background: catColor, borderRadius: 2 }}
+              style={{ background: catColor, borderRadius: 6 }}
             >
               {cat}
             </span>

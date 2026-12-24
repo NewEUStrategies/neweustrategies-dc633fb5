@@ -508,7 +508,7 @@ export function RatedListView({
           <button
             type="button"
             onClick={() => setVisibleCount((v) => v + pageSize)}
-            className="px-4 py-2 text-xs font-semibold border border-border rounded-md hover:bg-muted"
+            className="px-4 py-2 text-xs font-semibold border border-border rounded-[6px] hover:bg-muted"
           >
             {lang === "pl" ? "Pokaż więcej" : "Load more"}
           </button>

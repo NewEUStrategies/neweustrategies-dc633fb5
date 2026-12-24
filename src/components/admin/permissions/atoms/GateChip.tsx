@@ -25,7 +25,7 @@ export function GateChip({ object, kind, securityDefiner = false, className }: G
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-[5px] border border-border/70 bg-muted/40 px-1.5 py-0 text-[10px] text-muted-foreground",
+        "inline-flex max-w-full items-center gap-1 rounded-[6px] border border-border/70 bg-muted/40 px-1.5 py-0 text-[10px] text-muted-foreground",
         className,
       )}
       title={`${kindLabel}: ${object}${securityDefiner ? ` - ${t("adminPermissions.gate.definerHint")}` : ""}`}

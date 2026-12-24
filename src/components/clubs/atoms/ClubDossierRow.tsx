@@ -159,7 +159,7 @@ export function ClubDossierKind({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-1.5 font-semibold uppercase tracking-wide",
+        "inline-flex items-center rounded-[6px] border px-1.5 font-semibold uppercase tracking-wide",
         "text-[10px] leading-none",
         "bg-[color-mix(in_oklab,var(--dossier-tone)_12%,transparent)]",
         "border-[color-mix(in_oklab,var(--dossier-tone)_35%,transparent)]",

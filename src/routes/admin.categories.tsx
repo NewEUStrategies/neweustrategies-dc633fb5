@@ -437,7 +437,7 @@ function Categories() {
                       {c.name_en || <span className="italic text-muted-foreground">-</span>}
                     </td>
                     <td className="p-2">
-                      <span className="inline-flex items-center rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                      <span className="inline-flex items-center rounded-[6px] border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                         {KIND_LABEL[c.kind] ?? c.kind}
                         {c.parent_id ? " ↳" : ""}
                       </span>

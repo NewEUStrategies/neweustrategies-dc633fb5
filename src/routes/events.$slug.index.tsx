@@ -548,23 +548,23 @@ function EventOverview() {
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {isProBriefing ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                   <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("community.events.proBriefing")}
                 </span>
               ) : membersOnly ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("community.events.membersOnly")}
                 </span>
               ) : null}
               {isFull && !isPast && (
-                <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-medium text-destructive">
+                <span className="rounded-[6px] bg-destructive/10 px-2.5 py-0.5 text-xs font-medium text-destructive">
                   {t("community.events.capacityFull")}
                 </span>
               )}
               {!isPast && rsvpBeforeOpen && earlyRank !== null && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-medium text-brand-ink dark:text-brand">
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-brand/10 px-2.5 py-0.5 text-xs font-medium text-brand-ink dark:text-brand">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("community.events.earlyForMembers")}
                 </span>

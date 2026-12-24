@@ -266,7 +266,7 @@ export function TeamMemberWidget({
                         target="_blank"
                         rel="noreferrer noopener"
                         aria-label={SOCIAL_LABEL[key]}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground/80 transition-colors hover:border-[color:var(--brand)]/50 hover:text-[color:var(--brand)]"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-border bg-muted/60 text-foreground/80 transition-colors hover:border-[color:var(--brand)]/50 hover:text-[color:var(--brand)]"
                       >
                         <BrandIcon
                           name={key}

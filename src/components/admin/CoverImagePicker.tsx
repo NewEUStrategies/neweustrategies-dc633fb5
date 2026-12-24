@@ -126,7 +126,7 @@ export function CoverImagePicker({
     value === "" ? null : (
       <div className="w-full space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+          <div className="inline-flex rounded-[6px] border border-border bg-muted/40 p-0.5">
             {(Object.keys(DEVICE_FRAMES) as DevicePreview[]).map((d) => {
               const Icon = d === "desktop" ? Monitor : d === "tablet" ? Tablet : Smartphone;
               const active = device === d;
@@ -138,7 +138,7 @@ export function CoverImagePicker({
                   aria-pressed={active}
                   aria-label={t(`uploadArea.devices.${d}`)}
                   title={t(`uploadArea.devices.${d}`)}
-                  className={`h-6 w-7 inline-flex items-center justify-center rounded-sm transition-colors ${
+                  className={`h-6 w-7 inline-flex items-center justify-center rounded-md transition-colors ${
                     active
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -172,7 +172,7 @@ export function CoverImagePicker({
             <button
               type="button"
               onClick={clear}
-              className="absolute top-1.5 right-1.5 h-6 w-6 inline-flex items-center justify-center rounded-md bg-background/90 border border-border hover:bg-destructive hover:text-destructive-foreground"
+              className="absolute top-1.5 right-1.5 h-6 w-6 inline-flex items-center justify-center rounded-[6px] bg-background/90 border border-border hover:bg-destructive hover:text-destructive-foreground"
               title={t("admin.remove")}
               aria-label={t("admin.remove")}
             >

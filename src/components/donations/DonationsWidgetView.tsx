@@ -159,7 +159,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         <DonationCta
           href={href}
           label={cta}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           style={accent ? { background: accent, color: "#fff" } : undefined}
           icon={<Heart className="h-3.5 w-3.5" aria-hidden="true" />}
           {...actionProps}
@@ -195,7 +195,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         <DonationCta
           href={href}
           label={cta}
-          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           style={accent ? { background: accent, color: "#fff" } : undefined}
           icon={<Heart className="h-4 w-4" aria-hidden="true" />}
           {...actionProps}
@@ -217,7 +217,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           <DonationCta
             href={href}
             label={cta}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
             style={accent ? { background: accent, color: "#fff" } : undefined}
             icon={<Heart className="h-4 w-4" aria-hidden="true" />}
             {...actionProps}
@@ -298,7 +298,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         <DonationCta
           href={href}
           label={cta}
-          className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           style={accent ? { background: accent, color: "#fff" } : undefined}
           icon={<Heart className="h-4 w-4" aria-hidden="true" />}
           {...actionProps}
@@ -352,7 +352,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           <DonationCta
             href={href}
             label={cta}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
             style={accent ? { background: accent, color: "#fff" } : undefined}
             icon={<Heart className="h-4 w-4" aria-hidden="true" />}
             {...actionProps}
@@ -377,7 +377,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
       />
       <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
+          <div className="inline-flex items-center gap-2 rounded-[6px] border border-border/60 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
             <HandHeart className="h-3.5 w-3.5" aria-hidden="true" />
             {title}
           </div>
@@ -431,7 +431,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           <DonationCta
             href={href}
             label={cta}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-base font-semibold text-primary-foreground shadow-md transition hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-[6px] bg-primary px-6 py-3 text-base font-semibold text-primary-foreground shadow-md transition hover:opacity-90"
             style={accent ? { background: accent, color: "#fff" } : undefined}
             icon={<Heart className="h-4 w-4" aria-hidden="true" />}
             {...actionProps}

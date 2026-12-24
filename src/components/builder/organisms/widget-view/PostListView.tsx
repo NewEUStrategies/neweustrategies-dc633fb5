@@ -835,7 +835,7 @@ function PostListCarousel({
   if (!controllable) return track;
 
   const btn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:border-brand/60 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-border bg-card text-foreground transition-colors hover:border-brand/60 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const pauseLabel = t("postCarousel.pause");
   const playLabel = t("postCarousel.play");
 

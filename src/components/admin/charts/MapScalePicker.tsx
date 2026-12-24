@@ -78,7 +78,7 @@ export function MapScalePicker({ config, onChange, docLang }: Props) {
             key={option}
             data-map-scheme={option}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-xs",
+              "flex cursor-pointer items-center gap-2 rounded-[6px] border px-2 py-1.5 text-xs",
               "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
               option === scheme ? "border-foreground" : "border-border hover:border-foreground/50",
             )}

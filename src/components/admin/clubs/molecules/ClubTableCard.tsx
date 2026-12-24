@@ -71,14 +71,14 @@ export function ClubTableCard({ view }: { view: ClubsTableRowView }) {
         <ClubVisibilityBadge visibility={view.visibility} />
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground"
+          className="inline-flex items-center gap-1 rounded-[6px] border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground"
           onClick={(event) => openClubPublicPreview(event, view.publicHref)}
         >
           <ExternalLink className="h-3 w-3" />
           {t("adminClubs.openPublic")}
         </button>
         {view.hasPending ? (
-          <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand-ink dark:text-brand">
+          <span className="rounded-[6px] bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand-ink dark:text-brand">
             {t("adminClubs.columns.pending")}: {view.pendingCount}
           </span>
         ) : null}

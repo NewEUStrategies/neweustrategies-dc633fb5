@@ -130,7 +130,7 @@ export function ParticipantDirectoryPanel({
         discoverable={data.myDiscoverable}
         accountElsewhere={data.myAccountElsewhere}
       >
-        <label className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5">
+        <label className="flex flex-wrap items-center gap-3 rounded-[6px] border border-border bg-card px-3 py-2.5">
           <Switch
             checked={!data.optedOut}
             disabled={visibility.isPending}

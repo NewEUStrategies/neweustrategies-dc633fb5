@@ -108,7 +108,7 @@ export function MemberPicker({ value, onChange, labels, disabled }: MemberPicker
               role="button"
               tabIndex={0}
               aria-label={labels.clear}
-              className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive"
+              className="shrink-0 rounded-[6px] p-0.5 text-muted-foreground hover:text-destructive"
               onClick={(e) => {
                 e.stopPropagation();
                 clear();

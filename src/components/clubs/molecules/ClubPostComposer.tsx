@@ -386,7 +386,7 @@ export function ClubPostComposer({
                       type="button"
                       aria-label={t("club.post.removeAttachment", { name: item.name })}
                       onClick={() => removeMedia(item.path)}
-                      className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-md bg-background/90 text-foreground shadow-sm transition-colors hover:text-destructive"
+                      className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-[6px] bg-background/90 text-foreground shadow-sm transition-colors hover:text-destructive"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

@@ -36,7 +36,7 @@ export function ConsentPreviewPanel() {
           {t("consent.preview.title")}
         </p>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${preview ? "bg-brand/20 text-brand-ink" : "bg-muted text-muted-foreground"}`}
+          className={`rounded-[6px] px-2 py-0.5 text-[10px] font-bold ${preview ? "bg-brand/20 text-brand-ink" : "bg-muted text-muted-foreground"}`}
         >
           {preview ? t("consent.preview.active") : t("consent.preview.inactive")}
         </span>
@@ -59,21 +59,21 @@ export function ConsentPreviewPanel() {
         <button
           type="button"
           onClick={() => setConsentPreview({ functional: true, analytics: true, marketing: true })}
-          className="flex-1 rounded-md bg-foreground px-2 py-1 text-xs text-background"
+          className="flex-1 rounded-[6px] bg-foreground px-2 py-1 text-xs text-background"
         >
           {t("consent.preview.acceptAll")}
         </button>
         <button
           type="button"
           onClick={() => setConsentPreview({})}
-          className="flex-1 rounded-md border border-border px-2 py-1 text-xs"
+          className="flex-1 rounded-[6px] border border-border px-2 py-1 text-xs"
         >
           {t("consent.preview.rejectAll")}
         </button>
         <button
           type="button"
           onClick={clearConsentPreview}
-          className="rounded-md border border-border px-2 py-1 text-xs"
+          className="rounded-[6px] border border-border px-2 py-1 text-xs"
           title={t("consent.preview.reset")}
         >
           ↺

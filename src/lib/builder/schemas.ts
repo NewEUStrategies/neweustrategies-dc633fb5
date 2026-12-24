@@ -3054,13 +3054,13 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "badgeRadius",
       type: "select",
-      default: "none",
+      default: "lg",
       label: "Zaokrąglenie",
       options: [
         { value: "none", label: "brak" },
-        { value: "sm", label: "małe" },
-        { value: "md", label: "średnie" },
-        { value: "lg", label: "duże" },
+        { value: "sm", label: "małe (2 px)" },
+        { value: "md", label: "średnie (4 px)" },
+        { value: "lg", label: "standardowe (6 px)" },
         { value: "full", label: "pełne" },
       ],
       tab: "style",
@@ -3346,7 +3346,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Wariant",
       hint: POST_CTX_HINT,
       options: [
-        { value: "pill", label: "pigułki" },
+        { value: "pill", label: "z tłem" },
         { value: "outline", label: "z obramowaniem" },
         { value: "text", label: "sam tekst" },
       ],
@@ -3368,7 +3368,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Wariant",
       hint: POST_CTX_HINT,
       options: [
-        { value: "pill", label: "pigułki" },
+        { value: "pill", label: "z tłem" },
         { value: "outline", label: "z obramowaniem" },
         { value: "text", label: "sam tekst" },
       ],

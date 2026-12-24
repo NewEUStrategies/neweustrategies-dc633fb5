@@ -50,7 +50,7 @@ function FacetRow({
         aria-pressed={multi ? undefined : active}
         onClick={onClick}
         style={depth > 0 ? { paddingLeft: `${0.5 + depth * 0.85}rem` } : undefined}
-        className={`w-full text-left flex justify-between items-center gap-2 px-2 py-1 rounded text-sm transition ${
+        className={`w-full text-left flex justify-between items-center gap-2 px-2 py-1 rounded-[6px] text-sm transition ${
           active ? "bg-brand/10 text-brand-ink font-medium" : "hover:bg-muted"
         }`}
       >

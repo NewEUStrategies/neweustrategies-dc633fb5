@@ -634,7 +634,7 @@ function BrandingPane({
                 {t("adminOrganizations.accentButton")}
               </span>
               <span
-                className="rounded-md border px-3 py-1 text-xs font-medium"
+                className="rounded-[6px] border px-3 py-1 text-xs font-medium"
                 style={{ borderColor: "#ffffff40" }}
               >
                 {t("adminOrganizations.outline")}

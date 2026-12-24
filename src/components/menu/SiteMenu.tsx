@@ -419,7 +419,7 @@ function DesktopItem({
           if (panelKindFor(node) === "mega") warmMegaPanel();
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {node.icon ? (
           <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />

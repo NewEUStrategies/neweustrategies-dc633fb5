@@ -170,7 +170,7 @@ function Inboxes({ L }: { L: typeof PL }) {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-2 py-1 text-[11px] rounded ${filter === f ? "bg-brand text-brand-foreground" : "hover:bg-muted"}`}
+              className={`px-2 py-1 text-[11px] rounded-[6px] ${filter === f ? "bg-brand text-brand-foreground" : "hover:bg-muted"}`}
             >
               {L.filter[f]}
             </button>

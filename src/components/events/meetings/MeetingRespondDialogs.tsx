@@ -164,7 +164,7 @@ export function MeetingRescheduleDialog({
                 type="button"
                 onClick={() => setStartsAt(slot.starts_at)}
                 aria-pressed={startsAt === slot.starts_at}
-                className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                className={`flex w-full items-center justify-between rounded-[6px] border px-3 py-2 text-left text-sm transition-colors ${
                   startsAt === slot.starts_at
                     ? "border-primary bg-primary/10"
                     : "border-border hover:bg-muted"

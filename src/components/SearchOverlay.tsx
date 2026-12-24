@@ -542,7 +542,7 @@ function SearchBar({
       {q && !loading && (
         <button
           onClick={() => setQ("")}
-          className="rounded px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground sm:px-1.5 sm:py-0.5 sm:text-[10px]"
+          className="rounded-[6px] px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground sm:px-1.5 sm:py-0.5 sm:text-[10px]"
         >
           {t("searchOverlay.clear") as string}
         </button>
@@ -550,7 +550,7 @@ function SearchBar({
       <button
         onClick={onClose}
         aria-label={t("searchOverlay.close") as string}
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground sm:h-7 sm:w-7 pointer-coarse:h-9 pointer-coarse:w-9"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition hover:bg-muted hover:text-foreground sm:h-7 sm:w-7 pointer-coarse:h-9 pointer-coarse:w-9"
       >
         <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
       </button>

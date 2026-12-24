@@ -20,7 +20,7 @@ export function ColorModeScopeBar({
       <span className="text-xs text-muted-foreground pl-1">
         {t("adminThemeDesign.editColorsForMode")}
       </span>
-      <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+      <div className="inline-flex rounded-[6px] border border-border bg-muted/40 p-0.5">
         {(["light", "dark"] as const).map((value) => {
           const active = mode === value;
           const Icon = value === "light" ? Sun : Moon;
@@ -31,7 +31,7 @@ export function ColorModeScopeBar({
               onClick={() => onModeChange(value)}
               aria-pressed={active}
               className={cn(
-                "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-xs font-medium transition-colors",
+                "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium transition-colors",
                 active
                   ? "bg-brand text-[color:var(--brand-foreground)] shadow-sm"
                   : "text-muted-foreground hover:text-foreground",

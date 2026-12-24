@@ -35,7 +35,7 @@ export function ListenButton({
         type="button"
         onClick={onClick}
         disabled={loading}
-        className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-card hover:bg-muted transition text-sm font-medium disabled:opacity-60"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] border border-border bg-card hover:bg-muted transition text-sm font-medium disabled:opacity-60"
         aria-label={label}
         aria-pressed={playing}
       >

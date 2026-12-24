@@ -77,7 +77,7 @@ function PeriodTabsGroup<P extends string>({
       <div
         role="group"
         aria-label={t("adminDashboard.period.label")}
-        className="inline-flex flex-wrap gap-0.5 rounded-md border border-border bg-background p-0.5"
+        className="inline-flex flex-wrap gap-0.5 rounded-[6px] border border-border bg-background p-0.5"
       >
         {periods.map((period) => (
           <button
@@ -86,7 +86,7 @@ function PeriodTabsGroup<P extends string>({
             onClick={() => onChange(period)}
             aria-pressed={value === period}
             className={cn(
-              "px-2.5 h-7 text-xs font-medium rounded-sm transition-colors whitespace-nowrap",
+              "px-2.5 h-7 text-xs font-medium rounded-md transition-colors whitespace-nowrap",
               value === period
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted",

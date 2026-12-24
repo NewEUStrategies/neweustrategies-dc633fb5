@@ -127,7 +127,7 @@ function DesignSettings() {
             onChange={(e) =>
               setDraft({ ...draft, scale: { ...draft.scale, radius: e.target.value || undefined } })
             }
-            placeholder="8px"
+            placeholder="6px"
           />
         </Field>
       </section>

@@ -161,7 +161,7 @@ export function AlertBar() {
           {cta && hasLink && (
             <AppLink
               href={bar.link_url}
-              className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-medium transition ${btnCls}`}
+              className={`shrink-0 px-3 py-1 rounded-[6px] text-[11px] font-medium transition ${btnCls}`}
             >
               {cta}
             </AppLink>
@@ -179,7 +179,7 @@ export function AlertBar() {
                 }
               }}
               aria-label={t("common.dismissAlertBar")}
-              className="shrink-0 p-1 rounded hover:bg-black/10 transition"
+              className="shrink-0 p-1 rounded-[6px] hover:bg-black/10 transition"
             >
               <Icons.X className="w-3.5 h-3.5" />
             </button>

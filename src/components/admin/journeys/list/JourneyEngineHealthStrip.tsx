@@ -125,7 +125,7 @@ function EngineStatePill({ health }: { health: JourneyEngineHealthDto }) {
       data-engine-state={
         health.killSwitch ? "kill_switch" : health.enabled ? "enabled" : "disabled"
       }
-      className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium"
+      className="inline-flex items-center gap-1 rounded-[6px] border border-border px-2 py-0.5 text-xs font-medium"
     >
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       {t(key)}

@@ -64,7 +64,7 @@ function SettingsLayout() {
                 <Link
                   key={tab.to}
                   to={tab.to}
-                  className={`block px-3 py-2 rounded-md text-sm transition ${
+                  className={`block px-3 py-2 rounded-[6px] text-sm transition ${
                     active ? "bg-brand text-brand-foreground" : "text-foreground hover:bg-muted"
                   }`}
                 >

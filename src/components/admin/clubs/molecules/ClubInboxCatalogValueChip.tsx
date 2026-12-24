@@ -30,7 +30,7 @@ export function ClubInboxCatalogValueChip({ value, label }: { value: string; lab
       type="button"
       onClick={copy}
       title={t("clubElements.ui.copyHint")}
-      className="group inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-card px-2 py-1 text-sm transition-colors hover:border-primary/50 hover:bg-accent"
+      className="group inline-flex items-center gap-1.5 rounded-[6px] border border-border/60 bg-card px-2 py-1 text-sm transition-colors hover:border-primary/50 hover:bg-accent"
     >
       <code className="font-mono text-xs text-muted-foreground">{value}</code>
       <span aria-hidden className="text-border">

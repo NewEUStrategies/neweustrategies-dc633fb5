@@ -44,7 +44,7 @@ export function ElementTile({
           : undefined
       }
       className={cn(
-        "group/tile flex min-h-10 min-w-0 select-none items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5 text-left transition-colors",
+        "group/tile flex min-h-10 min-w-0 select-none items-center gap-2 rounded-[6px] border border-border bg-background px-2 py-1.5 text-left transition-colors",
         "hover:border-brand hover:bg-brand/10 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         onDragStart && "cursor-grab active:cursor-grabbing",
       )}

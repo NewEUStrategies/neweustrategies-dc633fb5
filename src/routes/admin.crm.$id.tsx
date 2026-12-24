@@ -902,7 +902,7 @@ function InfoRow({
         <button
           type="button"
           onClick={onCopy}
-          className="grid h-5 w-5 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="grid h-5 w-5 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Copy"
         >
           <Copy className="h-3 w-3" />

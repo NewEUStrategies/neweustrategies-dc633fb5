@@ -337,7 +337,7 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                 </span>
                 <AppLink
                   href={clubHref}
-                  className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  className="inline-flex items-center gap-2 rounded-[6px] bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   {joinLabel}

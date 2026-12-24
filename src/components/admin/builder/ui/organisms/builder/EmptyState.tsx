@@ -32,7 +32,7 @@ export function EmptyState({
           <button
             type="button"
             onClick={onLoadHomepage}
-            className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90 transition"
+            className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90 transition"
           >
             <Plus className="w-3.5 h-3.5" />
             {t("builder.chrome.loadHomeLayout")}

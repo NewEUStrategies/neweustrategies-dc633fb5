@@ -69,7 +69,7 @@ export function ElementHeader({
               <button
                 type="button"
                 onClick={crumb.onSelect}
-                className="min-h-6 max-w-40 truncate rounded px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-6 max-w-40 truncate rounded-[6px] px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="text-[11px]">{crumb.label}</span>
               </button>

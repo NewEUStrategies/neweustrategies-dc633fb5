@@ -918,7 +918,7 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
                     <button
                       type="button"
                       onClick={() => setOpenId(l.id)}
-                      className="inline-grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="inline-grid h-6 w-6 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
                       aria-label={lang === "pl" ? "Szybki podgląd" : "Quick preview"}
                       title={lang === "pl" ? "Szybki podgląd" : "Quick preview"}
                     >
@@ -962,7 +962,7 @@ function LeadsTab({ L, canSeeAll }: { L: typeof PL; canSeeAll: boolean }) {
                   key={s}
                   type="button"
                   onClick={() => bulkUpdate.mutate({ stage: s })}
-                  className="flex items-center justify-between rounded px-2 py-1.5 text-left text-[12px] hover:bg-muted"
+                  className="flex items-center justify-between rounded-[6px] px-2 py-1.5 text-left text-[12px] hover:bg-muted"
                 >
                   <span>{L.stage[s]}</span>
                   <StageBadge stage={s} L={L} />

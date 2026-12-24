@@ -554,7 +554,7 @@ function HubTabLink({
 }) {
   const { t } = useTranslation();
   const className = cn(
-    "inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
+    "inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
     active
       ? "bg-primary text-primary-foreground"
       : "text-muted-foreground hover:text-foreground hover:bg-muted",

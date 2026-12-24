@@ -183,7 +183,7 @@ export function PostDetailsNav({
                     type="button"
                     onClick={() => onSelect(tab.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`w-full text-left px-3 py-2 rounded-md text-sm transition flex items-start gap-2.5 ${
+                    className={`w-full text-left px-3 py-2 rounded-[6px] text-sm transition flex items-start gap-2.5 ${
                       isActive ? "bg-brand text-brand-foreground" : "text-foreground hover:bg-muted"
                     }`}
                   >

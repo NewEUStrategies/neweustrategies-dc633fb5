@@ -108,7 +108,7 @@ function DateFilterPicker({ label, value, placeholder, onSelect, lang }: DateFil
           <button
             type="button"
             className={cn(
-              "flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors",
+              "flex h-9 w-full items-center justify-between rounded-[6px] border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors",
               "hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               !date && "text-muted-foreground",
             )}
@@ -870,7 +870,7 @@ function SearchPage() {
                         setDraft(p.q);
                         submitPhrase(p.q);
                       }}
-                      className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-foreground transition hover:bg-muted"
+                      className="rounded-[6px] border border-border bg-muted/40 px-3 py-1 text-xs text-foreground transition hover:bg-muted"
                     >
                       {p.q}
                     </button>

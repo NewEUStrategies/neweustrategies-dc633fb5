@@ -76,7 +76,7 @@ export function EventEditionsCard({ eventId }: { eventId: string }) {
       <Link
         to="/admin/events/new"
         search={{ from: eventId }}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[13px] font-medium hover:bg-muted"
+        className="inline-flex items-center gap-1.5 rounded-[6px] border border-border px-3 py-1.5 text-[13px] font-medium hover:bg-muted"
       >
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
         {t("adminEventClone.editions.createNext")}

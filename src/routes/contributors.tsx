@@ -91,7 +91,7 @@ function BreakdownChips({ breakdown }: { breakdown: ReputationBreakdown }) {
       {entries.map(([key, value]) => (
         <li
           key={key}
-          className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] text-muted-foreground"
+          className="inline-flex items-center gap-1 rounded-[6px] border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] text-muted-foreground"
         >
           {t(`community.reputation.sources.${key}`)}
           <span className="font-semibold tabular-nums text-foreground">+{value?.points ?? 0}</span>
@@ -128,7 +128,7 @@ function MyReputationCard({ days }: { days: WindowDays }) {
             </span>
             <ReputationLevelChip points={my.points} size="md" />
             {my.position !== null && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <span className="inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                 <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("community.reputation.positionLabel", { position: my.position })}
               </span>

@@ -234,8 +234,8 @@ function PostMetaWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
 function termClass(variant: TermVariant): string {
   if (variant === "text") return "text-sm hover:text-brand underline-offset-4 hover:underline";
   if (variant === "outline")
-    return "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border border-border hover:border-brand hover:text-brand transition";
-  return "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-muted hover:bg-brand hover:text-brand-foreground transition";
+    return "inline-flex items-center px-3 py-1 rounded-[6px] text-xs font-medium border border-border hover:border-brand hover:text-brand transition";
+  return "inline-flex items-center px-3 py-1 rounded-[6px] text-xs font-medium bg-muted hover:bg-brand hover:text-brand-foreground transition";
 }
 
 function PillList({
@@ -353,7 +353,7 @@ function AuthorSocialRow({ socials, lang }: { socials: AuthorSocial[]; lang: Lan
             rel="noopener noreferrer"
             title={s.label}
             aria-label={s.label}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-background border border-border text-muted-foreground hover:text-brand hover:border-brand transition"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-background border border-border text-muted-foreground hover:text-brand hover:border-brand transition"
           >
             {s.iconUrl ? (
               <img src={s.iconUrl} alt="" className="w-4 h-4 object-contain" />

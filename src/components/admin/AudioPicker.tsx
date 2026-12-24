@@ -209,7 +209,7 @@ export function AudioPicker({
           <button
             type="button"
             onClick={clear}
-            className="h-6 w-6 inline-flex items-center justify-center rounded-md border border-border hover:bg-destructive hover:text-destructive-foreground transition-colors"
+            className="h-6 w-6 inline-flex items-center justify-center rounded-[6px] border border-border hover:bg-destructive hover:text-destructive-foreground transition-colors"
             title={t.remove}
             aria-label={t.remove}
           >

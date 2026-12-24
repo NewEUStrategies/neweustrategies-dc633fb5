@@ -57,7 +57,7 @@ export function ExpertMaterialCard({
           <Icon className="h-3.5 w-3.5" aria-hidden />
           <span>{kindLabel}</span>
           {material.isCoauthor && (
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
+            <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
               {t("expert.coauthor")}
             </span>
           )}

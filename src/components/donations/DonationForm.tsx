@@ -224,7 +224,7 @@ export function DonationForm({ className }: { className?: string }) {
                 setCustom("");
                 setError(null);
               }}
-              className={`rounded-md border px-4 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded-[6px] border px-4 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selected === preset ? "border-primary bg-primary/10" : "hover:bg-muted"
               }`}
             >

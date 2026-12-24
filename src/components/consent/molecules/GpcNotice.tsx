@@ -110,7 +110,7 @@ export function GpcNotice({
             type="button"
             onClick={onRestore}
             className={cn(
-              "mt-1 inline-flex w-fit items-center gap-1.5 rounded-md border px-2.5 py-1.5",
+              "mt-1 inline-flex w-fit items-center gap-1.5 rounded-[6px] border px-2.5 py-1.5",
               "border-[color:var(--cb-border,var(--border))] text-[11px] font-medium",
               "text-[color:var(--cb-fg,var(--foreground))] transition-colors",
               "hover:bg-[color:var(--cb-accent,var(--primary))]/12",

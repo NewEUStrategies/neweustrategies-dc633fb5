@@ -254,7 +254,7 @@ export function SidebarBuilderPane() {
                   type="button"
                   onClick={() => addWidget(p.type)}
                   disabled={!draft}
-                  className="w-full text-left flex items-start gap-2.5 p-2 rounded-[5px] border border-border hover:bg-muted disabled:opacity-50 transition"
+                  className="w-full text-left flex items-start gap-2.5 p-2 rounded-[6px] border border-border hover:bg-muted disabled:opacity-50 transition"
                 >
                   <span className="shrink-0 mt-0.5 h-7 w-7 rounded-[5px] bg-brand/10 grid place-items-center">
                     <Icon className="w-4 h-4 text-brand" />
@@ -284,7 +284,7 @@ export function SidebarBuilderPane() {
                 <button
                   type="button"
                   onClick={() => setActiveId(l.id)}
-                  className={`w-full text-left px-2 py-1.5 rounded-[5px] text-sm flex items-center justify-between transition ${
+                  className={`w-full text-left px-2 py-1.5 rounded-[6px] text-sm flex items-center justify-between transition ${
                     activeId === l.id
                       ? "bg-brand/10 text-brand font-semibold"
                       : "hover:bg-muted text-foreground"
@@ -312,7 +312,7 @@ export function SidebarBuilderPane() {
                 if (name && name.trim()) createMutation.mutate(name.trim());
               });
             }}
-            className="w-full text-xs px-2 py-1.5 rounded-[5px] border border-dashed border-border hover:bg-muted transition"
+            className="w-full text-xs px-2 py-1.5 rounded-[6px] border border-dashed border-border hover:bg-muted transition"
           >
             + {lang === "pl" ? "Nowy układ" : "New layout"}
           </button>
@@ -345,7 +345,7 @@ export function SidebarBuilderPane() {
             type="button"
             onClick={() => draft && saveMutation.mutate(draft)}
             disabled={!draft || saveMutation.isPending}
-            className="px-3 py-1.5 rounded-[5px] bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50"
+            className="px-3 py-1.5 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50"
           >
             {saveMutation.isPending
               ? lang === "pl"
@@ -507,7 +507,7 @@ function IconBtn({
       disabled={disabled}
       aria-label={label}
       title={label}
-      className={`h-7 w-7 grid place-items-center rounded-[5px] border border-border transition disabled:opacity-30 ${
+      className={`h-7 w-7 grid place-items-center rounded-[6px] border border-border transition disabled:opacity-30 ${
         danger ? "hover:bg-destructive/10 hover:text-destructive" : "hover:bg-muted"
       }`}
     >

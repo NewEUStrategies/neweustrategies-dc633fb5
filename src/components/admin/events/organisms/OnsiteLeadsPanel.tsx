@@ -110,7 +110,7 @@ export function OnsiteLeadsPanel({ eventId }: { eventId: string }) {
           <Button
             type="button"
             variant="outline"
-            className="rounded-md"
+            className="rounded-[6px]"
             disabled={exportRun.isPending}
             onClick={() => void runExport("csv")}
           >
@@ -122,7 +122,7 @@ export function OnsiteLeadsPanel({ eventId }: { eventId: string }) {
           <Button
             type="button"
             variant="outline"
-            className="rounded-md"
+            className="rounded-[6px]"
             disabled={exportRun.isPending}
             onClick={() => void runExport("xlsx")}
           >

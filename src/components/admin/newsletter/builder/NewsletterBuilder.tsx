@@ -309,7 +309,7 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+            <div className="flex items-center gap-1 p-1 rounded-[6px] bg-muted/60 border border-border/60">
               <button
                 type="button"
                 onClick={() => history.undo()}
@@ -342,7 +342,7 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
           <aside className="bg-card border border-border rounded-xl flex flex-col overflow-hidden max-h-[80vh]">
             <div
               role="tablist"
-              className="flex items-center gap-1 p-1 m-2 rounded-md bg-muted/50 border border-border/60"
+              className="flex items-center gap-1 p-1 m-2 rounded-[6px] bg-muted/50 border border-border/60"
             >
               <button
                 role="tab"
@@ -616,7 +616,7 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
                             e.stopPropagation();
                             addSection(section.id);
                           }}
-                          className="opacity-60 hover:opacity-100 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-primary flex items-center gap-1 px-2 py-1 rounded border border-dashed border-border/60 hover:border-primary/40 transition-all"
+                          className="opacity-60 hover:opacity-100 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-primary flex items-center gap-1 px-2 py-1 rounded-[6px] border border-dashed border-border/60 hover:border-primary/40 transition-all"
                         >
                           <Plus className="w-3 h-3" />
                           {lang === "pl" ? "Dodaj sekcje" : "Add section"}
@@ -690,7 +690,7 @@ function DeviceSwitch({ value, onChange }: { value: Device; onChange: (d: Device
     { v: "mobile", icon: Smartphone, label: "Mobile" },
   ];
   return (
-    <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+    <div className="flex items-center gap-1 p-1 rounded-[6px] bg-muted/60 border border-border/60">
       {items.map((it) => {
         const Icon = it.icon;
         const active = value === it.v;
@@ -715,7 +715,7 @@ function DeviceSwitch({ value, onChange }: { value: Device; onChange: (d: Device
 
 function LangSwitch({ value, onChange }: { value: NlLang; onChange: (l: NlLang) => void }) {
   return (
-    <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+    <div className="flex items-center gap-1 p-1 rounded-[6px] bg-muted/60 border border-border/60">
       {(["pl", "en"] as const).map((l) => (
         <button
           key={l}

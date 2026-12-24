@@ -81,7 +81,7 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
           aria-pressed={hover}
           title={t("builder.widgetProps.hoverPreviewHint")}
           className={cn(
-            "inline-flex min-h-7 items-center gap-1 rounded border px-2 transition",
+            "inline-flex min-h-7 items-center gap-1 rounded-[6px] border px-2 transition",
             hover
               ? "border-brand bg-brand/10 text-foreground"
               : "border-border text-muted-foreground hover:text-foreground",

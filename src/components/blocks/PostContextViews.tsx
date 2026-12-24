@@ -193,8 +193,8 @@ export function AuthorBioView({
         : isSplit
           ? "w-full aspect-square max-w-[220px]"
           : "w-11 h-11";
-  // Ujednolicone zaokrąglenie 7px dla wszystkich wariantów (avatar + social).
-  const avatarShape = "rounded-[7px]";
+  // Ujednolicone zaokrąglenie 6px dla wszystkich wariantów (avatar + social).
+  const avatarShape = "rounded-[6px]";
   const avatar = showAvatar ? (
     author.avatarUrl ? (
       <OptimizedImage
@@ -225,7 +225,7 @@ export function AuthorBioView({
           rel={href.startsWith("mailto:") || href.startsWith("tel:") ? undefined : "noreferrer"}
           aria-label={label}
           title={label}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-[7px] border border-border text-muted-foreground hover:text-foreground hover:border-foreground/40 hover:bg-muted transition-colors overflow-hidden"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-border text-muted-foreground hover:text-foreground hover:border-foreground/40 hover:bg-muted transition-colors overflow-hidden"
         >
           {iconUrl ? (
             <img

@@ -271,7 +271,7 @@ function MobileDrawerEditor() {
             type="button"
             onClick={addNavItem}
             disabled={config.nav_items.length >= 20}
-            className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1 h-8 px-3 rounded-[6px] bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
             {t("mobileDrawer.admin.add")}
@@ -308,7 +308,7 @@ function MobileDrawerEditor() {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition disabled:opacity-50"
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-[6px] bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition disabled:opacity-50"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {t("mobileDrawer.admin.save")}
@@ -455,7 +455,7 @@ function SortableNavRow({
           type="button"
           onClick={onRemove}
           aria-label={t("mobileDrawer.admin.remove")}
-          className="mt-1 inline-flex items-center justify-center h-8 w-8 rounded-md border border-border text-destructive hover:bg-destructive/10 transition"
+          className="mt-1 inline-flex items-center justify-center h-8 w-8 rounded-[6px] border border-border text-destructive hover:bg-destructive/10 transition"
         >
           <Trash2 className="w-4 h-4" />
         </button>

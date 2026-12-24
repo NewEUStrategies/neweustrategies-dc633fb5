@@ -450,7 +450,7 @@ export function AlertBannerView({
         <button
           type="button"
           onClick={() => setHidden(true)}
-          className="shrink-0 -mr-1 -mt-1 p-1.5 rounded hover:bg-black/5 dark:hover:bg-white/10"
+          className="shrink-0 -mr-1 -mt-1 p-1.5 rounded-[6px] hover:bg-black/5 dark:hover:bg-white/10"
           aria-label={t("blocksUi.alertDismiss", { lng: lang })}
         >
           <X className="w-4 h-4" aria-hidden />

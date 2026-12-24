@@ -128,7 +128,7 @@ describe("chipClass", () => {
     // Rozjazd ksztaltu miedzy stanami znaczylby, ze chipy „skacza" przy
     // klikaniu - lista kategorii przestaje sie ukladac w stabilna siatke.
     for (const active of [true, false]) {
-      expect(chipClass(active)).toContain("rounded-full border px-2.5 py-1 text-xs transition ");
+      expect(chipClass(active)).toContain("rounded-[6px] border px-2.5 py-1 text-xs transition ");
     }
   });
 

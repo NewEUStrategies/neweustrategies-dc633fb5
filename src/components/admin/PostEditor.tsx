@@ -125,7 +125,7 @@ function RichEditor({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`p-2 rounded hover:bg-muted ${active ? "bg-muted text-brand" : ""}`}
+      className={`p-2 rounded-[6px] hover:bg-muted ${active ? "bg-muted text-brand" : ""}`}
     >
       {children}
     </button>

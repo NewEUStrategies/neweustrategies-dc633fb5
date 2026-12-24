@@ -142,6 +142,10 @@ describe("EventCountdownCardView - tryb custom", () => {
   });
 
   it("renders the done state with custom texts and the EN join CTA", () => {
+    // Bez daty końca wydarzenie trwa do północy, więc „godzinę temu” tuż po
+    // północy to już wydarzenie zakończone.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-08T10:00:00.000Z"));
     const first = renderCard(
       {
         targetAt: new Date(Date.now() - 3_600_000).toISOString(),

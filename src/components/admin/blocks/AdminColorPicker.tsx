@@ -199,7 +199,7 @@ export function AdminColorPicker({
             // „Kolor tekstu, Wybierz kolor" - sam przycisk nie mówi, którego pola.
             aria-labelledby={fieldLabel ? `${fieldLabel} ${swatchId}` : undefined}
             className={cn(
-              "h-8 w-8 shrink-0 rounded-md border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "h-8 w-8 shrink-0 rounded-[6px] border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               showInherited && "border-dashed",
               triggerClassName,
             )}
@@ -331,7 +331,7 @@ export function AdminColorPicker({
                   type="button"
                   onClick={() => onChange(undefined)}
                   title={inherited}
-                  className="mt-auto w-full h-8 flex items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground border border-border rounded-md bg-muted/40 hover:bg-muted transition-colors"
+                  className="mt-auto w-full h-8 flex items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground border border-border rounded-[6px] bg-muted/40 hover:bg-muted transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
                   {ac("resetInherited")}
@@ -396,7 +396,7 @@ export function AdminColorPicker({
           aria-label={transparent ? ac("disableTransparency") : ac("setTransparent")}
           title={transparent ? ac("disableTransparency") : ac("setTransparent")}
           className={cn(
-            "h-8 w-8 shrink-0 rounded-md border text-[10px] font-medium transition",
+            "h-8 w-8 shrink-0 rounded-[6px] border text-[10px] font-medium transition",
             transparent ? "" : "border-border text-muted-foreground hover:bg-muted",
           )}
           style={
@@ -420,7 +420,7 @@ export function AdminColorPicker({
           disabled={!hasOverride}
           title={ac("resetDefault")}
           aria-label={ac("resetDefault")}
-          className="h-8 w-8 shrink-0 rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+          className="h-8 w-8 shrink-0 rounded-[6px] border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>

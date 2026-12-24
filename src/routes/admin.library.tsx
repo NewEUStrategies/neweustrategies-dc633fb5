@@ -216,10 +216,10 @@ function AdminLibraryPage() {
                       {lang === "pl" ? r.title_pl : r.title_en}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span className="rounded bg-muted px-1.5 py-0.5">
+                      <span className="rounded-[6px] bg-muted px-1.5 py-0.5">
                         {categoryLabel(r.category, lang)}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
+                      <span className="inline-flex items-center gap-1 rounded-[6px] bg-muted px-1.5 py-0.5">
                         <Lock className="h-3 w-3" aria-hidden="true" />
                         {rankLabel(r.min_tier_rank)}
                       </span>

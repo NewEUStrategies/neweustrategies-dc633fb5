@@ -84,7 +84,7 @@ export function AgendaTimelinePanel({
           </p>
         </div>
         {conflictCount > 0 && (
-          <span className="inline-flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-2.5 py-1 text-xs font-medium text-destructive">
+          <span className="inline-flex items-center gap-2 rounded-[6px] border border-destructive/40 bg-destructive/5 px-2.5 py-1 text-xs font-medium text-destructive">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
             {t("adminEventAgenda.timeline.conflictCount", { count: conflictCount })}
           </span>
@@ -116,7 +116,7 @@ export function AgendaTimelinePanel({
                 aria-selected={entry.dayKey === day?.dayKey}
                 onClick={() => setDayIndex(index)}
                 className={cn(
-                  "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors",
                   entry.dayKey === day?.dayKey
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-muted-foreground hover:bg-muted",

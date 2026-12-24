@@ -42,7 +42,7 @@ export function VisibilityControl({ value, onChange }: Props) {
               })
             }
             className={cn(
-              "flex flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 transition",
+              "flex flex-col items-center gap-0.5 rounded-[6px] border px-1 py-1.5 transition",
               hidden
                 ? "border-dashed border-border bg-transparent text-muted-foreground"
                 : "border-border bg-muted/40 text-foreground hover:bg-muted",

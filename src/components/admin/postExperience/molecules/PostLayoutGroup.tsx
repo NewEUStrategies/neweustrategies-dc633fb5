@@ -61,7 +61,7 @@ export function PostLayoutGroup({ group, settings, onPatch }: PostLayoutGroupPro
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <p className="text-[11px] font-medium truncate">{name}</p>
                   <span
-                    className="text-[9px] px-1 py-px rounded bg-muted text-muted-foreground shrink-0"
+                    className="text-[9px] px-1 py-px rounded-[6px] bg-muted text-muted-foreground shrink-0"
                     title={badge ? t("adminLayouts.postLayouts.recommendedImageTitle") : undefined}
                   >
                     {badge ?? t("adminLayouts.postLayouts.none")}

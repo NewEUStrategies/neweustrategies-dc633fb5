@@ -108,7 +108,7 @@ export function EpisodesListPane({
             className="pl-9"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border">
+        <div className="flex items-center gap-1 p-1 rounded-[6px] bg-muted/60 border border-border">
           {PODCAST_STATUS_FILTERS.map((s) => (
             <button
               key={s}

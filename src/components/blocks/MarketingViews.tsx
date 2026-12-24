@@ -89,7 +89,7 @@ export function HeroView({
           {eyebrow ? (
             <div
               className={[
-                "inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide",
+                "inline-block px-3 py-1 rounded-[6px] text-xs font-semibold uppercase tracking-wide",
                 bg ? "bg-white/10 text-white backdrop-blur" : "bg-primary/10 text-primary",
               ].join(" ")}
             >
@@ -408,7 +408,7 @@ export function ImageCarouselView({
               aria-label={t(stopped ? "blocksUi.carouselPlay" : "blocksUi.carouselPause", {
                 lng: lang,
               })}
-              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-black/40 text-white hover:bg-black/60"
             >
               {stopped ? (
                 <Play className="h-4 w-4" aria-hidden />

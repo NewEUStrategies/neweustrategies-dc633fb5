@@ -451,7 +451,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
             ].join(" ")}
           >
             {featured ? (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold uppercase tracking-wide">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-[6px] bg-primary text-primary-foreground text-[10px] font-semibold uppercase tracking-wide">
                 {t("blocksUi.pricingFeatured", { lng: lang })}
               </div>
             ) : null}

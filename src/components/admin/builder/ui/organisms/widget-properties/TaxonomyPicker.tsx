@@ -136,7 +136,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
             type="button"
             id={buttonId}
             aria-labelledby={fieldLabel ? `${fieldLabel} ${buttonId}` : undefined}
-            className="w-full h-8 px-2 inline-flex items-center justify-between rounded-md border border-input bg-background text-xs hover:bg-muted/40"
+            className="w-full h-8 px-2 inline-flex items-center justify-between rounded-[6px] border border-input bg-background text-xs hover:bg-muted/40"
           >
             <span className="truncate text-left">{displayLabel}</span>
             <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
@@ -183,7 +183,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
             <button
               type="button"
               onClick={() => onChange("")}
-              className="mt-2 w-full h-7 text-[11px] rounded border border-border hover:bg-muted inline-flex items-center justify-center gap-1"
+              className="mt-2 w-full h-7 text-[11px] rounded-[6px] border border-border hover:bg-muted inline-flex items-center justify-center gap-1"
             >
               <X className="w-3 h-3" /> {t("builder.taxonomyPicker.clear")}
             </button>
@@ -195,7 +195,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
           {missing.map((slug) => (
             <span
               key={slug}
-              className="inline-flex items-center gap-1 rounded border border-destructive/50 px-1.5 py-0.5 text-[11px] text-destructive"
+              className="inline-flex items-center gap-1 rounded-[6px] border border-destructive/50 px-1.5 py-0.5 text-[11px] text-destructive"
             >
               {missingLabel(slug)}
               <button
@@ -210,7 +210,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
           {selectedRows.map((r) => (
             <span
               key={r.id}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted text-[11px]"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-muted text-[11px]"
             >
               {r.label}
               <button

@@ -378,7 +378,7 @@ function AdminCompanyDetailPage() {
                 variant="outline"
                 onClick={() => syncMembers.mutate()}
                 disabled={syncMembers.isPending}
-                className="h-8 gap-1.5 rounded-md text-[12px]"
+                className="h-8 gap-1.5 rounded-[6px] text-[12px]"
               >
                 <Users className="h-3.5 w-3.5" aria-hidden />
                 {t("Synchronizuj członków", "Sync members")}
@@ -397,7 +397,7 @@ function AdminCompanyDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-1.5 rounded-md text-[12px] text-destructive"
+                    className="h-8 gap-1.5 rounded-[6px] text-[12px] text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
                     {t("Usuń", "Delete")}
@@ -1155,7 +1155,7 @@ function EditableCompanyLogo({
         disabled={busy}
         aria-label={t("Zmień logo", "Change logo")}
         title={t("Zmień logo", "Change logo")}
-        className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-md border bg-background text-foreground shadow-sm transition hover:bg-accent disabled:opacity-60"
+        className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-[6px] border bg-background text-foreground shadow-sm transition hover:bg-accent disabled:opacity-60"
       >
         {busy ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -1169,7 +1169,7 @@ function EditableCompanyLogo({
           onClick={clear}
           aria-label={t("Usuń logo", "Remove logo")}
           title={t("Usuń logo", "Remove logo")}
-          className="absolute -top-1 -right-1 grid h-5 w-5 place-items-center rounded-md border bg-background text-destructive shadow-sm transition hover:bg-destructive/10"
+          className="absolute -top-1 -right-1 grid h-5 w-5 place-items-center rounded-[6px] border bg-background text-destructive shadow-sm transition hover:bg-destructive/10"
         >
           <Trash2 className="h-3 w-3" aria-hidden />
         </button>
@@ -1264,7 +1264,7 @@ function PropRow({
         <button
           type="button"
           onClick={onCopy}
-          className="grid h-5 w-5 place-items-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+          className="grid h-5 w-5 place-items-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
           aria-label="Copy"
         >
           <Copy className="h-3 w-3" aria-hidden />
@@ -1287,7 +1287,7 @@ function QuickAction({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-muted"
+      className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-muted"
     >
       <span className="text-muted-foreground">{icon}</span>
       {label}
@@ -1314,7 +1314,7 @@ function SidebarCard({
           {title}
         </span>
         {typeof count === "number" && (
-          <span className="rounded bg-muted px-1.5 py-0 text-[10px] tabular-nums text-foreground">
+          <span className="rounded-[6px] bg-muted px-1.5 py-0 text-[10px] tabular-nums text-foreground">
             {count}
           </span>
         )}

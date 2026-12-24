@@ -267,7 +267,7 @@ function EmptyOptions({ onOpenLibrary }: { onOpenLibrary: () => void }) {
       <button
         type="button"
         onClick={onOpenLibrary}
-        className="mt-1 rounded-md border border-border px-3 py-1.5 font-medium hover:bg-muted"
+        className="mt-1 rounded-[6px] border border-border px-3 py-1.5 font-medium hover:bg-muted"
       >
         {t("editorPanel.options.toLibrary")}
       </button>

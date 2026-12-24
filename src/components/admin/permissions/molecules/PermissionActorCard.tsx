@@ -66,16 +66,16 @@ export function PermissionActorCard({ actor, lang, enforcedFlags }: PermissionAc
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <h3 className="text-sm font-semibold leading-tight">{name}</h3>
-          <span className="rounded-full border border-border px-1.5 py-0 text-[10px] uppercase tracking-wide text-muted-foreground">
+          <span className="rounded-[6px] border border-border px-1.5 py-0 text-[10px] uppercase tracking-wide text-muted-foreground">
             {t(isRole ? "adminPermissions.roleBadge" : "adminPermissions.tierBadge")}
           </span>
           {actor.rank !== null && (
-            <span className="rounded-full border border-border px-1.5 py-0 text-[10px] text-muted-foreground">
+            <span className="rounded-[6px] border border-border px-1.5 py-0 text-[10px] text-muted-foreground">
               {t("adminPermissions.tierRank", { rank: actor.rank })}
             </span>
           )}
           {actor.isDefault && (
-            <span className="rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary">
+            <span className="rounded-[6px] border border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary">
               {t("adminPermissions.tierDefaultBadge")}
             </span>
           )}

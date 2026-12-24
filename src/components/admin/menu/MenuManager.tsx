@@ -471,7 +471,7 @@ function MenuNode({
           <button
             type="button"
             onClick={() => onToggleExpanded(item.local_id)}
-            className="p-1 -m-1 hover:bg-muted rounded shrink-0 transition-colors"
+            className="p-1 -m-1 hover:bg-muted rounded-[6px] shrink-0 transition-colors"
             aria-label={isOpen ? "Zwiń" : "Rozwiń"}
           >
             {isOpen ? (
@@ -507,7 +507,7 @@ function MenuNode({
               {item.ref_broken ? (
                 // Martwy link: front tej pozycji (z poddrzewem) nie renderuje.
                 <span
-                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-destructive/10 text-destructive"
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px] bg-destructive/10 text-destructive"
                   title={t("admin.menu.brokenLinkHint")}
                 >
                   <AlertTriangle size={10} aria-hidden />
@@ -515,7 +515,7 @@ function MenuNode({
                   <span className="sr-only">: {t("admin.menu.brokenLinkHint")}</span>
                 </span>
               ) : null}
-              <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80 px-1.5 py-0.5 rounded bg-muted/60">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80 px-1.5 py-0.5 rounded-[6px] bg-muted/60">
                 {typeLabel}
               </span>
               {isMegaLike ? (
@@ -530,7 +530,7 @@ function MenuNode({
                   <Sparkles size={10} />
                   Mega
                   {usingDerivedMega ? (
-                    <span className="ml-1 rounded bg-brand/15 px-1 py-[1px] text-[8px] text-brand-ink">
+                    <span className="ml-1 rounded-[6px] bg-brand/15 px-1 py-[1px] text-[8px] text-brand-ink">
                       auto
                     </span>
                   ) : null}
@@ -538,7 +538,7 @@ function MenuNode({
               ) : null}
               {megaHasFeatured ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-brand/10 text-brand-ink"
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px] bg-brand/10 text-brand-ink"
                   title="Wyróżniony wpis skonfigurowany"
                 >
                   <Star size={10} />
@@ -1020,7 +1020,7 @@ function MegaPreview({
         <span className="text-xs font-semibold">
           {t("admin.menu.preview")}
           {usingDerived && hasContent ? (
-            <span className="ml-2 rounded bg-brand/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand-ink">
+            <span className="ml-2 rounded-[6px] bg-brand/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand-ink">
               {t("admin.menu.autoFromTree")}
             </span>
           ) : null}
@@ -1471,7 +1471,7 @@ function InternalContentPicker({
                 key={tbl}
                 type="button"
                 onClick={() => setTable(tbl)}
-                className={`flex-1 h-6 px-1 rounded text-[10px] font-medium border ${
+                className={`flex-1 h-6 px-1 rounded-[6px] text-[10px] font-medium border ${
                   table === tbl
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-muted-foreground border-border hover:bg-muted"

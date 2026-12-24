@@ -627,7 +627,7 @@ function ColorRow({
                 key={`${c.value}-${c.name}`}
                 type="button"
                 onClick={() => handlePick(c.value)}
-                className={`w-5 h-5 rounded border transition ${
+                className={`w-5 h-5 rounded-[6px] border transition ${
                   value?.toLowerCase() === c.value.toLowerCase()
                     ? "border-foreground ring-2 ring-offset-1 ring-foreground/30"
                     : "border-border hover:scale-110"
@@ -658,7 +658,7 @@ function ColorRow({
                 key={c}
                 type="button"
                 onClick={() => handlePick(c)}
-                className={`w-5 h-5 rounded border transition ${
+                className={`w-5 h-5 rounded-[6px] border transition ${
                   value?.toLowerCase() === c.toLowerCase()
                     ? "border-foreground ring-2 ring-offset-1 ring-foreground/30"
                     : "border-border hover:scale-110"
@@ -825,7 +825,7 @@ function FormatRow({
       type="button"
       title={title}
       onClick={onClick}
-      className={`h-7 px-2 text-[11px] rounded border transition ${active ? "bg-foreground text-background border-foreground" : "bg-muted/40 border-border hover:bg-muted/70"}`}
+      className={`h-7 px-2 text-[11px] rounded-[6px] border transition ${active ? "bg-foreground text-background border-foreground" : "bg-muted/40 border-border hover:bg-muted/70"}`}
     >
       {children}
     </button>
@@ -932,7 +932,7 @@ function BrandPaletteEditor({
         <button
           type="button"
           onClick={startAdd}
-          className="text-[11px] bg-white/20 hover:bg-white/30 rounded px-2 py-0.5"
+          className="text-[11px] bg-white/20 hover:bg-white/30 rounded-[6px] px-2 py-0.5"
         >
           {t("adminGCEditor.addColor")}
         </button>
@@ -947,7 +947,7 @@ function BrandPaletteEditor({
               <button
                 type="button"
                 onClick={() => startEdit(i)}
-                className="w-8 h-8 rounded border border-border hover:scale-110 transition block"
+                className="w-8 h-8 rounded-[6px] border border-border hover:scale-110 transition block"
                 style={{ background: c.value }}
                 title={t("adminGCEditor.swatchEditTitle", { name: c.name, value: c.value })}
               />
@@ -1088,13 +1088,13 @@ function renderPreviewBody(
         <div className="flex items-center gap-2">
           <button
             style={{ background: bg, color: text }}
-            className="text-xs font-semibold px-3 py-1.5 rounded"
+            className="text-xs font-semibold px-3 py-1.5 rounded-[6px]"
           >
             {t("adminGCEditor.preview.normal")}
           </button>
           <button
             style={{ background: hBg, color: hText }}
-            className="text-xs font-semibold px-3 py-1.5 rounded"
+            className="text-xs font-semibold px-3 py-1.5 rounded-[6px]"
           >
             Hover
           </button>

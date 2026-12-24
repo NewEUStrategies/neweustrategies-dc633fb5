@@ -93,7 +93,7 @@ export function PricingPlansView({
             }`}
           >
             {badge && (
-              <span className="absolute -top-3 left-6 rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-brand-foreground">
+              <span className="absolute -top-3 left-6 rounded-[6px] bg-brand px-3 py-1 text-[11px] font-semibold text-brand-foreground">
                 {badge}
               </span>
             )}
@@ -114,7 +114,7 @@ export function PricingPlansView({
             </ul>
             <AppLink
               href={`/checkout/${p.id}`}
-              className={`rounded px-4 py-2 text-center text-sm font-medium ${
+              className={`rounded-[6px] px-4 py-2 text-center text-sm font-medium ${
                 p.highlighted
                   ? "bg-brand text-brand-foreground"
                   : "border border-border hover:bg-muted"

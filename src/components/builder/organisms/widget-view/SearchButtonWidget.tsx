@@ -817,7 +817,7 @@ export function SearchButtonWidget({
                 setActive(-1);
                 inputRef.current?.focus();
               }}
-              className="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none focus:ring-0"
+              className="shrink-0 rounded-[6px] p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none focus:ring-0"
             >
               <LucideIcons.X className="w-3.5 h-3.5" />
             </button>
@@ -915,7 +915,7 @@ export function SearchButtonWidget({
                       setTab(k);
                       setActive(-1);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-medium leading-none transition-all ${
+                    className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[10px] font-medium leading-none transition-all ${
                       isActive
                         ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
                         : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
@@ -970,7 +970,7 @@ export function SearchButtonWidget({
                         setFocused(false);
                         navigateToHref(`/search?q=${encodeURIComponent(term)}`);
                       }}
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-1.5 text-[11px] leading-none text-foreground transition-all hover:border-[var(--brand)] hover:bg-[color-mix(in_oklab,var(--brand)_7%,transparent)] hover:text-[var(--brand-ink)]"
+                      className="group inline-flex items-center gap-1.5 rounded-[6px] border border-border/60 bg-background px-2.5 py-1.5 text-[11px] leading-none text-foreground transition-all hover:border-[var(--brand)] hover:bg-[color-mix(in_oklab,var(--brand)_7%,transparent)] hover:text-[var(--brand-ink)]"
                     >
                       <LucideIcons.Clock
                         className="w-3 h-3 shrink-0 text-muted-foreground/70 group-hover:text-[var(--brand)]"
@@ -1207,7 +1207,7 @@ export function SearchButtonWidget({
                         el.setSelectionRange(pos, pos);
                       });
                     }}
-                    className="search-operator-button inline-flex items-center rounded-full border border-border/60 bg-background px-2 py-0.5 font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    className="search-operator-button inline-flex items-center rounded-[6px] border border-border/60 bg-background px-2 py-0.5 font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
                   >
                     {label[lang]}
                   </button>

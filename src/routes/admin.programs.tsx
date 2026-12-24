@@ -230,7 +230,7 @@ function AdminPrograms() {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 font-medium">
                   {lang === "en" ? p.name_en : p.name_pl}
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
+                  <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
                     {KIND_LABEL[p.kind]}
                   </span>
                   {!p.is_active && (

@@ -170,7 +170,7 @@ export function GalleryLightbox({
       <div className="flex w-full max-w-[92vw] items-center justify-between gap-3">
         <span
           aria-live="polite"
-          className="rounded-[4px] bg-white/10 px-2 py-1 text-[12px] font-semibold tabular-nums text-white"
+          className="rounded-[6px] bg-white/10 px-2 py-1 text-[12px] font-semibold tabular-nums text-white"
         >
           {position}
         </span>

@@ -75,7 +75,7 @@ export function SectionTabsBar({
             variant === "segmented"
               ? "color-mix(in oklab, currentColor 6%, transparent)"
               : undefined,
-          borderRadius: variant === "segmented" ? 10 : undefined,
+          borderRadius: variant === "segmented" ? 6 : undefined,
           overflowX: wrapMode === "scroll" ? "auto" : "visible",
           overflowY: "visible",
           WebkitOverflowScrolling: "touch",
@@ -159,7 +159,7 @@ export function SectionTabsBar({
             break;
           case "pills":
             variantStyle = {
-              borderRadius: 5,
+              borderRadius: 6,
               color: active ? activeColor : "var(--muted-foreground, inherit)",
               background: active
                 ? `color-mix(in oklab, ${activeColor} 14%, transparent)`
@@ -168,7 +168,7 @@ export function SectionTabsBar({
             break;
           case "pills-solid":
             variantStyle = {
-              borderRadius: 5,
+              borderRadius: 6,
               color: active
                 ? "var(--primary-foreground, #fff)"
                 : "var(--muted-foreground, inherit)",
@@ -181,7 +181,7 @@ export function SectionTabsBar({
           case "bordered":
             variantStyle = {
               border: `1px solid ${active ? activeColor : "var(--border)"}`,
-              borderRadius: 8,
+              borderRadius: 6,
               background: active
                 ? `color-mix(in oklab, ${activeColor} 6%, transparent)`
                 : "transparent",
@@ -189,7 +189,8 @@ export function SectionTabsBar({
             break;
           case "segmented":
             variantStyle = {
-              borderRadius: 8,
+              // Ramka 6 px z odstępem 3 px: segment 4 px, narożniki są współśrodkowe.
+              borderRadius: 4,
               background: active ? "var(--background, #fff)" : "transparent",
               boxShadow: active ? "0 1px 2px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.04)" : "none",
               color: active ? activeColor : "var(--muted-foreground, inherit)",
@@ -200,7 +201,7 @@ export function SectionTabsBar({
               borderLeft: active ? "1px solid var(--border)" : "1px solid transparent",
               borderRight: active ? "1px solid var(--border)" : "1px solid transparent",
               borderBottom: "1px solid transparent",
-              borderRadius: "8px 8px 0 0",
+              borderRadius: "6px 6px 0 0",
               background: active ? "var(--background, transparent)" : "transparent",
               marginBottom: -1,
             };
@@ -216,7 +217,7 @@ export function SectionTabsBar({
           case "ghost":
           default:
             variantStyle = {
-              borderRadius: 8,
+              borderRadius: 6,
               background: active
                 ? "color-mix(in oklab, currentColor 8%, transparent)"
                 : "transparent",
@@ -332,7 +333,7 @@ export function SectionTabsBar({
                   top: 0,
                   height: 3,
                   background: activeColor,
-                  borderRadius: "8px 8px 0 0",
+                  borderRadius: "6px 6px 0 0",
                   transform: active ? "scaleX(1)" : "scaleX(0)",
                   opacity: active ? 1 : 0,
                   transition: "transform .28s cubic-bezier(.4,0,.2,1), opacity .18s ease",

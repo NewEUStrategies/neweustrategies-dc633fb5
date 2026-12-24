@@ -77,7 +77,7 @@ export function AccessControl({ value, onChange }: Props) {
               aria-pressed={active}
               onClick={() => setAuth(mode)}
               title={hint}
-              className={`flex flex-col items-center gap-1 px-2 py-1.5 rounded border text-[10px] transition ${
+              className={`flex flex-col items-center gap-1 px-2 py-1.5 rounded-[6px] border text-[10px] transition ${
                 active
                   ? "bg-brand/10 border-brand text-foreground"
                   : "bg-muted/30 border-border hover:bg-muted text-muted-foreground"
@@ -104,7 +104,7 @@ export function AccessControl({ value, onChange }: Props) {
                 type="button"
                 aria-pressed={checked}
                 onClick={() => toggleRole(r)}
-                className={`px-2 py-1 rounded border text-[10px] transition ${
+                className={`px-2 py-1 rounded-[6px] border text-[10px] transition ${
                   checked
                     ? "bg-brand/10 border-brand text-foreground"
                     : "bg-muted/30 border-border hover:bg-muted text-muted-foreground"
@@ -122,7 +122,7 @@ export function AccessControl({ value, onChange }: Props) {
               type="button"
               aria-pressed={rolesMode === "any"}
               onClick={() => setRolesMode("any")}
-              className={`px-2 py-0.5 rounded border ${rolesMode === "any" ? "bg-brand/10 border-brand" : "bg-muted/30 border-border"}`}
+              className={`px-2 py-0.5 rounded-[6px] border ${rolesMode === "any" ? "bg-brand/10 border-brand" : "bg-muted/30 border-border"}`}
             >
               {t("builder.access.any")}
             </button>
@@ -130,7 +130,7 @@ export function AccessControl({ value, onChange }: Props) {
               type="button"
               aria-pressed={rolesMode === "all"}
               onClick={() => setRolesMode("all")}
-              className={`px-2 py-0.5 rounded border ${rolesMode === "all" ? "bg-brand/10 border-brand" : "bg-muted/30 border-border"}`}
+              className={`px-2 py-0.5 rounded-[6px] border ${rolesMode === "all" ? "bg-brand/10 border-brand" : "bg-muted/30 border-border"}`}
             >
               {t("builder.access.all")}
             </button>

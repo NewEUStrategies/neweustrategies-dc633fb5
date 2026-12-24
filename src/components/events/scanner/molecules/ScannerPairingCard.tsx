@@ -46,7 +46,7 @@ export function ScannerPairingCard({
   return (
     <section className="mx-auto w-full max-w-md space-y-5">
       <header className="space-y-2 text-center">
-        <p className="inline-flex items-center justify-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+        <p className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           {t("eventScanner.appName")}
         </p>

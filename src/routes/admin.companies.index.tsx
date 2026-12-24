@@ -521,7 +521,7 @@ function AdminCompaniesPage() {
       {/* Results meta */}
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         {selected.size > 0 ? (
-          <span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">
+          <span className="rounded-[6px] bg-primary/10 px-2 py-1 font-medium text-primary">
             {t(`${selected.size} zaznaczono`, `${selected.size} selected`)}
           </span>
         ) : (
@@ -626,7 +626,7 @@ function AdminCompaniesPage() {
                         <Link
                           to="/admin/companies/$id"
                           params={{ id: c.id }}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
                           aria-label={t("Otwórz firmę", "Open company")}
                         >
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden />

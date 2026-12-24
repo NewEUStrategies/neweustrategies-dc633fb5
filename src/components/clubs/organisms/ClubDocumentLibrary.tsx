@@ -269,7 +269,7 @@ export function ClubDocumentLibrary({ clubId, clubSlug }: { clubId: string; club
                 setPage(0);
               }}
               aria-label={t("club.searchClear")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[6px] p-1.5 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -317,7 +317,7 @@ export function ClubDocumentLibrary({ clubId, clubSlug }: { clubId: string; club
           }}
           aria-pressed={kind === null}
           className={cn(
-            "shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium leading-none transition-colors sm:text-xs",
+            "shrink-0 rounded-[6px] border px-3 py-1 text-[11px] font-medium leading-none transition-colors sm:text-xs",
             kind === null
               ? "border-transparent bg-primary text-primary-foreground"
               : "border-border/60 bg-card text-muted-foreground hover:border-primary/40",
@@ -335,7 +335,7 @@ export function ClubDocumentLibrary({ clubId, clubSlug }: { clubId: string; club
             }}
             aria-pressed={kind === value}
             className={cn(
-              "shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium leading-none transition-colors sm:text-xs",
+              "shrink-0 rounded-[6px] border px-3 py-1 text-[11px] font-medium leading-none transition-colors sm:text-xs",
               kind === value
                 ? "border-transparent bg-primary text-primary-foreground"
                 : "border-border/60 bg-card text-muted-foreground hover:border-primary/40",

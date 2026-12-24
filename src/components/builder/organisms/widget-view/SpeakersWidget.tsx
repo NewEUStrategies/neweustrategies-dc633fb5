@@ -680,7 +680,7 @@ function SpeakerCard({
       aria-pressed={bookmarked}
       title={bookmarkLabel}
       className={
-        "absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all duration-200 " +
+        "absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[6px] backdrop-blur-md transition-all duration-200 " +
         (bookmarked
           ? "bg-[color:var(--speakers-accent)] text-[color:var(--brand-foreground,white)] shadow-md"
           : "bg-background/80 text-foreground/80 hover:bg-background hover:text-[color:var(--speakers-accent)]")
@@ -732,7 +732,7 @@ function SpeakerCard({
           </span>
         )}
         {category && (
-          <span className="absolute bottom-2 left-2 z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+          <span className="absolute bottom-2 left-2 z-10 rounded-[6px] bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
             {category}
           </span>
         )}

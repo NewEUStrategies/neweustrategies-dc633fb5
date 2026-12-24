@@ -106,7 +106,7 @@ export function PermissionMatrixToolbar({
           onClick={() =>
             onChange({ query: "", actorKind: "all", onlyEnforced: false, group: "all" })
           }
-          className="inline-flex items-center gap-1 rounded-[5px] border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="inline-flex items-center gap-1 rounded-[6px] border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           {t("adminPermissions.toolbar.reset")}

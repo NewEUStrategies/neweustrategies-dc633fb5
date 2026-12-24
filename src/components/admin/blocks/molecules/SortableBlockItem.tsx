@@ -111,7 +111,7 @@ export function SortableBlockItem({
             title={dragLabel}
             aria-label={dragLabel}
             className={cn(
-              "absolute top-1/2 flex h-7 w-5 -translate-y-1/2 cursor-grab items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted active:cursor-grabbing",
+              "absolute top-1/2 flex h-7 w-5 -translate-y-1/2 cursor-grab items-center justify-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-muted active:cursor-grabbing",
               "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 pointer-coarse:opacity-60",
               nested ? "left-0" : "left-1.5",
               active && "opacity-100",
@@ -121,7 +121,7 @@ export function SortableBlockItem({
           </button>
           {active ? <BlockToolbar icon={icon} menu={menu} slotRef={setToolbarSlot} /> : null}
           {hidden ? (
-            <span className="absolute right-1 top-1 z-10 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+            <span className="absolute right-1 top-1 z-10 inline-flex items-center gap-1 rounded-[6px] bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
               <EyeOff className="h-3 w-3" />
               {t("blocks.selection.hidden")}
             </span>

@@ -986,7 +986,7 @@ const TICKER_CSS = /* @nes-static-css */ `
           color: var(--tt-label);
         }
         .tt-glass-chip {
-          height: 28px; padding: 0 12px; border-radius: 999px;
+          height: 28px; padding: 0 12px; border-radius: 6px;
           border: 1px solid color-mix(in srgb, var(--tt-label) 34%, transparent);
           background: linear-gradient(135deg,
             color-mix(in srgb, var(--tt-label) 18%, transparent),
@@ -995,7 +995,7 @@ const TICKER_CSS = /* @nes-static-css */ `
           -webkit-backdrop-filter: blur(10px) saturate(140%);
         }
         .tt-glass-pill {
-          height: 28px; padding: 0 14px; border-radius: 999px;
+          height: 28px; padding: 0 14px; border-radius: 6px;
           border: 1px solid color-mix(in srgb, var(--tt-border) 90%, transparent);
           background: linear-gradient(135deg,
             color-mix(in srgb, #fff 12%, transparent),

@@ -183,17 +183,17 @@ function TemplateCard({
             {name}
           </h3>
           <div className="flex flex-wrap items-center gap-1 text-[11px]">
-            <span className="rounded-full border border-border px-2 py-0.5">
+            <span className="rounded-[6px] border border-border px-2 py-0.5">
               {t(JOURNEY_CATEGORY_LABEL_KEY[facts.category])}
             </span>
             {installed ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5">
+              <span className="inline-flex items-center gap-1 rounded-[6px] border border-border px-2 py-0.5">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 {t("adminJourneys.gallery.installed")}
               </span>
             ) : null}
             {!facts.available ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5">
+              <span className="inline-flex items-center gap-1 rounded-[6px] border border-border px-2 py-0.5">
                 <Lock className="h-3 w-3" aria-hidden="true" />
                 {t("adminJourneys.gallery.unavailable")}
               </span>

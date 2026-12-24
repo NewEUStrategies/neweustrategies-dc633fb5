@@ -32,7 +32,7 @@ export function IntervalToggle({
       <div
         role="group"
         aria-label={t("pricing.intervalAria")}
-        className="inline-flex rounded-full border border-border bg-muted/40 p-1"
+        className="inline-flex rounded-[6px] border border-border bg-muted/40 p-1"
       >
         {options.map((interval) => (
           <button
@@ -46,7 +46,7 @@ export function IntervalToggle({
               onChange(interval);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
               value === interval
                 ? "bg-background text-foreground shadow"
                 : "text-muted-foreground hover:text-foreground",
@@ -54,7 +54,7 @@ export function IntervalToggle({
           >
             {t(INTERVAL_LABEL_KEY[interval])}
             {interval === "year" && savingsPct !== null && (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+              <span className="rounded-[6px] bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
                 {t("pricing.saveUpTo", { pct: savingsPct })}
               </span>
             )}

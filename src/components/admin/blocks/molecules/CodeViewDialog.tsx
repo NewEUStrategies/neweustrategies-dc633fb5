@@ -70,7 +70,7 @@ export function CodeViewDialog({ doc, lang, open, onOpenChange }: Props) {
           <button
             type="button"
             onClick={() => void copy()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 transition-opacity"
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 transition-opacity"
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             {t("blocks.codeView.copy")}

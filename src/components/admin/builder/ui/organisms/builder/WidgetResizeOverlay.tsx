@@ -232,7 +232,7 @@ export function WidgetResizeOverlay({ containerRef, widgetId, name, device, onRe
           <GripVertical className="size-3" />
           {name}
         </div>
-        <span className="rounded bg-foreground px-1.5 tabular-nums text-background shadow-sm">
+        <span className="rounded-[6px] bg-foreground px-1.5 tabular-nums text-background shadow-sm">
           {width} × {height} px{mode && ` · ${mode}`}
         </span>
       </div>

@@ -529,7 +529,7 @@ function ModuleBadge({ label }: { label: string }) {
   return (
     <span
       title={explanation}
-      className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"
+      className="shrink-0 rounded-[6px] border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"
     >
       {t("adminEvents.studio.pages.states.module")}
       <span className="sr-only"> {explanation}</span>
@@ -738,7 +738,7 @@ function OtherPageRow({
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[13px] font-medium">{label}</span>
-          <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+          <span className="shrink-0 rounded-[6px] border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
             {t(
               attached === null
                 ? "adminEvents.studio.pages.states.unattached"

@@ -147,7 +147,7 @@ export function RecordPicker<T extends { id: string }>({
               onClear();
               close();
             }}
-            className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={clearLabel}
             title={clearLabel}
           >
@@ -170,7 +170,7 @@ export function RecordPicker<T extends { id: string }>({
               <button
                 type="button"
                 onClick={() => void listQ.refetch()}
-                className="rounded border border-border px-2 py-0.5 hover:bg-muted"
+                className="rounded-[6px] border border-border px-2 py-0.5 hover:bg-muted"
               >
                 {t("builder.picker.retry")}
               </button>

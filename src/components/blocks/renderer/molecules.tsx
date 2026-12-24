@@ -223,7 +223,7 @@ export function withStandaloneShortcode(render: BlockRenderer): BlockRenderer {
     if (!ctx.authoring) return null;
     return (
       <p
-        className={`not-prose inline-flex rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground ${ctx.cls}`}
+        className={`not-prose inline-flex rounded-[6px] border border-dashed border-border px-2 py-1 text-xs text-muted-foreground ${ctx.cls}`}
         data-unsupported-shortcode={resolved.name}
       >
         {ctx.t("blocksUi.unsupportedShortcode", { name: resolved.name })}
@@ -381,7 +381,7 @@ export const renderFile: BlockRenderer = ({ block, cls, t }) => {
         <a
           href={url}
           download
-          className="shrink-0 inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
+          className="shrink-0 inline-flex items-center px-3 py-1.5 rounded-[6px] text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {labelDownload}
         </a>
@@ -558,7 +558,7 @@ export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
             aria-label={it.platform || "social"}
             // Kafelek, nie odnośnik w tekście: bez `cms-button` znak brał kolor
             // linków, który pod kursorem zlewał się z tłem.
-            className="cms-button inline-flex items-center justify-center w-10 h-10 rounded-full bg-muted hover:bg-brand hover:text-brand-foreground transition-colors"
+            className="cms-button inline-flex items-center justify-center w-10 h-10 rounded-[6px] bg-muted hover:bg-brand hover:text-brand-foreground transition-colors"
           >
             {/* Ikona wgrana w bibliotece ikon ma pierwszeństwo przed glifem w kodzie. */}
             <BrandIcon name={platform || "rss"} fallback={Icon} className={sizeCls} alt="" />
@@ -587,7 +587,7 @@ export const renderSearch: BlockRenderer = ({ block, cls, t }) => {
       />
       <button
         type="submit"
-        className="inline-flex items-center gap-1 px-4 h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+        className="inline-flex items-center gap-1 px-4 h-10 rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
       >
         <SearchIcon className="h-4 w-4" />
         {buttonLabel}

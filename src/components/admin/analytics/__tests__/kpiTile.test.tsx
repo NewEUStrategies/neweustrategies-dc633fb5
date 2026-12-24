@@ -62,7 +62,7 @@ function wierzcholki(d: string): number {
 
 /** Chip delty - jedyny element kafelka z ikoną kierunku i tekstem zmiany. */
 function chip(): HTMLElement | null {
-  return document.querySelector("[class*='rounded-md'][class*='bg-muted/60']");
+  return document.querySelector("[class*='rounded-[6px]'][class*='bg-muted/60']");
 }
 
 /** Strzałka zmiany: ▲ wzrost, ▼ spadek, ■ bez zmian (specyfikacja wykresów). */

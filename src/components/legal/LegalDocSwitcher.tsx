@@ -44,7 +44,7 @@ export function LegalDocSwitcher() {
                     to={item.href}
                     aria-current={item.active ? "page" : undefined}
                     className={
-                      "inline-flex rounded-md px-2.5 py-1 text-xs transition-colors " +
+                      "inline-flex rounded-[6px] px-2.5 py-1 text-xs transition-colors " +
                       (item.active
                         ? "bg-brand-ink/10 text-brand-ink font-medium ring-1 ring-brand-ink/30"
                         : "border border-border bg-background/60 text-muted-foreground hover:text-foreground")

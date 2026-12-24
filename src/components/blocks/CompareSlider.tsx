@@ -81,10 +81,10 @@ export function CompareSlider({
           draggable={false}
         />
       </div>
-      <span className="absolute top-2 left-2 text-xs px-2 py-0.5 rounded bg-black/60 text-white">
+      <span className="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white">
         {labelBefore}
       </span>
-      <span className="absolute top-2 right-2 text-xs px-2 py-0.5 rounded bg-black/60 text-white">
+      <span className="absolute top-2 right-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white">
         {labelAfter}
       </span>
       <div

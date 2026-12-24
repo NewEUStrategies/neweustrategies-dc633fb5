@@ -48,7 +48,7 @@ const STATUS_TONE: Record<string, string> = {
 function StatusPill({ status }: { status: string }) {
   return (
     <span
-      className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE[status] ?? STATUS_TONE.BYPASS}`}
+      className={`rounded-[6px] border px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE[status] ?? STATUS_TONE.BYPASS}`}
     >
       {status}
     </span>
@@ -110,7 +110,7 @@ export function EdgeCacheCard() {
             {snapshot && (
               <span
                 className={[
-                  "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                  "rounded-[6px] border px-2 py-0.5 text-[11px] font-medium",
                   snapshot.enabled
                     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                     : "border-border bg-muted text-muted-foreground",
@@ -199,7 +199,7 @@ export function EdgeCacheCard() {
                 <span className="text-xs font-medium">{t("adminEdgeCache.l2.title")}</span>
                 <span
                   className={[
-                    "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                    "rounded-[6px] border px-2 py-0.5 text-[11px] font-medium",
                     snapshot.l2.enabled
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                       : "border-border bg-muted text-muted-foreground",

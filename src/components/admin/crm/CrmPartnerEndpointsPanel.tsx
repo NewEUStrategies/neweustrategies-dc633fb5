@@ -563,7 +563,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                           : [...draft.forward_stages, st],
                       })
                     }
-                    className={`rounded-md border px-2 py-1 text-[11px] ${
+                    className={`rounded-[6px] border px-2 py-1 text-[11px] ${
                       active
                         ? "border-primary bg-primary text-primary-foreground"
                         : "bg-background hover:bg-muted"

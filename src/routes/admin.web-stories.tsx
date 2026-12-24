@@ -259,7 +259,7 @@ function Page() {
                   </td>
                   <td className="p-2 font-mono text-xs text-muted-foreground">{r.slug}</td>
                   <td className="p-2">
-                    <span className="text-xs px-2 py-0.5 rounded bg-muted">{r.status}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-[6px] bg-muted">{r.status}</span>
                   </td>
                   <td className="p-2 text-right">
                     <button
@@ -418,21 +418,21 @@ function Editor({
                 </button>
                 <button
                   aria-label="Up"
-                  className="p-1 hover:bg-muted rounded"
+                  className="p-1 hover:bg-muted rounded-[6px]"
                   onClick={() => movePage(i, -1)}
                 >
                   <ChevronUp className="w-3 h-3" />
                 </button>
                 <button
                   aria-label="Down"
-                  className="p-1 hover:bg-muted rounded"
+                  className="p-1 hover:bg-muted rounded-[6px]"
                   onClick={() => movePage(i, 1)}
                 >
                   <ChevronDown className="w-3 h-3" />
                 </button>
                 <button
                   aria-label="Delete"
-                  className="p-1 hover:bg-destructive/10 rounded text-destructive"
+                  className="p-1 hover:bg-destructive/10 rounded-[6px] text-destructive"
                   onClick={() => delPage(i)}
                   disabled={d.pages.length <= 1}
                 >

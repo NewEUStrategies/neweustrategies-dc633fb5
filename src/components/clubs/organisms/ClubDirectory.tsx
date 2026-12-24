@@ -274,7 +274,7 @@ function PrestigeCard({ club, featured = false }: { club: ClubDirectoryCard; fea
             </span>
           ) : (
             <span
-              className="rounded-[3px] border px-2 py-1 text-xs font-black uppercase tracking-wide backdrop-blur-md"
+              className="rounded-[6px] border px-2 py-1 text-xs font-black uppercase tracking-wide backdrop-blur-md"
               style={{
                 borderColor: "var(--cp-line)",
                 background: "var(--cp-panel)",

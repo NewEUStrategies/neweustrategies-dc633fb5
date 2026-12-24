@@ -160,7 +160,7 @@ export function ElementLibrary({
               onClick={clear}
               aria-label={t("editorPanel.library.clear")}
               title={t("editorPanel.library.clear")}
-              className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -171,7 +171,7 @@ export function ElementLibrary({
           <div
             role="group"
             aria-label={t("editorPanel.library.modes")}
-            className="grid grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5"
+            className="grid grid-cols-2 gap-0.5 rounded-[6px] bg-muted p-0.5"
           >
             {(["elements", "templates"] as const).map((key) => (
               <button
@@ -208,7 +208,7 @@ export function ElementLibrary({
               onClick={target.onClear}
               aria-label={t("editorPanel.library.targetClear")}
               title={t("editorPanel.library.targetClear")}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -312,7 +312,7 @@ function NoResults({
         <button
           type="button"
           onClick={onOther}
-          className="rounded-md border border-border px-3 py-1.5 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-[6px] border border-border px-3 py-1.5 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {otherLabel}
         </button>

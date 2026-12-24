@@ -42,7 +42,7 @@ export function FollowChips({
           return (
             <span
               key={`${chip.type}:${chip.id}`}
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted py-1 pl-3 pr-1.5 text-sm"
+              className="inline-flex items-center gap-1.5 rounded-[6px] bg-muted py-1 pl-3 pr-1.5 text-sm"
             >
               {chip.avatarUrl && (
                 <img src={chip.avatarUrl} alt="" className="h-5 w-5 rounded-full" />

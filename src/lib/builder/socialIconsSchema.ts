@@ -219,13 +219,13 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "shape",
     type: "select",
-    default: "md",
+    default: "lg",
     label: "Zaokrąglenie",
     options: [
       { value: "none", label: "brak" },
-      { value: "sm", label: "małe" },
-      { value: "md", label: "średnie" },
-      { value: "lg", label: "duże" },
+      { value: "sm", label: "małe (2 px)" },
+      { value: "md", label: "średnie (4 px)" },
+      { value: "lg", label: "standardowe (6 px)" },
       { value: "full", label: "koło" },
       // Rysuje to samo co „none"; starsze widgety mogą mieć taki zapis.
       { value: "square", label: "brak", retired: true },

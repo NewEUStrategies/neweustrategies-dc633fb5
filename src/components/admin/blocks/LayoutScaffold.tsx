@@ -35,7 +35,7 @@ interface Props {
 
 const ZONE = "rounded-md border border-dashed border-border/70 bg-muted/20";
 const ZONE_LABEL =
-  "absolute top-1.5 left-2 text-[11px] font-medium text-muted-foreground bg-background/90 px-1.5 py-0.5 rounded";
+  "absolute top-1.5 left-2 text-[11px] font-medium text-muted-foreground bg-background/90 px-1.5 py-0.5 rounded-[6px]";
 
 function ZoneTag({ label }: { label: string }) {
   return <span className={ZONE_LABEL}>{label}</span>;
@@ -145,7 +145,7 @@ function ScaffoldMetaPreview() {
 // Chip kategorii zgodny 1:1 z <CategoryBadges /> (public).
 function CategoryChipPreview({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center rounded-sm px-3 py-1 text-xs font-semibold uppercase tracking-wide shadow-sm bg-foreground/85 text-background">
+    <span className="inline-flex items-center rounded-[6px] px-3 py-1 text-xs font-semibold uppercase tracking-wide shadow-sm bg-foreground/85 text-background">
       {label}
     </span>
   );
@@ -325,7 +325,7 @@ function FooterBars({ s }: { s: PostLayoutSettings }) {
         {enabled.map(([label]) => (
           <span
             key={label}
-            className="text-[11px] px-2 py-0.5 rounded-full bg-brand/15 text-foreground/80 border border-brand/30"
+            className="text-[11px] px-2 py-0.5 rounded-[6px] bg-brand/15 text-foreground/80 border border-brand/30"
           >
             {label}
           </span>
@@ -438,24 +438,26 @@ export function LayoutScaffold({
         <span className="font-semibold text-foreground/80">
           {t("admin.layoutScaffold.summary.title")}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">{t(layoutNameKey(preset.id))}</span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
+          {t(layoutNameKey(preset.id))}
+        </span>
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
           {t("admin.layoutScaffold.summary.format", {
             value: t(`admin.layoutScaffold.formats.${format}`),
           })}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
           {t("admin.layoutScaffold.summary.header", {
             value: t(`admin.layoutScaffold.header.kinds.${preset.header}`),
           })}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
           {t("admin.layoutScaffold.summary.cover", {
             value: t(`admin.layoutScaffold.cover.kinds.${preset.cover}`),
           })}
         </span>
         {hasSidebar && (
-          <span className="px-1.5 py-0.5 rounded bg-brand/20">
+          <span className="px-1.5 py-0.5 rounded-[6px] bg-brand/20">
             {t("admin.layoutScaffold.summary.sidebar")}
           </span>
         )}

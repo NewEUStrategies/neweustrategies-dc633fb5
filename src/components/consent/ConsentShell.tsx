@@ -152,7 +152,7 @@ export const LINK = cn(
 );
 
 const BTN_BASE = cn(
-  "inline-flex items-center justify-center gap-1.5 rounded-md border text-[11px] sm:text-[12px] font-medium",
+  "inline-flex items-center justify-center gap-1.5 rounded-[6px] border text-[11px] sm:text-[12px] font-medium",
   "cursor-pointer whitespace-nowrap transition-colors",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--cba)/50",
 );
@@ -173,7 +173,7 @@ export const BTN_GHOST = cn(
 );
 
 export const ICON_BTN = cn(
-  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors",
+  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] transition-colors",
   "text-(--cbm) hover:bg-(--cba)/12 hover:text-(--cbt)",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--cba)/50",
 );

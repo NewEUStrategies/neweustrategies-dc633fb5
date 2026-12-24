@@ -241,7 +241,7 @@ export function SubscribersPanel() {
                           e.stopPropagation();
                           setSubStatus(s.id, "subscribed");
                         }}
-                        className="text-muted-foreground hover:bg-muted p-1.5 rounded"
+                        className="text-muted-foreground hover:bg-muted p-1.5 rounded-[6px]"
                         aria-label={t("adminNewsletter.subscribers.resubscribeAction")}
                         title={t("adminNewsletter.subscribers.resubscribeAction")}
                       >
@@ -253,7 +253,7 @@ export function SubscribersPanel() {
                           e.stopPropagation();
                           setSubStatus(s.id, "unsubscribed");
                         }}
-                        className="text-muted-foreground hover:bg-muted p-1.5 rounded"
+                        className="text-muted-foreground hover:bg-muted p-1.5 rounded-[6px]"
                         aria-label={t("adminNewsletter.subscribers.unsubscribeAction")}
                         title={t("adminNewsletter.subscribers.unsubscribeAction")}
                       >
@@ -265,7 +265,7 @@ export function SubscribersPanel() {
                         e.stopPropagation();
                         remove(s.id);
                       }}
-                      className="text-destructive hover:bg-destructive/10 p-1.5 rounded"
+                      className="text-destructive hover:bg-destructive/10 p-1.5 rounded-[6px]"
                       aria-label={t("adminNewsletter.subscribers.deleteAria")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

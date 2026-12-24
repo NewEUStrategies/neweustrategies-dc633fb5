@@ -91,7 +91,7 @@ export function ClubDocumentRow({
             )}
             {row.is_primary ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium leading-none text-primary"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-0.5 text-[11px] font-medium leading-none text-primary"
                 title={t("club.workspace.documents.primaryHint")}
               >
                 <Star className="h-3 w-3" aria-hidden="true" />

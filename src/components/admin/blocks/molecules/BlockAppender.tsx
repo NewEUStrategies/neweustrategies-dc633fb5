@@ -16,7 +16,7 @@ export function BlockAppender() {
         onClick={() =>
           ops.insert(null, [{ id: newBlockId(), type: "paragraph", data: { html: "" } }])
         }
-        className="min-h-9 flex-1 cursor-text select-none rounded text-left text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-9 flex-1 cursor-text select-none rounded-[6px] text-left text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {t("blocks.slash.hint")}
       </button>

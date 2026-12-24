@@ -306,7 +306,7 @@ export function ShareButtonsView({ networks, variant = "filled", lang = "pl", cl
         };
         // `cms-button` i `data-icon-inherit`: kolor linków i ikon z ustawień
         // globalnych nie zastępuje koloru etykiety na tle marki.
-        const className = `cms-button inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${variantCls(meta.color)}`;
+        const className = `cms-button inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-xs font-medium transition-colors ${variantCls(meta.color)}`;
         if (n === "copy") {
           return (
             <button

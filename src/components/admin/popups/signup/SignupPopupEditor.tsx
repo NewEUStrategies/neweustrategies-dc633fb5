@@ -107,7 +107,7 @@ export function SignupPopupEditor({ value, onChange }: Props) {
               onClick={() => setTab(entry.id)}
               aria-pressed={active}
               className={
-                "flex items-center justify-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-sm transition-colors " +
+                "flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] border px-3 py-2 text-sm transition-colors " +
                 (active
                   ? "border-primary bg-primary/10 text-foreground shadow-sm"
                   : "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground")
@@ -140,7 +140,7 @@ export function SignupPopupEditor({ value, onChange }: Props) {
                   onClick={() => setLang(code)}
                   aria-pressed={lang === code}
                   className={
-                    "rounded-md px-2.5 py-1 text-xs transition-colors " +
+                    "rounded-[6px] px-2.5 py-1 text-xs transition-colors " +
                     (lang === code
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground hover:text-foreground")
@@ -163,7 +163,7 @@ export function SignupPopupEditor({ value, onChange }: Props) {
                   onClick={() => setPreviewMode(entry.mode)}
                   aria-pressed={resolvedPreviewMode === entry.mode}
                   className={
-                    "rounded-md px-2.5 py-1 text-xs transition-colors " +
+                    "rounded-[6px] px-2.5 py-1 text-xs transition-colors " +
                     (resolvedPreviewMode === entry.mode
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground hover:text-foreground")

@@ -91,7 +91,7 @@ export function TemplateHistoryDialog({
                 <button
                   type="button"
                   onClick={() => onInsert(r)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-muted border border-border"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] hover:bg-muted border border-border"
                   title={t("builder.templateHistory.insertTitle")}
                 >
                   <Plus className="w-3 h-3" /> {t("builder.templateHistory.insert")}
@@ -100,7 +100,7 @@ export function TemplateHistoryDialog({
                   <button
                     type="button"
                     onClick={() => onRestore(r)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-brand hover:text-brand-foreground border border-border"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] hover:bg-brand hover:text-brand-foreground border border-border"
                     title={t("builder.templateHistory.restoreTitle")}
                   >
                     <RotateCcw className="w-3 h-3" /> {t("builder.templateHistory.restore")}

@@ -227,7 +227,7 @@ function Chip({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`inline-flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-7 items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
             active
               ? "border-primary/40 bg-primary/10 text-primary"
               : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground"
@@ -247,7 +247,7 @@ function Chip({
                   e.stopPropagation();
                   onClear();
                 }}
-                className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded hover:bg-primary/20"
+                className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded-[6px] hover:bg-primary/20"
               >
                 <X className="h-2.5 w-2.5" aria-hidden />
               </span>

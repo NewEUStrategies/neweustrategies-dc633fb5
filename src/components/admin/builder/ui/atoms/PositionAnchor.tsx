@@ -39,7 +39,7 @@ export function PositionAnchor({ justify, align, onChange, horizontal = true }: 
     <div className="space-y-2">
       <div className="flex items-end gap-2">
         <div
-          className={`inline-grid ${horizontal ? "grid-cols-3" : "grid-cols-1"} gap-1 p-1 rounded border border-border bg-muted/30`}
+          className={`inline-grid ${horizontal ? "grid-cols-3" : "grid-cols-1"} gap-1 p-1 rounded-[6px] border border-border bg-muted/30`}
         >
           {ROWS.map((row) =>
             (horizontal ? COLS : COLS.slice(0, 1)).map((col) => {

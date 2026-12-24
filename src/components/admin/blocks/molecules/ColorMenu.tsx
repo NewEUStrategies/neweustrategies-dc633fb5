@@ -116,7 +116,7 @@ export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
                 title={name}
                 onClick={() => pick(color.value)}
                 className={cn(
-                  "h-7 w-7 rounded border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-7 w-7 rounded-[6px] border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   color.value === value && "ring-2 ring-brand",
                 )}
                 style={{ background: color.value }}
@@ -132,7 +132,7 @@ export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
           <button
             type="button"
             onClick={() => pick(null)}
-            className="min-h-7 rounded px-2 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-7 rounded-[6px] px-2 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("blocks.toolbar.colorReset")}
           </button>

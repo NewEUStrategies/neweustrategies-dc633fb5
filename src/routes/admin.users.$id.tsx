@@ -880,7 +880,7 @@ function UserConsentPanel({ userId }: { userId: string }) {
             >
               <span>{t(c.labelKey)}</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                className={`rounded-[6px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                   on ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"
                 }`}
               >

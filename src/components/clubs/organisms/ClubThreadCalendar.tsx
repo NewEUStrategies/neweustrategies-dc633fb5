@@ -142,7 +142,7 @@ export function ClubThreadCalendar({
                                 aria-label={label}
                                 onClick={() => onSelect?.(item)}
                                 className={
-                                  "block w-full truncate rounded px-1 py-0.5 text-left text-[10px] leading-tight transition-colors " +
+                                  "block w-full truncate rounded-[6px] px-1 py-0.5 text-left text-[10px] leading-tight transition-colors " +
                                   (status === "cancelled"
                                     ? "bg-muted text-muted-foreground line-through"
                                     : status === "done"

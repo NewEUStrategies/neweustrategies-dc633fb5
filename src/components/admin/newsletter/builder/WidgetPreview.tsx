@@ -202,7 +202,9 @@ export function WidgetPreview({ widget, lang }: { widget: NlWidget | null; lang:
       return (
         <button
           type="button"
-          className={"px-4 py-2 rounded text-sm font-medium " + (widget.fullWidth ? "w-full" : "")}
+          className={
+            "px-4 py-2 rounded-[6px] text-sm font-medium " + (widget.fullWidth ? "w-full" : "")
+          }
           style={{
             backgroundColor: widget.bg ?? "var(--primary)",
             color: widget.fg ?? "var(--primary-foreground)",

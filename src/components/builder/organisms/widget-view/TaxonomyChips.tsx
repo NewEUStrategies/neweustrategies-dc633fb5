@@ -54,8 +54,8 @@ export function TaxonomyChips({ c, lang, base, items, failed }: Props) {
             href={localizedPath(`/${base}/${chip.slug}`, lang)}
             className={
               isTag
-                ? "block rounded bg-muted px-2 py-0.5 text-xs transition hover:text-brand-ink"
-                : "cms-meta block rounded-full border border-border px-3 py-1 transition hover:border-brand hover:text-brand-ink"
+                ? "block rounded-[6px] bg-muted px-2 py-0.5 text-xs transition hover:text-brand-ink"
+                : "cms-meta block rounded-[6px] border border-border px-3 py-1 transition hover:border-brand hover:text-brand-ink"
             }
           >
             {isTag ? `#${chip.name}` : chip.name}

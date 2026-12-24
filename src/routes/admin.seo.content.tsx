@@ -322,7 +322,7 @@ function SeoContentOverview() {
                   </Link>
                   <span className="text-[10px] text-muted-foreground font-mono">/{row.slug}</span>
                   {duplicates.has(`${kind}-${row.id}`) && (
-                    <span className="ml-2 text-[10px] font-medium text-destructive border border-destructive/40 rounded-full px-2 py-0.5">
+                    <span className="ml-2 text-[10px] font-medium text-destructive border border-destructive/40 rounded-[6px] px-2 py-0.5">
                       {t("admin.seoOverview.duplicateBadge", {
                         count: duplicates.get(`${kind}-${row.id}`)?.length ?? 1,
                       })}
@@ -361,7 +361,7 @@ function SeoContentOverview() {
                 </td>
                 <td className="p-2 text-center">
                   {status.noindex ? (
-                    <span className="text-[10px] font-medium text-destructive border border-destructive/40 rounded-full px-2 py-0.5">
+                    <span className="text-[10px] font-medium text-destructive border border-destructive/40 rounded-[6px] px-2 py-0.5">
                       {t("adminSeoHub.noindexLabel")}
                     </span>
                   ) : (

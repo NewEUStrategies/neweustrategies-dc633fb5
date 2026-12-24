@@ -87,7 +87,7 @@ export function PatternPicker({ open, onOpenChange, kind, onApply, onSkip, lang 
                       onOpenChange(false);
                       onSkip?.();
                     }}
-                    className="w-full text-left rounded-md px-3 py-2 text-sm hover:bg-muted border border-dashed border-border"
+                    className="w-full text-left rounded-[6px] px-3 py-2 text-sm hover:bg-muted border border-dashed border-border"
                   >
                     + Pusta strona (bez szablonu)
                   </button>
@@ -97,7 +97,7 @@ export function PatternPicker({ open, onOpenChange, kind, onApply, onSkip, lang 
                     <button
                       type="button"
                       onClick={() => setSelectedId(p.id)}
-                      className={`w-full text-left rounded-md px-3 py-2 text-sm transition ${
+                      className={`w-full text-left rounded-[6px] px-3 py-2 text-sm transition ${
                         selectedId === p.id
                           ? "bg-background border border-brand shadow-sm"
                           : "hover:bg-muted border border-transparent"

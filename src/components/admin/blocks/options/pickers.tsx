@@ -141,7 +141,7 @@ export function IconField({ label, value, onChange }: PickerProps & { label: str
               title={title}
               onClick={() => onChange(name)}
               className={cn(
-                "inline-flex h-9 items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-9 items-center justify-center rounded-[6px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 name === current
                   ? "border-brand bg-brand/15 text-foreground"
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -188,7 +188,7 @@ export function ChecksField({
                 )
               }
               className={cn(
-                "min-h-8 rounded-md border px-2.5 text-[12px] font-medium disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "min-h-8 rounded-[6px] border px-2.5 text-[12px] font-medium disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 on ? "border-brand bg-brand/15" : "border-border hover:bg-muted",
               )}
             >

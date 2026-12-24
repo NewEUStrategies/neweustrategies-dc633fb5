@@ -83,7 +83,7 @@ export function SourceLibrary({ config, lang, className }: Props) {
               type="button"
               onClick={() => setKind("")}
               aria-pressed={kind === ""}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
                 kind === ""
                   ? "bg-brand text-brand-foreground"
                   : "bg-muted text-muted-foreground hover:text-foreground"
@@ -97,7 +97,7 @@ export function SourceLibrary({ config, lang, className }: Props) {
                 type="button"
                 onClick={() => setKind(k.key)}
                 aria-pressed={kind === k.key}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
                   kind === k.key
                     ? "bg-brand text-brand-foreground"
                     : "bg-muted text-muted-foreground hover:text-foreground"
@@ -160,7 +160,7 @@ export function SourceLibrary({ config, lang, className }: Props) {
             return (
               <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-2.5">
                 {kindLabel && (
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {kindLabel}
                   </span>
                 )}

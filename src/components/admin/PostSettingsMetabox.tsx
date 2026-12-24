@@ -150,7 +150,7 @@ export function PostSettingsMetabox({
                 type="button"
                 onClick={() => setTab(id)}
                 className={cn(
-                  "flex items-center gap-2 px-3 py-2 rounded-md text-sm text-left transition-colors",
+                  "flex items-center gap-2 px-3 py-2 rounded-[6px] text-sm text-left transition-colors",
                   active
                     ? "bg-green-500/15 text-green-700 dark:text-green-400 font-medium"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -284,7 +284,7 @@ function TocTab({
                 onClick={() => patch({ enabled: opt.id })}
                 aria-pressed={on}
                 className={cn(
-                  "h-7 px-2 rounded-md border text-[11px] font-medium transition",
+                  "h-7 px-2 rounded-[6px] border text-[11px] font-medium transition",
                   on
                     ? opt.id === false
                       ? "border-destructive bg-destructive/10 text-destructive"
@@ -355,7 +355,7 @@ function TocTab({
                 aria-checked={active}
                 onClick={() => patch({ columns: v })}
                 className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-md border px-2 py-3 text-center transition-colors",
+                  "flex flex-col items-center gap-1.5 rounded-[6px] border px-2 py-3 text-center transition-colors",
                   active
                     ? "border-brand bg-brand/10 text-brand"
                     : "border-border bg-background hover:border-brand/50 hover:bg-muted",
@@ -446,7 +446,7 @@ function HeadingCounter({
     return (
       <span
         className={cn(
-          "inline-flex items-center justify-center min-w-[1.75rem] h-6 px-1.5 rounded font-mono text-[11px] tabular-nums",
+          "inline-flex items-center justify-center min-w-[1.75rem] h-6 px-1.5 rounded-[6px] font-mono text-[11px] tabular-nums",
           inRange
             ? c[`h${level}`] > 0
               ? "bg-brand/15 text-brand"
@@ -593,7 +593,7 @@ export function TakeawaysTab({
                   onClick={() => onVariantChange(opt.id)}
                   aria-pressed={on}
                   className={cn(
-                    "rounded-md border px-2 py-1.5 text-left transition",
+                    "rounded-[6px] border px-2 py-1.5 text-left transition",
                     on
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border hover:bg-muted",
@@ -656,7 +656,7 @@ export function TakeawaysTab({
             {t("admin.metabox.takeaways.preview.activeVariant")}{" "}
             <span className="font-mono">{effectiveVariant}</span>
             {variantOverride && (
-              <span className="ml-1 rounded bg-primary/15 px-1 py-0.5 text-[9px] font-semibold uppercase text-primary">
+              <span className="ml-1 rounded-[6px] bg-primary/15 px-1 py-0.5 text-[9px] font-semibold uppercase text-primary">
                 override
               </span>
             )}
@@ -728,7 +728,7 @@ function TakeawaysPreviewCard({
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border bg-muted/30">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <span aria-hidden="true">{flag}</span> Wersja {lang.toUpperCase()}
-          <span className="ml-1 rounded bg-background px-1.5 py-0.5 font-mono text-[10px] text-foreground/70 border border-border">
+          <span className="ml-1 rounded-[6px] bg-background px-1.5 py-0.5 font-mono text-[10px] text-foreground/70 border border-border">
             {items.length}
           </span>
         </span>

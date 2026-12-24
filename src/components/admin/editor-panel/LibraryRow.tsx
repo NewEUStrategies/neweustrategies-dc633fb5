@@ -32,7 +32,7 @@ export function TemplateButton({
             }
           : undefined
       }
-      className="flex min-h-9 w-full min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-left transition-colors hover:border-brand hover:bg-brand/10 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-9 w-full min-w-0 flex-1 items-center gap-2 rounded-[6px] border border-border bg-background px-2.5 py-1.5 text-left transition-colors hover:border-brand hover:bg-brand/10 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {Icon ? <Icon className="h-4 w-4 shrink-0 text-muted-foreground" /> : null}
       <span className="min-w-0 flex-1">

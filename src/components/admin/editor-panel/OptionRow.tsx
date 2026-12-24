@@ -32,7 +32,7 @@ export function OptionRow({ id, title, note, toggle, children }: Props) {
             aria-expanded={open}
             aria-controls={open ? bodyId : undefined}
             onClick={() => setPanelSectionOpen(id, !open)}
-            className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-md pl-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-[6px] pl-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <Chevron aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span className="max-w-[70%] shrink-0 truncate text-[12px]">{title}</span>

@@ -398,7 +398,7 @@ export function renderSimpleWidget(
             ? "Rozdzielacz"
             : "Divider";
       const label = editable ? (
-        <span className="pointer-events-none absolute -top-2 left-2 px-1 text-[9px] uppercase tracking-wider text-muted-foreground bg-background rounded">
+        <span className="pointer-events-none absolute -top-2 left-2 px-1 text-[9px] uppercase tracking-wider text-muted-foreground bg-background rounded-[6px]">
           {spacerLabel}
         </span>
       ) : null;
@@ -593,7 +593,7 @@ export function renderSimpleWidget(
       const customColor = safeWidgetColor(c.customColor);
       const bgMode = asOneOf(c.bgMode, SOCIAL_BG_MODES, "none");
       const customBgColor = safeWidgetColor(c.customBgColor);
-      const shape = asStr(c.shape) || "md";
+      const shape = asStr(c.shape) || "lg";
 
       const OFFICIAL: Record<string, string> = SOCIAL_OFFICIAL_COLOR;
 
@@ -1624,7 +1624,7 @@ export function renderSimpleWidget(
                 </ul>
                 <LinkOrText
                   href={realHref(p.href)}
-                  className={`text-center px-4 py-2 rounded font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border hover:bg-muted"}`}
+                  className={`text-center px-4 py-2 rounded-[6px] font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border hover:bg-muted"}`}
                 >
                   {cta}
                 </LinkOrText>
@@ -1657,7 +1657,7 @@ export function renderSimpleWidget(
       const ArrowRight = Icons.ArrowRight;
       const inner = (
         <div className="flex items-center gap-4 text-sm">
-          <span className="inline-flex items-center gap-2 bg-brand text-brand-foreground font-bold px-3 py-1 rounded text-xs uppercase tracking-wider shrink-0">
+          <span className="inline-flex items-center gap-2 bg-brand text-brand-foreground font-bold px-3 py-1 rounded-[6px] text-xs uppercase tracking-wider shrink-0">
             {Icon && <Icon className="w-3.5 h-3.5" />} {badge}
           </span>
           <p className="truncate flex-1">{title}</p>

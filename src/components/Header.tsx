@@ -271,7 +271,7 @@ const HeaderInner = memo(function HeaderInner({ adPageType = "all", isHome = fal
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label={t("common.openSearch")}
-              className="inline-flex items-center justify-center h-10 w-10 rounded-md text-foreground hover:bg-muted transition shrink-0"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-[6px] text-foreground hover:bg-muted transition shrink-0"
             >
               <Search className="w-5 h-5" aria-hidden />
             </button>
@@ -279,7 +279,7 @@ const HeaderInner = memo(function HeaderInner({ adPageType = "all", isHome = fal
               type="button"
               onClick={toggle}
               aria-label={t("common.toggleTheme")}
-              className="inline-flex items-center justify-center h-10 w-10 rounded-md text-foreground hover:bg-muted transition shrink-0"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-[6px] text-foreground hover:bg-muted transition shrink-0"
             >
               {isDark ? (
                 <Sun className="w-5 h-5" aria-hidden />
@@ -318,7 +318,7 @@ const HeaderInner = memo(function HeaderInner({ adPageType = "all", isHome = fal
               aria-label={openA11y}
               aria-expanded={open}
               aria-controls="mobile-header-drawer"
-              className="inline-flex items-center justify-center h-10 w-10 rounded-md text-foreground hover:bg-muted transition shrink-0"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-[6px] text-foreground hover:bg-muted transition shrink-0"
             >
               <Menu className="w-5 h-5" aria-hidden />
             </button>
@@ -372,7 +372,7 @@ const HeaderInner = memo(function HeaderInner({ adPageType = "all", isHome = fal
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label={closeA11y}
-                  className="inline-flex items-center justify-center h-9 w-9 rounded-md text-foreground hover:bg-muted transition"
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-[6px] text-foreground hover:bg-muted transition"
                 >
                   <X className="w-5 h-5" aria-hidden />
                 </button>

@@ -188,7 +188,7 @@ function SupportPage() {
         asChild
         variant="outline"
         size="sm"
-        className="h-8 gap-1.5 rounded-md px-3 text-xs font-medium"
+        className="h-8 gap-1.5 rounded-[6px] px-3 text-xs font-medium"
       >
         <Link to="/pricing">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

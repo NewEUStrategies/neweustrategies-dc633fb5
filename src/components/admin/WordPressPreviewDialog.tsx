@@ -91,7 +91,7 @@ export function WordPressPreviewDialog({ open, onOpenChange, siteDomain, wpId, w
             <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
               <span className="font-medium">
                 {lang === "pl" ? "Źródło:" : "Source:"}{" "}
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
+                <span className="rounded-[6px] bg-primary/10 px-2 py-0.5 text-primary">
                   {data.source}
                 </span>
               </span>

@@ -965,7 +965,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
             ? "px-7 py-3 text-base"
             : "px-3.5 py-2 text-xs";
       // `cms-button`: link-przycisk nie bierze koloru linków z treści artykułu.
-      const cls = `${variant === "link" ? "" : "cms-button "}inline-flex items-center justify-center gap-2 rounded-md font-medium leading-none transition ${fullWidth ? "w-full" : "w-auto"} h-full ${sizeCls} ${variantCls} ${iconPos === "right" ? "flex-row-reverse" : ""}`;
+      const cls = `${variant === "link" ? "" : "cms-button "}inline-flex items-center justify-center gap-2 rounded-[6px] font-medium leading-none transition ${fullWidth ? "w-full" : "w-auto"} h-full ${sizeCls} ${variantCls} ${iconPos === "right" ? "flex-row-reverse" : ""}`;
       const btnGradFrom = getStr(c, "gradientFrom");
       const btnGradTo = getStr(c, "gradientTo");
       const btnGradAngle = getNum(c, "gradientAngle", 90);
@@ -1054,9 +1054,9 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const iconName = getStr(c, "iconName");
       const variantCls =
         variant === "primary"
-          ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-brand text-brand-foreground hover:opacity-90"
+          ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-brand text-brand-foreground hover:opacity-90"
           : variant === "outline"
-            ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border hover:bg-muted"
+            ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] border border-border hover:bg-muted"
             : variant === "pill"
               ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/70"
               : variant === "underline"
@@ -1153,7 +1153,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       if (textColor) Object.assign(containerStyle, ownColor(textColor));
       const hasContainerStyle = Object.keys(containerStyle).length > 0;
       const ctaBtnCls =
-        "inline-flex items-center justify-center w-full h-full bg-brand-foreground text-brand px-3.5 py-2 rounded font-medium text-xs leading-none";
+        "inline-flex items-center justify-center w-full h-full bg-brand-foreground text-brand px-3.5 py-2 rounded-[6px] font-medium text-xs leading-none";
       const ctaBtnStyle: React.CSSProperties = {};
       if (ctaBtnBg) ctaBtnStyle.backgroundColor = ctaBtnBg;
       if (ctaBtnText) ctaBtnStyle.color = ctaBtnText;

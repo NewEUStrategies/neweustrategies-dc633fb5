@@ -168,7 +168,7 @@ function ClubSpecializationPage() {
               <Link
                 to="/club/specialization/$slug"
                 params={{ slug: other.slug }}
-                className="inline-flex rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:border-[color:var(--cp-gold)]"
+                className="inline-flex rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors hover:border-[color:var(--cp-gold)]"
                 style={{ borderColor: "var(--cp-line)", color: "var(--cp-ink)" }}
               >
                 {t(`club.spec.items.${other.key}.title`)}

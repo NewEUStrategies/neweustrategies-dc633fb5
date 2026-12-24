@@ -145,7 +145,7 @@ export function ItemList<T>({
       type="button"
       disabled={full}
       onClick={() => insert(items.length, kind.create())}
-      className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-[12px] font-medium hover:border-brand hover:bg-brand/10 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-[6px] border border-border px-2 text-[12px] font-medium hover:border-brand hover:bg-brand/10 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Plus aria-hidden className="h-3.5 w-3.5" />
       {kind.label}
@@ -271,7 +271,7 @@ function Row({
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-md pl-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-[6px] pl-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <Chevron aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           {image ? (

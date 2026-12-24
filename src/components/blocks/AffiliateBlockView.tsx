@@ -44,7 +44,7 @@ export function AffiliateBlockView(p: Props) {
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
             {p.sponsored !== false && (
-              <span className="inline-block text-[10px] uppercase tracking-wider text-muted-foreground border border-border rounded px-1.5 py-0.5 mb-1">
+              <span className="inline-block text-[10px] uppercase tracking-wider text-muted-foreground border border-border rounded-[6px] px-1.5 py-0.5 mb-1">
                 {L.sponsored}
               </span>
             )}
@@ -83,7 +83,7 @@ export function AffiliateBlockView(p: Props) {
             href={p.ctaHref}
             target="_blank"
             rel={rel}
-            className="mt-1 inline-flex items-center justify-center px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 self-start"
+            className="mt-1 inline-flex items-center justify-center px-4 py-2 rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 self-start"
           >
             {p.ctaLabel || L.buy}
           </a>

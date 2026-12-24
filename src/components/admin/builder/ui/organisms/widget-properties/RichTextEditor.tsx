@@ -55,7 +55,7 @@ export function RichTextEditor({ c, lang, setContent }: Props) {
           <DialogTrigger asChild>
             <button
               type="button"
-              className="w-full h-8 px-2 text-xs rounded border border-border bg-background hover:bg-accent/40 inline-flex items-center justify-center gap-1.5"
+              className="w-full h-8 px-2 text-xs rounded-[6px] border border-border bg-background hover:bg-accent/40 inline-flex items-center justify-center gap-1.5"
             >
               <FileText className="w-3.5 h-3.5" />
               {t("builder.richTextEditor.edit", { pl: plCount, en: enCount })}

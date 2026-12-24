@@ -32,7 +32,7 @@ export function SuggestGroupHeader({ icon: Icon, label, count }: SuggestGroupHea
         {label}
       </span>
       {typeof count === "number" && (
-        <span className="ml-auto rounded bg-muted/60 px-1.5 py-0.5 text-[8px] font-semibold tabular-nums text-muted-foreground">
+        <span className="ml-auto rounded-[6px] bg-muted/60 px-1.5 py-0.5 text-[8px] font-semibold tabular-nums text-muted-foreground">
           {count}
         </span>
       )}

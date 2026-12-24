@@ -297,7 +297,7 @@ const DEFAULTS: ThemeOptions = {
   buttons: {
     default_variant: "solid",
     default_size: "md",
-    radius: 8,
+    radius: 6,
     padding_x: 16,
     padding_y: 10,
     font_weight: 600,
@@ -1718,7 +1718,7 @@ function ThemeOptionsBody({
                 data-sidebar="menu-button"
                 data-active={isActive ? "true" : "false"}
                 title={t(s.labelKey)}
-                className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left border-l-2 transition ${
+                className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-sm text-left border-l-2 transition ${
                   isActive
                     ? "border-brand bg-brand/10 text-brand font-medium"
                     : "border-transparent hover:bg-muted text-foreground"
@@ -1877,7 +1877,7 @@ function LogoTabs({
     { id: "bookmark", label: t("themeOptions.logoTabs.bookmark"), icon: Globe },
   ];
   return (
-    <div className="inline-flex flex-wrap gap-1 rounded-md border border-border p-1 bg-muted/30">
+    <div className="inline-flex flex-wrap gap-1 rounded-[6px] border border-border p-1 bg-muted/30">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const active = value === tab.id;

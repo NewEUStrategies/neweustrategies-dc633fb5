@@ -166,7 +166,7 @@ function Tags() {
         {filtered.map((tg) => (
           <span
             key={tg.id}
-            className="inline-flex items-center gap-1.5 bg-card border border-border rounded-full pl-2.5 pr-1 py-0.5 text-xs"
+            className="inline-flex items-center gap-1.5 bg-card border border-border rounded-[6px] pl-2.5 pr-1 py-0.5 text-xs"
           >
             {tg.name}
             <button

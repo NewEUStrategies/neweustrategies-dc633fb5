@@ -52,7 +52,7 @@ function themeOptionsCss(cfg: ThemeOptionsCfg): string {
   const i = cfg.text_fields ?? {};
   const tg = cfg.toggles ?? {};
 
-  const btnRadius = b.default_variant === "pill" ? 999 : (b.radius ?? 8);
+  const btnRadius = b.default_variant === "pill" ? 999 : (b.radius ?? 6);
   const buttonsCss = `
     :root {
       --to-btn-radius: ${btnRadius}px;

@@ -97,7 +97,7 @@ export function InvoiceCrmSyncCard() {
           <Button
             type="button"
             variant="outline"
-            className="rounded-md"
+            className="rounded-[6px]"
             disabled={busy !== null}
             onClick={() => void run("pull")}
           >
@@ -111,7 +111,7 @@ export function InvoiceCrmSyncCard() {
           <Button
             type="button"
             variant="outline"
-            className="rounded-md"
+            className="rounded-[6px]"
             disabled={busy !== null}
             onClick={() => void run("push")}
           >

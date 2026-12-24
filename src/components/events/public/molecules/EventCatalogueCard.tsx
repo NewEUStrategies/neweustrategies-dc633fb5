@@ -71,7 +71,7 @@ export function EventCard({ event, lang }: { event: PublicEvent; lang: "pl" | "e
       )}
       <div className="p-5">
         {event.visibility === "members" && (
-          <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+          <span className="mb-2 inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
             {event.kind === "briefing" ? (
               <>
                 <BadgeCheck className="h-3 w-3" aria-hidden="true" />

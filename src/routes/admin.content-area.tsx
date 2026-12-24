@@ -200,7 +200,7 @@ function ColorField({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="rounded-md border border-input px-2 text-xs text-muted-foreground hover:bg-muted"
+          className="rounded-[6px] border border-input px-2 text-xs text-muted-foreground hover:bg-muted"
           aria-label="clear"
         >
           ×
@@ -307,7 +307,7 @@ function Page() {
           <button
             type="button"
             onClick={() => void settings.refetch()}
-            className="rounded-md border border-input px-3 py-1.5 text-sm hover:bg-muted"
+            className="rounded-[6px] border border-input px-3 py-1.5 text-sm hover:bg-muted"
           >
             {t("common.retry")}
           </button>
@@ -357,7 +357,7 @@ function Page() {
         <button
           onClick={onSave}
           disabled={!dirty || save.isPending}
-          className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-[6px] bg-brand px-4 py-2 text-sm font-medium text-brand-foreground disabled:opacity-50"
         >
           {save.isPending ? t("admin.loading") : t("admin.save")}
         </button>

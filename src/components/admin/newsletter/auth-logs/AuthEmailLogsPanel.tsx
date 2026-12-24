@@ -197,7 +197,7 @@ export function AuthEmailLogsPanel() {
             resetPage();
           }}
           className={cn(
-            "h-9 px-3 rounded-md border text-xs font-medium transition-colors",
+            "h-9 px-3 rounded-[6px] border text-xs font-medium transition-colors",
             fallbackOnly
               ? "bg-primary/10 border-primary/30 text-primary"
               : "border-border text-muted-foreground hover:text-foreground",
@@ -240,7 +240,7 @@ export function AuthEmailLogsPanel() {
             {data?.bySource.map((entry) => (
               <span
                 key={entry.source}
-                className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-muted/40 px-2.5 py-1 text-xs"
+                className="inline-flex items-center gap-2 rounded-[6px] border border-border/60 bg-muted/40 px-2.5 py-1 text-xs"
               >
                 {t(`authEmailLogs.sources.${entry.source}`, {
                   defaultValue: entry.source,
@@ -318,7 +318,7 @@ export function AuthEmailLogsPanel() {
                   <td className="px-3 py-2">
                     <span
                       className={cn(
-                        "inline-block rounded border px-1.5 py-0.5",
+                        "inline-block rounded-[6px] border px-1.5 py-0.5",
                         row.langFallback
                           ? "bg-brand/10 text-brand-ink border-brand/20"
                           : "border-border text-muted-foreground",
@@ -343,7 +343,7 @@ export function AuthEmailLogsPanel() {
                   <td className="px-3 py-2">
                     <span
                       className={cn(
-                        "inline-block rounded border px-1.5 py-0.5",
+                        "inline-block rounded-[6px] border px-1.5 py-0.5",
                         statusTone(row.status),
                       )}
                       title={row.errorMessage ?? undefined}

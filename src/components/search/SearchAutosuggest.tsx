@@ -135,7 +135,7 @@ export function SearchAutosuggest({
                   e.preventDefault();
                   onTabChange(k);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium leading-none transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[10px] font-medium leading-none transition-all ${
                   isActive
                     ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
                     : "text-muted-foreground hover:bg-background/60 hover:text-foreground"

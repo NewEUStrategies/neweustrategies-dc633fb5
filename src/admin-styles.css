@@ -33,7 +33,7 @@
   justify-content: center;
   color: var(--td-si-color, var(--foreground));
   background: var(--td-si-bg, transparent);
-  border-radius: var(--td-si-radius, 9999px);
+  border-radius: var(--td-si-radius, 6px);
   padding: var(--td-si-py, 6px) var(--td-si-px, 6px);
   transition:
     color 0.15s ease,

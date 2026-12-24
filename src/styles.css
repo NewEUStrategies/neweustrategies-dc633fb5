@@ -2241,7 +2241,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
      nadpisania z CMS (--td-rm-*) nadal wygrywają. */
   color: var(--td-rm-color, var(--brand-ink));
   border: 1px solid var(--td-rm-border, var(--brand-ink));
-  border-radius: var(--td-rm-radius, 9999px);
+  border-radius: var(--td-rm-radius, 6px);
   padding: var(--td-rm-py, 8px) var(--td-rm-px, 16px);
   font-weight: var(--td-rm-weight, 600);
   text-transform: var(--td-rm-transform, none);
@@ -3819,9 +3819,9 @@ select option {
   grid-column: 1 / -1;
 }
 
-/* Primary action: full-width modern pill */
+/* Primary action: full width */
 .profile-shell button[type="submit"] {
-  border-radius: 8px;
+  border-radius: 6px;
   height: 2.5rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -6554,7 +6554,7 @@ textarea::placeholder {
 .menu-card-item__badge {
   margin-left: auto;
   padding: 1px 5px;
-  border-radius: 999px;
+  border-radius: 6px;
   border: 1px solid color-mix(in oklab, var(--brand) 40%, transparent);
   background: color-mix(in oklab, var(--background) 60%, transparent);
   color: var(--brand);
@@ -9882,7 +9882,7 @@ button,
   min-height: 34px !important;
   padding: 0 !important;
   border: 1px solid transparent !important;
-  border-radius: 5px !important;
+  border-radius: 6px !important;
   background: var(--slider-arrow-bg, transparent) !important;
   color: var(--slider-arrow-ink) !important;
   box-shadow: none !important;

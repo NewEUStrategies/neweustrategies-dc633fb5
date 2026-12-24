@@ -90,7 +90,7 @@ export function CareerCvField({
         onRejectedFiles={() => onErrorMessage("careers.form.errors.cvType")}
         preview={
           value.fileName ? (
-            <span className="inline-flex max-w-full items-center gap-2 rounded-md bg-brand/[0.06] px-2 py-1 text-xs">
+            <span className="inline-flex max-w-full items-center gap-2 rounded-[6px] bg-brand/[0.06] px-2 py-1 text-xs">
               <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
               <span className="truncate">{value.fileName}</span>
             </span>

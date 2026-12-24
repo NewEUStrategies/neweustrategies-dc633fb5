@@ -18,13 +18,13 @@ export function AdminLangBar() {
     <div
       role="group"
       aria-label={t("admin.language")}
-      className="fixed top-3 right-3 z-50 inline-flex items-center rounded-full border border-border bg-card/90 p-0.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/70"
+      className="fixed top-3 right-3 z-50 inline-flex items-center rounded-[6px] border border-border bg-card/90 p-0.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/70"
     >
       <button
         type="button"
         onClick={() => set("pl")}
         aria-pressed={lang === "pl"}
-        className={`min-w-[2.25rem] px-3 py-1 text-[11px] font-semibold tracking-wide rounded-full transition ${
+        className={`min-w-[2.25rem] px-3 py-1 text-[11px] font-semibold tracking-wide rounded-md transition ${
           lang === "pl"
             ? "bg-foreground text-background"
             : "text-muted-foreground hover:text-foreground"
@@ -36,7 +36,7 @@ export function AdminLangBar() {
         type="button"
         onClick={() => set("en")}
         aria-pressed={lang === "en"}
-        className={`min-w-[2.25rem] px-3 py-1 text-[11px] font-semibold tracking-wide rounded-full transition ${
+        className={`min-w-[2.25rem] px-3 py-1 text-[11px] font-semibold tracking-wide rounded-md transition ${
           lang === "en"
             ? "bg-foreground text-background"
             : "text-muted-foreground hover:text-foreground"

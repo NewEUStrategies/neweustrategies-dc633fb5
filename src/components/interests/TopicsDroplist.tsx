@@ -248,7 +248,7 @@ export function TopicsDroplist({
                   <span
                     key={`sel:${it.type}:${it.id}`}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full border border-brand bg-brand px-2.5 py-1 text-brand-foreground",
+                      "inline-flex items-center gap-1 rounded-[6px] border border-brand bg-brand px-2.5 py-1 text-brand-foreground",
                       !labelSize && "text-xs",
                     )}
                     style={chipStyle}
@@ -276,7 +276,7 @@ export function TopicsDroplist({
               onClick={() => setDropOpen((v) => !v)}
               aria-haspopup="listbox"
               aria-expanded={dropOpen}
-              className="flex w-full items-center justify-between rounded border border-border bg-background px-3 py-2 text-sm text-left"
+              className="flex w-full items-center justify-between rounded-[6px] border border-border bg-background px-3 py-2 text-sm text-left"
               style={triggerStyle}
               {...(editTargets ? { "data-edit-target": "placeholderSize" } : {})}
             >
@@ -376,7 +376,7 @@ export function TopicsDroplist({
                                   aria-selected={active}
                                   onClick={() => onToggle(it.id)}
                                   className={cn(
-                                    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition min-w-0",
+                                    "flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-xs transition min-w-0",
                                     active ? "bg-brand/10 text-brand" : "hover:bg-accent",
                                   )}
                                 >
@@ -422,7 +422,7 @@ export function TopicsDroplist({
                         <button
                           type="button"
                           onClick={onClear}
-                          className="rounded px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                          className="rounded-[6px] px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
                         >
                           {topicLabel("clear", lang)}
                         </button>
@@ -430,7 +430,7 @@ export function TopicsDroplist({
                       <button
                         type="button"
                         onClick={() => setDropOpen(false)}
-                        className="rounded bg-foreground px-2.5 py-1 text-[11px] font-medium text-background transition hover:opacity-90"
+                        className="rounded-[6px] bg-foreground px-2.5 py-1 text-[11px] font-medium text-background transition hover:opacity-90"
                       >
                         {topicLabel("done", lang)}
                       </button>
@@ -459,7 +459,7 @@ export function TopicsDroplist({
                       onClick={() => onToggle(it.id)}
                       aria-pressed={active}
                       className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs transition",
+                        "rounded-[6px] border px-2.5 py-1 text-xs transition",
                         active
                           ? "border-brand bg-brand text-brand-foreground"
                           : "border-border bg-background hover:border-brand/60",
@@ -637,7 +637,7 @@ export function GroupTabs({
               data-tab-key={g.key}
               onClick={() => jumpTo(g.key)}
               className={cn(
-                "group/tab inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-wider transition-all border",
+                "group/tab inline-flex items-center gap-1.5 whitespace-nowrap rounded-[6px] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider transition-all border",
                 active
                   ? "bg-foreground text-background border-foreground shadow-sm"
                   : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",

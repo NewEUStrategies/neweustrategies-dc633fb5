@@ -116,7 +116,7 @@ function SlotChip({
             onClick={onDelete}
             disabled={pending}
             aria-label={lang === "pl" ? "Usuń slot" : "Delete slot"}
-            className="ml-0.5 rounded p-0.5 text-muted-foreground hover:text-destructive disabled:opacity-50"
+            className="ml-0.5 rounded-[6px] p-0.5 text-muted-foreground hover:text-destructive disabled:opacity-50"
           >
             <Trash2 aria-hidden className="h-3 w-3" />
           </button>

@@ -51,7 +51,7 @@ export function StatusBadge({ published }: { published: boolean }) {
   return (
     <span
       className={
-        "inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide " +
+        "inline-flex rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide " +
         (published
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : "bg-muted text-muted-foreground")

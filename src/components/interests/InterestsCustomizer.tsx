@@ -150,7 +150,7 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
             type="button"
             disabled={saveState === "saving" || isLoading}
             onClick={onSave}
-            className="inline-flex items-center gap-2 rounded bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition disabled:opacity-60 hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-[6px] bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition disabled:opacity-60 hover:opacity-90"
           >
             {saveState === "saving" ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -196,7 +196,7 @@ function InterestGroup({
                 onClick={() => onToggle(it)}
                 aria-pressed={active}
                 className={cn(
-                  "group rounded-full border px-3 py-1.5 text-sm transition select-none",
+                  "group rounded-[6px] border px-3 py-1.5 text-sm transition select-none",
                   active
                     ? "border-brand bg-brand text-brand-foreground"
                     : "border-border bg-background text-foreground hover:border-brand/60 hover:text-brand",

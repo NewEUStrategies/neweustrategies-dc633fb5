@@ -239,12 +239,35 @@ const newsletterTriggerAsLink = (html: string): string =>
     )
     .replace("</button>", "</a>");
 
-/** Nagłówek bez adresu nie jest już linkiem; na bazie prowadził do `#`. */
+/**
+ * Ramka widgetu bierze wyrównanie z ustawienia kolumny (`--nes-col-align`); bez
+ * niego środkuje treść tak samo jak na bazie.
+ */
+const frameAsBase = (html: string): string =>
+  html.replaceAll("align-items:var(--nes-col-align, center)", "align-items:center");
+
+/**
+ * Nagłówek bez adresu nie jest już linkiem; na bazie prowadził do `#`. Odstęp od
+ * opisu ustawia „Odstęp między tytułem a opisem”, więc obudowa nie ma `space-y-1`,
+ * a długi tytuł nie zgniata już ikony (`shrink-0`).
+ */
 const headingAsDeadLink = (html: string): string =>
-  html.replace(
-    /(<div class="space-y-1">)(<span class="inline-flex items-center gap-2 ">.*<\/span>)(<\/div><\/div>)$/s,
-    '$1<a class="hover:opacity-80 transition" href="#">$2</a>$3',
-  );
+  html
+    .replace(" shrink-0 opacity-80", " opacity-80")
+    .replace(
+      /<div>(<span class="inline-flex items-center gap-2 ">.*<\/span>)(<\/div><\/div>)$/s,
+      '<div class="space-y-1"><a class="hover:opacity-80 transition" href="#">$1</a>$2',
+    );
+
+/** Przyciski i etykiety mają domyślnie 6 px; na bazie miały klasę `was`. */
+const radiusAsBase =
+  (was: "rounded" | "rounded-md") =>
+  (html: string): string =>
+    html.replaceAll("rounded-[6px]", was);
+
+/** Link-przycisk ma klasę `cms-button`, żeby nie brać koloru linków z treści artykułu. */
+const buttonAsBase = (html: string): string =>
+  radiusAsBase("rounded-md")(html).replace('class="cms-button ', 'class="');
 
 const SITES: Site[] = [
   {
@@ -276,12 +299,13 @@ const SITES: Site[] = [
   {
     id: "hot-topic-bar",
     element: (n) => widgetElement("hot-topic-bar", { title_pl: "Temat dnia", iconName: n }),
+    asBase: radiusAsBase("rounded"),
   },
   {
     id: "newsletter (wariant icon)",
     element: (n) =>
       widgetElement("newsletter", { variant: "icon", title_pl: "Newsletter", iconName: n }),
-    asBase: newsletterTriggerAsLink,
+    asBase: (html) => radiusAsBase("rounded-md")(newsletterTriggerAsLink(html)),
   },
   {
     id: "heading",
@@ -292,14 +316,15 @@ const SITES: Site[] = [
     id: "button",
     element: (n) =>
       widgetElement("button", { label_pl: "Przycisk", href: "/kontakt", iconName: n }),
+    asBase: buttonAsBase,
   },
-  { id: "alert-bar", element: (n) => alertBarElement(n) },
+  { id: "alert-bar", element: (n) => alertBarElement(n), asBase: radiusAsBase("rounded") },
 ];
 
 /** Render odporny na wyjątek: nazwa wywracająca render to też wynik. */
 function safeRender(site: Site, name: string): string {
   try {
-    const html = renderToString(site.element(name));
+    const html = frameAsBase(renderToString(site.element(name)));
     return site.asBase ? site.asBase(html) : html;
   } catch (error) {
     return `!błąd: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
@@ -423,7 +448,8 @@ const EXTRA_SECTION = "alert-bar (auto wg stylu)";
 /** Pasek ogłoszeń w trybie „auto": nazwa ikony wynika ze stylu paska. */
 function alertBarAutoRows(): string[] {
   return ["brand", "info", "warning", "success", "nieznany", "constructor"].map(
-    (style) => `auto/${style} ${sha(asLucide0(renderToString(alertBarElement("auto", style))))}`,
+    (style) =>
+      `auto/${style} ${sha(asLucide0(radiusAsBase("rounded")(renderToString(alertBarElement("auto", style)))))}`,
   );
 }
 

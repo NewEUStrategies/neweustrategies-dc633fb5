@@ -95,7 +95,7 @@ export function LeadViewTabs({
                 <button
                   type="button"
                   aria-label={t("Opcje widoku", "View options")}
-                  className="mr-1 grid h-5 w-5 place-items-center rounded opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100 focus:opacity-100"
+                  className="mr-1 grid h-5 w-5 place-items-center rounded-[6px] opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100 focus:opacity-100"
                 >
                   <MoreHorizontal className="h-3 w-3" aria-hidden />
                 </button>

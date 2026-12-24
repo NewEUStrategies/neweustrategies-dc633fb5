@@ -25,7 +25,7 @@ export function PermissionRowHeader({ row, label }: PermissionRowHeaderProps) {
       <div className="flex flex-wrap items-center gap-1">
         {row.capability !== null && (
           <span
-            className="rounded-[5px] border border-border/70 bg-muted/40 px-1.5 py-0 font-mono text-[10px] text-muted-foreground"
+            className="rounded-[6px] border border-border/70 bg-muted/40 px-1.5 py-0 font-mono text-[10px] text-muted-foreground"
             title={t("adminPermissions.table.flagColumn")}
           >
             {row.capability}
@@ -54,7 +54,7 @@ export function PermissionRowHeader({ row, label }: PermissionRowHeaderProps) {
             ))}
             {gate.mode !== "any" && gate.mode !== "none" && (
               <span
-                className="rounded-full border border-border px-1.5 py-0 text-[10px] text-muted-foreground"
+                className="rounded-[6px] border border-border px-1.5 py-0 text-[10px] text-muted-foreground"
                 title={t(`adminPermissions.gateMode.${gate.mode}Hint`)}
               >
                 {t(`adminPermissions.gateMode.${gate.mode}`)}

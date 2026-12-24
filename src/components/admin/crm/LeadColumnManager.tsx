@@ -30,7 +30,7 @@ export function LeadColumnManager({ lang, active, onChange }: Props) {
         <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]">
           <Columns3 className="h-3.5 w-3.5" aria-hidden />
           {t("Kolumny", "Columns")}
-          <span className="rounded bg-muted px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+          <span className="rounded-[6px] bg-muted px-1.5 py-0 text-[10px] font-semibold tabular-nums">
             {active.length}
           </span>
         </Button>

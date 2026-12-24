@@ -234,7 +234,7 @@ export function Editable({
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="absolute -top-9 left-0 z-40 flex items-center gap-0.5 rounded-md border border-border bg-background/95 px-1 py-0.5 text-xs shadow-md backdrop-blur"
+          className="absolute -top-9 left-0 z-40 flex items-center gap-0.5 rounded-[6px] border border-border bg-background/95 px-1 py-0.5 text-xs shadow-md backdrop-blur"
         >
           <FmtBtn
             label="B"
@@ -308,7 +308,7 @@ function FmtBtn({
       title={title}
       aria-label={title}
       onClick={onClick}
-      className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1.5 text-[11px] leading-none text-foreground/80 hover:bg-accent hover:text-foreground ${bold ? "font-bold" : ""} ${italic ? "italic" : ""} ${underline ? "underline underline-offset-2" : ""}`}
+      className={`inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] px-1.5 text-[11px] leading-none text-foreground/80 hover:bg-accent hover:text-foreground ${bold ? "font-bold" : ""} ${italic ? "italic" : ""} ${underline ? "underline underline-offset-2" : ""}`}
     >
       {label}
     </button>

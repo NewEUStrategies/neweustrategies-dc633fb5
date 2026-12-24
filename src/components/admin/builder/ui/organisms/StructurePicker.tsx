@@ -65,7 +65,7 @@ export function StructurePicker({ onPick, compact = false }: Props) {
             onClick={() => onPick(s.spans)}
             title={t("builder.chrome.insertSection", { label: labelOf(s) })}
             aria-label={t("builder.chrome.insertSection", { label: labelOf(s) })}
-            className={`relative ${h} bg-muted/30 hover:bg-muted hover:border-brand border border-border rounded flex flex-col items-stretch justify-stretch p-1.5 transition group cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+            className={`relative ${h} bg-muted/30 hover:bg-muted hover:border-brand border border-border rounded-[6px] flex flex-col items-stretch justify-stretch p-1.5 transition group cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           >
             <div className={`flex-1 flex ${gap} items-stretch`}>
               {s.spans.map((sp, j) => (

@@ -418,7 +418,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       const cardText = resolveColorForMode(node.style?.textColor, effectiveMode) ?? "#ffffff";
       const cardBorder = resolveColorForMode(node.style?.borderColor, effectiveMode);
       const badgeVariant = getStr(c, "badgeVariant") || "solid-red";
-      const badgeRadius = getStr(c, "badgeRadius") || "none";
+      const badgeRadius = getStr(c, "badgeRadius") || "lg";
       const badgeSize = getStr(c, "badgeSize") || "xs";
       const radiusCls =
         badgeRadius === "sm"

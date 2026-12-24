@@ -32,7 +32,7 @@ export function AdminSidebarModeControl({
           aria-describedby={`${id}-current`}
           title={label}
           className={cn(
-            "inline-flex size-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-border text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex size-8 shrink-0 items-center justify-center gap-0.5 rounded-[6px] border border-border text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
             !compact && "ml-auto w-10",
           )}
         >

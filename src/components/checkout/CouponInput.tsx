@@ -82,7 +82,7 @@ export function CouponInput({ planId, amountCents, currency, onChange }: Props) 
             <div className="flex items-center gap-2 text-sm font-medium">
               <Check className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
               <span className="truncate">{applied.code}</span>
-              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-[6px] bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                 {formatDiscountLabel(
                   applied.result.discount_kind,
                   applied.result.discount_percent,

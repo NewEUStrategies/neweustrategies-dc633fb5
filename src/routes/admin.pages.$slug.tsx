@@ -705,14 +705,14 @@ function EditPage() {
           <div className="hidden md:flex items-center gap-1 mr-2 text-xs">
             <button
               onClick={() => setStep("details")}
-              className={`px-2 py-1 rounded inline-flex items-center gap-1 ${step === "details" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
+              className={`px-2 py-1 rounded-[6px] inline-flex items-center gap-1 ${step === "details" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
             >
               <SettingsIcon className="w-3.5 h-3.5" /> 1. {t("admin.pages.step.details")}
             </button>
             <span className="text-muted-foreground">→</span>
             <button
               onClick={() => setStep("content")}
-              className={`px-2 py-1 rounded inline-flex items-center gap-1 ${step === "content" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
+              className={`px-2 py-1 rounded-[6px] inline-flex items-center gap-1 ${step === "content" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
             >
               <FileText className="w-3.5 h-3.5" /> 2. {t("admin.pages.step.content")}
             </button>

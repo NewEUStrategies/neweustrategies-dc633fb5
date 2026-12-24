@@ -33,7 +33,7 @@ function SurfaceFallback({ reset }: { reset: () => void }) {
       <button
         type="button"
         onClick={reset}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/60 bg-background px-3.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-border/60 bg-background px-3.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <RefreshCw className="h-3.5 w-3.5" aria-hidden />
         {t("chat.surfaceError.retry")}

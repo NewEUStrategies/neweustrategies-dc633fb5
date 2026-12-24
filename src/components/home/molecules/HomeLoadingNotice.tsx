@@ -29,7 +29,7 @@ export function HomeLoadingNotice({ onRetry }: { onRetry?: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className="mt-4 rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          className="mt-4 rounded-[6px] border border-input bg-background px-4 py-2 text-sm text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
           {copy.tryAgain}
         </button>

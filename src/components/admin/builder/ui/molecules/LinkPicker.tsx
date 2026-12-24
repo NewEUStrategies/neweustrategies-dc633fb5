@@ -78,7 +78,7 @@ export function LinkPicker({ value, onChange, lang }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md border border-border bg-muted/40">
+      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[6px] border border-border bg-muted/40">
         {(Object.keys(TAB_META) as Tab[]).map((k) => {
           const Icon = TAB_META[k].icon;
           const active = tab === k;

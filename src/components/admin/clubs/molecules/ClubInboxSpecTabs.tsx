@@ -35,7 +35,7 @@ export function ClubInboxSpecTabs({
           role="tab"
           aria-selected={active === tab.slug}
           onClick={() => onSelect(tab.slug)}
-          className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`whitespace-nowrap rounded-[6px] border px-3 py-1.5 text-xs font-semibold transition-colors ${
             active === tab.slug
               ? "border-primary bg-primary/10 text-primary"
               : "border-border text-muted-foreground hover:text-foreground"
@@ -43,7 +43,7 @@ export function ClubInboxSpecTabs({
         >
           {tab.label}
           {tab.pending > 0 ? (
-            <span className="ml-2 rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">
+            <span className="ml-2 rounded-[6px] bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">
               {tab.pending}
             </span>
           ) : null}

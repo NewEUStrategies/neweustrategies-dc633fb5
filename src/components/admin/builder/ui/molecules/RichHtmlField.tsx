@@ -131,7 +131,7 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
               aria-label={b.title}
               onMouseDown={(e) => e.preventDefault()}
               onClick={wrap(b.run)}
-              className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-foreground"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               <b.icon className="h-3.5 w-3.5" />
             </button>
