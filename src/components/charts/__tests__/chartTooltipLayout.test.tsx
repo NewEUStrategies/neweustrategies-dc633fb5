@@ -92,6 +92,24 @@ describe("tooltip measured layout", () => {
       expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(expected);
     },
   );
+  it("po schowaniu i powrocie staje przy nowym punkcie, nie przy górnej krawędzi rysunku", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+      configurable: true,
+      get: () => ({ clientHeight: 320 }),
+    });
+    const tip = (visible: boolean, y: number) => (
+      <ChartTooltip visible={visible} x={20} y={y} containerWidth={400} title="" rows={rows} />
+    );
+    const { container, rerender } = render(tip(true, 60));
+    rerender(tip(false, 60));
+    rerender(tip(true, 250));
+    expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(
+      "translate3d(32px, 230px, 0)",
+    );
+  });
+
   it("clamps vertically when no positioned ancestor is available", () => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);

@@ -299,7 +299,13 @@ export function ChoroplethMap({
     detailed && dropped.length > 0
       ? [{ key: "outside", text: t("detail.outside", { n: dropped.length }), defect: false }]
       : dropped.length > 0
-        ? [{ key: "outside", text: t("notes.outside", { ids: dropped.join(", ") }), defect: false }]
+        ? [
+            {
+              key: "outside",
+              text: t("notes.outside", { ids: dropped.map(nameOf).join(", ") }),
+              defect: false,
+            },
+          ]
         : [];
 
   const canvas = {

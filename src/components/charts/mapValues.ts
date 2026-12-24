@@ -1,7 +1,6 @@
 import type { ChartLang } from "@/lib/charts/format";
 import type { DataMapConfig, GeoAsset, MapDatum, DivisionColor } from "@/lib/charts/types";
 import { countryLabel, countryName } from "@/lib/charts/countryName";
-import { MAP_DETAIL_CODES } from "@/lib/charts/mapFocus";
 import { mapScale } from "@/lib/charts/kinds/mapScale";
 import { rankById } from "./mapPaint";
 
@@ -44,7 +43,8 @@ export function mapValues(
   const nameOf = (id: string) =>
     labels.get(id) ??
     names.get(id) ??
-    (focus.length && MAP_DETAIL_CODES.includes(id) ? countryLabel(id, lang) : id);
+    // The outline asset names only the countries of the drawn region.
+    ((geo || focus.length) && /^[A-Z]{2}$/.test(id) ? countryLabel(id, lang) : id);
   const scale = mapScale(
     drawn.map((v) => v.value),
     config.scheme,

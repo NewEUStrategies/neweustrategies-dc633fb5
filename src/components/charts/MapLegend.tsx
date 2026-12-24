@@ -115,36 +115,31 @@ export function MapLegend({
     );
   } else if (scaled) {
     body = (
-      <>
-        <ol role="list" className="neh-map-legend-classes">
-          {scale.classes.map((c, i) => (
-            <li key={i} className="neh-map-legend-item" data-map-class={i}>
-              <button
-                type="button"
-                className="neh-map-legend-item"
-                aria-pressed={filter?.kind === "class" && filter.index === i}
-                onClick={() =>
-                  onFilter?.(
-                    filter?.kind === "class" && filter.index === i
-                      ? null
-                      : { kind: "class", index: i },
-                  )
-                }
-              >
-                <span
-                  aria-hidden
-                  className="neh-map-swatch"
-                  style={paint("--neh-map-swatch", c.color)}
-                />
-                <span className="tabular-nums">{classRangeLabel(t, c.from, c.to, lang, unit)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <span className="neh-map-legend-note">
-          {t("legend.method", { method: t(MAP_METHOD_KEYS[method]) })}
-        </span>
-      </>
+      <ol role="list" className="neh-map-legend-classes">
+        {scale.classes.map((c, i) => (
+          <li key={i} className="neh-map-legend-item" data-map-class={i}>
+            <button
+              type="button"
+              className="neh-map-legend-item"
+              aria-pressed={filter?.kind === "class" && filter.index === i}
+              onClick={() =>
+                onFilter?.(
+                  filter?.kind === "class" && filter.index === i
+                    ? null
+                    : { kind: "class", index: i },
+                )
+              }
+            >
+              <span
+                aria-hidden
+                className="neh-map-swatch"
+                style={paint("--neh-map-swatch", c.color)}
+              />
+              <span className="tabular-nums">{classRangeLabel(t, c.from, c.to, lang, unit)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
     );
   }
 
@@ -156,11 +151,6 @@ export function MapLegend({
       data-scale={scaled ? scale.kind : "none"}
     >
       {body}
-      {scaled && scale.midpoint !== null && (
-        <span className="neh-map-legend-note" data-map-midpoint>
-          {t("legend.midpoint", { value: fmt(scale.midpoint) })}
-        </span>
-      )}
       {showNoData && (
         <button
           type="button"
@@ -188,6 +178,16 @@ export function MapLegend({
           {item.label}
         </span>
       ))}
+      {scaled && scale.kind !== "continuous" && (
+        <span className="neh-map-legend-note">
+          {t("legend.method", { method: t(MAP_METHOD_KEYS[method]) })}
+        </span>
+      )}
+      {scaled && scale.midpoint !== null && (
+        <span className="neh-map-legend-note" data-map-midpoint>
+          {t("legend.midpoint", { value: fmt(scale.midpoint) })}
+        </span>
+      )}
       {onFilter && scaled && scale.kind === "continuous" && !single && (
         <>
           <button

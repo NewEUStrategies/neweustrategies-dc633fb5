@@ -107,6 +107,16 @@ function cardRoom(tip: HTMLElement): { above: number; below: number } | null {
   return { above: drawing.top - frame.top, below: frame.bottom - drawing.bottom };
 }
 
+/** Wszystko, z czego wynika miejsce dymka - czytane z ekranu naraz. */
+interface Measured {
+  w: number;
+  h: number;
+  /** Wysokość rysunku, w którym dymek stoi. */
+  height: number | undefined;
+  labels: TipBox[];
+  room: ReturnType<typeof cardRoom>;
+}
+
 export function ChartTooltip({
   visible,
   x,
@@ -121,28 +131,30 @@ export function ChartTooltip({
   nameOnly = false,
 }: ChartTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const labels = useRef<TipBox[]>([]);
-  const room = useRef<ReturnType<typeof cardRoom>>(null);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [measured, setMeasured] = useState<Measured | null>(null);
 
   // Pomiar PO wyrenderowaniu, przed malowaniem - dymek jest niewidzialny
   // (opacity: 0) do czasu, aż znamy jego rozmiar i policzymy pozycję,
   // więc czytelnik nigdy nie widzi ramki "skaczącej" z pozycji surowej.
+  // Schowany dymek kasuje pomiar: następny otwiera się przy innym punkcie,
+  // a bez wysokości rysunku stawał przy jego górnej krawędzi.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    labels.current = labelBoxes(el.offsetParent);
-    room.current = cardRoom(el);
-    setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+    const next: Measured | null = el && {
+      w: el.offsetWidth,
+      h: el.offsetHeight,
+      height: el.offsetParent?.clientHeight,
+      labels: labelBoxes(el.offsetParent),
+      room: cardRoom(el),
+    };
+    setMeasured((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [visible, containerWidth, title, note, rows, facts, source]);
 
   const shownFacts = facts.filter((f) => f.label !== "" && f.value !== "");
   if (!visible || (!nameOnly && rows.length === 0 && shownFacts.length === 0)) return null;
 
   let style: CSSProperties;
-  if (size === null || (size.w === 0 && size.h === 0)) {
+  if (measured === null || (measured.w === 0 && measured.h === 0)) {
     // GAŁĄŹ AWARYJNA. Rozmiar nieznany: pierwszy przebieg przed pomiarem
     // (ukrywany opacity: 0) ALBO środowisko bez layoutu (jsdom raportuje
     // offsetWidth/Height = 0 zawsze). Zachowanie historyczne: odbicie przy
@@ -153,16 +165,13 @@ export function ChartTooltip({
       transform: `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(${
         flip ? "calc(-100% - 12px)" : "12px"
       }, -50%)`,
-      ...(size === null ? { opacity: 0 } : {}),
+      ...(measured === null ? { opacity: 0 } : {}),
     };
   } else {
-    const { w, h } = size;
-    // Kontener pozycjonujący to rodzic dymka; wysokość bierzemy z niego,
-    // bo sygnatura komponentu przekazuje wyłącznie szerokość.
-    const containerH = ref.current?.offsetParent?.clientHeight ?? h + 2 * EDGE_PAD;
+    const { w, h, height = h + 2 * EDGE_PAD, labels, room } = measured;
     const { left, top } = tooltipPlace(
-      { x, y, w, h, width: containerWidth, height: containerH, ...room.current },
-      labels.current,
+      { x, y, w, h, width: containerWidth, height, ...room },
+      labels,
     );
     style = {
       transform: `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`,

@@ -721,6 +721,23 @@ describe("ChoroplethMap - legenda sekwencyjna", () => {
     );
   });
 
+  it("państwa spoza mapy są w nocie i w tabeli z nazwy, nie z kodu", async () => {
+    const { container } = await mapa({
+      region: "europe",
+      values: [
+        { id: "PL", value: 10 },
+        { id: "BR", value: 3 },
+      ],
+    });
+    expect(container.querySelector("[data-note='outside']")?.textContent).toBe(
+      "Poza mapą tego regionu (tylko w tabeli): Brazylia",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż dane" }));
+    expect([...container.querySelectorAll("tbody th")].map((th) => th.textContent)).toContain(
+      "Brazylia",
+    );
+  });
+
   it("granice legendy są formatowane per język", async () => {
     const dane: Record<string, Json> = {
       region: "europe",

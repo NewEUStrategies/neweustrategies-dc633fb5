@@ -292,7 +292,9 @@ export function ChartFrame({
     sourceName !== ""
       ? `${t("panel.source", { source: sourceName })}${provenance !== null ? ` (${provenance})` : ""}`
       : "";
-  const subtitle = [unit ? `${unit}.` : "", sourcePart].filter(Boolean).join(" ");
+  // Kropka rozdziela jednostkę i źródło; sama jednostka stoi bez niej („%", „tys.").
+  const subtitle =
+    unit && sourcePart ? `${unit.replace(/\.$/, "")}. ${sourcePart}` : unit || sourcePart;
   const showHead = Boolean(
     title || description || metric || (panel && (subtitle || sources.length)),
   );
