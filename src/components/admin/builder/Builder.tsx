@@ -427,7 +427,12 @@ export function Builder({
                 <div
                   className={cn(
                     pageFrame,
-                    scope === "page" ? "px-2 py-2" : "p-0",
+                    // Telefon i tablet: margines strony (16 px), żeby wiersze łamały się tak samo.
+                    scope !== "page"
+                      ? "p-0"
+                      : device === "desktop"
+                        ? "px-2 py-2"
+                        : "px-[16px] py-2",
                     frameWidth && "mx-auto my-4 ring-1 ring-border",
                   )}
                   // 32 px to margines popupu od krawędzi okna (`PopupHost`: `p-4`).
