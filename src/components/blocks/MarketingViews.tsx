@@ -238,6 +238,15 @@ const ASPECT_CLS: Record<string, string> = {
   "21:9": "aspect-[21/9]",
 };
 
+/**
+ * Długi podpis obok strzałek: wąskie zdjęcie (procent to jego szerokość) zostawia im boki,
+ * a na telefonie drobniejsze pismo mieści cały tekst w węższej kolumnie. Szerzej bez zmian.
+ */
+const BESIDE_ARROWS = {
+  paddingInline: "clamp(1rem, (32rem - 100%) * 9, 3.5rem)",
+  fontSize: "min(max(0.75rem, 3vw), var(--tt-fs-sm, 0.875rem))",
+};
+
 /** Pole slajdu jako tekst: napis albo liczba; obiekt z importu to brak wartości. */
 function slideText(v: Json | undefined): string {
   if (typeof v === "string") return v;
@@ -300,6 +309,9 @@ export function ImageCarouselView({
   // przeglądarka odpala NATYCHMIAST (karuzela skakała w pętli), oraz `NaN`.
   const intervalMs = clampAnimationMs(interval, CAROUSEL_INTERVAL_RANGE);
 
+  // Dopiero podpis dłuższy niż wiersz telefonu sięga strzałek w połowie zdjęcia.
+  const longCaption = total > 1 && parsed.some((s) => s.caption.length > 30);
+
   // Bramka ruchu (P3.5): automat rusza dopiero po pierwszej interakcji albo w
   // punkcie ciszy strony - pierwszy przeskok = otwarcie + pełny interwał.
   const automatic = Boolean(autoplay) && total > 1;
@@ -336,8 +348,11 @@ export function ImageCarouselView({
                 className="w-full h-full object-cover"
               />
               {s.caption ? (
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-sm text-white">
-                  {s.caption}
+                <div
+                  className={`absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-gradient-to-t from-black/70 to-transparent text-sm text-white ${longCaption ? "pt-2 pb-6 sm:p-4" : "p-4"}`}
+                  style={longCaption ? BESIDE_ARROWS : undefined}
+                >
+                  <div className="overflow-y-auto">{s.caption}</div>
                 </div>
               ) : null}
             </>
@@ -381,7 +396,8 @@ export function ImageCarouselView({
             onClick={() => go(1)}
             className="absolute right-3 top-1/2 -translate-y-1/2"
           />
-          {/* Kropka ma 6 px, ale pole dotyku 24 px (WCAG 2.5.8). */}
+          {/* Kropka ma 6 px, ale pole dotyku 24 px (WCAG 2.5.8). `w-6`, bo `min-width` zeruje
+              na telefonie arkusz artykułu i kropki zlewały się ze sobą. */}
           <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center">
             {parsed.map((_, i) => (
               <button
@@ -390,7 +406,7 @@ export function ImageCarouselView({
                 onClick={() => setIdx(i)}
                 aria-label={t("blocksUi.carouselSlide", { lng: lang, n: i + 1 })}
                 aria-current={i === idx}
-                className="group/dot flex h-6 min-w-6 items-center justify-center"
+                className="group/dot flex h-6 w-6 items-center justify-center"
               >
                 <span
                   className={[

@@ -210,6 +210,19 @@ describe("ImageCarouselView", () => {
     expect(container.textContent).toContain("Podpis 1");
   });
 
+  it("długi podpis zostawia boki strzałkom, a krótki albo bez strzałek ma zwykły odstęp", () => {
+    const caption = "Szczyt przywódców państw członkowskich w Brukseli";
+    const long: Json = { url: "https://cdn.test/1.jpg", alt: "Kadr 1", caption };
+    const inset = (items: Json[]) => {
+      cleanup();
+      render(<ImageCarouselView items={items} />);
+      return screen.getByText(/^(Szczyt|Podpis)/).parentElement?.style.paddingInline;
+    };
+    expect(inset([long, slides[1]])).toContain("3.5rem");
+    expect(inset([long])).toBe("");
+    expect(inset(slides)).toBe("");
+  });
+
   it("jeden slajd nie dostaje strzałek ani kropek; brak slajdów nie renderuje niczego", () => {
     render(<ImageCarouselView items={[slides[0]]} />);
     expect(screen.queryByRole("button")).toBeNull();

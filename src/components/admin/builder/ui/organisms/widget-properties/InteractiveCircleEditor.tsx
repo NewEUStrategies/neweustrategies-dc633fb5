@@ -150,7 +150,7 @@ export function InteractiveCircleEditor(props: EditorProps) {
           { key: "icon", type: "icon", label: text("icon") },
           { key: "title", type: "i18nText", label: text("centerTitle") },
           { key: "desc", type: "i18nHtml", label: text("itemDesc") },
-          { key: "href", type: "url", label: text("link") },
+          { key: "href", type: "url", label: text("link"), hint: text("linkHint") },
         ]}
         create={() => ({
           icon: "Star",

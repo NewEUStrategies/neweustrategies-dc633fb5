@@ -235,6 +235,14 @@ describe("TocWidget - warianty układu", () => {
     }
   });
 
+  it.each(["list", "grid", "sidebar"])(
+    "does not show the setting name on hover (%s)",
+    (variant) => {
+      const { container } = renderWidget({ ...manual, variant });
+      expect(container.querySelector("[title]")).toBeNull();
+    },
+  );
+
   it("shows the reading-progress bar only when enabled", () => {
     renderWidget({ ...manual, showProgress: "1", sticky: "1" });
     expect(screen.getByRole("progressbar")).toBeInTheDocument();

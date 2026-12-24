@@ -419,10 +419,7 @@ export function TocWidget({ content, lang }: Props) {
             {/* `text-foreground` wyłącza skalę H2 motywu: rozmiar daje `cms-toc-heading`. */}
             <h2 className="cms-toc-heading font-bold tracking-tight text-foreground">{title}</h2>
           </div>
-          <span
-            className="cms-toc-index inline-flex items-center gap-1.5 font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-1 rounded-[6px] shrink-0"
-            title={variant}
-          >
+          <span className="cms-toc-index inline-flex items-center gap-1.5 font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-1 rounded-[6px] shrink-0">
             <VariantIcon className="w-3 h-3" />
             {items.length}
           </span>

@@ -759,6 +759,8 @@ const pl = {
       centerTitle: "Tytuł w środku koła",
       itemDesc: "Opis w środku koła",
       link: "Link",
+      linkHint:
+        "Pierwsze kliknięcie pokazuje opis pozycji, następne otwiera adres. Gdy opis już widać, wystarcza jedno.",
       defaultText: "Nagłówek i wstęp nad kołem",
       heading: "Nagłówek ({{lang}})",
       desc: "Wstęp ({{lang}})",
@@ -2346,6 +2348,8 @@ const en: typeof pl = {
       centerTitle: "Title in the centre",
       itemDesc: "Description in the centre",
       link: "Link",
+      linkHint:
+        "The first click shows the item's description, the next one opens the address. If the description is already visible, one click is enough.",
       defaultText: "Heading and intro above the circle",
       heading: "Heading ({{lang}})",
       desc: "Intro ({{lang}})",

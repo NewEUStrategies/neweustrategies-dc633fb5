@@ -91,6 +91,54 @@ describe("InteractiveCircleWidget - wyzwalanie pozycji", () => {
   });
 });
 
+describe("InteractiveCircleWidget - pozycja z odnośnikiem", () => {
+  const linked: Json[] = [
+    { label_pl: "Energia", title_pl: "Sektor energii", href: "/energia" },
+    { label_pl: "Handel", desc_pl: "<p>Opis handlu</p>", href: "/handel" },
+    { label_pl: "Region", desc_pl: "<p></p>", href: "/region" },
+  ];
+  const link = (name: string) => screen.getByRole("link", { name });
+  /** Czy przeglądarka przejdzie pod adres (nikt nie wstrzymał kliknięcia). */
+  const opens = (name: string, init?: MouseEventInit) => fireEvent.click(link(name), init);
+  /** Stuknięcie: wciśnięcie, udawane najechanie i fokus, na końcu kliknięcie. */
+  const tap = (name: string) => {
+    fireEvent.pointerDown(link(name));
+    fireEvent.mouseEnter(link(name));
+    fireEvent.focus(link(name));
+    return opens(name, { detail: 1 });
+  };
+
+  it("pierwsze kliknięcie albo Enter pokazuje opis, drugie otwiera adres", () => {
+    renderCircle({ items: linked, trigger: "click" });
+    expect(opens("Handel")).toBe(false);
+    expect(screen.getByText("Opis handlu")).toBeVisible();
+    expect(link("Handel")).toHaveAttribute("aria-current", "true");
+    expect(opens("Handel")).toBe(true);
+  });
+
+  it("w trybie najechania opis pokazuje już fokus, a na dotyku pierwsze stuknięcie", () => {
+    renderCircle({ items: linked });
+    expect(tap("Handel")).toBe(false);
+    expect(screen.getByText("Opis handlu")).toBeVisible();
+    expect(tap("Handel")).toBe(true);
+    fireEvent.pointerDown(link("Energia")); // Puszczone obok, bez kliknięcia.
+    fireEvent.focus(link("Energia"));
+    expect(opens("Energia")).toBe(true);
+  });
+
+  it("czytnik ekranu klika bez wciśnięcia i też otwiera adres za drugim razem", () => {
+    renderCircle({ items: linked, trigger: "click" });
+    expect(tap("Handel")).toBe(false);
+    expect(opens("Handel", { detail: 1 })).toBe(true);
+  });
+
+  it("bez tytułu i opisu oraz z klawiszem nowej karty otwiera adres od razu", () => {
+    renderCircle({ items: linked, trigger: "click" });
+    expect(opens("Region")).toBe(true);
+    expect(opens("Handel", { ctrlKey: true })).toBe(true);
+  });
+});
+
 describe("InteractiveCircleWidget - autoplay", () => {
   beforeEach(() => __openMotionGateForTests());
 

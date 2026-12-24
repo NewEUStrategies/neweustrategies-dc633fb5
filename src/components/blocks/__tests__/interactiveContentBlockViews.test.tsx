@@ -51,6 +51,13 @@ describe("CompareSlider", () => {
     expect(getByText("⇆")).toHaveClass("max-w-none");
   });
 
+  it("oba podpisy trzymają się swojej połowy zdjęcia", () => {
+    const { getByText } = slider();
+    for (const label of ["2020", "2025"]) {
+      expect(getByText(label).style.maxWidth).toBe("calc(50% - 0.75rem)");
+    }
+  });
+
   it("strzałki przesuwają o 2 punkty i zatrzymują się na krańcach 0 i 100", () => {
     const { el } = slider();
     fireEvent.keyDown(el, { key: "ArrowRight" });

@@ -4,7 +4,15 @@
 // PascalCase z legacy defaults), a wszystkie opcje edytora (rozmiary, kolory,
 // animacja, autoplay, skala aktywnej pozycji) są w pełni zsynchronizowane
 // z rendererem - zmiana w panelu widoczna jest natychmiast w podglądzie.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { BRAND, BRAND_INK, inkOn } from "@/lib/a11y/contrast";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { cn } from "@/lib/utils";
@@ -94,6 +102,8 @@ function bubbleShare(points: Point[], tall: number, scale: number): number {
   return Math.min(chord / ((1 + scale) / 2 + SPACING + (chord * scale) / 2), 0.6 / scale);
 }
 
+const plainText = (html: string) => html.replace(/<[^>]*>/g, " ").trim();
+
 /** Czy tytuł z opisem zmieści się w środku pełnego koła; szacunek po liczbie znaków. */
 function fitsInRing(
   title: string,
@@ -105,9 +115,8 @@ function fitsInRing(
   const free = half - (bubble * circle.scale) / 2 - bubble / 2 - 8;
   const width = Math.min(304, free * 1.5);
   const height = 2 * Math.sqrt(free ** 2 - (width / 2) ** 2);
-  const text = desc.replace(/<[^>]*>/g, " ").trim();
   const lines = (length: number, letter: number) => Math.ceil((length * letter) / width);
-  return lines(title.length, 10) * 26 + lines(text.length, 7) * 22 + 8 <= height;
+  return lines(title.length, 10) * 26 + lines(plainText(desc).length, 7) * 22 + 8 <= height;
 }
 
 /** Poniżej tej szerokości (26rem) półokrąg z wieloma pozycjami wydłuża się w górę. */
@@ -218,6 +227,10 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
     }, intervalMs);
     return () => window.clearInterval(id);
   }, [autoplayWanted, motion, intervalMs, items.length]);
+
+  // Pozycja aktywna w chwili wciśnięcia: stuknięcie udaje potem najechanie i fokus,
+  // które same wybierają, więc przy kliknięciu nie wiadomo już, co było widać wcześniej.
+  const activeAtPress = useRef<number | null>(null);
 
   const narrowTall = layout === "semi" ? (items.length > 5 ? 1.5 : items.length > 4 ? 1.2 : 1) : 1;
   const wideTall = size < NARROW ? narrowTall : 1;
@@ -363,12 +376,24 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
           } as CSSProperties;
 
           const handleActivate = () => setActive(i);
+          // Odnośnik z tytułem lub opisem otwiera się dopiero, gdy jego treść stoi już
+          // w środku; pierwsze kliknięcie tylko ją pokazuje. Enter (`detail` 0) i czytnik
+          // ekranu klikają bez wciśnięcia.
+          const handleClick = (e: MouseEvent) => {
+            const before = (e.detail ? activeAtPress.current : null) ?? current;
+            activeAtPress.current = null;
+            const hasText = titles[i] || plainText(descs[i]);
+            const newTab = e.ctrlKey || e.metaKey || e.shiftKey;
+            if (before !== i && hasText && !newTab) e.preventDefault();
+            handleActivate();
+          };
           const common = {
             style: btnStyle,
             "data-icon-inherit": "",
             "data-own-surface": "",
             className: "nes-circle-item rounded-full border",
-            onClick: handleActivate,
+            onPointerDown: () => (activeAtPress.current = current),
+            onClick: handleClick,
             "aria-label": label,
             ...(trigger === "hover"
               ? { onMouseEnter: handleActivate, onFocus: handleActivate }
@@ -404,7 +429,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
           // zamiast martwego odnośnika na górę strony.
           const href = realHref(it.href);
           return href ? (
-            <a key={i} href={href} {...common}>
+            <a key={i} href={href} {...common} aria-current={isActive || undefined}>
               {inner}
             </a>
           ) : (

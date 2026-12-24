@@ -8,6 +8,9 @@ interface Props {
   labelAfter?: string;
 }
 
+/** Długi podpis łamie się w swojej połowie zdjęcia, zamiast wchodzić na drugi. */
+const HALF = { maxWidth: "calc(50% - 0.75rem)" };
+
 export function CompareSlider({
   before,
   after,
@@ -81,10 +84,16 @@ export function CompareSlider({
           draggable={false}
         />
       </div>
-      <span className="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white">
+      <span
+        className="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white"
+        style={HALF}
+      >
         {labelBefore}
       </span>
-      <span className="absolute top-2 right-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white">
+      <span
+        className="absolute top-2 right-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white"
+        style={HALF}
+      >
         {labelAfter}
       </span>
       <div
