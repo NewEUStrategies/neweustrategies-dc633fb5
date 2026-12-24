@@ -25,6 +25,8 @@
 - Use `tsgo --noEmit` for the preview timeout.
 - Load server-only modules from client-reachable code only through `createServerOnlyFn` loaders in `src/lib/http/serverOnlyLoaders.ts`, never a raw `import()` behind an SSR guard, because the preview bundler resolves dead branches and rejects the whole client bundle.
 - Keep modules loaded by `import()` under a top-level await (locale cores) in their own client chunk group above `app-initial`, so a facade re-exporting the awaiting chunk cannot deadlock hydration.
+- Round buttons (icon buttons included), tabs, chips, badges, counters and other labels with 6px (`rounded-[6px]`, the `--radius` value; `rounded-md` is only 4px) by default; keep full rounding for dots, switches, sliders and progress tracks, so controls match across surfaces.
+- Center text and icons on the control's height (flex/grid centering, never vertical offsets or uneven padding) and give adjacent controls in one row (field and button, button pairs) one shared height, also on touch, so rows never look uneven.
 - Share date/time/select atoms and sizing tokens; preserve local dates and native form values to prevent date shifts and corrupt submissions.
 - Use section-specific `adminPageHead` metadata on private admin screens to avoid generic titles.
 
