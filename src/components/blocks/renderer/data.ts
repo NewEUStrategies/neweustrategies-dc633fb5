@@ -93,7 +93,7 @@ export function containerBox({ type, data }: Block): { className: string; style:
     style: {
       backgroundColor: background || undefined,
       colorScheme: scheme || undefined,
-      padding: padding || undefined,
+      padding: padding || type === "group" ? `${padding}px` : undefined,
     },
   };
 }

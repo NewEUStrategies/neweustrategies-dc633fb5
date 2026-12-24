@@ -754,6 +754,7 @@ const pl = {
     interactiveCircleEditor: {
       items: "Pozycje",
       label: "Nazwa na kole",
+      labelHint: "Zajmuje najwyżej dwa wiersze, najlepiej do 20 znaków.",
       icon: "Ikona",
       centerTitle: "Tytuł w środku koła",
       itemDesc: "Opis w środku koła",
@@ -778,6 +779,8 @@ const pl = {
       full: "Pełny okrąg",
       size: "Średnica (px)",
       itemSize: "Rozmiar pozycji (px)",
+      itemSizeHint:
+        "Na wąskim ekranie kółka maleją, żeby zachować odstęp. Poniżej 56 px pokazują samą ikonę.",
       circleThickness: "Grubość łuku (px)",
       activeScale: "Skala aktywnej",
       circleColor: "Kolor łuku",
@@ -2338,6 +2341,7 @@ const en: typeof pl = {
     interactiveCircleEditor: {
       items: "Items",
       label: "Name on the circle",
+      labelHint: "Takes two lines at most; up to 20 characters works best.",
       icon: "Icon",
       centerTitle: "Title in the centre",
       itemDesc: "Description in the centre",
@@ -2362,6 +2366,8 @@ const en: typeof pl = {
       full: "Full circle",
       size: "Diameter (px)",
       itemSize: "Item size (px)",
+      itemSizeHint:
+        "On a narrow screen the bubbles shrink to keep their spacing. Below 56 px they show only the icon.",
       circleThickness: "Arc thickness (px)",
       activeScale: "Active item scale",
       circleColor: "Arc colour",

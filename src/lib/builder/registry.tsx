@@ -1778,8 +1778,8 @@ export const WIDGETS: WidgetDef[] = [
     defaults: () => ({
       layout: "semi",
       trigger: "hover",
-      size: 480,
-      itemSize: 72,
+      size: 560,
+      itemSize: 84,
       circleColor: "",
       circleThickness: 2,
       itemBg: "",

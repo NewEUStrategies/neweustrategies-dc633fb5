@@ -169,6 +169,12 @@ describe("scanHeadings - tytuł etykiety sekcji (h2.cms-sl)", () => {
     expect(root.querySelector("h2.cms-sl")?.hasAttribute("id")).toBe(false);
   });
 
+  it("tytuły pokazywane na zmianę (data-toc-skip) też nie trafiają do spisu", () => {
+    const root = mount(`<div data-toc-skip><h4>Pozycja 1</h4></div><h2>Rozdział</h2>`);
+    expect(scanHeadings(root).map((i) => i.text)).toEqual(["Rozdział"]);
+    expect(root.querySelector("h4")?.hasAttribute("id")).toBe(false);
+  });
+
   it("etykieta o tej samej treści nie zajmuje kotwicy właściwego nagłówka", () => {
     const root = mount(`<h2 class="cms-sl">Wnioski</h2><h2>Wnioski</h2>`);
     expect(scanHeadings(root).map((i) => i.id)).toEqual(["wnioski"]);

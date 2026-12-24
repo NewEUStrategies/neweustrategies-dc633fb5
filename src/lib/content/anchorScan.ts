@@ -29,6 +29,13 @@ export const HEADING_SELECTOR = "h1, h2, h3, h4, h5";
 export const SECTION_LABEL_TITLE_CLASS = "cms-sl";
 
 /**
+ * Nagłówki poza spisem: etykiety sekcji oraz tytuły w `[data-toc-skip]`, które
+ * czytelnik widzi na zmianę (środek interaktywnego koła). Link do takiego tytułu
+ * prowadziłby do tekstu, którego akurat nie widać.
+ */
+const SKIPPED = `.${SECTION_LABEL_TITLE_CLASS}, [data-toc-skip] *`;
+
+/**
  * Kanoniczna kotwica nagłówka. Re-eksport, żeby konsumenci skanera (i test
  * parytetu międzysilnikowego) nie musieli znać ścieżki do `anchorSlug`.
  */
@@ -91,7 +98,7 @@ export function scanHeadings(
   const skipText = options.skipText?.trim().toLowerCase() ?? "";
   const nodes = Array.from(
     root.querySelectorAll<HTMLElement>(options.selector ?? HEADING_SELECTOR),
-  ).filter((node) => !node.classList.contains(SECTION_LABEL_TITLE_CLASS));
+  ).filter((node) => !node.matches(SKIPPED));
   const allocator = createAnchorAllocator();
   // Najpierw rezerwujemy WSZYSTKIE istniejące id (także nagłówków wykluczonych
   // i pomijanych), żeby kotwica nadana nagłówkowi bez id nie przechwyciła
@@ -150,7 +157,7 @@ function revealLegacyAnchor(doc: Document): HTMLElement | null {
   const heading = Array.from(doc.querySelectorAll<HTMLElement>(HEADING_SELECTOR)).find(
     (node) =>
       node.id !== "" &&
-      !node.classList.contains(SECTION_LABEL_TITLE_CLASS) &&
+      !node.matches(SKIPPED) &&
       legacyAnchorVariants((node.textContent ?? "").trim()).includes(wanted),
   );
   if (!heading) return null;

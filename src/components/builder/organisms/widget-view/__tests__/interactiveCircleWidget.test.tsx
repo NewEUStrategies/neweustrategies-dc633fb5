@@ -51,10 +51,10 @@ describe("InteractiveCircleWidget - wyzwalanie pozycji", () => {
 
     expect(screen.getByText("Koło kompetencji")).toBeInTheDocument();
     // Aktywna domyślnie pierwsza pozycja.
-    expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+    expect(screen.getByText("Sektor energii")).toBeVisible();
 
     fireEvent.mouseEnter(screen.getByRole("button", { name: "Handel" }));
-    expect(screen.getByText("Wymiana handlowa")).toBeInTheDocument();
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
     expect(screen.getByRole("button", { name: "Handel" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -63,10 +63,10 @@ describe("InteractiveCircleWidget - wyzwalanie pozycji", () => {
 
     fireEvent.mouseEnter(screen.getByRole("button", { name: "Handel" }));
     // Hover nie przełącza w trybie click.
-    expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+    expect(screen.getByText("Sektor energii")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Handel" }));
-    expect(screen.getByText("Wymiana handlowa")).toBeInTheDocument();
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
   });
 
   it("renders an anchor for items with href and falls back to #N labels", () => {
@@ -77,7 +77,7 @@ describe("InteractiveCircleWidget - wyzwalanie pozycji", () => {
     const link = screen.getByRole("link", { name: "#1" });
     expect(link).toHaveAttribute("href", "https://example.com/x");
     fireEvent.click(link);
-    expect(screen.getByText("Linkowana")).toBeInTheDocument();
+    expect(screen.getByText("Linkowana")).toBeVisible();
   });
 
   it("uses EN labels with PL fallback and renders sanitized descriptions", () => {
@@ -103,17 +103,17 @@ describe("InteractiveCircleWidget - autoplay", () => {
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+      expect(screen.getByText("Sektor energii")).toBeVisible();
     }
     act(() => __openMotionGateForTests());
     act(() => {
       vi.advanceTimersByTime(1999);
     });
-    expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+    expect(screen.getByText("Sektor energii")).toBeVisible();
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    expect(screen.getByText("Wymiana handlowa")).toBeInTheDocument();
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
   });
 
   it("prefers-reduced-motion: autoplay nie rusza także po otwarciu bramki", () => {
@@ -133,7 +133,7 @@ describe("InteractiveCircleWidget - autoplay", () => {
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+      expect(screen.getByText("Sektor energii")).toBeVisible();
     }
   });
 
@@ -146,25 +146,25 @@ describe("InteractiveCircleWidget - autoplay", () => {
       layout: "full",
     });
 
-    expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+    expect(screen.getByText("Sektor energii")).toBeVisible();
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByText("Wymiana handlowa")).toBeInTheDocument();
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
 
     // Hover na kontenerze pauzuje pętlę...
     fireEvent.mouseEnter(container.firstElementChild as Element);
     act(() => {
       vi.advanceTimersByTime(4000);
     });
-    expect(screen.getByText("Wymiana handlowa")).toBeInTheDocument();
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
 
     // ...a opuszczenie wznawia (przechodzi na pozycję 3 -> potem wraca do 1).
     fireEvent.mouseLeave(container.firstElementChild as Element);
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByText("Defence title")).toBeInTheDocument();
+    expect(screen.getByText("Defence title")).toBeVisible();
   });
 
   it("pauses on focus capture and resumes on blur", () => {
@@ -177,13 +177,13 @@ describe("InteractiveCircleWidget - autoplay", () => {
       vi.advanceTimersByTime(6000);
     });
     // Fokus wewnątrz -> pauza (wciąż pozycja 1).
-    expect(screen.getByText("Sektor energii")).toBeInTheDocument();
+    expect(screen.getByText("Sektor energii")).toBeVisible();
 
     fireEvent.blur(root);
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByText("Wymiana handlowa")).toBeInTheDocument();
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
   });
 });
 
@@ -217,12 +217,20 @@ describe("InteractiveCircleWidget - warianty wizualne", () => {
     expect(inactive.style.background).toBe("#111111");
   });
 
-  it("małe kółko pokazuje samą ikonę, a nazwę dalej ma w etykiecie przycisku", () => {
-    renderCircle({ items, itemSize: 40 });
-    expect(screen.getByRole("button", { name: "Handel" })).toHaveTextContent("");
-    cleanup();
-    renderCircle({ items, itemSize: 72 });
-    expect(screen.getByRole("button", { name: "Handel" })).toHaveTextContent("Handel");
+  it("długi podpis dostaje dwa wiersze i łączniki, a nazwa przycisku zostaje czysta", () => {
+    const { container } = renderCircle({ items: [{ label_pl: "Bezpieczeństwo" }, items[1]] });
+    expect(container.querySelector("[data-lines]")).toHaveAttribute("data-lines", "2");
+    expect(screen.getByRole("button", { name: "Bezpieczeństwo" }).textContent).toBe(
+      "Bez\u00ADpie\u00ADczeń\u00ADstwo",
+    );
+  });
+
+  it("wskazanie innej pozycji zmienia widoczny tytuł, a układ trzyma miejsce na wszystkie", () => {
+    renderCircle({ items });
+    expect(screen.getByText("Wymiana handlowa")).not.toBeVisible();
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Handel" }));
+    expect(screen.getByText("Wymiana handlowa")).toBeVisible();
+    expect(screen.getByText("Sektor energii")).not.toBeVisible();
   });
 
   it("renders the semi arc with a pulse halo on the active item", () => {
@@ -240,4 +248,50 @@ describe("InteractiveCircleWidget - warianty wizualne", () => {
     renderCircle({ items: [items[0]] });
     expect(screen.getByRole("button", { name: "Energia" })).toBeInTheDocument();
   });
+});
+
+// Miary z arkusza widgetu policzone dla danej szerokości: przerwy między sąsiadami,
+// gdy jeden z nich jest aktywny (powiększony), w średnicach kółka.
+function spacing(container: HTMLElement, width: number) {
+  const arc = container.querySelector<HTMLElement>(".nes-circle") as HTMLElement;
+  const read = (el: HTMLElement, name: string) =>
+    Number.parseFloat(el.style.getPropertyValue(name));
+  const kind = width < 416 ? "n" : "w";
+  const scale = read(arc, "--scale");
+  const bubble = Math.min(read(arc, "--item"), (width / 2 - 8) * read(arc, `--share-${kind}`));
+  const radius = width / 2 - (bubble * scale) / 2 - 8;
+  const tall = read(arc, `--tall-${kind}`);
+  const centres = Array.from(arc.querySelectorAll<HTMLElement>(".nes-circle-item"), (el) => ({
+    x: read(el, `--x${kind}`) * radius,
+    y: read(el, `--y${kind}`) * radius * tall,
+  }));
+  return centres
+    .slice(1)
+    .map((c, i) => Math.hypot(c.x - centres[i].x, c.y - centres[i].y) / bubble - (1 + scale) / 2);
+}
+
+describe("InteractiveCircleWidget - odstępy między kółkami", () => {
+  const cases = ["semi", "full"].flatMap((layout) =>
+    [2, 3, 5, 6, 8].flatMap((count) =>
+      [1, 1.15, 1.6].map((activeScale) => ({ layout, count, activeScale })),
+    ),
+  );
+
+  it.each(cases)(
+    "$layout, $count pozycji, skala $activeScale",
+    ({ layout, count, activeScale }) => {
+      const { container } = renderCircle({
+        layout,
+        activeScale,
+        size: 480,
+        itemSize: 140,
+        items: Array.from({ length: count }, (_, i) => ({ label_pl: `Pozycja ${i + 1}` })),
+      });
+      for (const width of [294, 480]) {
+        const gaps = spacing(container, width);
+        expect(Math.min(...gaps)).toBeGreaterThan(0.14);
+        expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.02);
+      }
+    },
+  );
 });

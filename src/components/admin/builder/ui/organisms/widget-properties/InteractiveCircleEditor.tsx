@@ -124,6 +124,9 @@ export function InteractiveCircleEditor(props: EditorProps) {
           <div className="grid grid-cols-2 gap-2">
             {number("size")}
             {number("itemSize")}
+            <p className="col-span-2 text-[11px] leading-snug text-muted-foreground">
+              {text("itemSizeHint")}
+            </p>
             {number("circleThickness")}
             {number("activeScale", 0.05, 2)}
           </div>
@@ -143,7 +146,7 @@ export function InteractiveCircleEditor(props: EditorProps) {
         max={MAX_ITEMS}
         title="label"
         fields={() => [
-          { key: "label", type: "i18nText", label: text("label") },
+          { key: "label", type: "i18nText", label: text("label"), hint: text("labelHint") },
           { key: "icon", type: "icon", label: text("icon") },
           { key: "title", type: "i18nText", label: text("centerTitle") },
           { key: "desc", type: "i18nHtml", label: text("itemDesc") },
