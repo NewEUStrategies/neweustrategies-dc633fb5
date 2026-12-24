@@ -8789,11 +8789,14 @@ sup.fn-ref {
 
 /* Przypisy: pełna treść bez clamp/ellipsis. Portal do body omija overflow
  * kontenerów wpisu, a viewport-aware pozycjonowanie pilnuje krawędzi ekranu. */
-[data-footnote-tooltip],
-[data-footnote-tooltip] * {
-  font-size: 9px !important;
-  line-height: 1.35 !important;
+[data-footnote-tooltip] {
+  font-size: var(--gc-fn-tooltip-text-size, 13px);
+  line-height: 1.45;
   overflow-wrap: anywhere;
+}
+[data-footnote-tooltip] * {
+  font-size: inherit !important;
+  line-height: inherit !important;
   text-overflow: clip !important;
   -webkit-line-clamp: unset !important;
 }
