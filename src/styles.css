@@ -6199,6 +6199,7 @@ textarea::placeholder {
     position: absolute;
     content: "";
     width: 150%;
+    top: 0;
     left: 50%;
     height: 100%;
     transform: translateX(-50%);
@@ -6207,8 +6208,9 @@ textarea::placeholder {
     background-repeat: no-repeat;
   }
 
+  /* `translate`, nie `top`: zmiana położenia pod kursorem liczy się do przesunięć układu (CLS). */
   &:hover:not(:disabled)::before {
-    top: -70%;
+    translate: 0 -70%;
     background-image:
       radial-gradient(circle, var(--brand) 20%, transparent 20%),
       radial-gradient(circle, transparent 20%, var(--brand) 20%, transparent 30%),
@@ -6234,7 +6236,7 @@ textarea::placeholder {
   }
 
   &:hover:not(:disabled)::after {
-    bottom: -70%;
+    translate: 0 70%;
     background-image:
       radial-gradient(circle, var(--brand) 20%, transparent 20%),
       radial-gradient(circle, var(--brand) 20%, transparent 20%),
