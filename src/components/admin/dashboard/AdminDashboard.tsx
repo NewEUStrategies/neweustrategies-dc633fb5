@@ -70,12 +70,12 @@ export function AdminDashboard() {
 
   return (
     <div data-admin-dashboard className="space-y-6">
-      <div className="space-y-3">
+      <div>
         <AdminPageHeader
           title={t("adminDashboard.title")}
           description={t("adminDashboard.subtitle")}
           actions={<DashboardViewControls {...view} />}
-          className="mb-0"
+          className="mb-3"
         />
         <DashboardPeriodTabs value={period} onChange={setPeriod} />
       </div>

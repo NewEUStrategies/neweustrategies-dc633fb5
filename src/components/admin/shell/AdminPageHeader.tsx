@@ -45,9 +45,10 @@ export function AdminPageHeader({
     >
       <div className="flex min-w-0 items-center gap-3">
         {Icon ? (
+          // `p-0!`: `.admin-compact` daje każdej ramce „karty” odstęp 12 px i ściskało to ikonę.
           <span
             aria-hidden="true"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card p-0! text-muted-foreground"
           >
             <Icon className="size-4" />
           </span>

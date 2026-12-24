@@ -24,7 +24,7 @@ export function AdminAccessGate({ path, children }: { path: string; children: Re
     >
       <span
         aria-hidden="true"
-        className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground"
+        className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card p-0! text-muted-foreground"
       >
         <Lock className="size-4" />
       </span>
