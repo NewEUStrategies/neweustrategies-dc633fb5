@@ -1,5 +1,6 @@
 // Reuses the page Builder to edit Header / Footer / Menu as builder documents
 // stored under site_settings. Same widget UX as posts/pages.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { useCallback, useMemo, useState } from "react";
 import { Builder } from "@/components/admin/builder/Builder";
 import { emptyDocument, type BuilderDocument } from "@/lib/builder/types";
@@ -75,53 +76,55 @@ export function AppearanceBuilderPane({ settingsKey, title, scope }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl">{title}</h2>
-        <div className="flex items-center gap-2">
-          {scope ? (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <RotateCcw className="w-4 h-4 mr-2" />{" "}
-                  {t("adminPanesMisc.appearance.resetLayout")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    {t("adminPanesMisc.appearance.resetLayoutTitle")}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t("adminPanesMisc.appearance.resetLayoutDesc")}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => {
-                      setDoc(defaultDocFor(scope));
-                      toast.info(t("adminPanesMisc.appearance.resetLayoutToast"));
-                    }}
-                  >
-                    {t("adminPanesMisc.appearance.restore")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          ) : null}
-          <Button onClick={() => persist(doc)} disabled={save.isPending || !canSave}>
-            {save.isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t("adminPanesMisc.saving")}
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 mr-2" /> {t("common.save")}
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={title}
+        actions={
+          <>
+            {scope ? (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <RotateCcw className="w-4 h-4 mr-2" />{" "}
+                    {t("adminPanesMisc.appearance.resetLayout")}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {t("adminPanesMisc.appearance.resetLayoutTitle")}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t("adminPanesMisc.appearance.resetLayoutDesc")}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        setDoc(defaultDocFor(scope));
+                        toast.info(t("adminPanesMisc.appearance.resetLayoutToast"));
+                      }}
+                    >
+                      {t("adminPanesMisc.appearance.restore")}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : null}
+            <Button onClick={() => persist(doc)} disabled={save.isPending || !canSave}>
+              {save.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t("adminPanesMisc.saving")}
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" /> {t("common.save")}
+                </>
+              )}
+            </Button>
+          </>
+        }
+      />
       {scope === "header" ? (
         <Tabs defaultValue="builder">
           <TabsList>

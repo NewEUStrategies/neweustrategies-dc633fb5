@@ -206,6 +206,7 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 
 // GRANICA TOŻSAMOŚCI. `useCurrentTenantId` (PRAWDZIWY) czyta `profiles` po

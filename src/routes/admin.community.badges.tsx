@@ -1,4 +1,5 @@
 // /admin/community/badges - katalog odznak + ręczne przyznawanie/odbieranie.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -96,10 +97,7 @@ function BadgesAdmin() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Award className="w-4 h-4" />
-        <h2 className="text-lg font-semibold">{t("adminCommunity.badges.badges")}</h2>
-      </div>
+      <AdminPageHeader icon={Award} title={t("adminCommunity.badges.badges")} />
 
       <Card>
         <CardHeader>

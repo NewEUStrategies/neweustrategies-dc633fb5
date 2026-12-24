@@ -3,6 +3,7 @@
 // organizację (warstwa + limit miejsc), a następnie zaprasza konta do miejsc.
 // Limit i rola miejsc egzekwowane serwerowo (RPC org_add_seat); current_
 // membership_tier() rozstrzyga potem realną warstwę zajętego miejsca.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -170,8 +171,14 @@ function OrgCard({ org, tierLabel }: { org: OrganizationRow; tierLabel: string }
             className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
             aria-label={t("adminOrganizations.deleteOrganization")}
             disabled={removeOrg.isPending}
-            onClick={() => {
-              if (confirm(t("adminOrganizations.deleteConfirmList", { name: org.name }))) {
+            onClick={async () => {
+              if (
+                await confirmDialog({
+                  title: t("adminOrganizations.deleteConfirmList", { name: org.name }),
+                  destructive: true,
+                  confirmLabel: t("adminOrganizations.delete"),
+                })
+              ) {
                 removeOrg.mutate();
               }
             }}
@@ -375,6 +382,7 @@ function SeatManager({
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-label={t("adminOrganizations.accountEmail")}
             placeholder={t("adminOrganizations.accountEmail")}
             className="h-8 pl-8 text-sm"
             onKeyDown={(e) => {

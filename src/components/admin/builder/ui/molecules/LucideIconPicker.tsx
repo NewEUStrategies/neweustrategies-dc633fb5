@@ -755,6 +755,7 @@ export function LucideIconPicker({
                   autoFocus
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  aria-label={t("builder.iconPicker.searchPh")}
                   placeholder={t("builder.iconPicker.searchPh")}
                   className="h-8 text-xs pl-8"
                 />

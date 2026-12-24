@@ -159,6 +159,7 @@ function AdminComments() {
             setQ(e.target.value);
             setPage(1);
           }}
+          aria-label={t("adminComments.searchPlaceholder")}
           placeholder={t("adminComments.searchPlaceholder")}
           className="max-w-md"
         />

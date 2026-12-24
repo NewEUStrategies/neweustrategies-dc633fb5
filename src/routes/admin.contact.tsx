@@ -1,5 +1,6 @@
 // Admin "Contact Center": list, filter, manage incoming contact-form messages
 // and edit per-tenant contact-form settings (recipient, auto-reply, etc.).
+import { confirmDialog } from "@/lib/appDialogs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -375,8 +376,15 @@ function Inboxes({ L }: { L: typeof PL }) {
                   aria-label={L.remove}
                   title={L.remove}
                   disabled={del.isPending}
-                  onClick={() => {
-                    if (confirm(L.confirmDelete)) del.mutate(current.id);
+                  onClick={async () => {
+                    if (
+                      await confirmDialog({
+                        title: L.confirmDelete,
+                        destructive: true,
+                        confirmLabel: L.remove,
+                      })
+                    )
+                      del.mutate(current.id);
                   }}
                 >
                   <Trash2 />

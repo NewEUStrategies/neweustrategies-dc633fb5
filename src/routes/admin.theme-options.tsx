@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { ThemeOptionsPane } from "@/components/admin/ThemeOptionsPane";
 import { DesignSubNav } from "@/components/admin/DesignSubNav";
@@ -20,10 +22,16 @@ export const Route = createFileRoute("/admin/theme-options")({
   }),
   errorComponent: ThemeOptionsError,
   notFoundComponent: () => null,
-  component: () => (
+  component: ThemeOptionsPage,
+});
+
+function ThemeOptionsPage() {
+  const { t } = useTranslation();
+  return (
     <>
       <DesignSubNav />
+      <AdminPageHeader title={t("admin.nav.themeOptions")} />
       <ThemeOptionsPane />
     </>
-  ),
-});
+  );
+}

@@ -27,6 +27,7 @@
 // dodaje pieciu prelegentow, patrzy na strone i uznaje, ze funkcja nie dziala.
 // Status czytamy z TEGO SAMEGO klucza cache, co rama studia - to nie jest
 // drugie zapytanie o to samo wydarzenie.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -582,8 +583,14 @@ function SpeakerProfileAdminDialog({
               variant="destructive"
               className="mr-auto"
               disabled={deleteM.isPending}
-              onClick={() => {
-                if (window.confirm(t("adminCommunityEvents.speakers.profile.deleteConfirm"))) {
+              onClick={async () => {
+                if (
+                  await confirmDialog({
+                    title: t("adminCommunityEvents.speakers.profile.deleteConfirm"),
+                    destructive: true,
+                    confirmLabel: t("adminCommunityEvents.speakers.profile.deleteAction"),
+                  })
+                ) {
                   deleteM.mutate();
                 }
               }}

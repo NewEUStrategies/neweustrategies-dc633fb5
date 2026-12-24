@@ -166,6 +166,7 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("adminCoupons.searchCodeName")}
             placeholder={t("adminCoupons.searchCodeName")}
             className="h-10 w-56 rounded-[6px]"
           />

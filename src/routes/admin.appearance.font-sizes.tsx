@@ -9,6 +9,7 @@
 // a zapis - 18 zamiast 16. Wiersz w edycji trzyma więc SUROWY tekst, liczba
 // trafia do szkicu bez przycinania, a przycięcie (i powrót pola do postaci
 // kanonicznej) następuje przy wyjściu z pola i przy zapisie.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -150,23 +151,23 @@ function FontScaleEditor({ initial }: { initial: FontScaleValue }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-3xl">
-          <h2 className="font-display text-2xl">{t("fontScale.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("fontScale.intro")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <RestoreDefaultsButton
-            onRestore={reset}
-            label={t("fontScale.reset")}
-            disabled={save.isPending}
-          />
-          <Button type="button" onClick={submit} disabled={save.isPending || !canSave}>
-            <Save className="mr-2 h-4 w-4" />
-            {save.isPending ? t("fontScale.saving") : t("fontScale.save")}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("fontScale.title")}
+        description={t("fontScale.intro")}
+        actions={
+          <>
+            <RestoreDefaultsButton
+              onRestore={reset}
+              label={t("fontScale.reset")}
+              disabled={save.isPending}
+            />
+            <Button type="button" onClick={submit} disabled={save.isPending || !canSave}>
+              <Save className="mr-2 h-4 w-4" />
+              {save.isPending ? t("fontScale.saving") : t("fontScale.save")}
+            </Button>
+          </>
+        }
+      />
 
       <div className="overflow-x-auto rounded-[6px] border border-border">
         <table className="w-full min-w-[720px] border-collapse text-left">

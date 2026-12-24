@@ -1,5 +1,7 @@
 // Zakładki sekcji /admin/newsletter/*.
+import { useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminSectionNav } from "@/components/admin/shell/AdminSectionNav";
 import { ensureI18n as ensureNewsletterAdminI18n } from "@/lib/i18n-newsletter-admin";
 import {
@@ -95,4 +97,24 @@ export function NewsletterSubNav() {
       tabs={tabs.map((tab) => ({ to: tab.to, icon: tab.icon, label: t(tab.labelKey) }))}
     />
   );
+}
+
+/** Podstrony, których treść sama nie ma tytułu ekranu. */
+const UNTITLED = new Set<string>([
+  "inline",
+  "popup",
+  "deliverability",
+  "outbox",
+  "system-emails",
+  "auth-logs",
+  "email-content",
+  "email-preview",
+]);
+
+/** Tytuł podstrony z nazwy jej zakładki - jedno źródło dla paska i nagłówka. */
+export function NewsletterPageHeader() {
+  const { t } = useTranslation();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const tab = tabs.find((entry) => entry.to === pathname && UNTITLED.has(entry.key));
+  return tab ? <AdminPageHeader icon={tab.icon} title={t(tab.labelKey)} /> : null;
 }

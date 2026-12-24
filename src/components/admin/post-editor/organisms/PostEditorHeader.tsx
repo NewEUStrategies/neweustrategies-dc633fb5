@@ -24,6 +24,9 @@ export function PostEditorHeader({
   const { autosave, history, busy, save, del, discardToSaved } = formApi;
   return (
     <div className="space-y-3">
+      <h1 className="sr-only">
+        {formApi.form?.title_pl || formApi.form?.title_en || t("admin.nav.posts")}
+      </h1>
       <div className="flex items-center justify-between gap-4 flex-wrap">
         {step === "details" ? (
           <Link

@@ -349,9 +349,9 @@ function AdminCrmDetailPage() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> {t("Wróć do listy", "Back to list")}
         </Button>
-        <div className="rounded-md border p-4 text-[13px]">
+        <h1 className="m-0 rounded-md border p-4 text-[13px] font-normal">
           {t("Nie znaleziono kontaktu.", "Contact not found.")}
-        </div>
+        </h1>
       </div>
     );
   }
@@ -369,7 +369,7 @@ function AdminCrmDetailPage() {
           <ArrowLeft className="h-3.5 w-3.5" /> {t("Kontakty", "Contacts")}
         </Button>
         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="text-[13px] font-medium">{displayName}</span>
+        <h1 className="m-0 min-w-0 break-words text-[13px] font-medium">{displayName}</h1>
         <div className="ml-auto flex items-center gap-2">
           <span
             className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-medium ${STAGE_STYLE[lead.stage]}`}

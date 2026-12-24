@@ -411,7 +411,7 @@ describe("reguły wyświetlania popupu", () => {
   it("zmiana triggera patchuje ustawienia", async () => {
     await mounted({ settings: { popup_trigger: "delay" } });
 
-    fireEvent.keyDown(screen.getByText("Po opoznieniu").closest("button")!, { key: "Enter" });
+    fireEvent.keyDown(screen.getByText("Po opóźnieniu").closest("button")!, { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Exit-intent" }));
 
     expect(saveButton()).toHaveProperty("disabled", false);

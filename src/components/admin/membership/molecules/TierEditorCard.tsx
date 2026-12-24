@@ -18,6 +18,7 @@
 //
 // Karta nie ma własnego stanu treści - szkic i zapis wstrzykuje panel, więc
 // „niezapisane zmiany" żyją w jednym miejscu dla wszystkich warstw.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useTranslation } from "react-i18next";
 import { BadgeCheck, Gift, Save, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 
@@ -91,8 +92,14 @@ export function TierEditorCard({
           size="icon"
           variant="ghost"
           className="h-7 w-7 text-muted-foreground hover:text-destructive"
-          onClick={() => {
-            if (confirm(tm("deleteConfirm", { key: tier.key }))) {
+          onClick={async () => {
+            if (
+              await confirmDialog({
+                title: tm("deleteConfirm", { key: tier.key }),
+                destructive: true,
+                confirmLabel: tm("deleteTitle"),
+              })
+            ) {
               onDelete();
             }
           }}

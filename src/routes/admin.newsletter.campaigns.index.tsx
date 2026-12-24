@@ -9,6 +9,7 @@
 // wysyłki zaległych i wznowienia jako wyłączone Z POWODEM - zamiast akcji,
 // którą baza i tak odrzuci. Usuwanie kampanii RLS dopuszcza wyłącznie
 // administratorowi (redaktor dostawał „usunięto", a wiersz zostawał).
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { useEffect, useRef } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -242,32 +243,35 @@ function CampaignsList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">{t("adminNewsletter.campaigns.listHeading")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("adminNewsletter.campaigns.listSubtitle")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <DisabledReason reason={manageReason}>
-            <Button
-              variant="outline"
-              onClick={() => processDueMut.mutate()}
-              disabled={!canManage || processDueMut.isPending}
-            >
-              <Clock className={`w-4 h-4 mr-2 ${processDueMut.isPending ? "animate-pulse" : ""}`} />
-              {t("adminNewsletter.campaigns.processDue")}
-            </Button>
-          </DisabledReason>
-          <DisabledReason reason={manageReason}>
-            <Button onClick={() => createMut.mutate()} disabled={!canManage || createMut.isPending}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t("adminNewsletter.campaigns.newCampaign")}
-            </Button>
-          </DisabledReason>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("adminNewsletter.campaigns.listHeading")}
+        description={t("adminNewsletter.campaigns.listSubtitle")}
+        actions={
+          <>
+            <DisabledReason reason={manageReason}>
+              <Button
+                variant="outline"
+                onClick={() => processDueMut.mutate()}
+                disabled={!canManage || processDueMut.isPending}
+              >
+                <Clock
+                  className={`w-4 h-4 mr-2 ${processDueMut.isPending ? "animate-pulse" : ""}`}
+                />
+                {t("adminNewsletter.campaigns.processDue")}
+              </Button>
+            </DisabledReason>
+            <DisabledReason reason={manageReason}>
+              <Button
+                onClick={() => createMut.mutate()}
+                disabled={!canManage || createMut.isPending}
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                {t("adminNewsletter.campaigns.newCampaign")}
+              </Button>
+            </DisabledReason>
+          </>
+        }
+      />
 
       <div className="rounded-lg border border-border bg-card">
         <Table>

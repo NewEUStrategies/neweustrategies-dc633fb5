@@ -1,5 +1,6 @@
 // Organizm: cały panel monetyzacji - filtr środowiska, kafelki podsumowania
 // i trzy sekcje rejestru. Zapytanie mieszka TUTAJ, tabele są prezentacyjne.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -46,10 +47,10 @@ export function AdminMonetizationLedger() {
 
   return (
     <div>
-      <h2 className="font-display text-xl">{t("adminMonetization.title", { lng: lang })}</h2>
-      <p className="mb-5 mt-1 text-sm text-muted-foreground">
-        {t("adminMonetization.intro", { lng: lang })}
-      </p>
+      <AdminPageHeader
+        title={t("adminMonetization.title", { lng: lang })}
+        description={t("adminMonetization.intro", { lng: lang })}
+      />
 
       {!allowed ? (
         <AdminOnlyNotice />

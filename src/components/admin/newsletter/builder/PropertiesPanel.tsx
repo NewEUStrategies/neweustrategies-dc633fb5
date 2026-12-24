@@ -620,7 +620,7 @@ function WidgetProps({
                   onPatch({ align: v as "left" | "center" | "right" } as Partial<NlWidget>)
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Wyrownanie">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -656,7 +656,7 @@ function WidgetProps({
               value={w.size ?? "md"}
               onValueChange={(v) => onPatch({ size: v as "sm" | "md" | "lg" } as Partial<NlWidget>)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Rozmiar">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -690,6 +690,7 @@ function WidgetProps({
           <div>
             <Label>Tekst alt</Label>
             <Input
+              aria-label="Tekst alt"
               value={w.alt ?? ""}
               onChange={(e) => onPatch({ alt: e.target.value } as Partial<NlWidget>)}
             />
@@ -734,6 +735,7 @@ function WidgetProps({
           <div>
             <Label>Grubosc (px)</Label>
             <Input
+              aria-label="Grubosc (px)"
               type="number"
               min={1}
               max={12}
@@ -757,6 +759,7 @@ function WidgetProps({
         <div>
           <Label>Wysokosc (px)</Label>
           <Input
+            aria-label="Wysokosc (px)"
             type="number"
             min={2}
             max={240}
@@ -796,7 +799,7 @@ function WidgetProps({
                 onPatch({ name: v as NlTextFieldWidget["name"] } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Nazwa pola">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -923,6 +926,7 @@ function WidgetProps({
           <div>
             <Label>Nazwa (klucz meta)</Label>
             <Input
+              aria-label="Nazwa (klucz meta)"
               value={w.name}
               onChange={(e) => onPatch({ name: e.target.value } as Partial<NlWidget>)}
             />
@@ -1023,7 +1027,7 @@ function WidgetProps({
                 onPatch({ display: v as "select" | "checkboxes" } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Tryb">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1058,6 +1062,7 @@ function WidgetProps({
           <div>
             <Label>Minimalna liczba (fallback)</Label>
             <Input
+              aria-label="Minimalna liczba (fallback)"
               type="number"
               min={0}
               value={w.fallbackCount ?? 0}
@@ -1074,7 +1079,7 @@ function WidgetProps({
                 onPatch({ align: v as "left" | "center" | "right" } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Wyrownanie">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1148,6 +1153,7 @@ function WidgetProps({
           <div>
             <Label>URL</Label>
             <Input
+              aria-label="URL"
               value={w.url}
               onChange={(e) => onPatch({ url: e.target.value } as Partial<NlWidget>)}
               placeholder="https://... , mailto:... , /sciezka"
@@ -1161,7 +1167,7 @@ function WidgetProps({
                 onPatch({ target: v as "_self" | "_blank" } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Target" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1178,7 +1184,7 @@ function WidgetProps({
                 onPatch({ align: v as "left" | "center" | "right" } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Wyrownanie" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1216,6 +1222,7 @@ function WidgetProps({
           <div>
             <Label>Kod</Label>
             <Input
+              aria-label="Kod"
               value={w.code}
               onChange={(e) => onPatch({ code: e.target.value.toUpperCase() } as Partial<NlWidget>)}
               className="font-mono uppercase"
@@ -1240,7 +1247,7 @@ function WidgetProps({
                 onPatch({ style: v as "boxed" | "dashed" } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Styl" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1269,7 +1276,7 @@ function WidgetProps({
                 onPatch({ variant: v as NlCloseButtonWidget["variant"] } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Wariant" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1287,7 +1294,7 @@ function WidgetProps({
                 onPatch({ position: v as NlCloseButtonWidget["position"] } as Partial<NlWidget>)
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Pozycja" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1306,6 +1313,7 @@ function WidgetProps({
           <div>
             <Label>Rozmiar (px)</Label>
             <Input
+              aria-label="Rozmiar (px)"
               type="number"
               min={16}
               max={96}
@@ -1417,7 +1425,7 @@ function DocProps({
           value={p.layout ?? "stacked"}
           onValueChange={(v) => onPatchPopup({ layout: v as "stacked" | "split" })}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Uklad">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1430,6 +1438,7 @@ function DocProps({
         <div>
           <Label>URL grafiki bocznej</Label>
           <Input
+            aria-label="URL grafiki bocznej"
             value={p.sideImage ?? ""}
             onChange={(e) => onPatchPopup({ sideImage: e.target.value || null })}
             placeholder="https://..."
@@ -1457,6 +1466,7 @@ function DocProps({
       <div>
         <Label>Overlay (rgba)</Label>
         <Input
+          aria-label="Overlay (rgba)"
           value={p.overlay ?? ""}
           onChange={(e) => onPatchPopup({ overlay: e.target.value })}
           placeholder="rgba(0,0,0,0.7)"
@@ -1465,6 +1475,7 @@ function DocProps({
       <div>
         <Label>Zaokraglenie (px)</Label>
         <Input
+          aria-label="Zaokraglenie (px)"
           type="number"
           min={0}
           max={48}

@@ -1,6 +1,7 @@
 // Panel: pełna strona organizacji członkowskiej - premium edytor marki
 // (kolory, logo poziome/pionowe w wariantach light/dark), dane, kontakt i
 // zarządzanie miejscami. Wygląd zgodny z produkcyjnym layoutem admin (kompakt).
+import { confirmDialog } from "@/lib/appDialogs";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -328,8 +329,14 @@ function AdminOrganizationDetailPage() {
             size="sm"
             className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
             disabled={removeOrg.isPending}
-            onClick={() => {
-              if (confirm(t("adminOrganizations.deleteConfirm", { name: draft.name })))
+            onClick={async () => {
+              if (
+                await confirmDialog({
+                  title: t("adminOrganizations.deleteConfirm", { name: draft.name }),
+                  destructive: true,
+                  confirmLabel: t("adminOrganizations.delete"),
+                })
+              )
                 removeOrg.mutate();
             }}
           >

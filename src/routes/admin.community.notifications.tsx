@@ -5,6 +5,7 @@
 // push/digestów jest kompletny, ale bez działającego harmonogramu nic nie
 // wychodzi - a rosnąca kolejka wygląda dokładnie jak brak powiadomień do
 // wysłania. Statystyki poniżej mówią „ile", panel mówi „czy w ogóle biegnie".
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
@@ -23,10 +24,7 @@ function NotificationsAdmin() {
   const { t } = useTranslation();
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Bell className="w-4 h-4" />
-        <h2 className="text-lg font-semibold">{t("adminCommunity.notifications.notifications")}</h2>
-      </div>
+      <AdminPageHeader icon={Bell} title={t("adminCommunity.notifications.notifications")} />
 
       <SchedulerHealthPanel />
 

@@ -6,6 +6,7 @@
 // w jednej z wersji strony, na której klient wybiera plan.
 //
 // Wyniesione z pliku trasy `/admin/pricing` (1821 linii) bez zmiany zachowania.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -257,8 +258,15 @@ export function FaqTab({
                     deletePending={deleteFaq.isPending}
                     onMoveUp={() => reorder.mutate({ fromIndex: index, toIndex: index - 1 })}
                     onMoveDown={() => reorder.mutate({ fromIndex: index, toIndex: index + 1 })}
-                    onDelete={() => {
-                      if (confirm(ta("faq.deleteConfirm"))) deleteFaq.mutate(item.id);
+                    onDelete={async () => {
+                      if (
+                        await confirmDialog({
+                          title: ta("faq.deleteConfirm"),
+                          destructive: true,
+                          confirmLabel: t("admin.delete"),
+                        })
+                      )
+                        deleteFaq.mutate(item.id);
                     }}
                   />
                 </CardTitle>

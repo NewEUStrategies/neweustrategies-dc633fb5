@@ -92,6 +92,11 @@ vi.mock("@/components/ui/select", () => ({
   SelectContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   SelectItem: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
+// Zmiana adresu idzie przez funkcję serwerową (przekierowanie ze starego sluga);
+// ma własne testy, tu liczy się reszta zapisu.
+vi.mock("@/lib/content/slugRename.functions", () => ({
+  renameContentSlug: vi.fn(async () => ({ slug: "ok" })),
+}));
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const from = supabaseFromStub();
@@ -147,7 +152,7 @@ function mountSettings() {
 
 function mountShows() {
   db().setResponse("podcast_shows", (chain) =>
-    chain.has("update") || chain.has("insert") ? ok(null) : ok([SHOW]),
+    chain.has("update") || chain.has("insert") ? ok([{ id: "s1" }]) : ok([SHOW]),
   );
   // `onClose`, nie `onBack`: pierwsza wersja tego harnessu podawała `onBack`,
   // czyli props, którego ten komponent NIE MA. Testy przechodziły, bo React

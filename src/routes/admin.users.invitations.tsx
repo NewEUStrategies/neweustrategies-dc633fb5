@@ -234,6 +234,7 @@ function InvitationsPage() {
               setSearch(event.target.value);
               setPage(1);
             }}
+            aria-label={t("adminMiscRoutes.invitations.searchPlaceholder")}
             placeholder={t("adminMiscRoutes.invitations.searchPlaceholder")}
             className="pl-9"
           />

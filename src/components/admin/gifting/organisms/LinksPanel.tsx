@@ -1,4 +1,5 @@
 // Organizm: zakladka LINKI panelu prezentow - przeglad i cofanie.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-gifting-admin";
 import { useState } from "react";
@@ -198,8 +199,14 @@ export function LinksPanel({ dateLocale }: { dateLocale: string }) {
                             aria-label={t("giftingAdmin.links.revoke")}
                             title={t("giftingAdmin.links.revoke")}
                             disabled={revoke.isPending}
-                            onClick={() => {
-                              if (window.confirm(t("giftingAdmin.links.confirmRevoke"))) {
+                            onClick={async () => {
+                              if (
+                                await confirmDialog({
+                                  title: t("giftingAdmin.links.confirmRevoke"),
+                                  destructive: true,
+                                  confirmLabel: t("giftingAdmin.links.revoke"),
+                                })
+                              ) {
                                 revoke.mutate(r.id);
                               }
                             }}

@@ -3,6 +3,7 @@
 // light + opcjonalnie dark. Wybrane sloty (Highlight, Body BG, Button …)
 // nadpisują semantyczne tokeny shadcn, więc kolory mają natychmiastowy
 // wpływ na produkcyjną stronę.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Save } from "@/lib/lucide-shim";
@@ -46,20 +47,18 @@ function GlobalColorsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-display text-2xl">Global Colors</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("adminAppearanceRoutes.globalColors.intro")}
-          </p>
-        </div>
-        <Button onClick={() => save.mutate(draft)} disabled={save.isPending || !canSave}>
-          <Save className="w-4 h-4 mr-2" />
-          {save.isPending
-            ? t("adminAppearanceRoutes.globalColors.saving")
-            : t("adminAppearanceRoutes.globalColors.saveChanges")}
-        </Button>
-      </div>
+      <AdminPageHeader
+        title={t("admin.appearance.globalColors")}
+        description={t("adminAppearanceRoutes.globalColors.intro")}
+        actions={
+          <Button onClick={() => save.mutate(draft)} disabled={save.isPending || !canSave}>
+            <Save className="w-4 h-4 mr-2" />
+            {save.isPending
+              ? t("adminAppearanceRoutes.globalColors.saving")
+              : t("adminAppearanceRoutes.globalColors.saveChanges")}
+          </Button>
+        }
+      />
 
       <div className="space-y-8">
         {GLOBAL_COLOR_GROUPS.map((group) => (

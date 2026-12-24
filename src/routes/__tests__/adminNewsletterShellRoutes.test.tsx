@@ -43,6 +43,7 @@ vi.mock("@/components/admin/newsletter/OverviewPanel", () => ({
 }));
 vi.mock("@/components/admin/newsletter/NewsletterSubNav", () => ({
   NewsletterSubNav: () => <nav data-testid="sub-nav" />,
+  NewsletterPageHeader: () => null,
 }));
 // (I9) Sygnał Diagnostyki ma własne testy (`RevenueSignalChip.test.tsx`) - tu
 // sprawdzamy wyłącznie MIEJSCE montażu i ekran (`surface`).

@@ -23,6 +23,7 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 let chain: SupabaseFromStub;
 let lang = "pl";
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", () => reactI18nextStub(() => lang));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => chain.from(table) },

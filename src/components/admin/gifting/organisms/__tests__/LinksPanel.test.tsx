@@ -37,6 +37,7 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {

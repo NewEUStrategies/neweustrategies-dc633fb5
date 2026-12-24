@@ -109,6 +109,7 @@ const h = vi.hoisted(() => ({
   auth: { loading: false, isAdmin: true, tenantId: null as string | null },
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
 
 // Najemca jako ATRAPA (wzór: `vitalsBiDashboard.test.tsx`). Diagnostyka panelu

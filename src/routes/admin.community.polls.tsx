@@ -1,10 +1,13 @@
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { confirmDialog } from "@/lib/appDialogs";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { DateInput } from "@/components/ui/date-input";
 // /admin/community/polls — moderacja ankiet.
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { pickLocalized, pickPair, type LocaleCode } from "@/lib/i18n/pickLocalized";
+import { parsePollOptions } from "@/lib/pollOptions";
+import { pickLocalized, type LocaleCode } from "@/lib/i18n/pickLocalized";
 import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -86,26 +89,28 @@ function PollsAdmin() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Vote className="w-4 h-4" />
-          <h2 className="text-lg font-semibold">{t("adminCommunity.polls.polls")}</h2>
-        </div>
-        <div className="flex items-center gap-2">
-          <Select value={status} onValueChange={(v) => setStatus(v as PollStatus | "all")}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("adminCommunity.polls.all")}</SelectItem>
-              <SelectItem value="draft">{t("adminCommunity.polls.draft")}</SelectItem>
-              <SelectItem value="open">{t("adminCommunity.polls.open")}</SelectItem>
-              <SelectItem value="closed">{t("adminCommunity.polls.closed")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <CreatePollButton onCreated={() => qc.invalidateQueries({ queryKey: ["admin-polls"] })} />
-        </div>
-      </div>
+      <AdminPageHeader
+        icon={Vote}
+        title={t("adminCommunity.polls.polls")}
+        actions={
+          <>
+            <Select value={status} onValueChange={(v) => setStatus(v as PollStatus | "all")}>
+              <SelectTrigger className="w-[180px]" aria-label={t("adminCommunity.polls.status")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("adminCommunity.polls.all")}</SelectItem>
+                <SelectItem value="draft">{t("adminCommunity.polls.draft")}</SelectItem>
+                <SelectItem value="open">{t("adminCommunity.polls.open")}</SelectItem>
+                <SelectItem value="closed">{t("adminCommunity.polls.closed")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <CreatePollButton
+              onCreated={() => qc.invalidateQueries({ queryKey: ["admin-polls"] })}
+            />
+          </>
+        }
+      />
 
       <Card>
         <CardContent className="p-0">
@@ -157,6 +162,8 @@ function PollsAdmin() {
                       variant="ghost"
                       // Szkic nie zbiera głosów, a RPC wyników go nie zna.
                       disabled={p.status === "draft"}
+                      aria-label={t("adminCommunity.polls.showResults")}
+                      title={t("adminCommunity.polls.showResults")}
                       onClick={() => setOpenResultsFor(openResultsFor === p.id ? null : p.id)}
                     >
                       <BarChart2 className="w-4 h-4" />
@@ -165,6 +172,8 @@ function PollsAdmin() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        aria-label={t("adminCommunity.polls.openPoll")}
+                        title={t("adminCommunity.polls.openPoll")}
                         onClick={() => setStatusM.mutate({ id: p.id, s: "open" })}
                       >
                         <Play className="w-4 h-4" />
@@ -174,6 +183,8 @@ function PollsAdmin() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        aria-label={t("adminCommunity.polls.closePoll")}
+                        title={t("adminCommunity.polls.closePoll")}
                         onClick={() => setStatusM.mutate({ id: p.id, s: "closed" })}
                       >
                         <Pause className="w-4 h-4" />
@@ -182,8 +193,17 @@ function PollsAdmin() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        if (confirm(t("adminCommunity.polls.delete"))) deleteM.mutate(p.id);
+                      aria-label={t("admin.delete")}
+                      title={t("admin.delete")}
+                      onClick={async () => {
+                        if (
+                          await confirmDialog({
+                            title: t("adminCommunity.polls.delete"),
+                            destructive: true,
+                            confirmLabel: t("admin.delete"),
+                          })
+                        )
+                          deleteM.mutate(p.id);
                       }}
                     >
                       <Trash2 className="w-4 h-4 text-destructive" />
@@ -211,14 +231,15 @@ function PollResults({
   lang: LocaleCode;
 }) {
   const { t } = useTranslation();
-  const optArr = Array.isArray(options) ? (options as Array<Record<string, unknown>>) : [];
+  // Ten sam odczyt co karta publiczna: ankiety z panelu i z bazy mają inne pola.
+  const optArr = parsePollOptions(options);
   const total = Object.values(data).reduce((a, b) => a + b, 0);
   return (
     <div className="mt-3 space-y-1">
       {optArr.map((opt, idx) => {
         const count = data[String(idx)] ?? 0;
         const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-        const label = pickPair(pickLocalized(opt, "label", lang), opt.label, `#${idx + 1}`);
+        const label = (lang === "en" ? opt.en || opt.pl : opt.pl || opt.en) || `#${idx + 1}`;
         return (
           <div key={idx} className="text-xs">
             <div className="flex justify-between">
@@ -333,6 +354,8 @@ function CreatePollButton({ onCreated }: { onCreated: () => void }) {
                     <Button
                       size="sm"
                       variant="ghost"
+                      aria-label={t("adminCommunity.polls.removeOption")}
+                      title={t("adminCommunity.polls.removeOption")}
                       onClick={() => setOpts(opts.filter((_, j) => j !== i))}
                     >
                       <X className="w-4 h-4" />

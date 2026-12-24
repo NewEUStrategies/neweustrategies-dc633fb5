@@ -11,7 +11,10 @@
 // dostarczalność) dotyczą całego modułu. Lekkie opakowanie, treść w leniwym
 // chunku i tylko dla roli huba.
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { NewsletterSubNav } from "@/components/admin/newsletter/NewsletterSubNav";
+import {
+  NewsletterPageHeader,
+  NewsletterSubNav,
+} from "@/components/admin/newsletter/NewsletterSubNav";
 import { RevenueSignalChip } from "@/components/admin/revenue/molecules/RevenueSignalChip";
 
 export const Route = createFileRoute("/admin/newsletter")({ component: NewsletterLayout });
@@ -21,6 +24,7 @@ function NewsletterLayout() {
     <div className="space-y-4">
       <NewsletterSubNav />
       <RevenueSignalChip surface="newsletter" variant="bar" />
+      <NewsletterPageHeader />
       <Outlet />
     </div>
   );

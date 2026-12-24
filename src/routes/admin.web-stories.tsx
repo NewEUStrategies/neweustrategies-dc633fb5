@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/appDialogs";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { createFileRoute } from "@tanstack/react-router";
@@ -287,8 +288,14 @@ function Page() {
                   <td className="p-2 text-right">
                     {canAdminister && (
                       <button
-                        onClick={() => {
-                          if (confirm(t("adminMiscRoutes.webStories.confirmRemove")))
+                        onClick={async () => {
+                          if (
+                            await confirmDialog({
+                              title: t("adminMiscRoutes.webStories.confirmRemove"),
+                              destructive: true,
+                              confirmLabel: t("adminMiscRoutes.webStories.remove"),
+                            })
+                          )
                             remove.mutate(r.id);
                         }}
                         className="text-xs text-destructive hover:underline"

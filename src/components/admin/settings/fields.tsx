@@ -4,12 +4,26 @@
 // better. To stay aligned with the platform-wide input system we render the
 // `<input>` with the shared `.input` class (same border/radius/ring tokens as
 // FloatingInput), and swap the raw checkbox for the animated `Checkbox`.
-import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { Checkbox as AnimatedCheckbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
+
+/** Id podpisu ramki - nazwa dla kontrolek, które nie mają własnej. */
+const FieldLabelContext = createContext<string | undefined>(undefined);
+
+/**
+ * Kontrolka bez własnej nazwy bierze ją z podpisu ramki. `aria-labelledby`,
+ * a nie `id`, bo w ramce bywa kilka kontrolek, a identyfikator musi być jeden.
+ */
+function useFieldName(props: { id?: string; "aria-label"?: string; "aria-labelledby"?: string }) {
+  const labelId = useContext(FieldLabelContext);
+  const named = props.id || props["aria-label"] || props["aria-labelledby"];
+  return named ? undefined : labelId;
+}
 
 export function Field({
   label,
@@ -41,14 +55,15 @@ export function Field({
    * TO SAMO id, czyli duplikat identyfikatora w DOM i etykieta wskazujaca
    * przypadkowa z nich. Kto uklada pole, ten wie, ktora kontrolka jest ta
    * glowna - dlatego id podaje sie tutaj wprost, a panele, ktore go nie podaja,
-   * zachowuja sie dokladnie jak dotad (etykieta bez powiazania).
+   * daja kontrolkom nazwe z podpisu ramki przez `aria-labelledby`.
    */
   htmlFor?: string;
   children: ReactNode;
 }) {
+  const labelId = useId();
   return (
     <div className="grid md:grid-cols-[200px_1fr] gap-3 md:gap-6 py-4 border-b border-border last:border-0">
-      <label htmlFor={htmlFor} className="text-sm font-medium pt-2">
+      <label id={labelId} htmlFor={htmlFor} className="text-sm font-medium pt-2">
         {label}
         {labelSuffix ? (
           <>
@@ -58,7 +73,7 @@ export function Field({
         ) : null}
       </label>
       <div className="min-w-0">
-        {children}
+        <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
         {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
       </div>
     </div>
@@ -67,12 +82,28 @@ export function Field({
 
 export function Text(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, type = "text", ...rest } = props;
-  return <input type={type} {...rest} className={cn("input w-full", className)} />;
+  const labelledBy = useFieldName(rest);
+  return (
+    <input
+      type={type}
+      aria-labelledby={labelledBy}
+      {...rest}
+      className={cn("input w-full", className)}
+    />
+  );
 }
 
 export function NumberInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, ...rest } = props;
-  return <input type="number" {...rest} className={cn("input w-32", className)} />;
+  const labelledBy = useFieldName(rest);
+  return (
+    <input
+      type="number"
+      aria-labelledby={labelledBy}
+      {...rest}
+      className={cn("input w-32", className)}
+    />
+  );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
@@ -156,21 +187,16 @@ export function SaveBar({
   const { t } = useTranslation();
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={saving || disabled}
-        className="bg-brand text-brand-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-      >
+      <Button type="button" onClick={onSave} disabled={saving || disabled}>
         {saving ? t("admin.saving") : t("admin.saveSettings")}
-      </button>
+      </Button>
       {onRestoreDefaults && (
         <RestoreDefaultsButton
           onRestore={onRestoreDefaults}
           {...(restoreLabel ? { label: restoreLabel } : {})}
           confirm={restoreConfirm ?? false}
           disabled={saving}
-          className="h-9"
+          className="h-8"
         />
       )}
     </div>

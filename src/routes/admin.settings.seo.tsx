@@ -119,6 +119,7 @@ function SeoSettingsTab() {
           <label className="inline-flex items-center gap-2 text-sm">
             {t("admin.seoSettings.rssCount")}
             <NumberInput
+              aria-label={t("admin.seoSettings.rssCount")}
               value={rssValue}
               min={RSS_ITEM_COUNT.min}
               max={RSS_ITEM_COUNT.max}

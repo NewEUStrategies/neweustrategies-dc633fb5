@@ -574,6 +574,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
             <div className="space-y-1">
               <Label>Slug</Label>
               <Input
+                aria-label="Slug"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
                 placeholder="np-ai-act-2026"

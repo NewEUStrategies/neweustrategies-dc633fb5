@@ -96,6 +96,7 @@ const h = vi.hoisted(() => ({
 // niesie najemcę (`@/lib/analytics/queryKeys`), a prawdziwy hook ciągnąłby
 // sesję `useAuth`, której harness tras nie ma - bez atrapy najemca byłby
 // `null` na zawsze i diagnostyka nigdy by nie ruszyła.
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/lib/tenant", () => ({
   useCurrentTenantId: () => h.tenantId,
 }));

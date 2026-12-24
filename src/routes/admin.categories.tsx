@@ -374,6 +374,7 @@ function Categories() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("admin.list.searchCategories")}
             placeholder={t("admin.list.searchCategories")}
             className="pl-8 h-8 text-xs"
           />
@@ -470,6 +471,8 @@ function Categories() {
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0"
+                            aria-label={`${t("admin.list.edit")}: ${c.name_pl || c.slug}`}
+                            title={`${t("admin.list.edit")}: ${c.name_pl || c.slug}`}
                             onClick={() => openEdit(c)}
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -478,6 +481,8 @@ function Categories() {
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0"
+                            aria-label={`${t("admin.delete")}: ${c.name_pl || c.slug}`}
+                            title={`${t("admin.delete")}: ${c.name_pl || c.slug}`}
                             onClick={() => del(c.id)}
                           >
                             <Trash2 className="w-3.5 h-3.5 text-destructive" />

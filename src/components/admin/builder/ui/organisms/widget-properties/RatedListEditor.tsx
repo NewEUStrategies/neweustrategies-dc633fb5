@@ -214,6 +214,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               value={txt("authorFilter")}
               onChange={(e) => setContent("authorFilter", e.target.value as Json)}
               className="h-8 text-xs"
+              aria-label={t("builder.ratedListEditor.authorFilterPh")}
               placeholder={t("builder.ratedListEditor.authorFilterPh")}
             />
           </PropField>

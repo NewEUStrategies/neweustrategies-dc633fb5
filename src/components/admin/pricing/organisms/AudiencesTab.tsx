@@ -8,6 +8,7 @@
 //   - zapis wymaga nazwy w OBU językach (`audienceDraftValid`).
 //
 // Wyniesione z pliku trasy `/admin/pricing` (1821 linii) bez zmiany zachowania.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -190,14 +191,20 @@ export function AudiencesTab({
                     deletePending={deleteAudience.isPending}
                     onMoveUp={() => reorder.mutate({ fromIndex: index, toIndex: index - 1 })}
                     onMoveDown={() => reorder.mutate({ fromIndex: index, toIndex: index + 1 })}
-                    onDelete={() => {
+                    onDelete={async () => {
                       // Segment z warstwami zostaje - usunięcie zdjęłoby ze
                       // strony cennika całą zakładkę wraz z ofertą.
                       if (assigned > 0) {
                         toast.error(ta("audiences.deleteBlocked"));
                         return;
                       }
-                      if (confirm(ta("audiences.deleteConfirm", { key: audience.key }))) {
+                      if (
+                        await confirmDialog({
+                          title: ta("audiences.deleteConfirm", { key: audience.key }),
+                          destructive: true,
+                          confirmLabel: t("admin.delete"),
+                        })
+                      ) {
                         deleteAudience.mutate(audience.id);
                       }
                     }}

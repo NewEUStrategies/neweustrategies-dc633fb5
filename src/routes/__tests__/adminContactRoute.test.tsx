@@ -27,6 +27,7 @@ const stub = vi.hoisted(() => {
   return { current: null as unknown };
 });
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const s = supabaseFromStub();

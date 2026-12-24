@@ -65,7 +65,7 @@ function ColorField({
           aria-label={label}
           value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#ffffff"}
           onChange={(e) => onChange(e.currentTarget.value)}
-          className="h-10 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
+          className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
         />
         <Text value={value} onChange={(e) => onChange(e.currentTarget.value)} className="w-40" />
       </div>
@@ -279,6 +279,7 @@ function MobileBottomBarSettings() {
                     {t("mobileBottomBar.icon")}
                     <div className="mt-1">
                       <LucideIconPicker
+                        className="h-8 w-full"
                         value={item.icon}
                         onChange={(icon) => patchItem(index, { icon })}
                       />
@@ -294,7 +295,7 @@ function MobileBottomBarSettings() {
                         aria-label={t("mobileBottomBar.colorLight")}
                         value={/^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : "#4343f5"}
                         onChange={(e) => patchItem(index, { color: e.currentTarget.value })}
-                        className="h-10 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
+                        className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
                       />
                       <Text
                         value={item.color}
@@ -314,7 +315,7 @@ function MobileBottomBarSettings() {
                             : "#8f8ffb"
                         }
                         onChange={(e) => patchItem(index, { color_dark: e.currentTarget.value })}
-                        className="h-10 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
+                        className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
                       />
                       <Text
                         value={item.color_dark ?? ""}

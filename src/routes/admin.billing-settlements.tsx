@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Admin -> Rozliczenia -> Stany rozliczeń i zwrotów. Filtry: zakres dat
@@ -47,10 +48,10 @@ function AdminBillingSettlements() {
 
   return (
     <div>
-      <h2 className="font-display text-xl">{t("adminSettlements.title")}</h2>
-      <p className="mb-5 mt-1 max-w-3xl text-sm text-muted-foreground">
-        {t("adminSettlements.lead")}
-      </p>
+      <AdminPageHeader
+        title={t("adminSettlements.title")}
+        description={t("adminSettlements.lead")}
+      />
 
       <form
         className="mb-5 flex flex-wrap items-end gap-3"

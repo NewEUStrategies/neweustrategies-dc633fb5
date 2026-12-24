@@ -3,6 +3,7 @@
 // - Drill-in: podgląd wiadomości + soft-delete
 // - Delete konwersacji (cascade)
 // - Purge wygasłych wiadomości
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -90,27 +91,26 @@ function AdminCommunityChat() {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3 justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">{t("adminCommunity.chat.chatModeration")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("adminCommunity.chat.allConversationsDatabaseWith")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("adminCommunity.chat.searchPreview")}
-            className="w-[240px]"
-          />
-          <PurgeExpiredMessagesButton
-            onPurged={() =>
-              void qc.invalidateQueries({ queryKey: ["admin-community-conversations"] })
-            }
-          />
-        </div>
-      </header>
+      <AdminPageHeader
+        title={t("adminCommunity.chat.chatModeration")}
+        description={t("adminCommunity.chat.allConversationsDatabaseWith")}
+        actions={
+          <>
+            <Input
+              aria-label={t("adminCommunity.chat.searchPreview")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("adminCommunity.chat.searchPreview")}
+              className="w-[240px]"
+            />
+            <PurgeExpiredMessagesButton
+              onPurged={() =>
+                void qc.invalidateQueries({ queryKey: ["admin-community-conversations"] })
+              }
+            />
+          </>
+        }
+      />
 
       <Card>
         <CardContent className="p-0">

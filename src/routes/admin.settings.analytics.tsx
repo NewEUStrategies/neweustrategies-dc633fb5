@@ -1,5 +1,6 @@
 // Admin analytics config. Powers the ConsentScriptInjector and shows live
 // connection status for GA4, Google Search Console and Plausible.
+import { confirmDialog } from "@/lib/appDialogs";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -349,7 +350,13 @@ function AnalyticsSettings() {
     }
   };
   const disconnectGa4 = async () => {
-    if (!window.confirm(t("admin.analyticsSettings.ga4.confirmDisconnect"))) return;
+    if (
+      !(await confirmDialog({
+        title: t("admin.analyticsSettings.ga4.confirmDisconnect"),
+        destructive: true,
+      }))
+    )
+      return;
     const next: AnalyticsConfig = { ...draft, ga4_enabled: false };
     setDraft(next);
     try {

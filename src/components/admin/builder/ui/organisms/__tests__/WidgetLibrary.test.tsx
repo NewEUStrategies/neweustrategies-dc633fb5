@@ -31,6 +31,7 @@ const globals = vi.hoisted(() => ({
   remove: vi.fn(async () => true),
 }));
 const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 /** Język panelu - biblioteka czyta go z instancji i18n, nie z propsów. */
 const adminLang = vi.hoisted(() => ({ value: "pl" }));
@@ -305,17 +306,21 @@ describe("WidgetLibrary - szablony sekcji", () => {
     });
   });
 
-  it("usunięcie szablonu wymaga potwierdzenia", () => {
+  it("usunięcie szablonu wymaga potwierdzenia", async () => {
     templates.items = [TPL];
     vi.stubGlobal("confirm", () => false);
     renderLibrary();
     const remove = buttonByText("deleteTemplate");
-    fireEvent.click(remove);
+    await act(async () => {
+      fireEvent.click(remove);
+    });
     // Odmowa w oknie potwierdzenia NIE MOŻE usunąć szablonu - to praca
     // redakcji, nie brudnopis.
     expect(templates.remove).not.toHaveBeenCalled();
     vi.stubGlobal("confirm", () => true);
-    fireEvent.click(remove);
+    await act(async () => {
+      fireEvent.click(remove);
+    });
     expect(templates.remove).toHaveBeenCalledWith("t1");
     vi.unstubAllGlobals();
   });
@@ -379,15 +384,19 @@ describe("WidgetLibrary - widgety globalne", () => {
     expect(mimes).toContain("application/x-widget-type");
   });
 
-  it("usunięcie widgetu globalnego wymaga potwierdzenia", () => {
+  it("usunięcie widgetu globalnego wymaga potwierdzenia", async () => {
     globals.items = [GLOBAL];
     vi.stubGlobal("confirm", () => false);
     renderLibrary();
     const remove = buttonByText("deleteGlobal");
-    fireEvent.click(remove);
+    await act(async () => {
+      fireEvent.click(remove);
+    });
     expect(globals.remove).not.toHaveBeenCalled();
     vi.stubGlobal("confirm", () => true);
-    fireEvent.click(remove);
+    await act(async () => {
+      fireEvent.click(remove);
+    });
     expect(globals.remove).toHaveBeenCalledWith("g1");
     vi.unstubAllGlobals();
   });

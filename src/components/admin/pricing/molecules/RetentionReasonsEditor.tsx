@@ -6,6 +6,7 @@
 // i zapis wymagają etykiety w OBU językach (jednojęzyczna zniknęłaby w drugiej
 // wersji ekranu), a wyłączony powód przestaje się pokazywać, ale nie znika z
 // historii odpowiedzi.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Save } from "lucide-react";
@@ -129,8 +130,15 @@ export function RetentionReasonsEditor({
                     deletePending={deletePending}
                     onMoveUp={() => onReorder({ fromIndex: index, toIndex: index - 1 })}
                     onMoveDown={() => onReorder({ fromIndex: index, toIndex: index + 1 })}
-                    onDelete={() => {
-                      if (confirm(ta("retention.reasonDeleteConfirm"))) onDelete(reason.id);
+                    onDelete={async () => {
+                      if (
+                        await confirmDialog({
+                          title: ta("retention.reasonDeleteConfirm"),
+                          destructive: true,
+                          confirmLabel: t("admin.delete"),
+                        })
+                      )
+                        onDelete(reason.id);
                     }}
                   />
                   <Button

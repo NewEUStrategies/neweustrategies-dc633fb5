@@ -3,6 +3,7 @@
 // polami rekrutacyjnymi w kolumnie `custom`, a równolegle są synchronizowane
 // do CRM (`crm_upsert_from_form`) - tutaj pokazujemy status tej synchronizacji
 // i link do karty leada.
+import { confirmDialog } from "@/lib/appDialogs";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -948,9 +949,16 @@ function AdminCareersPage() {
                           variant="outline"
                           className="px-2 text-[10px]"
                           disabled={withdrawExtraData.isPending}
-                          onClick={() => {
+                          onClick={async () => {
                             if (!current.pipeline) return;
-                            if (!window.confirm(L.extraDataWithdrawConfirm)) return;
+                            if (
+                              !(await confirmDialog({
+                                title: L.extraDataWithdrawConfirm,
+                                destructive: true,
+                                confirmLabel: L.extraDataWithdrawBtn,
+                              }))
+                            )
+                              return;
                             withdrawExtraData.mutate(current.pipeline.id);
                           }}
                         >
@@ -1005,8 +1013,15 @@ function AdminCareersPage() {
                     aria-label={L.remove}
                     title={L.remove}
                     disabled={removeApplication.isPending}
-                    onClick={() => {
-                      if (!window.confirm(L.removeConfirm)) return;
+                    onClick={async () => {
+                      if (
+                        !(await confirmDialog({
+                          title: L.removeConfirm,
+                          destructive: true,
+                          confirmLabel: L.remove,
+                        }))
+                      )
+                        return;
                       removeApplication.mutate(current.id);
                     }}
                   >

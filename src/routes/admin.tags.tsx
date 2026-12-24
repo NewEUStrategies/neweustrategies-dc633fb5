@@ -154,6 +154,7 @@ function Tags() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("admin.list.searchTags")}
             placeholder={t("admin.list.searchTags")}
             className="pl-8 h-8 text-xs"
           />

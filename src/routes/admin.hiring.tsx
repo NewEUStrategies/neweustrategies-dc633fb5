@@ -3,6 +3,7 @@
 // obowiązków i wymagań jako listy), zakładka "Sekcje" steruje widocznością
 // i nagłówkami sekcji strony (`career_page_sections`).
 // Zgłoszenia kandydatów są osobno, w /admin/careers.
+import { confirmDialog } from "@/lib/appDialogs";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -562,9 +563,12 @@ function AdminHiringPage() {
                     size="icon"
                     variant="ghost"
                     disabled={importBuiltIn.isPending}
-                    onClick={() => {
+                    onClick={async () => {
                       // Import zastępuje ręczne edycje wierszy o tych samych slugach.
-                      if (window.confirm(L.confirmImport)) importBuiltIn.mutate();
+                      if (
+                        await confirmDialog({ title: L.confirmImport, confirmLabel: L.importI18n })
+                      )
+                        importBuiltIn.mutate();
                     }}
                     aria-label={L.importI18n}
                     title={L.importI18n}
@@ -687,8 +691,15 @@ function AdminHiringPage() {
                           className="hover:text-destructive"
                           aria-label={L.remove}
                           title={L.remove}
-                          onClick={() => {
-                            if (draft.id && window.confirm(L.confirmRemove)) {
+                          onClick={async () => {
+                            if (
+                              draft.id &&
+                              (await confirmDialog({
+                                title: L.confirmRemove,
+                                destructive: true,
+                                confirmLabel: L.remove,
+                              }))
+                            ) {
                               removeRole.mutate(draft.id);
                             }
                           }}

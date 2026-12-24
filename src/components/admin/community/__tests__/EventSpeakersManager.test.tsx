@@ -70,6 +70,7 @@ const upsertAdminSpeakerProfile = vi.fn();
 const deleteAdminSpeakerProfile = vi.fn();
 const saveEventSpeakerCard = vi.fn();
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/lib/admin/community", () => ({
   fetchEventSpeakers: (...a: unknown[]) => fetchEventSpeakers(...a),
   addEventSpeaker: (...a: unknown[]) => addEventSpeaker(...a),

@@ -24,6 +24,7 @@ export function SearchBlock({ block, onChange }: Props) {
       </div>
       <Input
         value={placeholder}
+        aria-label={i18n.editor("searchWidget", "placeholderPh")}
         placeholder={i18n.editor("searchWidget", "placeholderPh")}
         onChange={(e) =>
           onChange({ ...block, data: { ...block.data, placeholder: e.target.value } })
@@ -32,6 +33,7 @@ export function SearchBlock({ block, onChange }: Props) {
       <div className="grid grid-cols-2 gap-2">
         <Input
           value={buttonLabel}
+          aria-label={i18n.editor("searchWidget", "buttonLabelPh")}
           placeholder={i18n.editor("searchWidget", "buttonLabelPh")}
           onChange={(e) =>
             onChange({ ...block, data: { ...block.data, buttonLabel: e.target.value } })
@@ -39,6 +41,7 @@ export function SearchBlock({ block, onChange }: Props) {
         />
         <Input
           value={action}
+          aria-label={i18n.editor("searchWidget", "actionPh")}
           placeholder={i18n.editor("searchWidget", "actionPh")}
           onChange={(e) => onChange({ ...block, data: { ...block.data, action: e.target.value } })}
         />

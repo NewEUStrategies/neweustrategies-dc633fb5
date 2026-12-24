@@ -245,6 +245,7 @@ function PickList({
       <Input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
+        aria-label={t("admin.menu.searchPlaceholder")}
         placeholder={t("admin.menu.searchPlaceholder")}
         className="h-8 text-xs"
       />
@@ -284,6 +285,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
       <div>
         <label className="text-[11px] font-medium text-muted-foreground">URL</label>
         <Input
+          aria-label="URL"
           value={href}
           onChange={(e) => setHref(e.target.value)}
           placeholder="https://... lub /sciezka"

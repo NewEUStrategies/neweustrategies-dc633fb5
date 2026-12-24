@@ -9,6 +9,7 @@
 //
 // Reszta CRUD idzie klientem pod RLS: policy „integration_endpoints_staff_all"
 // wymusza tenant + rolę staff, a triggery bazy pinują tenant_id/created_by.
+import { confirmDialog } from "@/lib/appDialogs";
 import { useState } from "react";
 import type { Tables } from "@/integrations/supabase/types";
 import { createFileRoute } from "@tanstack/react-router";
@@ -513,11 +514,13 @@ function AdminIntegrationsPage() {
                         variant="ghost"
                         size="icon"
                         className="hover:text-destructive"
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            window.confirm(
-                              t("adminIntegrations.confirmDeleteEndpoint", { name: r.name }),
-                            )
+                            await confirmDialog({
+                              title: t("adminIntegrations.confirmDeleteEndpoint", { name: r.name }),
+                              destructive: true,
+                              confirmLabel: t("adminIntegrations.delete"),
+                            })
                           ) {
                             remove.mutate(r.id);
                           }

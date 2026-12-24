@@ -99,6 +99,7 @@ export function PostPicker({ value, onChange, lang }: Props) {
             autoFocus
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("builder.picker.searchPosts")}
             placeholder={t("builder.picker.searchPosts")}
             className="h-7 text-xs"
           />

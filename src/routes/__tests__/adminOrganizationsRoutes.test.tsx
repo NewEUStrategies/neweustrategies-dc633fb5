@@ -244,6 +244,7 @@ const h = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", async () =>
   (await import("@/test/i18nStub")).reactI18nextStub(() => h.lang),
 );
@@ -968,7 +969,7 @@ describe("admin.organizations - lista: usuwanie organizacji", () => {
 
     fireEvent.click(button("adminOrganizations.deleteOrganization"));
 
-    expect(h.confirmMessages).toHaveLength(1);
+    await waitFor(() => expect(h.confirmMessages).toHaveLength(1));
     expect(writeChains("member_organizations")).toHaveLength(0);
     expect(h.toastSuccess).not.toHaveBeenCalled();
   });
@@ -2427,7 +2428,7 @@ describe("admin.organizations_.$id - usuwanie organizacji", () => {
 
     fireEvent.click(button("adminOrganizations.delete"));
 
-    expect(h.confirmMessages).toHaveLength(1);
+    await waitFor(() => expect(h.confirmMessages).toHaveLength(1));
     expect(writeChains("member_organizations")).toHaveLength(0);
     expect(h.navigations).toEqual([]);
   });

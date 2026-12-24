@@ -193,6 +193,7 @@ export function MeetingsListPanel({ eventId }: { eventId: string }) {
         <Input
           value={search}
           className="max-w-xs"
+          aria-label={t("adminEventMeetings.list.searchPlaceholder")}
           placeholder={t("adminEventMeetings.list.searchPlaceholder")}
           onChange={(event) => {
             setSearch(event.target.value);

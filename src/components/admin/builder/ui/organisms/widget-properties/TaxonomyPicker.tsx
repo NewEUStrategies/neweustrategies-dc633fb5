@@ -113,6 +113,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
           <Input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            aria-label={t("builder.taxonomyPicker.searchPh")}
             placeholder={t("builder.taxonomyPicker.searchPh")}
             className="h-7 text-xs mb-2"
           />

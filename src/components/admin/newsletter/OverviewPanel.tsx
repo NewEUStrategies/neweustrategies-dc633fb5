@@ -16,6 +16,7 @@
 // z cudza zmiana INNYCH kolumn scala mutator. Prawdziwy konflikt (ktos zmienil
 // te same pola) konczy sie komunikatem z akcja „Wczytaj aktualne" - szkic
 // zostaje. Ten sam wzorzec ma `SignupPopupContentSection` (grupa `popup`).
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -185,18 +186,16 @@ export function OverviewPanel() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl">Podsumowanie</h2>
-          <p className="text-sm text-muted-foreground">
-            Ustawienia logiki, trybu i podglad obu wariantow formularza.
-          </p>
-        </div>
-        <Button onClick={onSave} disabled={!isDirty || save.isPending}>
-          <Save className="w-4 h-4 mr-2" />
-          {save.isPending ? "Zapisywanie..." : "Zapisz ustawienia"}
-        </Button>
-      </header>
+      <AdminPageHeader
+        title="Podsumowanie"
+        description="Ustawienia logiki, trybu i podgląd obu wariantów formularza."
+        actions={
+          <Button onClick={onSave} disabled={!isDirty || save.isPending}>
+            <Save className="w-4 h-4 mr-2" />
+            {save.isPending ? "Zapisywanie..." : "Zapisz ustawienia"}
+          </Button>
+        }
+      />
 
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <KpiCard
@@ -273,6 +272,7 @@ export function OverviewPanel() {
             <div>
               <Label>Nazwa nadawcy</Label>
               <Input
+                aria-label="Nazwa nadawcy"
                 value={cur.sender_name ?? ""}
                 onChange={(e) => upd({ sender_name: e.target.value || null })}
                 placeholder="New European Strategies"
@@ -281,6 +281,7 @@ export function OverviewPanel() {
             <div>
               <Label>Adres e-mail nadawcy</Label>
               <Input
+                aria-label="Adres e-mail nadawcy"
                 type="email"
                 value={cur.sender_email ?? ""}
                 onChange={(e) => upd({ sender_email: e.target.value || null })}
@@ -310,19 +311,20 @@ export function OverviewPanel() {
                   upd({ popup_trigger: v as NewsletterSettings["popup_trigger"] })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Trigger">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="delay">Po opoznieniu</SelectItem>
+                  <SelectItem value="delay">Po opóźnieniu</SelectItem>
                   <SelectItem value="scroll">Po przewinieciu %</SelectItem>
                   <SelectItem value="exit-intent">Exit-intent</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label>Czestotliwosc (dni)</Label>
+              <Label>Częstotliwość (dni)</Label>
               <Input
+                aria-label="Częstotliwość (dni)"
                 type="number"
                 min={0}
                 max={365}
@@ -331,8 +333,9 @@ export function OverviewPanel() {
               />
             </div>
             <div>
-              <Label>Opoznienie (s)</Label>
+              <Label>Opóźnienie (s)</Label>
               <Input
+                aria-label="Opóźnienie (s)"
                 type="number"
                 min={1}
                 max={600}
@@ -342,8 +345,9 @@ export function OverviewPanel() {
               />
             </div>
             <div>
-              <Label>Prog scroll (%)</Label>
+              <Label>Próg przewinięcia (%)</Label>
               <Input
+                aria-label="Próg przewinięcia (%)"
                 type="number"
                 min={1}
                 max={100}

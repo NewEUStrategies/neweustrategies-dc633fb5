@@ -48,6 +48,7 @@ let chain: SupabaseFromStub;
 
 let tenant: string | null = "tenant-1";
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", () => reactI18nextStub());
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {

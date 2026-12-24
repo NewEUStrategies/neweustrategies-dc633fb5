@@ -360,6 +360,7 @@ function RedirectsAdmin() {
                 setSearch(e.target.value);
                 setVisible(REDIRECTS_VISIBLE_STEP);
               }}
+              aria-label={t("admin.redirects.searchPlaceholder")}
               placeholder={t("admin.redirects.searchPlaceholder")}
               className="max-w-xs h-8 text-xs"
             />
@@ -430,6 +431,7 @@ function RedirectsAdmin() {
                     </td>
                     <td className="p-2 text-center">
                       <Switch
+                        aria-label={`${t("admin.redirects.colActive")}: ${row.source_path}`}
                         checked={row.is_enabled}
                         onCheckedChange={(v) => void toggle(row, v)}
                       />
@@ -439,6 +441,8 @@ function RedirectsAdmin() {
                         size="sm"
                         variant="ghost"
                         className="h-7 w-7 p-0"
+                        aria-label={t("admin.list.edit")}
+                        title={t("admin.list.edit")}
                         onClick={() => setEditor(editorStateFromRow(row))}
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -447,6 +451,8 @@ function RedirectsAdmin() {
                         size="sm"
                         variant="ghost"
                         className="h-7 w-7 p-0"
+                        aria-label={t("admin.delete")}
+                        title={t("admin.delete")}
                         onClick={() => del(row)}
                       >
                         <Trash2 className="w-3.5 h-3.5 text-destructive" />
@@ -530,6 +536,8 @@ function RedirectsAdmin() {
                         size="sm"
                         variant="ghost"
                         className="h-7 w-7 p-0 ml-1"
+                        aria-label={t("admin.delete")}
+                        title={t("admin.delete")}
                         onClick={() => void dismiss404(hit)}
                       >
                         <Trash2 className="w-3.5 h-3.5 text-destructive" />

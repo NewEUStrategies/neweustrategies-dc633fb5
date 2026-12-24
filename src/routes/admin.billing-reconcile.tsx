@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Admin → Rozliczenia → Uzgadnianie. Porównuje stan u operatora płatności ze
@@ -81,8 +82,8 @@ function AdminBillingReconcile() {
   if (!isSuperAdmin) {
     return (
       <div>
-        <h2 className="font-display text-xl">{t("adminReconcile.title")}</h2>
-        <p className="mt-3 max-w-3xl rounded-md border p-4 text-sm text-muted-foreground">
+        <AdminPageHeader title={t("adminReconcile.title")} />
+        <p className="max-w-3xl rounded-md border p-4 text-sm text-muted-foreground">
           {t("adminReconcile.superAdminOnly")}
         </p>
       </div>
@@ -91,10 +92,7 @@ function AdminBillingReconcile() {
 
   return (
     <div>
-      <h2 className="font-display text-xl">{t("adminReconcile.title")}</h2>
-      <p className="mb-5 mt-1 max-w-3xl text-sm text-muted-foreground">
-        {t("adminReconcile.lead")}
-      </p>
+      <AdminPageHeader title={t("adminReconcile.title")} description={t("adminReconcile.lead")} />
 
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">

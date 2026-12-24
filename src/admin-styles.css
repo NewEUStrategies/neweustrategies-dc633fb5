@@ -1011,7 +1011,10 @@ aside[data-sidebar="sidebar"][data-sidebar-style="style-5"] [data-sidebar="group
 /* Mode switcher (light/dark segmented) */
 .cms-mode-switch {
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
+  /* Ta sama wysokość co sąsiednie `.cms-tb-btn` (ikona + odstęp). */
+  height: calc(var(--td-tb-size, 16px) + 2 * var(--td-tb-py, 6px));
+  box-sizing: border-box;
   background: var(--td-ms-track-bg, var(--muted));
   border: 1px solid var(--td-ms-track-border, var(--border));
   border-radius: var(--td-ms-radius, 6px);
@@ -1020,8 +1023,10 @@ aside[data-sidebar="sidebar"][data-sidebar-style="style-5"] [data-sidebar="group
 .cms-mode-switch__btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 4px 8px;
+  padding: 0 8px;
+  line-height: 1;
   font-size: 11px;
   border-radius: calc(var(--td-ms-radius, 6px) - 2px);
   color: var(--td-ms-inactive, var(--muted-foreground));

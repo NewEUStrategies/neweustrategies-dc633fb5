@@ -779,6 +779,7 @@ function LeadsTab({ L }: { L: typeof PL }) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={L.search}
             placeholder={L.search}
             className="pl-8 h-8 text-[13px]"
           />

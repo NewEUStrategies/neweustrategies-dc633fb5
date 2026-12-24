@@ -620,7 +620,7 @@ function EditPage() {
           value={form.header_override ?? "default"}
           onValueChange={(v) => set("header_override", v === "default" ? null : v)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Header (override)">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

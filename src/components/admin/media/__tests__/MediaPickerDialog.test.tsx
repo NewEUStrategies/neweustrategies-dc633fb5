@@ -36,6 +36,7 @@ const stubs = vi.hoisted(() => ({
   folderPaths: [] as string[],
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/hooks/useAuth", () => ({
   useRequiredTenant: () => h.tenantId,
   useAuth: () => ({ user: h.user }),

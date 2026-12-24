@@ -17,13 +17,14 @@
 // (`RevenueSignalChip`, leniwa treść) i wiersz-drogowskaz do ścieżki
 // potwierdzającej zgłoszenie (`club_application_received`). Oba widzi tylko
 // rola huba - redakcja klubu spoza huba ma tu samą skrzynkę.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { uiLang } from "@/lib/i18n/format";
 import { toast } from "sonner";
 import { Inbox, Search } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FormSelect } from "@/components/atoms/FormSelect";
 import { ClubInboxRow } from "@/components/admin/clubs/molecules/ClubInboxRow";
@@ -188,11 +189,12 @@ export function ClubApplicationsInbox({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Inbox className="h-4 w-4" aria-hidden="true" />
-          {t("adminClubs.applications.title")}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">{t("adminClubs.applications.lead")}</p>
+        <AdminPageHeader
+          className="mb-0"
+          icon={Inbox}
+          title={t("adminClubs.applications.title")}
+          description={t("adminClubs.applications.lead")}
+        />
         <RevenueSignalChip surface="clubs" variant="bar" />
       </CardHeader>
       <CardContent className="space-y-4">

@@ -238,6 +238,7 @@ export function AdminColorPicker({
                     #
                   </span>
                   <Input
+                    aria-label="HEX"
                     value={hexDraft.replace(/^#/, "").toUpperCase()}
                     onChange={(e) => {
                       const raw = e.target.value.replace(/^#/, "");
@@ -357,6 +358,7 @@ export function AdminColorPicker({
       </Popover>
 
       <Input
+        aria-label={ariaLabel ?? ac("pickColor")}
         value={v}
         placeholder={
           showInherited

@@ -237,7 +237,7 @@ export function PlanBenefitMatrix({ tenantId, roles }: PlanBenefitMatrixProps) {
           tabIndex={0}
           aria-labelledby={captionId}
           data-testid="matrix-table"
-          className="hidden overflow-x-auto rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block"
+          className="relative hidden overflow-x-auto rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block"
         >
           <table className="w-full text-sm">
             <caption id={captionId} className="pb-2 text-left text-xs text-muted-foreground">

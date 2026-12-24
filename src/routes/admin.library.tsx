@@ -5,6 +5,7 @@
 // best-effort po sukcesie), usuwanie (metadane + obiekt storage). Publiczne
 // pobranie idzie osobno przez server fn z podpisanym URL-em; tutaj tylko
 // zarządzanie (staff, RLS).
+import { confirmDialog } from "@/lib/appDialogs";
 import { useMemo, useState, type ChangeEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -249,9 +250,15 @@ function AdminLibraryPage() {
                     className="h-8 w-8 text-muted-foreground hover:text-destructive"
                     aria-label={t("adminLibrary.deleteResource")}
                     disabled={removeResource.isPending}
-                    onClick={() => {
+                    onClick={async () => {
                       const title = lang === "pl" ? r.title_pl : r.title_en;
-                      if (confirm(t("adminLibrary.confirmDeleteResource", { title }))) {
+                      if (
+                        await confirmDialog({
+                          title: t("adminLibrary.confirmDeleteResource", { title }),
+                          destructive: true,
+                          confirmLabel: t("admin.delete"),
+                        })
+                      ) {
                         removeResource.mutate({ id: r.id, filePath: r.file_path });
                       }
                     }}

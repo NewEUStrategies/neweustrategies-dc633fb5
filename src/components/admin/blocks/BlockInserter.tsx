@@ -254,6 +254,7 @@ export function BlockInserter({
           aria-activedescendant={
             tab === "blocks" && activeSpec ? optionId(activeSpec.type) : undefined
           }
+          aria-label={t("blocks.search")}
           placeholder={t("blocks.search")}
           className="flex-1 bg-background border border-border rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-foreground"
         />

@@ -83,6 +83,7 @@ export function ProfilePicker({
             setSearch("");
             setOpen(true);
           }}
+          aria-label={l("Szukaj profilu…", "Search profile…")}
           placeholder={l("Szukaj profilu…", "Search profile…")}
           className="h-8 pr-7 text-xs"
         />

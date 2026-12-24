@@ -28,6 +28,7 @@
 // GRANICA POZOSTAJE TA SAMA: molekuła nie zna słownika (dostaje gotowe napisy,
 // bo klucze każdego katalogu mieszkają w innym pliku i18n), nie czyta serwera
 // i nie wie, jakiej encji dotyczy wiersz.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -47,16 +48,17 @@ export function AdminCatalogToolbar({
 }) {
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
-        </div>
-        <Button size="sm" onClick={onAdd}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          {addLabel}
-        </Button>
-      </div>
+      <AdminPageHeader
+        className="mb-0"
+        title={title}
+        description={subtitle}
+        actions={
+          <Button size="sm" onClick={onAdd}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            {addLabel}
+          </Button>
+        }
+      />
 
       <p className="text-xs text-muted-foreground">{summary}</p>
     </>

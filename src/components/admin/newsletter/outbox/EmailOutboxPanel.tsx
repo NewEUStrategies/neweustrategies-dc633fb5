@@ -222,12 +222,13 @@ export function EmailOutboxPanel() {
         </Select>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute pointer-events-none left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => resetPage(setSearch)(e.target.value)}
             placeholder={t("adminOutbox.filters.search")}
-            className="h-10 rounded-[6px] pl-9"
+            aria-label={t("adminOutbox.filters.search")}
+            className="rounded-[6px] pl-9"
           />
         </div>
       </div>

@@ -321,6 +321,7 @@ const stub = vi.hoisted(() => ({ current: null as unknown }));
 // GRANICA SIECI. Atrapa jest wspólna dla całego repo (`@/test/supabaseChain`),
 // więc test widzi DOKŁADNIE te ogniwa PostgREST, które panel wywołał - w tym
 // `is` kontra `not` przy filtrze archiwum i dwa różne `eq` w dwóch zapytaniach.
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const shared = supabaseFromStub();

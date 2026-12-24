@@ -431,6 +431,7 @@ function ManualPostPicker({
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label={t("adminNewsletter.blockProps.searchPost")}
           placeholder={t("adminNewsletter.blockProps.searchPost")}
           className="pl-8 h-8 text-[12px]"
         />

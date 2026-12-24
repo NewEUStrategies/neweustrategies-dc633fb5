@@ -389,9 +389,9 @@ function CampaignEditor() {
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
-            <h2 className="text-xl font-semibold">
+            <h1 className="m-0 font-display">
               {form.name || t("adminNewsletter.campaigns.detailEyebrow")}
-            </h2>
+            </h1>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="outline">{campaign.status}</Badge>
               {campaign.sent_count > 0 && (
@@ -644,6 +644,7 @@ function CampaignEditor() {
                     <div>
                       <Label>HTML (PL)</Label>
                       <Textarea
+                        aria-label="HTML (PL)"
                         value={form.html_pl}
                         onChange={(e) => setForm({ ...form, html_pl: e.target.value })}
                         disabled={readonly}
@@ -657,6 +658,7 @@ function CampaignEditor() {
                     <div>
                       <Label>HTML (EN)</Label>
                       <Textarea
+                        aria-label="HTML (EN)"
                         value={form.html_en}
                         onChange={(e) => setForm({ ...form, html_en: e.target.value })}
                         disabled={readonly}

@@ -1,5 +1,6 @@
 // /admin/newsletter/subscribers - tabela (strony z bazy) + filtry + eksport CSV.
 // Wyodrebnione z bylego admin.newsletter.tsx (Tura 1).
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -164,38 +165,36 @@ export function SubscribersPanel() {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="font-display text-xl">
-            {list.data
-              ? t("adminNewsletter.subscribers.heading", { count: total })
-              : t("adminNewsletter.subscribers.headingPlain")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t("adminNewsletter.subscribers.subtitle")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <DisabledReason
-            reason={canImport ? null : t("adminNewsletter.subscribers.importRoleRequired")}
-          >
-            <Button variant="outline" onClick={() => setImportOpen(true)} disabled={!canImport}>
-              <Upload className="w-4 h-4 mr-2" />
-              Import CSV
+      <AdminPageHeader
+        title={
+          list.data
+            ? t("adminNewsletter.subscribers.heading", { count: total })
+            : t("adminNewsletter.subscribers.headingPlain")
+        }
+        description={t("adminNewsletter.subscribers.subtitle")}
+        actions={
+          <>
+            <DisabledReason
+              reason={canImport ? null : t("adminNewsletter.subscribers.importRoleRequired")}
+            >
+              <Button variant="outline" onClick={() => setImportOpen(true)} disabled={!canImport}>
+                <Upload className="w-4 h-4 mr-2" />
+                Import CSV
+              </Button>
+            </DisabledReason>
+            <Button
+              variant="outline"
+              onClick={() => void exportCsv()}
+              disabled={total === 0 || exporting}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              {exporting
+                ? t("adminNewsletter.subscribers.exporting")
+                : t("adminNewsletter.subscribers.exportCsv")}
             </Button>
-          </DisabledReason>
-          <Button
-            variant="outline"
-            onClick={() => void exportCsv()}
-            disabled={total === 0 || exporting}
-          >
-            <Download className="w-4 h-4 mr-2" />
-            {exporting
-              ? t("adminNewsletter.subscribers.exporting")
-              : t("adminNewsletter.subscribers.exportCsv")}
-          </Button>
-        </div>
-      </header>
+          </>
+        }
+      />
       <ImportCsvDialog open={importOpen} onOpenChange={setImportOpen} />
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_180px_180px] gap-2">
@@ -207,6 +206,7 @@ export function SubscribersPanel() {
               setQ(e.target.value);
               setPage(1);
             }}
+            aria-label={t("adminNewsletter.subscribers.searchPlaceholder")}
             placeholder={t("adminNewsletter.subscribers.searchPlaceholder")}
             className="icon-input"
           />

@@ -856,6 +856,8 @@ function MegaColumnsEditor({
                 size="icon"
                 variant="ghost"
                 className="h-7 w-7 text-destructive"
+                aria-label={t("admin.delete")}
+                title={t("admin.delete")}
                 onClick={() => removeColumn(idx)}
               >
                 <Trash2 className="h-3 w-3" />
@@ -906,6 +908,8 @@ function MegaColumnsEditor({
                     size="icon"
                     variant="ghost"
                     className="h-6 w-6 text-destructive"
+                    aria-label={t("admin.delete")}
+                    title={t("admin.delete")}
                     onClick={() => onChange(removeMegaLink(config, idx, li))}
                   >
                     <Trash2 className="h-3 w-3" />
@@ -1326,6 +1330,7 @@ function FeaturedPostPicker({
             autoFocus
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Szukaj wpisu..."
             placeholder="Szukaj wpisu..."
             className="h-7 text-xs"
           />
@@ -1504,6 +1509,7 @@ function InternalContentPicker({
             autoFocus
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Szukaj..."
             placeholder="Szukaj..."
             className="h-7 text-xs"
           />

@@ -70,7 +70,7 @@ export function FooterChromePane() {
             value={c.layout}
             onValueChange={(v: string) => upd({ layout: v as FooterLayoutT })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Layout">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -102,6 +102,7 @@ export function FooterChromePane() {
         <div>
           <Label>Copyright (PL)</Label>
           <Input
+            aria-label="Copyright (PL)"
             value={c.copyright_pl}
             onChange={(e) => upd({ copyright_pl: e.target.value })}
             placeholder={t("adminPanesMisc.footer.copyrightPlaceholderPl")}
@@ -111,6 +112,7 @@ export function FooterChromePane() {
         <div>
           <Label>Copyright (EN)</Label>
           <Input
+            aria-label="Copyright (EN)"
             value={c.copyright_en}
             onChange={(e) => upd({ copyright_en: e.target.value })}
             placeholder="© {year} Site name"

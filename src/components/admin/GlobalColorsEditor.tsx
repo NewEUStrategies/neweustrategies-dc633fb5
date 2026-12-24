@@ -527,6 +527,7 @@ export function GlobalColorsEditor() {
 
                       <ColorRow
                         label="Light"
+                        name={bl(slot.label)}
                         value={val.light ?? ""}
                         defaultValue={slot.defaultLight}
                         onChange={(v) => setSlot(slot.key, "light", v)}
@@ -537,6 +538,7 @@ export function GlobalColorsEditor() {
                       {slot.hasDark && (
                         <ColorRow
                           label="Dark"
+                          name={bl(slot.label)}
                           value={val.dark ?? ""}
                           defaultValue={slot.defaultDark}
                           onChange={(v) => setSlot(slot.key, "dark", v)}
@@ -552,6 +554,7 @@ export function GlobalColorsEditor() {
                           </div>
                           <ColorRow
                             label="Light"
+                            name={bl(slot.label) + " (hover)"}
                             value={val.hoverLight ?? ""}
                             defaultValue={slot.defaultHoverLight ?? slot.defaultLight}
                             onChange={(v) => setSlot(slot.key, "hoverLight", v)}
@@ -561,6 +564,7 @@ export function GlobalColorsEditor() {
                           />
                           <ColorRow
                             label="Dark"
+                            name={bl(slot.label) + " (hover)"}
                             value={val.hoverDark ?? ""}
                             defaultValue={slot.defaultHoverDark ?? slot.defaultDark}
                             onChange={(v) => setSlot(slot.key, "hoverDark", v)}
@@ -584,6 +588,7 @@ export function GlobalColorsEditor() {
 
 function ColorRow({
   label,
+  name,
   value,
   defaultValue,
   onChange,
@@ -592,6 +597,8 @@ function ColorRow({
   recentColors,
 }: {
   label: string;
+  /** Czego dotyczy kolor - samo „Light" nie mówi czytnikowi, które pole edytuje. */
+  name: string;
   value: string;
   defaultValue?: string;
   onChange: (v: string) => void;
@@ -620,6 +627,7 @@ function ColorRow({
           inheritedValue={defaultValue}
           allowTransparent={false}
           allowReset={true}
+          ariaLabel={`${name}: ${label}`}
           placeholder={defaultValue || "#______"}
           className="flex-1"
         />
@@ -739,6 +747,7 @@ function TypographyRow({
           </span>
           <Input
             list="gc-font-presets"
+            aria-label="Font"
             value={fontFamily}
             placeholder={
               defaultFontFamily ||
@@ -760,6 +769,7 @@ function TypographyRow({
           <div className="relative flex-1">
             <Input
               value={fontSize}
+              aria-label="Size"
               placeholder={defaultFontSize || "16px"}
               onChange={(e) => onFontSize(e.target.value)}
               className="h-8 text-xs font-mono pr-6"

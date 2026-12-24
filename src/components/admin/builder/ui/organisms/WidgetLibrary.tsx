@@ -1,6 +1,7 @@
 // Left-panel widget library: searchable grid of widgets grouped by category,
 // plus a structure picker to add a new section, a saved-section template list
 // and the tenant's global widgets (synchronized across pages).
+import { confirmDialog } from "@/lib/appDialogs";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -255,6 +256,7 @@ export function WidgetLibrary({
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={wl("searchPh")}
             placeholder={wl("searchPh")}
             className="pl-8 h-8 text-xs"
           />
@@ -428,8 +430,14 @@ export function WidgetLibrary({
                     <button
                       type="button"
                       title={wl("deleteTemplate")}
-                      onClick={() => {
-                        if (confirm(wl("confirmDeleteTemplate", { name: t.name })))
+                      onClick={async () => {
+                        if (
+                          await confirmDialog({
+                            title: wl("confirmDeleteTemplate", { name: t.name }),
+                            destructive: true,
+                            confirmLabel: wl("deleteTemplate"),
+                          })
+                        )
                           void removeTemplate(t.id);
                       }}
                       className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover/tpl:opacity-100 transition"
@@ -493,8 +501,14 @@ export function WidgetLibrary({
                         <button
                           type="button"
                           title={wl("deleteGlobal")}
-                          onClick={() => {
-                            if (confirm(wl("confirmDeleteGlobal", { name: g.name })))
+                          onClick={async () => {
+                            if (
+                              await confirmDialog({
+                                title: wl("confirmDeleteGlobal", { name: g.name }),
+                                destructive: true,
+                                confirmLabel: wl("deleteGlobal"),
+                              })
+                            )
                               void removeGlobal(g.id);
                           }}
                           className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover/gw:opacity-100 transition"
