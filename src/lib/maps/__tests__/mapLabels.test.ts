@@ -110,6 +110,31 @@ describe("nazwy na mapie", () => {
     }
   });
 
+  it("kreska prowadząca od nazwy do kropki nie przechodzi przez cudzą nazwę", () => {
+    for (const [cities, widths] of [
+      [FEW, [237, 294, 390, 480, 800]],
+      [DENSE, [500, 640, 800]],
+      [CAPITALS, [500, 640, 800]],
+    ] as const) {
+      for (const width of widths) {
+        const boxes = visible(layout([...cities]), width);
+        for (const a of boxes) {
+          if (a.x + a.w <= a.dot.x || a.x >= a.dot.x) continue;
+          const [top, end] = a.y > a.dot.y ? [a.dot.y, a.y] : [a.y + a.h, a.dot.y];
+          for (const b of boxes) {
+            const crossed =
+              b !== a &&
+              a.dot.x > b.x &&
+              a.dot.x < b.x + b.w &&
+              b.y < end - 2 &&
+              b.y + b.h > top + 2;
+            expect(crossed, `${a.name} przez ${b.name} przy ${width} px`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
   it("na małej mapie zostaje nazwa centrali połączeń, a na telefonie mieszczą się wszystkie", () => {
     for (const cities of [FEW, DENSE, CAPITALS]) {
       for (const fit of ["auto", "world"] as const) {

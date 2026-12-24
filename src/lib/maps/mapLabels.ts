@@ -82,6 +82,10 @@ const SPOTS: ReadonlyArray<
   ["s2", 1.6, (w, h) => [-w / 2, GAP + 4 + h], "-50%|100% + 13px|50%|-100% - 11px|1px|100% + 11px"],
 ];
 
+/** Kreska nazwy odsuniętej o wiersz: przechodzi tamtędy, gdzie zwykle stoi nazwa sąsiedniej kropki. */
+const farLine = (spot: LabelSpot, h: number): Box | null =>
+  spot === "n2" ? [-1, -GAP - 4 - h, 2, h + 4] : spot === "s2" ? [-1, GAP, 2, h + 4] : null;
+
 /** Warunek szerokości mapy: skrajne zakresy obejmują też wszystko, co szersze i węższe. */
 const between = (size: LabelSize) => {
   const [min, max] = SIZES[size].widths;
@@ -96,6 +100,8 @@ export const LABEL_PLACES_CSS = LABEL_SIZES.map((size) => {
   const spots = SPOTS.map(([spot, , , css]) => {
     const names = ["x", "y", "line-x", "line-y", "line-w", "line-h"];
     const vars = css.split("|").map((value, i) => `--nes-map-${names[i]}:calc(${value})`);
+    // Kreska, która mimo wszystko przechodzi przez cudzą nazwę, chowa się pod nią.
+    if (farLine(spot, 0)) vars.push("z-index:0");
     return `.nes-map-label[data-${size}="${spot}"]{${vars.join(";")}}`;
   });
   const steps = STEPS.filter((step) => step > widths[0] && step < widths[1]).map(
@@ -201,7 +207,7 @@ export const arcPoints = (arcs: ReadonlyArray<ResolvedArc>): Point2D[] =>
  * Gdy dwie nazwy nie mieszczą się obok siebie, ustępuje miejscowość o mniejszej wadze,
  * a przy równej - późniejsza na liście. Układ zaczyna się od nazw nad kropkami i jest poprawiany,
  * dopóki łączny koszt maleje: najdroższe jest schowanie nazwy i zakrycie cudzej kropki, potem
- * zakrycie trasy, a na końcu odejście od miejsca nad kropką.
+ * kreska przez cudzą nazwę, zakrycie trasy, a na końcu odejście od miejsca nad kropką.
  */
 export function placeLabels(
   markers: ReadonlyArray<MapPlace>,
@@ -250,7 +256,9 @@ export function placeLabels(
         const y = (p.y - dot.y) * typical - box[1];
         if (x > 0 && x < w && y > 0 && y < h) extra += 0.15;
       }
-      return { spot, extra, box, from: fits };
+      // Najmniejsza mapa nie rysuje kresek (`map-labels.css`).
+      const line = size === "tiny" ? null : farLine(spot, h);
+      return { spot, extra, box, line, from: fits };
     });
   });
 
@@ -258,6 +266,8 @@ export function placeLabels(
   const n = items.length;
   const s = SPOTS.length;
   const clash = new Float64Array(n * s * n * s);
+  /** To samo dla kreski jednej nazwy i ramki drugiej. */
+  const crossed = new Float64Array(n * s * n * s);
   /** Nazwy, które w jakimś miejscu stykają się z daną: tylko one zmieniają jej koszt. */
   const near: number[][] = items.map(() => []);
   for (let i = 0; i < n; i++)
@@ -265,10 +275,14 @@ export function placeLabels(
       let touch = false;
       for (let a = 0; a < s; a++)
         for (let b = 0; b < s; b++) {
-          const [boxA, boxB] = [options[i][a].box, options[j][b].box];
-          const upTo = overlapUpTo(items[i].dot, boxA, items[j].dot, boxB, CLEAR, widths);
-          clash[(i * s + a) * n * s + j * s + b] = upTo;
-          touch ||= upTo > 0;
+          const [A, B] = [options[i][a], options[j][b]];
+          const [dotA, dotB] = [items[i].dot, items[j].dot];
+          const at = (i * s + a) * n * s + j * s + b;
+          clash[at] = overlapUpTo(dotA, A.box, dotB, B.box, CLEAR, widths);
+          if (A.line) crossed[at] = overlapUpTo(dotA, A.line, dotB, B.box, 0, widths);
+          if (B.line)
+            crossed[at] = Math.max(crossed[at], overlapUpTo(dotB, B.line, dotA, A.box, 0, widths));
+          touch ||= clash[at] > 0 || crossed[at] > 0;
         }
       if (touch) {
         near[i].push(j);
@@ -283,8 +297,15 @@ export function placeLabels(
     }
     return needed;
   };
-  const costOf = (pick: number[], i: number) =>
-    rank[i] * loss(from(pick, i)) + options[i][pick[i]].extra;
+  const costOf = (pick: number[], i: number) => {
+    const hidden = loss(from(pick, i));
+    let lines = 0;
+    for (const j of near[i]) {
+      if (j > i) continue;
+      lines += Math.max(0, loss(crossed[(i * s + pick[i]) * n * s + j * s + pick[j]]) - hidden);
+    }
+    return rank[i] * hidden + lines / 4 + options[i][pick[i]].extra;
+  };
   /** Poprawia układ po jednej nazwie, zaczynając od `names`; nazwa `held` zostaje na miejscu. */
   const settle = (pick: number[], names: Iterable<number>, held = -1): number => {
     const queue = new Set(names);
