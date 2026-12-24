@@ -7,57 +7,62 @@
 // kupony B2B zrobiły z pieniędzmi: ile faktur obniżyły i ile z nich zostało.
 // Cztery reguły, których złamania nie widać z zewnątrz:
 //
-//   1. RABAT TO NIE PRZYCHÓD. `applied_cents` jest RABATEM, mimo że nazwa
-//      kolumny sugeruje „kwotę po zastosowaniu kuponu". Ta inwersja już raz
-//      się zdarzyła (patrz `@/lib/billing/couponMoney`) i pokazywała kupon
-//      o największym rabacie jako najbardziej dochodowy. Kolumna „Zapłacono"
-//      i kafel „Przychód netto" muszą liczyć `original - applied`.
+//   1. JEDNA DEFINICJA PIENIĘDZY. Kafle pochodzą z `admin_coupon_money` - tego
+//      samego źródła, co Analityka: opłacone, prawdziwe płatności, po rabacie
+//      i po zwrotach. Dawniej ten ekran dodawał rezerwacje, za które nikt nie
+//      zapłacił, więc „Przychód netto" miał dwie wartości.
 //   2. ZAKRES DAT JEST CZĘŚCIĄ ODPOWIEDZI. Okno czasowe jedzie do bazy jako
-//      `gte`/`lte`. Filtr, który nie dojeżdża do zapytania, daje raport
+//      `p_from`/`p_to`. Filtr, który nie dojeżdża do zapytania, daje raport
 //      z innego okresu, niż pokazuje formularz - i nikt tego nie zauważy,
 //      bo liczby wyglądają wiarygodnie.
-//   3. KUPON NADAJĄCY PLAN MA DWA STANY. `effects_applied_at` = NULL przy
-//      kuponie z `grants_tier_key` oznacza zamówienie NIEOPŁACONE. Zlanie obu
+//   3. KUPON NADAJĄCY PLAN MA DWA STANY. Rezerwacja (`state: reserved`) przy
+//      kuponie z `grants_tier_key` to zamówienie NIEOPŁACONE. Zlanie obu
 //      stanów w jeden znaczek to abonament uznany za nadany, którego klient
 //      nie ma (albo odwrotnie - dopłata ścigana od kogoś, kto już zapłacił).
 //   4. EKSPORT CSV IDZIE DO KSIĘGOWOŚCI. Nagłówek i kolejność kolumn są
 //      kontraktem pliku; `discount` to rabat, `paid` to kwota zapłacona.
+//      Plik obejmuje CAŁY okres, nie wczytaną stronę.
 //
-// GRANICE vs SĄSIEDZI. Atrapowane są WYŁĄCZNIE granice: klient Supabase, i18n
+// GRANICE vs SĄSIEDZI. Atrapowane są WYŁĄCZNIE granice: klient Supabase
+// (`rpc`), najemca, role, i18n
 // i API obiektów URL przeglądarki (happy-dom go nie implementuje, a to jedyne
 // miejsce, z którego da się odczytać wygenerowany plik). PRAWDZIWE biegną:
-// atom `Stat`, `DatePickerField` (sąsiad z `@/components/admin/coupons/*`)
-// oraz `@/lib/billing/couponMoney` - to na jego niezmienniku stoi cały dowód
-// o pieniądzach.
+// atom `Stat`, `DatePickerField` i `couponMoneyQueries` (sąsiedzi z
+// `@/components/admin/coupons/*`) oraz formater CSV. Same sumy mają dowód
+// w pgTAP (`coupon_money_one_definition_test.sql`).
 //
 // ZERO SIECI. RODO: żadnych prawdziwych danych osobowych - identyfikatory
 // użytkowników są syntetycznymi UUID-ami.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { fail, ok, type SupabaseFromStub } from "@/test/supabaseChain";
 import { axeViolations, summarize } from "@/test/axe";
+import type { CouponRedemptionItem } from "@/components/admin/coupons/couponMoneyQueries";
 
 const h = vi.hoisted(() => ({
-  from: null as unknown,
+  rpc: vi.fn(),
   lang: "pl",
+  roles: ["admin"] as string[],
+  toastError: vi.fn(),
 }));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: h.toastError } }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ loading: false, roles: h.roles }) }));
+vi.mock("@/lib/tenant", () => ({ useCurrentTenantId: () => "tenant-kupony" }));
 
 vi.mock("react-i18next", async () =>
   (await import("@/test/i18nStub")).reactI18nextStub(() => h.lang),
 );
 
-vi.mock("@/integrations/supabase/client", async () => {
-  const { supabaseFromStub } = await import("@/test/supabaseChain");
-  const from = supabaseFromStub();
-  h.from = from;
-  return { supabase: { from: from.from } };
-});
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { rpc: (name: string, args: unknown) => h.rpc(name, args) },
+}));
 
 import { renderRoute } from "@/test/routeHarness";
 import { Route as RedemptionsRoute } from "@/routes/admin.coupons.redemptions";
 
 const PATH = "/admin/coupons/redemptions";
-const TABELA = "b2b_coupon_redemptions";
+const LISTA = "admin_coupon_redemptions";
+const PIENIADZE = "admin_coupon_money";
 
 /**
  * Dzień kalendarza używany w testach zakresu dat - ZAWSZE inny niż dzisiejszy.
@@ -67,45 +72,87 @@ const TABELA = "b2b_coupon_redemptions";
  */
 const DZIEN: string = new Date().getDate() === 15 ? "14" : "15";
 
-const db = () => h.from as SupabaseFromStub;
-
 /** Blob-y oddane przeglądarce - z nich czytamy treść wyeksportowanego pliku. */
 const pobraneBloby: Blob[] = [];
 const zwolnioneUrl: string[] = [];
+let numerTestu = 0;
+const adresBloba = (numer: number) => `blob:test/${numerTestu}-${numer}`;
 
-/** Wiersz realizacji w kształcie, w jakim czyta go panel (join z `b2b_coupons`). */
-interface WierszRealizacji {
-  id: string;
-  coupon_id: string;
-  user_id: string | null;
-  order_id: string | null;
-  applied_cents: number;
-  original_cents: number;
-  currency: string;
-  created_at: string;
-  effects_applied_at: string | null;
-  b2b_coupons: { code: string; name: string | null; grants_tier_key: string | null } | null;
-}
-
-function realizacja(over: Partial<WierszRealizacji> = {}): WierszRealizacji {
+/** Opłacona realizacja: 100,00 PLN przed rabatem, 20,00 rabatu, 80,00 zapłacone. */
+function realizacja(over: Partial<CouponRedemptionItem> = {}): CouponRedemptionItem {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     coupon_id: "22222222-2222-4222-8222-222222222222",
     user_id: "33333333-3333-4333-8333-333333333333",
     order_id: "44444444-4444-4444-8444-444444444444",
-    // 100,00 PLN przed rabatem, 20,00 PLN rabatu => 80,00 PLN zapłacone.
-    original_cents: 10_000,
-    applied_cents: 2_000,
-    currency: "PLN",
     created_at: "2026-08-20T10:00:00.000Z",
     effects_applied_at: null,
-    b2b_coupons: { code: "NES-AAA111", name: "Partner A", grants_tier_key: null },
+    code: "NES-AAA111",
+    name: "Partner A",
+    grants_tier_key: null,
+    currency: "PLN",
+    state: "paid",
+    original_minor: 10_000,
+    discount_minor: 2_000,
+    refunds_minor: 0,
+    net_minor: 8_000,
     ...over,
   };
 }
 
-function zBazy(rows: WierszRealizacji[]): void {
-  db().setResponse(TABELA, ok(rows));
+interface Kwota {
+  currency: string;
+  net_minor: number;
+  discount_minor: number;
+  refunds_minor?: number;
+}
+
+function pieniadze(kwoty: Kwota[] = [], reserved = 0) {
+  return {
+    issued: 1,
+    issued_converted: 1,
+    paid: kwoty.length,
+    reserved,
+    currencies: kwoty.map((k) => ({
+      paid: 1,
+      reserved: 0,
+      reserved_minor: 0,
+      refunds_minor: 0,
+      ...k,
+    })),
+  };
+}
+
+const PLN_80 = pieniadze([{ currency: "PLN", net_minor: 8_000, discount_minor: 2_000 }]);
+
+interface ArgumentyListy {
+  p_from: string | null;
+  p_to: string | null;
+  p_limit: number;
+  p_offset: number;
+}
+
+/** Baza: lista oddaje żądaną stronę, kafle osobne sumy; `null` = odmowa. */
+function zBazy(rows: CouponRedemptionItem[] | null, kwoty: unknown = PLN_80): void {
+  h.rpc.mockImplementation((name: string, args: ArgumentyListy) => {
+    const odmowa = { data: null, error: new Error("test: odmowa") };
+    if (name === PIENIADZE) {
+      return Promise.resolve(kwoty === null ? odmowa : { data: kwoty, error: null });
+    }
+    if (name !== LISTA || rows === null) return Promise.resolve(odmowa);
+    return Promise.resolve({
+      data: {
+        total: rows.length,
+        rows: rows.slice(args.p_offset, args.p_offset + args.p_limit),
+      },
+      error: null,
+    });
+  });
+}
+
+/** Argumenty kolejnych pytań o listę realizacji. */
+function pytania(): ArgumentyListy[] {
+  return h.rpc.mock.calls.filter(([name]) => name === LISTA).map(([, args]) => args);
 }
 
 async function zamontuj() {
@@ -141,30 +188,24 @@ async function klikDzien(dzien: string, poprzednieZapytania: number): Promise<vo
   await waitFor(() => {
     const komorka = screen.getByRole("gridcell", { name: dzien });
     fireEvent.click(komorka.querySelector("button") ?? komorka);
-    expect(db().chainsFor(TABELA).length).toBeGreaterThan(poprzednieZapytania);
+    expect(pytania().length).toBeGreaterThan(poprzednieZapytania);
   });
 }
 
-/** Ostatnie zapytanie o realizacje - to w nim mieszka kontrakt zakresu dat. */
-function ostatnieZapytanie() {
-  const chain = db().lastChain(TABELA);
-  if (!chain) throw new Error(`test: panel nie odpytał tabeli "${TABELA}"`);
-  return chain;
-}
-
-function argDaty(method: "gte" | "lte"): Date {
-  const args = ostatnieZapytanie().argsOf(method);
-  if (!args || args[0] !== "created_at" || typeof args[1] !== "string") {
-    throw new Error(`test: zapytanie nie zawęża \`created_at\` ogniwem \`${method}\``);
-  }
-  return new Date(args[1]);
+function granica(pole: "p_from" | "p_to"): Date {
+  const wartosc = pytania().at(-1)?.[pole];
+  if (!wartosc) throw new Error(`test: zapytanie nie zawęża okresu polem \`${pole}\``);
+  return new Date(wartosc);
 }
 
 beforeEach(() => {
-  db().reset();
+  h.rpc.mockReset();
+  h.toastError.mockReset();
   h.lang = "pl";
+  h.roles = ["admin"];
   pobraneBloby.length = 0;
   zwolnioneUrl.length = 0;
+  numerTestu += 1;
   // happy-dom nie implementuje API obiektów URL. To granica przeglądarki,
   // a zarazem jedyne miejsce, z którego da się odczytać wygenerowany plik.
   Object.defineProperty(URL, "createObjectURL", {
@@ -172,7 +213,7 @@ beforeEach(() => {
     writable: true,
     value: (blob: Blob) => {
       pobraneBloby.push(blob);
-      return "blob:test/realizacje.csv";
+      return adresBloba(pobraneBloby.length);
     },
   });
   Object.defineProperty(URL, "revokeObjectURL", {
@@ -190,7 +231,7 @@ describe("trasa /admin/coupons/redemptions - sklejenie i stany listy", () => {
     const view = await zamontuj();
     expect(view.currentPath()).toBe(PATH);
     expect(screen.getByText("Historia realizacji")).toBeInTheDocument();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
+    await waitFor(() => expect(pytania().length).toBe(1));
     cleanup();
   });
 
@@ -215,7 +256,7 @@ describe("trasa /admin/coupons/redemptions - sklejenie i stany listy", () => {
   it("BRAK dołączonego kuponu nie wywraca wiersza - pokazuje kreskę", async () => {
     // Realizacja osierocona (kupon skasowany) nadal jest zdarzeniem
     // finansowym i musi być widoczna w rejestrze.
-    zBazy([realizacja({ b2b_coupons: null, user_id: null })]);
+    zBazy([realizacja({ code: null, name: null, user_id: null })]);
     await zamontuj();
     await waitFor(() => expect(screen.getAllByText("-").length).toBeGreaterThan(0));
     expect(screen.queryByText("Brak realizacji w zakresie.")).toBeNull();
@@ -225,9 +266,7 @@ describe("trasa /admin/coupons/redemptions - sklejenie i stany listy", () => {
 
 describe("trasa /admin/coupons/redemptions - pieniądze", () => {
   it("kolumny liczą PRZED rabatem, RABAT i ZAPŁACONO - a nie rabat jako przychód", async () => {
-    // 100,00 - 20,00 = 80,00. Gdyby `applied_cents` przeczytać jako „kwotę
-    // zapłaconą" (tak sugeruje nazwa kolumny), tabela pokazałaby 20,00 jako
-    // przychód i 80,00 jako rabat - dokładnie ta inwersja żyła w bazie.
+    // 100,00 - 20,00 = 80,00. Zamiana rabatu z zapłatą żyła już raz w bazie.
     zBazy([realizacja()]);
     await zamontuj();
     // Zawężenie do WIERSZA jest konieczne, odkąd kafle też podają walutę:
@@ -240,35 +279,67 @@ describe("trasa /admin/coupons/redemptions - pieniądze", () => {
     cleanup();
   });
 
-  it("kafle sumują CAŁY zakres: liczbę realizacji, przychód netto i rabat", async () => {
-    zBazy([
-      realizacja(),
-      realizacja({
-        id: "55555555-5555-4555-8555-555555555555",
-        original_cents: 30_000,
-        applied_cents: 5_000,
-        b2b_coupons: { code: "NES-BBB222", name: null, grants_tier_key: null },
-      }),
-    ]);
+  it("kafle pochodzą z podsumowania bazy, a nie z wierszy na ekranie", async () => {
+    // Lista ma opłaconą realizację i rezerwację na 250 zł; dawny kafel dodałby
+    // obie. Zwrot 30 zł pomniejsza przychód i jest nazwany pod kaflami.
+    zBazy(
+      [
+        realizacja(),
+        realizacja({
+          id: "55555555-5555-4555-8555-555555555555",
+          code: "NES-BBB222",
+          state: "reserved",
+          original_minor: 30_000,
+          discount_minor: 5_000,
+          net_minor: 0,
+        }),
+      ],
+      pieniadze(
+        [{ currency: "PLN", net_minor: 5_000, discount_minor: 2_000, refunds_minor: 3_000 }],
+        1,
+      ),
+    );
     await zamontuj();
     await screen.findByText("NES-AAA111");
     expect(within(kafel("Realizacje")).getByText("2")).toBeInTheDocument();
-    // Przychód netto = (100 - 20) + (300 - 50) = 330,00 PLN. Kafel podaje
-    // WALUTĘ, tak jak każdy wiersz tabeli - patrz naprawiony defekt na końcu
-    // pliku (kafel bez jednostki sumował złote z euro w jedną liczbę).
-    expect(within(kafel("Przychód netto")).getByText("330.00 PLN")).toBeInTheDocument();
-    // Rabat udzielony = 20 + 50 = 70,00 PLN.
-    expect(within(kafel("Rabat udzielony")).getByText("70.00 PLN")).toBeInTheDocument();
+    expect(within(kafel("Przychód netto")).getByText("50.00 PLN")).toBeInTheDocument();
+    expect(within(kafel("Rabat udzielony")).getByText("20.00 PLN")).toBeInTheDocument();
+    expect(within(kafel("adminCoupons.money.reserved")).getByText("1")).toBeInTheDocument();
+    expect(
+      screen.getByText(/adminCoupons\.money\.refunds\(amounts=30\.00 PLN\)/),
+    ).toBeInTheDocument();
     cleanup();
   });
 
-  it("rabat WIĘKSZY niż kwota zamówienia nie daje ujemnego przychodu", async () => {
-    // Dane niespójne (kupon 100% na zamówieniu przeliczonym po rabacie)
-    // nie mogą cicho zaniżać sumy przychodu w raporcie.
-    zBazy([realizacja({ original_cents: 5_000, applied_cents: 9_000 })]);
+  it("REZERWACJA ma własną etykietę i nie udaje zapłaty; zwrot ma własną kolumnę", async () => {
+    zBazy([
+      realizacja({ refunds_minor: 3_000, net_minor: 5_000 }),
+      realizacja({
+        id: "55555555-5555-4555-8555-555555555555",
+        code: "NES-BBB222",
+        state: "reserved",
+        net_minor: 0,
+      }),
+    ]);
     await zamontuj();
-    await screen.findByText("NES-AAA111");
-    expect(within(kafel("Przychód netto")).getByText("0.00 PLN")).toBeInTheDocument();
+    const oplacona = within((await screen.findByText("NES-AAA111")).closest("tr") as HTMLElement);
+    expect(oplacona.getByText("adminCoupons.money.states.paid")).toBeInTheDocument();
+    expect(oplacona.getByText("80.00 PLN")).toBeInTheDocument();
+    expect(oplacona.getByText("-30.00 PLN")).toBeInTheDocument();
+    const rezerwacja = within(screen.getByText("NES-BBB222").closest("tr") as HTMLElement);
+    expect(rezerwacja.getByText("adminCoupons.money.states.reserved")).toBeInTheDocument();
+    expect(rezerwacja.queryByText("80.00 PLN")).toBeNull();
+    cleanup();
+  });
+
+  it("REDAKTOR widzi listę i adnotację, a o kwoty nie pyta", async () => {
+    h.roles = ["editor"];
+    zBazy([realizacja()]);
+    await zamontuj();
+    expect(await screen.findByText("NES-AAA111")).toBeInTheDocument();
+    expect(screen.getByText("adminCoupons.analytics.adminOnly")).toBeInTheDocument();
+    expect(within(kafel("Przychód netto")).getByText("-")).toBeInTheDocument();
+    expect(h.rpc.mock.calls.some(([name]) => name === PIENIADZE)).toBe(false);
     cleanup();
   });
 });
@@ -277,7 +348,8 @@ describe("trasa /admin/coupons/redemptions - kupon nadający plan", () => {
   it("PO opłaceniu wiersz melduje nadanie planu", async () => {
     zBazy([
       realizacja({
-        b2b_coupons: { code: "NES-VIP", name: null, grants_tier_key: "premium" },
+        code: "NES-VIP",
+        grants_tier_key: "premium",
         effects_applied_at: "2026-08-20T10:05:00.000Z",
       }),
     ]);
@@ -291,8 +363,9 @@ describe("trasa /admin/coupons/redemptions - kupon nadający plan", () => {
   it("BEZ opłacenia ten sam kupon czeka na płatność - to nie jest ten sam stan", async () => {
     zBazy([
       realizacja({
-        b2b_coupons: { code: "NES-VIP", name: null, grants_tier_key: "premium" },
-        effects_applied_at: null,
+        code: "NES-VIP",
+        grants_tier_key: "premium",
+        state: "reserved",
       }),
     ]);
     await zamontuj();
@@ -303,7 +376,7 @@ describe("trasa /admin/coupons/redemptions - kupon nadający plan", () => {
 });
 
 describe("trasa /admin/coupons/redemptions - zakres dat", () => {
-  it("domyślne okno to OSTATNIE 30 DNI PEŁNYMI DOBAMI i jedzie do bazy jako `gte`/`lte`", async () => {
+  it("domyślne okno to OSTATNIE 30 DNI PEŁNYMI DOBAMI i jedzie do bazy jako `p_from`/`p_to`", async () => {
     // ZMIANA ŚWIADOMA (S1, AGENTS: lokalne daty bez przesunięć doby). Dawniej
     // oba końce niosły bieżącą godzinę: „od" zaczynał się w połowie doby
     // sprzed 30 dni, a wybrany w kalendarzu „do" kończył się o północy -
@@ -311,9 +384,9 @@ describe("trasa /admin/coupons/redemptions - zakres dat", () => {
     // 23:59:59.999 dziś, w strefie przeglądarki.
     zBazy([]);
     await zamontuj();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
-    const od = argDaty("gte");
-    const doDaty = argDaty("lte");
+    await waitFor(() => expect(pytania().length).toBe(1));
+    const od = granica("p_from");
+    const doDaty = granica("p_to");
     const oczekiwanyStart = new Date();
     oczekiwanyStart.setHours(0, 0, 0, 0);
     oczekiwanyStart.setDate(oczekiwanyStart.getDate() - 30);
@@ -324,26 +397,27 @@ describe("trasa /admin/coupons/redemptions - zakres dat", () => {
     cleanup();
   });
 
-  it("rejestr czyta się od NAJNOWSZYCH, STRONAMI - bez cichego sufitu 500", async () => {
-    // ZMIANA ŚWIADOMA (S1): dawny `limit(500)` liczył kafle z próbki i nikt
-    // o tym nie wiedział. Odczyt idzie stronami (`range`) do sufitu modułu,
-    // a jego przekroczenie jest podpisane na ekranie (test niżej).
-    zBazy([]);
+  it("rejestr czyta się STRONAMI, a licznik mówi o całym okresie", async () => {
+    zBazy(
+      Array.from({ length: 120 }, (_, i) => realizacja({ id: `r-${i}`, code: `NES-${i}-KOD` })),
+    );
     await zamontuj();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
-    expect(ostatnieZapytanie().argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(ostatnieZapytanie().argsOf("range")).toEqual([0, 999]);
-    expect(ostatnieZapytanie().has("limit")).toBe(false);
+    await screen.findByText("NES-0-KOD");
+    expect(pytania()[0]).toMatchObject({ p_limit: 50, p_offset: 0 });
+    expect(within(kafel("Realizacje")).getByText("120")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    expect(await screen.findByText("NES-50-KOD")).toBeInTheDocument();
+    expect(pytania().at(-1)).toMatchObject({ p_limit: 50, p_offset: 50 });
     cleanup();
   });
 
   it("wybrana data DO obejmuje CAŁĄ dobę - nie kończy się o północy", async () => {
     zBazy([]);
     await zamontuj();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
+    await waitFor(() => expect(pytania().length).toBe(1));
     fireEvent.click(poleDaty("Do"));
     await klikDzien(DZIEN, 1);
-    const doDaty = argDaty("lte");
+    const doDaty = granica("p_to");
     expect(doDaty.getDate()).toBe(Number(DZIEN));
     expect([doDaty.getHours(), doDaty.getMinutes(), doDaty.getSeconds()]).toEqual([23, 59, 59]);
     cleanup();
@@ -354,7 +428,7 @@ describe("trasa /admin/coupons/redemptions - zakres dat", () => {
     // pokazywałby liczby z poprzedniego okna pod nowym opisem zakresu.
     zBazy([]);
     await zamontuj();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
+    await waitFor(() => expect(pytania().length).toBe(1));
     fireEvent.click(poleDaty("Od"));
     await screen.findByRole("gridcell", { name: DZIEN });
     // Kalendarz w warstwie Radiksa PRZEMONTOWUJE się przy kolejnych renderach
@@ -365,9 +439,9 @@ describe("trasa /admin/coupons/redemptions - zakres dat", () => {
     await waitFor(() => {
       const komorka = screen.getByRole("gridcell", { name: DZIEN });
       fireEvent.click(komorka.querySelector("button") ?? komorka);
-      expect(db().chainsFor(TABELA).length).toBeGreaterThan(1);
+      expect(pytania().length).toBeGreaterThan(1);
     });
-    expect(argDaty("gte").getDate()).toBe(Number(DZIEN));
+    expect(granica("p_from").getDate()).toBe(Number(DZIEN));
     cleanup();
   });
 });
@@ -376,45 +450,35 @@ describe("trasa /admin/coupons/redemptions - zakres otwarty i puste dane", () =>
   it("WYCZYSZCZENIE daty OD zdejmuje dolne ograniczenie z zapytania", async () => {
     // Ponowne kliknięcie zaznaczonego dnia kasuje wybór - i to jest jedyna
     // droga do zapytania o CAŁĄ historię realizacji. Panel musi wtedy wysłać
-    // zapytanie BEZ `gte`, a nie z ograniczeniem sprzed czyszczenia.
+    // zapytanie BEZ `p_from`, a nie z ograniczeniem sprzed czyszczenia.
     // Wybieramy dzień z BIEŻĄCEGO miesiąca (kalendarz otwiera się właśnie na
     // nim), żeby test nie zależał od dzisiejszej daty.
     zBazy([]);
     await zamontuj();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
+    await waitFor(() => expect(pytania().length).toBe(1));
     fireEvent.click(poleDaty("Od"));
     await klikDzien(DZIEN, 1);
-    await klikDzien(DZIEN, db().chainsFor(TABELA).length);
-    expect(ostatnieZapytanie().has("gte")).toBe(false);
+    await klikDzien(DZIEN, pytania().length);
+    expect(pytania().at(-1)?.p_from).toBeNull();
     // Górna granica zostaje - czyszczenie jednego pola nie może po cichu
     // rozszerzyć zakresu w drugą stronę.
-    expect(ostatnieZapytanie().has("lte")).toBe(true);
+    expect(pytania().at(-1)?.p_to).not.toBeNull();
     cleanup();
   });
 
   it("WYCZYSZCZENIE daty DO otwiera zakres w górę", async () => {
     // Symetria do poprzedniego przypadku i osobna gałąź w kodzie: puste pole
     // „Do" ma zdjąć ograniczenie GÓRNE, zostawiając dolne nietknięte. Wersja,
-    // która przy okazji gubi `gte`, pokazałaby całą historię pod opisem
+    // która przy okazji gubi `p_from`, pokazałaby całą historię pod opisem
     // wybranego okna.
     zBazy([]);
     await zamontuj();
-    await waitFor(() => expect(db().chainsFor(TABELA).length).toBe(1));
+    await waitFor(() => expect(pytania().length).toBe(1));
     fireEvent.click(poleDaty("Do"));
     await klikDzien(DZIEN, 1);
-    await klikDzien(DZIEN, db().chainsFor(TABELA).length);
-    expect(ostatnieZapytanie().has("lte")).toBe(false);
-    expect(ostatnieZapytanie().has("gte")).toBe(true);
-    cleanup();
-  });
-
-  it("NULL zamiast tablicy z bazy nie wywraca panelu", async () => {
-    // PostgREST oddaje `data: null` przy odczycie bez wierszy w części
-    // ścieżek. Brak zabezpieczenia daje tu `rows.map` na `null`, czyli biały
-    // ekran całej zakładki zamiast napisu o pustym zakresie.
-    db().setResponse(TABELA, ok(null));
-    await zamontuj();
-    expect(await screen.findByText("Brak realizacji w zakresie.")).toBeInTheDocument();
+    await klikDzien(DZIEN, pytania().length);
+    expect(pytania().at(-1)?.p_to).toBeNull();
+    expect(pytania().at(-1)?.p_from).not.toBeNull();
     cleanup();
   });
 });
@@ -433,7 +497,10 @@ describe("trasa /admin/coupons/redemptions - eksport księgowy", () => {
     // „applied" w nagłówku sugerowało kwotę zapłaconą i utrwalało inwersję
     // rabatu w każdym wyeksportowanym arkuszu księgowym.
     const csv = await eksportuj();
-    expect(csv.split("\n")[0]).toBe("date;code;user_id;order_id;original;discount;paid;currency");
+    // Znacznik UTF-8 na początku - bez niego Excel psuje polskie znaki.
+    expect(csv.split("\n")[0]).toBe(
+      "\ufeffdate,code,user_id,order_id,original,discount,paid,currency,refunded,net,state",
+    );
     cleanup();
   });
 
@@ -441,14 +508,14 @@ describe("trasa /admin/coupons/redemptions - eksport księgowy", () => {
     const csv = await eksportuj();
     const wiersz = csv.split("\n")[1];
     expect(wiersz).toContain("NES-AAA111");
-    expect(wiersz.endsWith("100;20;80;PLN")).toBe(true);
+    expect(wiersz.endsWith("100,20,80,PLN,0,80,paid")).toBe(true);
     cleanup();
   });
 
   it("wiersz BEZ kuponu, użytkownika i zamówienia zostawia kolumny PUSTE", async () => {
     // Puste pole ma zostać puste, a nie zniknąć - inaczej wszystkie kolumny
     // po nim przesuwają się o jedną i arkusz księgowy czyta walutę jako plan.
-    zBazy([realizacja({ b2b_coupons: null, user_id: null, order_id: null })]);
+    zBazy([realizacja({ code: null, user_id: null, order_id: null })]);
     await zamontuj();
     // Eksport składa plik z tego, co panel MA w ręku - czekamy na wiersz,
     // nie na samo zapytanie.
@@ -456,14 +523,49 @@ describe("trasa /admin/coupons/redemptions - eksport księgowy", () => {
     fireEvent.click(screen.getByRole("button", { name: /Eksport CSV/ }));
     await waitFor(() => expect(pobraneBloby).toHaveLength(1));
     const wiersz = (await pobraneBloby[0].text()).split("\n")[1];
-    expect(wiersz.split(";")).toHaveLength(8);
-    expect(wiersz).toContain(";;;");
+    expect(wiersz.split(",")).toHaveLength(11);
+    expect(wiersz).toContain(",,,");
+    cleanup();
+  });
+
+  it("plik obejmuje CAŁY okres, choć na ekranie jest jedna strona", async () => {
+    zBazy(Array.from({ length: 2300 }, (_, i) => realizacja({ id: `r-${i}`, code: `NES-${i}` })));
+    await zamontuj();
+    await screen.findByText("NES-0");
+    fireEvent.click(screen.getByRole("button", { name: /Eksport CSV/ }));
+    await waitFor(() => expect(pobraneBloby).toHaveLength(1));
+    const linie = (await pobraneBloby[0].text()).split("\n");
+    expect(linie).toHaveLength(2301);
+    expect(linie.at(-1)).toContain("NES-2299");
+    cleanup();
+  });
+
+  it("kod wyglądający jak FORMUŁA nie wykona się w arkuszu", async () => {
+    zBazy([realizacja({ code: '=HYPERLINK("http://x")' })]);
+    await zamontuj();
+    await screen.findByText('=HYPERLINK("http://x")');
+    fireEvent.click(screen.getByRole("button", { name: /Eksport CSV/ }));
+    await waitFor(() => expect(pobraneBloby).toHaveLength(1));
+    const wiersz = (await pobraneBloby[0].text()).split("\n")[1];
+    expect(wiersz).toContain(`"'=HYPERLINK(""http://x"")"`);
+    cleanup();
+  });
+
+  it("ODMOWA w trakcie eksportu kończy się komunikatem, nie krótszym plikiem", async () => {
+    zBazy([realizacja()]);
+    await zamontuj();
+    await screen.findByText("NES-AAA111");
+    zBazy(null);
+    fireEvent.click(screen.getByRole("button", { name: /Eksport CSV/ }));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("test: odmowa"));
+    expect(pobraneBloby).toHaveLength(0);
     cleanup();
   });
 
   it("zwalnia adres obiektu po pobraniu - inaczej blob zostaje w pamięci karty", async () => {
     await eksportuj();
-    expect(zwolnioneUrl).toEqual(["blob:test/realizacje.csv"]);
+    // Zwolnienie idzie po sekundzie (`downloadBlob`), więc liczy się adres TEGO testu.
+    await waitFor(() => expect(zwolnioneUrl).toContain(adresBloba(1)), { timeout: 2000 });
     cleanup();
   });
 });
@@ -509,7 +611,7 @@ describe("trasa /admin/coupons/redemptions - DEFEKTY (naprawione)", () => {
     // zamiast zer (zero jest twierdzeniem o pieniądzach), (3) BLOKUJE eksport
     // CSV, żeby nie dało się pobrać pustego „kompletu", (4) w miejscu listy
     // mówi o niedostępności danych, a nie o braku realizacji.
-    db().setResponse(TABELA, fail("test: odmowa RLS na rejestrze realizacji"));
+    zBazy(null, null);
     await zamontuj();
     // Awaria MA własny komunikat - i nie udaje pustego zakresu.
     expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -523,34 +625,16 @@ describe("trasa /admin/coupons/redemptions - DEFEKTY (naprawione)", () => {
   });
 
   it("kafle rozbijają RÓŻNE WALUTY zamiast sumować je w jedną liczbę", async () => {
-    // CO BYŁO ZŁE. `sumCouponTotals` dodaje `original_cents`/`applied_cents`
-    // wiersz po wierszu, ignorując kolumnę `currency`, a kafel renderował samą
-    // liczbę: `${(totals.revenueCents / 100).toFixed(2)}` - bez jednostki.
-    // Przy realizacji w PLN i realizacji w EUR kafel „Przychód netto" pokazywał
-    // sumę liczb z dwóch walut jako jedną wartość („120.00").
-    //
-    // DLACZEGO TO BYŁO RYZYKO. Tabela tuż pod kaflem pokazuje walutę PRZY
-    // KAŻDYM wierszu, więc kafel czytał się jako podsumowanie tych samych kwot
-    // - i tak trafiał do notatki albo do slajdu. Kupony B2B są wystawiane
-    // partnerom rozliczanym w euro (`currency` jest kolumną wiersza, nie
-    // stałą), więc to nie był przypadek hipotetyczny.
-    //
-    // WYBRANE ROZWIĄZANIE (uzasadnienie przy `perCurrency` w trasie): kafel
-    // ROZBIJA kwotę po walutach zamiast wymuszać walutę w filtrze albo
-    // przeliczać po kursie - przeliczanie wymagałoby źródła kursu z dnia
-    // realizacji, czyli nowego kontraktu danych. Eksport CSV zostaje bez
-    // zmian: ma kolumnę `currency` przy każdym wierszu, więc nigdy nie mieszał
-    // walut; kafel był jedynym miejscem, które to robiło.
-    zBazy([
-      realizacja(),
-      realizacja({
-        id: "66666666-6666-4666-8666-666666666666",
-        original_cents: 5_000,
-        applied_cents: 1_000,
-        currency: "EUR",
-        b2b_coupons: { code: "NES-EUR333", name: null, grants_tier_key: null },
-      }),
-    ]);
+    // CO BYŁO ZŁE. Kafel dodawał grosze złotych do centów euro („120.00"),
+    // a tabela pod nim podaje walutę przy każdym wierszu - czytał się więc jak
+    // podsumowanie tych samych kwot.
+    zBazy(
+      [realizacja()],
+      pieniadze([
+        { currency: "PLN", net_minor: 8_000, discount_minor: 2_000 },
+        { currency: "EUR", net_minor: 4_000, discount_minor: 1_000 },
+      ]),
+    );
     await zamontuj();
     await screen.findByText("NES-AAA111");
     // 80,00 PLN i 40,00 EUR stoją OSOBNO, każde ze swoją walutą - żadnej

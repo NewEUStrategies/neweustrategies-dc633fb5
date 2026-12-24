@@ -6,25 +6,12 @@ import { callServerFn, asSpec } from "@/test/serverFn";
 vi.mock("@tanstack/react-start", async () => (await import("@/test/serverFn")).reactStartStub());
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-/** Najemca wołającego - bramka ODDAJE go handlerowi (profil, nie host). */
-const NAJEMCA = "77777777-7777-4777-8777-777777777777";
-const assertAdmin = vi.fn(async () => ({ tenantId: NAJEMCA }));
-const loadMonetizationLedger = vi.fn(
-  async (input: { environment: string; limit: number; tenantId: string }) => ({
-    donations: [],
-    grants: [],
-    giftLinks: [],
-    environment: input.environment,
-    summary: {
-      paidTotals: [],
-      donationCount: 0,
-      pendingCount: 0,
-      activeGrants: 0,
-      activeGiftLinks: 0,
-    },
-    tenantResolved: true,
-  }),
-);
+const assertAdmin = vi.fn(async () => ({ tenantId: "77777777-7777-4777-8777-777777777777" }));
+const loadMonetizationLedger = vi.fn(async (_input: Record<string, unknown>) => ({
+  section: "donations",
+  rows: [],
+  total: 0,
+}));
 
 vi.mock("@/lib/billing/diagnostics.server", () => ({ assertAdmin }));
 vi.mock("@/lib/admin/monetization/ledger.server", () => ({ loadMonetizationLedger }));
@@ -40,33 +27,45 @@ beforeEach(() => {
 });
 
 describe("listMonetizationLedger", () => {
-  it("weryfikuje rolę admina przed odczytem", async () => {
-    await callServerFn(asSpec(listMonetizationLedger), { environment: "all", limit: 20 }, ctx());
+  it("weryfikuje rolę admina przed odczytem i czyta klientem JEGO sesji", async () => {
+    const context = ctx();
+    await callServerFn(
+      asSpec(listMonetizationLedger),
+      { environment: "all", section: "grants", page: 3, pageSize: 20 },
+      context,
+    );
     expect(assertAdmin).toHaveBeenCalledTimes(1);
-    // Najemca jedzie do warstwy danych Z BRAMKI - moduł danych nie pyta już
-    // o hosta, więc to jedyne wejście zakresu.
+    // Zakres (rola, najemca) bierze baza z sesji - klient serwisowy omijałby RLS.
     expect(loadMonetizationLedger).toHaveBeenCalledWith({
+      client: context.supabase,
       environment: "all",
-      limit: 20,
-      tenantId: NAJEMCA,
+      section: "grants",
+      page: 3,
+      pageSize: 20,
     });
   });
 
-  it("stosuje wartości domyślne", async () => {
+  it("domyślnie: wpłaty produkcyjne, pierwsza strona", async () => {
     await callServerFn(asSpec(listMonetizationLedger), {}, ctx());
-    expect(loadMonetizationLedger).toHaveBeenCalledWith({
-      environment: "all",
-      limit: 50,
-      tenantId: NAJEMCA,
-    });
+    expect(loadMonetizationLedger).toHaveBeenCalledWith(
+      expect.objectContaining({
+        environment: "live",
+        section: "donations",
+        page: 1,
+        pageSize: 50,
+      }),
+    );
   });
 
-  it("odrzuca nieznane środowisko i limit poza zakresem", async () => {
+  it("odrzuca nieznane środowisko, sekcję i rozmiar strony poza zakresem", async () => {
     await expect(
       callServerFn(asSpec(listMonetizationLedger), { environment: "staging" }, ctx()),
     ).rejects.toThrow();
     await expect(
-      callServerFn(asSpec(listMonetizationLedger), { limit: 5000 }, ctx()),
+      callServerFn(asSpec(listMonetizationLedger), { section: "orders" }, ctx()),
+    ).rejects.toThrow();
+    await expect(
+      callServerFn(asSpec(listMonetizationLedger), { pageSize: 5000 }, ctx()),
     ).rejects.toThrow();
     expect(loadMonetizationLedger).not.toHaveBeenCalled();
   });

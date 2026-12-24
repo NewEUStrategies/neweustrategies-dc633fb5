@@ -70,6 +70,7 @@ const pl = {
     paid: "Opłacone",
     failed: "Nieudane",
     refunded: "Zwrócone",
+    refund: "Zwrot",
     canceled: "Anulowane",
     paymentOrders: "Zamówienia płatnicze",
     statusFilter: "Filtr statusu",
@@ -182,6 +183,8 @@ const pl = {
     webhookSummary:
       "Zdarzenia (7 dni): {{total}}, w tym błędów {{failed}}. Ostatnie: {{last}}. Średni czas obsługi: {{avgMs}} ms.",
     ticketStats: "Opłacone: {{paid}} · biletów: {{tickets}} · oczekujące: {{pending}}",
+    ticketRevenue: "przychód netto: {{amount}}",
+    ticketStatsError: "Nie udało się policzyć zamówień biletowych.",
     webhookStats: "Przetworzone: {{processed}} · błędy: {{failed}} · w toku: {{stuck}}",
     retriesCount: "ponowienia: {{count}}",
     // Ponowna wysyłka linku do portalu klienta. Do 19.08.2026 te pięć
@@ -259,6 +262,7 @@ const en = {
     paid: "Paid",
     failed: "Failed",
     refunded: "Refunded",
+    refund: "Refund",
     canceled: "Canceled",
     paymentOrders: "Payment orders",
     statusFilter: "Status filter",
@@ -366,6 +370,8 @@ const en = {
     webhookSummary:
       "Events (7 days): {{total}}, errors {{failed}}. Last: {{last}}. Average handling time: {{avgMs}} ms.",
     ticketStats: "Paid: {{paid}} · tickets: {{tickets}} · pending: {{pending}}",
+    ticketRevenue: "net revenue: {{amount}}",
+    ticketStatsError: "Ticket orders could not be counted.",
     webhookStats: "Processed: {{processed}} · errors: {{failed}} · in progress: {{stuck}}",
     retriesCount: "retries: {{count}}",
     resendPortal: {

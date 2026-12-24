@@ -50,6 +50,9 @@ const pl = {
     couponList: "Lista kuponów",
     loading: "Wczytywanie…",
     results: "Brak wyników.",
+    statsError: "Nie udało się policzyć kuponów - liczby w kaflach są niedostępne.",
+    notChanged:
+      "Kupon nie został zmieniony - nie masz do niego uprawnień albo już nie istnieje. Odśwież listę.",
     code: "Kod",
     discount: "Rabat",
     uses: "Użycia",
@@ -135,8 +138,22 @@ const pl = {
       },
     },
     campaignLink: "Kod z kampanii",
-    redemptionsTruncated:
-      "Pokazano pierwsze {{limit}} realizacji okresu - kafle i eksport liczą tylko tę część. Zawęź okres, żeby zobaczyć wszystkie.",
+    // Jedna definicja kwot dla Realizacji i Analityki (`admin_coupon_money`).
+    money: {
+      definition:
+        "Przychód netto i rabat: tylko realizacje opłacone prawdziwą płatnością, po odjęciu zwrotów. Rezerwacje i płatności testowe się nie liczą.",
+      refunds: "Zwroty odjęte od przychodu: {{amounts}}.",
+      reserved: "Rezerwacje (bez płatności)",
+      state: "Stan",
+      states: {
+        paid: "opłacone",
+        reserved: "rezerwacja",
+        void: "płatność nieudana",
+        test: "płatność testowa",
+        unlinked: "brak zamówienia",
+      },
+      refunded: "Zwrot",
+    },
     // Kampanie kuponowe (P04): wysyłka idzie przez kampanię newslettera, którą
     // przygotowuje SERWER; status „Wysłana" ustawia dopiero zakończona wysyłka.
     campaignsFlow: {
@@ -210,8 +227,6 @@ const pl = {
       discount: "Rabat udzielony · {{currency}}",
       revenueNone: "Przychód netto",
       discountNone: "Rabat udzielony",
-      truncated:
-        "Kwoty policzone z pierwszych {{limit}} opłaconych wykorzystań okresu - zawęź okres, żeby zobaczyć pełne sumy.",
       adminOnly:
         "Przychód, rabat i konwersję opłaconą widzi administrator - dane płatności są dostępne tylko dla tej roli.",
       rankingTitle: "TOP 10 kuponów",
@@ -220,7 +235,7 @@ const pl = {
       code: "Kod",
       detailRedemptions: "Wykorzystania (z rezerwacjami)",
       detailNote:
-        "Kwot per kupon tu nie ma: nie dzielą się na waluty i obejmują rezerwacje bez płatności. Przychód i rabat pokazują kafle powyżej, osobno dla każdej waluty.",
+        "Tabela obejmuje 100 najczęściej używanych kuponów. Kwot per kupon tu nie ma: nie dzielą się na waluty i obejmują rezerwacje bez płatności. Przychód i rabat pokazują kafle powyżej, osobno dla każdej waluty.",
       noData: "Brak danych.",
     },
   },
@@ -249,6 +264,9 @@ const en: typeof pl = {
     couponList: "Coupon list",
     loading: "Loading…",
     results: "No results.",
+    statsError: "Could not count the coupons - the figures in the tiles are unavailable.",
+    notChanged:
+      "The coupon was not changed - you have no permission for it or it no longer exists. Refresh the list.",
     code: "Code",
     discount: "Discount",
     uses: "Uses",
@@ -331,8 +349,21 @@ const en: typeof pl = {
       },
     },
     campaignLink: "Code from a campaign",
-    redemptionsTruncated:
-      "Showing the first {{limit}} redemptions of the period - tiles and export count only this part. Narrow the period to see them all.",
+    money: {
+      definition:
+        "Net revenue and discount: only redemptions paid with a real payment, minus refunds. Reservations and test payments do not count.",
+      refunds: "Refunds deducted from revenue: {{amounts}}.",
+      reserved: "Reservations (unpaid)",
+      state: "State",
+      states: {
+        paid: "paid",
+        reserved: "reservation",
+        void: "payment failed",
+        test: "test payment",
+        unlinked: "no order",
+      },
+      refunded: "Refunded",
+    },
     campaignsFlow: {
       prepareSend: "Prepare sending",
       prepareSendHint:
@@ -401,8 +432,6 @@ const en: typeof pl = {
       discount: "Discount granted · {{currency}}",
       revenueNone: "Net revenue",
       discountNone: "Discount granted",
-      truncated:
-        "Amounts computed from the first {{limit}} paid redemptions of the period - narrow the period to see full totals.",
       adminOnly:
         "Revenue, discount and paid conversion are shown to an administrator only - payment data is available just to that role.",
       rankingTitle: "TOP 10 coupons",
@@ -411,7 +440,7 @@ const en: typeof pl = {
       code: "Code",
       detailRedemptions: "Redemptions (including reservations)",
       detailNote:
-        "Per-coupon amounts are not shown here: they are not split by currency and include reservations without payment. Revenue and discount are in the tiles above, separately for each currency.",
+        "The table covers the 100 most used coupons. Per-coupon amounts are not shown here: they are not split by currency and include reservations without payment. Revenue and discount are in the tiles above, separately for each currency.",
       noData: "No data.",
     },
   },

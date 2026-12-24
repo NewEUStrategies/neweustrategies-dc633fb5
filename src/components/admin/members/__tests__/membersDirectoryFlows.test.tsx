@@ -30,7 +30,10 @@ const h = vi.hoisted(() => ({
   },
   impl: new Map<string, (input: { data: Record<string, unknown> }) => Promise<unknown>>(),
   toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  auth: { loading: false, roles: ["admin"] as string[] },
 }));
+
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
 
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-start")>()),
@@ -118,6 +121,7 @@ freezeClock();
 beforeEach(async () => {
   await i18n.changeLanguage("pl");
   h.impl.clear();
+  h.auth = { loading: false, roles: ["admin"] };
   for (const fn of Object.values(h.toast)) fn.mockReset();
 });
 
@@ -407,24 +411,39 @@ describe("MembersDirectoryPanel - przepływy", () => {
     );
   });
 
-  it("filtr planu wysyła klucz planu, a lista pokazuje tylko ten plan", async () => {
+  it("filtr planu wysyła klucz planu, a lista i licznik stron są z odpowiedzi serwera", async () => {
+    // Drugi wiersz ma warstwę wyliczoną przez bazę inaczej niż klucz filtra -
+    // panel go nie odsiewa: wycinek po stronie klienta rozjeżdżał się z licznikiem.
     stub("listMembers", (data) =>
-      listResult(
-        data.tierKey === "pro"
-          ? [row({ tierKey: "pro", tierName: "Pro" }), row({ userId: "x", displayName: "Inny" })]
-          : [row()],
-      ),
+      data.tierKey === "pro"
+        ? listResult(
+            [
+              row({ tierKey: "pro", tierName: "Pro", tierSource: "organization" }),
+              row({ userId: "x", displayName: "Inny" }),
+            ],
+            51,
+          )
+        : listResult([row()]),
     );
     renderWithQueryClient(<MembersDirectoryPanel />);
     await screen.findByText("Ana Nowak");
 
     fireEvent.change(screen.getByLabelText(T("filters.tier")), { target: { value: "pro" } });
 
-    await waitFor(() =>
-      expect(calls("listMembers").at(-1)?.[0]).toMatchObject({ data: { tierKey: "pro" } }),
-    );
-    await waitFor(() => expect(screen.queryByText("Inny")).toBeNull());
-    expect(await screen.findByText("Ana Nowak")).toBeTruthy();
+    expect(await screen.findByText("Inny")).toBeTruthy();
+    expect(calls("listMembers").at(-1)?.[0]).toMatchObject({ data: { tierKey: "pro", page: 1 } });
+    expect(screen.getByText(T("source.organization"))).toBeTruthy();
+    expect(screen.getByText(T("table.page", { page: 1, pages: 3 }))).toBeTruthy();
+  });
+
+  it("redaktor widzi „brak uprawnień”, a nie „0 osób” - bez zapytania i bez synchronizacji CRM", async () => {
+    h.auth = { loading: false, roles: ["editor"] };
+    stub("listMembers", () => listResult([row()]));
+    renderWithQueryClient(<MembersDirectoryPanel />);
+    expect(screen.getByTestId("admin-only-notice")).toBeTruthy();
+    expect(screen.queryByText(T("table.count", { count: 0 }))).toBeNull();
+    expect(screen.queryByRole("button", { name: T("crm.sync") })).toBeNull();
+    expect(calls("listMembers")).toHaveLength(0);
   });
 
   it("stronicowanie: następna i poprzednia strona, z granicami", async () => {
@@ -450,6 +469,7 @@ describe("MembersDirectoryPanel - przepływy", () => {
     renderWithQueryClient(<MembersDirectoryPanel />);
     expect(await screen.findByText(T("error"))).toBeTruthy();
     expect(screen.queryByText(T("table.empty"))).toBeNull();
+    expect(screen.queryByText(T("table.count", { count: 0 }))).toBeNull();
   });
 
   it("pusta lista mówi to wprost", async () => {

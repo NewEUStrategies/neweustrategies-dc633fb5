@@ -31,6 +31,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Crown, Gift, Landmark, Layers, ShieldCheck, Tag } from "lucide-react";
 
+import { AdminOnlyNotice } from "@/components/admin/billing/AdminOnlyNotice";
+import { useAdminOnly } from "@/components/admin/billing/useAdminOnly";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KpiTile } from "@/components/admin/membership/atoms/KpiTile";
@@ -114,11 +116,17 @@ export function AdminMembershipWorkspace({
   const tm = (k: string, opts?: Record<string, unknown>) => t(`adminMembership.${k}`, opts);
   const qc = useQueryClient();
 
-  const tiersQ = useQuery(adminMembershipTiersQueryOptions());
+  // Redaktor nie zapisze warstw i nie odczyta nadań: baza oddaje mu katalog
+  // publiczny i odmowę, a panel robił z tego „Aktywne nadania 0".
+  const allowed = useAdminOnly();
+  const tiersQ = useQuery({ ...adminMembershipTiersQueryOptions(), enabled: allowed });
   // WSZYSTKIE plany (także nieaktywne i wycofane) - ten sam wpis cache co
   // katalog w Paywallu, więc zmiana ceny tam odświeża tę listę i odwrotnie.
-  const plansQ = useQuery(adminPlansAllQueryOptions());
-  const grantsPreviewQ = useQuery(adminMembershipGrantsQueryOptions());
+  const plansQ = useQuery({ ...adminPlansAllQueryOptions(), enabled: allowed });
+  const grantsPreviewQ = useQuery({
+    ...adminMembershipGrantsQueryOptions("active"),
+    enabled: allowed,
+  });
 
   const saveTierM = useSaveTierCore();
   const deleteTierM = useDeleteTier();
@@ -153,7 +161,8 @@ export function AdminMembershipWorkspace({
   const activeTiersCount = tiers.filter((tt) => tt.active).length;
   const defaultTier = tiers.find((tt) => tt.is_default);
   const mappedPlansCount = plans.filter((p) => p.tier_key).length;
-  const activeGrantsCount = (grantsPreviewQ.data ?? []).filter((g) => !g.revoked_at).length;
+  // Liczba nieznana (odczyt w toku albo nieudany) to „-", nie zero.
+  const activeGrantsCount = grantsPreviewQ.data?.counts.active ?? "-";
 
   const editingRow = tiers.find((tt) => tt.key === editingKey) ?? null;
   const editing: TierEdit | null = editingRow
@@ -265,6 +274,18 @@ export function AdminMembershipWorkspace({
       showSaveError(err, t, () => void plansQ.refetch());
     }
   };
+
+  if (!allowed) {
+    return (
+      <div className="space-y-6 p-6 font-sans">
+        <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
+          <Crown className="h-6 w-6" aria-hidden="true" />
+          {tm("title")}
+        </h1>
+        <AdminOnlyNotice />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-6 font-sans">

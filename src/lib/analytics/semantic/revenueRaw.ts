@@ -269,6 +269,19 @@ function moneyOf(raw: Record<string, unknown>, key: string): MoneyByCurrency[] |
   return parseMoneyByCurrency(raw[key]);
 }
 
+/**
+ * Kwoty od największej (przy równych - alfabetycznie), jak MRR w SQL.
+ * Pierwsza pozycja listy jest walutą główną kafla; kolejność alfabetyczna
+ * robiła główną kwotą 900 € zamiast 18 400 zł. ARPA i ARPU zostają w kolejności
+ * serwera - tam pierwsza jest waluta największego MRR, nie największej średniej.
+ */
+function largestFirst(list: MoneyByCurrency[] | null): MoneyByCurrency[] | null {
+  return (
+    list &&
+    [...list].sort((a, b) => b.amountMinor - a.amountMinor || (a.currency < b.currency ? -1 : 1))
+  );
+}
+
 export function parseRevenueSemanticSnapshot(raw: unknown): RawRevenueSnapshot | null {
   if (!isRecord(raw)) return null;
   const mix = raw.basis_mix;
@@ -285,11 +298,11 @@ export function parseRevenueSemanticSnapshot(raw: unknown): RawRevenueSnapshot |
       arr: moneyOf(raw, "arr"),
       arpa: moneyOf(raw, "arpa"),
       arpu: moneyOf(raw, "arpu"),
-      net_new_mrr: moneyOf(raw, "net_new_mrr"),
+      net_new_mrr: largestFirst(moneyOf(raw, "net_new_mrr")),
       mrr_start: moneyOf(raw, "mrr_start"),
       mrr_end: moneyOf(raw, "mrr_end"),
-      revenue_realized: moneyOf(raw, "revenue_realized"),
-      revenue_realized_orders: moneyOf(raw, "revenue_realized_orders"),
+      revenue_realized: largestFirst(moneyOf(raw, "revenue_realized")),
+      revenue_realized_orders: largestFirst(moneyOf(raw, "revenue_realized_orders")),
     },
     movements: isRecord(mv)
       ? {
@@ -370,7 +383,7 @@ export function parseRevenueEventsSummary(raw: unknown): RawRevenueEvents | null
       )
     : null;
   return {
-    ticketRevenue,
+    ticketRevenue: largestFirst(ticketRevenue),
     counts: {
       registrations: count(raw.registrations),
       paid: count(raw.paid),
@@ -590,8 +603,8 @@ export function revenueMoney(
 
 /**
  * Waluta wiodąca: filtr, a bez niego pierwsza pozycja listy AUTORYTATYWNEJ
- * (serwer porządkuje waluty - wiodąca pierwsza). Pusta lista bez filtra nie
- * ma waluty wiodącej.
+ * (wiodąca = największa kwota, patrz `largestFirst`). Pusta lista bez filtra
+ * nie ma waluty wiodącej.
  */
 function leadingCurrency(
   list: readonly MoneyByCurrency[] | null,

@@ -335,7 +335,7 @@ describe("trasa /admin/coupons/ - lista kuponów", () => {
   const PATH = "/admin/coupons";
 
   function pustaBaza(): void {
-    db().setResponse("b2b_coupons", ok([]));
+    db().setResponse("b2b_coupons", { data: [], error: null, count: 0 });
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
   }
@@ -372,19 +372,20 @@ describe("trasa /admin/coupons/ - lista kuponów", () => {
 
 describe("`/admin/coupons?code=` - lista zawężona z adresu", () => {
   it("kod z adresu staje się filtrem listy (deep link z huba)", async () => {
-    db().setResponse(
-      "b2b_coupons",
-      ok([
-        { ...kuponTestowy, id: "k-1", code: "NES-AB12" },
-        { ...kuponTestowy, id: "k-2", code: "NES-ZZ99" },
-      ]),
-    );
+    db().setResponse("b2b_coupons", {
+      data: [{ ...kuponTestowy, id: "k-1", code: "NES-AB12" }],
+      error: null,
+      count: 1,
+    });
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
     // Lista czyta `code` z zapytania rodzica (układ waliduje parametr).
     render(<CouponsListPage code="NES-AB12" />, { wrapper: ZKlientem });
     expect(await screen.findByText("NES-AB12")).toBeInTheDocument();
-    expect(screen.queryByText("NES-ZZ99")).toBeNull();
+    // Zawęża baza, od pierwszego pytania - lista nie miga wszystkimi kuponami.
+    expect(db().chainsFor("b2b_coupons")[0].argsOf("or")).toEqual([
+      'code.ilike."%NES-AB12%",name.ilike."%NES-AB12%"',
+    ]);
     expect(screen.getByDisplayValue("NES-AB12")).toBeInTheDocument();
     cleanup();
   });
@@ -396,7 +397,7 @@ describe("trasa /admin/coupons/campaigns - kampanie kuponowe", () => {
   function pustaBaza(): void {
     db().setResponse("b2b_coupon_campaigns", ok([]));
     db().setResponse("membership_tiers", ok([]));
-    db().setResponse("b2b_coupons", ok([]));
+    db().setResponse("b2b_coupons", { data: [], error: null, count: 0 });
     db().setResponse("newsletter_campaigns", ok([]));
   }
 

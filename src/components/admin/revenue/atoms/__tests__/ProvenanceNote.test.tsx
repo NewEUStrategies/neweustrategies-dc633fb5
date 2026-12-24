@@ -2,7 +2,7 @@
 // (z pełnym wynikiem po 12 miesiącach), udział kwot po cenie katalogowej,
 // chwila przeliczenia, wyłącznie transakcje produkcyjne.
 //
-// DOWÓD DATY LOKALNEJ. `data_since` to DZIEŃ, nie chwila. Test biegnie w strefie
+// DOWÓD DATY LOKALNEJ. `data_since` pokazujemy jako DZIEŃ, nie chwilę. Test biegnie w strefie
 // na zachód od Greenwich (America/New_York), gdzie `new Date("2026-03-01")`
 // (północ UTC) to wieczór 28 lutego - naiwna implementacja pokazałaby
 // „28 lutego". Zegar jest zamrożony na dacie BEZWZGLĘDNEJ, więc test nie jest
@@ -45,6 +45,13 @@ function items(): string[] {
 describe("ProvenanceNote", () => {
   it("historia krótsza niż 12 miesięcy: data LOKALNA i dzień pełnego wyniku", () => {
     render(<ProvenanceNote dataSince="2026-03-01" />);
+
+    expect(items()).toEqual(["Historia od 1 marca 2026 - wynik pełny od 1 marca 2027"]);
+  });
+
+  it("pełny znacznik czasu z RPC pokazuje ten sam lokalny dzień", () => {
+    const at = new Date(2026, 2, 1, 23, 30).toISOString();
+    render(<ProvenanceNote dataSince={at} />);
 
     expect(items()).toEqual(["Historia od 1 marca 2026 - wynik pełny od 1 marca 2027"]);
   });

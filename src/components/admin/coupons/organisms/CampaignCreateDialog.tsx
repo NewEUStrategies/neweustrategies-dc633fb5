@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePickerField } from "@/components/admin/coupons/DatePickerField";
+import { localDayEndIso } from "@/components/admin/coupons/dayRange";
 import { WHOLE_LIST_SEGMENT, mailingListOptions } from "../mailingLists";
 
 export function CampaignCreateDialog({
@@ -82,7 +83,8 @@ export function CampaignCreateDialog({
       discount_percent: kind === "percent" ? percent : null,
       discount_cents: kind === "fixed" ? cents : null,
       currency: kind === "fixed" ? currency.toUpperCase() : null,
-      valid_until: validUntil ? validUntil.toISOString() : null,
+      // Kalendarz oddaje PÓŁNOC wybranego dnia, a „ważne do" obejmuje cały dzień.
+      valid_until: localDayEndIso(validUntil),
       grants_tier_key: tierKey || null,
       grants_duration_days: durationDays && tierKey ? Number(durationDays) : null,
       newsletter_segment: segment === WHOLE_LIST_SEGMENT ? null : segment,

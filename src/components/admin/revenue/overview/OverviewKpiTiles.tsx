@@ -171,7 +171,8 @@ export function OverviewKpiTiles({
               entry={entries.get(spec.metricId)}
               previous={previous.get(spec.metricId) ?? null}
               money={data.money[spec.metricId]}
-              currency={currency}
+              // Liczba kafla jest w walucie migawki - podpis w tej samej.
+              currency={currency ?? data.ratioCurrency}
               lang={lang}
               locked={!canSeeTile(spec, roles)}
             />

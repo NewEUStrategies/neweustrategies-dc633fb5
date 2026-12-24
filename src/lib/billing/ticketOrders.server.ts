@@ -17,6 +17,8 @@ export interface TicketOrderRow {
   /** Identyfikator transakcji u operatora (Paddle) - klucz do historii. */
   transactionId: string | null;
   amountCents: number;
+  /** Zwrócona część - przy zwrocie częściowym status zostaje `paid`. */
+  refundedCents: number;
   currency: string;
   /** Liczba biletów w zamówieniu (domyślnie 1 - jeden RSVP na konto). */
   tickets: number;
@@ -65,6 +67,7 @@ type OrderRecord = Pick<
   | "provider"
   | "provider_intent_id"
   | "amount_cents"
+  | "refunded_amount_cents"
   | "currency"
   | "paid_at"
   | "created_at"
@@ -130,8 +133,9 @@ function positiveInt(source: Json, key: string): number {
 }
 
 /**
- * Lista zamówień biletowych tenanta, najnowsze pierwsze, wraz z danymi
- * wydarzenia i kupującego. Braki w słownikach (usunięte wydarzenie, profil bez
+ * Strona zamówień biletowych tenanta w JEDNYM środowisku operatora, najnowsze
+ * pierwsze, wraz z danymi wydarzenia i kupującego. Bez środowiska zakupy
+ * testowe stały obok prawdziwych (liczby i kwoty: RPC `admin_ticket_order_stats`). Braki w słownikach (usunięte wydarzenie, profil bez
  * nazwy) degradują się do `null` zamiast wywalać całą listę.
  *
  * KUPUJĄCY: ADRES Z ZAMÓWIENIA, NAZWA Z PROFILU. Do 17.11.2026 słownik
@@ -148,18 +152,21 @@ function positiveInt(source: Json, key: string): number {
  */
 export async function loadTicketOrders(
   supabase: SupabaseClient,
-  limit: number,
+  options: { environment: "live" | "sandbox"; limit: number; offset?: number },
 ): Promise<TicketOrderRow[]> {
+  const offset = options.offset ?? 0;
   const { data, error } = await supabase
     .from("payment_orders")
     .select(
-      "id,user_id,anonymized_at,status,provider,provider_intent_id,amount_cents,currency,paid_at,created_at,metadata,receipt_email",
+      "id,user_id,anonymized_at,status,provider,provider_intent_id,amount_cents,refunded_amount_cents,currency,paid_at,created_at,metadata,receipt_email",
     )
     .eq("kind", "one_time")
+    .eq("environment", options.environment)
     // Bilet rozpoznajemy po metadanych - te same, które czyta webhook.
     .not("metadata->>event_id", "is", null)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .order("id")
+    .range(offset, offset + options.limit - 1);
   if (error) throw new Error(error.message);
 
   const orders = (data ?? []) as OrderRecord[];
@@ -246,6 +253,7 @@ export async function loadTicketOrders(
         provider: order.provider,
         transactionId: order.provider_intent_id,
         amountCents: order.amount_cents,
+        refundedCents: order.refunded_amount_cents,
         currency: (order.currency || "PLN").toUpperCase(),
         tickets: positiveInt(order.metadata, "quantity"),
         couponCode: str(order.metadata, "coupon_code"),

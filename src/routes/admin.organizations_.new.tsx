@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AdminOnlyNotice } from "@/components/admin/billing/AdminOnlyNotice";
+import { useAdminOnly } from "@/components/admin/billing/useAdminOnly";
 import { useMembershipTiers, tierName, type MembershipTierRow } from "@/lib/billing/tiers";
 import { createOrganization } from "@/lib/admin/membership-admin";
 import { ensureI18n as ensureAdminOrganizationsI18n } from "@/lib/i18n-admin-organizations";
@@ -28,7 +30,7 @@ import {
 } from "@/lib/organizations/teamSeats";
 import { TeamSeatCapNotice } from "@/components/admin/organizations/TeamSeatCapNotice";
 
-export const Route = createFileRoute("/admin/organizations/new")({
+export const Route = createFileRoute("/admin/organizations_/new")({
   component: AdminOrganizationNewPage,
 });
 
@@ -43,6 +45,7 @@ function AdminOrganizationNewPage() {
   const L = tr(lang);
   const navigate = useNavigate();
 
+  const allowed = useAdminOnly();
   const tiersQ = useMembershipTiers();
   const tiers: MembershipTierRow[] = useMemo(() => tiersQ.data ?? [], [tiersQ.data]);
   // Progi organizacyjne (`corporate_seats` albo ranga >= 30) - z Zespołem (I9b).
@@ -96,6 +99,15 @@ function AdminOrganizationNewPage() {
           : err.message,
       ),
   });
+
+  // Zapis odrzuci baza (RLS: administrator) - mówimy to przed wypełnieniem formularza.
+  if (!allowed) {
+    return (
+      <div className="mx-auto max-w-5xl p-5">
+        <AdminOnlyNotice />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-5">

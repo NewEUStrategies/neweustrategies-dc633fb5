@@ -25,6 +25,7 @@ interface TicketOrderView {
   buyerAnonymized: boolean;
   tickets: number;
   amountCents: number;
+  refundedCents: number;
   currency: string;
   couponCode: string | null;
   status: string;
@@ -47,6 +48,17 @@ vi.mock("react-i18next", async () => {
   return stubs.reactI18nextStub(() => h.lang.current);
 });
 vi.mock("@/lib/i18n-admin-billing", () => ({}));
+vi.mock("@/lib/i18n-admin-only", () => ({ ensureI18n: () => undefined }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: () =>
+      Promise.resolve(
+        h.ordersError.current
+          ? { data: null, error: h.ordersError.current }
+          : { data: { total: 1, paid: 1, pending: 0, tickets: 1, revenue: [] }, error: null },
+      ),
+  },
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
 vi.mock("@/lib/billing/ticketOrders.functions", () => ({
   listTicketOrders: () =>
@@ -74,6 +86,7 @@ function ticketOrder(overrides: Partial<TicketOrderView> = {}): TicketOrderView 
     buyerAnonymized: false,
     tickets: 1,
     amountCents: 19900,
+    refundedCents: 0,
     currency: "PLN",
     couponCode: null,
     status: "paid",

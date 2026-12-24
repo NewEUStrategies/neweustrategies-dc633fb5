@@ -205,7 +205,9 @@ describe("„brak danych” mówi, czego brakuje", () => {
   });
 
   it("NRR przed rokiem od początku księgi - „historia od … - wynik pełny od …”", async () => {
-    h.fetchSnapshot.mockResolvedValue(metricsSnapshot("admin", { dataSince: "2026-03-01" }));
+    h.fetchSnapshot.mockResolvedValue(
+      metricsSnapshot("admin", { dataSince: "2026-03-01T10:15:00+00:00" }),
+    );
     renderTab();
     const card = await screen.findByTestId("metrics-missing");
     expect(

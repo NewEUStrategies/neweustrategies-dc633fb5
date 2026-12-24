@@ -369,6 +369,27 @@ describe("CouponCreateDialog - ladunek zapisu", () => {
     expect(typeof iso).toBe("string");
     expect(new Date(String(iso)).getDate()).toBe(15);
   });
+
+  it("„wazne do” obejmuje CALY wybrany dzien, a „wazne od” zaczyna sie o polnocy", async () => {
+    renderDialog();
+    fireEvent.change(pole("adminCoupons.code"), { target: { value: "NES-DZIEN" } });
+    // Po wyborze przycisk zmienia napis na date, wiec pierwszy wolny to kolejne pole.
+    const wybierzPietnasty = async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: /Wybierz dat/ })[0]);
+      const komorka = await screen.findByRole("gridcell", { name: "15" });
+      fireEvent.click(komorka.querySelector("button") ?? komorka);
+      fireEvent.keyDown(komorka, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("gridcell", { name: "15" })).toBeNull());
+    };
+    await wybierzPietnasty();
+    await wybierzPietnasty();
+    fireEvent.click(zapisz());
+    await waitFor(() => expect(insertPayload()).toBeDefined());
+    const od = new Date(String(insertPayload().valid_from));
+    const koniec = new Date(String(insertPayload().valid_until));
+    expect([od.getDate(), od.getHours(), od.getMinutes()]).toEqual([15, 0, 0]);
+    expect([koniec.getDate(), koniec.getHours(), koniec.getMinutes()]).toEqual([15, 23, 59]);
+  });
 });
 
 describe("CouponCreateDialog - wynik zapisu", () => {

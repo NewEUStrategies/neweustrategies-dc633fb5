@@ -20,7 +20,7 @@
 // ŚWIADOMIE NIE ATRAPUJEMY `ticketOrders.server` - to sąsiad, nie granica.
 // Atrapą jest wyłącznie klient bazy (`supabaseFromStub`), więc przez test
 // przechodzi PRAWDZIWE zapytanie: widać w nim, że `limit` z walidatora dojechał
-// do ogniwa `.limit()`, a `orderId` do `.eq("id", ...)`. Test na atrapie
+// do ogniwa `.range()`, a `orderId` do `.eq("id", ...)`. Test na atrapie
 // sąsiada dowodziłby wyłącznie tego, że handler woła atrapę.
 //
 // CZEGO TEN PLIK NIE DOWODZI: AUTORYZACJI. Harness nie uruchamia middleware
@@ -70,6 +70,7 @@ function zamowienie(over: Record<string, unknown> = {}): Record<string, unknown>
     provider: "stripe",
     provider_intent_id: "pi_test_1",
     amount_cents: 12000,
+    refunded_amount_cents: 0,
     currency: "pln",
     paid_at: "2026-08-20T10:05:00.000Z",
     created_at: "2026-08-20T10:00:00.000Z",
@@ -81,10 +82,11 @@ function zamowienie(over: Record<string, unknown> = {}): Record<string, unknown>
   };
 }
 
-/** Argumenty ogniwa `.limit()` z ostatniego łańcucha dla tabeli. */
-function limitOstatniego(table: string): unknown[] | undefined {
-  const args = db.lastChain(table)?.argsOf("limit");
-  return args ? [...args] : undefined;
+/** Argumenty wszystkich ogniw danej metody w ostatnim łańcuchu tabeli. */
+function ogniwa(table: string, method: string): unknown[][] {
+  return (db.lastChain(table)?.calls ?? [])
+    .filter((call) => call.method === method)
+    .map((call) => [...call.args]);
 }
 
 function waliduj(fn: unknown, input: unknown): unknown {
@@ -137,6 +139,11 @@ describe("walidator listy zamówień", () => {
     expect(() => waliduj(listTicketOrders, { limit: 100000 })).toThrow();
   });
 
+  it("odrzuca obce środowisko i ujemny początek strony", () => {
+    expect(() => waliduj(listTicketOrders, { environment: "test" })).toThrow();
+    expect(() => waliduj(listTicketOrders, { offset: -1 })).toThrow();
+  });
+
   it("odrzuca ułamek i napis", () => {
     expect(() => waliduj(listTicketOrders, { limit: 10.5 })).toThrow();
     expect(() => waliduj(listTicketOrders, { limit: "50" })).toThrow();
@@ -174,18 +181,23 @@ describe("walidator historii zamówienia", () => {
 });
 
 describe("lista zamówień - co handler robi z argumentami", () => {
-  it("bez `limit` pyta o 200 wierszy", async () => {
-    // Domyślna wartość żyje w handlerze (`data.limit ?? 200`) - to jedyne
-    // miejsce, w którym da się ją sprawdzić.
+  it("bez ładunku pyta o pierwszą stronę zamówień PRODUKCYJNYCH", async () => {
+    // Wartości domyślne żyją w handlerze - to jedyne miejsce, w którym da się
+    // je sprawdzić.
     await callServerFn(listTicketOrders, { context: KONTEKST });
 
-    expect(limitOstatniego(ORDERS)).toEqual([200]);
+    expect(ogniwa(ORDERS, "range")).toEqual([[0, 49]]);
+    expect(ogniwa(ORDERS, "eq")).toContainEqual(["environment", "live"]);
   });
 
-  it("podany `limit` dojeżdża do zapytania", async () => {
-    await callServerFn(listTicketOrders, { data: { limit: 25 }, context: KONTEKST });
+  it("środowisko, rozmiar i początek strony dojeżdżają do zapytania", async () => {
+    await callServerFn(listTicketOrders, {
+      data: { environment: "sandbox", limit: 25, offset: 50 },
+      context: KONTEKST,
+    });
 
-    expect(limitOstatniego(ORDERS)).toEqual([25]);
+    expect(ogniwa(ORDERS, "range")).toEqual([[50, 74]]);
+    expect(ogniwa(ORDERS, "eq")).toContainEqual(["environment", "sandbox"]);
   });
 
   it("zapytanie idzie klientem Z KONTEKSTU (sesja admina), nie rolą serwisową", async () => {

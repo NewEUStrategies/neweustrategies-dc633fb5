@@ -1,24 +1,16 @@
 // Molekuła: tabela przydziałów członkostwa.
 import { useTranslation } from "react-i18next";
-import {
-  donationEnvironmentIndex,
-  grantEnvironment,
-  grantStatus,
-  type DonationLedgerRow,
-  type GrantLedgerRow,
-} from "@/lib/admin/monetization/model";
+import { grantStatus, type GrantLedgerRow } from "@/lib/admin/monetization/model";
 import { EnvironmentBadge } from "../atoms/EnvironmentBadge";
 import { LedgerStatusPill } from "../atoms/LedgerStatusPill";
 import { grantTone } from "../atoms/toneMap";
 
 export function GrantsLedgerTable({
   rows,
-  donations,
   lang,
   now,
 }: {
   rows: readonly GrantLedgerRow[];
-  donations: readonly DonationLedgerRow[];
   lang: "pl" | "en";
   now: Date;
 }) {
@@ -28,7 +20,6 @@ export function GrantsLedgerTable({
       <p className="text-sm text-muted-foreground">{t("adminMonetization.empty", { lng: lang })}</p>
     );
   }
-  const index = donationEnvironmentIndex(donations);
   return (
     <table className="w-full text-sm" data-testid="grants-table">
       <thead>
@@ -44,15 +35,14 @@ export function GrantsLedgerTable({
       <tbody>
         {rows.map((row) => {
           const status = grantStatus(row, now);
-          const environment = grantEnvironment(row, index);
           return (
             <tr key={row.id} className="border-t border-border">
               <td className="py-2 font-medium uppercase">{row.tierKey}</td>
               <td className="py-2 text-muted-foreground">{row.source}</td>
               <td className="py-2">
                 <EnvironmentBadge
-                  environment={environment}
-                  label={t(`adminMonetization.environment.${environment}`, { lng: lang })}
+                  environment={row.environment}
+                  label={t(`adminMonetization.environment.${row.environment}`, { lng: lang })}
                 />
               </td>
               <td className="py-2">

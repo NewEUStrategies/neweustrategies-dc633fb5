@@ -3,7 +3,7 @@
 // 5/h, sanitizowany author_display - nigdy pełny e-mail, powiadomienie
 // hosta). Lista przez list_qa_questions: porządek priorytet Pro (flaga
 // qa_priority) > głosy > starszeństwo, licznik głosów w jednej podróży.
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -88,7 +88,7 @@ const QA_QUESTIONS_BUDGET_MS = 700;
 const NO_SESSION: PublicQaSession | null = null;
 const NO_QUESTIONS: PublicQaQuestion[] = [];
 
-export const Route = createFileRoute("/qa/$slug")({
+export const Route = createFileRoute("/qa_/$slug")({
   component: QaDetail,
   // ── DWIE RÓŻNE PRAWDY, DWIE RÓŻNE ODPOWIEDZI ─────────────────────────────
   // Loader ROZDZIELA „tej sesji nie ma" od „backend nie odpowiada":
@@ -239,7 +239,7 @@ function QaSessionNotFound() {
 function QaDetail() {
   // Rejestracja słowników w chunku trasy (nie w entry) - patrz lib/i18n-*.
   ensureCommunityI18n();
-  const { slug } = useParams({ from: "/qa/$slug" });
+  const { slug } = Route.useParams();
   const { t, i18n } = useTranslation();
   const lang = (i18n.language.startsWith("en") ? "en" : "pl") as "pl" | "en";
   const modules = useCommunityModules();

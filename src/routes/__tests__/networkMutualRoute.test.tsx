@@ -116,7 +116,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 
 import { renderRoute, routeHead } from "@/test/routeHarness";
-import { Route as MutualRoute } from "@/routes/network.mutual.$userId";
+import { Route as MutualRoute } from "@/routes/network_.mutual.$userId";
 
 const TARGET_ID = NETWORK_IDS.peer;
 const PAGE_SIZE = 48;

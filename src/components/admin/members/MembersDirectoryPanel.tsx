@@ -29,6 +29,8 @@ import { billingKeys } from "@/lib/billing/keys";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { uiLocale } from "@/lib/i18n/format";
 import { AppLink } from "@/components/atoms/AppLink";
+import { AdminOnlyNotice } from "@/components/admin/billing/AdminOnlyNotice";
+import { useAdminOnly } from "@/components/admin/billing/useAdminOnly";
 import { MemberBillingDetails } from "./MemberBillingDetails";
 import { MemberTierDialog } from "./MemberTierDialog";
 import { memberMoney } from "./memberMoney";
@@ -38,6 +40,7 @@ const ALL = "__all__";
 
 function sourceTone(source: MemberDirectoryRow["tierSource"]): string {
   if (source === "grant") return "bg-brand/15 text-brand-ink dark:text-brand";
+  if (source === "organization") return "bg-sky-500/12 text-sky-700 dark:text-sky-400";
   if (source === "subscription") return "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400";
   return "bg-muted text-muted-foreground";
 }
@@ -45,6 +48,7 @@ function sourceTone(source: MemberDirectoryRow["tierSource"]): string {
 export function MembersDirectoryPanel() {
   const { t, i18n } = useTranslation();
   const locale = uiLocale(i18n.language);
+  const allowed = useAdminOnly({ superAdmin: true });
 
   const [search, setSearch] = useState<string>("");
   const [tier, setTier] = useState<string>(ALL);
@@ -68,12 +72,12 @@ export function MembersDirectoryPanel() {
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: billingKeys.admin.membersDirectory(params),
     queryFn: () => membersFn({ data: params }),
+    enabled: allowed,
   });
 
-  const rows = useMemo(() => {
-    const all = data?.rows ?? [];
-    return tier === ALL ? all : all.filter((row) => row.tierKey === tier);
-  }, [data, tier]);
+  // Warstwę filtruje baza, razem z licznikiem stron - wycinek po stronie
+  // klienta pokazywał tylko trafienia z bieżącej strony.
+  const rows = data?.rows ?? [];
 
   const syncCursor = useRef<string | null>(null);
   const syncTotals = useRef({ people: 0, companies: 0, skipped: 0 });
@@ -125,210 +129,222 @@ export function MembersDirectoryPanel() {
             {t("adminMembers.subtitle")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="rounded-[6px]"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-          >
-            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("adminMembers.refresh")}
-          </Button>
-          <Button
-            type="button"
-            className="rounded-[6px]"
-            onClick={() => crmSync.mutate()}
-            disabled={crmSync.isPending}
-          >
-            <Users className="mr-2 h-4 w-4" aria-hidden="true" />
-            {crmSync.isPending ? t("adminMembers.crm.syncing") : t("adminMembers.crm.sync")}
-          </Button>
-        </div>
+        {allowed ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-[6px]"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("adminMembers.refresh")}
+            </Button>
+            <Button
+              type="button"
+              className="rounded-[6px]"
+              onClick={() => crmSync.mutate()}
+              disabled={crmSync.isPending}
+            >
+              <Users className="mr-2 h-4 w-4" aria-hidden="true" />
+              {crmSync.isPending ? t("adminMembers.crm.syncing") : t("adminMembers.crm.sync")}
+            </Button>
+          </div>
+        ) : null}
       </header>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search
-            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            className="h-12 rounded-[6px] pl-9"
-            placeholder={t("adminMembers.filters.search")}
-            aria-label={t("adminMembers.filters.search")}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-        <Select
-          value={tier}
-          onValueChange={(value) => {
-            setTier(value);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            className="h-12 w-[220px] rounded-[6px]"
-            aria-label={t("adminMembers.filters.tier")}
-          >
-            <SelectValue placeholder={t("adminMembers.filters.allTiers")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("adminMembers.filters.allTiers")}</SelectItem>
-            {(data?.tiers ?? []).map((entry) => (
-              <SelectItem key={entry.key} value={entry.key}>
-                {entry.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {allowed ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[240px] flex-1">
+              <Search
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                className="h-12 rounded-[6px] pl-9"
+                placeholder={t("adminMembers.filters.search")}
+                aria-label={t("adminMembers.filters.search")}
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <Select
+              value={tier}
+              onValueChange={(value) => {
+                setTier(value);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger
+                className="h-12 w-[220px] rounded-[6px]"
+                aria-label={t("adminMembers.filters.tier")}
+              >
+                <SelectValue placeholder={t("adminMembers.filters.allTiers")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>{t("adminMembers.filters.allTiers")}</SelectItem>
+                {(data?.tiers ?? []).map((entry) => (
+                  <SelectItem key={entry.key} value={entry.key}>
+                    {entry.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-      {isError ? (
-        <p className="rounded-[6px] bg-destructive/10 p-4 text-sm text-destructive">
-          {t("adminMembers.error")}
-        </p>
-      ) : null}
+          {isError ? (
+            <p className="rounded-[6px] bg-destructive/10 p-4 text-sm text-destructive">
+              {t("adminMembers.error")}
+            </p>
+          ) : null}
 
-      <div className="overflow-x-auto rounded-[6px] border border-border">
-        <table className="w-full min-w-[880px] text-left text-sm">
-          <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3">{t("adminMembers.table.member")}</th>
-              <th className="px-4 py-3">{t("adminMembers.table.tier")}</th>
-              <th className="px-4 py-3">{t("adminMembers.table.source")}</th>
-              <th className="px-4 py-3">{t("adminMembers.table.paid")}</th>
-              <th className="px-4 py-3">{t("adminMembers.table.lastPayment")}</th>
-              <th className="px-4 py-3">{t("adminMembers.table.crm")}</th>
-              <th className="px-4 py-3 text-right">{t("adminMembers.table.actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {/* Przy błędzie odczytu komunikat stoi nad tabelą, a ciało zostaje
+          <div className="overflow-x-auto rounded-[6px] border border-border">
+            <table className="w-full min-w-[880px] text-left text-sm">
+              <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">{t("adminMembers.table.member")}</th>
+                  <th className="px-4 py-3">{t("adminMembers.table.tier")}</th>
+                  <th className="px-4 py-3">{t("adminMembers.table.source")}</th>
+                  <th className="px-4 py-3">{t("adminMembers.table.paid")}</th>
+                  <th className="px-4 py-3">{t("adminMembers.table.lastPayment")}</th>
+                  <th className="px-4 py-3">{t("adminMembers.table.crm")}</th>
+                  <th className="px-4 py-3 text-right">{t("adminMembers.table.actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* Przy błędzie odczytu komunikat stoi nad tabelą, a ciało zostaje
                 puste: wiersz „brak członków spełniających kryteria" twierdziłby,
                 że ich nie ma. */}
-            {isLoading ? (
-              <tr>
-                <td className="px-4 py-6 text-muted-foreground" colSpan={7}>
-                  {t("adminMembers.table.loading")}
-                </td>
-              </tr>
-            ) : isError ? null : rows.length === 0 ? (
-              <tr>
-                <td className="px-4 py-6 text-muted-foreground" colSpan={7}>
-                  {t("adminMembers.table.empty")}
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <Fragment key={row.userId}>
-                  <tr className="border-t border-border align-middle">
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{row.displayName ?? row.email}</div>
-                      <div className="text-xs text-muted-foreground">{row.email}</div>
-                    </td>
-                    <td className="px-4 py-3 font-medium">{row.tierName}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-[6px] px-2 py-1 text-xs font-medium ${sourceTone(row.tierSource)}`}
-                      >
-                        {t(`adminMembers.source.${row.tierSource}`)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {[
-                        money(row.paidCents, row.currency),
-                        ...row.paidOther.map((part) => money(part.cents, part.currency)),
-                      ].join(" + ")}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {row.lastPaymentAt
-                        ? new Date(row.lastPaymentAt).toLocaleDateString(locale)
-                        : t("adminMembers.table.never")}
-                    </td>
-                    <td className="px-4 py-3">
-                      {row.crmLeadId ? (
-                        <AppLink
-                          href={`/admin/crm/${row.crmLeadId}`}
-                          className="text-primary underline underline-offset-2"
-                        >
-                          {row.crmCompanyName ?? t("adminMembers.crm.open")}
-                        </AppLink>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {t("adminMembers.crm.missing")}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="rounded-[6px]"
-                          onClick={() => setExpanded(expanded === row.userId ? null : row.userId)}
-                        >
-                          {expanded === row.userId
-                            ? t("adminMembers.details.hide")
-                            : t("adminMembers.details.show")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="rounded-[6px]"
-                          onClick={() => setEditing(row)}
-                        >
-                          {t("adminMembers.grant.open")}
-                        </Button>
-                      </div>
+                {isLoading ? (
+                  <tr>
+                    <td className="px-4 py-6 text-muted-foreground" colSpan={7}>
+                      {t("adminMembers.table.loading")}
                     </td>
                   </tr>
-                  {expanded === row.userId ? (
-                    <tr className="border-t border-border">
-                      <td colSpan={7} className="p-3">
-                        <MemberBillingDetails userId={row.userId} />
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                ) : isError ? null : rows.length === 0 ? (
+                  <tr>
+                    <td className="px-4 py-6 text-muted-foreground" colSpan={7}>
+                      {t("adminMembers.table.empty")}
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row) => (
+                    <Fragment key={row.userId}>
+                      <tr className="border-t border-border align-middle">
+                        <td className="px-4 py-3">
+                          <div className="font-medium">{row.displayName ?? row.email}</div>
+                          <div className="text-xs text-muted-foreground">{row.email}</div>
+                        </td>
+                        <td className="px-4 py-3 font-medium">{row.tierName}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex items-center rounded-[6px] px-2 py-1 text-xs font-medium ${sourceTone(row.tierSource)}`}
+                          >
+                            {t(`adminMembers.source.${row.tierSource}`)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          {[
+                            money(row.paidCents, row.currency),
+                            ...row.paidOther.map((part) => money(part.cents, part.currency)),
+                          ].join(" + ")}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {row.lastPaymentAt
+                            ? new Date(row.lastPaymentAt).toLocaleDateString(locale)
+                            : t("adminMembers.table.never")}
+                        </td>
+                        <td className="px-4 py-3">
+                          {row.crmLeadId ? (
+                            <AppLink
+                              href={`/admin/crm/${row.crmLeadId}`}
+                              className="text-primary underline underline-offset-2"
+                            >
+                              {row.crmCompanyName ?? t("adminMembers.crm.open")}
+                            </AppLink>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              {t("adminMembers.crm.missing")}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-[6px]"
+                              onClick={() =>
+                                setExpanded(expanded === row.userId ? null : row.userId)
+                              }
+                            >
+                              {expanded === row.userId
+                                ? t("adminMembers.details.hide")
+                                : t("adminMembers.details.show")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="rounded-[6px]"
+                              onClick={() => setEditing(row)}
+                            >
+                              {t("adminMembers.grant.open")}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                      {expanded === row.userId ? (
+                        <tr className="border-t border-border">
+                          <td colSpan={7} className="p-3">
+                            <MemberBillingDetails userId={row.userId} />
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-        <span>{t("adminMembers.table.count", { count: data?.total ?? 0 })}</span>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-[6px]"
-            disabled={page <= 1}
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-          >
-            {t("adminMembers.table.prev")}
-          </Button>
-          <span>{t("adminMembers.table.page", { page, pages })}</span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-[6px]"
-            disabled={page >= pages}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            {t("adminMembers.table.next")}
-          </Button>
-        </div>
-      </div>
+          {isError ? null : (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>{data ? t("adminMembers.table.count", { count: data.total }) : null}</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-[6px]"
+                  disabled={page <= 1}
+                  onClick={() => setPage((value) => Math.max(1, value - 1))}
+                >
+                  {t("adminMembers.table.prev")}
+                </Button>
+                <span>{t("adminMembers.table.page", { page, pages })}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-[6px]"
+                  disabled={page >= pages}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  {t("adminMembers.table.next")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <AdminOnlyNotice />
+      )}
 
       <MemberTierDialog
         member={editing}

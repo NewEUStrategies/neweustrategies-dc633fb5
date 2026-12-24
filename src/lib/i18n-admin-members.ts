@@ -31,8 +31,9 @@ const pl = {
       never: "Brak",
     },
     source: {
-      grant: "Nadanie ręczne",
+      grant: "Nadanie",
       subscription: "Subskrypcja",
+      organization: "Miejsce w organizacji",
       default: "Plan domyślny",
     },
     details: {
@@ -108,8 +109,9 @@ const en = {
       never: "None",
     },
     source: {
-      grant: "Manual grant",
+      grant: "Grant",
       subscription: "Subscription",
+      organization: "Organization seat",
       default: "Default plan",
     },
     details: {

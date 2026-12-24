@@ -6,10 +6,10 @@
 //   1. FILTR, KTORY KLAMIE. „Wygasle" liczy sie wzgledem `valid_until`
 //      i BIEZACEJ chwili. Odwrocone porownanie pokazuje jako wygasle wszystkie
 //      kody wazne - i ktos zaczyna wystawiac nowe zamiast istniejacych.
-//   2. KAFELKI LICZONE Z PRZEFILTROWANEJ LISTY. Cztery liczby na gorze maja
-//      opisywac CALY zbior kuponow, nie biezacy widok. Policzone ze
-//      `filtered` pokazywalyby „aktywnych: 0" po wpisaniu czegokolwiek
-//      w wyszukiwarke.
+//   2. KAFELKI LICZONE Z WCZYTANYCH WIERSZY. Cztery liczby na gorze maja
+//      opisywac CALY zbior kuponow, nie biezaca strone. Do 2026-12 liczyly sie
+//      z pierwszego 1000 wierszy (sufit PostgREST), tak samo jak wyszukiwarka -
+//      starszych kodow z duzej kampanii nie dalo sie znalezc.
 //   3. RABAT POKAZANY W ZLYCH JEDNOSTKACH. Kwoty siedza w bazie w GROSZACH.
 //      Pominiety podzial przez 100 zamienia 10,00 PLN w 1000 PLN - i taki
 //      kupon idzie do klienta.
@@ -32,7 +32,13 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { fail, ok, type SupabaseFromStub } from "@/test/supabaseChain";
+import {
+  fail,
+  ok,
+  type RecordedChain,
+  type SupabaseFromStub,
+  type SupabaseResult,
+} from "@/test/supabaseChain";
 import { analyticsCouponsKey, analyticsStatusKey } from "@/lib/analytics/queryKeys";
 import { freezeClock } from "@/test/time";
 import type { ExtRow } from "../CouponsListPage";
@@ -52,6 +58,8 @@ freezeClock();
 
 const h = vi.hoisted(() => ({
   from: null as unknown,
+  /** `admin_coupon_stats` - kafle z calej tabeli. */
+  rpc: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   ensureI18n: vi.fn(),
@@ -83,7 +91,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const from = supabaseFromStub();
   h.from = from;
-  return { supabase: { from: from.from } };
+  return { supabase: { from: from.from, rpc: h.rpc } };
 });
 
 vi.mock("@/components/ui/select", async () =>
@@ -183,8 +191,43 @@ function kupon(over: Partial<ExtRow> = {}): ExtRow {
   };
 }
 
+const jestZapisem = (chain: RecordedChain) =>
+  chain.has("update") || chain.has("delete") || chain.has("insert");
+
+/** Strona listy tak, jak oddaje ja PostgREST: filtr, licznik calosci, wycinek. */
+function strona(chain: RecordedChain, rows: ExtRow[]): SupabaseResult {
+  const fraza = /code\.ilike\."%(.*)%",name/.exec(String(chain.argsOf("or")?.[0] ?? ""))?.[1];
+  const aktywne = chain.argsOf("eq")?.[1];
+  const granica = chain.argsOf("lt")?.[1];
+  const pasuje = rows.filter(
+    (c) =>
+      (fraza === undefined ||
+        [c.code, c.name ?? ""].some((v) => v.toLowerCase().includes(fraza.toLowerCase()))) &&
+      (aktywne === undefined || c.active === aktywne) &&
+      (granica === undefined || (c.valid_until !== null && c.valid_until < String(granica))),
+  );
+  const [od, doWiersza] = (chain.argsOf("range") ?? [0, 49]) as [number, number];
+  return { data: pasuje.slice(od, doWiersza + 1), error: null, count: pasuje.length };
+}
+
+/** Odpowiedz listy; zapisy trafiaja w jeden wiersz. */
+function kupony(rows: ExtRow[]) {
+  return (chain: RecordedChain): SupabaseResult =>
+    jestZapisem(chain) ? ok([{ id: "zmieniony" }]) : strona(chain, rows);
+}
+
+function statystyki(rows: ExtRow[]) {
+  return {
+    total: rows.length,
+    active: rows.filter((c) => c.active).length,
+    expired: rows.filter((c) => c.valid_until === PRZESZLOSC).length,
+    redemptions: rows.reduce((suma, c) => suma + c.redemptions_count, 0),
+  };
+}
+
 function withData(rows: ExtRow[]): void {
-  db().setResponse("b2b_coupons", (chain) => (chain.has("select") ? ok(rows) : ok(null)));
+  db().setResponse("b2b_coupons", kupony(rows));
+  h.rpc.mockResolvedValue({ data: statystyki(rows), error: null });
   db().setResponse(
     "access_plans",
     ok([{ id: "plan-1", name_pl: "Plan", name_en: "Plan", active: true }]),
@@ -215,6 +258,8 @@ function kafelek(etykieta: string): string {
 
 beforeEach(() => {
   db().reset();
+  h.rpc.mockReset();
+  h.rpc.mockResolvedValue({ data: statystyki([]), error: null });
   h.lang = "pl";
   h.tenantId = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
   h.toastSuccess.mockReset();
@@ -255,13 +300,44 @@ describe("CouponsListPage - odczyt i stany", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("odczyt kuponow jest posortowany od najnowszych i ma twardy limit", async () => {
-    // Limit chroni panel przed sciagnieciem dziesiatek tysiecy kodow kampanii
-    // masowej do przegladarki - bez niego strona po prostu zamiera.
+  it("odczyt idzie STRONAMI, od najnowszych, w stalej kolejnosci", async () => {
+    // `created_at` powtarza sie w calej hurtowej kampanii - bez `id` ten sam kod
+    // wracalby na dwoch stronach, a inny nie pojawilby sie nigdzie.
     await renderPage([]);
     const chain = db().lastChain("b2b_coupons");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([1000]);
+    expect(chain?.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: true }],
+    ]);
+    expect(chain?.argsOf("range")).toEqual([0, 49]);
+    expect(chain?.argsOf("select")?.[1]).toEqual({ count: "exact" });
+  });
+
+  it("KOD SPOZA pierwszego 1000 jest osiagalny: stronami i wyszukiwarka", async () => {
+    const wszystkie = Array.from({ length: 1301 }, (_, i) =>
+      kupon({ id: `k-${i}`, code: `K-${i}` }),
+    );
+    await renderPage(wszystkie);
+    await screen.findByText("K-0");
+    expect(kafelek("adminCoupons.total")).toBe("1301");
+    expect(kafelek("adminCoupons.totalRedemptions")).toBe(String(1301 * 7));
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    expect(await screen.findByText("K-50")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
+      target: { value: "k-1300" },
+    });
+    expect(await screen.findByText("K-1300")).toBeInTheDocument();
+    // Nowa fraza zaczyna od pierwszej strony - inaczej trafienie by zniknelo.
+    expect(db().lastChain("b2b_coupons")?.argsOf("range")).toEqual([0, 49]);
+  });
+
+  it("AWARIA samych licznikow: kafle z kreska i komunikat, lista dziala", async () => {
+    withData([kupon()]);
+    h.rpc.mockResolvedValue({ data: null, error: new Error("forbidden") });
+    renderWithQueryClient(<CouponsListPage />);
+    expect(await screen.findByText("NES-B2B-10")).toBeInTheDocument();
+    expect(await screen.findByText("adminCoupons.statsError")).toBeInTheDocument();
+    expect(kafelek("adminCoupons.total")).toBe("-");
   });
 
   it("BLAD odczytu nie udaje pustej listy", async () => {
@@ -269,7 +345,7 @@ describe("CouponsListPage - odczyt i stany", () => {
     // zamiast zapisac `[]`. Do 2026-10 render tego stanu NIE czytal: lista
     // mowila „Brak wynikow.", a kafle - same zera, czyli dokladnie to, co
     // ten test (wbrew tytulowi) wtedy utrwalal. Teraz panel mowi, ze odczyt
-    // sie nie powiodl, a kafle pokazuja kreske zamiast zer.
+    // sie nie powiodl (kafle maja wlasny odczyt i wlasny komunikat).
     db().setResponse("b2b_coupons", fail("permission denied", "42501"));
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -277,14 +353,12 @@ describe("CouponsListPage - odczyt i stany", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("adminCoupons.loadError.title")).toBeInTheDocument();
     expect(screen.queryByText("adminCoupons.results")).toBeNull();
-    expect(kafelek("adminCoupons.total")).toBe("-");
-    expect(kafelek("adminCoupons.totalRedemptions")).toBe("-");
   });
 
   it("odpowiedz BEZ wierszy (`data: null`) to pusta lista i same zera", async () => {
     // PostgREST potrafi oddac `null` zamiast `[]`. `null.filter` wywrocilby
     // caly panel, razem z kafelkami i przyciskiem tworzenia kuponu.
-    db().setResponse("b2b_coupons", ok(null));
+    db().setResponse("b2b_coupons", { data: null, error: null, count: 0 });
     db().setResponse("access_plans", ok(null));
     db().setResponse("membership_tiers", ok(null));
     renderWithQueryClient(<CouponsListPage />);
@@ -299,7 +373,7 @@ describe("CouponsListPage - odmowy odczytu katalogow", () => {
     // Plany i poziomy sa w formularzu tylko opcjami do zaznaczenia. Ich
     // odmowa nie moze zablokowac wystawienia zwyklego kuponu rabatowego -
     // ani podsunac planu, ktorego panel w rzeczywistosci nie odczytal.
-    db().setResponse("b2b_coupons", (chain) => (chain.has("select") ? ok([]) : ok(null)));
+    db().setResponse("b2b_coupons", kupony([]));
     db().setResponse("access_plans", fail("permission denied", "42501"));
     db().setResponse("membership_tiers", fail("permission denied", "42501"));
     renderWithQueryClient(<CouponsListPage />);
@@ -453,7 +527,7 @@ describe("CouponsListPage - filtr z adresu (`?code=`, S1)", () => {
     // nie moze najpierw pokazac wszystkich kuponow.
     db().setResponse(
       "b2b_coupons",
-      ok([kupon({ id: "a", code: "NES-AAA" }), kupon({ id: "b", code: "NES-BBB" })]),
+      kupony([kupon({ id: "a", code: "NES-AAA" }), kupon({ id: "b", code: "NES-BBB" })]),
     );
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -466,7 +540,7 @@ describe("CouponsListPage - filtr z adresu (`?code=`, S1)", () => {
   it("nowy `?code=` (krok w historii) ustawia filtr od nowa", async () => {
     db().setResponse(
       "b2b_coupons",
-      ok([kupon({ id: "a", code: "NES-AAA" }), kupon({ id: "b", code: "NES-BBB" })]),
+      kupony([kupon({ id: "a", code: "NES-AAA" }), kupon({ id: "b", code: "NES-BBB" })]),
     );
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -502,8 +576,8 @@ describe("CouponsListPage - filtry", () => {
     fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
       target: { value: "wygasly" },
     });
-    expect(screen.getByText("NES-WYGASLY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-AKTYWNY")).toBeNull();
+    expect(await screen.findByText("NES-WYGASLY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-AKTYWNY")).toBeNull());
   });
 
   it("wyszukiwarka filtruje TAKZE po nazwie wewnetrznej", async () => {
@@ -514,13 +588,12 @@ describe("CouponsListPage - filtry", () => {
     fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
       target: { value: "archiwum" },
     });
-    expect(screen.getByText("NES-WYLACZONY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-AKTYWNY")).toBeNull();
+    expect(await screen.findByText("NES-WYLACZONY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-AKTYWNY")).toBeNull());
   });
 
-  it("kupon BEZ nazwy nie wywraca wyszukiwarki - szuka sie go wtedy po kodzie", async () => {
+  it("kupon BEZ nazwy da sie znalezc po kodzie", async () => {
     // `name` jest opcjonalne (kody z kampanii masowej nie maja nazwy).
-    // `null.toLowerCase()` wywrocilby filtr przy pierwszej wpisanej literze.
     await renderPage([
       kupon({ id: "a", code: "NES-BEZNAZWY", name: null }),
       kupon({ id: "b", code: "NES-INNY", name: "Partner" }),
@@ -528,11 +601,11 @@ describe("CouponsListPage - filtry", () => {
     await screen.findByText("NES-BEZNAZWY");
     const szukaj = screen.getByPlaceholderText("adminCoupons.searchCodeName");
     fireEvent.change(szukaj, { target: { value: "partner" } });
-    expect(screen.getByText("NES-INNY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-BEZNAZWY")).toBeNull();
+    expect(await screen.findByText("NES-INNY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-BEZNAZWY")).toBeNull());
     fireEvent.change(szukaj, { target: { value: "beznazwy" } });
-    expect(screen.getByText("NES-BEZNAZWY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-INNY")).toBeNull();
+    expect(await screen.findByText("NES-BEZNAZWY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-INNY")).toBeNull());
   });
 
   it("wyszukiwanie bez trafien konczy sie komunikatem, nie pusta tabela", async () => {
@@ -541,23 +614,23 @@ describe("CouponsListPage - filtry", () => {
     fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
       target: { value: "nie-ma-takiego" },
     });
-    expect(screen.getByText("adminCoupons.results")).toBeInTheDocument();
+    expect(await screen.findByText("adminCoupons.results")).toBeInTheDocument();
   });
 
   it("filtr AKTYWNE zostawia wylacznie kody wlaczone", async () => {
     await renderPage(ZBIOR);
     await screen.findByText("NES-AKTYWNY");
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "active" } });
-    expect(screen.getByText("NES-AKTYWNY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-WYLACZONY")).toBeNull();
+    expect(await screen.findByText("NES-AKTYWNY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-WYLACZONY")).toBeNull());
   });
 
   it("filtr NIEAKTYWNE zostawia wylacznie kody wylaczone", async () => {
     await renderPage(ZBIOR);
     await screen.findByText("NES-AKTYWNY");
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "inactive" } });
-    expect(screen.getByText("NES-WYLACZONY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-AKTYWNY")).toBeNull();
+    expect(await screen.findByText("NES-WYLACZONY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-AKTYWNY")).toBeNull());
   });
 
   it("filtr WYGASLE liczy sie wzgledem BIEZACEJ chwili, nie flagi `active`", async () => {
@@ -566,16 +639,16 @@ describe("CouponsListPage - filtry", () => {
     await renderPage(ZBIOR);
     await screen.findByText("NES-AKTYWNY");
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "expired" } });
-    expect(screen.getByText("NES-WYGASLY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-AKTYWNY")).toBeNull();
-    expect(screen.queryByText("NES-WYLACZONY")).toBeNull();
+    expect(await screen.findByText("NES-WYGASLY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-AKTYWNY")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("NES-WYLACZONY")).toBeNull());
   });
 
   it("kod BEZ daty koncowej nigdy nie wpada do `wygasle`", async () => {
     await renderPage([kupon({ code: "NES-BEZTERMINOWY", valid_until: null })]);
     await screen.findByText("NES-BEZTERMINOWY");
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "expired" } });
-    expect(screen.getByText("adminCoupons.results")).toBeInTheDocument();
+    expect(await screen.findByText("adminCoupons.results")).toBeInTheDocument();
   });
 
   it("filtry SKLADAJA sie ze soba", async () => {
@@ -585,8 +658,23 @@ describe("CouponsListPage - filtry", () => {
     fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
       target: { value: "wygasly" },
     });
-    expect(screen.getByText("NES-WYGASLY")).toBeInTheDocument();
-    expect(screen.queryByText("NES-AKTYWNY")).toBeNull();
+    expect(await screen.findByText("NES-WYGASLY")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("NES-AKTYWNY")).toBeNull());
+  });
+
+  it("znaki specjalne frazy szukaja SIEBIE, a nie dowolnego znaku", async () => {
+    // `_` i `%` sa wieloznacznikami LIKE, a przecinek i nawias dzielilyby filtr
+    // `or` - kod „NES_VIP" musi znalezc tylko siebie.
+    await renderPage(ZBIOR);
+    fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
+      target: { value: 'NES_V,I)P"' },
+    });
+    const wzorzec = String.raw`"%NES\\_V,I)P\"%"`;
+    await waitFor(() =>
+      expect(db().lastChain("b2b_coupons")?.argsOf("or")).toEqual([
+        `code.ilike.${wzorzec},name.ilike.${wzorzec}`,
+      ]),
+    );
   });
 });
 
@@ -607,9 +695,8 @@ describe("CouponsListPage - kafelki liczb", () => {
   });
 
   it("kafelki NIE reaguja na filtr widoku", async () => {
-    // Sedno tego bloku: liczby na gorze opisuja stan systemu, a nie to,
-    // co akurat widac po wpisaniu frazy. Policzone z `filtered` spadalyby do
-    // zera przy kazdym wyszukiwaniu i nie dalyby sie z niczym porownac.
+    // Liczby na gorze opisuja stan systemu, a nie to, co akurat widac po
+    // wpisaniu frazy.
     await renderPage(ZBIOR);
     await screen.findByText("A");
     fireEvent.change(screen.getByPlaceholderText("adminCoupons.searchCodeName"), {
@@ -648,7 +735,7 @@ describe("CouponsListPage - zmiany stanu kuponu", () => {
 
   it("ODMOWA zapisu przelacznika konczy sie komunikatem", async () => {
     db().setResponse("b2b_coupons", (chain) =>
-      chain.has("update") ? fail("permission denied", "42501") : ok([kupon()]),
+      chain.has("update") ? fail("permission denied", "42501") : strona(chain, [kupon()]),
     );
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -690,7 +777,7 @@ describe("CouponsListPage - zmiany stanu kuponu", () => {
     // Cisza po odmowie wygladalaby jak udane kasowanie, ktore „jeszcze sie
     // nie odswiezylo" - a kod, ktory mial zniknac (np. wyciekl), dalej dziala.
     db().setResponse("b2b_coupons", (chain) =>
-      chain.has("delete") ? fail("permission denied", "42501") : ok([kupon()]),
+      chain.has("delete") ? fail("permission denied", "42501") : strona(chain, [kupon()]),
     );
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -703,8 +790,23 @@ describe("CouponsListPage - zmiany stanu kuponu", () => {
     expect(
       db()
         .chainsFor("b2b_coupons")
-        .filter((c) => c.has("select")),
+        .filter((c) => !jestZapisem(c)),
     ).toHaveLength(1);
+  });
+
+  it.each([
+    ["wylaczenie", () => screen.getByRole("switch", { name: "adminCoupons.toggleActive" })],
+    ["usuniecie", () => screen.getByRole("button", { name: "adminCoupons.deleteAction" })],
+  ])("%s, ktore nie zmienilo ZADNEGO wiersza, jest bledem, nie sukcesem", async (_, akcja) => {
+    // RLS oddaje wtedy pusta odpowiedz bez bledu - wyciekly kod dzialalby
+    // dalej, a panel milczalby.
+    db().setResponse("b2b_coupons", (chain) =>
+      jestZapisem(chain) ? ok([]) : strona(chain, [kupon()]),
+    );
+    renderWithQueryClient(<CouponsListPage />);
+    await screen.findByText("NES-B2B-10");
+    fireEvent.click(akcja());
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("adminCoupons.notChanged"));
   });
 
   it("UDANE usuniecie odswieza liste - kupon znika bez przeladowania strony", async () => {
@@ -712,9 +814,9 @@ describe("CouponsListPage - zmiany stanu kuponu", () => {
     db().setResponse("b2b_coupons", (chain) => {
       if (chain.has("delete")) {
         skasowany = true;
-        return ok(null);
+        return ok([{ id: "zmieniony" }]);
       }
-      return ok(skasowany ? [] : [kupon()]);
+      return strona(chain, skasowany ? [] : [kupon()]);
     });
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -768,7 +870,7 @@ describe("CouponsListPage - dialog tworzenia", () => {
         utworzony = true;
         return ok(null);
       }
-      return ok(utworzony ? [kupon({ code: "NES-NOWY" })] : []);
+      return strona(chain, utworzony ? [kupon({ code: "NES-NOWY" })] : []);
     });
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
@@ -820,7 +922,7 @@ describe("CouponsListPage - uniewaznianie analityki kuponow", () => {
 
   /** Wszystkie odpowiedzi udane - mutacje przechodza, lista ma jeden kupon. */
   function zgoda(): void {
-    db().setResponse("b2b_coupons", (chain) => (chain.has("select") ? ok([kupon()]) : ok(null)));
+    db().setResponse("b2b_coupons", kupony([kupon()]));
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));
   }
@@ -870,7 +972,7 @@ describe("CouponsListPage - uniewaznianie analityki kuponow", () => {
 
   it("ODMOWA zapisu NIE uniewaznia analityki - nic sie nie zmienilo", async () => {
     db().setResponse("b2b_coupons", (chain) =>
-      chain.has("delete") ? fail("permission denied", "42501") : ok([kupon()]),
+      chain.has("delete") ? fail("permission denied", "42501") : strona(chain, [kupon()]),
     );
     db().setResponse("access_plans", ok([]));
     db().setResponse("membership_tiers", ok([]));

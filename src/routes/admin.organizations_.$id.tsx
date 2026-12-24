@@ -54,6 +54,9 @@ import {
   TEAM_TIER_MAX_SEATS,
 } from "@/lib/organizations/teamSeats";
 import { TeamSeatCapNotice } from "@/components/admin/organizations/TeamSeatCapNotice";
+import { AdminOnlyNotice } from "@/components/admin/billing/AdminOnlyNotice";
+import { useAdminOnly } from "@/components/admin/billing/useAdminOnly";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { billingKeys } from "@/lib/billing/keys";
 import { isPaymentOutcomeCode } from "@/lib/billing/planSwitch";
 import {
@@ -89,7 +92,7 @@ import {
 import { isEditConflict } from "@/lib/content/saveConflict";
 import { draftSyncAction } from "@/lib/admin/organizationDraftSync";
 
-export const Route = createFileRoute("/admin/organizations/$id")({
+export const Route = createFileRoute("/admin/organizations_/$id")({
   component: AdminOrganizationDetailPage,
 });
 
@@ -109,9 +112,11 @@ function AdminOrganizationDetailPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
 
+  const allowed = useAdminOnly();
   const orgQ = useQuery({
     queryKey: billingKeys.admin.memberOrg(id),
     queryFn: () => fetchOrganizationById(id),
+    enabled: allowed,
   });
 
   const tiersQ = useMembershipTiers();
@@ -237,15 +242,33 @@ function AdminOrganizationDetailPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  if (orgQ.isLoading || !draft) {
-    return <p className="p-5 text-sm text-muted-foreground">{t("adminOrganizations.loading")}</p>;
+  if (!allowed) {
+    return (
+      <div className="p-5">
+        <AdminOnlyNotice />
+      </div>
+    );
   }
-  if (!orgQ.data) {
+  // Szkic powstaje z wiersza, więc „brak szkicu" to wczytywanie tylko wtedy,
+  // gdy wiersz jest albo jeszcze nadejdzie - błąd i brak organizacji mówią wprost.
+  if (orgQ.isError && !orgQ.data) {
+    return (
+      <AdminLoadError
+        message={t("adminOrganizations.loadError")}
+        retrying={orgQ.isFetching}
+        onRetry={() => void orgQ.refetch()}
+      />
+    );
+  }
+  if (orgQ.isSuccess && !orgQ.data) {
     return (
       <p className="p-5 text-sm text-muted-foreground">
         {t("adminOrganizations.organizationFound")}
       </p>
     );
+  }
+  if (!orgQ.data || !draft) {
+    return <p className="p-5 text-sm text-muted-foreground">{t("adminOrganizations.loading")}</p>;
   }
 
   const patch = (mut: (d: OrganizationRow) => OrganizationRow) =>
@@ -1106,7 +1129,7 @@ function SeatsPane({
           <span
             className={`text-[10px] tabular-nums ${atLimit ? "font-semibold text-destructive" : "text-muted-foreground"}`}
           >
-            {summary.active}/{seatsLimit}
+            {seatsQ.isError ? "-" : summary.active}/{seatsLimit}
             {summary.suspended > 0 ? ` (+${summary.suspended})` : ""}
           </span>
         </span>
@@ -1276,7 +1299,14 @@ function SeatsPane({
         </p>
       </div>
 
-      {seatsQ.isLoading ? (
+      {seatsQ.isError ? (
+        <AdminLoadError
+          className="justify-start p-0 text-xs"
+          message={t("adminOrganizations.seatsLoadError")}
+          retrying={seatsQ.isFetching}
+          onRetry={() => void seatsQ.refetch()}
+        />
+      ) : seatsQ.isLoading ? (
         <p className="text-xs text-muted-foreground">{t("adminOrganizations.loading")}</p>
       ) : seats.length === 0 ? (
         <p className="text-xs text-muted-foreground">

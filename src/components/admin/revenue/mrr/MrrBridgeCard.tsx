@@ -27,6 +27,7 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { biChart } from "@/components/admin/analytics/biChart";
+import { historyDayOf } from "@/components/admin/revenue/atoms/historyDay";
 import { LockedMetricTile } from "@/components/admin/revenue/atoms/LockedMetricTile";
 import { ProvenanceNote } from "@/components/admin/revenue/atoms/ProvenanceNote";
 import { HubCardState } from "@/components/admin/revenue/overview/HubCardState";
@@ -137,12 +138,13 @@ export function MrrBridgeCard({
   } else if (query.data?.state === "ready") {
     const bridge = query.data.data;
     const day = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "pl-PL", { dateStyle: "long" });
+    const since = historyDayOf(bridge.dataSince);
     if (bridge.currencies === null) {
       body = (
         <p role="status" className="m-0 text-sm text-muted-foreground">
-          {bridge.dataSince
+          {since
             ? t("adminRevenue.finance.bridge.unknownWindow", {
-                date: day.format(localDay(bridge.dataSince)),
+                date: day.format(localDay(since)),
               })
             : t("adminRevenue.finance.bridge.emptyLedger")}
         </p>
@@ -209,9 +211,9 @@ export function MrrBridgeCard({
   );
 }
 
-/** `YYYY-MM-DD` jako lokalna północ - bez przesunięcia strefy (AGENTS: daty lokalne). */
+/** Lokalny dzień `YYYY-MM-DD` jako lokalna północ - bez przesunięcia strefy (AGENTS: daty lokalne). */
 function localDay(day: string): Date {
-  const [y, m, d] = day.slice(0, 10).split("-").map(Number);
+  const [y, m, d] = day.split("-").map(Number);
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 

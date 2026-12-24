@@ -5,15 +5,13 @@
 // pustymi obiektami, więc nie wykonywał ani jednej linii handlera.
 //
 // PRZEDMIOT DOWODU - to, na czym operator podejmuje decyzję o człowieku:
-//   1. ROZSTRZYGNIĘCIE WARSTWY z trzech źródeł (nadanie > subskrypcja > próg
-//      domyślny) - z regułą rang, dat i statusów;
-//   2. PIENIĄDZE - suma wpłat, ostatnia wpłata, liczba; kwoty w RÓŻNYCH
-//      walutach nie są dodawane (naprawa tej kampanii);
+//   1. WARSTWA, FILTR I LICZNIK - liczy je RPC `admin_members_directory` tą
+//      samą funkcją co bramki treści (reguły: `members_directory_tier_test.sql`);
+//      tu dowodem jest to, że plik pyta RPC i niczego nie dolicza po swojemu;
+//   2. PIENIĄDZE - pozycje per waluta z RPC, nigdy zsumowane;
 //   3. GRANICA NAJEMCY - klient serwisowy omija RLS, więc KAŻDE zapytanie musi
 //      nieść `tenant_id` WOŁAJĄCEGO, nigdy celu;
-//   4. AWARIA ODCZYTU NIE UDAJE PUSTKI - wcześniej padnięty odczyt
-//      `payment_orders` rysował „0,00 zł" i „nigdy", a padnięty odczyt nadań -
-//      plan domyślny (naprawa tej kampanii);
+//   4. AWARIA ODCZYTU NIE UDAJE PUSTKI - także odpowiedź RPC bez listy;
 //   5. NADANIE i COFNIĘCIE - wygaszenie poprzedniego nadania, termin w miesiącach
 //      kalendarzowych, ślad audytowy, który mówi prawdę.
 //
@@ -28,7 +26,6 @@ import {
   fail,
   ok,
   supabaseFromStub,
-  type RecordedChain,
   type SupabaseFromStub,
   type SupabaseResult,
 } from "@/test/supabaseChain";
@@ -41,6 +38,8 @@ import {
 
 const h = vi.hoisted(() => ({
   db: null as SupabaseFromStub | null,
+  rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
+  rpcResult: { data: null, error: null } as { data: unknown; error: { message: string } | null },
   syncCalls: [] as Record<string, unknown>[],
   /** Odpowiedź `syncMemberToCrm` - `null` = synchronizacja nie doszła do skutku. */
   syncSnapshot: { leadId: "lead-1", companyCreated: false } as {
@@ -96,11 +95,20 @@ const NOW = new Date("2026-06-15T12:00:00.000Z");
 const PAST = "2026-01-01T00:00:00.000Z";
 const FUTURE = "2027-01-01T00:00:00.000Z";
 
-/** Kontekst wołającego. Bramka najemcy czyta `profiles` przez klienta UŻYTKOWNIKA. */
+/** Kontekst wołającego. Najemcę i katalog czyta klient UŻYTKOWNIKA, nie serwisowy. */
 function context(tenantId: string | null = T.tenant): ServerFnContext {
   const user = supabaseFromStub();
   user.setResponse("profiles", ok(tenantId === null ? null : { tenant_id: tenantId }));
-  return { supabase: { from: user.from }, userId: T.caller };
+  return {
+    supabase: {
+      from: user.from,
+      rpc: (name: string, args: Record<string, unknown>) => {
+        h.rpcCalls.push({ name, args });
+        return Promise.resolve(h.rpcResult);
+      },
+    },
+    userId: T.caller,
+  };
 }
 
 function db(): SupabaseFromStub {
@@ -121,56 +129,39 @@ function expectEveryChainTenantScoped(): void {
   }
 }
 
-interface Profile {
-  id: string;
-  email: string | null;
-  display_name: string | null;
-  job_title: string | null;
-  current_company: string | null;
-  created_at: string;
-}
-
-function profile(id: string, overrides: Partial<Profile> = {}): Profile {
+/** Wiersz RPC - wartości domyślne: osoba bez nadań, subskrypcji i wpłat. */
+function member(id: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id,
+    user_id: id,
     email: `${id.slice(0, 4)}@example.com`,
     display_name: `Osoba ${id.slice(0, 4)}`,
     job_title: null,
-    current_company: null,
+    company: null,
     created_at: PAST,
+    tier_key: "reader",
+    tier_source: "default",
+    grant_id: null,
+    grant_source: null,
+    grant_expires_at: null,
+    subscription_status: null,
+    subscription_period_end: null,
+    payments: [],
+    payments_count: 0,
+    last_payment_at: null,
     ...overrides,
   };
 }
 
 const TIERS = [
-  {
-    key: "reader",
-    name_pl: "Czytelnik",
-    name_en: "Reader",
-    rank: 0,
-    is_default: true,
-    active: true,
-  },
-  {
-    key: "member",
-    name_pl: "Członek",
-    name_en: "Member",
-    rank: 10,
-    is_default: false,
-    active: true,
-  },
-  { key: "pro", name_pl: "", name_en: "Pro", rank: 30, is_default: false, active: true },
+  { key: "reader", name_pl: "Czytelnik", name_en: "Reader", rank: 0 },
+  { key: "member", name_pl: "Członek", name_en: "Member", rank: 10 },
+  { key: "pro", name_pl: "", name_en: "Pro", rank: 30 },
 ];
 
 interface Plan {
-  tiers?: SupabaseResult | ((chain: RecordedChain) => SupabaseResult);
-  profiles?: Profile[];
-  count?: number | null;
-  profilesError?: string;
-  grants?: unknown[];
-  subs?: unknown[];
-  plans?: unknown[];
-  orders?: unknown[];
+  tiers?: SupabaseResult;
+  members?: Record<string, unknown>[];
+  total?: number;
   leads?: unknown[];
   companies?: unknown[];
   errorOn?: string;
@@ -178,22 +169,11 @@ interface Plan {
 
 function plan(p: Plan = {}): void {
   const d = db();
+  const members = p.members ?? [];
+  h.rpcResult = ok({ total: p.total ?? members.length, rows: members });
   d.setResponse("membership_tiers", p.tiers ?? ok(TIERS));
-  d.setResponse("profiles", () =>
-    p.profilesError
-      ? fail(p.profilesError)
-      : {
-          data: p.profiles ?? [],
-          error: null,
-          count: p.count === undefined ? (p.profiles ?? []).length : p.count,
-        },
-  );
   const table = (name: string, rows: unknown[] | undefined) =>
     d.setResponse(name, p.errorOn === name ? fail("permission denied") : ok(rows ?? []));
-  table("membership_grants", p.grants);
-  table("user_subscriptions", p.subs);
-  table("access_plans", p.plans);
-  table("payment_orders", p.orders);
   table("crm_leads", p.leads);
   table("crm_companies", p.companies);
 }
@@ -206,6 +186,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   h.db = supabaseFromStub();
+  h.rpcCalls = [];
   h.syncCalls = [];
   h.syncSnapshot = { leadId: "lead-1", companyCreated: false };
   return () => vi.useRealTimers();
@@ -269,14 +250,15 @@ describe("katalog członków - obudowa server functions", () => {
 
 describe("katalog członków - granica najemcy", () => {
   it("wołający bez najemcy dostaje odmowę, a baza nie jest pytana WCALE", async () => {
-    plan({ profiles: [profile(T.ana)] });
+    plan({ members: [member(T.ana)] });
     await expect(list({}, context(null))).rejects.toThrow("Forbidden: missing tenant");
     expect(db().chains).toHaveLength(0);
+    expect(h.rpcCalls).toHaveLength(0);
   });
 
-  it("KAŻDE zapytanie listy jest zawężone do najemcy WOŁAJĄCEGO", async () => {
+  it("KAŻDE zapytanie klienta serwisowego jest zawężone do najemcy WOŁAJĄCEGO", async () => {
     plan({
-      profiles: [profile(T.ana, { email: "Ana@Example.com" })],
+      members: [member(T.ana, { email: "Ana@Example.com" })],
       leads: [
         {
           id: "lead-1",
@@ -289,247 +271,112 @@ describe("katalog członków - granica najemcy", () => {
       companies: [{ id: "co-1", name: "Nowak Consulting" }],
     });
     await list();
+    // Osoby, nadania, subskrypcje i wpłaty oddaje RPC z najemcą z sesji - klient
+    // serwisowy czyta już tylko nazwy warstw i CRM.
     expect(
       db()
         .chains.map((chain) => chain.table)
         .sort(),
-    ).toEqual(
-      [
-        "access_plans",
-        "crm_companies",
-        "crm_leads",
-        "membership_grants",
-        "membership_tiers",
-        "payment_orders",
-        "profiles",
-        "user_subscriptions",
-      ].sort(),
-    );
+    ).toEqual(["crm_companies", "crm_leads", "membership_tiers"]);
     expectEveryChainTenantScoped();
   });
 });
 
 // ---------------------------------------------------------------------------
-// 2. ROZSTRZYGNIĘCIE WARSTWY
+// 2. WARSTWA, FILTR I STRONY Z BAZY
 // ---------------------------------------------------------------------------
 
-describe("katalog członków - rozstrzygnięcie warstwy", () => {
-  it("bez nadań i subskrypcji obowiązuje warstwa DOMYŚLNA, a katalog warstw idzie po randze", async () => {
-    plan({
-      tiers: ok([TIERS[2], TIERS[0], TIERS[1]]),
-      profiles: [profile(T.ana)],
-    });
-    const result = await list();
+describe("katalog członków - warstwa, filtr i strony z bazy", () => {
+  it("filtr warstwy, fraza i strona jadą do RPC, a licznik jest PO filtrze", async () => {
+    // Wcześniej serwer pomijał `tierKey`: panel filtrował wczytaną stronę,
+    // a stronicowanie obiecywało stron tyle, ile ma cały katalog.
+    plan({ members: [member(T.ana, { tier_key: "pro", tier_source: "organization" })], total: 26 });
+    const result = await list({ search: "  ana%  ", tierKey: "pro", page: 2 });
+    expect(h.rpcCalls).toEqual([
+      {
+        name: "admin_members_directory",
+        args: { p_search: "ana%", p_tier_key: "pro", p_limit: 25, p_offset: 25 },
+      },
+    ]);
+    expect(result).toMatchObject({ total: 26, page: 2, pageSize: 25 });
     expect(result.rows[0]).toMatchObject({
-      tierKey: "reader",
-      tierName: "Czytelnik",
-      tierSource: "default",
-      grantId: null,
-      subscriptionStatus: null,
-    });
-    expect(result.tiers.map((tier) => tier.key)).toEqual(["reader", "member", "pro"]);
-    // Nazwa: PL, potem EN, potem klucz - pusta nazwa polska nie jest nazwą.
-    expect(result.tiers[2].name).toBe("Pro");
-  });
-
-  it("bez znacznika domyślnej - pierwsza warstwa; bez katalogu warstw - `reader`", async () => {
-    plan({
-      tiers: ok([{ key: "basic", name_pl: null, name_en: null, rank: null, is_default: false }]),
-      profiles: [profile(T.ana)],
-    });
-    let result = await list();
-    expect(result.rows[0]).toMatchObject({ tierKey: "basic", tierName: "basic" });
-    expect(result.tiers).toEqual([{ key: "basic", name: "basic", rank: 0 }]);
-
-    h.db = supabaseFromStub();
-    plan({ tiers: ok(null), profiles: [profile(T.ana)] });
-    result = await list();
-    expect(result.rows[0]).toMatchObject({ tierKey: "reader", tierName: "reader" });
-  });
-
-  it("aktywne nadanie wygrywa z subskrypcją RÓWNEJ rangi; najwyższa ranga wygrywa wśród nadań", async () => {
-    plan({
-      profiles: [profile(T.ana)],
-      grants: [
-        {
-          id: "g-low",
-          user_id: T.ana,
-          tier_key: "member",
-          starts_at: PAST,
-          expires_at: null,
-          revoked_at: null,
-        },
-        {
-          id: "g-high",
-          user_id: T.ana,
-          tier_key: "pro",
-          starts_at: PAST,
-          expires_at: FUTURE,
-          revoked_at: null,
-        },
-        {
-          id: "g-dup",
-          user_id: T.ana,
-          tier_key: "member",
-          starts_at: PAST,
-          expires_at: null,
-          revoked_at: null,
-        },
-      ],
-      subs: [{ user_id: T.ana, plan_id: "p-pro", status: "active", current_period_end: FUTURE }],
-      plans: [{ id: "p-pro", tier_key: "pro" }],
-    });
-    const [row] = (await list()).rows;
-    expect(row).toMatchObject({
       tierKey: "pro",
-      tierSource: "grant",
-      grantId: "g-high",
-      grantExpiresAt: FUTURE,
-      // Subskrypcja jest widoczna obok, choć nie ona decyduje.
-      subscriptionStatus: "active",
+      tierName: "Pro",
+      tierSource: "organization",
+    });
+  });
+
+  it("bez filtrów: parametry puste, pierwsza strona od zera", async () => {
+    plan();
+    await list({ search: "   " });
+    expect(h.rpcCalls[0]?.args).toEqual({
+      p_search: null,
+      p_tier_key: null,
+      p_limit: 25,
+      p_offset: 0,
+    });
+  });
+
+  it("subskrypcja `pending` NIE podnosi warstwy - stan jest tylko pokazany", async () => {
+    // Baza oddaje warstwę domyślną i stan `pending`; dawne liczenie po stronie
+    // serwera robiło z tego opłaconą warstwę, której bramki nie otwierały.
+    plan({
+      members: [member(T.bob, { subscription_status: "pending", subscription_period_end: FUTURE })],
+    });
+    expect((await list()).rows[0]).toMatchObject({
+      tierKey: "reader",
+      tierSource: "default",
+      subscriptionStatus: "pending",
       subscriptionPeriodEnd: FUTURE,
     });
   });
 
-  it("subskrypcja WYŻSZEJ rangi wygrywa z nadaniem; nadanie nie jest wtedy pokazywane jako źródło", async () => {
+  it("nadanie decydujące o warstwie niesie identyfikator i termin", async () => {
     plan({
-      profiles: [profile(T.ana)],
-      grants: [
-        {
-          id: "g-1",
-          user_id: T.ana,
+      members: [
+        member(T.ana, {
           tier_key: "member",
-          starts_at: PAST,
-          expires_at: null,
-          revoked_at: null,
-        },
-      ],
-      subs: [
-        { user_id: T.ana, plan_id: "p-mem", status: "active", current_period_end: FUTURE },
-        { user_id: T.ana, plan_id: "p-pro", status: "active", current_period_end: FUTURE },
-        { user_id: T.ana, plan_id: "p-mem", status: "active", current_period_end: FUTURE },
-      ],
-      plans: [
-        { id: "p-mem", tier_key: "member" },
-        { id: "p-pro", tier_key: "pro" },
+          tier_source: "grant",
+          grant_id: T.grant,
+          grant_expires_at: FUTURE,
+        }),
       ],
     });
-    const [row] = (await list()).rows;
-    expect(row).toMatchObject({
-      tierKey: "pro",
-      tierSource: "subscription",
-      grantId: null,
-      grantExpiresAt: null,
+    expect((await list()).rows[0]).toMatchObject({
+      tierName: "Członek",
+      tierSource: "grant",
+      grantId: T.grant,
+      grantExpiresAt: FUTURE,
     });
   });
 
-  it("nadanie cofnięte, przyszłe albo wygasłe nie liczy się wcale", async () => {
+  it("warstwa spoza katalogu zostaje kluczem; katalog idzie po randze, nazwa PL, potem EN, potem klucz", async () => {
     plan({
-      profiles: [profile(T.ana)],
-      grants: [
-        {
-          id: "g-rev",
-          user_id: T.ana,
-          tier_key: "pro",
-          starts_at: PAST,
-          expires_at: null,
-          revoked_at: PAST,
-        },
-        {
-          id: "g-fut",
-          user_id: T.ana,
-          tier_key: "pro",
-          starts_at: FUTURE,
-          expires_at: null,
-          revoked_at: null,
-        },
-        {
-          id: "g-exp",
-          user_id: T.ana,
-          tier_key: "pro",
-          starts_at: PAST,
-          expires_at: PAST,
-          revoked_at: null,
-        },
-        {
-          id: "g-now",
-          user_id: T.ana,
-          tier_key: "pro",
-          starts_at: PAST,
-          expires_at: NOW.toISOString(),
-          revoked_at: null,
-        },
-      ],
+      tiers: ok([TIERS[2], { key: "basic", name_pl: null, name_en: null, rank: null }, TIERS[1]]),
+      members: [member(T.ana, { tier_key: "usunieta" })],
     });
-    expect((await list()).rows[0]).toMatchObject({ tierSource: "default", tierKey: "reader" });
-  });
-
-  it("subskrypcja: `active` bez końca okresu liczy się, `pending` bez końca nie, wygasła i anulowana nie", async () => {
-    const people = [T.ana, T.bob, T.cyd].map((id) => profile(id));
-    const extra = "e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5";
-    plan({
-      profiles: [...people, profile(extra)],
-      subs: [
-        { user_id: T.ana, plan_id: "p", status: "active", current_period_end: null },
-        { user_id: T.bob, plan_id: "p", status: "pending", current_period_end: null },
-        { user_id: T.cyd, plan_id: "p", status: "active", current_period_end: PAST },
-        { user_id: extra, plan_id: "p", status: "canceled", current_period_end: FUTURE },
-      ],
-      plans: [{ id: "p", tier_key: "member" }],
-    });
-    const rows = (await list()).rows;
-    expect(rows.map((row) => row.tierSource)).toEqual([
-      "subscription",
-      "default",
-      "default",
-      "default",
+    const result = await list();
+    expect(result.rows[0]).toMatchObject({ tierKey: "usunieta", tierName: "usunieta" });
+    expect(result.tiers).toEqual([
+      { key: "basic", name: "basic", rank: 0 },
+      { key: "member", name: "Członek", rank: 10 },
+      { key: "pro", name: "Pro", rank: 30 },
     ]);
   });
 
-  it("`pending` z przyszłym końcem okresu liczy się; plan bez warstwy i nieznany plan - nie", async () => {
-    plan({
-      profiles: [profile(T.ana), profile(T.bob)],
-      subs: [
-        { user_id: T.ana, plan_id: "p-mem", status: "pending", current_period_end: FUTURE },
-        { user_id: T.bob, plan_id: "p-none", status: "active", current_period_end: FUTURE },
-        { user_id: T.bob, plan_id: "p-unknown", status: "active", current_period_end: FUTURE },
+  it("pusta strona oddaje licznik bazy i ten sam katalog warstw", async () => {
+    plan({ tiers: ok([TIERS[2], TIERS[0]]), members: [], total: 7 });
+    expect(await list({ page: 2 })).toEqual({
+      rows: [],
+      total: 7,
+      page: 2,
+      pageSize: 25,
+      tiers: [
+        { key: "reader", name: "Czytelnik", rank: 0 },
+        { key: "pro", name: "Pro", rank: 30 },
       ],
-      plans: [
-        { id: "p-mem", tier_key: "member" },
-        { id: "p-none", tier_key: null },
-      ],
     });
-    const rows = (await list()).rows;
-    expect(rows[0]).toMatchObject({
-      tierKey: "member",
-      tierSource: "subscription",
-      subscriptionStatus: "pending",
-    });
-    expect(rows[1]).toMatchObject({ tierSource: "default", subscriptionStatus: null });
-  });
-
-  it("warstwa spoza katalogu (nadanie na usunięty klucz) zostaje kluczem i nazwą, z rangą zero", async () => {
-    plan({
-      profiles: [profile(T.ana)],
-      grants: [
-        {
-          id: "g-1",
-          user_id: T.ana,
-          tier_key: "legacy",
-          starts_at: PAST,
-          expires_at: null,
-          revoked_at: null,
-        },
-      ],
-      subs: [{ user_id: T.ana, plan_id: "p", status: "active", current_period_end: FUTURE }],
-      plans: [{ id: "p", tier_key: "gone" }],
-    });
-    // Ranga 0 nadania >= ranga 0 subskrypcji -> nadanie.
-    expect((await list()).rows[0]).toMatchObject({
-      tierKey: "legacy",
-      tierName: "legacy",
-      tierSource: "grant",
-    });
+    expect(db().chainsFor("crm_leads")).toHaveLength(0);
   });
 });
 
@@ -538,98 +385,31 @@ describe("katalog członków - rozstrzygnięcie warstwy", () => {
 // ---------------------------------------------------------------------------
 
 describe("katalog członków - wpłaty", () => {
-  it("sumuje kwoty jednej waluty, liczy wpłaty i bierze NAJPÓŹNIEJSZĄ datę", async () => {
+  it("waluta główna to PIERWSZA pozycja RPC (ostatnia wpłata), reszta osobno - nic nie jest dodawane", async () => {
     plan({
-      profiles: [profile(T.ana)],
-      orders: [
-        {
-          user_id: T.ana,
-          amount_cents: 10000,
-          currency: "PLN",
-          paid_at: "2026-02-01T00:00:00Z",
-          status: "paid",
-        },
-        {
-          user_id: T.ana,
-          amount_cents: 4900,
-          currency: "PLN",
-          paid_at: "2026-05-01T00:00:00Z",
-          status: "paid",
-        },
-        { user_id: T.ana, amount_cents: null, currency: "PLN", paid_at: null, status: "paid" },
-        { user_id: null, amount_cents: 999999, currency: "PLN", paid_at: PAST, status: "paid" },
-      ],
-    });
-    expect((await list()).rows[0]).toMatchObject({
-      paidCents: 14900,
-      currency: "PLN",
-      paidOther: [],
-      paymentsCount: 3,
-      lastPaymentAt: "2026-05-01T00:00:00Z",
-    });
-    // Odczyt wpłat pyta WYŁĄCZNIE o opłacone zamówienia.
-    expect(db().lastChain("payment_orders")?.calls).toContainEqual({
-      method: "eq",
-      args: ["status", "paid"],
-    });
-  });
-
-  it("NAPRAWA: kwoty w różnych walutach NIE są dodawane - waluta główna to waluta ostatniej wpłaty", async () => {
-    // Wcześniej: 100 PLN + 50 EUR + 20 EUR = „170,00 zł" w kolumnie „Zapłacono".
-    plan({
-      profiles: [profile(T.ana)],
-      orders: [
-        {
-          user_id: T.ana,
-          amount_cents: 10000,
-          currency: "PLN",
-          paid_at: "2026-01-10T00:00:00Z",
-          status: "paid",
-        },
-        {
-          user_id: T.ana,
-          amount_cents: 5000,
-          currency: "EUR",
-          paid_at: "2026-03-10T00:00:00Z",
-          status: "paid",
-        },
-        {
-          user_id: T.ana,
-          amount_cents: 2000,
-          currency: "EUR",
-          paid_at: "2026-02-10T00:00:00Z",
-          status: "paid",
-        },
-        {
-          user_id: T.ana,
-          amount_cents: 300,
-          currency: "USD",
-          paid_at: "2026-01-01T00:00:00Z",
-          status: "paid",
-        },
+      members: [
+        member(T.ana, {
+          payments: [
+            { currency: "EUR", net_minor: 7000 },
+            { currency: "PLN", net_minor: 15000 },
+          ],
+          payments_count: 3,
+          last_payment_at: "2026-05-02T10:00:00.000Z",
+        }),
       ],
     });
     expect((await list()).rows[0]).toMatchObject({
       paidCents: 7000,
       currency: "EUR",
-      paidOther: [
-        { cents: 10000, currency: "PLN" },
-        { cents: 300, currency: "USD" },
-      ],
-      paymentsCount: 4,
+      paidOther: [{ cents: 15000, currency: "PLN" }],
+      paymentsCount: 3,
+      lastPaymentAt: "2026-05-02T10:00:00.000Z",
     });
   });
 
-  it("brak waluty w zamówieniu to PLN; osoba bez wpłat ma zero, PLN i „nigdy”", async () => {
-    plan({
-      profiles: [profile(T.ana), profile(T.bob)],
-      orders: [
-        { user_id: T.ana, amount_cents: 500, currency: null, paid_at: null, status: "paid" },
-      ],
-    });
-    const rows = (await list()).rows;
-    expect(rows[0]).toMatchObject({ paidCents: 500, currency: "PLN", lastPaymentAt: null });
-    expect(rows[1]).toMatchObject({
+  it("osoba bez wpłat ma zero, PLN i „nigdy”", async () => {
+    plan({ members: [member(T.bob)] });
+    expect((await list()).rows[0]).toMatchObject({
       paidCents: 0,
       currency: "PLN",
       paidOther: [],
@@ -640,16 +420,16 @@ describe("katalog członków - wpłaty", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. CRM, WYSZUKIWANIE, STRONICOWANIE
+// 4. CRM
 // ---------------------------------------------------------------------------
 
-describe("katalog członków - CRM, wyszukiwanie i strony", () => {
+describe("katalog członków - CRM", () => {
   it("kontakt CRM jest dopasowany po adresie BEZ wielkości liter i spacji; firma z katalogu wygrywa z tekstem", async () => {
     plan({
-      profiles: [
-        profile(T.ana, { email: "  Ana@Example.com " }),
-        profile(T.bob, { email: "bob@example.org" }),
-        profile(T.cyd, { email: "cyd@example.org" }),
+      members: [
+        member(T.ana, { email: "  Ana@Example.com " }),
+        member(T.bob, { email: "bob@example.org" }),
+        member(T.cyd, { email: "cyd@example.org" }),
       ],
       leads: [
         {
@@ -697,109 +477,43 @@ describe("katalog członków - CRM, wyszukiwanie i strony", () => {
   });
 
   it("bez adresów nie ma zapytania do CRM; bez firm - nie ma zapytania o firmy", async () => {
-    plan({ profiles: [profile(T.ana, { email: null })] });
+    plan({ members: [member(T.ana, { email: null })] });
     const [row] = (await list()).rows;
     expect(row).toMatchObject({ email: "", crmLeadId: null, crmCompanyName: null });
     expect(db().chainsFor("crm_leads")).toHaveLength(0);
     expect(db().chainsFor("crm_companies")).toHaveLength(0);
   });
-
-  it("fraza jest oczyszczana ze znaków składni filtra PostgREST i szuka w trzech kolumnach", async () => {
-    plan({ profiles: [] });
-    await list({ search: "  ana,(nowak)%  " });
-    expect(db().lastChain("profiles")?.argsOf("or")).toEqual([
-      "email.ilike.%ana  nowak%,display_name.ilike.%ana  nowak%,current_company.ilike.%ana  nowak%",
-    ]);
-  });
-
-  it("fraza złożona WYŁĄCZNIE ze znaków składni nie zawęża listy", async () => {
-    plan({ profiles: [] });
-    await list({ search: "%,()" });
-    expect(db().lastChain("profiles")?.has("or")).toBe(false);
-  });
-
-  it("strona N czyta okno 25 wierszy od (N-1)*25, najnowsze najpierw", async () => {
-    plan({ profiles: [profile(T.ana)], count: 120 });
-    const result = await list({ page: 3 });
-    const chain = db().lastChain("profiles");
-    expect(chain?.argsOf("range")).toEqual([50, 74]);
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(result).toMatchObject({ total: 120, page: 3, pageSize: 25 });
-  });
-
-  it("pusta strona oddaje licznik bazy i katalog warstw w TEJ SAMEJ kolejności co pełna", async () => {
-    plan({ tiers: ok([TIERS[2], TIERS[0]]), profiles: [], count: 7 });
-    const result = await list({ page: 2 });
-    expect(result).toEqual({
-      rows: [],
-      total: 7,
-      page: 2,
-      pageSize: 25,
-      tiers: [
-        { key: "reader", name: "Czytelnik", rank: 0 },
-        { key: "pro", name: "Pro", rank: 30 },
-      ],
-    });
-    // Strona bez osób nie pyta o nadania, subskrypcje ani pieniądze.
-    expect(db().chainsFor("membership_grants")).toHaveLength(0);
-  });
-
-  it("brak licznika w odpowiedzi: pusta strona daje 0, pełna - liczbę wierszy", async () => {
-    plan({ profiles: [], count: null });
-    expect((await list()).total).toBe(0);
-    h.db = supabaseFromStub();
-    plan({ profiles: [profile(T.ana), profile(T.bob)], count: null });
-    expect((await list()).total).toBe(2);
-  });
-
-  it.fails(
-    "DEFEKT: filtr warstwy jest pomijany przez serwer - działa tylko na bieżącej stronie",
-    async () => {
-      // CO: `ListSchema` przyjmuje `tierKey`, ale handler go nie czyta: zapytanie
-      // `profiles` nie jest zawężone, a `total` liczy WSZYSTKIE profile. Panel
-      // filtruje wynik po stronie klienta (`rows.filter(row => row.tierKey ===
-      // tier)`), więc „Pro" na stronie 1 pokazuje tylko tych z pierwszych 25
-      // osób, a stronicowanie obiecuje stron tyle, ile ma cały katalog.
-      // DLACZEGO NIE NAPRAWIONE TUTAJ: warstwa nie jest kolumną, tylko wynikiem
-      // rozstrzygnięcia z trzech tabel - poprawny filtr ze stronicowaniem wymaga
-      // funkcji SQL (zbiór `user_id` per warstwa), a nie `.in()` z listą
-      // identyfikatorów, która przy setkach członków rozsadza długość adresu.
-      plan({ profiles: [profile(T.ana)], count: 120 });
-      await list({ tierKey: "pro" });
-      expect(db().lastChain("profiles")?.has("in")).toBe(true);
-    },
-  );
 });
 
 // ---------------------------------------------------------------------------
-// 5. AWARIA ODCZYTU NIE UDAJE PUSTKI (naprawa tej kampanii)
+// 5. AWARIA ODCZYTU NIE UDAJE PUSTKI
 // ---------------------------------------------------------------------------
 
 describe("katalog członków - awaria odczytu jest błędem, nie pustką", () => {
-  it("odmowa odczytu profili to błąd, nie „brak członków”", async () => {
-    plan({ profilesError: "statement timeout" });
-    await expect(list()).rejects.toThrow("profiles: statement timeout");
+  it("odmowa RPC (także brak funkcji w starej bazie) to błąd, nie „brak członków”", async () => {
+    plan();
+    h.rpcResult = fail("statement timeout");
+    await expect(list()).rejects.toThrow("admin_members_directory: statement timeout");
+  });
+
+  it("odpowiedź RPC bez listy wierszy to błąd kształtu, nie „0 osób”", async () => {
+    plan();
+    h.rpcResult = ok(null);
+    await expect(list()).rejects.toThrow("admin_members_directory: unexpected_shape");
   });
 
   it("odmowa odczytu katalogu warstw to błąd, nie „wszyscy na planie reader”", async () => {
-    plan({ tiers: fail("permission denied"), profiles: [profile(T.ana)] });
+    plan({ tiers: fail("permission denied"), members: [member(T.ana)] });
     await expect(list()).rejects.toThrow("membership_tiers: permission denied");
   });
 
-  it.each([
-    "membership_grants",
-    "user_subscriptions",
-    "access_plans",
-    "payment_orders",
-    "crm_leads",
-    "crm_companies",
-  ])("odmowa odczytu `%s` przerywa listę zamiast rysować zera i plan domyślny", async (table) => {
+  it.each(["crm_leads", "crm_companies"])("odmowa odczytu `%s` przerywa listę", async (table) => {
     plan({
-      profiles: [profile(T.ana)],
+      members: [member(T.ana, { email: "ana@example.com" })],
       leads: [
         {
           id: "lead-a",
-          email_norm: profile(T.ana).email,
+          email_norm: "ana@example.com",
           stage: "new",
           company_id: "co-1",
           company: null,

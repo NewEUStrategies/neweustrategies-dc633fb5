@@ -3,7 +3,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { listMonetizationLedger } = vi.hoisted(() => ({ listMonetizationLedger: vi.fn() }));
+const { listMonetizationLedger, auth } = vi.hoisted(() => ({
+  listMonetizationLedger: vi.fn(),
+  auth: { value: { loading: false, roles: ["admin"] as string[] } },
+}));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth.value }));
+vi.mock("@/components/ui/select", async () =>
+  (await import("@/test/reactStubs")).radixSelectStub(await import("react")),
+);
 vi.mock("@/lib/admin/monetization/ledger.functions", () => ({ listMonetizationLedger }));
 
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
@@ -21,80 +28,94 @@ import {
 const FUTURE = "2099-01-01T00:00:00.000Z";
 const PAST = "2020-01-01T00:00:00.000Z";
 
-function payload(over: Record<string, unknown> = {}) {
-  return {
-    donations: [
-      {
-        id: "d1",
-        amountCents: 12300,
-        currency: "PLN",
-        status: "paid",
-        recurring: true,
-        donorEmail: "anna.kowalska@example.com",
-        environment: "live",
-        createdAt: "2026-08-01T10:00:00.000Z",
-        paidAt: "2026-08-01T10:01:00.000Z",
-      },
-      {
-        id: "d2",
-        amountCents: 500,
-        currency: "PLN",
-        status: "pending",
-        recurring: false,
-        donorEmail: null,
-        environment: "sandbox",
-        createdAt: "2026-08-02T10:00:00.000Z",
-        paidAt: null,
-      },
-    ],
-    grants: [
-      {
-        id: "g1",
-        userId: "u1",
-        tierKey: "pro",
-        source: "donation",
-        note: "wsparcie",
-        sourceDonationId: "d1",
-        startsAt: PAST,
-        expiresAt: FUTURE,
-        revokedAt: null,
-        createdAt: PAST,
-      },
-      {
-        id: "g2",
-        userId: "u2",
-        tierKey: "basic",
-        source: "manual",
-        note: null,
-        sourceDonationId: null,
-        startsAt: PAST,
-        expiresAt: null,
-        revokedAt: PAST,
-        createdAt: PAST,
-      },
-    ],
-    giftLinks: [
-      {
-        id: "l1",
-        code: "abcdef123456",
-        postId: "p1",
-        createdAt: "2026-08-01T10:00:00.000Z",
-        expiresAt: FUTURE,
-        revokedAt: null,
-        redemptionCount: 2,
-        maxRedemptions: 5,
-      },
-    ],
-    environment: "all",
-    summary: {
-      paidTotals: [{ currency: "PLN", amountCents: 12300, count: 1 }],
-      donationCount: 2,
-      pendingCount: 1,
-      activeGrants: 1,
-      activeGiftLinks: 1,
+const ROWS: Record<string, Record<string, unknown>[]> = {
+  donations: [
+    {
+      id: "d1",
+      amountCents: 12300,
+      refundedCents: 2300,
+      currency: "PLN",
+      status: "paid",
+      recurring: true,
+      donorEmail: "anna.kowalska@example.com",
+      environment: "live",
+      createdAt: "2026-08-01T10:00:00.000Z",
+      paidAt: "2026-08-01T10:01:00.000Z",
     },
-    tenantResolved: true,
-    ...over,
+    {
+      id: "d2",
+      amountCents: 500,
+      refundedCents: 0,
+      currency: "PLN",
+      status: "pending",
+      recurring: false,
+      donorEmail: null,
+      environment: "sandbox",
+      createdAt: "2026-08-02T10:00:00.000Z",
+      paidAt: null,
+    },
+  ],
+  grants: [
+    {
+      id: "g1",
+      userId: "u1",
+      tierKey: "pro",
+      source: "donation",
+      note: "wsparcie",
+      environment: "live",
+      startsAt: PAST,
+      expiresAt: FUTURE,
+      revokedAt: null,
+      createdAt: PAST,
+    },
+    {
+      id: "g2",
+      userId: "u2",
+      tierKey: "basic",
+      source: "manual",
+      note: null,
+      environment: "unknown",
+      startsAt: PAST,
+      expiresAt: null,
+      revokedAt: PAST,
+      createdAt: PAST,
+    },
+  ],
+  giftLinks: [
+    {
+      id: "l1",
+      code: "abcdef123456",
+      postId: "p1",
+      createdAt: "2026-08-01T10:00:00.000Z",
+      expiresAt: FUTURE,
+      revokedAt: null,
+      redemptionCount: 2,
+      maxRedemptions: 5,
+    },
+  ],
+};
+
+const SUMMARY = {
+  paidTotals: [{ currency: "PLN", netCents: 10000, refundsCents: 2300, count: 1 }],
+  donationCount: 247,
+  pendingCount: 1,
+  activeGrants: 1,
+  activeGiftLinks: 1,
+};
+
+type Request = { data: { environment: string; section: string; page: number; pageSize: number } };
+
+/** Odpowiedź serwera na KONKRETNE żądanie: sekcja i środowisko wracają z prośby. */
+function answer(over: { rows?: typeof ROWS; summary?: typeof SUMMARY; total?: number } = {}) {
+  return async ({ data }: Request) => {
+    const rows = (over.rows ?? ROWS)[data.section] ?? [];
+    return {
+      section: data.section,
+      environment: data.environment,
+      rows,
+      total: over.total ?? rows.length,
+      summary: over.summary ?? SUMMARY,
+    };
   };
 }
 
@@ -102,7 +123,8 @@ beforeEach(async () => {
   ensureI18n();
   await i18n.changeLanguage("pl");
   listMonetizationLedger.mockReset();
-  listMonetizationLedger.mockResolvedValue(payload());
+  listMonetizationLedger.mockImplementation(answer());
+  auth.value = { loading: false, roles: ["admin"] };
 });
 
 describe("AdminMonetizationLedger", () => {
@@ -117,25 +139,44 @@ describe("AdminMonetizationLedger", () => {
     expect(screen.getByText("Anonimowo")).toBeInTheDocument();
   });
 
+  it("kafle są z podsumowania serwera, a częściowy zwrot widać w wierszu i pod sumą", async () => {
+    renderWithQueryClient(<AdminMonetizationLedger />);
+    const summary = await screen.findByTestId("ledger-summary");
+    const text = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, " ");
+    // 247 wpłat w bazie, choć strona ma dwa wiersze.
+    expect(text(summary)).toContain("247");
+    expect(text(summary)).toContain("Wpłaty netto (produkcyjne)100,00 zł");
+    expect(text(summary)).toContain("Zwroty: 23,00 zł");
+    expect(text(screen.getByTestId("donations-table"))).toContain("123,00 zł23,00 zł");
+  });
+
+  it("dalsza strona i rozmiar strony jadą na serwer", async () => {
+    listMonetizationLedger.mockImplementation(answer({ total: 247 }));
+    renderWithQueryClient(<AdminMonetizationLedger />);
+    await screen.findByTestId("donations-table");
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("admin.pagination.next") }));
+    await waitFor(() =>
+      expect(listMonetizationLedger).toHaveBeenLastCalledWith({
+        data: { environment: "live", section: "donations", page: 2, pageSize: 50 },
+      }),
+    );
+  });
+
+  it("redaktor widzi „brak uprawnień”, a nie rejestr z zerami", () => {
+    auth.value = { loading: false, roles: ["editor"] };
+    renderWithQueryClient(<AdminMonetizationLedger />);
+    expect(screen.getByTestId("admin-only-notice")).toBeInTheDocument();
+    expect(screen.queryByTestId("ledger-summary")).toBeNull();
+    expect(listMonetizationLedger).not.toHaveBeenCalled();
+  });
+
   it("stan błędu daje komunikat i ponowną próbę", async () => {
     listMonetizationLedger.mockRejectedValue(new Error("boom"));
     renderWithQueryClient(<AdminMonetizationLedger />);
     expect(await screen.findByText("Nie udało się wczytać rejestru.")).toBeInTheDocument();
-    listMonetizationLedger.mockResolvedValue(payload());
+    listMonetizationLedger.mockImplementation(answer());
     fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
     expect(await screen.findByTestId("ledger-summary")).toBeInTheDocument();
-  });
-
-  it("ostrzega, gdy domena nie rozstrzyga najemcy", async () => {
-    listMonetizationLedger.mockResolvedValue(
-      payload({ tenantResolved: false, donations: [], grants: [], giftLinks: [] }),
-    );
-    renderWithQueryClient(<AdminMonetizationLedger />);
-    expect(
-      await screen.findByText(
-        "Ta domena nie jest przypisana do żadnego najemcy - rejestr jest pusty.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it("zmiana środowiska odpytuje backend z nowym filtrem", async () => {
@@ -144,9 +185,12 @@ describe("AdminMonetizationLedger", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Testowe" }));
     await waitFor(() =>
       expect(listMonetizationLedger).toHaveBeenLastCalledWith({
-        data: { environment: "sandbox", limit: 50 },
+        data: { environment: "sandbox", section: "donations", page: 1, pageSize: 50 },
       }),
     );
+    // Kwota testowa nie stoi pod etykietą produkcji.
+    expect(await screen.findByText("Wpłaty netto (testowe)")).toBeInTheDocument();
+    expect(screen.queryByText("Wpłaty netto (produkcyjne)")).toBeNull();
   });
 
   it("zakładki przełączają sekcje rejestru", async () => {
@@ -163,7 +207,7 @@ describe("AdminMonetizationLedger", () => {
   });
 
   it("puste sekcje mówią to wprost", async () => {
-    listMonetizationLedger.mockResolvedValue(payload({ donations: [], grants: [], giftLinks: [] }));
+    listMonetizationLedger.mockImplementation(answer({ rows: {} }));
     renderWithQueryClient(<AdminMonetizationLedger />);
     expect(await screen.findByText("Brak wierszy dla wybranego środowiska.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Przydziały członkostwa" }));
@@ -173,27 +217,24 @@ describe("AdminMonetizationLedger", () => {
   });
 
   it("brak rozliczonych wpłat, link bez limitu i przydział bezterminowy", async () => {
-    listMonetizationLedger.mockResolvedValue(
-      payload({
-        summary: {
-          paidTotals: [],
-          donationCount: 0,
-          pendingCount: 0,
-          activeGrants: 0,
-          activeGiftLinks: 0,
+    listMonetizationLedger.mockImplementation(
+      answer({
+        summary: { ...SUMMARY, paidTotals: [] },
+        rows: {
+          ...ROWS,
+          giftLinks: [
+            {
+              id: "l2",
+              code: "kod12",
+              postId: "p2",
+              createdAt: "2026-08-01T10:00:00.000Z",
+              expiresAt: null,
+              revokedAt: null,
+              redemptionCount: 9,
+              maxRedemptions: 0,
+            },
+          ],
         },
-        giftLinks: [
-          {
-            id: "l2",
-            code: "kod12",
-            postId: "p2",
-            createdAt: "2026-08-01T10:00:00.000Z",
-            expiresAt: null,
-            revokedAt: null,
-            redemptionCount: 9,
-            maxRedemptions: 0,
-          },
-        ],
       }),
     );
     renderWithQueryClient(<AdminMonetizationLedger />);
@@ -235,7 +276,8 @@ describe("AdminMonetizationLedger", () => {
     renderWithQueryClient(<AdminMonetizationLedger />);
     await screen.findByTestId("donations-table");
     fireEvent.click(screen.getByRole("tab", { name: "Przydziały członkostwa" }));
-    const badges = await screen.findAllByTestId("environment-badge");
+    await screen.findByTestId("grants-table");
+    const badges = screen.getAllByTestId("environment-badge");
     expect(badges.map((b) => b.getAttribute("data-environment"))).toEqual(["live", "unknown"]);
   });
 });

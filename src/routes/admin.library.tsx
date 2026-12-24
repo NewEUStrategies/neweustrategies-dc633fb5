@@ -268,6 +268,19 @@ function AdminLibraryPage() {
   );
 }
 
+/**
+ * Jedna pozycja na RANGĘ, nie na warstwę: zapisywana jest sama ranga, więc
+ * warstwy o tej samej randze (Członek, Student) to jeden wybór. Osobne pozycje
+ * o wspólnej wartości Radix sklejał w polu w jeden napis bez odstępu.
+ */
+function rankOptions(tiers: MembershipTierRow[], lang: Lang): { rank: number; names: string }[] {
+  const byRank = new Map<number, string[]>();
+  for (const tier of tiers) {
+    byRank.set(tier.rank, [...(byRank.get(tier.rank) ?? []), tierName(tier, lang)]);
+  }
+  return [...byRank].map(([rank, names]) => ({ rank, names: names.join(" / ") }));
+}
+
 // ---------------------------------------------------------------------------
 // Współdzielone pola metadanych (tytuł/opis PL+EN, kategoria, warstwa, kolejność,
 // publikacja). Nie obejmuje pliku - uploadem zajmują się dialogi: Nowy materiał
@@ -348,9 +361,9 @@ function ResourceFields({
               <SelectValue placeholder={t("adminLibrary.selectTier")} />
             </SelectTrigger>
             <SelectContent>
-              {tierOptions.map((t) => (
-                <SelectItem key={t.id} value={String(t.rank)}>
-                  {t.rank} · {tierName(t, lang)}
+              {rankOptions(tierOptions, lang).map((option) => (
+                <SelectItem key={option.rank} value={String(option.rank)}>
+                  {option.rank} · {option.names}
                 </SelectItem>
               ))}
             </SelectContent>

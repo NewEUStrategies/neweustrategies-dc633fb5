@@ -22,6 +22,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { AdminOnlyNotice } from "@/components/admin/billing/AdminOnlyNotice";
+import { useAdminOnly } from "@/components/admin/billing/useAdminOnly";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { billingKeys } from "@/lib/billing/keys";
 import {
   TEAM_TIER_MAX_SEATS,
@@ -70,7 +73,9 @@ function AdminOrganizationsPage() {
     return tier ? `${tierName(tier, lang)}` : key;
   };
 
-  const orgsQ = useQuery({ queryKey: ORGS_KEY, queryFn: fetchOrganizations });
+  // RLS oddaje redaktorowi zero wierszy, a panel mówił „Brak organizacji".
+  const allowed = useAdminOnly();
+  const orgsQ = useQuery({ queryKey: ORGS_KEY, queryFn: fetchOrganizations, enabled: allowed });
   void tierOptions;
 
   const orgs = orgsQ.data ?? [];
@@ -87,15 +92,25 @@ function AdminOrganizationsPage() {
             {t("adminOrganizations.corporateMembershipStrategicPartnershipMultiple")}
           </p>
         </div>
-        <Button asChild size="sm" className="h-8">
-          <Link to="/admin/organizations/new">
-            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            {t("adminOrganizations.newOrganization")}
-          </Link>
-        </Button>
+        {allowed ? (
+          <Button asChild size="sm" className="h-8">
+            <Link to="/admin/organizations/new">
+              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              {t("adminOrganizations.newOrganization")}
+            </Link>
+          </Button>
+        ) : null}
       </header>
 
-      {orgsQ.isLoading ? (
+      {!allowed ? (
+        <AdminOnlyNotice />
+      ) : orgsQ.isError ? (
+        <AdminLoadError
+          message={t("adminOrganizations.loadError")}
+          retrying={orgsQ.isFetching}
+          onRetry={() => void orgsQ.refetch()}
+        />
+      ) : orgsQ.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("adminOrganizations.loading")}</p>
       ) : orgs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -288,7 +303,7 @@ function SeatManager({
         <span
           className={`text-xs tabular-nums ${atLimit ? "font-semibold text-destructive" : "text-muted-foreground"}`}
         >
-          {used}/{seatsLimit}
+          {seatsQ.isError ? "-" : used}/{seatsLimit}
         </span>
       </div>
       <TeamSeatCapNotice
@@ -298,7 +313,14 @@ function SeatManager({
         activeSeats={activeSeats}
       />
 
-      {seatsQ.isLoading ? (
+      {seatsQ.isError ? (
+        <AdminLoadError
+          className="justify-start p-0 text-xs"
+          message={t("adminOrganizations.seatsLoadError")}
+          retrying={seatsQ.isFetching}
+          onRetry={() => void seatsQ.refetch()}
+        />
+      ) : seatsQ.isLoading ? (
         <p className="text-xs text-muted-foreground">{t("adminOrganizations.loading")}</p>
       ) : seats.length === 0 ? (
         <p className="text-xs text-muted-foreground">

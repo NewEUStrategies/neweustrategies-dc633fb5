@@ -1,7 +1,7 @@
 // Zamówienia biletowe na płatne wydarzenia: cena, status u operatora, liczba
 // biletów i oś czasu zmian (własne znaczniki + zdarzenia webhooka).
 // Odczyt wyłącznie przez server fn z RLS admina - patrz ticketOrders.server.ts.
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,12 @@ import "@/lib/i18n-admin-billing";
 import { ChevronDown, ChevronRight, Loader2, Ticket } from "lucide-react";
 
 import { getTicketOrderHistory, listTicketOrders } from "@/lib/billing/ticketOrders.functions";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { AdminOnlyNotice } from "./AdminOnlyNotice";
+import { OrderEnvironmentSwitch } from "./OrderEnvironmentSwitch";
+import { ticketOrderStatsQueryOptions } from "./ticketOrderStats";
+import { useAdminOnly } from "./useAdminOnly";
+import { getStripeEnvironmentSafe, type StripeEnv } from "@/lib/stripe";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,30 +111,31 @@ function OrderHistory({ orderId, lang }: { orderId: string; lang: "pl" | "en" })
 export function AdminTicketOrdersPanel() {
   const { t, i18n } = useTranslation();
   const lang: "pl" | "en" = i18n.language === "en" ? "en" : "pl";
+  const allowed = useAdminOnly();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [environment, setEnvironment] = useState<StripeEnv>(getStripeEnvironmentSafe);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
 
   const load = useServerFn(listTicketOrders);
   const ordersQ = useQuery({
-    queryKey: ["admin", "ticket-orders", "list"],
-    queryFn: () => load({ data: { limit: 200 } }),
+    queryKey: ["admin", "ticket-orders", "list", environment, page, pageSize],
+    queryFn: () => load({ data: { environment, limit: pageSize, offset: (page - 1) * pageSize } }),
     staleTime: 30_000,
+    enabled: allowed,
   });
+  const statsQ = useQuery({ ...ticketOrderStatsQueryOptions(environment), enabled: allowed });
 
-  const rows = useMemo(() => ordersQ.data ?? [], [ordersQ.data]);
-  const stats = useMemo(() => {
-    const paid = rows.filter((r) => r.status === "paid");
-    return {
-      paidCount: paid.length,
-      tickets: paid.reduce((sum, r) => sum + r.tickets, 0),
-      pending: rows.filter((r) => r.status === "pending").length,
-    };
-  }, [rows]);
+  const rows = ordersQ.data ?? [];
+  const stats = statsQ.isError ? undefined : statsQ.data;
 
   const money = (cents: number, currency: string) =>
     new Intl.NumberFormat(uiLocale(lang), {
       style: "currency",
       currency,
     }).format(cents / 100);
+
+  if (!allowed) return <AdminOnlyNotice />;
 
   return (
     <Card>
@@ -139,23 +146,43 @@ export function AdminTicketOrdersPanel() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        <OrderEnvironmentSwitch
+          value={environment}
+          onChange={(next) => {
+            setEnvironment(next);
+            setPage(1);
+          }}
+        />
         {/* Błąd odczytu NIE jest pustą listą: dawniej obok „nie udało się
             wczytać" stało „brak zamówień biletowych" i statystyka z samych zer,
             a lista wstrzymana bez sieci (`isLoading` = fałsz) mówiła „brak
-            zamówień" zamiast „wczytuję" - jak oś czasu niżej. Statystyka liczy
-            się wyłącznie z udanego odczytu. */}
+            zamówień" zamiast „wczytuję" - jak oś czasu niżej. Statystyka idzie
+            z bazy (całe środowisko, nie wczytana strona) i ma własny błąd. */}
         {ordersQ.isError && (
           <p role="alert" className="text-[0.8125rem] text-destructive">
             {t("adminBilling.couldLoadOrders")}
           </p>
         )}
-        {ordersQ.isSuccess && (
+        {statsQ.isError && !ordersQ.isError && (
+          <p role="alert" className="text-[0.8125rem] text-destructive">
+            {t("adminBilling.ticketStatsError")}
+          </p>
+        )}
+        {stats && (
           <p className="text-[0.8125rem] text-muted-foreground">
             {t("adminBilling.ticketStats", {
-              paid: stats.paidCount,
+              paid: stats.paid,
               tickets: stats.tickets,
               pending: stats.pending,
             })}
+            {stats.revenue.length > 0 && (
+              <>
+                {" · "}
+                {t("adminBilling.ticketRevenue", {
+                  amount: stats.revenue.map((r) => money(r.net_minor, r.currency)).join(" + "),
+                })}
+              </>
+            )}
           </p>
         )}
 
@@ -181,6 +208,7 @@ export function AdminTicketOrdersPanel() {
                   <th className="px-3 py-2 font-medium">{t("adminBilling.buyer")}</th>
                   <th className="px-3 py-2 font-medium">{t("adminBilling.tickets")}</th>
                   <th className="px-3 py-2 font-medium">{t("adminBilling.price")}</th>
+                  <th className="px-3 py-2 font-medium">{t("adminBilling.refund")}</th>
                   <th className="px-3 py-2 font-medium">{t("adminBilling.status")}</th>
                   <th className="px-3 py-2 font-medium">{t("adminBilling.date")}</th>
                 </tr>
@@ -247,6 +275,9 @@ export function AdminTicketOrdersPanel() {
                             </span>
                           )}
                         </td>
+                        <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                          {row.refundedCents > 0 ? money(row.refundedCents, row.currency) : "-"}
+                        </td>
                         <td className="px-3 py-2">
                           <StatusBadge value={row.status} />
                           {row.transactionId && (
@@ -261,7 +292,7 @@ export function AdminTicketOrdersPanel() {
                       </tr>
                       {open && (
                         <tr className="border-t border-border/40 bg-muted/20">
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <OrderHistory orderId={row.id} lang={lang} />
                           </td>
                         </tr>
@@ -272,6 +303,18 @@ export function AdminTicketOrdersPanel() {
               </tbody>
             </table>
           </div>
+        )}
+        {stats && ordersQ.isSuccess && (
+          <AdminPagination
+            page={page}
+            pageSize={pageSize}
+            total={stats.total}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         )}
       </CardContent>
     </Card>

@@ -33,6 +33,8 @@ import {
   type CouponCampaignRow,
 } from "@/lib/admin/couponQueries";
 import { isStaleWriteError } from "@/lib/billing/planQueries";
+import { toCsv } from "@/lib/csv/formatCsv";
+import { downloadTextFile } from "@/lib/files/downloadBlob";
 import { createCouponNewsletterCampaign } from "@/lib/newsletter-campaigns.functions";
 import { newsletterKeys } from "@/lib/newsletter/keys";
 import { useNewsletterSettings } from "@/hooks/useNewsletterSettings";
@@ -42,6 +44,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
+import { CAMPAIGN_CODE_COLUMNS, fetchCampaignCodes } from "../couponListQueries";
 import { prepareSendErrorMessage } from "../couponSendErrors";
 import { mailingListLabel } from "../mailingLists";
 import { CampaignCreateDialog } from "./CampaignCreateDialog";
@@ -139,36 +142,26 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
       },
     );
 
-  const exportCodes = async (campaignId: string, campaignName: string) => {
-    const { data, error } = await supabase
-      .from("b2b_coupons")
-      .select("code, name, active, valid_until, max_redemptions, redemptions_count")
-      .eq("campaign_id", campaignId)
-      .order("created_at", { ascending: true })
-      .limit(10000);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    const codes = data ?? [];
-    const header = "code;name;active;valid_until;max_redemptions;redemptions_count";
-    const body = codes
-      .map(
-        (r) =>
-          `${r.code};${r.name ?? ""};${r.active};${r.valid_until ?? ""};${
-            r.max_redemptions ?? ""
-          };${r.redemptions_count}`,
-      )
-      .join("\n");
-    const blob = new Blob([`${header}\n${body}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `coupons-${campaignName.replace(/\s+/g, "_")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success(t("adminCoupons.csvExported"));
-  };
+  const exportCodes = useMutation({
+    mutationFn: async (campaign: CampaignRow) => {
+      const codes = await fetchCampaignCodes(campaign.id);
+      downloadTextFile(
+        toCsv(
+          CAMPAIGN_CODE_COLUMNS,
+          codes.map((row) =>
+            CAMPAIGN_CODE_COLUMNS.map((column) =>
+              column === "active" ? String(row.active) : row[column],
+            ),
+          ),
+        ),
+        `coupons-${campaign.name.replace(/\s+/g, "_")}.csv`,
+        "text/csv;charset=utf-8",
+        true,
+      );
+    },
+    onSuccess: () => toast.success(t("adminCoupons.csvExported")),
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   // SZKIC kampanii newslettera zakłada i podpina SERWER (idempotentnie - druga
   // karta dostaje ten sam szkic); status `sent` ustawi dopiero wysyłka.
@@ -337,9 +330,14 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
                                 size="sm"
                                 variant="outline"
                                 className="h-8 rounded-[6px]"
-                                onClick={() => exportCodes(c.id, c.name)}
+                                disabled={exportCodes.isPending}
+                                onClick={() => exportCodes.mutate(c)}
                               >
-                                <Download className="h-3.5 w-3.5 mr-1" />
+                                {exportCodes.isPending && exportCodes.variables.id === c.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                                ) : (
+                                  <Download className="h-3.5 w-3.5 mr-1" />
+                                )}
                                 CSV
                               </Button>
                             )}

@@ -38,6 +38,12 @@ interface GrantRow {
   created_at: string;
 }
 
+interface GrantsPageArgs {
+  p_status: string;
+  p_limit: number;
+  p_offset: number;
+}
+
 const h = {
   grants: [] as GrantRow[],
   fetch: vi.fn(),
@@ -61,8 +67,29 @@ const NOW = new Date("2026-01-31T12:00:00.000Z");
 
 vi.mock("react-i18next", () => reactI18nextStub());
 vi.mock("@/components/ui/select", async () => radixSelectStub(await import("react")));
+// Odczyt idzie RPC `admin_membership_grants_page`; stany liczy baza - atrapa
+// robi to samo co migracja 20261224103500, na zegarze testu.
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { rpc: (name: string, args: GrantsPageArgs) => h.fetch(name, args) },
+}));
+vi.mock("@/components/admin/molecules/AdminPagination", () => ({
+  AdminPagination: ({
+    page,
+    pageSize,
+    total,
+    onPageChange,
+  }: {
+    page: number;
+    pageSize: number;
+    total: number;
+    onPageChange: (page: number) => void;
+  }) => (
+    <button type="button" onClick={() => onPageChange(page + 1)}>
+      strona {page} / {Math.ceil(total / pageSize)} z {total}
+    </button>
+  ),
+}));
 vi.mock("@/lib/admin/membership-admin", () => ({
-  fetchMembershipGrants: () => h.fetch(),
   findTenantMemberByEmail: (email: string) => h.find(email),
   setMembershipGrant: (input: unknown) => h.grant(input),
   revokeMembershipGrant: (input: unknown) => h.revoke(input),
@@ -95,6 +122,29 @@ function grantRow(overrides: Partial<GrantRow> = {}): GrantRow {
   };
 }
 
+function grantState(g: GrantRow): string {
+  const now = Date.now();
+  if (g.revoked_at) return "revoked";
+  if (Date.parse(g.starts_at) > now) return "scheduled";
+  return g.expires_at && Date.parse(g.expires_at) <= now ? "expired" : "active";
+}
+
+function grantsPage(args: GrantsPageArgs) {
+  const rows = h.grants.map((g) => ({ ...g, status: grantState(g) }));
+  const count = (status: string) => rows.filter((g) => g.status === status).length;
+  const matching = rows.filter((g) => g.status === args.p_status);
+  return {
+    counts: {
+      active: count("active"),
+      scheduled: count("scheduled"),
+      expired: count("expired"),
+      revoked: count("revoked"),
+    },
+    total: matching.length,
+    rows: matching.slice(args.p_offset, args.p_offset + args.p_limit),
+  };
+}
+
 const TIERS = [
   membershipTier({ key: "member", name_pl: "Członek", name_en: "Member" }),
   membershipTier({ id: "t2", key: "patron", name_pl: "Patron", name_en: "Patron" }),
@@ -118,7 +168,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   h.grants = [];
-  h.fetch.mockImplementation(() => Promise.resolve(h.grants));
+  h.fetch.mockImplementation((_name: string, args: GrantsPageArgs) =>
+    Promise.resolve({ data: grantsPage(args), error: null }),
+  );
   h.find
     .mockReset()
     .mockImplementation((email: string) =>
@@ -372,19 +424,69 @@ describe("GrantsSection - lista nadań", () => {
     );
   });
 
-  it("źródło nadania jest tłumaczone (darowizna, import, ręczne)", async () => {
+  it.each([
+    ["manual", "sourceManual"],
+    ["donation", "sourceDonation"],
+    ["import", "sourceImport"],
+    ["coupon", "sourceCoupon"],
+    ["expert", "sourceExpert"],
+    ["org_domain", "sourceOrgDomain"],
+  ])("źródło „%s” ma własną nazwę, nie „ręczne”", async (source, label) => {
+    h.grants = [grantRow({ source })];
+    renderSection();
+
+    expect(
+      await screen.findByText(new RegExp(`· adminMembership\\.grants\\.${label} ·`)),
+    ).toBeInTheDocument();
+  });
+
+  it("źródło nieznane panelowi stoi wprost, bez zmyślonej etykiety", async () => {
+    h.grants = [grantRow({ source: "partner" })];
+    renderSection();
+
+    expect(await screen.findByText(/· partner ·/)).toBeInTheDocument();
+  });
+
+  it("WYGASŁE i zaplanowane nie są aktywne - stoją w historii pod swoim stanem", async () => {
     h.grants = [
-      grantRow({ id: "g1", source: "donation" }),
-      grantRow({ id: "g2", source: "import", email: "import@example.test" }),
-      grantRow({ id: "g3", source: "manual", email: "reczne@example.test" }),
+      grantRow({ id: "a", email: "aktywne@example.test" }),
+      grantRow({ id: "w", email: "wygasle@example.test", expires_at: "2026-01-15T00:00:00Z" }),
+      grantRow({ id: "z", email: "zaplanowane@example.test", starts_at: "2026-03-01T00:00:00Z" }),
     ];
     renderSection();
 
-    await waitFor(() =>
-      expect(screen.getByText(/adminMembership\.grants\.sourceDonation/)).toBeInTheDocument(),
+    // Pierwszy niepusty stan historii otwiera się sam.
+    expect(await screen.findByText(/zaplanowane@example\.test/)).toBeInTheDocument();
+    expect(screen.getByText(/aktywne@example\.test/)).toBeInTheDocument();
+    expect(screen.queryByText(/wygasle@example\.test/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /statuses\.expired \(1\)/ }));
+    expect(await screen.findByText(/wygasle@example\.test/)).toBeInTheDocument();
+    // Cofnąć można aktywne; wygasłego już nie ma z czego cofać.
+    expect(screen.getAllByRole("button", { name: /grants\.revoke/ })).toHaveLength(1);
+  });
+
+  it("lista jest stronicowana i mówi, ile jest wszystkich", async () => {
+    h.grants = Array.from({ length: 120 }, (_, i) =>
+      grantRow({ id: `g${i}`, email: `osoba${i}@example.test` }),
     );
-    expect(screen.getByText(/adminMembership\.grants\.sourceImport/)).toBeInTheDocument();
-    expect(screen.getByText(/adminMembership\.grants\.sourceManual/)).toBeInTheDocument();
+    renderSection();
+
+    fireEvent.click(await screen.findByRole("button", { name: "strona 1 / 3 z 120" }));
+    expect(await screen.findByText(/osoba50@example\.test/)).toBeInTheDocument();
+    expect(h.fetch).toHaveBeenLastCalledWith("admin_membership_grants_page", {
+      p_status: "active",
+      p_limit: 50,
+      p_offset: 50,
+    });
+  });
+
+  it("BŁĄD odczytu mówi, że odczyt się nie udał - nigdy „brak nadań”", async () => {
+    h.fetch.mockResolvedValue({ data: null, error: { message: "forbidden", code: "42501" } });
+    renderSection();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminMembership.grants.loadError");
+    expect(screen.queryByText("adminMembership.grants.empty")).toBeNull();
   });
 
   it("ODWOŁANE nadanie NIE ZNIKA - stoi w osobnej sekcji", async () => {
@@ -398,8 +500,8 @@ describe("GrantsSection - lista nadań", () => {
 
     await waitFor(() => expect(screen.getByText(/odwolane@example\.test/)).toBeInTheDocument());
     expect(screen.getByText(/aktywne@example\.test/)).toBeInTheDocument();
-    // „Odwołane" pojawia się i w nagłówku sekcji, i w opisie wiersza.
-    expect(screen.getAllByText(/adminMembership\.grants\.revoked/).length).toBeGreaterThan(1);
+    expect(screen.getByText(/adminMembership\.grants\.historyHeading/)).toBeInTheDocument();
+    expect(screen.getByText(/· adminMembership\.grants\.revoked$/)).toBeInTheDocument();
   });
 
   it("odwołane nadanie NIE MA przycisku odwołania", async () => {
@@ -480,11 +582,11 @@ describe("GrantsSection - lista nadań", () => {
     await waitFor(() => expect(h.fetch.mock.calls.length).toBeGreaterThan(readsBefore));
   });
 
-  it("brak nadań nie pokazuje sekcji odwołanych", async () => {
+  it("brak nadań nie pokazuje historii", async () => {
     renderSection();
 
-    await waitFor(() => expect(h.fetch).toHaveBeenCalled());
-    expect(screen.queryByText(/adminMembership\.grants\.revoked/)).not.toBeInTheDocument();
+    expect(await screen.findByText("adminMembership.grants.empty")).toBeInTheDocument();
+    expect(screen.queryByText(/adminMembership\.grants\.historyHeading/)).not.toBeInTheDocument();
   });
 
   it("sekcja aktywnych nadań ma nagłówek z liczbą", async () => {

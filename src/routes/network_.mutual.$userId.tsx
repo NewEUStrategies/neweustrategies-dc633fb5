@@ -35,7 +35,7 @@ type TargetProfile = {
   avatar_url: string | null;
 };
 
-export const Route = createFileRoute("/network/mutual/$userId")({
+export const Route = createFileRoute("/network_/mutual/$userId")({
   component: MutualConnectionsPage,
   head: () => ({
     meta: [

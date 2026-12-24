@@ -14,10 +14,20 @@ import {
 export const listTicketOrders = createServerFn({ method: "GET" })
   .middleware([requireStepUp])
   .validator((input: unknown) =>
-    z.object({ limit: z.number().int().min(1).max(500).optional() }).parse(input ?? {}),
+    z
+      .object({
+        environment: z.enum(["live", "sandbox"]).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+        offset: z.number().int().min(0).optional(),
+      })
+      .parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<TicketOrderRow[]> =>
-    loadTicketOrders(context.supabase, data.limit ?? 200),
+    loadTicketOrders(context.supabase, {
+      environment: data.environment ?? "live",
+      limit: data.limit ?? 50,
+      offset: data.offset ?? 0,
+    }),
   );
 
 export const getTicketOrderHistory = createServerFn({ method: "GET" })

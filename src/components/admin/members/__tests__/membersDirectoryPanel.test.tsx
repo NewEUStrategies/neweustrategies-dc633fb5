@@ -101,7 +101,7 @@ describe("MembersDirectoryPanel", () => {
   it("tłumaczy nagłówki na angielski", async () => {
     await i18n.changeLanguage("en");
     renderWithQueryClient(<MembersDirectoryPanel />);
-    expect(await screen.findByText("Manual grant")).toBeInTheDocument();
+    expect(await screen.findByText("Grant")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Members" })).toBeInTheDocument();
     await i18n.changeLanguage("pl");
   });

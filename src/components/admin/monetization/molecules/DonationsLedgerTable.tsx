@@ -24,6 +24,7 @@ export function DonationsLedgerTable({
       <thead>
         <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
           <th className="py-2">{t("adminMonetization.donations.amount", { lng: lang })}</th>
+          <th className="py-2">{t("adminMonetization.donations.refunded", { lng: lang })}</th>
           <th className="py-2">{t("adminMonetization.donations.status", { lng: lang })}</th>
           <th className="py-2">{t("adminMonetization.environment.label", { lng: lang })}</th>
           <th className="py-2">{t("adminMonetization.donations.donor", { lng: lang })}</th>
@@ -35,6 +36,9 @@ export function DonationsLedgerTable({
         {rows.map((row) => (
           <tr key={row.id} className="border-t border-border">
             <td className="py-2 font-medium">{formatMoney(row.amountCents, row.currency, lang)}</td>
+            <td className="py-2 text-muted-foreground">
+              {row.refundedCents > 0 ? formatMoney(row.refundedCents, row.currency, lang) : "-"}
+            </td>
             <td className="py-2">
               <LedgerStatusPill tone={donationTone(row.status)} label={row.status} />
             </td>

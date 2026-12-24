@@ -6,7 +6,7 @@
 // że render-testowanie tras panelu DLA POKRYCIA jest farmą: ryzyko w trasie
 // panelu to DOSTĘP, a dostęp jest egzekwowany w trzech miejscach (wspólny
 // layout `/admin`, sama trasa, RLS/RPC w bazie). Ta bramka ma rację i rodzina
-// `admin.organizations.*` jest w jej zakresie (wzorzec C: autorytet w bazie) -
+// `admin.organizations*` jest w jej zakresie (wzorzec C: autorytet w bazie) -
 // bramka wskazuje TEN plik jako miejsce na STAN i SKLEJENIE tych trzech tras.
 //
 // Ten plik pokrywa więc dokładnie to, czego bramka statyczna NIE WIDZI, bo
@@ -29,14 +29,9 @@
 //   3. STAN PUSTY vs STAN BŁĘDU - rozdzielone. To klasa defektu, która w tym
 //      repo wystąpiła już trzy razy: awaria odczytu pokazana jako „brak
 //      wyników” mówi administratorowi, że baza jest pusta, kiedy jest zepsuta.
-//      W tej rodzinie występuje CZTERY razy naraz: dwa odczyty listy
-//      (organizacje, miejsca w karcie na liście) i dwa odczyty karty
-//      (organizacja, miejsca w zakładce). Zgłoszone `it.fails` są DWA - oba
-//      na karcie, bo tam awaria wygląda raz na „wczytywanie bez końca”,
-//      a raz na „nie ma jeszcze miejsc”, i oba mają kontrolę dodatnią
-//      przypinającą stan faktyczny. Naprawa wszystkich czterech miejsc jest
-//      JEDNĄ pracą nad warunkiem renderu w tej rodzinie - stąd nie mnożymy
-//      zgłoszeń tego samego defektu.
+//      W tej rodzinie są CZTERY takie odczyty: lista organizacji, miejsca
+//      w karcie na liście, organizacja na karcie i miejsca w zakładce.
+//      Wszystkie rozróżniają „pusto”, „nie wczytano” i „brak uprawnień”.
 //   4. ŁADUNEK KAŻDEJ MUTACJI: co dokładnie leci do bazy (`insert`, `update`,
 //      `delete`, RPC `org_add_seat`) i do funkcji serwerowych miejsc.
 //      W szczególności: `?? DEFAULT` kontra `|| DEFAULT` na wartościach
@@ -70,16 +65,13 @@
 //   i czy wyczyszczenie pola zapisuje `null`, a nie `""`.
 //
 // DEFEKTY ZNALEZIONE I ZGŁOSZONE `it.fails` (produkcja bez zmian - przyjęta
-// konwencja repo): CZTERY, każdy z opisem, miejscem i konsekwencją przy swoim
+// konwencja repo): DWA, każdy z opisem, miejscem i konsekwencją przy swoim
 // teście, każdy z kontrolą dodatnią przypinającą stan faktyczny obok.
 //   - dwie reguły sluga w jednym panelu (sekcja 2),
-//   - organizacja, której baza nie oddała, zostaje na „wczytywanie” na zawsze
-//     (komunikat `organizationFound` jest kodem martwym) - sekcja 3,
-//   - awaria odczytu miejsc pokazana jako „nie ma jeszcze miejsc” - sekcja 3,
 //   - „domknij zaległe” i „wyślij przypomnienia” z karty JEDNEJ organizacji
 //     działają na wszystkich (ładunek bez `org_id`) - sekcja 3.
 //
-// DEFEKT PIĄTY JEST JUŻ NAPRAWIONY W PRODUKCJI - zapis danych ogólnych cofał
+// DEFEKT TRZECI JEST JUŻ NAPRAWIONY W PRODUKCJI - zapis danych ogólnych cofał
 // liczbę miejsc ustawioną funkcją serwerową, bo draft zamrażał się na wartości
 // z chwili wczytania. Karta uzgadnia teraz draft z WERSJĄ wiersza
 // (`updated_at`), a zapis niesie optimistic-lock: wersję, którą formularz
@@ -245,6 +237,8 @@ const h = vi.hoisted(() => {
     /** Wywołania funkcji serwerowych miejsc: nazwa + surowy ładunek. */
     serverCalls: [] as { fn: string; payload: unknown }[],
     ...serverResults,
+    /** Role sesji - ekrany są tylko dla administratora. */
+    roles: ["admin"] as string[],
     /** Propsy zapisane przez atrapy organizmów (`ImageSlot`, kolory). */
     props: [] as { name: string; props: Record<string, unknown> }[],
   };
@@ -253,6 +247,7 @@ const h = vi.hoisted(() => {
 vi.mock("react-i18next", async () =>
   (await import("@/test/i18nStub")).reactI18nextStub(() => h.lang),
 );
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ loading: false, roles: h.roles }) }));
 vi.mock("@/lib/i18n-admin-organizations", () => ({ ensureI18n: () => undefined }));
 vi.mock("sonner", () => ({
   toast: { success: h.toastSuccess, error: h.toastError },
@@ -433,8 +428,8 @@ import { fail, ok, supabaseFromStub } from "@/test/supabaseChain";
 import { membershipTier } from "@/test/admin/pricingFixtures";
 import { renderRoute, type RenderedRoute } from "@/test/routeHarness";
 import { Route as OrgListRoute } from "@/routes/admin.organizations";
-import { Route as OrgDetailRoute } from "@/routes/admin.organizations.$id";
-import { Route as OrgNewRoute } from "@/routes/admin.organizations.new";
+import { Route as OrgDetailRoute } from "@/routes/admin.organizations_.$id";
+import { Route as OrgNewRoute } from "@/routes/admin.organizations_.new";
 
 // ---------------------------------------------------------------------------
 // Fixture'y. RODO: żadnych realnych danych - adresy wyłącznie w domenach
@@ -683,6 +678,7 @@ function pane(): HTMLElement {
 beforeEach(() => {
   cleanup();
   h.lang = "pl";
+  h.roles = ["admin"];
   h.db = supabaseFromStub();
   h.hangTables = new Set();
   h.hangRpc = new Set();
@@ -783,6 +779,27 @@ describe("admin.organizations - lista: odczyt i kształt zapytania", () => {
     );
     // Pusto znaczy pusto: żadnej karty organizacji ani zapytania o miejsca.
     expect(db().chainsFor("organization_seats")).toHaveLength(0);
+  });
+
+  it("BŁĄD odczytu listy to błąd z ponowieniem, nie „Brak organizacji”", async () => {
+    db().setResponse("member_organizations", fail("relation missing", "42P01"));
+    await mountList();
+
+    expect(await screen.findByText("adminOrganizations.loadError")).toBeTruthy();
+    expect(bodyText()).not.toContain("adminOrganizations.organizationsYetCreateFirstOne");
+  });
+
+  it("REDAKTOR: „brak uprawnień” na wszystkich trzech ekranach, bez zapytania i formularza", async () => {
+    // RLS oddaje redaktorowi zero wierszy bez błędu - z samego wyniku ekran
+    // nie odróżni „nie wolno” od „nie ma”.
+    h.roles = ["editor"];
+    for (const mount of [mountList, mountNew, () => mountDetail()]) {
+      await mount();
+      expect(screen.getByTestId("admin-only-notice")).toBeTruthy();
+      expect(inputs()).toHaveLength(0);
+      cleanup();
+    }
+    expect(db().chainsFor("member_organizations")).toHaveLength(0);
   });
 
   it("etykieta warstwy: nazwa z katalogu w języku interfejsu", async () => {
@@ -981,6 +998,15 @@ describe("admin.organizations - lista: miejsca w karcie organizacji", () => {
     expect(chain?.calls.map((call) => call.method)).toEqual(["select", "eq", "order"]);
     expect(chain?.argsOf("eq")).toEqual(["org_id", IDS.org]);
     expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: true }]);
+  });
+
+  it("AWARIA odczytu miejsc w karcie: błąd zamiast „brak miejsc” i „0/5”", async () => {
+    db().setResponse("organization_seats", fail("orgs: not allowed", "42501"));
+    await mountList();
+
+    expect(await screen.findByText("adminOrganizations.seatsLoadError")).toBeTruthy();
+    expect(bodyText()).not.toContain("adminOrganizations.seatsYetAddFirstAccount");
+    expect(screen.queryByText("0/5")).toBeNull();
   });
 
   it("licznik pokazuje ZAJĘTE/LIMIT z danych, nie z założeń", async () => {
@@ -1308,7 +1334,7 @@ async function mountNewReady(): Promise<RenderedRoute> {
   return rendered;
 }
 
-describe("admin.organizations.new - ładunek tworzenia", () => {
+describe("admin.organizations_.new - ładunek tworzenia", () => {
   it("montaż formularza nie pisze do bazy i pyta wyłącznie o katalog warstw", async () => {
     await mountNew();
     await waitFor(() => expect(selects()).toHaveLength(1));
@@ -1847,7 +1873,7 @@ function serverPayload(fn: string): unknown {
   return call.payload;
 }
 
-describe("admin.organizations.$id - odczyt karty i granica najemcy", () => {
+describe("admin.organizations_.$id - odczyt karty i granica najemcy", () => {
   it("wczytana karta pokazuje dane z bazy i NIE dokłada drugiego źródła", async () => {
     await mountGeneralReady();
 
@@ -1894,70 +1920,42 @@ describe("admin.organizations.$id - odczyt karty i granica najemcy", () => {
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
   });
 
-  it.fails(
-    "DEFEKT: organizacja, której baza NIE ODDAŁA, nie dostaje odmowy - komunikat `organizationFound` jest kodem MARTWYM",
-    async () => {
-      // CO JEST ZŁE. `admin.organizations.$id.tsx:154` brzmi
-      // `if (orgQ.isLoading || !draft) return <loading/>`, a `draft` bierze
-      // się z efektu `if (orgQ.data && !draft) setDraft(orgQ.data)`. Dla
-      // organizacji, której zapytanie nie oddało (nie istnieje ALBO należy do
-      // innego najemcy, więc RLS jej nie zwraca), `orgQ.data` jest `null`,
-      // więc `draft` NIGDY się nie ustawia - i warunek linii 154 zostaje
-      // prawdziwy na zawsze. Gałąź `if (!orgQ.data)` z linii 157, która ma
-      // pokazać `adminOrganizations.organizationFound`, jest NIEOSIĄGALNA.
-      //
-      // SKUTEK DLA UŻYTKOWNIKA. Administrator, który wszedł na kartę po
-      // nieistniejącym albo cudzym identyfikatorze, widzi „wczytywanie” do
-      // końca świata: nie wie, czy panel wisi, czy organizacji nie ma, czy
-      // padła baza. Dokładnie w tym stanie zaczyna się szukanie „gdzie się
-      // podziała organizacja klienta”.
-      //
-      // DLACZEGO OSOBNA PRACA. Naprawa to zmiana WARUNKU renderu (rozdzielenie
-      // „w toku” od „pusto” i od „błąd”), a ta sama pomyłka siedzi w czterech
-      // miejscach tej rodziny - jedno miejsce naprawić bez pozostałych znaczy
-      // zostawić rodzinę niespójną.
-      db().setResponse("member_organizations", (chain) =>
-        chain.has("maybeSingle") ? ok(null) : ok([]),
-      );
-      const rendered = await mountDetail();
-      // Domknięcie na STANIE ZAPYTAŃ, nie na napisie: `isFetching() === 0`
-      // znaczy „odczyt się SKOŃCZYŁ”, więc to, co widać potem, jest wynikiem,
-      // a nie stanem w locie. Napis „wczytywanie” zostaje tu na zawsze, więc
-      // czekanie na jego zniknięcie byłoby czekaniem do timeoutu.
-      await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
-
-      expect(screen.getByText("adminOrganizations.organizationFound")).toBeTruthy();
+  // Trzy powody, trzy różne odpowiedzi niż „wczytywanie bez końca”: brak wiersza
+  // to „nie znaleziono”, odmowa i awaria to błąd z ponowieniem.
+  const UNAVAILABLE: readonly { label: string; result: SupabaseResult; message: string }[] = [
+    {
+      label: "brak wiersza (nie istnieje albo inny najemca)",
+      result: ok(null),
+      message: "adminOrganizations.organizationFound",
     },
-  );
-
-  // Kontrola dodatnia do defektu wyżej: przypina STAN FAKTYCZNY, żeby zmiana
-  // zachowania nie przeszła niezauważona. Dwa różne powody, jeden ekran:
-  // brak wiersza i ODMOWA odczytu wyglądają dla administratora identycznie.
-  const UNAVAILABLE: readonly { label: string; result: SupabaseResult }[] = [
-    { label: "brak wiersza (nie istnieje albo inny najemca)", result: ok(null) },
-    { label: "odmowa RLS", result: fail("orgs: not allowed", "42501") },
-    { label: "awaria relacji", result: fail("relation missing", "42P01") },
+    {
+      label: "odmowa RLS",
+      result: fail("orgs: not allowed", "42501"),
+      message: "adminOrganizations.loadError",
+    },
+    {
+      label: "awaria relacji",
+      result: fail("relation missing", "42P01"),
+      message: "adminOrganizations.loadError",
+    },
   ];
 
   it.each(UNAVAILABLE)(
-    "KONTROLA DODATNIA - $label: karta zostaje na „wczytywanie”, bez formularza nad `id` z adresu",
-    async ({ result }) => {
+    "$label: karta mówi to wprost, bez formularza nad `id` z adresu",
+    async ({ result, message }) => {
       db().setResponse("member_organizations", () => result);
       const rendered = await mountDetail(IDS.foreignOrg);
-      // Odczyt SIĘ SKOŃCZYŁ (`isFetching() === 0`) - dopiero wtedy „wczytywanie”
-      // na ekranie znaczy defekt, a nie zapytanie w locie.
       await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(0));
 
-      expect(screen.getByText("adminOrganizations.loading")).toBeTruthy();
+      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.queryByText("adminOrganizations.loading")).toBeNull();
       // Żadnego pustego formularza nad identyfikatorem z adresu: brak pól,
-      // brak zakładek, brak przycisków zapisu i usunięcia, i sam identyfikator
-      // nigdzie na ekranie (inaczej karta „potwierdzałaby” istnienie cudzej
-      // organizacji).
+      // zakładek, zapisu i usunięcia, i sam identyfikator nigdzie na ekranie
+      // (inaczej karta „potwierdzałaby” istnienie cudzej organizacji).
       expect(inputs()).toHaveLength(0);
       expect(screen.queryAllByRole("tab")).toHaveLength(0);
-      expect(screen.queryAllByRole("button")).toHaveLength(0);
+      expect(screen.queryByRole("button", { name: /adminOrganizations/ })).toBeNull();
       expect(bodyText()).not.toContain(IDS.foreignOrg);
-      // I żadnego zapytania o miejsca cudzej organizacji.
       expect(db().chainsFor("organization_seats")).toHaveLength(0);
     },
   );
@@ -1983,7 +1981,7 @@ describe("admin.organizations.$id - odczyt karty i granica najemcy", () => {
   });
 });
 
-describe("admin.organizations.$id - zakładka Ogólne: ładunek zapisu", () => {
+describe("admin.organizations_.$id - zakładka Ogólne: ładunek zapisu", () => {
   it("zapis wysyła JEDEN `update` z ładunkiem BEZ kolumn systemowych, zawężony po `id`", async () => {
     await mountLoadedDetail();
 
@@ -2406,7 +2404,7 @@ describe("admin.organizations.$id - zakładka Ogólne: ładunek zapisu", () => {
   });
 });
 
-describe("admin.organizations.$id - usuwanie organizacji", () => {
+describe("admin.organizations_.$id - usuwanie organizacji", () => {
   it("potwierdzone usunięcie: `delete` po `id`, komunikat i powrót na listę", async () => {
     await mountLoadedDetail();
 
@@ -2460,7 +2458,7 @@ describe("admin.organizations.$id - usuwanie organizacji", () => {
   });
 });
 
-describe("admin.organizations.$id - zakładka Marka: kolory", () => {
+describe("admin.organizations_.$id - zakładka Marka: kolory", () => {
   /** Kolory organizacji różne od wartości domyślnych trasy - inaczej test nie odróżniłby jednych od drugich. */
   const BRANDED = { brand_primary: "#112233", brand_accent: "#445566", brand_ink: "#778899" };
 
@@ -2556,7 +2554,7 @@ describe("admin.organizations.$id - zakładka Marka: kolory", () => {
   });
 });
 
-describe("admin.organizations.$id - zakładka Logo: gniazda i podglądy", () => {
+describe("admin.organizations_.$id - zakładka Logo: gniazda i podglądy", () => {
   const LOGOS = {
     logo_h_light: "https://example.org/h-light.svg",
     logo_h_dark: "https://example.org/h-dark.svg",
@@ -2675,7 +2673,7 @@ describe("admin.organizations.$id - zakładka Logo: gniazda i podglądy", () => 
   );
 });
 
-describe("admin.organizations.$id - zakładka Miejsca: odczyt i stany", () => {
+describe("admin.organizations_.$id - zakładka Miejsca: odczyt i stany", () => {
   it("miejsca są pytane DOPIERO po wejściu w zakładkę, zapytanie ma kształt kontraktu", async () => {
     await mountLoadedDetail();
     // Panel nieaktywnej zakładki nie istnieje w drzewie - i to jest dobrze:
@@ -2734,39 +2732,15 @@ describe("admin.organizations.$id - zakładka Miejsca: odczyt i stany", () => {
     expect(screen.getByText("0/5")).toBeTruthy();
   });
 
-  it.fails(
-    "DEFEKT: AWARIA ODCZYTU miejsc pokazana jako „brak miejsc” - stan pusty nie jest odróżniony od zepsutego",
-    async () => {
-      // CO JEST ZŁE. `admin.organizations.$id.tsx:1085` zna dwa stany:
-      // `seatsQ.isLoading` i `seats.length === 0`. Odmowa RLS albo awaria
-      // relacji kończy zapytanie BŁĘDEM, więc `isLoading` schodzi do `false`,
-      // `seatsQ.data` zostaje `undefined`, `seats` przez `?? []` staje się
-      // pustą tablicą - i zakładka mówi „nie ma jeszcze miejsc, dodaj
-      // pierwsze konto”. `seatsQ.isError` nie jest czytane nigdzie.
-      //
-      // SKUTEK DLA UŻYTKOWNIKA. Administrator widzi organizację BEZ KONT tam,
-      // gdzie konta są - i robi dokładnie to, do czego komunikat zachęca:
-      // zaprasza ludzi od nowa. Przy odmowie RLS zaproszenia odbije baza,
-      // ale licznik „0/5” zdąży wprowadzić w błąd co do tego, za co klient
-      // płaci. To ta sama klasa defektu, co przy odczycie samej organizacji
-      // (i przy dwóch odczytach listy) - stąd naprawa jest jedną pracą nad
-      // całą rodziną, nie łatką w jednym `if`.
-      db().setResponse("organization_seats", fail("orgs: not allowed", "42501"));
-      await mountSeats();
-
-      expect(bodyText()).not.toContain("adminOrganizations.seatsYetAddFirstAccount");
-    },
-  );
-
-  it("KONTROLA DODATNIA: odmowa odczytu miejsc wygląda dziś jak organizacja bez kont", async () => {
+  it("AWARIA odczytu miejsc mówi o błędzie - nie „brak miejsc” i nie „0/5”", async () => {
+    // Komunikat „dodaj pierwsze konto” zachęcałby do zapraszania od nowa ludzi,
+    // którzy miejsca już mają.
     db().setResponse("organization_seats", fail("orgs: not allowed", "42501"));
     await mountSeats();
 
-    expect(screen.getByText("adminOrganizations.seatsYetAddFirstAccount")).toBeTruthy();
-    expect(screen.getByText("0/5")).toBeTruthy();
-    // Ani śladu komunikatu o błędzie: odmowa nie dochodzi nawet do toastu.
-    expect(h.toastError).not.toHaveBeenCalled();
-    expect(bodyText()).not.toContain("orgs: not allowed");
+    expect(screen.getByText("adminOrganizations.seatsLoadError")).toBeTruthy();
+    expect(bodyText()).not.toContain("adminOrganizations.seatsYetAddFirstAccount");
+    expect(screen.queryByText("0/5")).toBeNull();
   });
 
   const SEAT_BADGES: readonly { label: string; seat: OrgSeatRow; texts: string[] }[] = [
@@ -2853,7 +2827,7 @@ describe("admin.organizations.$id - zakładka Miejsca: odczyt i stany", () => {
   });
 });
 
-describe("admin.organizations.$id - miejsca: liczba opłaconych miejsc", () => {
+describe("admin.organizations_.$id - miejsca: liczba opłaconych miejsc", () => {
   it("zastosowanie limitu wysyła ŁADUNEK funkcji serwerowej i odświeża oba widoki", async () => {
     // Liczba miejsc NIE idzie przez `update` tabeli: autorytetem jest funkcja
     // serwerowa (operator płatności najpierw, potem baza przelicza dostępy),
@@ -3023,7 +2997,7 @@ describe("admin.organizations.$id - miejsca: liczba opłaconych miejsc", () => {
   });
 });
 
-describe("admin.organizations.$id - miejsca: karencja i przypomnienia", () => {
+describe("admin.organizations_.$id - miejsca: karencja i przypomnienia", () => {
   // Okres karencji czytany z wiersza. Trzecia pozycja to kolumna, której
   // w odpowiedzi NIE MA (starsza schema cache po migracji) - dokładnie ta
   // gałąź `?? DEFAULT_GRACE_DAYS`, której nie widać przy wartości `0`.
@@ -3278,7 +3252,7 @@ describe("admin.organizations.$id - miejsca: karencja i przypomnienia", () => {
     "DEFEKT: „domknij zaległe” i „wyślij przypomnienia” z karty JEDNEJ organizacji działają na WSZYSTKICH",
     async () => {
       // CO JEST ZŁE. Oba przyciski stoją w zakładce Miejsca KONKRETNEJ
-      // organizacji (`admin.organizations.$id.tsx:1008-1025`), a wołane
+      // organizacji (`admin.organizations_.$id.tsx:1008-1025`), a wołane
       // funkcje serwerowe nie przyjmują `org_id` w ogóle:
       // `runSeatGraceExpiry()` idzie do `expireSeatGrace()`, a
       // `runSeatGraceReminders({ data: {} })` do `sendSeatGraceReminders(null)` -
@@ -3318,7 +3292,7 @@ describe("admin.organizations.$id - miejsca: karencja i przypomnienia", () => {
   });
 });
 
-describe("admin.organizations.$id - miejsca: dodawanie i usuwanie kont", () => {
+describe("admin.organizations_.$id - miejsca: dodawanie i usuwanie kont", () => {
   it("dodanie miejsca: RPC dostaje OBCIĘTY adres i rolę z droplisty", async () => {
     await mountSeats();
     const seatReadsBefore = db().chainsFor("organization_seats").length;
@@ -3489,7 +3463,7 @@ describe("admin.organizations.$id - miejsca: dodawanie i usuwanie kont", () => {
   });
 });
 
-describe("admin.organizations.$id - draft kontra dane odświeżone", () => {
+describe("admin.organizations_.$id - draft kontra dane odświeżone", () => {
   /** Limit z fixture'u - stan „przed” zmianą funkcją serwerową. */
   const SEATS_BEFORE = 5;
   /** Limit ustawiony funkcją serwerową (tyle oddaje `h.seatLimitResult`). */
@@ -3633,7 +3607,7 @@ describe("admin.organizations.$id - draft kontra dane odświeżone", () => {
   });
 });
 
-describe("admin.organizations.$id - zapis kontra cudza zmiana (optimistic lock)", () => {
+describe("admin.organizations_.$id - zapis kontra cudza zmiana (optimistic lock)", () => {
   /** Wersja wiersza po CUDZYM zapisie - inna niż ta, którą odwzorowuje formularz. */
   const FOREIGN_SAVE_ISO = versionAfter(90);
 

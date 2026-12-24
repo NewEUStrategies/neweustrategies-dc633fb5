@@ -11,7 +11,12 @@
 //   Zamówienie oczekujące Z sesją jest normalne (klient jeszcze płaci).
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
+import {
+  ok,
+  supabaseFromStub,
+  type RecordedChain,
+  type SupabaseFromStub,
+} from "@/test/supabaseChain";
 import { loadPaymentOrders } from "@/lib/billing/paymentOrders.server";
 
 /** Wiersz `payment_orders` w kształcie, jaki czyta ten moduł. */
@@ -26,6 +31,7 @@ function orderRecord(overrides: Record<string, unknown> = {}): Record<string, un
     environment: "sandbox",
     provider_session_id: "cs_test_1",
     amount_cents: 4900,
+    refunded_amount_cents: 0,
     currency: "PLN",
     plan_id: "plan-1",
     user_id: "user-me",
@@ -42,48 +48,65 @@ const client = () => ({ from: (table: string) => chain.from(table) }) as never;
 const load = (status: Parameters<typeof loadPaymentOrders>[1]["status"] = "all", limit = 200) =>
   loadPaymentOrders(client(), { status, limit });
 
+/** Zapytanie o listę (pierwsze) i licznik zamówień wiszących (`head`, drugie). */
+const listQuery = (): RecordedChain => chain.chainsFor("payment_orders")[0]!;
+const stuckQuery = (): RecordedChain => chain.chainsFor("payment_orders")[1]!;
+
+/** Baza z `total` wierszami po filtrze, z których strona oddaje `rows`. */
+function setOrders(rows: Record<string, unknown>[], total = rows.length, stuck = 0): void {
+  chain.setResponse("payment_orders", (query: RecordedChain) =>
+    query.has("range")
+      ? { data: rows, error: null, count: total }
+      : { data: null, error: null, count: stuck },
+  );
+}
+
 beforeEach(() => {
   chain = supabaseFromStub();
-  chain.setResponse("payment_orders", ok([orderRecord()]));
+  setOrders([orderRecord()]);
   chain.setResponse("access_plans", ok([]));
 });
 
 describe("loadPaymentOrders - kontrakt zapytania", () => {
-  it("czyta najnowsze zamówienia z limitem", async () => {
-    await load("all", 50);
+  it("czyta stronę od najnowszych, w kolejności bez remisów i z licznikiem całości", async () => {
+    // Do 24.12.2026 lista kończyła się na 200 wierszach i nie mówiła, że w bazie
+    // jest ich ponad 1400. Sama data nie wystarcza: przy remisie strony gubią
+    // i powtarzają wiersze.
+    await loadPaymentOrders(client(), { status: "all", limit: 50, offset: 100 });
 
-    const query = chain.lastChain("payment_orders")!;
-    expect(query.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(query.argsOf("limit")).toEqual([50]);
+    const orders = listQuery().calls.filter((call) => call.method === "order");
+    expect(orders.map((call) => call.args)).toEqual([["created_at", { ascending: false }], ["id"]]);
+    expect(listQuery().argsOf("range")).toEqual([100, 149]);
+    expect(listQuery().argsOf("select")?.[1]).toEqual({ count: "exact" });
   });
 
   it("filtr „all” NIE zawęża zapytania po statusie", async () => {
     await load("all");
 
-    const query = chain.lastChain("payment_orders")!;
-    expect(query.has("eq")).toBe(false);
-    expect(query.has("select")).toBe(true);
+    expect(listQuery().has("eq")).toBe(false);
+    expect(listQuery().has("select")).toBe(true);
   });
 
   it("wybrany status zawęża zapytanie po stronie bazy, nie w pamięci", async () => {
     await load("failed");
 
-    expect(chain.lastChain("payment_orders")!.argsOf("eq")).toEqual(["status", "failed"]);
+    expect(listQuery().argsOf("eq")).toEqual(["status", "failed"]);
   });
 
   // Tabela trzyma piaskownicę i produkcję w jednej kolumnie NOT NULL. Zawężenie
-  // musi pójść DO BAZY, przed `limit` - filtr w pamięci po `limit(200)`
-  // zostawiał okno zapełnione zamówieniami testowymi.
+  // musi pójść DO BAZY, przed wycięciem strony - filtr w pamięci zostawiał
+  // okno zapełnione zamówieniami testowymi.
   it("środowisko zawęża zapytanie W BAZIE, razem ze statusem i przed odczytem", async () => {
     await loadPaymentOrders(client(), { status: "paid", limit: 200, environment: "live" });
 
-    const query = chain.lastChain("payment_orders")!;
-    const filters = query.calls.filter((call) => call.method === "eq").map((call) => call.args);
+    const filters = listQuery()
+      .calls.filter((call) => call.method === "eq")
+      .map((call) => call.args);
     expect(filters).toEqual([
       ["status", "paid"],
       ["environment", "live"],
     ]);
-    expect(query.argsOf("limit")).toEqual([200]);
+    expect(listQuery().argsOf("range")).toEqual([0, 199]);
   });
 
   it("BŁĄD ODCZYTU jest zgłaszany, nie zamieniany na pustą listę", async () => {
@@ -96,16 +119,16 @@ describe("loadPaymentOrders - kontrakt zapytania", () => {
   });
 
   it("brak zamówień daje puste wiersze i zerowe podsumowanie", async () => {
-    chain.setResponse("payment_orders", ok([]));
+    setOrders([]);
 
     const result = await load();
 
     expect(result.rows).toEqual([]);
-    expect(result.summary).toEqual({ total: 0, stuck: 0, paid: 0, failed: 0 });
+    expect(result.summary).toEqual({ total: 0, stuck: 0 });
   });
 
   it("brak planów w zamówieniach nie generuje zapytania o plany", async () => {
-    chain.setResponse("payment_orders", ok([orderRecord({ plan_id: null })]));
+    setOrders([orderRecord({ plan_id: null })]);
 
     await load();
 
@@ -113,14 +136,11 @@ describe("loadPaymentOrders - kontrakt zapytania", () => {
   });
 
   it("plany są dociągane JEDNYM zapytaniem po unikalnych identyfikatorach", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([
-        orderRecord({ id: "o1", plan_id: "plan-1" }),
-        orderRecord({ id: "o2", plan_id: "plan-1" }),
-        orderRecord({ id: "o3", plan_id: "plan-2" }),
-      ]),
-    );
+    setOrders([
+      orderRecord({ id: "o1", plan_id: "plan-1" }),
+      orderRecord({ id: "o2", plan_id: "plan-1" }),
+      orderRecord({ id: "o3", plan_id: "plan-2" }),
+    ]);
 
     await load();
 
@@ -148,10 +168,7 @@ describe("loadPaymentOrders - odwzorowanie wiersza", () => {
   it("dostawca i środowisko przechodzą z wiersza bez podmian", async () => {
     // `provider` i `environment` są w bazie NOT NULL - dawna zapasowa kreska
     // dla „braku dostawcy" była martwą gałęzią na stan, którego baza nie dopuszcza.
-    chain.setResponse(
-      "payment_orders",
-      ok([orderRecord({ provider: "stripe", environment: "live" })]),
-    );
+    setOrders([orderRecord({ provider: "stripe", environment: "live" })]);
 
     const result = await load();
 
@@ -159,7 +176,7 @@ describe("loadPaymentOrders - odwzorowanie wiersza", () => {
   });
 
   it("brak sesji u operatora jest zachowany jako `null` (to sygnał, nie brak danych)", async () => {
-    chain.setResponse("payment_orders", ok([orderRecord({ provider_session_id: null })]));
+    setOrders([orderRecord({ provider_session_id: null })]);
 
     const result = await load();
 
@@ -168,7 +185,7 @@ describe("loadPaymentOrders - odwzorowanie wiersza", () => {
   });
 
   it("zamówienie bez planu nie dostaje nazwy planu", async () => {
-    chain.setResponse("payment_orders", ok([orderRecord({ plan_id: null })]));
+    setOrders([orderRecord({ plan_id: null })]);
 
     const result = await load();
 
@@ -177,84 +194,49 @@ describe("loadPaymentOrders - odwzorowanie wiersza", () => {
   });
 });
 
+describe("loadPaymentOrders - zwrot", () => {
+  it("częściowy zwrot jest widoczny przy statusie `paid`", async () => {
+    setOrders([orderRecord({ amount_cents: 10_000, refunded_amount_cents: 2_500 })]);
+
+    const result = await load();
+
+    expect(result.rows[0]).toMatchObject({
+      status: "paid",
+      amountCents: 10_000,
+      refundedCents: 2_500,
+    });
+  });
+});
+
 describe("loadPaymentOrders - PODSUMOWANIE i zamówienia wiszące", () => {
-  it("zamówienie `pending` BEZ sesji jest wiszące", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([orderRecord({ status: "pending", provider_session_id: null })]),
-    );
+  it("liczniki są z CAŁEJ tabeli, nie z wczytanej strony", async () => {
+    setOrders([orderRecord()], 1_420, 37);
 
     const result = await load();
 
-    expect(result.summary.stuck).toBe(1);
-    expect(result.summary.paid).toBe(0);
+    expect(result.rows).toHaveLength(1);
+    expect(result.summary).toEqual({ total: 1_420, stuck: 37 });
   });
 
-  it("zamówienie `processing` BEZ sesji też jest wiszące", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([orderRecord({ status: "processing", provider_session_id: null })]),
-    );
+  it("wiszące = `pending`/`processing` BEZ sesji, w wybranym środowisku i mimo filtra statusu", async () => {
+    // `failed` bez sesji jest po prostu nieudane, `paid` - dowiezione webhookiem,
+    // a `pending` Z sesją znaczy, że klient właśnie płaci.
+    await loadPaymentOrders(client(), { status: "paid", limit: 50, environment: "live" });
 
-    const result = await load();
-
-    expect(result.summary.stuck).toBe(1);
-    expect(result.summary.total).toBe(1);
+    expect(stuckQuery().argsOf("select")).toEqual(["id", { count: "exact", head: true }]);
+    expect(stuckQuery().argsOf("in")).toEqual(["status", ["pending", "processing"]]);
+    expect(stuckQuery().argsOf("is")).toEqual(["provider_session_id", null]);
+    expect(stuckQuery().argsOf("eq")).toEqual(["environment", "live"]);
   });
 
-  it("zamówienie oczekujące Z SESJĄ NIE jest wiszące - klient po prostu płaci", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([orderRecord({ status: "pending", provider_session_id: "cs_w_toku" })]),
+  it("BŁĄD LICZNIKA wiszących jest zgłaszany - brak ostrzeżenia nie może znaczyć „nie wiemy”", async () => {
+    chain.setResponse("payment_orders", (query: RecordedChain) =>
+      query.has("range")
+        ? { data: [], error: null, count: 0 }
+        : { data: null, error: Object.assign(new Error("timeout"), { name: "PostgrestError" }) },
     );
 
-    const result = await load();
-
-    expect(result.summary.stuck).toBe(0);
-    expect(result.rows[0].sessionId).toBe("cs_w_toku");
-  });
-
-  it("zamówienie NIEUDANE bez sesji nie jest wiszące - jest po prostu nieudane", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([orderRecord({ status: "failed", provider_session_id: null })]),
-    );
-
-    const result = await load();
-
-    expect(result.summary.stuck).toBe(0);
-    expect(result.summary.failed).toBe(1);
-  });
-
-  it("opłacone bez sesji też nie jest wiszące (webhook dowiózł stan)", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([orderRecord({ status: "paid", provider_session_id: null })]),
-    );
-
-    const result = await load();
-
-    expect(result.summary.stuck).toBe(0);
-    expect(result.summary.paid).toBe(1);
-  });
-
-  it("podsumowanie liczy wszystkie kategorie na jednym zestawie", async () => {
-    chain.setResponse(
-      "payment_orders",
-      ok([
-        orderRecord({ id: "a", status: "paid" }),
-        orderRecord({ id: "b", status: "paid" }),
-        orderRecord({ id: "c", status: "failed" }),
-        orderRecord({ id: "d", status: "pending", provider_session_id: null }),
-        orderRecord({ id: "e", status: "processing", provider_session_id: null }),
-        orderRecord({ id: "f", status: "refunded" }),
-      ]),
-    );
-
-    const result = await load();
-
-    expect(result.summary).toEqual({ total: 6, stuck: 2, paid: 2, failed: 1 });
-    expect(result.rows).toHaveLength(6);
+    await expect(load()).rejects.toThrow("timeout");
   });
 });
 

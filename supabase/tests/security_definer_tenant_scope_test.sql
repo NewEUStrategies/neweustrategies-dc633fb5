@@ -62,11 +62,12 @@ INSERT INTO public.user_roles (user_id, role, tenant_id) VALUES
 -- funkcji, nie rola z SET ROLE; oba triggery (guard_status + secure_insert
 -- z 20260730175806) honoruja za to GUC request.jwt.claim.role.
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
-INSERT INTO public.payment_orders (tenant_id, user_id, kind, status, amount_cents) VALUES
+-- Pulpit liczy wylacznie platnosci live z data zaplaty (20261224103100).
+INSERT INTO public.payment_orders (tenant_id, user_id, kind, status, amount_cents, environment, provider, paid_at) VALUES
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'd1d1d1d1-0000-0000-0000-000000000001',
-   'one_time', 'paid', 1234),
+   'one_time', 'paid', 1234, 'live', 'stripe', now() - interval '1 hour'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'd1d1d1d1-0000-0000-0000-000000000001',
-   'one_time', 'paid', 5000);
+   'one_time', 'paid', 5000, 'live', 'stripe', now() - interval '1 hour');
 SELECT set_config('request.jwt.claim.role', '', true);
 
 -- Kupony B2B: po jednym na tenant (analityka nie moze pokazac kuponu B adminowi A).

@@ -18,6 +18,7 @@ export const listPaymentOrders = createServerFn({ method: "GET" })
           .enum(["all", "pending", "processing", "paid", "failed", "refunded", "canceled"])
           .optional(),
         limit: z.number().int().min(1).max(500).optional(),
+        offset: z.number().int().min(0).optional(),
         // Środowisko operatora. Tabela `payment_orders` trzyma piaskownicę
         // i produkcję w jednej kolumnie NOT NULL, więc bez tego pola panel
         // liczył jedno i drugie razem, a `limit` odcinał prawdziwe zamówienia
@@ -35,6 +36,7 @@ export const listPaymentOrders = createServerFn({ method: "GET" })
       loadPaymentOrders(context.supabase, {
         status: data.status ?? "all",
         limit: data.limit ?? 100,
+        offset: data.offset ?? 0,
         environment: data.environment,
       }),
   );
