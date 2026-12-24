@@ -2,7 +2,11 @@
 // mają prawdziwą szerokość i mogą pokazać zdjęcie oraz rolę osoby. Miejsce każdej nazwy wybiera
 // `placeLabels`. Czytnik ekranu dostaje nazwy z kropek i z listy, dlatego tu są ukryte.
 import type { CSSProperties } from "react";
-import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import {
+  WidgetSheetFile,
+  WidgetStyleSheet,
+} from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 import { realHref } from "@/lib/content/linkAddress";
 import { isInside, pointPercent, type ViewBox } from "@/lib/maps/worldMapGeo";
 import {
@@ -12,16 +16,20 @@ import {
   type MapPlace,
 } from "@/lib/maps/mapLabels";
 import { safeImageUrl } from "@/lib/sanitizePure";
-// Arkusz jako zasób React 19, z tego samego powodu co `world-map.css` (patrz `WorldMap.tsx`).
+import mapLabelsCss from "./map-labels.css?inline";
 import mapLabelsCssUrl from "./map-labels.css?url";
 import type { PlaceEvents } from "./usePointedPlace";
+
+const serverCss = createIsomorphicFn()
+  .server(() => mapLabelsCss)
+  .client(() => null);
 
 /**
  * Arkusz nazw. Mapa wypisuje go od pierwszego renderu, także na serwerze: arkusz dochodzący dopiero
  * z rysunkiem wstrzymuje React, a ten na ten czas chowa cały widget.
  */
 export const MapLabelStyles = () => (
-  <link rel="stylesheet" href={mapLabelsCssUrl} precedence="default" />
+  <WidgetSheetFile name="nes-map-labels" url={mapLabelsCssUrl} css={serverCss()} />
 );
 
 /** Miejsca nazwy i szerokości mapy, od których się mieści; na węższej czeka na wskazanie kropki. */

@@ -8,15 +8,22 @@
 //      co jest całą pointą podziału (stałe w jednej warstwie, zmienne lokalnie).
 //   3. Nazwa `href` jest stabilna między renderami, więc arkusz nie rozmnaża się
 //      po nawigacji klienckiej.
+//   4. Widget z arkuszem w pliku stoi w HTML-u serwera na swoim miejscu.
+import { Suspense } from "react";
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import {
+  WidgetSheetFile,
   WidgetStyleSheet,
   WIDGET_SHEET_PRECEDENCE,
 } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
+import { loadStylesheets } from "@/test/stylesheetLoading";
 
 const SHEET = ".nes-probe{color:red;}";
+const FILE = "data:text/css,.nes-probe%7B%7D";
+
+loadStylesheets();
 
 afterEach(cleanup);
 
@@ -73,5 +80,33 @@ describe("WidgetStyleSheet - deduplikacja stałych arkuszy", () => {
       </div>,
     );
     expect(html.split(".nes-probe{color:red;}").length - 1).toBe(1);
+  });
+});
+
+describe("WidgetSheetFile - arkusz trzymany w pliku", () => {
+  it("HTML serwera niesie treść arkusza, a widget stoi w nim na swoim miejscu", async () => {
+    const stream = await renderToReadableStream(
+      <main>
+        <Suspense>
+          <WidgetSheetFile name="nes-probe-file" url={FILE} css={SHEET} />
+          <p>widget</p>
+        </Suspense>
+      </main>,
+    );
+    const html = await new Response(stream).text();
+    // Granicę z `<link>` React odkłada za `</main>` i odsłania dopiero po pobraniu pliku.
+    expect(html).toMatch(/<main>.*<p>widget<\/p>.*<\/main>/s);
+    expect(html).toContain(SHEET);
+  });
+
+  it("przeglądarka pobiera plik tylko wtedy, gdy arkusz nie przyszedł z serwera", () => {
+    const served = document.createElement("style");
+    served.dataset.href = "nes-inny nes-probe-served";
+    document.head.append(served);
+    render(<WidgetSheetFile name="nes-probe-served" url={`${FILE}#1`} css={null} />);
+    expect(document.querySelector("link")).toBeNull();
+
+    render(<WidgetSheetFile name="nes-probe-client" url={FILE} css={null} />);
+    expect(document.querySelector("link")?.getAttribute("href")).toBe(FILE);
   });
 });

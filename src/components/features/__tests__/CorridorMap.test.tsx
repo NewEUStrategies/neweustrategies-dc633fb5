@@ -8,13 +8,10 @@ import { GEO_ASSET_URL, type GeoAsset } from "@/lib/charts/types";
 import { parseCorridorMarkers, parseCorridors } from "@/lib/features/parse";
 import type { CorridorMapConfig } from "@/lib/features/types";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { loadStylesheets } from "@/test/stylesheetLoading";
 import { CorridorMap } from "../CorridorMap";
 
-const LABELS_CSS = "data:text/css,.nes-map-label%7B%7D";
-vi.mock("@/components/maps/map-labels.css?url", () => ({
-  default: "data:text/css,.nes-map-label%7B%7D",
-}));
+const LABELS_CSS = ".nes-map-label{}";
+vi.mock("@/components/maps/map-labels.css?inline", () => ({ default: ".nes-map-label{}" }));
 
 vi.mock("@/lib/charts/geoQuery", () => ({
   geoAssetQueryOptions: (region: "europe") => ({
@@ -26,7 +23,6 @@ vi.mock("@/lib/charts/geoQuery", () => ({
   }),
 }));
 
-loadStylesheets();
 afterEach(cleanup);
 
 const config = (over: Partial<CorridorMapConfig> = {}): CorridorMapConfig => ({
@@ -134,7 +130,7 @@ describe("mapa połączeń", () => {
         <CorridorMap lang="pl" config={config(over)} />
       </QueryClientProvider>,
     );
-    expect(html).toContain(`href="${LABELS_CSS}" data-precedence="default"`);
+    expect(html).toContain(LABELS_CSS);
   });
 
   it("tabela pod mapą podaje każdą trasę słowami", async () => {

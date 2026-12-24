@@ -63,19 +63,11 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({
   usePrefersReducedMotion: () => h.reduced,
 }));
 
-// Vitest nie przepuszcza CSS przez potok Vite, więc `?url` arkusza mapy nie ma tu adresu.
-// Atrapa to adres `data:`, który happy-dom wczytuje bez sieci: render klienta wstawia
-// `<link precedence>` do `<head>`, a React odrzuca obietnicę arkusza (`_p`) przy błędzie
-// wczytania bez obsługi - adres wskazujący na nieistniejący plik dawał „Unhandled Rejection"
-// w przebiegu suity (CI na da9fde7). Samo `data:` nie wystarcza: potrzebne jest też wczytywanie
-// arkuszy (`loadStylesheets` niżej).
-const WORLD_MAP_CSS_URL = "data:text/css,.nes-world-map%7B%7D";
-vi.mock("@/components/maps/world-map.css?url", () => ({
-  default: "data:text/css,.nes-world-map%7B%7D",
-}));
-vi.mock("@/components/maps/map-labels.css?url", () => ({
-  default: "data:text/css,.nes-map-label%7B%7D",
-}));
+// Vitest nie przepuszcza CSS przez potok Vite, więc treść arkuszy jest atrapą. Bez kompilatora
+// Start mapa bierze wszędzie wariant serwera, czyli arkusze jako tekst.
+const WORLD_MAP_CSS = ".nes-world-map{}";
+vi.mock("@/components/maps/world-map.css?inline", () => ({ default: ".nes-world-map{}" }));
+vi.mock("@/components/maps/map-labels.css?inline", () => ({ default: ".nes-map-label{}" }));
 
 /** Kształty państw bez sieci; `regions` mówi, o które pliki mapa poprosiła. */
 const geo = vi.hoisted(() => ({ regions: [] as string[] }));
@@ -97,7 +89,6 @@ vi.mock("@/lib/charts/geoQuery", () => ({
 import { WorldMap } from "@/components/maps/WorldMap";
 import { axeViolations, summarize } from "@/test/axe";
 import { renderWithQueryClient as render } from "@/test/renderWithQueryClient";
-import { loadStylesheets } from "@/test/stylesheetLoading";
 
 const BRUSSELS = { lat: 50.85, lng: 4.35 };
 const WARSAW = { lat: 52.23, lng: 21.01 };
@@ -113,8 +104,6 @@ const EQUATOR = { lat: 0.0, lng: 10.0 };
 const oneArc: MapArc[] = [
   { start: { ...BRUSSELS, label: "Bruksela" }, end: { ...WARSAW, label: "Warszawa" } },
 ];
-
-loadStylesheets();
 
 afterEach(() => {
   cleanup();
@@ -670,18 +659,18 @@ describe("WorldMap - punkt z odsyłaczem, ale BEZ nazwy", () => {
 describe("WorldMap - arkusz mapy razem z HTML-em serwera", () => {
   // Arkusz z bocznego `import "./world-map.css"` znał tylko pomocnik `import()` klienta,
   // więc mapa z HTML-a serwera stała bez stylów aż do bootu (etykiety bez pozycji, skok
-  // układu). Render musi sam nieść link zasobu, który React hoistuje do `<head>` albo
-  // którym wstrzymuje odsłonięcie granicy strumienia.
-  it("render serwera emituje `<link rel=stylesheet>` arkusza mapy z precedencją", () => {
+  // układu). Render musi sam nieść arkusz, i to jako tekst: z `<link>` React odkłada mapę
+  // na koniec dokumentu, a treść pod nią przeskakuje.
+  it("render serwera niesie treść arkusza mapy", () => {
     const html = renderToString(<WorldMap dots={oneArc} />);
 
-    const link = /<link rel="stylesheet" href="([^"]+)" data-precedence="default"\/>/.exec(html);
-    expect(link?.[1]).toBe(WORLD_MAP_CSS_URL);
+    expect(html).toContain(WORLD_MAP_CSS);
+    expect(html).not.toContain("<link");
   });
 
   it("stan pusty nie ciągnie arkusza - nic go nie używa", () => {
     const html = renderToString(<WorldMap dots={[]} />);
 
-    expect(html).not.toContain(WORLD_MAP_CSS_URL);
+    expect(html).not.toContain(WORLD_MAP_CSS);
   });
 });

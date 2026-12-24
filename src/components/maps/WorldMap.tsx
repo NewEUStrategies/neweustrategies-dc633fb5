@@ -1,12 +1,10 @@
-// Arkusz mapy jako zasób React 19 (`<link precedence>` w renderze), NIE import CSS z boku.
-// Widget mapy jest leniwym chunkiem bez tras w manifeście Start, więc arkusz z importu
-// `import "./world-map.css"` dochodził wyłącznie pomocnikiem `import()` przy boocie:
-// mapa wyrenderowana na serwerze (granica strumienia odsłaniana przez `$RC`) stała do
-// tego czasu bez stylów - etykiety bez pozycji, skok układu. Link w renderze serwer
-// hoistuje do `<head>` (powłoka) albo wstrzymuje odsłonięcie granicy do `onload` (`$RR`);
-// po stronie klienta React wstrzymuje commit przejścia, aż arkusz się wczyta. `?url`
-// zostawia arkusz w potoku CSS Vite (lightningcss: fallbacki `color-mix`, prefiks
-// `backdrop-filter` dla `cssTarget`).
+// Arkusz mapy jako zasób React 19, NIE import CSS z boku. Widget mapy jest leniwym chunkiem bez
+// tras w manifeście Start, więc arkusz z importu `import "./world-map.css"` dochodził wyłącznie
+// pomocnikiem `import()` przy boocie: mapa wyrenderowana na serwerze stała do tego czasu bez
+// stylów - etykiety bez pozycji, skok układu. HTML serwera niesie treść arkusza, a po przejściu
+// w przeglądarce React wstrzymuje mapę, aż wczyta się plik (`WidgetSheetFile`).
+import { createIsomorphicFn } from "@tanstack/react-start";
+import worldMapCss from "./world-map.css?inline";
 import worldMapCssUrl from "./world-map.css?url";
 // Mapa świata z animowanymi łukami połączeń.
 //
@@ -59,8 +57,13 @@ import {
 } from "@/lib/maps/worldMapGeo";
 import { arcPoints, labelLayout } from "@/lib/maps/mapLabels";
 import { MAP_BORDER } from "@/lib/maps/mapTone";
+import { WidgetSheetFile } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 import { MapLabels, MapLabelStyles } from "./MapLabels";
 import { usePointedPlace } from "./usePointedPlace";
+
+const serverCss = createIsomorphicFn()
+  .server(() => worldMapCss)
+  .client(() => null);
 
 // Bez warstwy państw zostaje obraz lądu z trasami i nazwami. Nieobsłużony błąd wczytania zdjąłby
 // ze strony całą mapę.
@@ -283,7 +286,7 @@ export function WorldMap({
       }
       onMouseLeave={clear}
     >
-      <link rel="stylesheet" href={worldMapCssUrl} precedence="default" />
+      <WidgetSheetFile name="nes-world-map" url={worldMapCssUrl} css={serverCss()} />
       <MapLabelStyles />
       {keyframesCss && <style>{keyframesCss}</style>}
 
