@@ -239,8 +239,8 @@ SELECT is(concat_ws('|', pg_temp.run(1, format('SELECT 1 FROM public.message_rea
   'nowa osoba nie czyta też reakcji sprzed dołączenia');
 UPDATE public.messages SET expires_at = CASE WHEN id = pg_temp.m(34) THEN now() - interval '1 second' END WHERE id IN (pg_temp.m(33), pg_temp.m(34));
 SELECT public.chat_purge_expired_messages();
-SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_message_sender) FROM public.conversations WHERE id = pg_temp.c(2)), '',
-  'sprzątanie nie wyciąga na listę wiadomości sprzed dołączenia nowej osoby');
+SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_message_sender) FROM public.conversations WHERE id = pg_temp.c(2)), 'joined',
+  'sprzątanie nie wyciąga na listę wiadomości sprzed dołączenia nowej osoby ani nie kasuje informacji o niej');
 SELECT pg_temp.send(1, 2, 35, 'już przy wszystkich'), pg_temp.send(1, 2, 36, 'znika');
 UPDATE public.messages SET created_at = clock_timestamp(), expires_at = CASE WHEN id = pg_temp.m(36) THEN now() - interval '1 second' END WHERE id IN (pg_temp.m(35), pg_temp.m(36));
 SELECT public.chat_purge_expired_messages();

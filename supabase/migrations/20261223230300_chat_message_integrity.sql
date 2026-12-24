@@ -601,8 +601,13 @@ BEGIN
              END
        WHERE c.id = v_conv;
     ELSE
+      -- Zostały same wiadomości sprzed dołączenia nowej osoby: lista mówi o niej
+      -- (jak `_chat_add_members`), a nie, że rozmowa jest pusta.
       UPDATE public.conversations c
-         SET last_message_kind = NULL,
+         SET last_message_kind = CASE WHEN EXISTS (
+               SELECT 1 FROM public.messages m
+                WHERE m.conversation_id = v_conv AND m.deleted_at IS NULL
+                  AND (m.expires_at IS NULL OR m.expires_at >= now())) THEN 'joined' END,
              last_message_preview = NULL,
              last_message_sender = NULL
        WHERE c.id = v_conv;
