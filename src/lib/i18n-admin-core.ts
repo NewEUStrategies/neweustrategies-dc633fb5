@@ -432,6 +432,13 @@ export const adminCorePl = {
       newPage: "Nowa strona",
       newEvent: "Nowe wydarzenie",
     },
+    access: {
+      title: "Ten ekran nie jest dla Twojej roli",
+      editor:
+        "Dane tego ekranu widzą redaktor i administrator. O zmianę roli poproś administratora.",
+      admin: "Dane tego ekranu widzi tylko administrator. O dostęp poproś administratora serwisu.",
+      back: "Wróć do pulpitu",
+    },
     appearance: {
       header: "Nagłówek",
       footer: "Stopka",
@@ -1058,6 +1065,7 @@ export const adminCorePl = {
     saved: "Zapisano",
     cancel: "Anuluj",
     loading: "Ładowanie…",
+    loadFailed: "Nie udało się wczytać danych.",
     new: "Dodaj",
     edit: "Edytuj",
     delete: "Usuń",
@@ -1067,7 +1075,7 @@ export const adminCorePl = {
     confirmDelete: "Na pewno usunąć?",
     slugTaken: 'Slug był zajęty - zapisano jako "{{slug}}"',
     editConflict:
-      "Ktoś inny zapisał w międzyczasie. Odśwież, aby pobrać najnowszą wersję - Twoje niezapisane zmiany zostaną w edytorze.",
+      "Ktoś inny zapisał w międzyczasie, więc Twój zapis wstrzymano. Skopiuj swoje zmiany, zanim odświeżysz stronę - odświeżenie usunie je z edytora.",
     bulkResult: {
       none: "Nie wykonano - brak uprawnień lub elementy juz nie istnieją",
       partial:
@@ -1076,6 +1084,7 @@ export const adminCorePl = {
       restored: "Przywrócono: {{count}}",
       purged: "Usunięto trwale: {{count}}",
       updated: "Zaktualizowano: {{count}}",
+      migrated: "Przekonwertowano na bloki: {{migrated}} z {{total}}",
       trashedOne: "Przeniesiono do kosza",
       restoredOne: "Przywrócono",
       purgedOne: "Usunięto trwale",
@@ -1146,11 +1155,14 @@ export const adminCorePl = {
     posts: {
       title: "Wpisy",
       new: "Nowy wpis",
-      count: "wpisów",
+      total_one: "{{count}} wpis",
+      total_few: "{{count}} wpisy",
+      total_many: "{{count}} wpisów",
+      total_other: "{{count}} wpisu",
       titleCol: "Tytuł",
       status: "Status",
       updated: "Aktualizacja",
-      empty: "Brak wpisów",
+      empty: "Nie ma jeszcze żadnych wpisów.",
       excerpt: "Lead / zajawka",
       content: "Treść",
       editor: "Edytor",
@@ -1176,8 +1188,11 @@ export const adminCorePl = {
     pages: {
       title: "Strony",
       new: "Nowa strona",
-      count: "stron",
-      empty: "Brak stron",
+      total_one: "{{count}} strona",
+      total_few: "{{count}} strony",
+      total_many: "{{count}} stron",
+      total_other: "{{count}} strony",
+      empty: "Nie ma jeszcze żadnych stron.",
     },
     tags: {
       placeholder: "Nazwa tagu i Enter",
@@ -1779,6 +1794,13 @@ export const adminCoreEn = {
       newPost: "New post",
       newPage: "New page",
       newEvent: "New event",
+    },
+    access: {
+      title: "This screen is not available to your role",
+      editor:
+        "Editors and administrators can see this data. Ask an administrator to change your role.",
+      admin: "Only administrators can see this data. Ask a site administrator for access.",
+      back: "Back to the dashboard",
     },
 
     appearance: {
@@ -2402,6 +2424,7 @@ export const adminCoreEn = {
     saved: "Saved",
     cancel: "Cancel",
     loading: "Loading…",
+    loadFailed: "Could not load the data.",
     new: "Add",
     edit: "Edit",
     delete: "Delete",
@@ -2411,7 +2434,7 @@ export const adminCoreEn = {
     confirmDelete: "Delete this item?",
     slugTaken: 'Slug was already taken - saved as "{{slug}}"',
     editConflict:
-      "Someone else saved in the meantime. Refresh to load the latest version - your unsaved edits stay in the editor.",
+      "Someone else saved in the meantime, so your save was held back. Copy your changes before you refresh the page - refreshing removes them from the editor.",
     bulkResult: {
       none: "Nothing was changed - no permission or the items no longer exist",
       partial:
@@ -2420,6 +2443,7 @@ export const adminCoreEn = {
       restored: "Restored: {{count}}",
       purged: "Permanently deleted: {{count}}",
       updated: "Updated: {{count}}",
+      migrated: "Converted to blocks: {{migrated}} of {{total}}",
       trashedOne: "Moved to trash",
       restoredOne: "Restored",
       purgedOne: "Permanently deleted",
@@ -2487,7 +2511,8 @@ export const adminCoreEn = {
     posts: {
       title: "Posts",
       new: "New post",
-      count: "posts",
+      total_one: "{{count}} post",
+      total_other: "{{count}} posts",
       titleCol: "Title",
       status: "Status",
       updated: "Updated",
@@ -2518,7 +2543,8 @@ export const adminCoreEn = {
     pages: {
       title: "Pages",
       new: "New page",
-      count: "pages",
+      total_one: "{{count}} page",
+      total_other: "{{count}} pages",
       empty: "No pages yet",
     },
     tags: {

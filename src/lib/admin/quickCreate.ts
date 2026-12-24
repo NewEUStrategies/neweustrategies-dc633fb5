@@ -48,8 +48,10 @@ export function quickCreateActions({
 }): QuickCreateAction[] {
   const isEditor = isAdmin || roles.includes("editor");
   const actions = [POST];
-  // Autor pisze wpisy; strony i wydarzenia zakłada redakcja.
-  if (isEditor) actions.push(PAGE, EVENT);
+  // Autor pisze wpisy, redakcja także strony. Wydarzenie zakłada wyłącznie
+  // administrator: `admin_event_create` odmawia redaktorowi.
+  if (isEditor) actions.push(PAGE);
+  if (isAdmin) actions.push(EVENT);
   if (canSeeTab("journeys", roles)) actions.push(JOURNEY);
   return actions;
 }

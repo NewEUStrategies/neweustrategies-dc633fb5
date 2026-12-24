@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminAccessGate } from "@/components/admin/shell/AdminAccessGate";
 import { AdminShellSkeleton } from "@/components/admin/AdminShellSkeleton";
 import { sidebarStyleFromSettings } from "@/components/admin/adminShellGeometry";
 import { readRememberedSidebarStyle, readSidebarMode } from "@/lib/admin/sidebarStylePreference";
@@ -273,7 +274,9 @@ function AdminSession({
 
   return (
     <AdminShell>
-      <Outlet />
+      <AdminAccessGate path={path}>
+        <Outlet />
+      </AdminAccessGate>
     </AdminShell>
   );
 }
