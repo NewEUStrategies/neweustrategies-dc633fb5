@@ -78,8 +78,9 @@ export function ScoreOverview({
   const grade = seoGrade(score);
   const capped = analysis.checks.some((c) => c.critical);
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[auto_1fr]">
+    <div className="@container flex flex-col gap-3">
+      {/* Według szerokości pojemnika: ten sam wynik stoi w wąskim panelu edytora. */}
+      <div className="grid items-center gap-x-8 gap-y-4 @lg:grid-cols-[auto_1fr]">
         <div className="flex items-center gap-4">
           <ScoreRing score={score} grade={grade} />
           <div>

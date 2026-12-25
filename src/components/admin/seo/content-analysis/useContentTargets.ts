@@ -18,8 +18,10 @@ import {
   TARGETS_COLUMNS,
   targetsFromRow,
   type ContentTargets,
+  type TargetEntity,
 } from "@/lib/seo/contentAnalysis/targets";
-import type { AnalysisEntityKind, AnalysisLang } from "@/lib/seo/contentAnalysis/types";
+import type { AnalysisLang } from "@/lib/seo/contentAnalysis/types";
+import { entityTitles } from "./entityTitles";
 
 const SAVE_DELAY_MS = 800;
 
@@ -41,13 +43,10 @@ interface Loaded {
   available: boolean;
 }
 
-const targetsKey = (tenantId: string, entity: { kind: AnalysisEntityKind; id: string }) =>
+const targetsKey = (tenantId: string, entity: TargetEntity) =>
   ["content-seo-targets", tenantId, entity.kind, entity.id] as const;
 
-export function useContentTargets(entity: {
-  kind: AnalysisEntityKind;
-  id: string;
-}): ContentTargetsApi {
+export function useContentTargets(entity: TargetEntity): ContentTargetsApi {
   const { kind, id } = entity;
   const tenantId = useCurrentTenantId() ?? "";
   const qc = useQueryClient();
@@ -145,30 +144,12 @@ export function useContentTargets(entity: {
   };
 }
 
-const titleIn = (row: { title_pl: string; title_en: string }, lang: AnalysisLang): string =>
-  lang === "en" ? row.title_en || row.title_pl : row.title_pl || row.title_en;
-
-/** Nazwy tabel są literałami - bramka kontraktu TS-SQL sprawdza je statycznie. */
-async function postTitles(ids: string[], lang: AnalysisLang): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.from("posts").select("title_pl, title_en").in("id", ids);
-  if (error) throw error;
-  return data.map((row) => titleIn(row, lang));
-}
-
-async function pageTitles(ids: string[], lang: AnalysisLang): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.from("pages").select("title_pl, title_en").in("id", ids);
-  if (error) throw error;
-  return data.map((row) => titleIn(row, lang));
-}
-
 /**
  * Tytuły innych treści obszaru roboczego z tą samą frazą. `undefined` = nie
  * sprawdzono (brak frazy, tabeli albo odczytu) - reguła wtedy milczy zamiast chwalić.
  */
 export function useKeyphraseUsage(
-  entity: { kind: AnalysisEntityKind; id: string },
+  entity: TargetEntity,
   lang: AnalysisLang,
   keyphrase: string,
 ): readonly string[] | undefined {
@@ -186,16 +167,9 @@ export function useKeyphraseUsage(
         .from("content_seo_targets")
         .select("entity_type, entity_id")
         .ilike(lang === "pl" ? "keyphrase_pl" : "keyphrase_en", exact)
-        .neq("entity_id", entity.id)
-        .limit(5);
+        .neq("entity_id", entity.id);
       if (error) throw error;
-      const idsOf = (kind: AnalysisEntityKind) =>
-        rows.filter((r) => r.entity_type === kind).map((r) => r.entity_id);
-      const titles = await Promise.all([
-        postTitles(idsOf("post"), lang),
-        pageTitles(idsOf("page"), lang),
-      ]);
-      return titles.flat();
+      return entityTitles(rows, lang);
     },
   });
   return data;

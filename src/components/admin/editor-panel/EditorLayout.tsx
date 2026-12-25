@@ -1,7 +1,8 @@
 // Wspólny układ obu edytorów treści: PANEL PO LEWEJ, kanwa po prawej.
 //
 // Panel ma zawsze tę samą budowę, niezależnie od silnika:
-//   1. zakładki „Widgety | Opcje" (we wpisie także „Dokument"),
+//   1. zakładki „Widgety | Opcje" (we wpisie także „Dokument", a tam, gdzie
+//      jest co ocenić - „Ocena"),
 //   2. treść wybranej zakładki,
 //   3. „Struktura" - drzewo dokumentu wysuwane od dołu.
 //
@@ -16,6 +17,7 @@ import {
   ChevronUp,
   FileText,
   LayoutGrid,
+  ListChecks,
   ListTree,
   PanelLeftClose,
   PanelLeftOpen,
@@ -40,6 +42,8 @@ interface Props {
   selectionLabel?: string | null;
   /** Ustawienia dokumentu (zakładka istnieje tylko, gdy jest co pokazać). */
   documentPane?: ReactNode;
+  /** Ocena tekstu na kanwie; renderowana dopiero po otwarciu zakładki. */
+  reviewPane?: ReactNode;
   structure: ReactNode;
   /** Kotwice przewodnika (`data-tour`) - każdy edytor ma własne kroki. */
   tourAnchor: string;
@@ -52,6 +56,7 @@ const VIEW_ICON: Record<PanelView, PanelIcon> = {
   library: LayoutGrid,
   options: SlidersHorizontal,
   document: FileText,
+  review: ListChecks,
 };
 
 export function EditorLayout({
@@ -60,6 +65,7 @@ export function EditorLayout({
   options,
   selectionLabel,
   documentPane,
+  reviewPane,
   structure,
   tourAnchor,
   structureTourAnchor,
@@ -83,9 +89,9 @@ export function EditorLayout({
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleStructure]);
 
-  const views: PanelView[] = documentPane
-    ? ["library", "options", "document"]
-    : ["library", "options"];
+  const views: PanelView[] = ["library", "options"];
+  if (documentPane) views.push("document");
+  if (reviewPane) views.push("review");
 
   const body = (
     <PanelBody
@@ -94,6 +100,7 @@ export function EditorLayout({
       library={library}
       options={options}
       documentPane={documentPane}
+      reviewPane={reviewPane}
       structure={structure}
       structureTourAnchor={structureTourAnchor}
     />
@@ -160,6 +167,7 @@ function PanelBody({
   library,
   options,
   documentPane,
+  reviewPane,
   structure,
   structureTourAnchor,
 }: {
@@ -168,6 +176,7 @@ function PanelBody({
   library: ReactNode;
   options: ReactNode | null;
   documentPane?: ReactNode;
+  reviewPane?: ReactNode;
   structure: ReactNode;
   structureTourAnchor?: string;
 }) {
@@ -194,7 +203,8 @@ function PanelBody({
                 value={view}
                 className="editor-panel-tab min-w-0 gap-1 px-1 data-[state=active]:text-foreground"
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
+                {/* Cztery nazwy z ikonami nie mieszczą się w 320 px. */}
+                {views.length < 4 && <Icon className="h-3.5 w-3.5 shrink-0" />}
                 <span className="truncate text-[12px] leading-normal">
                   {t(`editorPanel.tabs.${view}`)}
                 </span>
@@ -224,6 +234,11 @@ function PanelBody({
       {documentPane ? (
         <TabsContent value="document" className="mt-0 min-h-0 flex-1 overflow-y-auto p-3">
           {documentPane}
+        </TabsContent>
+      ) : null}
+      {reviewPane ? (
+        <TabsContent value="review" className="mt-0 min-h-0 flex-1 overflow-y-auto">
+          {reviewPane}
         </TabsContent>
       ) : null}
 

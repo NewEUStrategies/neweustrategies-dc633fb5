@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import {
   Select,
@@ -20,11 +21,7 @@ import {
   type AnalysisEntityKind,
   type AnalysisLang,
 } from "@/lib/seo/contentAnalysis";
-import {
-  KEYPHRASE_MAX_CHARS,
-  parseSynonyms,
-  SYNONYMS_MAX,
-} from "@/lib/seo/contentAnalysis/targets";
+import { KEYPHRASE_MAX_CHARS, parseSynonyms } from "@/lib/seo/contentAnalysis/targets";
 import type { ContentTargetsApi } from "./useContentTargets";
 
 const AUTO = "auto";
@@ -36,7 +33,7 @@ function FieldTitle({
 }: {
   /** `id` pola; wyjaśnienie dostaje ten sam z dopiskiem `-help`. */
   field: string;
-  name: "keyphrase" | "synonyms" | "stage" | "intent";
+  name: "keyphrase" | "synonyms" | "stage" | "intent" | "pillar";
   values?: ReadonlyArray<{ name: string; meaning: string }>;
 }) {
   const { t } = useTranslation();
@@ -54,14 +51,37 @@ function FieldTitle({
   );
 }
 
+export function KeyphraseField({ api, lang }: { api: ContentTargetsApi; lang: AnalysisLang }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const { targets, state, change } = api;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <FieldTitle field={id} name="keyphrase" />
+      <Input
+        id={id}
+        value={targets.keyphrase[lang]}
+        disabled={state === "loading" || state === "loadError"}
+        maxLength={KEYPHRASE_MAX_CHARS}
+        aria-describedby={`${id}-help`}
+        placeholder={t("adminContentAnalysis.targets.keyphrasePlaceholder")}
+        onChange={(e) => change({ keyphrase: { ...targets.keyphrase, [lang]: e.target.value } })}
+      />
+    </div>
+  );
+}
+
 export function TargetsForm({
   api,
   kind,
   lang,
+  pillar,
 }: {
   api: ContentTargetsApi;
   kind: AnalysisEntityKind;
   lang: AnalysisLang;
+  /** Treść może być filarowa: mapa linków obejmuje tylko wpisy i strony. */
+  pillar: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -73,8 +93,7 @@ export function TargetsForm({
     draft?.lang === lang && parseSynonyms(draft.text).join() === synonyms.join()
       ? draft.text
       : synonyms.join(", ");
-  const keyphrase = targets.keyphrase[lang];
-  const detected = inferIntent(keyphrase);
+  const detected = inferIntent(targets.keyphrase[lang]);
   const disabled = state === "loading" || state === "loadError";
 
   return (
@@ -110,19 +129,7 @@ export function TargetsForm({
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <FieldTitle field={`${id}-phrase`} name="keyphrase" />
-          <Input
-            id={`${id}-phrase`}
-            value={keyphrase}
-            maxLength={KEYPHRASE_MAX_CHARS}
-            aria-describedby={`${id}-phrase-help`}
-            placeholder={t("adminContentAnalysis.targets.keyphrasePlaceholder")}
-            onChange={(e) =>
-              change({ keyphrase: { ...targets.keyphrase, [lang]: e.target.value } })
-            }
-          />
-        </div>
+        <KeyphraseField api={api} lang={lang} />
         <div className="flex flex-col gap-1.5">
           <FieldTitle field={`${id}-synonyms`} name="synonyms" />
           <Input
@@ -136,7 +143,7 @@ export function TargetsForm({
             }}
           />
           <p id={`${id}-synonyms-hint`} className="m-0 text-xs text-muted-foreground">
-            {t("adminContentAnalysis.targets.synonymsHint", { max: SYNONYMS_MAX })}
+            {t("adminContentAnalysis.targets.synonymsHint")}
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -212,6 +219,18 @@ export function TargetsForm({
           )}
         </div>
       </div>
+      {pillar && (
+        <div className="flex items-center gap-2">
+          <Switch
+            id={`${id}-pillar`}
+            checked={targets.pillar}
+            disabled={disabled}
+            aria-describedby={`${id}-pillar-help`}
+            onCheckedChange={(next) => change({ pillar: next })}
+          />
+          <FieldTitle field={`${id}-pillar`} name="pillar" />
+        </div>
+      )}
     </fieldset>
   );
 }

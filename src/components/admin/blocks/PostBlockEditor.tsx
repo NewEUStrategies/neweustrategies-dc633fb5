@@ -8,7 +8,12 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-editor-panel";
 import { useBlockTablePaste } from "@/components/admin/charts/blockTablePaste";
-import { EditorLayout, useEditorPanel } from "@/components/admin/editor-panel";
+import {
+  EditorLayout,
+  reviewFrame,
+  useEditorPanel,
+  type ReviewFrame,
+} from "@/components/admin/editor-panel";
 import { CoachmarkTour } from "@/components/admin/onboarding/CoachmarkTour";
 import { isTextEntryBlockType } from "@/lib/blocks/focus";
 import { mirrorInlineEntities } from "@/lib/blocks/inlineEntities/registry";
@@ -18,6 +23,7 @@ import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { blockPath, updateBlock } from "@/lib/blocks/tree";
 import type { BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
 import type { ClipboardTable } from "@/lib/charts/clipboardTable";
+import { editDocText } from "@/lib/content/editText";
 import { CurrentPostProvider, useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { PLACEHOLDER_POST_CTX } from "@/lib/content-model/postContextPreview";
 import { BLOCK_TOUR_STEPS } from "@/lib/onboarding/tours";
@@ -58,6 +64,8 @@ interface Props {
   onChange: (next: LocalizedBlocks) => void;
   /** Ustawienia dokumentu w zakładce „Dokument". */
   documentPane: ReactNode;
+  /** Ocena tekstu w zakładce „Ocena". */
+  reviewPane?: (frame: ReviewFrame) => ReactNode;
   /** Owija kanwę (np. układem wpisu). */
   canvasWrap?: (canvas: ReactNode, frame: CanvasFrame) => ReactNode;
   /** Adres podglądu wpisu, otwierany w nowej karcie. */
@@ -113,13 +121,14 @@ export function PostBlockEditor({ value, onChange, initialLang, uploadedImages, 
 
 function Workspace({
   documentPane,
+  reviewPane,
   canvasWrap,
   previewHref,
   lang,
   setLang,
   history,
   safe,
-}: Pick<Props, "documentPane" | "canvasWrap" | "previewHref"> &
+}: Pick<Props, "documentPane" | "reviewPane" | "canvasWrap" | "previewHref"> &
   ReturnType<typeof useLocalizedBlocksHistory>) {
   const { t } = useTranslation();
   const describe = useBlockText(lang);
@@ -157,6 +166,7 @@ function Workspace({
     selectionId: active?.id ?? null,
     keepViewOnSelect: active !== null && isTextEntryBlockType(active.type),
     hasDocument: true,
+    hasReview: reviewPane !== undefined,
   });
   const { setView, open, openOptions } = panel;
   const browse = useCallback(
@@ -216,6 +226,13 @@ function Workspace({
           tourAnchor="blocks-sidebar"
           selectionLabel={active ? describe(active).label : null}
           documentPane={documentPane}
+          reviewPane={reviewPane?.(
+            reviewFrame(panel, lang, (edit) => {
+              const next = editDocText(doc, lang, edit);
+              if (next) setDoc(next, true);
+              return next !== null;
+            }),
+          )}
           library={
             <BlockLibrary
               target={
@@ -284,6 +301,7 @@ function Workspace({
             >
               <div
                 data-tour="blocks-canvas"
+                data-editor-text={lang}
                 className="min-w-0 bg-background p-4 shadow-lg ring-1 ring-border"
               >
                 {canvasWrap

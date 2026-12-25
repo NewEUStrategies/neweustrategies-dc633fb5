@@ -35,7 +35,8 @@ import { ChangeEffectSection } from "./ChangeEffectSection";
 import { OutcomesSection } from "./OutcomesSection";
 
 interface Props {
-  entity: ContentKey;
+  /** `null` - encja bez skutków czytania i dziennika zmian w bazie. */
+  entity: ContentKey | null;
   /** Pełny adres treści w tej wersji językowej; `null` - brak publicznego adresu. */
   pageUrl: string | null;
   published: boolean;
@@ -95,7 +96,7 @@ function Performance(props: Props & { pageUrl: string }) {
   }
   if (!sites.data) return <Note>{t("adminSearchPerformance.loading")}</Note>;
   // Skutki czytania to dane własne serwisu - nie zależą od konektora Google.
-  const outcomes = (
+  const outcomes = entity && (
     <OutcomesSection
       entity={entity}
       path={pathKey(pageUrl) ?? "/"}
@@ -176,7 +177,7 @@ function Report({
         {t(ai ? "adminSearchPerformance.aiHint" : "adminSearchPerformance.aiUnavailable")}
       </p>
       <Diagnosis data={data} publishedAt={publishedAt} />
-      {daily && (
+      {daily && entity && (
         <ChangeEffectSection
           entity={entity}
           lang={lang}

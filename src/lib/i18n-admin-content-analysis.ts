@@ -38,6 +38,10 @@ const pl = {
       why: "Dlaczego",
       how: "Co zrobić",
       where: "Gdzie",
+      show: "Pokaż w tekście",
+      showInText: "Pokaż w tekście: {{text}}",
+      showAll: "Pokaż wszystkie ({{n}})",
+      notInText: "Tego fragmentu nie ma w treści. Stoi w tytule, opisie albo w polu bez podglądu.",
       source: "Źródło",
       notApplicable: "Nie dotyczy tej treści ({{n}})",
       notApplicableHint:
@@ -50,7 +54,8 @@ const pl = {
       keyphrasePlaceholder: "np. strategia bezpieczeństwa UE",
       synonyms: "Synonimy",
       synonymsPlaceholder: "oddzielone przecinkami",
-      synonymsHint: "Do {{max}} wyrażeń, których czytelnik użyje zamiennie.",
+      synonymsHint: "Wyrażenia, których czytelnik użyje zamiennie.",
+      pillar: "Treść filarowa",
       stage: "Etap lejka",
       stageAuto: "Domyślnie: {{stage}}",
       intent: "Zamiar",
@@ -90,6 +95,8 @@ const pl = {
         "Jak blisko decyzji jest czytelnik. Od etapu zależy, które reguły ważą najwięcej i po czym poznasz, że tekst działa.",
       intent:
         "Po co ktoś wpisuje tę frazę. Od tego zależy forma tekstu: na pytanie odpowiada przewodnik, a na „cennik” oferta.",
+      pillar:
+        "Jeden z kilku najważniejszych tekstów serwisu, do którego mają prowadzić pozostałe. Mapa linków pilnuje, czy ma ich dość i czy jest aktualny.",
       score:
         "Średnia pięciu grup reguł, ważona etapem lejka. Od 80 punktów tekst jest gotowy, poniżej 50 słaby. To nasza miara przygotowania; Google jej nie zna.",
       facts:
@@ -237,6 +244,11 @@ const en: typeof pl = {
       why: "Why",
       how: "What to do",
       where: "Where",
+      show: "Show in the text",
+      showInText: "Show in the text: {{text}}",
+      showAll: "Show all ({{n}})",
+      notInText:
+        "This fragment is not in the content. It is in the title, the description or a field without a preview.",
       source: "Source",
       notApplicable: "Not applicable to this content ({{n}})",
       notApplicableHint:
@@ -249,7 +261,8 @@ const en: typeof pl = {
       keyphrasePlaceholder: "e.g. EU security strategy",
       synonyms: "Synonyms",
       synonymsPlaceholder: "separated by commas",
-      synonymsHint: "Up to {{max}} expressions the reader would use instead.",
+      synonymsHint: "Expressions the reader would use instead.",
+      pillar: "Pillar content",
       stage: "Funnel stage",
       stageAuto: "Default: {{stage}}",
       intent: "Intent",
@@ -290,6 +303,8 @@ const en: typeof pl = {
         "How close the reader is to a decision. The stage sets which rules weigh the most and how you will know the text works.",
       intent:
         "Why someone types this keyphrase. It decides the form of the text: a guide answers a question, an offer answers “pricing”.",
+      pillar:
+        "One of the few most important texts on the site, which the others should link to. The link map watches whether it has enough links and is up to date.",
       score:
         "The average of five rule groups, weighted by funnel stage. From 80 points the text is ready, below 50 it is weak. This is our measure of preparation; Google does not know it.",
       facts:

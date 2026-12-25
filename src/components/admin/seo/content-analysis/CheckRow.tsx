@@ -1,16 +1,20 @@
 // Molekuła: jedna reguła - stan, zdanie o pomiarze, a po rozwinięciu powód,
 // instrukcja, miejsca w tekście i źródło.
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExpandableCard } from "@/components/admin/seo/atoms/Expandable";
 import { HintText } from "@/components/admin/seo/atoms/HintText";
-import { AlertTriangle, Check, ExternalLink, XCircle } from "@/lib/lucide-shim";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, Check, XCircle } from "@/lib/lucide-shim";
 import {
   ANALYSIS_SOURCES,
   CHECKS,
+  TEXT_CHECKS,
   type AnalysisCheck,
   type CheckStatus,
 } from "@/lib/seo/contentAnalysis";
 import { checkKey, checkMessageKey, checkParams } from "./checkText";
+import { ShowTextButton } from "./showText";
 
 type ShownStatus = Exclude<CheckStatus, "na">;
 
@@ -19,6 +23,41 @@ const STATUS: Record<ShownStatus, { icon: typeof Check; className: string }> = {
   warn: { icon: AlertTriangle, className: "text-brand-ink dark:text-brand" },
   todo: { icon: XCircle, className: "text-destructive" },
 };
+
+const SNIPPETS_SHOWN = 3;
+
+function Snippets({ check, snippets }: { check: AnalysisCheck; snippets: readonly string[] }) {
+  const { t } = useTranslation();
+  const [all, setAll] = useState(false);
+  const shown = all ? snippets : snippets.slice(0, SNIPPETS_SHOWN);
+  return (
+    <div>
+      <dt className="font-semibold">{t("adminContentAnalysis.ui.where")}</dt>
+      {shown.map((snippet) => {
+        // Reguła o tekstach linków dopisuje po strzałce adres, którego nie widać na stronie.
+        const inText = check.id === "anchorText" ? snippet.split(" → ")[0] : snippet;
+        return (
+          <dd
+            key={snippet}
+            className="m-0 mt-1 flex items-center gap-2 rounded-[6px] bg-muted/60 px-2 py-1"
+          >
+            <span className="line-clamp-2 min-w-0 flex-1 break-words" title={snippet}>
+              {snippet}
+            </span>
+            {TEXT_CHECKS.has(check.id) && <ShowTextButton text={inText} />}
+          </dd>
+        );
+      })}
+      {snippets.length > shown.length && (
+        <dd className="m-0 mt-1">
+          <Button type="button" size="sm" variant="ghost" onClick={() => setAll(true)}>
+            {t("adminContentAnalysis.ui.showAll", { n: snippets.length })}
+          </Button>
+        </dd>
+      )}
+    </div>
+  );
+}
 
 export function CheckRow({ check }: { check: AnalysisCheck }) {
   const { t, i18n } = useTranslation();
@@ -55,17 +94,7 @@ export function CheckRow({ check }: { check: AnalysisCheck }) {
             </div>
           )}
           {check.snippets && check.snippets.length > 0 && (
-            <div>
-              <dt className="font-semibold">{t("adminContentAnalysis.ui.where")}</dt>
-              {check.snippets.map((snippet, index) => (
-                <dd
-                  key={`${index}-${snippet}`}
-                  className="m-0 mt-1 break-words rounded-[6px] bg-muted/60 px-2 py-1"
-                >
-                  {snippet}
-                </dd>
-              ))}
-            </div>
+            <Snippets check={check} snippets={check.snippets} />
           )}
           <div>
             <dt className="font-semibold">{t("adminContentAnalysis.ui.why")}</dt>
@@ -86,7 +115,6 @@ export function CheckRow({ check }: { check: AnalysisCheck }) {
                 className="underline underline-offset-2 hover:text-foreground"
               >
                 {source.label}
-                <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" />
               </a>
             </dd>
           </div>

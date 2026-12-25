@@ -2,7 +2,7 @@ import { adminPageHead } from "@/lib/adminPageHead";
 import { DateInput } from "@/components/ui/date-input";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { slugifyTaxonomy, normalizeSlugInput } from "@/lib/content/taxonomySlug";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,8 +49,13 @@ import { RevisionsCard } from "@/components/admin/molecules/RevisionsCard";
 import { PostSettingsMetabox } from "@/components/admin/PostSettingsMetabox";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { SeoPanel } from "@/components/admin/seo/SeoPanel";
-import { ContentAnalysis } from "@/components/admin/seo/content-analysis/LazyContentAnalysis";
+import {
+  ContentAnalysis,
+  ContentReview,
+} from "@/components/admin/seo/content-analysis/LazyContentAnalysis";
+import type { AnalyzedContent } from "@/components/admin/seo/content-analysis/useContentAnalysis";
 import { activeContent } from "@/lib/content/contentEngine";
+import { showInText } from "@/lib/content/showInText";
 import { Textarea } from "@/components/ui/textarea";
 import { CONTENT_EXCERPT_MAX_CHARS } from "@/lib/seo/limits";
 import { useStaticHomepage } from "@/lib/seo/useStaticHomepage";
@@ -180,6 +185,7 @@ function EditPage() {
   const setForm = history.set;
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<"details" | "content">("details");
+  const [textLang, setTextLang] = useState<"pl" | "en">();
   const [seoIssues, setSeoIssues] = useState<SeoIssue[]>([]);
 
   // Baza optimistic-locka: updated_at ostatnio załadowanego/zapisanego wiersza.
@@ -649,6 +655,23 @@ function EditPage() {
   };
   const contentPl = activeContent(stored, "pl");
   const contentEn = activeContent(stored, "en");
+  const analyzed: AnalyzedContent = {
+    entity: { kind: "page", id },
+    slug: form.slug,
+    pathSourcePageId: form.parent_id,
+    homepage: isHomepage,
+    noindex: form.seo_noindex ?? false,
+    title: { pl: form.title_pl, en: form.title_en },
+    excerpt: { pl: form.excerpt_pl, en: form.excerpt_en },
+    seoTitle: { pl: form.seo_title_pl, en: form.seo_title_en },
+    seoDescription: { pl: form.seo_description_pl, en: form.seo_description_en },
+    content: { pl: contentPl, en: contentEn },
+    takeaways: { pl: form.takeaways_pl, en: form.takeaways_en },
+    published: form.status === "published",
+    publishedAt: form.published_at,
+    updatedAt: form.updated_at ?? null,
+    saved: !isDirty,
+  };
 
   return (
     <div className="space-y-4">
@@ -834,21 +857,12 @@ function EditPage() {
               />
 
               <ContentAnalysis
-                entity={{ kind: "page", id }}
-                slug={form.slug}
-                pathSourcePageId={form.parent_id}
-                homepage={isHomepage}
-                noindex={form.seo_noindex ?? false}
-                title={{ pl: form.title_pl, en: form.title_en }}
-                excerpt={{ pl: form.excerpt_pl, en: form.excerpt_en }}
-                seoTitle={{ pl: form.seo_title_pl, en: form.seo_title_en }}
-                seoDescription={{ pl: form.seo_description_pl, en: form.seo_description_en }}
-                content={{ pl: contentPl, en: contentEn }}
-                takeaways={{ pl: form.takeaways_pl, en: form.takeaways_en }}
-                published={form.status === "published"}
-                publishedAt={form.published_at}
-                updatedAt={form.updated_at ?? null}
-                saved={!isDirty}
+                {...analyzed}
+                onShowText={(text, lang) => {
+                  setTextLang(lang);
+                  setStep("content");
+                  return showInText(text, lang);
+                }}
               />
 
               <PostSettingsMetabox
@@ -889,7 +903,13 @@ function EditPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          <PageBuilderPane form={form} set={set} homepage={isHomepage} />
+          <PageBuilderPane
+            form={form}
+            set={set}
+            homepage={isHomepage}
+            initialLang={textLang}
+            reviewPane={(frame) => <ContentReview {...analyzed} frame={frame} />}
+          />
         </div>
       )}
     </div>
@@ -900,15 +920,18 @@ function PageBuilderPane({
   form,
   set,
   homepage,
+  initialLang,
+  reviewPane,
 }: {
   form: { builder_data: BuilderDocument | null };
   set: (k: "builder_data", v: BuilderDocument) => void;
   homepage: boolean;
-}) {
+  initialLang?: "pl" | "en";
+} & Pick<ComponentProps<typeof Builder>, "reviewPane">) {
   // Seed the canvas language from the admin UI language so an English admin
   // does not land on the Polish content tab (and Polish editor chrome).
   const adminLang = useAdminLang();
-  const [lang, setLang] = useState<"pl" | "en">(adminLang);
+  const [lang, setLang] = useState<"pl" | "en">(initialLang ?? adminLang);
   return (
     <Builder
       value={form.builder_data}
@@ -916,6 +939,7 @@ function PageBuilderPane({
       lang={lang}
       onLangChange={setLang}
       homepage={homepage}
+      reviewPane={reviewPane}
     />
   );
 }

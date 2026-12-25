@@ -13,11 +13,17 @@ vi.mock("react-i18next", async () => {
 function Editor({
   selected = null,
   withDocument = false,
+  withReview = false,
 }: {
   selected?: string | null;
   withDocument?: boolean;
+  withReview?: boolean;
 }) {
-  const panel = useEditorPanel({ selectionId: selected, hasDocument: withDocument });
+  const panel = useEditorPanel({
+    selectionId: selected,
+    hasDocument: withDocument,
+    hasReview: withReview,
+  });
   return (
     <>
       <input aria-label="Tytuł wpisu" />
@@ -27,6 +33,7 @@ function Editor({
         options={selected ? <p>opcje: {selected}</p> : null}
         selectionLabel={selected}
         documentPane={withDocument ? <p>ustawienia wpisu</p> : undefined}
+        reviewPane={withReview ? <p>ocena tekstu</p> : undefined}
         structure={<p>drzewo</p>}
         tourAnchor="palette"
       >
@@ -55,6 +62,24 @@ describe("zakładki", () => {
       "editorPanel.tabs.options",
       "editorPanel.tabs.document",
     ]);
+  });
+
+  it("otwarta „Ocena” zostaje przy klikaniu w tekst i po odznaczeniu", () => {
+    const view = render(<Editor withDocument withReview />);
+    expect(tabs()).toHaveLength(4);
+    expect(screen.queryByText("ocena tekstu")).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "editorPanel.tabs.review" }));
+    expect(screen.getByText("ocena tekstu")).toBeInTheDocument();
+    view.rerender(<Editor withDocument withReview selected="akapit" />);
+    expect(screen.getByText("ocena tekstu")).toBeInTheDocument();
+    view.rerender(<Editor withDocument withReview />);
+    expect(screen.getByText("ocena tekstu")).toBeInTheDocument();
+  });
+
+  it("wybór „Oceny” nie zostawia pustego panelu w edytorze, który jej nie ma", () => {
+    localStorage.setItem("editor.panel.resting", "review");
+    render(<Editor />);
+    expect(screen.getByText("biblioteka")).toBeInTheDocument();
   });
 
   it("„Opcje” bez zaznaczenia mówią, co zrobić, i odsyłają do biblioteki", () => {

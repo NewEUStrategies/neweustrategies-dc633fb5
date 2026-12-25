@@ -73,7 +73,7 @@ vi.mock("@/lib/seo/contentMeasurements", () => ({
 }));
 
 const { ContentAnalysisPanel } = await import("../ContentAnalysisPanel");
-const { scoreContent } = await import("../../content-results/scoreContent");
+const { scoreContent } = await import("@/lib/seo/scoreContent");
 const { loadAnalysisCopy } = await import("@/lib/seo/contentAnalysis/loadCopy");
 await Promise.all([loadAnalysisCopy("pl"), loadAnalysisCopy("en")]);
 
@@ -288,20 +288,17 @@ describe("ocena w czasie", () => {
         id: "p-1",
         title: { pl: title.pl ?? "", en: title.en ?? "" },
         slug,
-        path: `analizy/${slug}`,
+        homepage: false,
+        noindex: false,
+        excerpt,
+        seoTitle,
+        seoDescription,
+        takeaways: { pl: takeaways.pl ?? null, en: takeaways.en ?? null },
+        authorCount: 1,
         publishedAt: "2020-01-01T00:00:00Z",
         updatedAt: "2026-01-01T00:00:00Z",
-        noindex: false,
-        fields: {
-          editor: "richtext",
-          excerpt,
-          seoTitle,
-          seoDescription,
-          takeaways: { pl: takeaways.pl ?? null, en: takeaways.en ?? null },
-          authorCount: 1,
-        },
       },
-      { content_pl: BODY, content_en: null, builder_data: null, blocks_data: null },
+      { html: BODY, blocks: null, builder: null },
       "pl",
       {
         settings: DEFAULT_SEO_SETTINGS,

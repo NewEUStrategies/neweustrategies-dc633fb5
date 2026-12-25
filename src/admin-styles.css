@@ -755,6 +755,10 @@ html[data-admin-surface]
 .editor-panel-fields [data-panel-section] + :not([data-panel-section]) {
   margin-top: 12px;
 }
+/* Fragment wskazany w zakładce „Ocena" (CSS Custom Highlight API, `showInText.ts`). */
+::highlight(editor-finding) {
+  background-color: color-mix(in srgb, var(--brand) 35%, transparent);
+}
 .editor-panel-icon-button {
   display: inline-flex;
   width: 30px;

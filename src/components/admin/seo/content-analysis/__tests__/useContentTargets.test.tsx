@@ -21,12 +21,11 @@ vi.mock("@/integrations/supabase/client", () => {
   const targets = {
     select: () => targets,
     eq: () => targets,
-    neq: () => targets,
+    neq: () => Promise.resolve({ data: h.usage, error: null }),
     ilike: (column: string, value: string) => {
       h.usageFilters.push([column, value]);
       return targets;
     },
-    limit: () => Promise.resolve({ data: h.usage, error: null }),
     maybeSingle: () => Promise.resolve({ data: h.row, error: h.readError }),
     upsert: (row: Record<string, unknown>, { onConflict }: { onConflict: string }) => {
       h.saved.push({ row, onConflict });
@@ -56,6 +55,7 @@ const ROW = {
   synonyms_en: [],
   funnel_stage: "consideration",
   search_intent: "informational",
+  pillar: true,
 };
 const mount = async (state = "idle") => {
   const hook = renderHookWithQueryClient(() => useContentTargets(ENTITY));
@@ -81,6 +81,7 @@ describe("useContentTargets", () => {
       synonyms: { pl: ["plan ue"], en: [] },
       stage: "consideration",
       intent: "informational",
+      pillar: true,
     });
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(h.saved).toHaveLength(0);
@@ -106,6 +107,7 @@ describe("useContentTargets", () => {
           synonyms_en: [],
           funnel_stage: "decision",
           search_intent: null,
+          pillar: false,
         },
       },
     ]);
