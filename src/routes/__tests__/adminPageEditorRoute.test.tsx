@@ -149,6 +149,9 @@ vi.mock("@/components/admin/seo/SeoPanel", () => ({
     </>
   ),
 }));
+vi.mock("@/components/admin/seo/content-analysis/LazyContentAnalysis", () => ({
+  ContentAnalysis: () => null,
+}));
 vi.mock("@/components/admin/PostSettingsMetabox", () => ({
   PostSettingsMetabox: ({
     onTakeawaysChange,

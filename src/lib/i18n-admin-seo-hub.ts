@@ -258,7 +258,6 @@ const pl = {
     readOnlyNotice:
       "Te ustawienia zapisuje wyłącznie administrator. Podgląd i audyt działają normalnie - zapis jest wyłączony.",
     gscSite: "Właściwość Search Console",
-    gscRange: "Zakres dat",
     severityError: "Błąd",
     severityWarning: "Ostrzeżenie",
     severityInfo: "Informacja",
@@ -529,7 +528,6 @@ const en: typeof pl = {
     readOnlyNotice:
       "Only an administrator can save these settings. The preview and the audit work as usual - saving is disabled.",
     gscSite: "Search Console property",
-    gscRange: "Date range",
     severityError: "Error",
     severityWarning: "Warning",
     severityInfo: "Info",

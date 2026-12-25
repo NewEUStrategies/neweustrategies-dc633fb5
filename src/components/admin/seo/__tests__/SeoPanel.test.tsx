@@ -216,7 +216,8 @@ interface PanelOverrides {
   coverImageUrl?: string | null;
   ogKicker?: string | null;
   contentHtml?: { pl: string | null; en: string | null };
-  contentBlocks?: unknown;
+  contentBlocks?: { pl: unknown; en: unknown };
+  contentBuilder?: unknown;
   onIssuesChange?: (issues: SeoIssue[]) => void;
   homepage?: boolean;
 }
@@ -235,6 +236,7 @@ function panel(o: PanelOverrides) {
       ogKicker={o.ogKicker}
       contentHtml={o.contentHtml}
       contentBlocks={o.contentBlocks}
+      contentBuilder={o.contentBuilder}
       onIssuesChange={o.onIssuesChange}
       homepage={o.homepage}
     />
@@ -794,17 +796,20 @@ describe("SeoPanel - uwagi o strukturze nagłówków", () => {
   it("drzewo bloków wygrywa nad HTML-em", () => {
     renderPanel({
       contentHtml: { pl: "<h1>Duplikat z HTML-a</h1>", en: null },
-      contentBlocks: [
-        { type: "heading", data: { level: 2, text: "Sekcja" } },
-        { type: "heading", data: { level: 4, text: "Podsekcja" } },
-      ],
+      contentBlocks: {
+        pl: [
+          { type: "heading", data: { level: 2, text: "Sekcja" } },
+          { type: "heading", data: { level: 4, text: "Podsekcja" } },
+        ],
+        en: [{ type: "heading", data: { level: 2, text: "Section" } }],
+      },
     });
-    // Bloki nie są per-język, więc ta sama uwaga leci dla PL i EN.
+    // Każdy język ma własny dokument: błąd polskiej wersji nie obciąża angielskiej.
     expect(
       screen.getAllByText(
         /admin\.seo\.validation\.skippedLevel\(from=2,pos= \(#2\),snip= - "Podsekcja",to=4\)/,
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(screen.queryByText(/admin\.seo\.validation\.extraH1/)).not.toBeInTheDocument();
   });
 
@@ -881,7 +886,8 @@ describe("SeoPanel - uwagi o strukturze nagłówków", () => {
   });
 
   it("drzewo bloków z nagłówkami sprawdza OBA języki - zielone ok bez notatki (negatywny)", () => {
-    renderPanel({ contentBlocks: [{ type: "heading", data: { level: 2, text: "Sekcja" } }] });
+    const doc = [{ type: "heading", data: { level: 2, text: "Sekcja" } }];
+    renderPanel({ contentBlocks: { pl: doc, en: doc } });
     expect(summaryBox()).toHaveAttribute("data-state", "ok");
     expect(screen.queryByText(/admin\.seo\.validation\.headingsUnchecked/)).not.toBeInTheDocument();
   });
@@ -912,15 +918,48 @@ describe("SeoPanel - uwagi o strukturze nagłówków", () => {
     expect(h.headingScans).toEqual([{ lang: "en", html: "<h2>B2</h2>" }]);
   });
 
-  it("zmiana drzewa bloków skanuje OBA języki (bloki nie są per język)", () => {
+  it("zmiana dokumentu bloków skanuje wyłącznie swój język", () => {
     const html = { pl: "<h2>A</h2>", en: "<h2>B</h2>" };
-    const { rerenderPanel } = renderPanel({ contentHtml: html, contentBlocks: [] });
+    const en: unknown[] = [];
+    const { rerenderPanel } = renderPanel({ contentHtml: html, contentBlocks: { pl: [], en } });
     h.headingScans.length = 0;
     rerenderPanel({
       contentHtml: { ...html },
-      contentBlocks: [{ type: "heading", data: { level: 2, text: "Blok" } }],
+      contentBlocks: { pl: [{ type: "heading", data: { level: 2, text: "Blok" } }], en },
     });
-    expect(h.headingScans.map((c) => c.lang)).toEqual(["pl", "en"]);
+    expect(h.headingScans.map((c) => c.lang)).toEqual(["pl"]);
+  });
+
+  it("strona kreatora: nagłówki z widgetów, własny H1 kanwy to nie duplikat", () => {
+    const heading = (id: string, tag: string, pl: string, en: string) => ({
+      kind: "widget",
+      id,
+      type: "heading",
+      content: { tag, text_pl: pl, text_en: en },
+    });
+    renderPanel({
+      contentBuilder: {
+        version: 1,
+        sections: [
+          {
+            kind: "section",
+            id: "s1",
+            children: [
+              {
+                kind: "column",
+                id: "c1",
+                children: [heading("w1", "h1", "Oferta", "Offer"), heading("w2", "h4", "Cena", "")],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(screen.queryByText(/admin\.seo\.validation\.extraH1/)).not.toBeInTheDocument();
+    // Przeskok H1 → H4 jest tylko po polsku; angielska wersja nie ma tego nagłówka.
+    expect(
+      screen.getAllByText(/admin\.seo\.validation\.skippedLevel\(from=1.*to=4\)/),
+    ).toHaveLength(1);
   });
 
   it("uwagi o nagłówkach jadą razem z uwagami o snippetach", () => {

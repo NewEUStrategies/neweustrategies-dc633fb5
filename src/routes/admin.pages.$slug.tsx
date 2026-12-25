@@ -49,6 +49,8 @@ import { RevisionsCard } from "@/components/admin/molecules/RevisionsCard";
 import { PostSettingsMetabox } from "@/components/admin/PostSettingsMetabox";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { SeoPanel } from "@/components/admin/seo/SeoPanel";
+import { ContentAnalysis } from "@/components/admin/seo/content-analysis/LazyContentAnalysis";
+import { activeContent } from "@/lib/content/contentEngine";
 import { Textarea } from "@/components/ui/textarea";
 import { CONTENT_EXCERPT_MAX_CHARS } from "@/lib/seo/limits";
 import { useStaticHomepage } from "@/lib/seo/useStaticHomepage";
@@ -639,6 +641,14 @@ function EditPage() {
   ).toString();
   // Strona główna odpowiada pod `/` - jej własny slug (`/main`) to 301.
   const previewHref = isHomepage ? "/" : `/${form.slug}`;
+  // Ocena SEO czyta dokument aktywnego edytora - ten, który zobaczy czytelnik.
+  const stored = {
+    editor: form.editor,
+    html: { pl: form.content_pl, en: form.content_en },
+    builder: form.builder_data,
+  };
+  const contentPl = activeContent(stored, "pl");
+  const contentEn = activeContent(stored, "en");
 
   return (
     <div className="space-y-4">
@@ -818,9 +828,26 @@ function EditPage() {
                 fallbackTitle={{ pl: form.title_pl, en: form.title_en }}
                 fallbackDescription={{ pl: form.excerpt_pl, en: form.excerpt_en }}
                 coverImageUrl={form.cover_image_url}
-                contentHtml={{ pl: form.content_pl, en: form.content_en }}
-                contentBlocks={form.builder_data}
+                contentHtml={{ pl: contentPl.html, en: contentEn.html }}
+                contentBuilder={contentPl.builder}
                 onIssuesChange={setSeoIssues}
+              />
+
+              <ContentAnalysis
+                entity={{ kind: "page", id }}
+                slug={form.slug}
+                pathSourcePageId={form.parent_id}
+                homepage={isHomepage}
+                noindex={form.seo_noindex ?? false}
+                title={{ pl: form.title_pl, en: form.title_en }}
+                excerpt={{ pl: form.excerpt_pl, en: form.excerpt_en }}
+                seoTitle={{ pl: form.seo_title_pl, en: form.seo_title_en }}
+                seoDescription={{ pl: form.seo_description_pl, en: form.seo_description_en }}
+                content={{ pl: contentPl, en: contentEn }}
+                takeaways={{ pl: form.takeaways_pl, en: form.takeaways_en }}
+                published={form.status === "published"}
+                publishedAt={form.published_at}
+                updatedAt={form.updated_at ?? null}
               />
 
               <PostSettingsMetabox

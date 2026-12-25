@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { PostSettingsMetabox } from "@/components/admin/PostSettingsMetabox";
 import { PostGeneralOverview } from "@/components/admin/PostGeneralOverview";
 import { SeoPanel } from "@/components/admin/seo/SeoPanel";
+import { ContentAnalysis } from "@/components/admin/seo/content-analysis/LazyContentAnalysis";
 import { InternalLinkSuggestions } from "@/components/admin/seo/InternalLinkSuggestions";
+import { activeContent } from "@/lib/content/contentEngine";
 import { AccessSettingsPane } from "@/components/admin/AccessSettingsPane";
 import { RevisionsCard } from "@/components/admin/molecules/RevisionsCard";
 import { PostOrganizationPicker, PostSponsoredCard } from "../molecules";
@@ -61,6 +63,17 @@ export function PostDetailsPanel({
       coalesceKey: Object.keys(next).sort().join("|"),
     });
   if (!form) return null;
+
+  // Ocena czyta ten dokument, który zobaczy czytelnik: po zmianie edytora wiersz
+  // trzyma dalej treść poprzedniego.
+  const stored = {
+    editor: form.editor,
+    html: { pl: form.content_pl, en: form.content_en },
+    blocks: form.blocks_data,
+    builder: form.builder_data,
+  };
+  const contentPl = activeContent(stored, "pl");
+  const contentEn = activeContent(stored, "en");
 
   return (
     <div className="flex flex-col md:flex-row gap-6">
@@ -153,8 +166,9 @@ export function PostDetailsPanel({
                 ogKicker={
                   data.allCats?.find((c) => formApi.selectedCats.includes(c.id))?.name_pl ?? null
                 }
-                contentHtml={{ pl: form.content_pl, en: form.content_en }}
-                contentBlocks={form.blocks_data}
+                contentHtml={{ pl: contentPl.html, en: contentEn.html }}
+                contentBlocks={{ pl: contentPl.blocks, en: contentEn.blocks }}
+                contentBuilder={contentPl.builder}
               />
               <InternalLinkSuggestions
                 postId={data.id === "new" ? null : data.id}
@@ -166,6 +180,25 @@ export function PostDetailsPanel({
                 tagIds={formApi.selectedTags}
               />
             </div>
+          )}
+
+          {detailsTab === "analysis" && (
+            <ContentAnalysis
+              entity={{ kind: "post", id: data.id }}
+              slug={form.slug}
+              pathSourcePageId={form.parent_page_id}
+              noindex={form.seo_noindex ?? false}
+              title={{ pl: form.title_pl, en: form.title_en }}
+              excerpt={{ pl: form.excerpt_pl, en: form.excerpt_en }}
+              seoTitle={{ pl: form.seo_title_pl, en: form.seo_title_en }}
+              seoDescription={{ pl: form.seo_description_pl, en: form.seo_description_en }}
+              content={{ pl: contentPl, en: contentEn }}
+              takeaways={{ pl: form.takeaways_pl, en: form.takeaways_en }}
+              authorCount={form.author_id ? 1 : 0}
+              published={form.status === "published"}
+              publishedAt={form.published_at}
+              updatedAt={form.updated_at ?? null}
+            />
           )}
 
           {detailsTab === "zeroClick" && <ZeroClickSection formApi={formApi} />}

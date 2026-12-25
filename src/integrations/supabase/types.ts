@@ -4914,6 +4914,57 @@ export type Database = {
         }
         Relationships: []
       }
+      content_seo_targets: {
+        Row: {
+          entity_id: string
+          entity_type: string
+          funnel_stage: string | null
+          keyphrase_en: string | null
+          keyphrase_pl: string | null
+          search_intent: string | null
+          synonyms_en: string[]
+          synonyms_pl: string[]
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          entity_id: string
+          entity_type: string
+          funnel_stage?: string | null
+          keyphrase_en?: string | null
+          keyphrase_pl?: string | null
+          search_intent?: string | null
+          synonyms_en?: string[]
+          synonyms_pl?: string[]
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          entity_id?: string
+          entity_type?: string
+          funnel_stage?: string | null
+          keyphrase_en?: string | null
+          keyphrase_pl?: string | null
+          search_intent?: string | null
+          synonyms_en?: string[]
+          synonyms_pl?: string[]
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_seo_targets_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contributor_submissions: {
         Row: {
           created_at: string

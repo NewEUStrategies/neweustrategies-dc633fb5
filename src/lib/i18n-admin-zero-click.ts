@@ -46,11 +46,11 @@ const pl = {
       },
       faq: {
         title: "Sekcja FAQ jako blok, nie jako tekst",
-        body: "Blok FAQ dokłada dane strukturalne FAQPage - dopiero one dają szansę na „Podobne pytania”. Ręcznie napisana sekcja pytań wygląda tak samo dla czytelnika i jest niewidoczna dla crawlera.",
+        body: "W bloku FAQ każde pytanie ma swoją odpowiedź, więc da się ją zmierzyć, zacytować i rozwinąć na stronie. Blok dopisuje też opis FAQPage, ale Google od maja 2026 nie pokazuje już za niego osobnego wyniku.",
         do: "Dodaj blok FAQ (Widgety → FAQ) z 3-6 pytaniami zadawanymi przez czytelników.",
         dont: "Nie zastępuj bloku listą pogrubionych pytań w akapicie.",
         ok: "Blok FAQ: {{value}} par pytanie-odpowiedź.",
-        warn: "Sekcja pytań jest, ale poza blokiem FAQ - crawler nie dostaje FAQPage.",
+        warn: "Sekcja pytań jest poza blokiem FAQ - nie da się sprawdzić długości odpowiedzi.",
         todo: "Brak sekcji FAQ.",
       },
       faqAnswerLength: {
@@ -170,11 +170,11 @@ const en = {
       },
       faq: {
         title: "FAQ as a block, not as prose",
-        body: "The FAQ block adds FAQPage structured data - that is what earns a shot at People Also Ask. A hand-written question section looks identical to the reader and is invisible to the crawler.",
+        body: "In the FAQ block every question has its own answer, so it can be measured, quoted and expanded on the page. The block also adds an FAQPage description, but since May 2026 Google no longer shows a separate result for it.",
         do: "Add the FAQ block (Widgets → FAQ) with 3-6 questions readers actually ask.",
         dont: "Do not replace the block with a list of bolded questions in a paragraph.",
         ok: "FAQ block: {{value}} question/answer pairs.",
-        warn: "There is a question section, but outside the FAQ block - the crawler gets no FAQPage.",
+        warn: "The question section is outside the FAQ block - the length of the answers cannot be checked.",
         todo: "No FAQ section.",
       },
       faqAnswerLength: {

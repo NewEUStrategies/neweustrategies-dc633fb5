@@ -55,6 +55,9 @@ vi.mock("@/components/admin/PostSettingsMetabox", () => ({
   TakeawaysTab: probe("TakeawaysTab"),
 }));
 vi.mock("@/components/admin/seo/SeoPanel", () => ({ SeoPanel: probe("SeoPanel") }));
+vi.mock("@/components/admin/seo/content-analysis/LazyContentAnalysis", () => ({
+  ContentAnalysis: probe("ContentAnalysis"),
+}));
 vi.mock("@/components/admin/seo/InternalLinkSuggestions", () => ({
   InternalLinkSuggestions: probe("InternalLinkSuggestions"),
 }));
@@ -244,6 +247,7 @@ describe("PostDetailsNav", () => {
     ["taxonomy", "adminPostPanes.nav.taxonomy"],
     ["related", "adminPostPanes.nav.related"],
     ["seo", "adminPostPanes.nav.seo"],
+    ["analysis", "adminPostPanes.nav.analysis"],
     ["zeroClick", "adminZeroClick.nav.label"],
     ["meta", "adminPostPanes.nav.meta"],
     ["publish", "adminPostPanes.nav.publish"],
@@ -330,6 +334,7 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
       ["settings", "PostSettingsMetabox"],
       ["takeaways", "TakeawaysSection"],
       ["seo", "SeoPanel"],
+      ["analysis", "ContentAnalysis"],
       ["zeroClick", "ZeroClickSection"],
       ["meta", "CustomMetaSection"],
       ["related", "RelatedSection"],
@@ -353,7 +358,13 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
     // przy montażu - kilka naraz to kilka kompletów zapytań przy każdym wejściu.
     renderPanel("general");
     expect(screen.getByTestId("PostGeneralOverview")).toBeInTheDocument();
-    for (const other of ["SeoPanel", "AccessSettingsPane", "RevisionsCard", "AudioSection"]) {
+    for (const other of [
+      "SeoPanel",
+      "ContentAnalysis",
+      "AccessSettingsPane",
+      "RevisionsCard",
+      "AudioSection",
+    ]) {
       expect(screen.queryByTestId(other), other).toBeNull();
     }
   });

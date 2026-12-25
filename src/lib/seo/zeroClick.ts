@@ -339,14 +339,13 @@ export function analyzeZeroClick(input: ZeroClickInput): ZeroClickReport {
     });
   }
 
-  // 3. Sekcja FAQ (blok `faq` daje dodatkowo JSON-LD FAQPage; sam nagłówek nie).
+  // 3. Sekcja FAQ. Blok `faq` trzyma pary pytanie-odpowiedź, sam nagłówek nie.
   const faqHeadingInHeadings = headings.some((h) => FAQ_HEADING_RE.test(h.text));
   const hasFaqHeading = content.hasFaqHeading || faqHeadingInHeadings;
   if (content.faqItems.length > 0) {
     checks.push({ id: "faq", status: "ok", value: content.faqItems.length });
   } else if (hasFaqHeading) {
-    // Pytania są, ale poza blokiem `faq` - czytelnik je widzi, crawler nie
-    // dostaje FAQPage. To warn, nie ok.
+    // Pytania są, ale poza blokiem `faq` - reguły 4 nie ma na czym zmierzyć.
     checks.push({ id: "faq", status: "warn", reason: "prose", value: 0 });
   } else {
     checks.push({ id: "faq", status: "todo", value: 0 });

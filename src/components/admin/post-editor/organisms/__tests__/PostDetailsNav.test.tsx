@@ -7,10 +7,10 @@ import { PostDetailsNav } from "../PostDetailsNav";
 describe("PostDetailsNav", () => {
   it("renders every tab across the metadata groups (i18n labels)", () => {
     render(<PostDetailsNav active="general" onSelect={() => {}} />);
-    // 14 tabs total across the five groups. Assert via the button role so a tab
+    // 15 tabs total across the five groups. Assert via the button role so a tab
     // label that coincides with a group header (e.g. "Publikacja") is
     // unambiguous - the group headers are plain text, only tabs are buttons.
-    expect(screen.getAllByRole("button")).toHaveLength(14);
+    expect(screen.getAllByRole("button")).toHaveLength(15);
     for (const label of [
       /Ogólne/,
       /Dowiesz się…/,
@@ -20,6 +20,7 @@ describe("PostDetailsNav", () => {
       /Kategorie i tagi/,
       /Powiązane wpisy/,
       /SEO i podgląd/,
+      /Analiza treści/,
       /Zero-click/,
       /Custom meta/,
       /Publikacja/,

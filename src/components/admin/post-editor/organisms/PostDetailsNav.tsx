@@ -15,7 +15,7 @@ import {
 // Building2 nie ma w `@/lib/lucide-shim` (shim niesie tylko ikony z gorących
 // ścieżek publicznych) - ta sama furtka, z której już korzystają History,
 // Database i ListChecks.
-import { History, Database, ListChecks, Building2, Sparkles } from "lucide-react";
+import { History, Database, ListChecks, Building2, Gauge, Sparkles } from "lucide-react";
 import "@/lib/i18n-admin-post-panes";
 // Słownik ściągawki zero-click: etykieta i podpowiedź zakładki są jego częścią,
 // więc rejestracja musi wejść razem z tą nawigacją.
@@ -26,6 +26,7 @@ export type DetailsTab =
   | "takeaways"
   | "settings"
   | "seo"
+  | "analysis"
   | "zeroClick"
   | "meta"
   | "related"
@@ -103,6 +104,12 @@ const GROUPS: { id: string; labelKey: string; tabs: TabDef[] }[] = [
         labelKey: "adminPostPanes.nav.seo",
         icon: Search,
         hintKey: "adminPostPanes.nav.seoHint",
+      },
+      {
+        id: "analysis",
+        labelKey: "adminPostPanes.nav.analysis",
+        icon: Gauge,
+        hintKey: "adminPostPanes.nav.analysisHint",
       },
       // Zero-click stoi w grupie SEO, nie w „Treść": to nie jest kolejne pole
       // wpisu, tylko sposób, w jaki treść ma być czytana przez wyszukiwarkę i

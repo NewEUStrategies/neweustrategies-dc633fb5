@@ -33,11 +33,11 @@
 //      (każdy przełączalny i wyłączalny powtórnym kliknięciem), filtr rodzaju,
 //      szukanie po tytule PL, tytule EN i slugu.
 //   3. ZAKRES DAT GSC. `/admin/seo/search-console` liczy przedział z `new Date()`
-//      i celowo cofa koniec o 2 dni („GSC data lags ~2 days”). Bez ustalonej
+//      i celowo cofa koniec o 3 dni (opóźnienie danych Google). Bez ustalonej
 //      daty bazowej ta arytmetyka nie jest dowodliwa, a to ona decyduje, czy
 //      panel pokazuje puste dane, bo poprosił o dzień, którego GSC nie ma.
-//   4. AGREGATY GSC: CTR i pozycja ważona wyświetleniami, z obroną przed
-//      dzieleniem przez zero przy zerowych wyświetleniach.
+//   4. SUMY GSC pochodzą z raportu serwera, nie z wierszy najczęstszych
+//      zapytań - te pomijają długi ogon i zapytania ukryte przez Google.
 //   5. PAYLOAD MUTACJI ustawień SEO: klamry `rss_item_count` (5-100) i to, co
 //      dokładnie ląduje w `save.mutate`.
 //   6. `head()` każdej trasy niesie tytuł. Zakładka bez tytułu to dziewięć
@@ -74,7 +74,13 @@ import { renderRoute, routeMeta } from "@/test/routeHarness";
 // w ustawieniach ma tu wyjść samo.
 import { DEFAULT_SEO_SETTINGS as SEO_DEFAULTS } from "@/lib/seo/settings";
 import { QueryClient } from "@tanstack/react-query";
-import { analyticsGscReportKey, analyticsGscSitesKey } from "@/lib/analytics/queryKeys";
+import {
+  analyticsGscReportKey,
+  analyticsGscSiteKey,
+  analyticsGscSitesKey,
+} from "@/lib/analytics/queryKeys";
+import type { SitePerformance } from "@/lib/analytics/gscPerformance.functions";
+import type { SearchTotals } from "@/lib/analytics/gscPerformance";
 import { Route as ContentOverviewRoute } from "@/routes/admin.seo.content";
 import { Route as SearchConsoleRoute } from "@/routes/admin.seo.search-console";
 import { Route as SeoSettingsRoute } from "@/routes/admin.settings.seo";
@@ -118,6 +124,9 @@ const h = vi.hoisted(() => ({
   }>,
   /** Argumenty KAŻDEGO wywołania `queryGscAnalytics`. */
   gscQueries: [] as Array<Record<string, unknown>>,
+  /** Raport całego serwisu i parametry, z jakimi poprosił o niego ekran. */
+  gscReport: null as SitePerformance | null,
+  gscReportCalls: [] as Array<Record<string, unknown>>,
   /**
    * Ustawienia SEO oddawane przez `useSettings` (undefined = ładowanie).
    * STABILNA referencja - patrz komentarz przy atrapie `useSettings`.
@@ -208,6 +217,15 @@ vi.mock("@/lib/analytics/gsc.functions", () => ({
   queryGscAnalytics: (input: { data: Record<string, unknown> }) => {
     h.gscQueries.push(input.data);
     return Promise.resolve({ rows: h.gscRows });
+  },
+}));
+
+vi.mock("@/lib/analytics/gscPerformance.functions", () => ({
+  getSitePerformance: (input: { data: Record<string, unknown> }) => {
+    h.gscReportCalls.push(input.data);
+    return h.gscReport
+      ? Promise.resolve(h.gscReport)
+      : Promise.reject(new Error("GSC: raport niedostępny"));
   },
 }));
 
@@ -337,6 +355,31 @@ function contentRow(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
+const searchTotals = (over: Partial<SearchTotals> = {}): SearchTotals => ({
+  clicks: 0,
+  impressions: 0,
+  ctr: 0,
+  position: null,
+  ...over,
+});
+
+function siteReport(over: Partial<SitePerformance> = {}): SitePerformance {
+  return {
+    configured: true,
+    periods: {
+      current: { startDate: "2026-01-04", endDate: "2026-01-31" },
+      previous: { startDate: "2025-12-07", endDate: "2026-01-03" },
+    },
+    totals: { current: searchTotals(), previous: searchTotals() },
+    ai: null,
+    branded: null,
+    opportunities: [],
+    shared: [],
+    movements: [],
+    ...over,
+  };
+}
+
 beforeEach(() => {
   h.posts = [];
   h.pages = [];
@@ -351,6 +394,8 @@ beforeEach(() => {
   h.tenantId = "t-1";
   h.gscRows = [];
   h.gscQueries = [];
+  h.gscReport = siteReport();
+  h.gscReportCalls = [];
   h.seoSettings = { ...SEO_DEFAULTS };
   h.savePayloads = [];
   h.savePending = false;
@@ -800,8 +845,8 @@ describe("/admin/seo/search-console", () => {
     expect(screen.queryByTestId("gsc-sitemaps-card")).toBeNull();
   });
 
-  it("domyślny zakres to 28 dni, a koniec cofnięty o 2 dni (opóźnienie danych GSC)", async () => {
-    // Data bazowa 2026-02-03 -> koniec 2026-02-01, początek 2026-01-04 (30 dni).
+  it("domyślny zakres to 28 dni, a koniec cofnięty o 3 dni (opóźnienie danych GSC)", async () => {
+    // Data bazowa 2026-02-03 -> koniec 2026-01-31, początek 2026-01-04.
     // Bez cofnięcia panel prosiłby o dzień, którego GSC jeszcze nie ma, i
     // pokazywał zera przy działającym serwisie.
     await mount();
@@ -809,8 +854,13 @@ describe("/admin/seo/search-console", () => {
     expect(h.gscQueries[0]).toMatchObject({
       siteUrl: "https://neweuropeanstrategies.com/",
       startDate: "2026-01-04",
-      endDate: "2026-02-01",
+      endDate: "2026-01-31",
       rowLimit: 25,
+    });
+    expect(h.gscReportCalls[0]).toEqual({
+      siteUrl: "https://neweuropeanstrategies.com/",
+      days: 28,
+      compare: "previous",
     });
   });
 
@@ -822,48 +872,91 @@ describe("/admin/seo/search-console", () => {
   });
 
   it.each([
-    ["7d", "2026-01-25"],
-    ["90d", "2025-11-03"],
-  ])("zmiana zakresu na %s przesuwa datę początkową na %s", async (range, expectedStart) => {
-    // Zakres domyślny to 28d, więc przełączamy na INNY - przestawienie na ten
-    // sam nie zmieniłoby klucza cache i nowego zapytania by nie było.
-    // Arytmetyka kodu: koniec = dziś - 2 dni = 2026-02-01; początek = dziś - N,
-    // gdzie N to 9 / 30 / 92 dni (bufor na opóźnienie danych GSC).
+    ["7", "2026-01-25"],
+    ["84", "2025-11-09"],
+  ])("okres %s dni przesuwa początek obu tabel i raportu na %s", async (days, expectedStart) => {
     await mount();
     await waitFor(() => expect(h.gscQueries.length).toBeGreaterThan(0));
     h.gscQueries = [];
-    const selects = screen.getAllByTestId("select");
-    // Drugi `<select>` to zakres (pierwszy wybiera właściwość).
-    fireEvent.change(selects[1], { target: { value: range } });
+    h.gscReportCalls = [];
+    // Kolejno: właściwość, okres, porównanie.
+    fireEvent.change(screen.getAllByTestId("select")[1], { target: { value: days } });
     await waitFor(() => expect(h.gscQueries.length).toBeGreaterThan(0));
-    expect(h.gscQueries[0]).toMatchObject({ startDate: expectedStart, endDate: "2026-02-01" });
+    expect(h.gscQueries[0]).toMatchObject({ startDate: expectedStart, endDate: "2026-01-31" });
+    expect(h.gscReportCalls[0]).toMatchObject({ days: Number(days) });
   });
 
-  it("agregaty liczą CTR i pozycję WAŻONĄ wyświetleniami", async () => {
-    // Pozycja średnia arytmetyczna kłamie: strona z 1 wyświetleniem na pozycji
-    // 1 nie może przeważyć strony z 999 wyświetleniami na pozycji 20.
-    h.gscRows = [
-      { keys: ["fraza a"], clicks: 10, impressions: 100, ctr: 0.1, position: 5 },
-      { keys: ["fraza b"], clicks: 5, impressions: 900, ctr: 0.0055, position: 25 },
-    ];
+  it("porównanie rok do roku pyta serwer, a tabele zostają przy tym samym okresie", async () => {
     await mount();
-    // clicks 15, impressions 1000, CTR 1,50%, pozycja (5*100 + 25*900)/1000 = 23,0.
-    // Kafelki agregatów mają klasę `text-2xl`; klucz „admin.gsc.clicks" pojawia
-    // się też w nagłówkach obu tabel, więc szukamy po WARTOŚCI, nie po etykiecie.
-    await waitFor(() => expect(screen.getAllByText("1.50%").length).toBeGreaterThan(0));
-    expect(screen.getAllByText("23.0").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("15").length).toBeGreaterThan(0);
+    await waitFor(() => expect(h.gscReportCalls.length).toBeGreaterThan(0));
+    h.gscReportCalls = [];
+    h.gscQueries = [];
+    fireEvent.change(screen.getAllByTestId("select")[2], { target: { value: "year" } });
+    await waitFor(() => expect(h.gscReportCalls.length).toBeGreaterThan(0));
+    expect(h.gscReportCalls[0]).toMatchObject({ days: 28, compare: "year" });
+    expect(h.gscQueries).toHaveLength(0);
   });
 
-  it("zerowe wyświetlenia nie dzielą przez zero", async () => {
-    h.gscRows = [{ keys: ["fraza"], clicks: 0, impressions: 0, ctr: 0, position: 0 }];
+  it("kafelki pokazują sumy z raportu serwera, a nie sumę wierszy tabeli", async () => {
+    h.gscRows = [{ keys: ["fraza a"], clicks: 10, impressions: 100, ctr: 0.1, position: 5 }];
+    h.gscReport = siteReport({
+      totals: {
+        current: searchTotals({ clicks: 512, impressions: 9800, ctr: 0.052, position: 11.4 }),
+        previous: searchTotals({ clicks: 300, impressions: 9700, ctr: 0.031, position: 11.9 }),
+      },
+    });
     await mount();
-    await waitFor(() => expect(screen.getAllByText("0.00%").length).toBeGreaterThan(0));
-    // Sedno testu: ZERO wyświetleń nie może dać NaN ani Infinity w żadnym
-    // miejscu - ani w kafelku CTR, ani w kolumnie pozycji.
-    expect(screen.queryByText("NaN%")).toBeNull();
-    expect(screen.queryByText("NaN")).toBeNull();
-    expect(screen.queryByText("Infinity")).toBeNull();
+    expect(await screen.findByText("512")).toBeTruthy();
+    // Wzrost kliknięć ponad szum niesie procent; stałe wyświetlenia - opis szumu.
+    expect(screen.getByText(/\+71%/)).toBeTruthy();
+    expect(screen.getByText(/adminSearchPerformance\.noise/)).toBeTruthy();
+  });
+
+  it("okazje, zmiany i dzielone zapytania trafiają na ekran z adresem strony", async () => {
+    const page = "https://neweuropeanstrategies.com/analizy/x";
+    const moved = {
+      current: searchTotals({ clicks: 20, impressions: 900 }),
+      previous: searchTotals({ clicks: 90, impressions: 2000 }),
+    };
+    h.gscReport = siteReport({
+      opportunities: [
+        {
+          kind: "snippet",
+          query: "sankcje ue",
+          page,
+          clicks: 2,
+          impressions: 700,
+          position: 2.1,
+          potential: 64,
+        },
+      ],
+      movements: [{ page, trend: "losing", totals: moved }],
+      shared: [
+        {
+          query: "strategia ue",
+          impressions: 400,
+          pages: [
+            { page, clicks: 4, impressions: 250, position: 6 },
+            { page: `${page}-2`, clicks: 1, impressions: 150, position: 9 },
+          ],
+        },
+      ],
+    });
+    await mount();
+    expect(await screen.findByText("sankcje ue")).toBeTruthy();
+    expect(screen.getByText("strategia ue")).toBeTruthy();
+    expect(screen.getByText("adminSearchPerformance.trendAction.losing")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "/analizy/x" })).toHaveLength(2);
+    expect(screen.queryByText("adminSearchPerformance.opportunitiesEmpty")).toBeNull();
+  });
+
+  it("awaria raportu nie gasi tabel ani map witryn", async () => {
+    h.gscReport = null;
+    h.gscRows = [{ keys: ["fraza a"], clicks: 10, impressions: 100, ctr: 0.1, position: 5 }];
+    await mount();
+    expect(await screen.findByText("adminSearchPerformance.loadFailed")).toBeTruthy();
+    expect(screen.getAllByText("fraza a").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("gsc-sitemaps-card")).toBeTruthy();
   });
 
   it("brak wierszy pokazuje `admin.gsc.noData` w obu tabelach", async () => {
@@ -896,7 +989,7 @@ describe("/admin/seo/search-console", () => {
     h.gscRows = [{ keys: [], clicks: 1, impressions: 2, ctr: 0.5, position: 3 }];
     await mount();
     await waitFor(() => expect(screen.getAllByText("admin.gsc.topQueries")).toHaveLength(1));
-    expect(screen.getAllByText("50.00%").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
   });
 
   it("odnośnik powrotny prowadzi do /admin/seo", async () => {
@@ -924,14 +1017,14 @@ describe("/admin/seo/search-console", () => {
       }
     });
 
-    it("lista właściwości i oba raporty leżą pod kluczami z najemcą (fabryka `queryKeys`)", async () => {
+    it("lista właściwości i raporty leżą pod kluczami z najemcą (fabryka `queryKeys`)", async () => {
       const { queryClient } = await mount();
       await waitFor(() => expect(h.gscQueries.length).toBeGreaterThanOrEqual(2));
 
       const raport = {
         siteUrl: "https://neweuropeanstrategies.com/",
         startDate: "2026-01-04",
-        endDate: "2026-02-01",
+        endDate: "2026-01-31",
         rowLimit: 25,
       };
       const keys = queryClient
@@ -943,6 +1036,7 @@ describe("/admin/seo/search-console", () => {
           analyticsGscSitesKey("t-1"),
           analyticsGscReportKey("t-1", { ...raport, dimension: "query" }),
           analyticsGscReportKey("t-1", { ...raport, dimension: "page" }),
+          analyticsGscSiteKey("t-1", { siteUrl: raport.siteUrl, days: 28, compare: "previous" }),
         ]),
       );
       for (const key of keys) expect(key[1]).toBe("t-1");

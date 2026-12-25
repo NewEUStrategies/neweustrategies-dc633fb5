@@ -17,7 +17,7 @@ Te rzeczy dzieją się bez udziału redakcji - nie ma czego „włączać" przy 
 | ----------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
 | `NewsArticle` + `abstract`          | `lib/seo/meta.ts` (`buildArticleJsonLd`)    | Streszczenie wpisu z punktów „Dowiesz się…" dla silników AI |
 | `SpeakableSpecification`            | `lib/seo/meta.ts`                           | Wskazanie H1, sekcji „Dowiesz się…" i pierwszego akapitu    |
-| `FAQPage`                           | `components/blocks/FaqBlockView.tsx`        | Dane strukturalne bloku FAQ (szansa na PAA)                 |
+| `FAQPage`                           | `components/blocks/FaqBlockView.tsx`        | Opis par pytanie-odpowiedź (bez osobnego wyniku w Google)   |
 | `robots: max-snippet:-1`            | `lib/seo/fields.ts` (`resolveRobotsMeta`)   | Zgoda na pełny fragment w SERP i w odpowiedzi AI            |
 | `llms.txt`, `NewsMediaOrganization` | `routes/llms[.]txt.ts`, `lib/seo/jsonld.ts` | Kanoniczne cytowanie marki przez asystentów                 |
 
@@ -55,9 +55,15 @@ tak pisze większość polskich redakcji i karanie za to byłoby fałszywym alar
 
 ### 3. FAQ jako blok, nie jako proza
 
-Blok FAQ (Widgety → FAQ) dokłada `FAQPage`. Ręcznie napisana sekcja pytań
-wygląda dla czytelnika identycznie i jest **niewidoczna dla crawlera** -
-checklista pokazuje wtedy `warn`, nie `ok`.
+W bloku FAQ (Widgety → FAQ) każde pytanie ma swoją odpowiedź: da się zmierzyć jej
+długość, a czytelnik rozwija tylko to, czego szuka. Dla sekcji pisanej ręcznie
+checklista pokazuje `warn`, bo reguły 4 nie ma na czym sprawdzić.
+
+Blok dopisuje też `FAQPage`. To **nie jest** droga do osobnego wyniku: Google od
+7 maja 2026 nie pokazuje wyników rozszerzonych FAQ, a „Podobne pytania" i AI
+Overviews nie wymagają żadnych danych strukturalnych
+([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)).
+Zwykły tekst sekcji pytań robot czyta tak samo jak blok.
 
 ### 4. Odpowiedzi w FAQ do 60 słów
 

@@ -7,7 +7,8 @@ news sitemap, OG cards, llms.txt).
 
 Editorial counterpart: [`ZERO_CLICK.md`](./ZERO_CLICK.md) - how posts have to be
 SHAPED (definition paragraph, question headings, FAQ block, takeaways) for the
-machine layer described here to have anything worth quoting.
+machine layer described here to have anything worth quoting. Scoring of a text (SEO, AEO,
+GEO, readability, trust) and the Search Console reports: [`CONTENT_ANALYSIS.md`](./CONTENT_ANALYSIS.md).
 
 ## Architecture
 
@@ -35,6 +36,8 @@ thin layers that never re-implement logic:
 | `robots.ts`                           | robots.txt body builder (crawl policy, per-agent groups, sitemap declarations) + response headers                     |
 | `serp.ts`                             | Pixel-width SERP metrics (Google truncates by px, not chars) for the admin preview                                    |
 | `zeroClick.ts`                        | Zero-click content rules + pure analyzer (lead length, question headings, FAQ block, takeaways) - see `ZERO_CLICK.md` |
+| `contentAnalysis/`                    | Content scoring engine: norms, 50 checks, PL/EN copy - see `CONTENT_ANALYSIS.md`                                      |
+| `serpText.ts`                         | The title and description Google gets for one language - shared by the SEO panel and the analysis                     |
 | `ogCard.ts` + `ogCardCanvas.ts`       | 1200x630 OG-card layout (pure) + browser canvas renderer/uploader                                                     |
 | `settings.ts`                         | Site-wide SEO settings schema (site_settings key `"seo"`) + AI-crawler policy                                         |
 

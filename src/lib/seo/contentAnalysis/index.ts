@@ -1,0 +1,14 @@
+// Publiczne API silnika analizy treści. Opis reguł i źródeł: docs/CONTENT_ANALYSIS.md.
+export { analyzeContent, prioritize } from "./analyze";
+export { defaultStage, inferIntent } from "./context";
+export { extractOutline } from "./extract";
+export {
+  ANALYSIS_SOURCES,
+  CHECKS,
+  NORMS,
+  READABILITY_NORMS,
+  STAGE_KPIS,
+  STAGE_WEIGHTS,
+  type KpiId,
+} from "./norms";
+export * from "./types";
