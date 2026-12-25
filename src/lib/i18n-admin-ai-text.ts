@@ -74,3 +74,4 @@ export function ensureI18n(): void {
   i18n.addResourceBundle("pl", "translation", pl, true, true);
   i18n.addResourceBundle("en", "translation", en, true, true);
 }
+ensureI18n();

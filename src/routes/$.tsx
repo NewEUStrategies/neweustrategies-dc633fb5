@@ -1021,7 +1021,8 @@ export const Route = createFileRoute("/$")({
     const sectionCrumb = isPost
       ? parentCrumbs[parentCrumbs.length - 1]
       : parentCrumbs[parentCrumbs.length - 2];
-    const postAuthors = (loaderData.kind === "post" ? loaderData.authors : []).map((a) => ({
+    // Zapis w pamięci podręcznej sprzed tej wersji nie ma listy autorów.
+    const postAuthors = ((loaderData.kind === "post" && loaderData.authors) || []).map((a) => ({
       firstName: a.first_name,
       lastName: a.last_name,
       displayName: a.display_name,
