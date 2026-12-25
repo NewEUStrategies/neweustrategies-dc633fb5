@@ -2910,7 +2910,10 @@ const FROZEN_BUDGET_KB = {
   // Baza c4b1f236 już nie mieściła się w progu: 5739,0. Analiza treści to
   // wyłącznie panel: silnik i teksty reguł PL/EN, ekran „Ocena i ruch", raport
   // Google. `public` bez zmian (3026,9).
-  overall: 5810,
+  // Ratchet 5810 -> 5830 (2026-12-25, analiza treści), decyzją właściciela („Tak
+  // podnieś"): gałąź zmierzona po całości 5820,3, czyli +81,3 nad bazą, z tego
+  // 22,6 to ekran „Ocena i ruch" i sekcje edytora. Zapas 9,7 KB.
+  overall: 5830,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).
