@@ -51,7 +51,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Bez klucza pomiar nie startuje wcale - sprawdzenie kosztuje minutę na runnerze
+  # 1-rdzeniowym zamiast na zwykłym.
+  key:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      present: ${{ steps.key.outputs.present }}
+    steps:
+      - name: Check that the PSI_API_KEY secret is set
+        id: key
+        env:
+          PRESENT: ${{ secrets.PSI_API_KEY != '' }}
+        run: |
+          echo "present=$PRESENT" >> "$GITHUB_OUTPUT"
+          if [ "$PRESENT" != "true" ]; then
+            echo "::warning title=PSI_API_KEY::Brak sekretu PSI_API_KEY - probkowanie PSI pominiete. Ustawienie: komentarz na poczatku .github/workflows/psi.yml."
+          fi
+
   psi:
+    needs: key
+    if: ${{ needs.key.outputs.present == 'true' }}
     runs-on: ubuntu-latest
     # 2 formy x 5 przebiegów x (20-60 s PSI + 15 s odstępu) = ~6-13 min,
     # przy górnym limicie `--runs` 10 (MAX_RUNS w psi-sample.mjs) ~12-25 min.
@@ -74,18 +94,6 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Check that the PSI_API_KEY secret is set
-        id: key
-        env:
-          PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
-        run: |
-          if [ -n "$PSI_API_KEY" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=PSI_API_KEY::Brak sekretu PSI_API_KEY - probkowanie PSI pominiete. Ustawienie: komentarz na poczatku .github/workflows/psi.yml."
-          fi
-
       # Parametry wejściowe idą przez `env:`, nie przez `${{ inputs.* }}`
       # wklejone w skrypt - wartość z formularza nie może stać się kodem
       # powłoki. Przebieg z harmonogramu nie ma `inputs`, stąd domyślne `||`.
@@ -96,7 +104,6 @@ jobs:
       # krok na zielono - dokładnie ta klasa cichej awarii, przed którą
       # próbnik ustawia kod wyjścia.
       - name: Sample PageSpeed Insights (locale=pl)
-        if: ${{ steps.key.outputs.present == 'true' }}
         timeout-minutes: 30
         env:
           PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
@@ -114,7 +121,7 @@ jobs:
       # z samych HIT), CrUX i ostrzeżenia (przekierowanie = PSI zmierzył inną
       # stronę niż żądana).
       - name: Write the PSI medians to the job summary
-        if: ${{ !cancelled() && steps.key.outputs.present == 'true' }}
+        if: ${{ !cancelled() }}
         run: |
           {
             echo "### PageSpeed Insights (locale=pl)"
@@ -125,7 +132,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload PSI reports
-        if: ${{ !cancelled() && steps.key.outputs.present == 'true' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: psi-${{ github.run_id }}

@@ -32,8 +32,9 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Same żądania HTTP, bez obliczeń; runner 1-rdzeniowy kończy job po 15 minutach.
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
