@@ -32,6 +32,14 @@ zaczyna się druga część: dane.
 | `components/admin/seo/content-analysis/`            | Panel w edytorach                                                                    |
 | `components/admin/seo/search-performance/`          | Kafle, okazje i ruchy wspólne z ekranem `/admin/seo/search-console`                  |
 | `components/admin/seo/content-results/`             | Ekran `/admin/seo/results`: wszystkie treści z oceną i ruchem                        |
+| `lib/server/contentScan.server.ts`                  | Ocena i linki każdej opublikowanej treści liczone na serwerze                        |
+| `lib/seo/linkMap.ts`, `linkViews.ts`                | Mapa linków wewnętrznych: ekran `/admin/seo/links` i podpowiedzi w edytorze          |
+| `lib/seo/seoBulkEdit.ts`, `seoBulkCsv.ts`           | Edycja wielu tytułów i opisów naraz, eksport i import CSV                            |
+| `lib/seo/entity*.ts`                                | Pola SEO i analiza wydarzeń, kategorii, programów i profili autorów                  |
+| `lib/content/showInText.ts`, `editText.ts`          | Pokazanie fragmentu na kanwie edytora i punktowa zmiana tekstu                       |
+| `lib/seo/aiText.functions.ts`                       | Propozycje AI: tytuł, opis, zdanie, tekst alternatywny                               |
+| `lib/analytics/positionHistory.ts`                  | Pozycja na frazę główną tydzień po tygodniu                                          |
+| `lib/seo/weeklyDigest.ts`                           | Treść cotygodniowego podsumowania na e-mail                                          |
 
 Silnik jest czysty: bez sieci, bez Reacta i bez zegara (`now` jest wejściem).
 Analizowany jest tylko dokument **aktywnego** edytora (`activeContent`), bo po
@@ -248,6 +256,103 @@ drodze do zapisu, a nie że go spowodował. Czas porównuj z długością tekstu
 Ruch widzi administrator. Redaktor widzi i liczy oceny; autor tylko je widzi,
 bo baza pozwala mu zapisać ocenę wyłącznie własnych treści.
 
+## Ocena obok tekstu
+
+W obu edytorach zakładka „Ocena" pokazuje listę problemów obok pisanej treści.
+Problem, który ma swoje miejsce w tekście, prowadzi do niego: kanwa przewija się
+i na chwilę podświetla fragment. Podświetla przeglądarka (CSS Custom Highlight
+API), więc do zapisywanego tekstu nie trafia żaden znacznik. Każda podpowiedź,
+która zmienia tekst, przechodzi przez historię edytora i da się ją cofnąć.
+
+## Ocenianie na serwerze
+
+Baza układa kolejkę (`content_scan_due`): treść wraca do niej po zmianie tekstu,
+celu albo wersji silnika. Zadanie w tle czyta kolejną porcję co kilka minut, liczy
+ocenę tym samym silnikiem co edytor i zapisuje linki. Nikt nie musi otwierać
+treści, żeby jej ocena była aktualna.
+
+## Mapa linków
+
+`/admin/seo/links` pokazuje cztery rzeczy: treści, do których nic nie linkuje,
+zepsute linki wewnętrzne, treści filarowe i linki każdej treści. Google pisze, że
+do każdej ważnej strony powinien prowadzić link z innej strony serwisu, i nie
+podaje idealnej liczby linków (19).
+
+- Zepsuty adres jest jedną pozycją, nawet gdy stoi w dziesięciu tekstach. Można go
+  poprawić w treści albo przekierować.
+- Adresu trasy z parametrem nie da się sprawdzić z listy treści. Ekran pisze wtedy
+  „nie sprawdzono" zamiast zgłaszać fałszywy alarm.
+- Treść filarową wskazuje redakcja. Ostrzegamy, gdy ma mniej niż trzy linki
+  z innych treści albo nie była zmieniana od pół roku. Oba progi to praktyka
+  redakcyjna, a nie zasada Google.
+
+Panel w edytorze proponuje też linki do dodania: słowa stoją już w tekście, a treść,
+którą nazywają, istnieje.
+
+## Edycja zbiorcza
+
+`/admin/seo/content` pozwala zmienić tytuły i opisy wielu treści i zapisać je razem.
+Import CSV niczego nie zapisuje: pokazuje różnice do zatwierdzenia. Pusta komórka
+znaczy „bez zmian". Jeśli ktoś zmienił treść po eksporcie pliku, wiersz staje się
+konfliktem do rozstrzygnięcia.
+
+## Wydarzenia, kategorie, programy i autorzy
+
+Mają te same pola SEO i tę samą analizę co wpisy (tabela `entity_seo`). Bez własnych
+wartości strona używa tytułu i opisu wyprowadzonych z treści, a panel pokazuje je
+jako podpowiedź.
+
+- Analiza czyta zapisaną treść, więc zmiany w formularzu widzi dopiero po zapisie.
+- Strona publiczna pokazuje zmianę do kwadransa później, bo jest w pamięci podręcznej.
+- Wyłączenie wydarzenia z wyszukiwarki obejmuje wszystkie jego zakładki.
+- Kategorie typu „organizacja" nie mają karty SEO, bo nie mają własnej strony.
+- Te treści nie mają historii ocen ani propozycji nazwy.
+
+## Propozycje AI
+
+Redaktor może poprosić o tytuł, opis, tekst alternatywny obrazu albo poprawkę
+zdania. Funkcja niczego nie zapisuje: do treści trafia tylko propozycja, którą ktoś
+wybierze. Odrzucamy propozycje z liczbą, której nie ma w tekście, za długie
+i powtarzające oryginał. Do modelu idzie tytuł, fraza i tekst, bez danych konta redaktora.
+
+Działa z kluczem `LOVABLE_API_KEY`; model zmienia zmienna `AI_TEXT_MODEL`. Bez klucza
+przycisk mówi, że usługa nie jest włączona, a reszta panelu działa bez zmian.
+
+## Pozycja na frazę główną
+
+Widok „Wyniki w Google" pokazuje rok danych tydzień po tygodniu, dla tej strony i tej
+frazy razem z jej odmianą. Dane czytamy na żywo i ich nie przechowujemy, bo Google
+trzyma 16 miesięcy. Tydzień bez wyświetleń przerywa linię: brak danych to nie jest
+pozycja. Pozycja jest średnią, więc pojedynczy tydzień z kilkoma wyświetleniami może
+skoczyć o kilkanaście miejsc.
+
+## Cotygodniowe podsumowanie
+
+Każda osoba z redakcji włącza je sama na ekranie „Ocena i ruch". W poniedziałek od
+7:00 dostaje listę: zepsute linki, oceny niższe o co najmniej 5 punktów, nowe teksty
+poniżej 80 punktów, treści filarowe do przejrzenia i treści bez linków. Gdy nie ma
+nic do zrobienia, wiadomość nie wychodzi.
+
+Wiadomość nie zawiera liczb z Google. Panel pokazuje je dopiero po dodatkowym
+potwierdzeniu tożsamości i skrzynka e-mail nie może być drogą dookoła. O tym, czy
+osoba nadal należy do redakcji i ma potwierdzony adres, rozstrzyga baza w chwili
+wysyłki (`claim_seo_digests`).
+
+## Gdy odpowiedzi AI pomijają treść
+
+Przewodnik w panelu dzieli przyczyny na cztery obszary: dostępność, jasność, autorytet
+i zaufanie. Podział pochodzi z artykułu Semrush (20), firmy, która sprzedaje pomiar
+widoczności w AI, więc sprawdziliśmy go z dokumentacją Google (10). Kolejność ma
+uzasadnienie: strona, która nie jest zaindeksowana i dopuszczona do wyników
+z fragmentem tekstu, nie pojawi się w odpowiedzi.
+
+Lista i ekrany są w `visibilityAreas.ts`, teksty w `copy/`. Test pilnuje, że każdy
+odsyłacz prowadzi do istniejącego ekranu.
+
+Panel celowo nie proponuje pliku llms.txt, specjalnych znaczników ani osobnej wersji
+tekstu dla AI: Google pisze, że ich nie wymaga (10). Decyzją właściciela nie śledzimy
+też cytowań w ChatGPT i Perplexity.
+
 ## Propozycja nazwy
 
 Panel podaje do trzech tytułów i adres zbudowane z frazy głównej. Układ jest jeden:
@@ -300,3 +405,5 @@ zostanie zapisany.
 16. Waisberg, Daniel, i in. [Search Analytics API update](https://developers.google.com/search/blog/2026/11/search-analytics-api-update). Google Search Central Blog, 16 listopada 2026.
 17. Bonett, Douglas G., i Thomas A. Wright. „Sample Size Requirements for Estimating Pearson, Kendall and Spearman Correlations". _Psychometrika_ 65 (2000): 23-28. [doi:10.1007/BF02294183](https://doi.org/10.1007/BF02294183).
 18. Google Search Central. [URL structure best practices](https://developers.google.com/search/docs/crawling-indexing/url-structure).
+19. Google Search Central. [Link best practices for Google](https://developers.google.com/search/docs/crawling-indexing/links-crawlable).
+20. Lindley, Alex. [AI search strategy: 4 layers of brand visibility](https://www.semrush.com/blog/ai-search-strategy/). Semrush Blog, 23 października 2026.

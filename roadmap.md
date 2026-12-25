@@ -560,6 +560,16 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] Propozycja nazwy: tytuły i adres z frazy głównej, zależnie od zamiaru i rodzaju treści.
 - [x] Ikony „sparkles" usunięte z całego serwisu i list wyboru; zapisane nazwy rysują się jako gwiazdka, a powrotu pilnuje `noSparklesIcons.gate.test.tsx`.
 - [x] `/api/public/track`: zdarzenia typu `conversion` (`form_submit`, `strategy_click`) były odrzucane po cichu; są zapisywane.
-- [ ] Wdrożenie wpisów 0500 (`content_seo_targets`) i 0501 (`content_measurements`) wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, efekt zmian i skutki czytania są puste; panel o tym informuje. Dziennik zmian liczy się od dnia wdrożenia.
+- [x] Poprawki danych dla Google: data modyfikacji nie zmienia się od sprawdzania linków, autorem artykułu jest osoba, podpowiedzi linków prowadzą do istniejących adresów.
+- [x] W edytorach zakładka „Ocena" obok tekstu: problem przewija do swojego miejsca i je podświetla, link i poprawkę wstawia się jednym kliknięciem.
+- [x] Serwer ocenia każdą opublikowaną treść po zmianie i zbiera jej linki; `/admin/seo/links` pokazuje treści bez linków, zepsute adresy i treści filarowe.
+- [x] `/admin/seo/content`: zmiana wielu tytułów i opisów naraz, eksport i import CSV z podglądem różnic.
+- [x] Pola SEO i analiza dla wydarzeń, kategorii, programów i profili autorów.
+- [x] AI proponuje tytuł, opis, tekst alternatywny i poprawkę zdania; niczego nie zapisuje bez wyboru redaktora.
+- [x] Rok pozycji na frazę główną w edytorze i cotygodniowe podsumowanie na e-mail, włączane osobno przez każdą osobę.
+- [x] Przewodnik: dlaczego odpowiedzi AI pomijają treść, w czterech obszarach ze wskazaniem narzędzia do każdego sprawdzenia.
+- [x] Jedna czcionka w całym serwisie z ustawienia motywu; Arial zostaje tylko w podglądzie wyniku Google.
+- [ ] Wdrożenie wpisów 0500-0505 wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Wpis 0502 zmienia zapisane daty, więc przed nim eksport bazy. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, mapa linków, pola SEO wydarzeń i profili oraz podsumowanie na e-mail są puste albo ukryte; panel o tym informuje.
+- [ ] Sprawdzić propozycje AI na środowisku z kluczem `LOVABLE_API_KEY`; w repozytorium testy używają atrapy modelu.
 - [ ] Po 28 i 84 dniach od wdrożenia 0501: odczytać kartę „Czy ocena przewiduje ruch" i zdecydować, czy wagi w `norms.ts` wymagają zmiany.
 - [x] Budżet paczki podniesiony decyzjami właściciela: razem 5700 -> 5810 -> 5830 KB, CSS 104 -> 105 KB. Pomiar: 5828,7 i 104,5, paczka publiczna 3026,5 przy 3030 - zapas na całość to 1,3 KB. Przyrost jest wyłącznie w panelu administratora.
