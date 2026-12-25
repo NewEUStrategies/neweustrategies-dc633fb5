@@ -1,5 +1,5 @@
 -- ============================================================================
--- pgTAP: wyszukiwanie osób (20261223230500_people_and_contacts_search).
+-- pgTAP: wyszukiwanie osób (20261224230500_people_and_contacts_search).
 --
 -- Co przybija:
 --   * słowa w dowolnej kolejności, bez wielkości liter i polskich znaków;

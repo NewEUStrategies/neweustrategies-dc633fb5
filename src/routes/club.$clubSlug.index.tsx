@@ -117,7 +117,7 @@ function ClubHubRoute() {
           <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
             <MessagesSquare className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
             <p className="text-sm text-muted-foreground">{t("club.reason.not_found")}</p>
-            <Button asChild variant="outline" size="sm" className="rounded-lg">
+            <Button asChild variant="outline" size="sm">
               <Link to="/club">{t("club.title")}</Link>
             </Button>
           </CardContent>

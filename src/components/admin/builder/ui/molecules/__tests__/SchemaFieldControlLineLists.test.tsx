@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Json } from "@/lib/builder/types";
-import type { ContentPatch, SchemaField } from "@/lib/builder/schemas";
+import type { SchemaField } from "@/lib/builder/schemas";
 import { SchemaFieldControl } from "../SchemaFieldControl";
 
 vi.mock("react-i18next", async () => {
@@ -31,26 +31,19 @@ vi.mock("../MapDataField", () => ({
     onChange,
     region,
     placeholder,
-    setContentPatch,
   }: {
     value: string;
     onChange: (v: string) => void;
     region: string;
     placeholder?: string;
-    setContentPatch?: (patch: ContentPatch) => void;
   }) => (
-    <div>
-      <textarea
-        aria-label="dane mapy"
-        data-region={region}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <button type="button" onClick={() => setContentPatch?.({ data: "PL; 1", scheme: undefined })}>
-        łatka arkusza
-      </button>
-    </div>
+    <textarea
+      aria-label="dane mapy"
+      data-region={region}
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   ),
 }));
 
@@ -137,14 +130,5 @@ describe("SchemaFieldControl - dane mapy", () => {
   it("nieznany region z treści spada na region domyślny parsera", () => {
     renderLive(MAP, { data: "", region: "atlantyda" });
     expect(screen.getByLabelText("dane mapy").getAttribute("data-region")).not.toBe("atlantyda");
-  });
-
-  it("bez historii buildera łatka idzie kluczami, a usunięcie zapisuje null", () => {
-    const { written } = renderLive(MAP, { data: "", scheme: "blue" });
-    fireEvent.click(screen.getByRole("button", { name: "łatka arkusza" }));
-    expect(written).toEqual([
-      ["data", "PL; 1"],
-      ["scheme", null],
-    ]);
   });
 });

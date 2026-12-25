@@ -4,7 +4,7 @@
 // mieszka od 2026-09-20 w `routeSsrDeadline.ts`, bo ten sam zegar potrzebuje
 // trasa treści (`routes/$.tsx`) - a wcześniej istniał tylko dla `/`. Ten plik
 // zachowuje dotychczasowe nazwy eksportów, więc wołający (`__root.tsx`,
-// `index.tsx`, `lib/builder/prefetch.ts`, `lib/queries/blocks.ts`) nie zmieniają
+// `index.tsx`, `lib/builder/prefetch.ts`, `lib/blocks/prefetch.ts`) nie zmieniają
 // ani linii. Stałe zostają LITERAŁAMI w tym pliku: bramka `check:ssr-budgets`
 // rozwiązuje je po nazwie ze źródeł `src/lib`.
 import type { QueryClient } from "@tanstack/react-query";

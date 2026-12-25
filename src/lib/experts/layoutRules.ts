@@ -78,8 +78,8 @@ export function expertLayoutCssVars(
   const roleLg = Math.max(roleBase, settings.role_size_lg || DEFAULT_ROLE_LG);
 
   return {
-    "--pv-accent": accent ?? "hsl(var(--brand))",
-    "--pv-bio-bullet": bioBullet ?? accent ?? "hsl(var(--brand))",
+    "--pv-accent": accent ?? "var(--brand)",
+    "--pv-bio-bullet": bioBullet ?? accent ?? "var(--brand)",
     "--pv-hero-bg": heroBg ?? "transparent",
     "--pv-hero-text": heroText ?? "inherit",
     "--pv-name-size-base": `${nameBase}px`,

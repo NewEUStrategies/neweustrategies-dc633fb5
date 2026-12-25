@@ -1,7 +1,7 @@
 // SCIEZKA DANYCH post-listy - to, czego nie widac w czystych helperach.
 //
 // `postListQuery.ts` ma dwa piętra. Piętro czyste (`postListInput`,
-// `postListOrderColumn`, `rankAndSlicePopular`, `dedupeAndSlice`) jest opisane
+// `postListOrderColumn`, `inIdOrder`, `dedupeAndSlice`) jest opisane
 // w plikach siostrzanych. Piętro DANYCH - `fetchPopularPostIds`,
 // `fetchPostListRows`, `attachAuthorNames` (plus wspolne
 // `taxonomyConstraintsFromSlugs` z `lib/queries/taxonomyPivot.ts`) - jest
@@ -24,7 +24,7 @@
 //    nie zauwazy, bo widget nadal "cos" pokazuje (nic).
 //
 // 2. OKNO WYNIKOW. Dla "popular" zapytanie CELOWO nie niesie `.range` - okno
-//    tnie `rankAndSlicePopular` PO zrankowaniu, bo baza nie zna kolejnosci
+//    tnie `inIdOrder` PO zrankowaniu, bo baza nie zna kolejnosci
 //    popularnosci. Dla "random" jest odwrotnie: `.range` JEST, a `.order` nie,
 //    wiec tasowanie dotyczy WYLACZNIE pobranego okna, a nie calego zbioru.
 //    Obie asymetrie sa nieoczywiste i obie zmieniaja wynik widgetu.
@@ -313,21 +313,23 @@ describe("okno wynikow zaleznie od sortowania", () => {
     expect(ids(rows)).toEqual(["b", "c"]);
   });
 
-  it("sortowanie 'random' stosuje .range i NIE stosuje .order - tasuje WYLACZNIE pobrane okno", async () => {
-    // Comparator `() => Math.random() - 0.5` jest z definicji niedeterministyczny;
-    // ustalona wartosc czyni przebieg stabilnym.
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    const okno = [postRow("r1"), postRow("r2"), postRow("r3")];
-    setPosts(okno);
+  it("sortowanie 'random' losuje z CALEJ puli pasujacych, a nie z pierwszych N", async () => {
+    // Bez przesuniecia i bez okna na wiersze: najpierw same identyfikatory calej
+    // puli, potem pelne wiersze wylosowanych.
+    const pula = Array.from({ length: 40 }, (_, i) => postRow(`r${i + 1}`));
+    setPosts(pula);
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
 
-    const rows = await runQueryFn({ orderBy: "random", limit: 3, offset: 2 });
+    await runQueryFn({ orderBy: "random", limit: 3, offset: 2 });
 
-    expect(postsChain().argsOf("range")).toEqual([2, 4]);
-    expect(postsChain().has("order")).toBe(false);
-    // Tasowanie nie gubi ani nie dokłada wierszy: dostajemy DOKLADNIE okno.
-    expect([...ids(rows)].sort()).toEqual(["r1", "r2", "r3"]);
-    // ...ale w innej kolejnosci, czyli tasowanie naprawde poszlo.
-    expect(ids(rows)).not.toEqual(["r1", "r2", "r3"]);
+    const [ids, rows] = db().chainsFor("posts");
+    expect(ids?.argsOf("select")?.[0]).toBe("id");
+    expect(ids?.has("range")).toBe(false);
+    expect(ids?.argsOf("limit")).toEqual([1000]);
+    const chosen = rows?.argsOf("in")?.[1] as string[];
+    expect(chosen).toHaveLength(3);
+    expect(chosen[0]).toBe("r40");
+    expect(rows?.has("range")).toBe(false);
   });
 
   it("sortowanie po tytule wybiera kolumne JEZYKA i kierunek rosnacy", async () => {
@@ -751,7 +753,8 @@ describe("cache TTL w srodowisku przegladarki", () => {
     await runQueryFn({ orderBy: "random" });
     await runQueryFn({ orderBy: "random" });
 
-    expect(db().chainsFor("posts")).toHaveLength(2);
+    // Kazde pobranie to dwa odczyty: pula identyfikatorow i wylosowane wiersze.
+    expect(db().chainsFor("posts")).toHaveLength(4);
   });
 });
 

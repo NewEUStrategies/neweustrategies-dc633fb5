@@ -64,7 +64,7 @@ export function ExpertRequestQuotaEditor({
             value={quota === 0 ? "" : String(quota)}
             placeholder="0"
             onChange={(e) => setQuota(Number(e.target.value))}
-            className="h-9 w-24 text-sm"
+            className="w-24 text-sm"
           />
           <span className="text-[11px] text-muted-foreground">
             {t("adminMembership.expertRequest.unit")}

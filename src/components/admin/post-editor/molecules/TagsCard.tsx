@@ -38,7 +38,7 @@ export function TagsCard({
               onClick={() =>
                 onSelectedTagsChange((s) => (active ? s.filter((x) => x !== tg.id) : [...s, tg.id]))
               }
-              className={`px-2 py-1 text-xs rounded border transition ${active ? "bg-brand text-brand-foreground border-brand" : "bg-muted/30 border-border"}`}
+              className={`px-2 py-1 text-xs rounded-[6px] border transition ${active ? "bg-brand text-brand-foreground border-brand" : "bg-muted/30 border-border"}`}
             >
               {tg.name}
             </button>
@@ -57,7 +57,7 @@ export function TagsCard({
             value={newTagName}
             onChange={(e) => onNewTagNameChange(e.target.value)}
             placeholder={t("adminPostPanes.taxonomy.tagNamePlaceholder")}
-            className="h-8 text-sm flex-1"
+            className="text-sm flex-1"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -67,9 +67,7 @@ export function TagsCard({
           />
           <Button
             type="button"
-            size="sm"
             variant="outline"
-            className="h-8"
             onClick={() => onAddTag()}
             disabled={taxonomyBusy === "tag" || !newTagName.trim()}
           >

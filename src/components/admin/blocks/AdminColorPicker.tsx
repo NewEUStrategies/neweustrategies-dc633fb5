@@ -7,11 +7,14 @@
 // Etykiety idą WYŁĄCZNIE przez słownik (`blocks.editors.adminControls.*`):
 // i18next na brakującym kluczu oddaje sam klucz (napis prawdziwy), więc
 // fallback `ac(k) || "…"` nigdy nie wchodził i redaktor widział surowe klucze.
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FieldLabelContext } from "@/components/ui/fieldLabel";
 import { Input } from "@/components/ui/input";
+import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
 import { RotateCcw } from "@/lib/lucide-shim";
+import { checkerboard } from "@/lib/admin/checkerboard";
 import { cn } from "@/lib/utils";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
@@ -33,7 +36,8 @@ const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$
 const isHex = (v: string) => HEX_RE.test(v.trim());
 const isTransparent = (v?: string) => {
   if (!v) return false;
-  const t = v.trim().toLowerCase();
+  // Przeglądarka podaje kolor policzony ze spacjami: „rgba(0, 0, 0, 0)".
+  const t = v.replace(/\s+/g, "").toLowerCase();
   return t === "transparent" || t === "rgba(0,0,0,0)" || t === "#00000000";
 };
 
@@ -77,6 +81,19 @@ function rgbToHex(r: number, g: number, b: number): string {
       .padStart(2, "0");
   return `#${c(r)}${c(g)}${c(b)}`;
 }
+
+/** „rgb(19, 24, 34)" z przeglądarki -> „#131822", tak jak w polu obok. */
+function readableColor(color: string): string {
+  const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+  return rgb ? rgbToHex(Number(rgb[1]), Number(rgb[2]), Number(rgb[3])) : color;
+}
+
+const TRANSPARENT_SWATCH = { background: checkerboard("var(--muted-foreground)", 35, 8) };
+const line = "color-mix(in oklab, var(--muted-foreground) 55%, transparent)";
+/** Przekreślona próbka = brak koloru. Czarna udawałaby ustawioną czerń. */
+const UNSET_SWATCH = {
+  background: `linear-gradient(to top right, transparent calc(50% - 1px), ${line} calc(50% - 1px), ${line} calc(50% + 1px), transparent calc(50% + 1px))`,
+};
 
 function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
   const rn = r / 255,
@@ -137,6 +154,8 @@ export function AdminColorPicker({
 }: AdminColorPickerProps) {
   const i18n = useBlocksI18n();
   const ac = (k: string, o?: Record<string, unknown>) => i18n.editor("adminControls", k, o);
+  const swatchId = useId();
+  const fieldLabel = useContext(FieldLabelContext);
   const v = (value ?? "").trim();
   const transparent = isTransparent(v);
   const hasOverride = v.length > 0;
@@ -164,13 +183,10 @@ export function AdminColorPicker({
   };
 
   const swatchStyle = transparent
-    ? {
-        backgroundImage:
-          "linear-gradient(45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%)",
-        backgroundSize: "8px 8px",
-        backgroundPosition: "0 0, 0 4px, 4px -4px, -4px 0",
-      }
-    : { background: activeForSwatch || "transparent" };
+    ? TRANSPARENT_SWATCH
+    : hasOverride || inheritedUsable
+      ? { background: activeForSwatch }
+      : UNSET_SWATCH;
 
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
@@ -178,9 +194,12 @@ export function AdminColorPicker({
         <PopoverTrigger asChild>
           <button
             type="button"
+            id={swatchId}
             aria-label={ariaLabel ?? ac("pickColor")}
+            // „Kolor tekstu, Wybierz kolor" - sam przycisk nie mówi, którego pola.
+            aria-labelledby={fieldLabel ? `${fieldLabel} ${swatchId}` : undefined}
             className={cn(
-              "h-8 w-8 shrink-0 rounded-md border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "h-(--form-field-height) w-(--form-field-height) shrink-0 rounded-[6px] border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               showInherited && "border-dashed",
               triggerClassName,
             )}
@@ -245,7 +264,8 @@ export function AdminColorPicker({
                       setHexDraft(next);
                       if (isHex(next)) onChange(expandHex(next));
                     }}
-                    className="h-8 text-xs font-mono uppercase pl-5"
+                    className="text-xs font-mono uppercase pl-5"
+                    aria-label="HEX"
                     spellCheck={false}
                   />
                 </div>
@@ -259,17 +279,16 @@ export function AdminColorPicker({
                 <div className="grid grid-cols-3 gap-1.5">
                   {(["r", "g", "b"] as const).map((k) => (
                     <div key={k} className="flex flex-col items-center gap-0.5">
-                      <Input
-                        type="number"
+                      <ClampedNumberInput
+                        ariaLabel={`RGB: ${k.toUpperCase()}`}
+                        value={rgb[k]}
                         min={0}
                         max={255}
-                        value={rgb[k]}
-                        onChange={(e) => {
-                          const n = Math.max(0, Math.min(255, Number(e.target.value) || 0));
-                          const next = { ...rgb, [k]: n };
+                        onCommit={(n) => {
+                          const next = { ...rgb, [k]: n ?? 0 };
                           commitHex(rgbToHex(next.r, next.g, next.b));
                         }}
-                        className="h-7 text-[11px] text-center font-mono px-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="px-1 text-center font-mono text-[11px]"
                       />
                       <span className="text-[9px] font-semibold uppercase text-muted-foreground">
                         {k}
@@ -287,21 +306,17 @@ export function AdminColorPicker({
                 <div className="grid grid-cols-3 gap-1.5">
                   {(["h", "s", "l"] as const).map((k) => (
                     <div key={k} className="flex flex-col items-center gap-0.5">
-                      <Input
-                        type="number"
+                      <ClampedNumberInput
+                        ariaLabel={`HSL: ${k.toUpperCase()}`}
+                        value={hsl[k]}
                         min={0}
                         max={k === "h" ? 360 : 100}
-                        value={hsl[k]}
-                        onChange={(e) => {
-                          const n = Math.max(
-                            0,
-                            Math.min(k === "h" ? 360 : 100, Number(e.target.value) || 0),
-                          );
-                          const next = { ...hsl, [k]: n };
+                        onCommit={(n) => {
+                          const next = { ...hsl, [k]: n ?? 0 };
                           const c = hslToRgb(next.h, next.s, next.l);
                           commitHex(rgbToHex(c.r, c.g, c.b));
                         }}
-                        className="h-7 text-[11px] text-center font-mono px-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="px-1 text-center font-mono text-[11px]"
                       />
                       <span className="text-[9px] font-semibold uppercase text-muted-foreground">
                         {k}
@@ -316,7 +331,7 @@ export function AdminColorPicker({
                   type="button"
                   onClick={() => onChange(undefined)}
                   title={inherited}
-                  className="mt-auto w-full h-8 flex items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground border border-border rounded-md bg-muted/40 hover:bg-muted transition-colors"
+                  className="mt-auto w-full h-8 flex items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground border border-border rounded-[6px] bg-muted/40 hover:bg-muted transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
                   {ac("resetInherited")}
@@ -360,12 +375,12 @@ export function AdminColorPicker({
         value={v}
         placeholder={
           showInherited
-            ? ac("inheritsPh", { value: inherited })
+            ? ac("inheritsPh", { value: readableColor(inherited) })
             : (placeholder ?? "#000 / var(--brand) / transparent")
         }
         onChange={(e) => onChange(e.target.value || undefined)}
         className={cn(
-          "h-8 text-xs font-mono",
+          "text-xs font-mono",
           showInherited && "placeholder:italic placeholder:text-foreground/70",
         )}
         spellCheck={false}
@@ -381,7 +396,7 @@ export function AdminColorPicker({
           aria-label={transparent ? ac("disableTransparency") : ac("setTransparent")}
           title={transparent ? ac("disableTransparency") : ac("setTransparent")}
           className={cn(
-            "h-8 w-8 shrink-0 rounded-md border text-[10px] font-medium transition",
+            "h-(--form-field-height) w-(--form-field-height) shrink-0 rounded-[6px] border text-[10px] font-medium transition",
             transparent ? "" : "border-border text-muted-foreground hover:bg-muted",
           )}
           style={
@@ -391,12 +406,7 @@ export function AdminColorPicker({
                   color: "var(--gc-highlight-foreground, var(--primary-foreground))",
                   borderColor: "var(--gc-highlight, var(--primary))",
                 }
-              : {
-                  backgroundImage:
-                    "linear-gradient(45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%)",
-                  backgroundSize: "8px 8px",
-                  backgroundPosition: "0 0, 0 4px, 4px -4px, -4px 0",
-                }
+              : TRANSPARENT_SWATCH
           }
         >
           {transparent ? <span aria-hidden>✓</span> : null}
@@ -410,7 +420,7 @@ export function AdminColorPicker({
           disabled={!hasOverride}
           title={ac("resetDefault")}
           aria-label={ac("resetDefault")}
-          className="h-8 w-8 shrink-0 rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+          className="h-(--form-field-height) w-(--form-field-height) shrink-0 rounded-[6px] border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>

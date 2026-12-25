@@ -58,12 +58,12 @@ export function RetentionFeedbackList({ feedback }: { feedback: RetentionFeedbac
                 </div>
                 <div className="shrink-0 text-right text-xs">
                   {row.offer_accepted ? (
-                    <span className="rounded bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                    <span className="rounded-[6px] bg-primary/10 px-2 py-0.5 font-medium text-primary">
                       {ta("retention.offerAccepted")}
                       {row.coupon_code ? ` · ${row.coupon_code}` : ""}
                     </span>
                   ) : row.offer_shown ? (
-                    <span className="rounded bg-muted px-2 py-0.5 text-muted-foreground">
+                    <span className="rounded-[6px] bg-muted px-2 py-0.5 text-muted-foreground">
                       {ta("retention.offerDeclined")}
                     </span>
                   ) : (

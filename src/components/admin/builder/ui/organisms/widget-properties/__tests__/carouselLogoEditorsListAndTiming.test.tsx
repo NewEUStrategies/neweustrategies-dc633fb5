@@ -1,46 +1,52 @@
-// Trzy edytory list „karuzelowych": karuzela okrężna, karuzela z paskiem
-// postępu i chmura logo. Wspólny kontrakt, który tu przypinamy:
+// Karuzela okrężna, karuzela z paskiem postępu i pasek logotypów: klucze pól
+// pozycji oraz to, że panel pokazuje te same czasy i przełączniki, co strona -
+// także dla treści z importu (50 ms, "false", 0). Wcześniej panel pokazywał
+// 50 ms, a strona kręciła co sekundę.
 //
-//  1. LISTA. Dodanie dopisuje NA KOŃCU element z kompletem kluczy obu języków
-//     (pozycja dodana w EN nie może zostawić polskiej wersji bez tytułu),
-//     strzałki zamieniają SĄSIADÓW, a na krańcach listy nie zapisują niczego
-//     (brak pustego kroku historii), usunięcie zabiera wskazany element.
-//     Edycja pola pisze klucz języka panelu i nie rusza reszty elementu.
-//  2. CZAS / PRĘDKOŚĆ. Panel pokazuje wartość PO klamrze renderera (1000-30000
-//     ms, 8-180 s) i nie walczy z pisaniem: wyczyszczenie pola nie wpisuje
-//     wartości domyślnej, a liczba spoza zakresu klampuje się dopiero przy
-//     zatwierdzeniu. Wcześniej panel pokazywał np. 50 ms, a strona kręciła
-//     co sekundę.
-//  3. PRZEŁĄCZNIKI czytane jak w widoku (`getBool`): "false" / 0 z importu to
-//     wyłączone - wcześniej panel pokazywał je jako włączone.
-//
-// Granice: i18n jako atrapa echa klucza (asercje widzą klucz i parametry),
-// react-query z pomocnika repo. Reszta (atomy, schemat, klamry) jest prawdziwa.
+// Atrapy: i18n (echo klucza) i pola, które potrzebują sieci (obraz, link).
 import { describe, it, expect, vi } from "vitest";
-import { useState, type ReactNode } from "react";
-import { fireEvent, screen } from "@testing-library/react";
-import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import type { Json, WidgetNode } from "@/lib/builder/types";
+import { useState, type ComponentType } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { Json, WidgetContent } from "@/lib/builder/types";
+import { parseCircularCarouselItems } from "@/lib/builder/circularCarousel";
+import { parseProgressCarouselItems } from "@/lib/builder/progressCarousel";
+import { itemAction, openItem } from "@/test/editorPanel";
+import { enterNumber } from "@/test/numberField";
 import { CircularCarouselEditor } from "../CircularCarouselEditor";
 import { ProgressCarouselEditor } from "../ProgressCarouselEditor";
 import { LogoCloudEditor } from "../LogoCloudEditor";
+import type { EditorProps, UpdateContent } from "../shared";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
 });
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+vi.mock("@/components/admin/builder/ui/molecules/PageUrlAutocomplete", () => ({
+  PageUrlAutocomplete: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <input aria-label="link" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+vi.mock("../ImageSlot", () => ({
+  ImageSlot: (p: { label: string; value: string; onChange: (v: string) => void }) => (
+    <input aria-label={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
+  ),
+}));
 
-type Editor = (props: {
-  c: WidgetNode["content"];
-  lang: "pl" | "en";
-  setContent: (k: string, v: Json) => void;
-}) => ReactNode;
+type Row = Record<string, Json>;
 
-/** Oprawa ze stanem: zapis wraca do edytora jak na kanwie. */
-function renderStateful(Editor: Editor, initial: WidgetNode["content"], lang: "pl" | "en" = "pl") {
+function renderStateful(
+  Editor: ComponentType<EditorProps>,
+  initial: WidgetContent,
+  lang: "pl" | "en" = "en",
+) {
   const written: Array<[string, Json]> = [];
   function Host() {
-    const [content, setContent] = useState<WidgetNode["content"]>(initial);
+    const [content, setContent] = useState(initial);
     return (
       <Editor
         c={content}
@@ -52,362 +58,211 @@ function renderStateful(Editor: Editor, initial: WidgetNode["content"], lang: "p
       />
     );
   }
-  const view = renderWithQueryClient(<Host />);
-  const last = (key: string) => written.filter(([k]) => k === key).at(-1)?.[1];
-  return { ...view, written, last };
+  render(<Host />);
+  return { written, rows: () => (written.at(-1)?.[1] ?? []) as Row[] };
 }
 
-/** `PropField` nie wiąże etykiety z kontrolką - szukamy w jej opakowaniu. */
-function fieldsOf(label: string): Array<HTMLInputElement | HTMLTextAreaElement> {
-  return screen
-    .getAllByText(label, { selector: "label" })
-    .map((el) => el.parentElement?.querySelector<HTMLInputElement>("input, textarea"))
-    .filter((el): el is HTMLInputElement => !!el);
-}
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const add = () => fireEvent.click(screen.getByRole("button", { name: "common.add" }));
 
-const LISTS = [
+const EDITORS = [
   {
     name: "karuzela okrężna",
     Editor: CircularCarouselEditor,
+    ns: "builder.circularCarouselEditor",
     key: "items",
-    seed: [
+    items: [
       { id: "a", title_pl: "A", title_en: "A-en" },
       { id: "b", title_pl: "B", title_en: "B-en" },
-      { id: "c", title_pl: "C", title_en: "C-en" },
+    ],
+    title: "B-en",
+    fields: [
+      ["tag", "tag_en"],
+      ["title", "title_en"],
+      ["desc", "desc_en"],
+      ["link", "href"],
     ],
     added: {
-      id: "card-4",
+      id: expect.stringMatching(/^card-/),
       href: "",
       tag_pl: "",
       tag_en: "",
-      title_pl: "Karta 4",
-      title_en: "Card 4",
+      title_pl: "Karta 3",
+      title_en: "Card 3",
       desc_pl: "",
       desc_en: "",
     },
+    timing: { key: "autoPlayInterval", label: "interval", fallback: 4000, min: 1000, max: 30000 },
+    switches: { autoPlay: true, showCounter: true, showDots: true, showArrows: true },
   },
   {
-    name: "karuzela z postępem",
+    name: "karuzela z paskiem postępu",
     Editor: ProgressCarouselEditor,
+    ns: "builder.progressCarouselEditor",
     key: "items",
-    seed: [
-      { value: "a", title_pl: "A" },
-      { value: "b", title_pl: "B" },
-      { value: "c", title_pl: "C" },
+    items: [
+      { value: "a", title_pl: "A", title_en: "A-en" },
+      { value: "b", title_pl: "B", title_en: "B-en" },
+    ],
+    title: "B-en",
+    fields: [
+      ["img", "img"],
+      ["title", "title_en"],
+      ["desc", "desc_en"],
+      ["link", "href"],
     ],
     added: {
-      value: "slide-4",
+      value: expect.stringMatching(/^slide-/),
       img: "",
       href: "",
-      title_pl: "Slajd 4",
-      title_en: "Slide 4",
+      title_pl: "Slajd 3",
+      title_en: "Slide 3",
       desc_pl: "",
       desc_en: "",
     },
+    timing: { key: "duration", label: "duration", fallback: 5000, min: 1000, max: 30000 },
+    switches: { vertical: false, showDesc: true },
   },
   {
-    name: "chmura logo",
+    name: "pasek logotypów",
     Editor: LogoCloudEditor,
+    ns: "builder.logoCloudEditor",
     key: "logos",
-    seed: [{ label: "A" }, { label: "B" }, { label: "C" }],
-    added: { label: "Brand 4", src: "", href: "", alt: "" },
+    items: [{ label: "Alfa" }, { label: "Beta" }],
+    title: "Beta",
+    fields: [
+      ["label", "label"],
+      ["src", "src"],
+      ["link", "href"],
+      ["alt", "alt"],
+    ],
+    added: { label: "Logo 3", src: "", href: "", alt: "" },
+    timing: { key: "speedSeconds", label: "speed", fallback: 40, min: 8, max: 180 },
+    switches: { pauseOnHover: true, fadeEdges: true, grayscale: true },
   },
 ] as const;
 
-const order = (value: Json | undefined): unknown[] =>
-  ((value ?? []) as Array<Record<string, unknown>>).map((x) => x.id ?? x.value ?? x.label);
+describe.each(EDITORS)("$name", (editor) => {
+  const { Editor, ns, key, items, timing } = editor;
+  const content = { [key]: items } as unknown as WidgetContent;
+  /** Pola dwujęzyczne mają na końcu etykiety język treści. */
+  const label = (name: string, target = "") =>
+    name === "link" ? name : `${ns}.${name}(lang=EN)${target.endsWith("_en") ? " (EN)" : ""}`;
 
-describe.each(LISTS)("$name - lista", ({ Editor, key, seed, added }) => {
-  const content = (): WidgetNode["content"] => ({ [key]: seed.map((x) => ({ ...x })) });
-
-  it("sam render niczego nie zapisuje", () => {
-    const { written } = renderStateful(Editor, content());
-    expect(written).toEqual([]);
+  it("pole pozycji zapisuje swój klucz w edytowanym języku i nie rusza reszty", () => {
+    const { rows } = renderStateful(Editor, content);
+    openItem(editor.title);
+    const edited: Record<string, unknown> = { ...items[1] };
+    for (const [name, target] of editor.fields) {
+      fireEvent.change(field(label(name, target)), { target: { value: `/${name}` } });
+      edited[target] = `/${name}`;
+      expect(rows()).toEqual([items[0], edited]);
+    }
   });
 
-  it("dodanie dopisuje na końcu element z kluczami obu języków", () => {
-    const { last } = renderStateful(Editor, content(), "en");
-    fireEvent.click(screen.getByRole("button", { name: /common\.add/ }));
-    const list = last(key) as Array<Record<string, unknown>>;
-    expect(list).toHaveLength(4);
-    expect(list.slice(0, 3)).toEqual(seed);
-    expect(list[3]).toEqual(added);
+  it("nowa pozycja ma komplet kluczy obu języków", () => {
+    const { written } = renderStateful(Editor, content);
+    add();
+    expect(written).toEqual([[key, [...items, editor.added]]]);
   });
 
-  // Identyfikator elementu: `id` / `value` w karuzelach, nazwa w chmurze logo.
-  const ids = (...letters: string[]) => letters.map((x) => (key === "logos" ? x.toUpperCase() : x));
-
-  it("strzałka w dół zamienia element z następnym, w górę - z poprzednim", () => {
-    const { last } = renderStateful(Editor, content());
-    fireEvent.click(screen.getAllByRole("button", { name: "↓" })[0]!);
-    expect(order(last(key))).toEqual(ids("b", "a", "c"));
-    fireEvent.click(screen.getAllByRole("button", { name: "↑" })[2]!);
-    expect(order(last(key))).toEqual(ids("b", "c", "a"));
+  it("zapis idzie przez zmianę bieżącej treści, gdy panel ją podaje", () => {
+    const current = { [key]: [items[0]] } as unknown as WidgetContent;
+    const updateContent: UpdateContent = (change) => change(current);
+    const setContent = vi.fn();
+    render(<Editor c={content} lang="en" setContent={setContent} updateContent={updateContent} />);
+    add();
+    expect(setContent).not.toHaveBeenCalled();
+    expect(current[key]).toEqual([items[0], editor.added]);
   });
 
-  it("strzałki na krańcach listy nie zapisują niczego", () => {
-    const { written } = renderStateful(Editor, content());
-    fireEvent.click(screen.getAllByRole("button", { name: "↑" })[0]!);
-    fireEvent.click(screen.getAllByRole("button", { name: "↓" }).at(-1)!);
-    expect(written).toEqual([]);
-  });
+  it.each([["nie-tablica"], [[null, 7, { title_en: 7, label: {}, img: 3 }]]])(
+    "uszkodzona lista %j nie wywraca panelu",
+    (stored) => {
+      const { written } = renderStateful(Editor, { [key]: stored } as WidgetContent);
+      expect(screen.getByRole("button", { name: "common.add" })).toBeInTheDocument();
+      expect(written).toEqual([]);
+    },
+  );
 
-  it("usunięcie zabiera wskazany element, nie pierwszy", () => {
-    const { last } = renderStateful(Editor, content());
-    fireEvent.click(screen.getAllByRole("button", { name: "builder.common.delete" })[1]!);
-    expect(order(last(key))).toEqual(ids("a", "c"));
-  });
-
-  it("pusta lista pokazuje stan pusty zamiast ramek", () => {
-    renderStateful(Editor, { [key]: "nie-tablica" });
-    expect(screen.getByText("builder.listShell.empty")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "builder.common.delete" })).toBeNull();
-  });
-});
-
-describe("edycja pól elementu pisze klucz języka panelu i nie rusza reszty", () => {
-  it("karuzela okrężna: tag, tytuł, opis i link karty w EN", () => {
-    const { last } = renderStateful(
-      CircularCarouselEditor,
-      { items: [{ id: "a", title_pl: "Tytuł", title_en: "Title", tag_pl: "Tag" }] },
-      "en",
-    );
-    fireEvent.change(fieldsOf("builder.circularCarouselEditor.tag(lang=EN)")[0]!, {
-      target: { value: "Badge" },
-    });
-    fireEvent.change(fieldsOf("builder.circularCarouselEditor.title(lang=EN)")[0]!, {
-      target: { value: "New title" },
-    });
-    fireEvent.change(fieldsOf("builder.circularCarouselEditor.desc(lang=EN)")[0]!, {
-      target: { value: "Opis EN" },
-    });
-    fireEvent.change(fieldsOf("builder.circularCarouselEditor.href")[0]!, {
-      target: { value: "/raport" },
-    });
-    expect(last("items")).toEqual([
-      {
-        id: "a",
-        title_pl: "Tytuł",
-        title_en: "New title",
-        tag_pl: "Tag",
-        tag_en: "Badge",
-        desc_en: "Opis EN",
-        href: "/raport",
-      },
-    ]);
-  });
-
-  it("karuzela z postępem: obraz, tytuł, opis i link slajdu w PL", () => {
-    const { last } = renderStateful(ProgressCarouselEditor, {
-      items: [{ value: "s1", title_en: "Bridge" }],
-    });
-    fireEvent.change(fieldsOf("builder.progressCarouselEditor.img")[0]!, {
-      target: { value: "https://cdn.test/a.jpg" },
-    });
-    fireEvent.change(fieldsOf("builder.progressCarouselEditor.title(lang=PL)")[0]!, {
-      target: { value: "Most" },
-    });
-    fireEvent.change(fieldsOf("builder.progressCarouselEditor.desc(lang=PL)")[0]!, {
-      target: { value: "Opis" },
-    });
-    fireEvent.change(fieldsOf("builder.progressCarouselEditor.href")[0]!, {
-      target: { value: "/most" },
-    });
-    expect(last("items")).toEqual([
-      {
-        value: "s1",
-        title_en: "Bridge",
-        img: "https://cdn.test/a.jpg",
-        title_pl: "Most",
-        desc_pl: "Opis",
-        href: "/most",
-      },
-    ]);
-  });
-
-  it("chmura logo: nazwa, adres logo, link i tekst alternatywny", () => {
-    const { last } = renderStateful(LogoCloudEditor, { logos: [{ label: "Alfa" }] });
-    fireEvent.change(fieldsOf("builder.logoCloudEditor.label")[0]!, {
-      target: { value: "Alfa SA" },
-    });
-    fireEvent.change(fieldsOf("builder.logoCloudEditor.src")[0]!, {
-      target: { value: "https://cdn.test/alfa.svg" },
-    });
-    fireEvent.change(fieldsOf("builder.logoCloudEditor.href")[0]!, {
-      target: { value: "https://alfa.test" },
-    });
-    fireEvent.change(fieldsOf("builder.logoCloudEditor.alt")[0]!, {
-      target: { value: "Logo Alfa" },
-    });
-    expect(last("logos")).toEqual([
-      {
-        label: "Alfa SA",
-        src: "https://cdn.test/alfa.svg",
-        href: "https://alfa.test",
-        alt: "Logo Alfa",
-      },
-    ]);
-  });
-
-  it.each([
-    ["karuzela okrężna", CircularCarouselEditor, "builder.circularCarouselEditor.heading(lang=EN)"],
-    [
-      "karuzela z postępem",
-      ProgressCarouselEditor,
-      "builder.progressCarouselEditor.heading(lang=EN)",
-    ],
-    ["chmura logo", LogoCloudEditor, "builder.logoCloudEditor.heading(lang=EN)"],
-  ] as const)("%s: nagłówek zapisuje się pod kluczem języka panelu", (_n, Editor, label) => {
-    const { written } = renderStateful(Editor, { heading_pl: "Partnerzy" }, "en");
-    fireEvent.change(fieldsOf(label)[0]!, { target: { value: "Partners" } });
+  it("nagłówek zapisuje się w edytowanym języku", () => {
+    const { written } = renderStateful(Editor, { heading_pl: "Partnerzy" });
+    expect(field(label("heading")).value).toBe("");
+    fireEvent.change(field(label("heading")), { target: { value: "Partners" } });
     expect(written).toEqual([["heading_en", "Partners"]]);
   });
-});
 
-describe("czas i prędkość: panel pokazuje wartość po klamrze renderera", () => {
-  const TIMINGS = [
-    {
-      name: "interwał karuzeli okrężnej",
-      Editor: CircularCarouselEditor,
-      key: "autoPlayInterval",
-      label: "builder.circularCarouselEditor.interval",
-      fallback: "4000",
-      below: [50, "1000"],
-      above: [99_999, "30000"],
-      typed: "2500",
-    },
-    {
-      name: "czas slajdu karuzeli z postępem",
-      Editor: ProgressCarouselEditor,
-      key: "duration",
-      label: "builder.progressCarouselEditor.duration",
-      fallback: "5000",
-      below: [10, "1000"],
-      above: [60_000, "30000"],
-      typed: "7000",
-    },
-    {
-      name: "prędkość chmury logo",
-      Editor: LogoCloudEditor,
-      key: "speedSeconds",
-      label: "builder.logoCloudEditor.speed",
-      fallback: "40",
-      below: [3, "8"],
-      above: [900, "180"],
-      typed: "60",
-    },
-  ] as const;
-
-  describe.each(TIMINGS)("$name", ({ Editor, key, label, fallback, below, above, typed }) => {
-    const input = () => screen.getByRole("textbox", { name: label }) as HTMLInputElement;
-
-    it("bez wartości pokazuje domyślną renderera", () => {
-      renderStateful(Editor, {});
-      expect(input().value).toBe(fallback);
-    });
+  describe("czas", () => {
+    const input = () => field(label(timing.label));
 
     it.each([
-      ["za małą", below],
-      ["za dużą", above],
-    ] as const)("%s wartość z dokumentu pokazuje po klamrze", (_l, [raw, shown]) => {
-      const { written } = renderStateful(Editor, { [key]: raw });
-      expect(input().value).toBe(shown);
-      // Sam odczyt nie poprawia dokumentu - to robi dopiero redakcja.
+      ["brak wartości", undefined, timing.fallback],
+      ["wartość za mała", 3, timing.min],
+      ["wartość za duża", 99_999, timing.max],
+    ])("%s: panel pokazuje to, co strona, i niczego nie zapisuje", (_name, stored, shown) => {
+      const { written } = renderStateful(
+        Editor,
+        stored === undefined ? {} : { [timing.key]: stored },
+      );
+      expect(input().value).toBe(String(shown));
       expect(written).toEqual([]);
     });
 
-    it("wartość w zakresie zapisuje się od razu jako liczba", () => {
+    it("liczba spoza zakresu zapisuje się przycięta, a puste pole nie zapisuje nic", () => {
       const { written } = renderStateful(Editor, {});
-      fireEvent.focus(input());
-      fireEvent.change(input(), { target: { value: typed } });
-      expect(written).toEqual([[key, Number(typed)]]);
+      enterNumber(input(), "99999");
+      enterNumber(input(), "1");
+      enterNumber(input(), "");
+      expect(written).toEqual([
+        [timing.key, timing.max],
+        [timing.key, timing.min],
+      ]);
     });
+  });
 
-    it("wyczyszczenie pola nie wpisuje wartości domyślnej, a blur przywraca dokument", () => {
-      const { written } = renderStateful(Editor, { [key]: Number(typed) });
-      fireEvent.focus(input());
-      fireEvent.change(input(), { target: { value: "" } });
-      expect(input().value).toBe("");
-      fireEvent.blur(input());
-      expect(input().value).toBe(typed);
-      expect(written).toEqual([]);
-    });
-
-    it("liczba spoza zakresu klampuje się przy zatwierdzeniu", () => {
-      const { written } = renderStateful(Editor, {});
-      fireEvent.focus(input());
-      fireEvent.change(input(), { target: { value: String(above[0]) } });
-      // W trakcie pisania nic nie idzie do dokumentu - to może być dopiero
-      // początek liczby.
-      expect(written).toEqual([]);
-      fireEvent.keyDown(input(), { key: "Enter" });
-      expect(written).toEqual([[key, Number(above[1])]]);
-    });
+  it("przełącznik startuje jak na stronie i zapisuje wartość logiczną", () => {
+    const { written } = renderStateful(Editor, {});
+    const switches = Object.entries(editor.switches);
+    for (const [name, on] of switches) {
+      const toggle = screen.getByRole("switch", { name: label(name) });
+      expect(toggle).toHaveAttribute("aria-checked", String(on));
+      fireEvent.click(toggle);
+    }
+    expect(written).toEqual(switches.map(([name, on]) => [name, !on]));
   });
 });
 
-describe("przełączniki czytają treść tak jak widok", () => {
-  const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+it.each([
+  [
+    CircularCarouselEditor,
+    EDITORS[0].ns,
+    { autoPlay: "false", showDots: 0, showArrows: "no" },
+    false,
+  ],
+  [ProgressCarouselEditor, EDITORS[1].ns, { showDesc: "0" }, false],
+  [ProgressCarouselEditor, EDITORS[1].ns, { vertical: "true" }, true],
+] as const)("przełączniki z importu czytane jak na stronie (%#)", (Editor, ns, stored, on) => {
+  renderStateful(Editor, stored);
+  for (const name of Object.keys(stored)) {
+    expect(screen.getByRole("switch", { name: `${ns}.${name}(lang=EN)` })).toHaveAttribute(
+      "aria-checked",
+      String(on),
+    );
+  }
+});
 
-  it('karuzela okrężna: napis „false" i zero z importu to wyłączone', () => {
-    renderStateful(CircularCarouselEditor, {
-      autoPlay: "false",
-      showDots: 0,
-      showArrows: "no",
-    });
-    expect(box("builder.circularCarouselEditor.autoPlay").checked).toBe(false);
-    expect(box("builder.circularCarouselEditor.showDots").checked).toBe(false);
-    expect(box("builder.circularCarouselEditor.showArrows").checked).toBe(false);
-    // Brak wartości = domyślnie włączone, jak w rendererze.
-    expect(box("builder.circularCarouselEditor.showCounter").checked).toBe(true);
-  });
-
-  it("karuzela okrężna: klik zapisuje boolean pod właściwym kluczem", () => {
-    const { written } = renderStateful(CircularCarouselEditor, {});
-    fireEvent.click(box("builder.circularCarouselEditor.showCounter"));
-    fireEvent.click(box("builder.circularCarouselEditor.autoPlay"));
-    fireEvent.click(box("builder.circularCarouselEditor.showDots"));
-    fireEvent.click(box("builder.circularCarouselEditor.showArrows"));
-    expect(written).toEqual([
-      ["showCounter", false],
-      ["autoPlay", false],
-      ["showDots", false],
-      ["showArrows", false],
-    ]);
-  });
-
-  it('karuzela z postępem: „true" włącza układ pionowy, „0" chowa opis', () => {
-    const { written } = renderStateful(ProgressCarouselEditor, {
-      vertical: "true",
-      showDesc: "0",
-    });
-    expect(box("builder.progressCarouselEditor.vertical").checked).toBe(true);
-    expect(box("builder.progressCarouselEditor.showDesc").checked).toBe(false);
-    fireEvent.click(box("builder.progressCarouselEditor.vertical"));
-    fireEvent.click(box("builder.progressCarouselEditor.showDesc"));
-    expect(written).toEqual([
-      ["vertical", false],
-      ["showDesc", true],
-    ]);
-  });
-
-  it("karuzela z postępem: domyślnie poziomo i z opisem", () => {
-    renderStateful(ProgressCarouselEditor, {});
-    expect(box("builder.progressCarouselEditor.vertical").checked).toBe(false);
-    expect(box("builder.progressCarouselEditor.showDesc").checked).toBe(true);
-  });
-
-  it("chmura logo: trzy przełączniki domyślnie włączone, klik zapisuje false", () => {
-    const { written } = renderStateful(LogoCloudEditor, {});
-    for (const key of ["pauseOnHover", "fadeEdges", "grayscale"] as const) {
-      const el = box(`builder.logoCloudEditor.${key}`);
-      expect(el.checked).toBe(true);
-      fireEvent.click(el);
-    }
-    expect(written).toEqual([
-      ["pauseOnHover", false],
-      ["fadeEdges", false],
-      ["grayscale", false],
-    ]);
-  });
+// Klucz liczony z tytułu zmieniałby się z każdą literą: podgląd wracałby wtedy
+// do pierwszego slajdu w trakcie pisania.
+it.each([
+  ["karta", CircularCarouselEditor, "id", parseCircularCarouselItems, EDITORS[0].items],
+  ["slajd", ProgressCarouselEditor, "value", parseProgressCarouselItems, EDITORS[1].items],
+] as const)("%s dodana i skopiowana ma własny, stały klucz", (_name, Editor, key, parse, items) => {
+  const { rows } = renderStateful(Editor, { items } as unknown as WidgetContent);
+  add();
+  itemAction("A-en", "duplicate");
+  const saved = rows();
+  expect(saved).toHaveLength(4);
+  const keysOf = (list: Row[]) => parse({ items: list }, "en").map((item) => Object(item)[key]);
+  expect(new Set(saved.map((row) => row[key])).size).toBe(4);
+  expect(keysOf(saved.map((row) => ({ ...row, title_en: "Nowy tytuł" })))).toEqual(keysOf(saved));
 });

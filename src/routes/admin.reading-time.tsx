@@ -91,7 +91,8 @@ function NumberField({
   hint?: string;
 }) {
   return (
-    <div className="grid gap-1.5">
+    // `content-start`: przy wyższym sąsiedzie siatka rozsunęłaby etykietę i pole.
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}

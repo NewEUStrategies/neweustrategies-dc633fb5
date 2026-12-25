@@ -77,8 +77,8 @@ describe("htmlToBlocks - nagłówki", () => {
     ["h2", 2],
     ["h3", 3],
     ["h4", 4],
-    ["h5", 4],
-    ["h6", 4],
+    ["h5", 5],
+    ["h6", 5],
   ])("%s spłaszcza się na poziom %i", (tag, level) => {
     const doc = htmlToBlocks(`<${tag}>Tytuł</${tag}>`);
     expect(doc.blocks[0].type).toBe("heading");
@@ -121,9 +121,9 @@ describe("htmlToBlocks - listy", () => {
     expect(typesOf(doc.blocks)).not.toContain("list");
   });
 
-  it("rozwija encje i zdejmuje znaczniki wewnątrz pozycji", () => {
-    const doc = htmlToBlocks("<ul><li><b>A</b>&nbsp;i&amp;B</li></ul>");
-    expect(doc.blocks[0].data.items).toEqual(["A i&B"]);
+  it("pozycja zachowuje formatowanie, a sam tekst dostaje rozwinięte encje", () => {
+    const doc = htmlToBlocks("<ul><li><b>A</b> &amp; B</li><li>A&nbsp;i&amp;B</li></ul>");
+    expect(doc.blocks[0].data.items).toEqual(["<b>A</b> &amp; B", "A i&B"]);
   });
 });
 
@@ -347,7 +347,7 @@ describe("htmlToBlocks - rozwijanie div", () => {
   it("cytat w cytacie daje JEDEN blok cytatu, bez akapitu z `</blockquote>`", () => {
     const doc = htmlToBlocks("<blockquote><blockquote>x</blockquote>y</blockquote><p>z</p>");
     expect(typesOf(doc.blocks)).toEqual(["quote", "paragraph"]);
-    expect(doc.blocks[0].data.text).toBe("xy");
+    expect(doc.blocks[0].data.text).toBe("x\ny");
     expect(doc.blocks[1].data.html).toBe("z");
   });
 
@@ -408,9 +408,9 @@ describe("builderToBlocks", () => {
     expect(doc.blocks[0].data.level).toBe(2);
   });
 
-  it("nagłówek z poziomem 6 spłaszcza się na 4 (tak samo jak w HTML)", () => {
+  it("nagłówek z poziomem 6 spłaszcza się na 5 (tak samo jak w HTML)", () => {
     const doc = builderToBlocks({ type: "heading", data: { text: "T", level: 6 } });
-    expect(doc.blocks[0].data.level).toBe(4);
+    expect(doc.blocks[0].data.level).toBe(5);
   });
 
   it("nagłówek BEZ text jest pomijany", () => {

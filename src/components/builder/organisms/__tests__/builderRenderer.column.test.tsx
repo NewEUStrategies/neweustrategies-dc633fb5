@@ -23,11 +23,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import "@/test/i18nReal";
+import { CANVAS_TOOLS } from "@/components/admin/builder/ui/organisms/builder/canvasTools";
 import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { COLUMN_SAFE_AREA_PX } from "@/lib/builder/sectionStyles";
 import { __resetBuilderDebugForTests } from "@/lib/builder/builderDebug";
 import { BuilderRenderer } from "../BuilderRenderer";
-import { column, doc, section, stubObservers, widget } from "./builderRendererFixtures";
+import {
+  column,
+  doc,
+  innerSection,
+  section,
+  stubObservers,
+  widget,
+} from "./builderRendererFixtures";
 
 vi.mock(
   "@/components/builder/organisms/widget-view/lazyWidgets",
@@ -96,6 +104,99 @@ describe("kolumna zwykła (nie pasek narzędzi)", () => {
   ] as const)("verticalAlign=%s daje klasę %s", (verticalAlign, klasa) => {
     const { container } = render(column("k", trescBlokowa, { verticalAlign }));
     expect(kolumna(container)?.className).toContain(klasa);
+  });
+
+  // Ramki widgetów mają pełną szerokość kolumny, więc samo `items-*` ich nie
+  // przesuwa - wyrównanie dochodzi do nich zmienną.
+  it.each([
+    ["start", "flex-start"],
+    ["center", "center"],
+    ["end", "flex-end"],
+  ] as const)("contentAlign=%s dochodzi do widgetów zmienną", (contentAlign, css) => {
+    const { container } = render(column("k", trescBlokowa, { contentAlign }));
+    expect(kolumna(container)?.style.getPropertyValue("--nes-col-align")).toBe(css);
+    const shell = container.querySelector<HTMLElement>('[data-w-id="w1"]');
+    expect(shell?.style.alignItems).toBe("var(--nes-col-align, center)");
+  });
+
+  it("bez wyboru kolumna nie narzuca wyrównania ani wysokości", () => {
+    const { container } = render(column("k", trescBlokowa));
+    expect(kolumna(container)?.style.getPropertyValue("--nes-col-align")).toBe("");
+    expect(kolumna(container)?.style.height).toBe("");
+  });
+
+  it.each(["center", "end", "stretch"] as const)(
+    "verticalAlign=%s wypełnia wysokość wiersza - inaczej nie ma się gdzie przesunąć",
+    (verticalAlign) => {
+      const { container } = render(column("k", trescBlokowa, { verticalAlign }));
+      expect(kolumna(container)?.style.height).toBe("100%");
+    },
+  );
+
+  it.each([
+    ["start", ""],
+    ["center", "100%"],
+    ["end", "100%"],
+    ["stretch", "100%"],
+  ] as const)("widget z własną pozycją pionową %s: wysokość kolumny „%s”", (selfAlign, height) => {
+    const { container } = render(
+      column("k", [widget("w1", "text", { style: { selfAlign } }), widget("w2", "text")]),
+    );
+    expect(kolumna(container)?.style.height).toBe(height);
+  });
+
+  it.each([
+    ["center", false],
+    ["stretch", true],
+  ] as const)("jedyny widget przy verticalAlign=%s: rozciągnięty %s", (verticalAlign, fills) => {
+    const { container } = render(column("k", [widget("w1", "text")], { verticalAlign }));
+    const frame = container.querySelector('[data-widget-id="w1"]');
+    expect(frame?.className.split(" ").includes("flex-1")).toBe(fills);
+  });
+
+  it.each([
+    ["#c02040", ""],
+    [undefined, null],
+  ])("kolor tekstu %s: znacznik własnego koloru", (textColor, mark) => {
+    const { container } = render(column("k", trescBlokowa, { style: { textColor } }));
+    expect(kolumna(container)?.getAttribute("data-own-color")).toBe(mark);
+    expect(kolumna(container)?.style.getPropertyValue("--own-color")).toBe(textColor ?? "");
+  });
+
+  // Biała kolumna w granatowej sekcji z białym tekstem: bez znacznika
+  // powierzchni jej tekst wziąłby biel sekcji i zniknął.
+  it.each([
+    [{ bgColor: "#ffffff" }, ""],
+    [{ bgColor: "#ffffff", textColor: "#111111" }, null],
+    [{}, null],
+  ])("kolumna %o: znacznik własnego tła %s", (style, mark) => {
+    const { container } = render(column("k", trescBlokowa, { style }));
+    expect(kolumna(container)?.getAttribute("data-own-surface")).toBe(mark);
+  });
+
+  it.each([
+    ["#ffffff", ""],
+    [undefined, null],
+  ])("tło widgetu %s: znacznik własnego tła %s", (bgColor, mark) => {
+    const { container } = render(column("k", [widget("w1", "text", { style: { bgColor } })]));
+    expect(container.querySelector('[data-w-id="w1"]')?.getAttribute("data-own-surface")).toBe(
+      mark,
+    );
+  });
+
+  it.each([
+    [{ type: "classic", color: "#ffffff" } as const, ""],
+    [undefined, null],
+  ])("sekcja wewnętrzna z tłem %o: znacznik własnego tła %s", (background, mark) => {
+    const { container } = renderWithQueryClient(
+      <BuilderRenderer
+        doc={doc([section("s", [innerSection("i", [column("k", trescBlokowa)], { background })])])}
+        lang="pl"
+        device="desktop"
+      />,
+    );
+    const surface = kolumna(container)?.closest("[data-own-surface]");
+    expect(surface ? "" : null).toBe(mark);
   });
 
   it("jeden widget kompaktowy to JESZCZE nie pasek narzędzi (potrzeba dwóch)", () => {
@@ -363,7 +464,7 @@ describe("edycja inline (kontekst kanwy buildera)", () => {
   it("Z kontekstem treść staje się edytowalna, a zmiana wraca z identyfikatorem widgetu", () => {
     const onContentChange = vi.fn();
     const { container } = renderWithQueryClient(
-      <InlineEditProvider onContentChange={onContentChange}>
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
         <BuilderRenderer doc={dokument} lang="pl" />
       </InlineEditProvider>,
     );
@@ -383,7 +484,7 @@ describe("edycja inline (kontekst kanwy buildera)", () => {
   it("zmiana na tę samą wartość nie budzi zapisu", () => {
     const onContentChange = vi.fn();
     const { container } = renderWithQueryClient(
-      <InlineEditProvider onContentChange={onContentChange}>
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
         <BuilderRenderer doc={dokument} lang="pl" />
       </InlineEditProvider>,
     );

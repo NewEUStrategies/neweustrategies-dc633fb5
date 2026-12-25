@@ -13,20 +13,14 @@ import { GRID_FLUSH_EVENT } from "@/components/admin/charts/gridKeyboard";
 
 function Host({ undo, redo }: { undo: () => void; redo: () => void }) {
   useBuilderShortcuts({
-    selection: { kind: null, id: null },
-    setSelection: () => {},
+    rootRef: { current: null },
+    actions: {},
+    onClearSelection: () => {},
     undo,
     redo,
     copySelection: () => {},
     cutSelection: () => {},
     pasteFromClipboard: () => {},
-    duplicateSection: () => {},
-    duplicateColumn: () => {},
-    duplicateWidget: () => {},
-    askRemoveSection: () => {},
-    askRemoveColumn: () => {},
-    askRemoveWidget: () => {},
-    moveSection: () => {},
   });
   return (
     <>

@@ -29,7 +29,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Upload, FileText, FileSpreadsheet } from "lucide-react";
 import { UploadArea } from "@/components/ui/upload-area";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 
 import { importNewsletterSubscribers } from "@/lib/newsletter-admin.functions";
 import { invalidateAudienceQueries } from "@/lib/newsletter/settingsQueries";

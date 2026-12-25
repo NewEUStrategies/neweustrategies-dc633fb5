@@ -265,13 +265,12 @@ function ImportWordpressPage() {
                 value={site}
                 onChange={(e) => setSite(e.target.value)}
                 placeholder="example.wordpress.com"
-                className="h-8 text-xs"
+                className="text-xs"
               />
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                className="h-8 text-xs whitespace-nowrap"
+                className="text-xs whitespace-nowrap"
                 onClick={() => sites.mutate()}
                 disabled={sites.isPending}
               >
@@ -312,7 +311,7 @@ function ImportWordpressPage() {
               max={100}
               value={number}
               onChange={(e) => setNumber(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
           <div className="md:col-span-2">
@@ -322,7 +321,7 @@ function ImportWordpressPage() {
               min={0}
               value={offset}
               onChange={(e) => setOffset(Math.max(0, Number(e.target.value) || 0))}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
           <div className="md:col-span-1.5">

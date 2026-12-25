@@ -20,6 +20,7 @@
 // Zestaw eksportów MUSI być identyczny z modułem leniwym - pilnuje tego
 // `src/lib/builder/ci/__tests__/eagerWidgetChunks.test.ts`.
 export { NewsletterForm } from "@/components/NewsletterForm";
+export { NewsletterDialog } from "@/components/builder/organisms/widget-view/NewsletterDialog";
 export { JoinUsForm } from "@/components/interests/JoinUsForm";
 export { ContactFormView } from "@/components/blocks/ContactFormView";
 export { AuthFormWidget } from "@/components/builder/organisms/widget-view/AuthFormWidget";
@@ -59,10 +60,10 @@ export {
   RiskMatrixWidgetView,
   IndicatorWidgetView,
   NetworkWidgetView,
-  CorridorMapWidgetView,
   SourcesWidgetView,
   MethodologyWidgetView,
 } from "@/components/builder/organisms/widget-view/FeatureWidgets";
+export { CorridorMapWidgetView } from "@/components/builder/organisms/widget-view/CorridorMapWidget";
 // Podział po typie z 2026-08-15 - lustro musi wystawiać komplet rejestru,
 // pilnuje tego src/lib/builder/ci/__tests__/eagerWidgetChunks.test.ts.
 export { PostListView } from "@/components/builder/organisms/widget-view/PostListView";
@@ -96,3 +97,4 @@ export { AccordionWidget } from "@/components/builder/organisms/widget-view/Acco
 export { SectionLabelWidgetView } from "@/lib/builder/sectionLabelVariants";
 export { Editable } from "@/components/builder/molecules/Editable";
 export { CounterWidget } from "@/components/builder/organisms/widget-view/CounterWidget";
+export { TestimonialWidget } from "@/components/builder/organisms/widget-view/TestimonialWidget";

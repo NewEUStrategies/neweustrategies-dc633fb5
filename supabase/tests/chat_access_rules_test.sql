@@ -1,7 +1,7 @@
 -- ============================================================================
 -- pgTAP: kto może zacząć rozmowę, krąg i pisać do osób chronionych
--- (20261223230000_chat_tier_entitlement_single_source,
---  20261223230100_chat_access_gates_and_circles).
+-- (20261224230000_chat_tier_entitlement_single_source,
+--  20261224230100_chat_access_gates_and_circles).
 --
 -- Co przybija:
 --   * MACIERZ KONT: `my_chat_access()` (przyciski) i bramka rozmowy dają ten sam

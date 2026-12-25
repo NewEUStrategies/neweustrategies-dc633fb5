@@ -33,8 +33,8 @@ export type LayoutCoverMode =
 export const BOXED_COVER_MAX_WIDTH = 672;
 
 export interface LayoutPreset {
+  /** Nazwę dla redakcji zna słownik panelu (`layoutNameKey`). */
   id: string;
-  label: string;
   /** Pozycja nagłówka względem cover image */
   header: LayoutHeaderMode;
   /** Sposób wyświetlenia obrazu wyróżniającego */
@@ -68,7 +68,6 @@ export interface LayoutPreset {
 export const STANDARD_LAYOUTS: LayoutPreset[] = [
   {
     id: "layout-1",
-    label: "Layout 1 - klasyczny",
     header: "above-cover",
     cover: "wide",
     hasSidebar: false,
@@ -76,7 +75,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-1a",
-    label: "Layout 1(a) - bez excerpt",
     header: "above-cover",
     cover: "wide",
     hasSidebar: false,
@@ -85,7 +83,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-2",
-    label: "Layout 2 - wąski",
     header: "above-cover",
     cover: "boxed",
     hasSidebar: false,
@@ -95,7 +92,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-3",
-    label: "Layout 3 - z sidebar",
     header: "above-cover",
     cover: "wide",
     hasSidebar: true,
@@ -103,7 +99,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-4",
-    label: "Layout 4 - overlay",
     header: "overlay",
     cover: "full-bleed",
     hasSidebar: false,
@@ -112,7 +107,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-5",
-    label: "Layout 5 - overlay narrow",
     header: "overlay",
     cover: "wide",
     hasSidebar: false,
@@ -121,7 +115,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-6",
-    label: "Layout 6 - duży cover",
     header: "above-cover",
     cover: "ratio",
     hasSidebar: false,
@@ -130,7 +123,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-7",
-    label: "Layout 7 - split",
     header: "side-by-side",
     cover: "side",
     hasSidebar: false,
@@ -138,7 +130,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-8",
-    label: "Layout 8 - magazine",
     header: "below-cover",
     cover: "wide",
     hasSidebar: true,
@@ -146,7 +137,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-9",
-    label: "Layout 9 - bez featured",
     header: "no-cover",
     cover: "none",
     hasSidebar: false,
@@ -154,7 +144,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-10",
-    label: "Layout 10 - niski hero",
     header: "above-cover",
     cover: "ratio",
     hasSidebar: false,
@@ -163,7 +152,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-11",
-    label: "Layout 11 - niski hero + sidebar",
     header: "above-cover",
     cover: "ratio",
     hasSidebar: true,
@@ -172,7 +160,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
   },
   {
     id: "layout-12",
-    label: "Layout 12 - overlay + sidebar",
     header: "overlay",
     cover: "full-bleed",
     hasSidebar: true,
@@ -184,7 +171,6 @@ export const STANDARD_LAYOUTS: LayoutPreset[] = [
     // -> okładka -> "Z tego materiału dowiesz się". Akcje wędrują do nagłówka,
     // więc strona nie powtarza ich w pasku quick-view ani w rzędzie mobilnym.
     id: "layout-13",
-    label: "Layout 13 - editorial (WSJ)",
     header: "above-cover",
     cover: "wide",
     hasSidebar: false,

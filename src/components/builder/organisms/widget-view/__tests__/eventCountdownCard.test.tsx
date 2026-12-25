@@ -15,6 +15,7 @@ const db = vi.hoisted(() => ({
   rsvp: [] as unknown[],
 }));
 
+vi.mock("react-i18next", async () => (await import("@/test/i18nReal")).reactI18nextMock("pl"));
 vi.mock("@/integrations/supabase/client", () => {
   const makeBuilder = () => {
     const b: Record<string, unknown> = {};
@@ -38,6 +39,8 @@ import { EventCountdownCardView } from "../EventCountdownCardView";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { __openMotionGateForTests, __resetMotionGateForTests } from "@/lib/performance/motionGate";
 import type { WidgetContent } from "@/lib/builder/types";
+// Za widokami: słownik panelu nie może wczytać się przed atrapą react-i18next.
+import "@/lib/i18n-builder";
 
 function wrap(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -125,7 +128,7 @@ describe("EventCountdownCardView - tryb custom", () => {
     );
     // Akcent wpięty przez zmienną CSS.
     const section = container.querySelector("section") as HTMLElement;
-    expect(section.getAttribute("style")).toContain("--ecc-accent: #ff5500");
+    expect(section.getAttribute("style")).toContain("--speakers-accent: #ff5500");
   });
 
   it("shows the 'starts soon' badge under 24h and the default reserve CTA", () => {
@@ -139,6 +142,10 @@ describe("EventCountdownCardView - tryb custom", () => {
   });
 
   it("renders the done state with custom texts and the EN join CTA", () => {
+    // Bez daty końca wydarzenie trwa do północy, więc „godzinę temu” tuż po
+    // północy to już wydarzenie zakończone.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-08T10:00:00.000Z"));
     const first = renderCard(
       {
         targetAt: new Date(Date.now() - 3_600_000).toISOString(),
@@ -233,9 +240,8 @@ describe("EventCountdownCardView - brak celu odliczania", () => {
         </BuilderModeProvider>
       </QueryClientProvider>,
     );
-    expect(
-      screen.getByText("Set the countdown date (or pick an event) in the widget panel."),
-    ).toBeInTheDocument();
+    // Panel mowi jezykiem redaktora (PL), choc tresc strony jest po angielsku.
+    expect(screen.getByText("Ustaw datę odliczania w panelu widgetu.")).toBeInTheDocument();
   });
 });
 

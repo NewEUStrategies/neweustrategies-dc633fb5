@@ -20,6 +20,7 @@ import {
   FieldPopoverContent as PopoverContent,
 } from "@/components/ui/platform-popover";
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 import "@/lib/i18n-datetime-picker";
 
 type TimeInputProps = Omit<React.ComponentPropsWithoutRef<"input">, "type"> & {
@@ -118,6 +119,7 @@ export const TimeInput = React.forwardRef<HTMLInputElement, TimeInputProps>(func
       <PopoverAnchor asChild>
         <div
           ref={anchorRef}
+          data-own-surface=""
           className={cn("platform-date-input platform-time-input relative min-w-0", className)}
         >
           <input
@@ -143,6 +145,7 @@ export const TimeInput = React.forwardRef<HTMLInputElement, TimeInputProps>(func
             }}
             className="platform-field platform-field--affix-end w-full min-w-0 border border-input bg-background text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
             {...props}
+            aria-labelledby={useFieldLabel(props)}
           />
           <span
             aria-hidden="true"

@@ -24,7 +24,7 @@ import { render, screen } from "@testing-library/react";
 // asercja ma mierzyc napis ze slownika, a nie klucz z atrapy. Nakladka
 // rejestruje sie efektem ubocznym importu.
 import "@/test/i18nReal";
-import "@/lib/i18n-donate";
+import "@/lib/i18n-admin-donations";
 import { realT } from "@/test/i18nReal";
 import { axeViolations, summarize } from "@/test/axe";
 import { formatDonationAmount } from "@/lib/billing/donationsConfig";

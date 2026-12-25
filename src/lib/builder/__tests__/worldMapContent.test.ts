@@ -6,13 +6,8 @@
 // nazwiska, która rozjeżdża się z profilem przy pierwszej zmianie.
 import { describe, it, expect } from "vitest";
 import type { WidgetContent } from "../types";
-import {
-  worldMapArcs,
-  worldMapConnections,
-  worldMapProfileIds,
-  worldMapSource,
-  worldMapView,
-} from "../worldMapContent";
+import { worldMapArcs, worldMapConnections, worldMapView } from "../worldMapContent";
+import { worldMapProfileIds, worldMapSource } from "../worldMapPeople";
 
 const connection = (over: Record<string, unknown> = {}) => ({
   id: "c1",

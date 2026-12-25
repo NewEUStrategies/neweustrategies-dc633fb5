@@ -43,7 +43,7 @@ export function ConversationSearchField({
         onKeyDown={onKeyDown}
         placeholder={label}
         aria-label={label}
-        className="h-9 w-full rounded-[6px] border border-input bg-background !pl-9 !pr-9 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+        className="w-full rounded-[6px] border border-input bg-background !pl-9 !pr-9 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {value !== "" && (
         <button

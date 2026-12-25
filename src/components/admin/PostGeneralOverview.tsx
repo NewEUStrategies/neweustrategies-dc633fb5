@@ -143,7 +143,7 @@ function Chip({
             : "bg-muted text-muted-foreground";
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${cls}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-medium ${cls}`}
     >
       {children}
     </span>

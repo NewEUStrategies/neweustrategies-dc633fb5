@@ -4,10 +4,15 @@
 // zawierać znaczniki inline (<strong>, <em>, <span style="color:…">). Renderer
 // publiczny musi to rozpoznać i wstawić jako HTML - a nie jako tekst - stąd
 // jedno, wspólne miejsce prawdy dla obu stron. Zero `any` / `as any`.
+import { decodeHtmlEntities } from "@/lib/text/cleanExcerpt";
 
-/** Czy string wygląda na inline HTML (a nie zwykły tekst). */
+/**
+ * Czy string wygląda na inline HTML (a nie zwykły tekst). Encja też o tym
+ * świadczy: pole edytowane w kanwie zapisuje „R&D" jako `R&amp;D`, a wypisane
+ * jako tekst pokazywało na stronie dosłowne `&amp;`.
+ */
 export function looksLikeInlineHtml(value: string): boolean {
-  return /<\/?[a-z][\s\S]*>/i.test(value);
+  return /<\/?[a-z][\s\S]*>|&(?:[a-z]+|#\d+|#x[\da-f]+);/i.test(value);
 }
 
 /**
@@ -37,22 +42,27 @@ export function stripParagraphWrapper(html: string): string {
   return inner.join("<br>");
 }
 
+const MEDIA_TAG = /<(?:img|picture|video|audio|iframe|svg|canvas|object|embed|hr|input|math)\b/i;
+
+/** Treść bez tekstu i mediów (białe znaki, `&nbsp;`, `<br>`, puste znaczniki). */
+export function isBlankHtml(html: string): boolean {
+  if (MEDIA_TAG.test(html)) return false;
+  return (
+    html.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;|&#xa0;|[\s\u00a0\u200b\ufeff]/gi, "") === ""
+  );
+}
+
 /** Owija inline HTML w `<p>` na potrzeby dokumentu TipTap. */
 export function toParagraphDoc(inline: string): string {
   return `<p>${inline}</p>`;
 }
 
-/** Zamienia inline HTML na czysty tekst (spisy treści, kotwice, podglądy). */
+/**
+ * Zamienia inline HTML na czysty tekst (spisy treści, kotwice, podglądy).
+ * Znacznik zaczyna się literą: „Wzrost < 5% i spadek > 3%" to zwykły tekst.
+ */
 export function inlineHtmlToText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  return decodeHtmlEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<\/?[a-z][^>]*>/gi, ""))
     .replace(/\s+/g, " ")
     .trim();
 }

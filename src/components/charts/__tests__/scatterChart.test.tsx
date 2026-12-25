@@ -26,6 +26,7 @@ import { HIT_RADIUS_PX } from "@/lib/charts/plot";
 import { SCATTER_MARKER_R, SCATTER_MARKER_STROKE } from "@/lib/charts/kinds/scatter";
 import { ScatterChart } from "../ScatterChart";
 import { Chart } from "../Chart";
+import { labelRect, overlappingLabels } from "./svgLabels";
 
 function cfg(data: Record<string, Json>): ChartConfig {
   return parseChartConfig(data);
@@ -411,11 +412,12 @@ describe("ScatterChart - dwie osie, dwa własne zakresy", () => {
     expect(Math.max(...y)).toBeGreaterThanOrEqual(Math.max(...Y_ROSNIE));
   });
 
-  it("etykieta punktu skrajnego ucieka na lewo, zamiast wyjść za pole rysunku", () => {
+  it("etykieta punktu skrajnego ucieka od krawędzi pola i od podpisu trendu", () => {
     // Punkt o najwyższym `x` zawsze leży u prawej krawędzi, więc etykieta
     // odsunięta w prawo wychodzi za płytę ZAWSZE, a nie w rzadkim przypadku.
     // Nazwa najciekawszej obserwacji jest wtedy ucięta krawędzią karty, czego
-    // sekcja 1 nie dopuszcza.
+    // sekcja 1 nie dopuszcza. Po lewej stoi przy nim podpis trendu, więc nazwa
+    // szuka miejsca nad kropką albo pod nią.
     const { container } = render(
       <ScatterChart
         config={cfg({
@@ -435,12 +437,22 @@ describe("ScatterChart - dwie osie, dwa własne zakresy", () => {
     const etykiety = all(container, "[data-role='point-label']");
     expect(etykiety.length).toBeGreaterThan(0);
     for (const e of etykiety) {
-      expect(num(e, "x")).toBeGreaterThanOrEqual(x);
-      expect(num(e, "x")).toBeLessThanOrEqual(x + w);
+      const { left, right } = labelRect(e);
+      expect(left).toBeGreaterThanOrEqual(x);
+      expect(right).toBeLessThanOrEqual(x + w);
     }
-    const ostatnia = etykiety[etykiety.length - 1];
-    expect(ostatnia.textContent).toBe("Finlandia-Zachodnia");
-    expect(ostatnia.getAttribute("text-anchor")).toBe("end");
+    expect(etykiety[etykiety.length - 1].textContent).toBe("Finlandia-Zachodnia");
+    const trend = all(container, "[data-role='trend-label']");
+    expect(overlappingLabels([...etykiety, ...trend])).toEqual([]);
+  });
+
+  it("kropka nie ma natywnej podpowiedzi obok dymka, a dymek podaje jej nazwę", () => {
+    const { container } = render(<ScatterChart config={cfg(baza(X_ROSNIE, Y_ROSNIE))} lang="pl" />);
+    expect(container.querySelector("circle title")).toBeNull();
+    const { hit } = warstwa(container);
+    const kropka = punkty(container)[2];
+    fireEvent.pointerMove(hit, { clientX: num(kropka, "cx"), clientY: num(kropka, "cy") });
+    expect(dymek(container)).toContain("obs-3");
   });
 
   it("przy osiach stoją NAZWY zmiennych, wzięte z arkusza autora", () => {
@@ -859,6 +871,20 @@ describe("ScatterChart - tabela odcinków trendu w ramce wykresu", () => {
       expect(n.includes("{{"), `nagłówek "${n}" z niewypełnioną wstawką`).toBe(false);
     }
     expect(naglowki.join("|")).toContain("R²");
+  });
+
+  it("R² w tabeli jest ucięte tak samo jak na rysunku, a nie zaokrąglone do jedynki", () => {
+    const values = [1, 2, 3, 4, 5, 6, 7, 8.6];
+    const prawieProsta = { ...arkusz, categories: values.map((_, i) => String(i + 1)) };
+    const { container } = render(
+      <Chart
+        config={parseChartConfig({ ...prawieProsta, series: [{ name: "Marża", values }] })}
+        lang="pl"
+      />,
+    );
+    const rysunek = container.querySelector("[data-role='trend-label']")?.textContent ?? "";
+    expect(rysunek).toContain("R² = 0,99");
+    expect(all(container, "td").map((td) => td.textContent)).toContain("0,99");
   });
 
   it("cały wykres nie wypisuje surowej ścieżki słownika", () => {

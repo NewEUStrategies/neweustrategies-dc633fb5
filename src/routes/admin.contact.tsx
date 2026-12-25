@@ -170,7 +170,7 @@ function Inboxes({ L }: { L: typeof PL }) {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-2 py-1 text-[11px] rounded ${filter === f ? "bg-brand text-brand-foreground" : "hover:bg-muted"}`}
+              className={`px-2 py-1 text-[11px] rounded-[6px] ${filter === f ? "bg-brand text-brand-foreground" : "hover:bg-muted"}`}
             >
               {L.filter[f]}
             </button>
@@ -188,7 +188,7 @@ function Inboxes({ L }: { L: typeof PL }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={L.search}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </div>
         <ul className="flex-1 overflow-y-auto divide-y divide-border max-h-[70vh]">
@@ -204,13 +204,15 @@ function Inboxes({ L }: { L: typeof PL }) {
               >
                 <div className="flex items-center gap-2">
                   {!m.read_at && <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />}
-                  <span className="text-xs font-medium truncate flex-1">{m.subject || m.name}</span>
+                  <span className="text-xs font-medium truncate flex-1">
+                    {m.subject || m.name || m.email}
+                  </span>
                   <span className="text-[10px] text-muted-foreground shrink-0">
                     {new Date(m.created_at).toLocaleDateString()}
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                  {m.name} · {m.email}
+                  {[m.name, m.email].filter(Boolean).join(" · ")}
                 </p>
                 <p className="text-[11px] text-muted-foreground/80 line-clamp-1 mt-0.5">
                   {m.message}

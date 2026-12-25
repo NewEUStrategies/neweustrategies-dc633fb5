@@ -175,7 +175,7 @@ export function ClubHubIdentity({
             {club.can_post_thread ? (
               // Jedyne miejsce w klubie, gdzie wraca marka - reszta modułu jest
               // neutralna, więc to CTA realnie prowadzi wzrok.
-              <Button asChild size="sm" className="club-accent rounded-lg">
+              <Button asChild size="sm" className="club-accent">
                 <Link to="/club/$clubSlug/new" params={{ clubSlug: club.slug }}>
                   <PenLine className="mr-1.5 h-4 w-4" aria-hidden="true" />
                   {t("club.newThread")}
@@ -183,7 +183,7 @@ export function ClubHubIdentity({
               </Button>
             ) : null}
             {showAboutLink ? (
-              <Button asChild size="sm" variant="outline" className="rounded-lg">
+              <Button asChild size="sm" variant="outline">
                 <Link to="/club/$clubSlug/about" params={{ clubSlug: club.slug }}>
                   {t("club.about")}
                 </Link>

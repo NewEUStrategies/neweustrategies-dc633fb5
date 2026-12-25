@@ -149,7 +149,7 @@ export function ProfileSyncCard({ leadId, lang }: { leadId: string; lang: "pl" |
           <Link
             to="/author/$slug"
             params={{ slug: p.slug }}
-            className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid h-7 w-7 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
             title={t("Otwórz profil", "Open profile")}
           >
             <ExternalLink className="h-3.5 w-3.5" />
@@ -227,7 +227,7 @@ export function ProfileSyncCard({ leadId, lang }: { leadId: string; lang: "pl" |
         <Section title={t("Umiejętności", "Skills")} icon={<Sparkles className="h-3.5 w-3.5" />}>
           <div className="flex flex-wrap gap-1">
             {data.skills.slice(0, 12).map((s) => (
-              <span key={s.id} className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
+              <span key={s.id} className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px]">
                 {s.name}
               </span>
             ))}

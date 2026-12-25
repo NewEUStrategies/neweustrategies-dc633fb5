@@ -106,7 +106,7 @@ export function DashboardViewControls({
                 onChange={() => selectPreset(value)}
                 className="peer sr-only"
               />
-              <span className="flex min-h-10 items-center rounded-md border border-transparent px-2.5 text-xs font-medium text-foreground hover:bg-muted peer-checked:border-border peer-checked:bg-muted peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+              <span className="flex min-h-10 items-center rounded-[6px] border border-transparent px-2.5 text-xs font-medium text-foreground hover:bg-muted peer-checked:border-border peer-checked:bg-muted peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
                 {t(`adminDashboard.view.${value}`)}
               </span>
             </label>

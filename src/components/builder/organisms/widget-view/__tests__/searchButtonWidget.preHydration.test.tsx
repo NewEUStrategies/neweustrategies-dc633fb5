@@ -29,14 +29,11 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 const widget = (
   <SearchButtonWidget
     label="Szukaj"
-    mode="dropdown"
-    heading=""
     liveResults={false}
     limit={8}
     lang="pl"
     height={36}
     radius={6}
-    fontSize={14}
   />
 );
 

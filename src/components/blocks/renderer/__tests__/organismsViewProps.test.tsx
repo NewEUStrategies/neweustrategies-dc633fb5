@@ -141,25 +141,14 @@ describe("kontenery", () => {
     expect((padded.container.firstElementChild as HTMLElement).style.padding).toBe("24px");
   });
 
-  it("NAPRAWIONE 2026-10-18: siatka dostaje literalną klasę kolumn 1-6, także dla ułamka", () => {
-    // Klasa `lg:grid-cols-N` JEST tu kontraktem układu: Tailwind generuje tylko
-    // literały widoczne w źródle. Przed poprawką „2.5" dawało nieistniejącą
-    // klasę `lg:grid-cols-2.5` (siatka spadała do 2 kolumn).
+  it("siatka ma całkowitą liczbę kolumn od 1 do 6, także dla ułamka i śmieci w zapisie", () => {
     const cols = (columns: Json) => {
       const { container, unmount } = draw("grid", { columns });
-      const token = (container.firstElementChild?.className ?? "")
-        .split(/\s+/)
-        .find((c) => c.startsWith("lg:grid-cols-"));
+      const count = container.firstElementChild?.getAttribute("data-widget-grid");
       unmount();
-      return token;
+      return count;
     };
-    expect([cols(2.5), cols(99), cols(0), cols("4"), cols("x")]).toEqual([
-      "lg:grid-cols-3",
-      "lg:grid-cols-6",
-      "lg:grid-cols-1",
-      "lg:grid-cols-4",
-      "lg:grid-cols-3",
-    ]);
+    expect([cols(2.5), cols(99), cols(0), cols("4"), cols("x")]).toEqual(["3", "6", "1", "4", "3"]);
   });
 });
 
@@ -212,9 +201,8 @@ describe("adaptery list treści i taksonomii", () => {
   });
 
   it("chmura tagów, kategorie, archiwa i kalendarz dostają opcje z bloku", () => {
-    expect(propsOf("tag-cloud", { count: "12", showCount: true }, "TagCloudView")).toEqual({
+    expect(propsOf("tag-cloud", { count: "12" }, "TagCloudView")).toEqual({
       count: 12,
-      showCount: true,
       lang: "en",
     });
     expect(propsOf("categories-list", { layout: "dropdown" }, "TaxonomyListView")).toMatchObject({
@@ -358,7 +346,7 @@ describe("adaptery kontekstu wpisu i witryny", () => {
     expect(propsOf("site-tagline", {}, "SiteTaglineView")).toHaveProperty("cls");
     expect(propsOf("site-logo", { width: "abc" }, "SiteLogoView").width).toBe(120);
     expect(propsOf("navigation", {}, "NavigationView")).toMatchObject({
-      menuKey: "primary",
+      menuKey: "",
       layout: "horizontal",
     });
     expect(propsOf("breadcrumbs", { showHome: false }, "BreadcrumbsView")).toMatchObject({
@@ -375,7 +363,7 @@ describe("adaptery kontekstu wpisu i witryny", () => {
       label: "",
     });
     expect(propsOf("loginout", {}, "LoginOutView")).toMatchObject({
-      loginHref: "/auth",
+      loginHref: "/login",
       showAvatar: true,
     });
   });

@@ -188,7 +188,7 @@ function SheetView({ source }: { source: ViewerSource }) {
               aria-selected={index === active}
               onClick={() => setActive(index)}
               className={cn(
-                "shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                "shrink-0 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
                 index === active
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-muted",

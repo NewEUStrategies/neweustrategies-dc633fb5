@@ -16,7 +16,7 @@ export function EditorModeToggle({
   return (
     <div className="flex items-center justify-between gap-3 bg-card border border-border rounded-lg p-2 pl-4">
       <div className="text-xs text-muted-foreground">{t("adminPostPanes.editor.editorMode")}</div>
-      <div className="inline-flex rounded-md border border-border bg-background p-0.5">
+      <div className="inline-flex rounded-[6px] border border-border bg-background p-0.5">
         <button
           type="button"
           onClick={() => onEditorChange("blocks")}

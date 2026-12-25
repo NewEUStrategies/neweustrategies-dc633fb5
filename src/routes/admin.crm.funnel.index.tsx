@@ -381,7 +381,7 @@ function FunnelPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={L.search}
-          className="h-9 max-w-xs"
+          className="max-w-xs"
           aria-label={L.search}
         />
         <Select value={audience} onValueChange={(v) => setAudience(v as Audience)}>
@@ -412,8 +412,6 @@ function FunnelPage() {
         <div className="ml-auto">
           <Button
             variant="outline"
-            size="sm"
-            className="h-9"
             onClick={() => void listQ.refetch()}
             disabled={listQ.isFetching}
           >

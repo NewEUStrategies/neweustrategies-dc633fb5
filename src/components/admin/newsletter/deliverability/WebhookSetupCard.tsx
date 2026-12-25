@@ -81,7 +81,7 @@ export function WebhookSetupCard({ setup, locale }: WebhookSetupCardProps) {
         </div>
         <span
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium whitespace-nowrap",
+            "inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap",
             healthy
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
               : setup.webhookConfigured

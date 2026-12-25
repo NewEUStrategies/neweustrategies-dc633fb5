@@ -111,7 +111,7 @@ function ForwardTargets({
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t("chat.searchConversations")}
             aria-label={t("chat.searchConversations")}
-            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>

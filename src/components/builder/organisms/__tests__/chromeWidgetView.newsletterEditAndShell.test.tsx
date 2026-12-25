@@ -6,8 +6,8 @@
 // * NEWSLETTER W KANWIE: tytuł wyzwalacza (warianty `minimal` i `icon`) jest
 //   edytowalny w miejscu i zapis idzie pod klucz JĘZYKA (`title_pl` /
 //   `title_en`) - pomyłka klucza nadpisywałaby drugi język; w kanwie wyzwalacz
-//   NIE jest linkiem (klik nie może nawigować po edytorze), publicznie jest
-//   kotwicą `#newsletter`, a wariant samej ikony ma nazwę dostępną z tytułu,
+//   NIE jest przyciskiem (klik zaznacza widget), publicznie otwiera okienko
+//   z formularzem, a wariant samej ikony ma nazwę dostępną z tytułu,
 // * POWŁOKA TREŚCI ramki (`advanced.contentMaxWidth` / `contentAlign` /
 //   `contentGap` i wyrównanie z panelu stylu): wartości z panelu trafiają na
 //   opakowanie dzieci, a widgety strukturalne (separator) nie są zwijane do
@@ -43,6 +43,22 @@ vi.mock("react-i18next", () => ({
   }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
+
+const h = vi.hoisted(() => ({ settings: { enabled: true } }));
+vi.mock("@/hooks/useNewsletterSettings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useNewsletterSettings")>();
+  return {
+    ...actual,
+    useNewsletterInlineSettings: () => ({
+      isPending: false,
+      data: actual.projectNewsletterInlineSettings({
+        ...actual.defaultNewsletterSettings(),
+        inline_doc: null,
+        ...h.settings,
+      }),
+    }),
+  };
+});
 
 afterEach(cleanup);
 
@@ -94,6 +110,7 @@ describe("newsletter w pasku - edycja tytułu w kanwie", () => {
       { lang: "en", editable: true },
     );
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
     const pole = poleEdycji();
     pole.textContent = "Join us";
     fireEvent.blur(pole);
@@ -112,16 +129,29 @@ describe("newsletter w pasku - edycja tytułu w kanwie", () => {
 });
 
 describe("newsletter w pasku - strona publiczna", () => {
-  it("wariant icon jest kotwicą #newsletter z tytułem obok ikony", () => {
-    renderWidget(newsletter({ variant: "icon", title_pl: "Biuletyn" }));
-    const link = screen.getByRole("link", { name: /Biuletyn/ });
-    expect(link.getAttribute("href")).toBe("#newsletter");
-    expect(screen.queryByRole("textbox")).toBeNull();
-  });
+  // Dawniej był to odnośnik do `#newsletter`, czyli do miejsca, którego nie ma
+  // na zwykłej stronie: klik nic nie robił i nie było gdzie wpisać adresu.
+  it.each([["icon"], ["icon-only"], ["minimal"], ["link"], [undefined]])(
+    "wariant bez formularza (%s) otwiera go w okienku o nazwie z tytułu",
+    (variant) => {
+      h.settings = { enabled: true };
+      renderWidget(newsletter({ ...(variant ? { variant } : {}), title_pl: "Biuletyn" }));
+      expect(document.querySelector("form, a[href]")).toBeNull();
+      const trigger = screen.getByRole("button", { name: "Biuletyn" });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
 
-  it("wariant samej ikony ma nazwę dostępną z tytułu - inaczej czytnik ogłasza pusty link", () => {
-    renderWidget(newsletter({ variant: "icon-only", title_pl: "Biuletyn" }));
-    expect(screen.getByRole("link", { name: "Biuletyn" })).toBeInTheDocument();
+      fireEvent.click(trigger);
+
+      const dialog = screen.getByRole("dialog", { name: "Biuletyn" });
+      expect(dialog.querySelector('form input[type="email"]')).toBeRequired();
+    },
+  );
+
+  it("wyłączony newsletter: okienko mówi o tym zamiast być puste", () => {
+    h.settings = { enabled: false };
+    renderWidget(newsletter({ variant: "icon", title_pl: "Biuletyn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Biuletyn" }));
+    expect(screen.getByRole("status")).toHaveTextContent("newsletterForm.unavailable");
   });
 
   it("pusty tytuł w bazie nie zostawia pustego wyzwalacza - wraca „Newsletter”", () => {

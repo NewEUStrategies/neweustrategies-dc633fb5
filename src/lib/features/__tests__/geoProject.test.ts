@@ -2,16 +2,16 @@ import { describe, it, expect } from "vitest";
 import { makeGeoProjector, corridorPath } from "../geoProject";
 import type { GeoProjectionMeta } from "@/lib/charts/types";
 
-// Metadane projekcji Europy - odczytane z public/geo/europe-50m.v2.json
+// Metadane projekcji Europy - odczytane z public/geo/europe-50m.v3.json
 // (LAEA, środek 52°N/10°E). Trzymać w zgodzie z generatorem, gdyby fit się zmienił.
 const EUROPE_PROJ: GeoProjectionMeta = {
   type: "laea",
   lat0: 52,
   lon0: 10,
-  minX: -0.26391015006089324,
-  minY: -0.39553748746043516,
-  scale: 1141.516660038249,
-  padding: 8,
+  minX: -0.304,
+  minY: -0.384,
+  scale: 1050,
+  padding: 0,
 };
 
 describe("makeGeoProjector", () => {
@@ -22,9 +22,9 @@ describe("makeGeoProjector", () => {
   it("projects the LAEA center to a sensible interior point of the canvas", () => {
     const project = makeGeoProjector(EUROPE_PROJ)!;
     expect(project).toBeTypeOf("function");
-    // Środek projekcji to 10°E/52°N; okno Europy to lon -25..50.5, więc 10°E
-    // wypada nieco na lewo od środka poziomego. Sprawdzamy, że to punkt
-    // wewnętrzny kanwy 960x825 (kalibracja: ~x=309, ~y=345).
+    // Środek projekcji to 10°E/52°N. Kadr sięga po Morze Kaspijskie, więc 10°E
+    // wypada na lewo od środka poziomego. Sprawdzamy, że to punkt
+    // wewnętrzny kanwy 960x825 (kalibracja: ~x=319, ~y=403).
     const center = project(10, 52);
     expect(center.x).toBeGreaterThan(150);
     expect(center.x).toBeLessThan(560);

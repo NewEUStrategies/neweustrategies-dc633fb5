@@ -128,7 +128,7 @@ export function PodcastSettingsPane({ onClose }: { onClose: () => void }) {
                   key={v}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, default_player_variant: v }))}
-                  className={`px-3 py-1.5 text-xs rounded border ${merged.default_player_variant === v ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted"}`}
+                  className={`px-3 py-1.5 text-xs rounded-[6px] border ${merged.default_player_variant === v ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted"}`}
                 >
                   {v === "full"
                     ? t("adminPodcasts.settings.variantFull")

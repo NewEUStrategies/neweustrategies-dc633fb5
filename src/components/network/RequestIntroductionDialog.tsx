@@ -148,7 +148,7 @@ export function RequestIntroductionDialog({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("network.searchPlaceholder")}
-                className="h-9 pl-8 text-sm"
+                className="pl-8 text-sm"
               />
             </div>
             <div className="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-md border border-border bg-background/60">

@@ -531,7 +531,7 @@ export function TrendingTickerPane() {
                 key={v.id}
                 type="button"
                 onClick={() => activate(v.id)}
-                className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1 text-xs transition ${
+                className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs transition ${
                   isActive
                     ? "border-brand bg-brand/10 text-brand font-medium"
                     : "border-border hover:bg-muted"
@@ -557,7 +557,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={duplicateActive}
             disabled={settings.variants.length >= MAX_TICKER_VARIANTS}
           >
@@ -566,7 +565,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={removeActive}
             disabled={settings.variants.length <= 1}
           >
@@ -615,7 +613,7 @@ export function TrendingTickerPane() {
                 key={s}
                 type="button"
                 onClick={() => set("source", s)}
-                className={`rounded-[5px] border px-3 py-2 text-xs transition ${
+                className={`rounded-[6px] border px-3 py-2 text-xs transition ${
                   currentSource === s
                     ? "border-brand bg-brand/10 text-brand font-medium"
                     : "border-border hover:bg-muted"
@@ -750,7 +748,7 @@ export function TrendingTickerPane() {
                     key={d}
                     type="button"
                     onClick={() => set("liveDirection", d)}
-                    className={`rounded-[5px] border px-3 py-2 text-xs transition ${
+                    className={`rounded-[6px] border px-3 py-2 text-xs transition ${
                       (cfg.liveDirection ?? "vertical") === d
                         ? "border-brand bg-brand/10 text-brand font-medium"
                         : "border-border hover:bg-muted"
@@ -790,7 +788,7 @@ export function TrendingTickerPane() {
                   key={f}
                   type="button"
                   onClick={() => set("mixedFill", f)}
-                  className={`rounded-[5px] border px-3 py-2 text-xs transition ${
+                  className={`rounded-[6px] border px-3 py-2 text-xs transition ${
                     (cfg.mixedFill ?? "trending") === f
                       ? "border-brand bg-brand/10 text-brand font-medium"
                       : "border-border hover:bg-muted"
@@ -871,7 +869,7 @@ export function TrendingTickerPane() {
                       type="button"
                       onClick={() => moveSelected(id, -1)}
                       disabled={i === 0}
-                      className="px-1.5 py-0.5 rounded border border-border text-xs hover:bg-muted disabled:opacity-30"
+                      className="px-1.5 py-0.5 rounded-[6px] border border-border text-xs hover:bg-muted disabled:opacity-30"
                       aria-label="Up"
                     >
                       ↑
@@ -880,7 +878,7 @@ export function TrendingTickerPane() {
                       type="button"
                       onClick={() => moveSelected(id, 1)}
                       disabled={i === selectedIds.length - 1}
-                      className="px-1.5 py-0.5 rounded border border-border text-xs hover:bg-muted disabled:opacity-30"
+                      className="px-1.5 py-0.5 rounded-[6px] border border-border text-xs hover:bg-muted disabled:opacity-30"
                       aria-label="Down"
                     >
                       ↓
@@ -888,7 +886,7 @@ export function TrendingTickerPane() {
                     <button
                       type="button"
                       onClick={() => toggleSelected(id)}
-                      className="px-2 py-0.5 rounded border border-destructive/40 text-destructive text-xs hover:bg-destructive/10"
+                      className="px-2 py-0.5 rounded-[6px] border border-destructive/40 text-destructive text-xs hover:bg-destructive/10"
                     >
                       {t.selectedRemove}
                     </button>
@@ -1016,7 +1014,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={undo}
             disabled={past.length === 0}
             title={`${t.undo} (Ctrl+Z)`}
@@ -1027,7 +1024,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={redo}
             disabled={future.length === 0}
             title={`${t.redo} (Ctrl+Shift+Z)`}
@@ -1040,7 +1036,6 @@ export function TrendingTickerPane() {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={cancelChanges}
             disabled={past.length === 0 && future.length === 0}
           >

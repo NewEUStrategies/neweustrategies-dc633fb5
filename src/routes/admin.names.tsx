@@ -803,7 +803,7 @@ function AdminNamesPage() {
                     <td key={field} className="p-2">
                       <Input
                         defaultValue={r[field] ?? ""}
-                        className="h-8 min-w-[120px]"
+                        className="min-w-[120px]"
                         onBlur={(e) => {
                           const v = e.target.value.trim();
                           if (v !== (r[field] ?? "")) {

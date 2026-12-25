@@ -297,16 +297,26 @@ describe("warianty i dostępność", () => {
 
   it("wariant pełny jest domyślny", () => {
     const { container } = render(<InterestsCustomizer />);
-    expect(container.querySelector("section")?.className).toContain("p-6");
+    expect(container.querySelector("section")?.className).not.toContain("p-4");
   });
 
   it("nagłówek można ukryć - widget w builderze ma własny", () => {
     render(<InterestsCustomizer showHeader={false} />);
     expect(screen.queryByText("interests.title")).toBeNull();
-    // Sekcja nadal ma nazwę dla czytnika (aria-labelledby zostaje).
-    expect(document.querySelector("section")?.getAttribute("aria-labelledby")).toBe(
-      "interests-heading",
+    // Sekcja nadal ma nazwę dla czytnika, choć nagłówka już nie ma.
+    expect(screen.getByRole("region", { name: "interests.title" })).toBeInTheDocument();
+  });
+
+  it("dwa widgety na stronie mają osobne nagłówki", () => {
+    render(
+      <>
+        <InterestsCustomizer />
+        <InterestsCustomizer />
+      </>,
     );
+    expect(screen.getAllByRole("region", { name: "interests.title" })).toHaveLength(2);
+    const ids = [...document.querySelectorAll("h2[id]")].map((heading) => heading.id);
+    expect(new Set(ids).size).toBe(2);
   });
 
   it("dodatkowa klasa z konfiguracji widgetu dociera do DOM", () => {

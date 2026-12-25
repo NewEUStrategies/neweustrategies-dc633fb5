@@ -56,6 +56,7 @@ import { RelatedPostsConfigSection } from "@/components/admin/postExperience/mol
 import { RelatedPostsEngineSection } from "@/components/admin/postExperience/molecules/RelatedPostsEngineSection";
 import { PostLayoutGroup } from "@/components/admin/postExperience/molecules/PostLayoutGroup";
 import { RELATED_POSTS_DEFAULTS } from "@/lib/relatedPosts";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import { STANDARD_LAYOUTS, defaultPostLayoutSettings } from "@/lib/postLayouts";
 import type { KeyTakeawaysSettings } from "@/lib/keyTakeaways/settings";
 
@@ -321,6 +322,6 @@ describe("PostLayoutGroup - przypadki brzegowe katalogu presetów", () => {
       "data-preset",
       STANDARD_LAYOUTS[0].id,
     );
-    expect(screen.getAllByText(STANDARD_LAYOUTS[0].label).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(layoutNameKey(STANDARD_LAYOUTS[0].id)).length).toBeGreaterThan(0);
   });
 });

@@ -47,7 +47,7 @@ export const BLOCK_TOUR_STEPS: TourStep[] = [
     anchor: "blocks-canvas",
     titleKey: "admin.onboarding.blocks.canvas.title",
     bodyKey: "admin.onboarding.blocks.canvas.body",
-    placement: "right",
+    placement: "left",
   },
   {
     id: "history",
@@ -61,7 +61,7 @@ export const BLOCK_TOUR_STEPS: TourStep[] = [
     anchor: "blocks-sidebar",
     titleKey: "admin.onboarding.blocks.sidebar.title",
     bodyKey: "admin.onboarding.blocks.sidebar.body",
-    placement: "left",
+    placement: "right",
   },
 ];
 

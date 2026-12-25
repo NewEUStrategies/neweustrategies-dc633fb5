@@ -76,7 +76,7 @@ function TimeColumn({
             data-selected={active}
             onClick={() => onPick(n)}
             className={cn(
-              "shrink-0 rounded-md py-1.5 text-center font-mono text-sm tabular-nums transition-colors",
+              "shrink-0 rounded-[6px] py-1.5 text-center font-mono text-sm tabular-nums transition-colors",
               active
                 ? "bg-primary text-primary-foreground"
                 : "text-foreground hover:bg-accent hover:text-accent-foreground",

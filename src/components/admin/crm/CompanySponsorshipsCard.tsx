@@ -51,7 +51,7 @@ export function CompanySponsorshipsCard({ companyId }: { companyId: string }) {
           {t("adminEventSponsorReport.company.title")}
         </span>
         {query.isError ? null : (
-          <span className="rounded bg-muted px-1.5 py-0 text-[10px] tabular-nums text-foreground">
+          <span className="rounded-[6px] bg-muted px-1.5 py-0 text-[10px] tabular-nums text-foreground">
             {rows.length}
           </span>
         )}

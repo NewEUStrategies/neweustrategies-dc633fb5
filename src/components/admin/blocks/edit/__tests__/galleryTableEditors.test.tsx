@@ -24,11 +24,9 @@ import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { realT } from "@/test/i18nReal";
 import "@/lib/i18n-admin-blocks";
-import { GalleryBlock } from "../Gallery";
 import { TableBlockEdit } from "../Table";
 
 const t = realT("pl");
-const gal = (key: string) => t(`blocks.editors.gallery.${key}`) as string;
 const tab = (key: string) => t(`blocks.editors.table.${key}`) as string;
 
 function blok(type: BlockType, data: Record<string, Json>): Block {
@@ -43,79 +41,6 @@ function ostatniZapis(changes: Block[]): Block {
 // ---------------------------------------------------------------------------
 // Galeria
 // ---------------------------------------------------------------------------
-
-describe("gallery", () => {
-  const start = blok("gallery", {
-    images: [
-      { url: "https://cdn.example.com/1.jpg", alt: "Sala obrad" },
-      { url: "https://cdn.example.com/2.jpg", alt: "Panel", mediaId: "m-2" },
-    ],
-  });
-
-  it("pusty blok pokazuje podpowiedź, a przycisk dokłada pusty obraz; render nie zapisuje", () => {
-    const { changes } = renderEditor(GalleryBlock, blok("gallery", {}));
-    expect(screen.getByText(gal("emptyHint"))).toBeTruthy();
-    expect(changes).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: gal("addImage") }));
-    expect(ostatniZapis(changes).data).toEqual({ images: [{ url: "", alt: "" }] });
-  });
-
-  it("obraz z URL-em ma miniaturę z `alt`, obraz bez URL-a - napis „brak URL”", () => {
-    renderEditor(
-      GalleryBlock,
-      blok("gallery", { images: [{ url: "https://cdn.example.com/1.jpg", alt: "Sala" }, {}] }),
-    );
-    expect(screen.getByRole<HTMLImageElement>("img", { name: "Sala" }).src).toBe(
-      "https://cdn.example.com/1.jpg",
-    );
-    expect(screen.getByText(gal("noUrl"))).toBeTruthy();
-  });
-
-  it("edycja URL drugiego obrazu zmienia TYLKO jego URL - alt i pozostałe pola zostają", () => {
-    // NAPRAWIONE 2026-10-18: zapis przepisywał każdy obraz do `{ url, alt }`,
-    // więc pierwsza poprawka URL-a gubiła po cichu pozostałe pola obrazów
-    // (tu `mediaId` z biblioteki mediów) w CAŁEJ galerii.
-    const { changes } = renderEditor(GalleryBlock, start);
-    fireEvent.change(screen.getAllByPlaceholderText(gal("urlPh"))[1], {
-      target: { value: "https://cdn.example.com/2b.jpg" },
-    });
-    const zapis = ostatniZapis(changes);
-    expect(zapis).toMatchObject({ id: start.id, type: "gallery" });
-    expect(zapis.data.images).toEqual([
-      { url: "https://cdn.example.com/1.jpg", alt: "Sala obrad" },
-      { url: "https://cdn.example.com/2b.jpg", alt: "Panel", mediaId: "m-2" },
-    ]);
-  });
-
-  it("usunięcie zabiera TEN obraz, dopisanie dokłada pusty na końcu", () => {
-    const { changes } = renderEditor(GalleryBlock, start);
-    fireEvent.click(screen.getAllByRole("button", { name: gal("remove") })[0]);
-    expect(ostatniZapis(changes).data.images).toEqual([
-      { url: "https://cdn.example.com/2.jpg", alt: "Panel", mediaId: "m-2" },
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: gal("addImage") }));
-    expect(ostatniZapis(changes).data.images).toEqual([
-      ...(start.data.images as Json[]),
-      { url: "", alt: "" },
-    ]);
-  });
-
-  it("pozycje-nieobiekty są pominięte, a obiekt w miejscu URL-a nie wycieka do pola", () => {
-    // NAPRAWIONE 2026-10-18: `String(obj.url)` dawało „[object Object]” w polu
-    // i jako `src` miniatury. `renderGallery` czyta URL czytnikiem `str` - dla
-    // obiektu to brak URL-a, więc tyle pokazuje i panel.
-    const { container } = renderEditor(
-      GalleryBlock,
-      blok("gallery", { images: ["https://cdn.example.com/luzny.jpg", null, { url: { a: 1 } }] }),
-    );
-    expect(container.textContent).not.toContain("[object Object]");
-    expect(
-      screen.getAllByPlaceholderText<HTMLInputElement>(gal("urlPh")).map((p) => p.value),
-    ).toEqual([""]);
-    expect(screen.getByText(gal("noUrl"))).toBeTruthy();
-    expect(container.querySelector("img")).toBeNull();
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Tabela
@@ -169,6 +94,37 @@ describe("table - odczyt", () => {
       target: { value: "Kraj" },
     });
     expect(ostatniZapis(changes).data.rows).toEqual([["Kraj"]]);
+  });
+});
+
+describe("table - komórki", () => {
+  const dane = blok("table", {
+    header: true,
+    rows: [
+      ["Kraj", "Nakłady"],
+      ["Polska", "4,2"],
+    ],
+  });
+
+  it("czytnik ekranu słyszy, w którym wierszu i kolumnie stoi pole", () => {
+    renderEditor(TableBlockEdit, dane);
+    const nazwa = t("blocks.editors.table.cell", { row: 2, col: 1 }) as string;
+    expect(screen.getByRole("textbox", { name: nazwa })).toHaveValue("Polska");
+  });
+
+  it("nagłówek stoi w `<th>`, jak na stronie", () => {
+    renderEditor(TableBlockEdit, dane);
+    const naglowki = screen.getAllByRole("columnheader");
+    expect(naglowki.map((th) => within(th).getByRole("textbox"))).toHaveLength(2);
+  });
+
+  it("wklejka z kilku wierszy zostaje w komórce jako jeden", () => {
+    const { changes } = renderEditor(TableBlockEdit, dane);
+    fireEvent.change(screen.getAllByRole("textbox")[2], { target: { value: "Polska\ni Litwa" } });
+    expect(ostatniZapis(changes).data.rows).toEqual([
+      ["Kraj", "Nakłady"],
+      ["Polska i Litwa", "4,2"],
+    ]);
   });
 });
 

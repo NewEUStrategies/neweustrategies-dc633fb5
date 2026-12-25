@@ -91,6 +91,10 @@ import {
 import { BAND_CONTRAST_RANGE } from "@/lib/charts/palette";
 import { bandIndex, pointerToPlot } from "@/lib/charts/plot";
 import { estimateLabelWidth } from "@/lib/charts/measureText";
+import type { Point } from "@/lib/charts/smooth";
+import { clipEnds } from "@/lib/charts/pointLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
+import { keepLabels, labelAt, lineSpan } from "@/lib/charts/valueLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -323,6 +327,7 @@ export function FanChart({ config, lang, onSelect, ariaLabel: nazwaZadana }: Fan
   const { ref: revealRef, state: revealState } = useRevealOnScroll<HTMLDivElement>(config.animate, {
     onMount: true,
   });
+  const textWidth = useTextWidth();
   const [active, setActive] = useState<number | null>(null);
   // Identyfikatory bez dwukropków: `useId` daje je z dwukropkami, a taki
   // napis nie jest poprawnym selektorem ani poprawnym celem `url(#...)`.
@@ -430,13 +435,9 @@ export function FanChart({ config, lang, onSelect, ariaLabel: nazwaZadana }: Fan
   // Ile etykiet kroku zmieści się bez nachodzenia. Pierwsza i OSTATNIA są
   // podpisane zawsze: bez ostatniej nie wiadomo, dokąd sięga prognoza.
   const krokEtykiet = useMemo(() => {
-    let najszersza = 1;
-    for (const s of kroki) {
-      const w = estimateLabelWidth(s.label, FONT_AXIS);
-      if (w > najszersza) najszersza = w;
-    }
+    const najszersza = Math.max(1, ...kroki.map((s) => textWidth(s.label, FONT_AXIS)));
     return Math.max(1, Math.ceil((najszersza + STEP_LABEL_GAP) / Math.max(krok, 1)));
-  }, [kroki, krok]);
+  }, [kroki, krok, textWidth]);
 
   /**
    * Czy krok `i` dostaje podpis.
@@ -453,7 +454,25 @@ export function FanChart({ config, lang, onSelect, ariaLabel: nazwaZadana }: Fan
    */
   const ostatniKrok = kroki.length - 1;
   const pokazEtykiete = (i: number): boolean =>
-    i === ostatniKrok || (i % krokEtykiet === 0 && ostatniKrok - i >= krokEtykiet);
+    i === 0 || i === ostatniKrok || (i % krokEtykiet === 0 && ostatniKrok - i >= krokEtykiet);
+  // Skrajne podpisy wsuwają się do rysunku, zamiast wyjść za kartę, a za długie na to są
+  // skracane; sąsiad, na którego weszłyby po przesunięciu, ustępuje.
+  const szerokosc = (napis: string): number => textWidth(napis, FONT_AXIS);
+  const napisy = clipEnds(
+    kroki.map((s) => s.label),
+    width - STEP_LABEL_GAP,
+    szerokosc,
+  );
+  const etykietyKrokow = keepLabels(
+    kroki.flatMap((s, i) => {
+      if (!pokazEtykiete(i)) return [];
+      const w = szerokosc(napisy[i]);
+      const x = Math.min(width - w / 2, Math.max(w / 2, wzdluz(s.index)));
+      const y = PAD_TOP + innerH + 16;
+      const napis = labelAt(napisy[i], x, y, "middle", w, FONT_AXIS);
+      return [{ index: s.index, pelny: s.label, ...napis }];
+    }),
+  );
 
   /**
    * SLOT KOLORU CAŁEGO WACHLARZA.
@@ -717,6 +736,26 @@ export function FanChart({ config, lang, onSelect, ariaLabel: nazwaZadana }: Fan
   const czynny = active === null ? null : (kroki[active] ?? null);
   const granica = model.boundary;
   const granicaX = granica === null ? null : wzdluz(granica.separatorAt);
+  // Podpis, który za granicą wyszedłby poza rysunek, staje przed nią, a gdy tam są podziałki osi
+  // albo ścieżka - przy prawej krawędzi rysunku.
+  const podpisPrognozy = (x: number, anchor: "start" | "end") => {
+    const napis = t("forecast.label");
+    return labelAt(napis, x, PAD_TOP + 11, anchor, textWidth(napis, FONT_AXIS), FONT_AXIS);
+  };
+  const przedGranica = podpisPrognozy((granicaX ?? 0) - SEPARATOR_LABEL_GAP, "end");
+  const wolnePrzed =
+    przedGranica.left >= padLeft &&
+    model.centralSegments.every((segment) => {
+      const bieg = lineSpan(
+        segment.map((p): Point => [wzdluz(p.index), value(p.value)]),
+        przedGranica.left,
+        przedGranica.right,
+      );
+      return bieg === null || bieg.top > przedGranica.bottom;
+    });
+  const zaGranica = podpisPrognozy((granicaX ?? 0) + SEPARATOR_LABEL_GAP, "start");
+  const podpisGranicy =
+    zaGranica.right <= width ? zaGranica : wolnePrzed ? przedGranica : podpisPrognozy(width, "end");
   const strefaOd = granica === null ? null : wzdluz(granica.zoneFrom);
   const strefaSzer = strefaOd === null ? 0 : Math.max(0, padLeft + innerW - strefaOd);
 
@@ -1016,12 +1055,17 @@ export function FanChart({ config, lang, onSelect, ariaLabel: nazwaZadana }: Fan
                 className="neh-forecast-divider"
               />
               <text
-                x={granicaX + SEPARATOR_LABEL_GAP}
-                y={PAD_TOP + 11}
+                x={podpisGranicy.x}
+                y={podpisGranicy.y}
+                textAnchor={podpisGranicy.anchor}
                 fontSize={FONT_AXIS}
                 fill="var(--chart-ink3)"
+                stroke="var(--card)"
+                strokeWidth={3}
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
-                {t("forecast.label")}
+                {podpisGranicy.text}
               </text>
             </g>
           )}
@@ -1039,20 +1083,19 @@ export function FanChart({ config, lang, onSelect, ariaLabel: nazwaZadana }: Fan
             />
           )}
 
-          {kroki.map((s, i) =>
-            pokazEtykiete(i) ? (
-              <text
-                key={`e${s.index}`}
-                x={wzdluz(s.index)}
-                y={PAD_TOP + innerH + 16}
-                textAnchor="middle"
-                fontSize={FONT_AXIS}
-                fill="var(--chart-ink3)"
-              >
-                {s.label}
-              </text>
-            ) : null,
-          )}
+          {etykietyKrokow.map((e) => (
+            <text
+              key={`e${e.index}`}
+              x={e.x}
+              y={e.y}
+              textAnchor="middle"
+              fontSize={FONT_AXIS}
+              fill="var(--chart-ink3)"
+            >
+              {e.text}
+              {e.text !== e.pelny && <title>{e.pelny}</title>}
+            </text>
+          ))}
 
           {/* Warstwa trafień na CAŁE pole rysunku (sekcja 6: strefa trafienia
               nigdy nie jest kształtem elementu). */}

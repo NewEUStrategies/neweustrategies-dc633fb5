@@ -15,11 +15,14 @@
 // którego czytelnik nie widzi) renderuje `null`, a nie ramkę z komunikatem:
 // karta „nie masz dostępu" na stronie głównej ujawnia istnienie klubu
 // zamkniętego dokładnie tym, przed kim jest zamknięty. Redaktor widzi
-// podpowiedź w panelu, czytelnik - nic.
+// powód w kanwie (`CanvasHint`), czytelnik - nic.
 //
 // i18n PL/EN, tokeny motywu, 6px rounding - jak w pozostałych widgetach.
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-public";
 import { AppLink } from "@/components/atoms/AppLink";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { MessagesSquare, Users } from "@/lib/lucide-shim";
 import type { WidgetContent } from "@/lib/builder/types";
 import { clubCardQueryOptions, clubThreadsQueryOptions } from "@/lib/builder/clubsQuery";
@@ -35,16 +38,30 @@ const HEADING_FALLBACK: Record<Lang, string> = {
   pl: "Dyskusje w klubach",
   en: "Club discussions",
 };
-const MEMBERS_LABEL: Record<Lang, string> = { pl: "członków", en: "members" };
-const THREADS_LABEL: Record<Lang, string> = { pl: "wątków", en: "topics" };
+
+/** Dlaczego klubu nie widać: brak adresu, awaria odczytu albo zły adres. */
+export function ClubMissingHint({ slug, failed }: { slug: string; failed: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <CanvasHint>
+      {!slug.trim()
+        ? t("builder.canvasHint.clubPick")
+        : failed
+          ? t("builder.canvasHint.loadFailed")
+          : t("builder.canvasHint.clubGone", { slug })}
+    </CanvasHint>
+  );
+}
 
 export function ClubCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const slug = getStr(c, "clubSlug");
   const showStats = getBool(c, "showStats", true);
   const cta = locStr(c, "ctaLabel", lang) || CTA_FALLBACK[lang];
 
-  const { data } = useQuery(clubCardQueryOptions(slug));
-  if (!data) return null;
+  const { t } = useTranslation();
+  const { data, isLoading, isError } = useQuery(clubCardQueryOptions(slug));
+  if (isLoading) return null;
+  if (!data) return <ClubMissingHint slug={slug} failed={isError} />;
 
   const name = lang === "pl" ? data.name_pl || data.name_en : data.name_en || data.name_pl;
   const tagline =
@@ -79,11 +96,11 @@ export function ClubCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              {data.member_count} {MEMBERS_LABEL[lang]}
+              {t("widgetCounts.members", { count: data.member_count, lng: lang })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <MessagesSquare className="h-3.5 w-3.5" aria-hidden="true" />
-              {data.thread_count} {THREADS_LABEL[lang]}
+              {t("widgetCounts.topics", { count: data.thread_count, lng: lang })}
             </span>
           </div>
         ) : null}
@@ -99,13 +116,23 @@ export function ClubThreadsView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const policyArea = getStr(c, "policyArea");
   const limit = getNum(c, "limit", 4);
 
-  const { data } = useQuery(clubThreadsQueryOptions({ sort, policyArea, limit }));
+  const { t } = useTranslation();
+  const { data, isPending, isError } = useQuery(
+    clubThreadsQueryOptions({ sort, policyArea, limit }),
+  );
+  if (isPending) return null;
   const rows = data ?? [];
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    return (
+      <CanvasHint>
+        {t(isError ? "builder.canvasHint.loadFailed" : "builder.canvasHint.clubThreadsEmpty")}
+      </CanvasHint>
+    );
+  }
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">{heading}</h2>
+      <h2 className="cms-block-heading text-foreground">{heading}</h2>
       <ul className="space-y-2">
         {rows.map((row) => (
           <li key={row.thread_id}>

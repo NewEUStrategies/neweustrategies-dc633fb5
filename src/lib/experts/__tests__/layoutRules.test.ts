@@ -33,7 +33,7 @@ describe("expertLayoutCssVars - sanityzacja kolorów", () => {
     // przy zapisie: gdyby taka wartość przeszła, ekspert dopisałby dowolne
     // reguły CSS do własnej strony publicznej.
     const hostile = "red; } body { display: none; } .x {";
-    expect(vars(settings({ accent_color: hostile }))["--pv-accent"]).toBe("hsl(var(--brand))");
+    expect(vars(settings({ accent_color: hostile }))["--pv-accent"]).toBe("var(--brand)");
   });
 
   it("kolor z adresem URL nie przechodzi", () => {
@@ -44,7 +44,7 @@ describe("expertLayoutCssVars - sanityzacja kolorów", () => {
 
   it("brak koloru daje neutralne wartości domyślne, nie puste tokeny", () => {
     const result = vars(settings());
-    expect(result["--pv-accent"]).toBe("hsl(var(--brand))");
+    expect(result["--pv-accent"]).toBe("var(--brand)");
     expect(result["--pv-hero-bg"]).toBe("transparent");
     expect(result["--pv-hero-text"]).toBe("inherit");
   });
@@ -81,12 +81,12 @@ describe("expertLayoutCssVars - tryb ciemny", () => {
     // Świadome zachowanie: kolor dobrany do jasnego tła bywa nieczytelny na
     // ciemnym, więc lepiej oddać stronę motywowi niż wymusić zły kontrast.
     const input = settings({ accent_color: "#111111", accent_color_dark: null });
-    expect(vars(input, "dark")["--pv-accent"]).toBe("hsl(var(--brand))");
+    expect(vars(input, "dark")["--pv-accent"]).toBe("var(--brand)");
   });
 
   it("wrogi kolor w wariancie ciemnym też jest przycinany", () => {
     const input = settings({ accent_color_dark: 'red"; } * { display:none' });
-    expect(vars(input, "dark")["--pv-accent"]).toBe("hsl(var(--brand))");
+    expect(vars(input, "dark")["--pv-accent"]).toBe("var(--brand)");
   });
 });
 

@@ -134,7 +134,7 @@ export function MemberProfileView({
               to="/author/$slug"
               params={{ slug: profile.slug }}
               data-member-author-link
-              className="inline-flex h-8 items-center rounded-[6px] bg-primary px-3 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 motion-reduce:transition-none"
+              className="inline-flex h-8 items-center rounded-[6px] border border-transparent bg-primary px-3 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 motion-reduce:transition-none"
             >
               {t("memberProfile.authorProfile")}
             </Link>

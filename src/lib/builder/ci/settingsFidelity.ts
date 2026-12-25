@@ -27,6 +27,7 @@
 // Moduł jest czysty (bez Reacta, DOM-u i I/O) - żeby generator próbek i logika
 // różnicy dały się testować bez montowania czegokolwiek.
 import type { Json, WidgetContent } from "../types";
+import { storedNumber } from "../schemaFieldValue";
 import type { SchemaField } from "../schemas";
 
 /** Języki treści buildera. Każde pole i18n żyje jako para `${key}_pl|_en`. */
@@ -167,6 +168,12 @@ const PROBE_LIST_ITEMS: ReadonlyArray<string> = [
   "https://example.org/probe-3.jpg",
 ];
 
+/**
+ * Kategoria i tag, które ISTNIEJĄ w danych bramki (`UNIVERSAL_ROW.slug`). Filtr
+ * po nieznanym słowie daje pustą listę, a pusta lista nie czyta swojego wyglądu.
+ */
+const PROBE_TERM = "stub-1";
+
 /** Który koniec zakresu wstawić w pola liczbowe danej próbki. */
 type NumberEdge = "default" | "min" | "max";
 
@@ -213,7 +220,7 @@ function probeEntries(
     case "bool":
       return { [key]: bools };
     case "number":
-      return { [key]: num() };
+      return { [key]: storedNumber(field, num()) };
     // Schemat barw mapy jest listą wyboru z własną kontrolką - próbka ta sama.
     case "select":
     case "mapScheme": {
@@ -239,6 +246,29 @@ function probeEntries(
       return { [key]: "Etykieta,Wartość\nA,1\nB,2" };
     case "mapData":
       return { [key]: "PL; 1\nDE; 2" };
+    case "date":
+      return { [key]: "2026-06-30" };
+    case "topics":
+      return { [key]: ["probe"] };
+    case "categories":
+    case "tags":
+      return { [key]: PROBE_TERM };
+    case "profile":
+    case "club":
+    case "clubTopic":
+      return { [key]: "probe" };
+    case "menu":
+      return { [key]: "main" };
+    // Cały region: tak rysuje się mapa bez wskazanych państw.
+    case "mapFocus":
+      return { [key]: "" };
+    // Żaden wpis nie jest wskazany, więc lista pokazuje wszystkie pasujące.
+    case "posts":
+      return { [key]: "" };
+    case "focalPoint":
+      return { [key]: "50% 50%" };
+    case "formFields":
+      return { [key]: [{ id: "probe", type: "text", labelPl: "Próbka", labelEn: "Probe" }] };
     case "textarea":
     case "text":
     default:

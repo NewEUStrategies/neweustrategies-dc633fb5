@@ -9,12 +9,14 @@ import { lazy, memo, Suspense, useEffect, useId, useRef, useState } from "react"
 import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight } from "@/lib/lucide-shim";
 // `MenuIcon` = `DynamicIcon` z `allowFull={false}`: nieznana nazwa ikony rysuje
 // `Circle` z zestawu kuratorowanego, zamiast dociągać pełny rejestr lucide
 // (109 KB gzip) w bocie menu, które jedzie na każdej stronie.
 import { MenuIcon as DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { AppLink } from "@/components/atoms/AppLink";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { useAuth } from "@/hooks/useAuth";
 import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import { megaFeaturedPostQueryOptions } from "@/lib/menus/megaFeatured";
@@ -64,6 +66,13 @@ import {
   type SiteMenuNode as TreeNode,
 } from "@/lib/menus/siteMenu";
 import { useMenuBarFit } from "@/components/menu/useMenuBarFit";
+
+/**
+ * Odnośnik menu to przycisk nawigacji, nie link w tekście: klasa z „button"
+ * wyłącza regułę koloru linków w treści (`globalColors.ts`), więc w treści
+ * strony pozycje z panelem i bez panelu mają ten sam kolor.
+ */
+const NAV_LINK = "menu-button";
 
 export type { SiteMenuLang };
 
@@ -377,7 +386,7 @@ function DesktopItem({
           target={itemTarget(node)}
           rel={menuItemRel(node)}
           data-site-menu-top-level
-          className="inline-flex min-h-11 items-center gap-1.5 rounded py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground"
+          className={`${NAV_LINK} inline-flex min-h-11 items-center gap-1.5 rounded-[6px] py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground`}
         >
           {node.icon ? (
             <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -417,7 +426,7 @@ function DesktopItem({
           if (panelKindFor(node) === "mega") warmMegaPanel();
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {node.icon ? (
           <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -533,7 +542,7 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
         <AppLink
           href={itemHref(node)}
           target={itemTarget(node)}
-          className="flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-medium"
+          className={`${NAV_LINK} flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-medium`}
         >
           {node.icon ? (
             <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -565,7 +574,7 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
               href={itemHref(node)}
               target={itemTarget(node)}
               rel={menuItemRel(node)}
-              className="flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:text-brand"
+              className={`${NAV_LINK} flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:text-brand`}
             >
               {node.icon ? (
                 <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -581,7 +590,7 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
               <li key={`m-${i}`}>
                 <AppLink
                   href={lnk.href}
-                  className="block min-h-10 px-3 py-2.5 text-sm text-foreground/80"
+                  className={`${NAV_LINK} block min-h-10 px-3 py-2.5 text-sm text-foreground/80`}
                 >
                   {lnk.label}
                 </AppLink>
@@ -608,7 +617,8 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
 /* -------------------------------- Component ------------------------------ */
 
 function SiteMenuImpl({ menuKey, lang, mobile }: Props) {
-  const { data, isPending } = useQuery(menuWithItemsQueryOptions(menuKey || "main"));
+  const { t } = useTranslation();
+  const { data, isPending, isError } = useQuery(menuWithItemsQueryOptions(menuKey || "main"));
   // Widoczność per stan zalogowania (np. „Zarejestruj się" tylko dla gości).
   // Sesja na SSR i w PIERWSZYM renderze klienta jest `null`, więc znacznik
   // serwera zgadza się z hydratacją, a pozycje tylko-dla-zalogowanych
@@ -643,11 +653,9 @@ function SiteMenuImpl({ menuKey, lang, mobile }: Props) {
       );
     }
     return (
-      <div className="text-xs text-muted-foreground">
-        {lang === "en"
-          ? "Menu is empty. Configure it in Admin → Appearance → Menu."
-          : "Menu jest puste. Skonfiguruj je w Admin → Wygląd → Menu."}
-      </div>
+      <CanvasHint>
+        {t(isError ? "builder.canvasHint.menuLoadFailed" : "builder.canvasHint.menuEmpty")}
+      </CanvasHint>
     );
   }
 

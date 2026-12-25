@@ -87,6 +87,7 @@ const PLAIN = [
       "newsletterForm",
       "newsletterStatus",
       "postFooter",
+      "widgetCounts",
     ],
   },
   {

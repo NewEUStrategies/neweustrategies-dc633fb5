@@ -2,6 +2,8 @@
 // client unlock hook and the article renderer so the "is this body locked?"
 // decision lives in exactly one place and is unit-testable without a DB or DOM.
 import type { AccessMode } from "@/hooks/useContentAccess";
+import { visibleBlocks } from "@/lib/blocks/nested";
+import type { LocalizedBlocks } from "@/lib/blocks/types";
 
 /** The gated body columns of a post/page, as returned by `get_entity_content`. */
 export interface BodyParts {
@@ -18,6 +20,16 @@ export const EMPTY_BODY: BodyParts = {
   builder_data: null,
   blocks_data: null,
 };
+
+/** Ukryty blok zostaje w edytorze: bez tego jego treść była w źródle strony. */
+export function withoutHiddenBlocks(blocksData: unknown): unknown {
+  if (!blocksData || typeof blocksData !== "object" || Array.isArray(blocksData)) return blocksData;
+  const docs = Object.entries(blocksData as Partial<LocalizedBlocks>).map(([lang, doc]) => [
+    lang,
+    Array.isArray(doc?.blocks) ? { ...doc, blocks: visibleBlocks(doc.blocks) } : doc,
+  ]);
+  return Object.fromEntries(docs);
+}
 
 /** `true` for modes that require entitlement (everything except `public`). */
 export function isGatedMode(mode: AccessMode | null | undefined): boolean {

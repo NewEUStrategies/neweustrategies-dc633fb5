@@ -18,7 +18,15 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // 3. Warianty (`card` / `flat` / `inline`) renderują się REALNIE inaczej;
 //    historyczne wartości `plain` i `split` są mapowane na `flat` / `card`.
 
-import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   buildSignupMetadata,
@@ -48,10 +56,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, User, KeyRound, ShieldCheck, LogIn } from "lucide-react";
 
 import { toast } from "sonner";
-import { asNumInRange, asStr } from "@/lib/content-model/contentValue";
+import { readAccountHref } from "@/lib/content-model/accountLinks";
+import { asNumInRange } from "@/lib/content-model/contentValue";
 import {
   AUTH_LAYOUT,
   AUTH_SHELL_CLASS,
+  AUTH_SHELL_WIDTH,
   pickAuthText,
   readAuthFlag,
   readAuthVariant,
@@ -109,6 +119,7 @@ function AuthShell({ variant, children }: { variant: AuthVariant; children: Reac
     <section
       data-auth-variant={variant}
       className={cx("auth-shell not-prose min-w-0", AUTH_SHELL_CLASS[variant])}
+      style={AUTH_SHELL_WIDTH[variant]}
     >
       {children}
     </section>
@@ -140,7 +151,10 @@ function Header({
       </span>
       <div className="min-w-0">
         {title && (
-          <h2 className={cx("m-0 font-semibold tracking-tight", compact ? "text-base" : "text-xl")}>
+          // `m-0!`: odstęp nagłówków artykułu spychał tytuł pod ikonę.
+          <h2
+            className={cx("m-0! font-semibold tracking-tight", compact ? "text-base" : "text-xl")}
+          >
             {title}
           </h2>
         )}
@@ -188,7 +202,12 @@ function PasswordField({
   className?: string;
 }) {
   return (
-    <div className={cx("relative", className)}>
+    // Ikona leży na polu, więc bierze kolor strony, a nie sekcji.
+    <div
+      className={cx("relative", className)}
+      data-own-surface=""
+      style={withToggle ? ({ "--field-end": "2.75rem" } as CSSProperties) : undefined}
+    >
       <FloatingInput
         placeholder={phOrNone(placeholder)}
         id={id}
@@ -199,13 +218,12 @@ function PasswordField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         label={label}
-        className={withToggle ? "pr-11" : undefined}
       />
       {withToggle && (
         <button
           type="button"
           onClick={onToggle}
-          className="absolute right-2 top-[calc(50%-2px)] -translate-y-1/2 p-1.5 text-muted-foreground hover:text-foreground"
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-muted-foreground hover:text-foreground"
           aria-label={revealed ? hideLabel : showLabel}
         >
           {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -239,7 +257,7 @@ function CheckboxRow({
         onCheckedChange={(v) => onChange(Boolean(v))}
         required={required}
       />
-      <span className="flex-1 min-w-0">{children}</span>
+      <span className="flex-1 min-w-0 whitespace-pre-line">{children}</span>
     </label>
   );
 }
@@ -259,9 +277,10 @@ function OAuthGoogleBlock({
 }) {
   return (
     <div className={className}>
-      <div className="relative my-2 text-center text-xs text-muted-foreground">
-        <span className="bg-card px-2 relative z-10">{orLabel}</span>
-        <span className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      <div className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        {orLabel}
+        <span className="h-px flex-1 bg-border" />
       </div>
       <Button type="button" variant="outline" className="w-full" onClick={onClick} disabled={busy}>
         {googleLabel}
@@ -325,6 +344,7 @@ function CustomAuthFields({
   wide: string;
   selectPlaceholder: string;
 }) {
+  const uid = useId();
   if (!fields.length) return null;
   return (
     <>
@@ -332,6 +352,7 @@ function CustomAuthFields({
         const label = pickLabel(field, lang);
         const placeholder = pickPlaceholder(field, lang);
         const name = `custom_${field.id}`;
+        const id = `${uid}-${name}`;
         const error = errors[field.id];
         if (field.type === "checkbox") {
           return (
@@ -350,11 +371,11 @@ function CustomAuthFields({
         if (field.type === "select") {
           return (
             <div key={field.id} className={cx("min-w-0", wide)}>
-              <label className="mb-1 block text-xs text-muted-foreground" htmlFor={name}>
+              <label className="mb-1 block text-xs text-muted-foreground" htmlFor={id}>
                 {label}
               </label>
               <PlatformSelect
-                id={name}
+                id={id}
                 name={name}
                 required={field.required}
                 aria-invalid={error ? true : undefined}
@@ -379,7 +400,7 @@ function CustomAuthFields({
             <FloatingTextarea
               key={field.id}
               containerClassName={wide || undefined}
-              id={name}
+              id={id}
               name={name}
               label={label}
               required={field.required}
@@ -392,7 +413,7 @@ function CustomAuthFields({
           <FloatingInput
             placeholder={phOrNone(placeholder)}
             key={field.id}
-            id={name}
+            id={id}
             name={name}
             type={field.type}
             label={label}
@@ -409,7 +430,6 @@ function CustomAuthFields({
 /* ---------------- LOGIN ---------------- */
 
 interface LoginData extends BaseData {
-  showRemember?: unknown;
   showShowPassword?: unknown;
   showForgot?: unknown;
   showRegister?: unknown;
@@ -423,7 +443,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(true);
+  const uid = useId();
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -439,7 +459,6 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
     () => ({
       email: t("authForms.emailLabel"),
       password: t("authForms.passwordLabel"),
-      remember: t("authForms.remember"),
       show: t("authForms.showPassword"),
       hide: t("authForms.hidePassword"),
       forgot: t("authForms.forgot"),
@@ -502,10 +521,8 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
   const emailPlaceholder = pickLang(data, "emailPlaceholder", lang, "name@example.com");
   const pwdLabel = pickLang(data, "passwordLabel", lang, L.password);
   const pwdPlaceholder = pickLang(data, "passwordPlaceholder", lang, "");
-  const rememberLabel = pickLang(data, "rememberLabel", lang, L.remember);
 
   const showToggle = readAuthFlag(data, ["showShowPassword"], true);
-  const showRemember = readAuthFlag(data, ["showRemember"], true);
   const showForgot = readAuthFlag(data, ["showForgot"], true);
   const showRegister = readAuthFlag(data, ["showRegister"], true);
   const showGoogle = readAuthFlag(data, ["showOAuthGoogle"], true);
@@ -513,10 +530,10 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
   return (
     <AuthShell variant={variant}>
       <Header title={title} subtitle={subtitle} Icon={LogIn} variant={variant} />
-      <form onSubmit={submit} className={layout.form} noValidate>
+      <form onSubmit={submit} {...layout.form} noValidate>
         <FloatingInput
           placeholder={phOrNone(emailPlaceholder)}
-          id="auth-email"
+          id={`${uid}-auth-email`}
           type="email"
           autoComplete="email"
           required
@@ -525,7 +542,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
           label={emailLabel}
         />
         <PasswordField
-          id="auth-password"
+          id={`${uid}-auth-password`}
           label={pwdLabel}
           placeholder={pwdPlaceholder}
           value={password}
@@ -539,21 +556,11 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
           hideLabel={L.hide}
         />
 
-        {(showRemember || showForgot) && (
+        {showForgot && (
           <div className={layout.meta}>
-            {showRemember ? (
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox checked={remember} onCheckedChange={(v) => setRemember(Boolean(v))} />
-                <span>{rememberLabel}</span>
-              </label>
-            ) : (
-              <span />
-            )}
-            {showForgot && (
-              <Link to={asStr(data.forgotHref) || "?mode=reset"} className="form-link">
-                {L.forgot}
-              </Link>
-            )}
+            <Link to={readAccountHref(data.forgotHref, "reset")} className="form-link">
+              {L.forgot}
+            </Link>
           </div>
         )}
         <SubscribeButton
@@ -575,7 +582,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
         )}
         {showRegister && (
           <p className={cx("text-center text-sm text-muted-foreground m-0", layout.wide)}>
-            <Link to={asStr(data.registerHref) || "?mode=signup"} className="form-link">
+            <Link to={readAccountHref(data.registerHref, "signup")} className="form-link">
               {L.register}
             </Link>
           </p>
@@ -731,7 +738,8 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
   // zgód. Bez opublikowanej wersji widget działa jak dotąd.
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsError, setTermsError] = useState(false);
-  const termsHintId = useId();
+  const uid = useId();
+  const termsHintId = `${uid}-terms-hint`;
   const { version: termsVersion } = useCurrentTermsVersion(true);
   const termsBlocked = termsVersion !== null && !termsAccepted;
 
@@ -956,12 +964,12 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
   return (
     <AuthShell variant={variant}>
       <Header title={title} subtitle={subtitle} Icon={User} variant={variant} />
-      <form onSubmit={submit} className={layout.form} noValidate>
+      <form onSubmit={submit} {...layout.form} noValidate>
         {fields.map((field) => (
           <FloatingInput
             placeholder={phOrNone(field.placeholder)}
             key={field.def.key}
-            id={field.def.id}
+            id={`${uid}-${field.def.id}`}
             type={field.def.inputType}
             autoComplete={field.def.autoComplete}
             required={field.required}
@@ -971,7 +979,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
           />
         ))}
         <PasswordField
-          id="reg-password"
+          id={`${uid}-reg-password`}
           label={pwdLabel}
           placeholder={pwdPlaceholder}
           value={password}
@@ -988,7 +996,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
         {showConfirm && (
           <FloatingInput
             placeholder={phOrNone(confirmPlaceholder)}
-            id="reg-confirm"
+            id={`${uid}-reg-confirm`}
             type={showPw ? "text" : "password"}
             autoComplete="new-password"
             required={requireConfirm}
@@ -1071,7 +1079,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
           />
         )}
         <p className={cx("text-center text-sm text-muted-foreground m-0", layout.wide)}>
-          <Link to={asStr(data.loginHref) || "?mode=signin"} className="form-link">
+          <Link to={readAccountHref(data.loginHref, "signin")} className="form-link">
             {L.login}
           </Link>
         </p>
@@ -1088,6 +1096,7 @@ interface LostPasswordData extends BaseData {
 
 export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; lang: Lang }) {
   const { t } = useTranslation();
+  const uid = useId();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -1150,10 +1159,10 @@ export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; l
           {successText}
         </div>
       ) : (
-        <form onSubmit={submit} className={layout.form} noValidate>
+        <form onSubmit={submit} {...layout.form} noValidate>
           <FloatingInput
             placeholder={phOrNone(emailPlaceholder)}
-            id="lost-email"
+            id={`${uid}-lost-email`}
             type="email"
             autoComplete="email"
             required
@@ -1171,7 +1180,7 @@ export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; l
             {submitLabel}
           </SubscribeButton>
           <p className={cx("text-center text-sm text-muted-foreground m-0", layout.wide)}>
-            <Link to={asStr(data.loginHref) || "?mode=signin"} className="form-link">
+            <Link to={readAccountHref(data.loginHref, "signin")} className="form-link">
               {L.login}
             </Link>
           </p>
@@ -1187,6 +1196,7 @@ type ResetPasswordData = BaseData;
 
 export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData; lang: Lang }) {
   const { t } = useTranslation();
+  const uid = useId();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -1264,7 +1274,7 @@ export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData;
     <AuthShell variant={variant}>
       <Header title={title} subtitle={subtitle} Icon={ShieldCheck} variant={variant} />
       {!ready ? (
-        <div className="rounded-md border border-brand/30 bg-brand/10 px-4 py-3 text-sm text-brand-ink dark:text-brand">
+        <div className="rounded-md border border-brand/30 bg-brand/10 px-4 py-3 text-sm text-foreground">
           {L.noToken}
         </div>
       ) : saved ? (
@@ -1272,9 +1282,9 @@ export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData;
           {successText}
         </div>
       ) : (
-        <form onSubmit={submit} className={layout.form} noValidate>
+        <form onSubmit={submit} {...layout.form} noValidate>
           <PasswordField
-            id="rs-password"
+            id={`${uid}-rs-password`}
             label={pwdLabel}
             placeholder={pwdPlaceholder}
             value={password}
@@ -1291,7 +1301,7 @@ export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData;
           {showConfirm && (
             <FloatingInput
               placeholder={phOrNone(confirmPlaceholder)}
-              id="rs-confirm"
+              id={`${uid}-rs-confirm`}
               type={showPw ? "text" : "password"}
               autoComplete="new-password"
               required={requireConfirm}

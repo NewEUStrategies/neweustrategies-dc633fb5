@@ -55,7 +55,7 @@ export function AssignUnassignedTasksButton() {
   };
 
   return (
-    <Button variant="outline" size="sm" onClick={() => void run()} disabled={assign.isPending}>
+    <Button variant="outline" onClick={() => void run()} disabled={assign.isPending}>
       <UserCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
       {t(`${K}.action`)}
     </Button>

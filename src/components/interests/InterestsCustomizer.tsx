@@ -2,13 +2,14 @@
 // (RLS-protected user_follows for logged-in users, localStorage for anon).
 // Used both as a standalone page (/profile/interests) and inside the
 // "customize-interests" Page Builder widget.
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Check, SlidersHorizontal, LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useInterestCatalog, useMyInterests, type InterestItem } from "@/hooks/useInterests";
 import { ensureI18n as ensureInterestsI18n } from "@/lib/i18n-interests";
+import { BOX_PADDING } from "@/lib/content-model/tileGrid";
 
 ensureInterestsI18n();
 
@@ -21,6 +22,9 @@ interface Props {
 export function InterestsCustomizer({ variant = "full", showHeader = true, className }: Props) {
   const { t, i18n } = useTranslation();
   const lang = (i18n.language?.startsWith("en") ? "en" : "pl") as "pl" | "en";
+  // Widget może stać na stronie więcej niż raz, a bez nagłówka nazwę sekcji
+  // niesie `aria-label`: odwołanie do nieistniejącego `id` nie daje żadnej.
+  const headingId = useId();
   const catalog = useInterestCatalog(lang);
   const my = useMyInterests();
 
@@ -74,10 +78,12 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
     <section
       className={cn(
         "w-full max-w-3xl rounded-xl border border-border bg-card",
-        variant === "compact" ? "p-4" : "p-6 sm:p-8",
+        variant === "compact" && "p-4",
         className,
       )}
-      aria-labelledby="interests-heading"
+      style={variant === "compact" ? undefined : { padding: BOX_PADDING }}
+      aria-labelledby={showHeader ? headingId : undefined}
+      aria-label={showHeader ? undefined : t("interests.title")}
     >
       {showHeader && (
         <header className="mb-6">
@@ -87,7 +93,7 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
               {t("interests.customize")}
             </span>
           </div>
-          <h2 id="interests-heading" className="font-display text-2xl sm:text-3xl mb-2">
+          <h2 id={headingId} className="font-display text-2xl sm:text-3xl mb-2">
             {t("interests.title")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("interests.subtitle")}</p>
@@ -95,9 +101,9 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
       )}
 
       {my.isAnonymous && (
-        <div className="mb-6 flex items-start gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
+        <div className="mb-6 flex flex-wrap items-start gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
           <LogIn className="w-4 h-4 mt-0.5 text-brand" />
-          <div className="flex-1">
+          <div style={{ flex: "1 1 10rem" }}>
             <p className="text-foreground">{t("interests.loginRequired")}</p>
             <Link to="/login" className="mt-1 inline-block text-brand font-medium hover:underline">
               {t("interests.loginCta")} →
@@ -146,7 +152,7 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
             type="button"
             disabled={saveState === "saving" || isLoading}
             onClick={onSave}
-            className="inline-flex items-center gap-2 rounded bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition disabled:opacity-60 hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-[6px] bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition disabled:opacity-60 hover:opacity-90"
           >
             {saveState === "saving" ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -192,7 +198,7 @@ function InterestGroup({
                 onClick={() => onToggle(it)}
                 aria-pressed={active}
                 className={cn(
-                  "group rounded-full border px-3 py-1.5 text-sm transition select-none",
+                  "group rounded-[6px] border px-3 py-1.5 text-sm transition select-none",
                   active
                     ? "border-brand bg-brand text-brand-foreground"
                     : "border-border bg-background text-foreground hover:border-brand/60 hover:text-brand",

@@ -154,9 +154,7 @@ function overlayOnly(conflict: Conflict): boolean {
 //   * 24 klucze `en:notifications.*` - `i18n-notifications` nie kopiuje już
 //     żadnego klucza rdzenia (wnosi tylko własne `page.*` i `subtitleLead`);
 //   * `en:admin.users.roles.admin` - rdzeń EN mówi „Admin", a `i18n-admin-users`
-//     wnosi tylko `super_admin`, którego rdzeń nie ma;
-//   * `blocks.editors.cover.title` - placeholder `Cover.tsx` ma własny klucz
-//     `cover.titlePh`, a nagłówek zostaje kluczem rdzenia.
+//     wnosi tylko `super_admin`, którego rdzeń nie ma.
 // Od 2026-10-17 „rdzeniem" `admin.*` i `blocks.*` są nakładki `i18n-admin-core`
 // i `i18n-admin-blocks` (gałęzie wyjęte z `locale/*.ts`), więc ich rozjazd
 // z inną nakładką to kolizja NAKŁADKA <-> NAKŁADKA - bez prawa do wyjątku.

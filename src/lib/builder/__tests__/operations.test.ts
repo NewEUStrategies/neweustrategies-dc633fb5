@@ -96,17 +96,40 @@ describe("section mutations", () => {
     expect(d.sections.map((s) => s.id)).toEqual(["s2"]);
   });
 
-  it("moveSection swaps with the neighbour in the given direction", () => {
+  it("moveByStep swaps a section with its neighbour in the given direction", () => {
     const d = doc(sec("a", []), sec("b", []), sec("c", []));
-    ops.moveSection(d, "b", -1);
+    expect(ops.moveByStep(d, "b", -1)).toBe("moved");
     expect(d.sections.map((s) => s.id)).toEqual(["b", "a", "c"]);
-    ops.moveSection(d, "b", 1);
+    expect(ops.moveByStep(d, "b", 1)).toBe("moved");
     expect(d.sections.map((s) => s.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("moveSection is a no-op at the boundaries", () => {
+  it("moveByStep przesuwa każdy rodzaj elementu wśród jego rodzeństwa", () => {
+    const d = doc(
+      sec("s1", [col("c1", [w("w1"), w("w2")]), inner("i1", [col("ic1"), col("ic2")]), col("c2")]),
+    );
+    ops.moveByStep(d, "w2", -1);
+    ops.moveByStep(d, "ic1", 1);
+    ops.moveByStep(d, "i1", 1);
+    const [c1, c2, i1] = d.sections[0].children as [ColumnNode, ColumnNode, InnerSectionNode];
+    expect(ids(c1)).toEqual(["w2", "w1"]);
+    expect([c2.id, i1.id]).toEqual(["c2", "i1"]);
+    expect(i1.columns.map((c) => c.id)).toEqual(["ic2", "ic1"]);
+  });
+
+  it("moveByStep w zakładkach omija elementy, których nie widać", () => {
+    const inTab = (id: string, tabId: string) => ({ ...col(id), tabId });
+    const d = doc(sec("s1", [inTab("a", "t1"), inTab("obcy", "t2"), inTab("b", "t1")]));
+    expect(ops.moveRange(d, "a")).toEqual({ earlier: false, later: true });
+    expect(ops.moveByStep(d, "a", 1)).toBe("moved");
+    expect(d.sections[0].children.map((c) => c.id)).toEqual(["b", "obcy", "a"]);
+    // „obcy" jest jedyny w swojej zakładce - nie ma się z kim zamienić.
+    expect(ops.moveRange(d, "obcy")).toEqual({ earlier: false, later: false });
+  });
+
+  it("moveByStep is a no-op at the boundaries", () => {
     const d = doc(sec("a", []), sec("b", []));
-    ops.moveSection(d, "a", -1);
+    expect(ops.moveByStep(d, "a", -1)).toBe("unchanged");
     expect(d.sections.map((s) => s.id)).toEqual(["a", "b"]);
   });
 
@@ -533,9 +556,9 @@ describe("wyszukiwarki węzłów", () => {
 });
 
 describe("operacje na nieistniejącym celu nie ruszają dokumentu", () => {
-  it("moveSection, duplicateSection i moveSectionTo milczą dla nieznanej sekcji źródłowej", () => {
+  it("moveByStep, duplicateSection i moveSectionTo milczą dla nieznanej sekcji źródłowej", () => {
     const d = doc(sec("a", []), sec("b", []));
-    ops.moveSection(d, "nie-ma", 1);
+    expect(ops.moveByStep(d, "nie-ma", 1)).toBe("rejected");
     ops.duplicateSection(d, "nie-ma");
     ops.moveSectionTo(d, "nie-ma", "a", "before");
     expect(d.sections.map((s) => s.id)).toEqual(["a", "b"]);
@@ -1301,5 +1324,39 @@ describe("columnForCanvasId - czysty resolwer identyfikatora z kanwy", () => {
     // zgadywać, że zaznaczono sekcję.
     const d = doc(sec("s1", [col("c1", [])]));
     expect(ops.columnForCanvasId(d, "s1")).toBeNull();
+  });
+});
+
+describe("sekcja wewnętrzna: usuwanie, duplikowanie, rozpoznanie na kanwie", () => {
+  const withInner = () => doc(sec("s1", [col("c1"), inner("i1", [col("ic1", [w("iw1")])])]));
+
+  it("removeInnerSection usuwa ją z zawartością i nie rusza kolumn sekcji", () => {
+    const d = withInner();
+    ops.removeInnerSection(d, "i1");
+    expect(d.sections[0].children.map((c) => c.id)).toEqual(["c1"]);
+    ops.removeInnerSection(d, "c1");
+    expect(d.sections[0].children).toHaveLength(1);
+  });
+
+  it("duplicateInnerSection wstawia kopię z nowymi identyfikatorami zaraz za oryginałem", () => {
+    const d = withInner();
+    ops.duplicateInnerSection(d, "i1");
+    const [, original, copy] = d.sections[0].children as [
+      ColumnNode,
+      InnerSectionNode,
+      InnerSectionNode,
+    ];
+    expect(original.id).toBe("i1");
+    expect(copy.id).not.toBe("i1");
+    expect(copy.columns[0].id).not.toBe("ic1");
+    expect(copy.columns[0].children[0].id).not.toBe("iw1");
+  });
+
+  it("canvasSlotKind odróżnia slot sekcji wewnętrznej od kolumny", () => {
+    // Renderer stempluje oba tym samym `data-col-id`.
+    const d = withInner();
+    expect(ops.canvasSlotKind(d, "i1")).toBe("inner-section");
+    expect(ops.canvasSlotKind(d, "c1")).toBe("column");
+    expect(ops.canvasSlotKind(d, "ic1")).toBe("column");
   });
 });

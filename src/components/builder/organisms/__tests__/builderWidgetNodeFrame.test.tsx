@@ -25,6 +25,7 @@
 // (wartości Tailwinda 4 sprowadzone do longhandów, bo happy-dom nie rozwija
 // `margin-block` i nie liczy `calc`). Wyliczony styl prawdziwego arkusza przy
 // 390/820/1350 px w obu motywach mierzy sonda parytetu stylów z P2.4.
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -196,7 +197,47 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
       node: widget("w1", "heading", { advanced: { width: "50%" } } as Partial<WidgetNode>),
     });
     expect(frame.style.width).toBe("50%");
-    expect(effective(frame)).toEqual({ ...BLOCK_FRAME, width: "50%" });
+    // Bez rozciągania: węższa ramka słucha wyrównania kolumny (`contentAlign`).
+    expect(effective(frame)).toEqual({
+      ...BLOCK_FRAME,
+      width: "50%",
+      "align-self": "",
+      "justify-self": "",
+    });
+  });
+
+  it.each([
+    ["center", "auto", "auto"],
+    ["end", "auto", ""],
+    ["start", "", "auto"],
+  ] as const)("węższy widget przesuwa się w bok: %s", (selfJustify, left, right) => {
+    const frame = clientFrame({
+      node: widget("w1", "video", {
+        advanced: { width: 300 },
+        style: { selfJustify },
+      } as Partial<WidgetNode>),
+    });
+    expect([frame.style.marginLeft, frame.style.marginRight]).toEqual([left, right]);
+    expect(frame.style.width).toBe("300px");
+  });
+
+  it.each([
+    ["szerokość opakowana", { advanced: { width: "auto" } }],
+    ["położenie na środku", { style: { selfJustify: "center" } }],
+  ] as const)("%s zwija ramkę do treści, jeśli treść ma własną szerokość", (_name, extra) => {
+    const node = (type: string) => widget("w1", type, extra as Partial<WidgetNode>);
+    expect(clientFrame({ node: node("button") }).style.width).toBe("fit-content");
+    cleanup();
+    // Mapa bierze szerokość od ramki - zwinięta miałaby zero pikseli.
+    expect(clientFrame({ node: node("map") }).getAttribute("style")).toBeNull();
+  });
+
+  it("położenie „do lewej” zwija ramkę do treści i dosuwa ją do lewej", () => {
+    const frame = clientFrame({
+      node: widget("w1", "heading", { style: { selfJustify: "start" } } as Partial<WidgetNode>),
+    });
+    expect(frame.style.width).toBe("fit-content");
+    expect([frame.style.marginLeft, frame.style.marginRight]).toEqual(["", "auto"]);
   });
 
   it("selfAlign center: oba marginesy auto", () => {
@@ -229,6 +270,38 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
     expect(frame.style.flexGrow).toBe("0");
     expect(frame.style.flexShrink).toBe("0");
     expect(effective(frame)).toEqual(BLOCK_FRAME);
+  });
+
+  it("szerokość wybrana dla telefonu jedzie zmienną niezależną od urządzenia", () => {
+    const phone = (advanced: WidgetNode["advanced"]) =>
+      clientFrame({ node: widget("w1", "heading", { advanced }) }).style.getPropertyValue(
+        "--widget-phone-width",
+      );
+    expect(phone({ width: { desktop: "50%", mobile: "80%" } })).toBe("80%");
+    cleanup();
+    expect(phone({ width: { mobile: 200 } })).toBe("min(100%, 200px)");
+    cleanup();
+    expect(phone({ width: { mobile: "auto" } })).toBe("fit-content");
+    cleanup();
+    // Bez własnej wartości telefon zostaje przy całej kolumnie.
+    expect(phone({ width: { desktop: "50%" } })).toBe("");
+    cleanup();
+    expect(phone({ width: 320 })).toBe("");
+  });
+
+  it("arkusz telefonu ustępuje tej szerokości, a kanwa bierze regułę z tego arkusza", () => {
+    const widths = (path: string) =>
+      [
+        ...readFileSync(path, "utf8").matchAll(
+          /\[data-widget-layout="block"\]\s*\{\s*width:\s*([^;]+);/g,
+        ),
+      ].map(([, value]) => value.replace(/\s/g, ""));
+    expect(new Set(widths("src/styles.css"))).toEqual(
+      new Set(["var(--widget-phone-width,100%)!important"]),
+    );
+    expect(widths("src/components/admin/builder/ui/organisms/builder/VisualCanvas.tsx")).toEqual(
+      [],
+    );
   });
 
   it("widget inline w wierszu: szerokość auto i flex, bez rozciągania i zerowania marginesów", () => {
@@ -277,6 +350,7 @@ describe("BuilderWidgetNode - kanwa edytora trzyma szerokość inline", () => {
         <WidgetResizeOverlay
           containerRef={ref}
           widgetId={node.id}
+          name="Nagłówek"
           device="desktop"
           onResize={() => {}}
         />
@@ -317,7 +391,7 @@ describe("BuilderWidgetNode - kanwa edytora trzyma szerokość inline", () => {
   it("nakładka zmiany rozmiaru opisuje pełnoszeroki widget jako 100 %, nie auto", () => {
     stubCanvasBoxes();
     renderWithQueryClient(<CanvasHost node={widget("w1", "heading")} />);
-    expect(screen.getByText(/^W: /).textContent).toBe("W: 576px · 100%");
+    expect(screen.getByText(/ × /).textContent).toBe("576 × 100 px · 100%");
   });
 
   it("procentowa szerokość dalej idzie etykietą procentu", () => {
@@ -327,7 +401,7 @@ describe("BuilderWidgetNode - kanwa edytora trzyma szerokość inline", () => {
         node={widget("w1", "heading", { advanced: { width: "50%" } } as Partial<WidgetNode>)}
       />,
     );
-    expect(screen.getByText(/^W: /).textContent).toBe("W: 576px · 50%");
+    expect(screen.getByText(/ × /).textContent).toBe("576 × 100 px · 50%");
   });
 });
 

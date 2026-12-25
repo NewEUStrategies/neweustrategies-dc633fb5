@@ -72,15 +72,10 @@ describe("mapScheme - grupa radiowa schematów", () => {
     expect(patches).toEqual([]);
   });
 
-  it("opcje pola zawężają wybór", () => {
-    renderField({}, { ...POLE, options: MAP_SCHEME_OPTIONS.slice(0, 2) });
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-  });
-
   it("liczba klas i środek skali NIE są tu kontrolkami - to osobne pola schematu", () => {
     renderField({ scheme: "diverging", classes: "5" });
     expect(screen.queryByRole("combobox", { name: "Liczba klas" })).toBeNull();
-    expect(screen.queryByRole("textbox", { name: /Środek skali/ })).toBeNull();
+    expect(screen.queryByRole("spinbutton", { name: /Środek skali/ })).toBeNull();
   });
 });
 

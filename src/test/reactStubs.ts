@@ -20,6 +20,7 @@
 // monetyzacji, a scalenie zmieniłoby wartość zwracaną przez ich `t()`.
 // Scalenie należy zrobić osobną pracą, z przejściem po ich asercjach.
 import { vi, type Mock } from "vitest";
+import { useFieldLabel } from "@/components/ui/fieldLabel";
 
 // --- i18n -------------------------------------------------------------------
 
@@ -142,6 +143,7 @@ export function radixSelectStub(react: typeof import("react")): Record<string, u
         "select",
         {
           "aria-label": trigger?.props?.["aria-label"],
+          "aria-labelledby": useFieldLabel(trigger?.props),
           id: trigger?.props?.id,
           value,
           disabled,
@@ -170,7 +172,8 @@ export function radixSelectStub(react: typeof import("react")): Record<string, u
  * w trybie firmy).
  *
  * Atrapa jest wierna w tym, na czym stoją asercje: zachowuje `id`
- * (więc `<Label htmlFor>` dalej wiąże etykietę), rolę `switch`,
+ * (więc `<Label htmlFor>` dalej wiąże etykietę) i nazwę z pola panelu
+ * (`useFieldLabel`, jak prawdziwa kontrolka), rolę `switch`,
  * `aria-checked` i wywołanie `onCheckedChange` z nową wartością.
  *
  * Bez JSX (jak cały ten moduł) - wołane z wnętrza fabryki `vi.mock`.
@@ -191,6 +194,7 @@ export function radixSwitchStub(react: typeof import("react")): Record<string, u
       [key: string]: unknown;
     }) =>
       react.createElement("input", {
+        "aria-labelledby": useFieldLabel({ ...rest, id }),
         ...rest,
         type: "checkbox",
         role: "switch",

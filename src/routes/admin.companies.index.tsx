@@ -502,7 +502,7 @@ function AdminCompaniesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("Szukaj firmy, domeny, miasta…", "Search company, domain, city…")}
-            className="h-8 pl-8 text-[12px]"
+            className="pl-8 text-[12px]"
             aria-label={t("Szukaj firmy", "Search company")}
           />
         </div>
@@ -521,7 +521,7 @@ function AdminCompaniesPage() {
       {/* Results meta */}
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         {selected.size > 0 ? (
-          <span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">
+          <span className="rounded-[6px] bg-primary/10 px-2 py-1 font-medium text-primary">
             {t(`${selected.size} zaznaczono`, `${selected.size} selected`)}
           </span>
         ) : (
@@ -626,7 +626,7 @@ function AdminCompaniesPage() {
                         <Link
                           to="/admin/companies/$id"
                           params={{ id: c.id }}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
                           aria-label={t("Otwórz firmę", "Open company")}
                         >
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
@@ -661,7 +661,7 @@ function AdminCompaniesPage() {
             <div className="flex gap-1.5">
               <Input
                 placeholder={t("Kod / nazwa", "Code / name")}
-                className="h-8 text-[12px]"
+                className="text-[12px]"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     const v = (e.target as HTMLInputElement).value.trim();
@@ -672,9 +672,8 @@ function AdminCompaniesPage() {
               />
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => bulkUpdate.mutate({ country: null })}
-                className="h-8 text-[11px]"
+                className="text-[11px]"
               >
                 {t("Wyczyść", "Clear")}
               </Button>
@@ -758,10 +757,7 @@ function Cell({ row, col, lang }: { row: CompanyRow; col: CompanyColumnKey; lang
       );
     case "branch":
       return row.branch ? (
-        <Badge
-          variant="secondary"
-          className="rounded-md bg-secondary/60 px-2 py-0.5 text-[11px] font-normal"
-        >
+        <Badge variant="secondary" className="bg-secondary/60 px-2 py-0.5 text-[11px] font-normal">
           {row.branch}
         </Badge>
       ) : (
@@ -921,7 +917,7 @@ function CountPill({ value, tone }: { value: number; tone: "sky" | "amber" }) {
   };
   return (
     <span
-      className={`inline-flex min-w-[28px] items-center justify-center rounded px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}
+      className={`inline-flex min-w-[28px] items-center justify-center rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}
     >
       {value}
     </span>

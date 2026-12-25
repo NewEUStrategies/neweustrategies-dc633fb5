@@ -6,7 +6,7 @@
 -- REG-08 - najemca z argumentu, wolaja ja wylacznie funkcje SECURITY DEFINER)
 -- oraz _event_page_seats_left (20261119190000, skan 2026-11-19 - ta sama
 -- regula, wolajacy: piec funkcji SECURITY DEFINER stron wydarzen), a na koncu
--- wewnetrzne funkcje czatu i klubow (20261223230000-230600): najemca albo osoba
+-- wewnetrzne funkcje czatu i klubow (20261224230000-230600): najemca albo osoba
 -- z argumentu, wiec dla klienta bylyby wyrocznia cudzych uprawnien i blokad.
 BEGIN;
 SELECT plan(114);

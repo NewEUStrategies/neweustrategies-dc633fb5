@@ -100,7 +100,7 @@ export function IconRow({
         <div className="min-w-0 flex-1 basis-56">
           <LucideIconPicker value={value || undefined} onChange={(v) => onChange(v ?? "")} />
         </div>
-        <span className="inline-flex items-center gap-2 rounded-md border border-border/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-2 rounded-[6px] border border-border/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
           {previewLabel}
           {value ? (
             <DynamicIcon name={value} className="h-4 w-4" aria-hidden />
@@ -291,7 +291,7 @@ export function ToggleRow({
   return (
     <label
       className={
-        "flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs transition-colors " +
+        "flex items-center gap-2 rounded-[6px] border border-border px-3 py-2 text-xs transition-colors " +
         (disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted/40")
       }
     >
@@ -344,7 +344,7 @@ export function SegmentedRow<T extends string>({
               onClick={() => onChange(o.value)}
               aria-pressed={active}
               className={
-                "rounded-md border px-3 py-2 text-left text-xs transition-colors " +
+                "rounded-[6px] border px-3 py-2 text-left text-xs transition-colors " +
                 (active
                   ? "border-primary bg-primary/10 text-foreground shadow-sm"
                   : "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground")
@@ -404,7 +404,7 @@ export function OrderRow<T extends string>({
               onClick={() => move(index, -1)}
               disabled={index === 0}
               aria-label={`${upLabel}: ${labels[item]}`}
-              className="rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+              className="rounded-[6px] px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
             >
               ↑
             </button>
@@ -413,7 +413,7 @@ export function OrderRow<T extends string>({
               onClick={() => move(index, 1)}
               disabled={index === items.length - 1}
               aria-label={`${downLabel}: ${labels[item]}`}
-              className="rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+              className="rounded-[6px] px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
             >
               ↓
             </button>

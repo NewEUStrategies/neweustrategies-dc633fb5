@@ -73,7 +73,6 @@ describe("donations - tłumaczenie treści CMS na propsy widgetu", () => {
       cta: undefined,
       href: "/support",
       goalCents: 0,
-      currency: undefined,
       showMonth: true,
       showCount: true,
       showRecent: false,
@@ -108,10 +107,11 @@ describe("donations - tłumaczenie treści CMS na propsy widgetu", () => {
       variant: "progress",
       href: "/wesprzyj",
       goalCents: 500000,
-      currency: "EUR",
       accent: "#c00",
       lang: "en",
     });
+    // Kwoty podpisuje waluta zbiórki, nie wartość zapisana w starszej treści.
+    expect(p).not.toHaveProperty("currency");
   });
 
   it.each([

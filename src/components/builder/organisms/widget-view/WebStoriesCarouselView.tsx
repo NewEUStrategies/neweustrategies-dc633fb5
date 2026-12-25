@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { fitColumns } from "@/lib/content-model/tileGrid";
 import { latestWebStoriesQueryOptions } from "@/lib/queries/webStories";
 import { storyTitle } from "@/lib/web-stories/types";
 import { StoryViewer } from "@/components/web-stories/StoryViewer";
@@ -39,12 +40,12 @@ export function WebStoriesCarouselView({ c, lang }: Props) {
 
   const containerCls =
     variant === "grid"
-      ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
+      ? "grid gap-3"
       : "flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-2 px-2 scrollbar-thin";
 
   return (
     <div>
-      <div className={containerCls}>
+      <div className={containerCls} style={variant === "grid" ? fitColumns(5, 140) : undefined}>
         {data.map((s, i) => {
           const title = storyTitle(s, lang);
           return (
@@ -77,7 +78,10 @@ export function WebStoriesCarouselView({ c, lang }: Props) {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
               <div className="absolute bottom-2 left-2 right-2">
-                <div className="text-white text-xs sm:text-sm font-medium line-clamp-2 drop-shadow">
+                <div
+                  className="text-white text-xs sm:text-sm font-medium line-clamp-2 drop-shadow"
+                  data-typography-role="title"
+                >
                   {title}
                 </div>
               </div>

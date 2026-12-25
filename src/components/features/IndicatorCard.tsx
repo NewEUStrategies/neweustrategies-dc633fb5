@@ -65,6 +65,7 @@ export function IndicatorCard({ config, className }: Props) {
         <div className="mt-2 flex items-center gap-1.5 text-sm">
           {config.delta && (
             <span
+              data-icon-inherit=""
               className="inline-flex items-center gap-0.5 font-semibold tabular-nums"
               style={{ color: toneColor }}
             >

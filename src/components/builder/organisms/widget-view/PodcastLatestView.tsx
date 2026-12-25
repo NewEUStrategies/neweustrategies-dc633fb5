@@ -1,6 +1,9 @@
 // `podcast-latest` builder widget view - renders a grid of recent episodes.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { fitColumns, tileGrid } from "@/lib/content-model/tileGrid";
 import { latestPodcastsQueryOptions } from "@/lib/queries/podcastsLatest";
 import { formatDuration, podcastEpisodeLabel, podcastTitle } from "@/lib/podcast/types";
 import { PodcastPlayer } from "@/components/atoms/PodcastPlayer";
@@ -27,9 +30,11 @@ export function PodcastLatestView({ c, lang }: Props) {
   const variant = (getStr(c, "variant") || "grid") as "grid" | "list" | "featured";
   const showPlayer = (getStr(c, "showPlayer") || "true") !== "false";
 
-  const { data, isLoading } = useQuery(latestPodcastsQueryOptions(limit));
+  const { t } = useTranslation();
+  const { data, isLoading, isError } = useQuery(latestPodcastsQueryOptions(limit));
 
   if (isLoading) return <div className="cms-meta">…</div>;
+  if (isError && !data) return <CanvasHint>{t("builder.canvasHint.loadFailed")}</CanvasHint>;
   if (!data?.length) {
     return <div className="cms-meta">{lang === "en" ? "No podcasts yet." : "Brak odcinków."}</div>;
   }
@@ -37,7 +42,10 @@ export function PodcastLatestView({ c, lang }: Props) {
   if (variant === "featured") {
     const p = data[0];
     return (
-      <article className="grid lg:grid-cols-2 gap-6 border border-border rounded-xl overflow-hidden bg-card">
+      <article
+        className="grid gap-6 border border-border rounded-xl overflow-hidden bg-card"
+        style={fitColumns(2, 280)}
+      >
         {p.cover_image_url ? (
           <WidgetMediaImage
             src={p.cover_image_url}
@@ -95,11 +103,7 @@ export function PodcastLatestView({ c, lang }: Props) {
                   {podcastEpisodeLabel(p, lang)}
                 </div>
               )}
-              <Link
-                to="/podcast/$slug"
-                params={{ slug: p.slug }}
-                className="cms-post-title truncate block"
-              >
+              <Link to="/podcast/$slug" params={{ slug: p.slug }} className="cms-post-title">
                 {podcastTitle(p, lang)}
               </Link>
               <div className="cms-post-excerpt">{formatDuration(p.duration_seconds)}</div>
@@ -110,15 +114,8 @@ export function PodcastLatestView({ c, lang }: Props) {
     );
   }
 
-  const colsCls = [
-    "grid-cols-1",
-    "grid-cols-1 sm:grid-cols-2",
-    "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-    "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
-  ][columns - 1];
-
   return (
-    <div className={`grid ${colsCls} gap-4`}>
+    <div {...tileGrid(columns)} className="grid gap-4">
       {data.map((p) => (
         <article
           key={p.id}

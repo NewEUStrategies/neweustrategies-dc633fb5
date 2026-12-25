@@ -42,7 +42,7 @@
 //    Dowodzimy zatem, CO modul podaje atomowi (opcje, placeholder, styl,
 //    cel edycji), a nie tego, jak Radix to rysuje.
 //  * `MessageComposerField` biegnie PRAWDZIWY - to jedyny sposob, zeby
-//    sprawdzic, ze `maxLength ?? 2000` i `textareaStyle` naprawde doklejaja
+//    sprawdzic, ze limit znakow i `textareaStyle` naprawde doklejaja
 //    sie do textarei.
 //  * Klient Supabase jest zaslepiony, bo graf `MessageComposerField` ->
 //    podpowiedzi @wzmianek go wciaga; zaden przypadek nie wychodzi do sieci.
@@ -906,11 +906,11 @@ describe("CustomFieldsRenderer - dluzsza wiadomosc (textarea)", () => {
     expect(zapis).toEqual([["opis", "Prosze o kontakt na biuro@example.com"]]);
   });
 
-  it("limit znakow wiadomosci domyslnie wynosi 2000 i daje sie nadpisac", () => {
+  it("limit znakow wiadomosci to limit serwera i daje sie zmniejszyc", () => {
     const { unmount } = render(
       <Oprawa fields={[pole({ id: "opis", type: "textarea", labelPl: "Opis" })]} />,
     );
-    expect(screen.getByLabelText("Opis").getAttribute("maxlength")).toBe("2000");
+    expect(screen.getByLabelText("Opis").getAttribute("maxlength")).toBe("500");
     unmount();
 
     render(

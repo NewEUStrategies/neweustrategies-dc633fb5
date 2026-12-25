@@ -1,5 +1,5 @@
 -- ============================================================================
--- pgTAP: wiadomość jest tym, co wysłano (20261223230300_chat_message_integrity).
+-- pgTAP: wiadomość jest tym, co wysłano (20261224230300_chat_message_integrity).
 --
 -- Co przybija:
 --   * klient nie ustawi czasu, znaczników ani cudzego nadawcy, a limit na

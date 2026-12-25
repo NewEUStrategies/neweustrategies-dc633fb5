@@ -277,11 +277,11 @@ function LeadJourneyItem({
         >
           {row.journeyName}
         </Link>
-        <span className="rounded-full border border-border px-1.5 font-medium">
+        <span className="rounded-[6px] border border-border px-1.5 font-medium">
           {t(journeyLabelKey("enrollmentStatus", row.status))}
         </span>
         {row.isTest ? (
-          <span className="rounded-full border border-dashed border-border px-1.5 font-medium">
+          <span className="rounded-[6px] border border-dashed border-border px-1.5 font-medium">
             {t("adminJourneys.lead.test")}
           </span>
         ) : null}

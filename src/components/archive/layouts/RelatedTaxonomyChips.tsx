@@ -22,7 +22,7 @@ export function RelatedTaxonomyChips({
         previewMode ? (
           <span
             key={it.id}
-            className="px-3 py-1 rounded-full border border-border text-xs bg-card/60"
+            className="px-3 py-1 rounded-[6px] border border-border text-xs bg-card/60"
           >
             {lang === "en" ? it.name_en || it.name_pl : it.name_pl || it.name_en}
           </span>
@@ -31,7 +31,7 @@ export function RelatedTaxonomyChips({
             key={it.id}
             to={kind === "category" ? "/category/$slug" : "/tag/$slug"}
             params={{ slug: it.slug }}
-            className="px-3 py-1 rounded-full border border-border text-xs hover:bg-muted transition"
+            className="px-3 py-1 rounded-[6px] border border-border text-xs hover:bg-muted transition"
           >
             {lang === "en" ? it.name_en || it.name_pl : it.name_pl || it.name_en}
           </Link>

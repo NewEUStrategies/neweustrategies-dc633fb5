@@ -14,11 +14,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { Json } from "@/lib/builder/types";
 import type { ContentPatch, SchemaField, SchemaFieldEditorProps } from "@/lib/builder/schemas";
 
-vi.mock("react-i18next", async () => {
-  const { reactI18nextStub } = await import("@/test/i18nStub");
-  return reactI18nextStub();
-});
-
 type Written = Array<[string, Json]>;
 
 describe("setContentPatch dojeżdża do komponentu pola", () => {

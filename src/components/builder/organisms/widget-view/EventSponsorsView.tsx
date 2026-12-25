@@ -4,10 +4,14 @@
 // i linkami. Logotypy moga byc wyszarzone do hovera (spójnie z logo-cloud).
 // i18n PL/EN, dark/light przez tokeny, 6px rounding, akcent --speakers-accent.
 import { useMemo, type CSSProperties } from "react";
-import type { WidgetContent } from "@/lib/builder/types";
+import { useTranslation } from "react-i18next";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { fitColumns } from "@/lib/content-model/tileGrid";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Handshake } from "@/lib/lucide-shim";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import {
   parseSponsorTiers,
   type SponsorEntry,
@@ -15,10 +19,11 @@ import {
 } from "@/lib/events/sponsors";
 import { getBool, getStr, type Lang } from "./frame";
 
-const GRID_BY_SIZE: Record<TierSize, string> = {
-  lg: "grid-cols-1 sm:grid-cols-2",
-  md: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
-  sm: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6",
+/** Na telefonie wychodzi odpowiednio 1, 2 i 3 w rzędzie. */
+const GRID_BY_SIZE: Record<TierSize, CSSProperties> = {
+  lg: fitColumns(2, 240),
+  md: fitColumns(4, 132),
+  sm: fitColumns(6, 88),
 };
 
 const LOGO_H_BY_SIZE: Record<TierSize, string> = {
@@ -94,29 +99,27 @@ function SponsorCard({
   return body;
 }
 
-export function EventSponsorsView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventSponsorsView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
+  const { t } = useTranslation();
   const heading =
     getStr(c, `heading_${lang}`) || getStr(c, "heading_pl") || getStr(c, "heading_en");
   const intro = getStr(c, `intro_${lang}`) || getStr(c, "intro_pl") || getStr(c, "intro_en");
-  const accent = getStr(c, "accentColor");
   const grayscale = getBool(c, "grayscale", true);
   const tiers = useMemo(() => parseSponsorTiers(c), [c]);
   const visibleTiers = tiers.filter((t) => t.sponsors.length > 0);
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   if (visibleTiers.length === 0) {
-    return (
-      <section className="cms-event-sponsors">
-        <p className="rounded-[6px] border border-dashed border-border/70 p-10 text-center text-sm text-muted-foreground">
-          {lang === "pl"
-            ? "Dodaj poziomy sponsorskie i logotypy w panelu widgetu."
-            : "Add sponsor tiers and logos in the widget panel."}
-        </p>
-      </section>
-    );
+    return <CanvasHint>{t("builder.eventHints.sponsors")}</CanvasHint>;
   }
 
   return (
@@ -140,7 +143,7 @@ export function EventSponsorsView({ c, lang }: { c: WidgetContent; lang: Lang })
                 <span aria-hidden className="h-px flex-1 bg-border/70" />
               </h3>
             )}
-            <div className={`grid gap-3 sm:gap-4 ${GRID_BY_SIZE[tier.size]}`}>
+            <div className="grid gap-3 sm:gap-4" style={GRID_BY_SIZE[tier.size]}>
               {tier.sponsors.map((sponsor) => (
                 <SponsorCard
                   key={sponsor.id}

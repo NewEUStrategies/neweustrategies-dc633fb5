@@ -154,7 +154,7 @@ export function PostSponsoredCard({
               <Input
                 value={form.sponsored_advertiser_name ?? ""}
                 onChange={(e) => onPatch({ sponsored_advertiser_name: e.target.value || null })}
-                className="h-9 text-[13px]"
+                className="text-[13px]"
                 maxLength={200}
               />
               {form.organization_name &&
@@ -181,7 +181,7 @@ export function PostSponsoredCard({
                 value={form.sponsored_advertiser_url ?? ""}
                 onChange={(e) => onPatch({ sponsored_advertiser_url: e.target.value || null })}
                 placeholder="https://"
-                className="h-9 text-[13px]"
+                className="text-[13px]"
                 maxLength={2048}
               />
             </FieldRow>
@@ -193,7 +193,7 @@ export function PostSponsoredCard({
               <Input
                 value={form.sponsored_payer_name ?? ""}
                 onChange={(e) => onPatch({ sponsored_payer_name: e.target.value || null })}
-                className="h-9 text-[13px]"
+                className="text-[13px]"
                 maxLength={200}
               />
             </FieldRow>
@@ -205,7 +205,7 @@ export function PostSponsoredCard({
               <Input
                 value={form.sponsored_order_ref ?? ""}
                 onChange={(e) => onPatch({ sponsored_order_ref: e.target.value || null })}
-                className="h-9 text-[13px]"
+                className="text-[13px]"
                 maxLength={120}
               />
             </FieldRow>
@@ -262,7 +262,7 @@ export function PostSponsoredCard({
                   value={form.sponsored_political_process ?? ""}
                   onChange={(e) => onPatch({ sponsored_political_process: e.target.value || null })}
                   placeholder={t("adminPostPanes.sponsored.politicalProcessPlaceholder")}
-                  className="h-9 text-[13px]"
+                  className="text-[13px]"
                   maxLength={300}
                 />
               </FieldRow>
@@ -275,7 +275,7 @@ export function PostSponsoredCard({
                   onChange={(e) =>
                     onPatch({ sponsored_sponsor_controller: e.target.value || null })
                   }
-                  className="h-9 text-[13px]"
+                  className="text-[13px]"
                   maxLength={200}
                 />
               </FieldRow>

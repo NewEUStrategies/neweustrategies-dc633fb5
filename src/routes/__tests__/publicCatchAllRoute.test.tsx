@@ -202,8 +202,8 @@ vi.mock("@/lib/seo/request", async (o) => ({
 // rozgrzane na SSR MIJAJĄ SIĘ z zapytaniami po hydracji i robot widzi listy
 // niezależne od kategorii. Prawdziwa funkcja tylko by je pobrała - nie
 // powiedziałaby, CZYM je zapytała.
-vi.mock("@/lib/queries/blocks", async (o) => ({
-  ...(await o<typeof import("@/lib/queries/blocks")>()),
+vi.mock("@/lib/blocks/prefetch", async (o) => ({
+  ...(await o<typeof import("@/lib/blocks/prefetch")>()),
   prefetchBlockQueries: async (
     _client: unknown,
     _doc: unknown,

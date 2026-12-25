@@ -67,7 +67,7 @@ describe("GalleryBlock - lightbox poza serią bootu", () => {
   // Kolejność ma znaczenie: licznik ładowań modułu jest globalny dla pliku, a moduł
   // ładuje się raz. Pierwsze dwa testy dowodzą, że do kliknięcia/najechania nic go nie ładuje.
   it("render serwera: kafle bez lightboxa i bez ładowania jego modułu", () => {
-    const html = renderToString(<GalleryBlock images={IMAGES} />);
+    const html = renderToString(<GalleryBlock images={IMAGES} lang="pl" />);
 
     expect(html).toContain('aria-label="Pierwsze"');
     expect(html).not.toContain("lightbox");
@@ -75,7 +75,7 @@ describe("GalleryBlock - lightbox poza serią bootu", () => {
   });
 
   it("pierwszy render klienta też nie ładuje modułu (hydratacja bez zmian)", async () => {
-    render(<GalleryBlock images={IMAGES} />);
+    render(<GalleryBlock images={IMAGES} lang="pl" />);
     await flushLazy();
 
     expect(screen.getAllByRole("button")).toHaveLength(2);
@@ -84,7 +84,7 @@ describe("GalleryBlock - lightbox poza serią bootu", () => {
   });
 
   it("najechanie na miniaturę rozgrzewa chunk, zanim padnie kliknięcie", async () => {
-    render(<GalleryBlock images={IMAGES} />);
+    render(<GalleryBlock images={IMAGES} lang="pl" />);
     fireEvent.pointerEnter(screen.getByRole("button", { name: "Drugie" }));
     await flushLazy();
 
@@ -94,7 +94,7 @@ describe("GalleryBlock - lightbox poza serią bootu", () => {
   });
 
   it("kliknięcie montuje lightbox na klikniętym zdjęciu, zamknięcie zostawia go zamontowanego", async () => {
-    render(<GalleryBlock images={IMAGES} />);
+    render(<GalleryBlock images={IMAGES} lang="pl" />);
     fireEvent.click(screen.getByRole("button", { name: "Drugie" }));
     await flushLazy();
 
@@ -113,7 +113,7 @@ describe("GalleryBlock - lightbox poza serią bootu", () => {
   });
 
   it("pusta galeria nie renderuje niczego", () => {
-    const { container } = render(<GalleryBlock images={[]} />);
+    const { container } = render(<GalleryBlock images={[]} lang="pl" />);
     expect(container.innerHTML).toBe("");
   });
 });

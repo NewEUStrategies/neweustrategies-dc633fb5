@@ -144,7 +144,8 @@
 }
 
 /* LEGENDA - wiersz, który łamie się w wąskim widgecie: skala (gradient
-   albo lista klas), nota o podziale, punkt środkowy i „brak danych". */
+   albo lista klas), „brak danych", a na końcu nota o podziale i punkt
+   środkowy. */
 .neh-map-legend {
   display: flex;
   flex-wrap: wrap;

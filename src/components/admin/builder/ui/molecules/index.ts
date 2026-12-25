@@ -1,7 +1,4 @@
 // Atomic Design - Molecules barrel.
-export { MotionControl } from "./MotionControl";
-export { VisibilityControl } from "./VisibilityControl";
-export { AccessControl } from "./AccessControl";
 export { BackgroundEditor } from "./BackgroundEditor";
 export { OverlayEditor } from "./OverlayEditor";
 export { BorderEditor } from "./BorderEditor";

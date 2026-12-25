@@ -91,7 +91,7 @@ export function ClubDocumentRow({
             )}
             {row.is_primary ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium leading-none text-primary"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-0.5 text-[11px] font-medium leading-none text-primary"
                 title={t("club.workspace.documents.primaryHint")}
               >
                 <Star className="h-3 w-3" aria-hidden="true" />
@@ -105,7 +105,7 @@ export function ClubDocumentRow({
               {meta.map((part) => (
                 <li
                   key={part}
-                  className="rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground"
+                  className="rounded-[6px] border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground"
                 >
                   {part}
                 </li>

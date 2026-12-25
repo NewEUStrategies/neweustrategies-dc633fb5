@@ -64,7 +64,7 @@ export function TopicTabs({ tenantId, view, value, onChange, lang }: TopicTabsPr
             aria-selected={active}
             onClick={() => onChange(topic.key)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 h-7 text-xs transition-colors",
+              "inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 h-7 text-xs transition-colors",
               active
                 ? "bg-primary text-primary-foreground border-primary"
                 : "bg-background text-foreground/80 border-border hover:bg-muted/50",
@@ -73,7 +73,7 @@ export function TopicTabs({ tenantId, view, value, onChange, lang }: TopicTabsPr
             <span>{topicLabel(topic.key, lang)}</span>
             <span
               className={cn(
-                "tabular-nums text-[10px] rounded px-1 py-0.5",
+                "tabular-nums text-[10px] rounded-[6px] px-1 py-0.5",
                 active ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground",
               )}
             >

@@ -3,11 +3,12 @@
 // Wysyłka idzie przez utwardzoną serwerową funkcję submitContactMessage
 // (rate limit, walidacja zod, tenant scope, CRM) - żadnej nowej tabeli.
 // i18n PL/EN, dark/light przez tokeny, 6px rounding.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useId, useMemo, useState, type CSSProperties } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import type { WidgetContent } from "@/lib/builder/types";
 import { submitContactMessage } from "@/lib/contact.functions";
+import { CONTACT_FIELD_LIMITS } from "@/lib/forms/contactLimits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Check, ChevronLeft, ChevronRight, Loader2 } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { getBool, getStr, type Lang } from "./frame";
 
 type StepId = "personal" | "professional" | "goals" | "design" | "budget" | "requirements";
@@ -56,6 +58,11 @@ const EMPTY: OnboardingData = {
   features: [],
   additionalInfo: "",
 };
+
+// Cały brief jedzie jako jedna wiadomość, więc suma odpowiedzi musi zmieścić
+// się w limicie serwera (`CONTACT_FIELD_LIMITS.message`).
+const SHORT_ANSWER_MAX = 200;
+const LONG_ANSWER_MAX = 3000;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -223,7 +230,7 @@ function MultiRow({
   return (
     <div className="space-y-2">
       <Label className="text-sm font-medium">{label}</Label>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2" {...tileGrid(2, 160)}>
         {options.map((opt) => (
           <label
             key={opt}
@@ -234,7 +241,7 @@ function MultiRow({
               onCheckedChange={() => onToggle(opt)}
               aria-label={opt}
             />
-            <span className="truncate">{opt}</span>
+            <span className="min-w-0">{opt}</span>
           </label>
         ))}
       </div>
@@ -274,7 +281,17 @@ function buildMessage(data: OnboardingData, t: MessageLabels): string {
     .join("\n");
 }
 
-export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function OnboardingFormView({
+  c,
+  lang,
+  widgetId,
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  /** Stałe id węzła widgetu, wysyłane jako `form_id`. */
+  widgetId?: string;
+}) {
+  const uid = useId();
   const t = COPY[lang] ?? COPY.pl;
   const submit = useServerFn(submitContactMessage);
   const [step, setStep] = useState(0);
@@ -338,8 +355,15 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
           company: data.company.trim() || undefined,
           subject: heading,
           message: buildMessage(data, t),
-          consent: true,
+          // Bez pola zgody nikt jej nie udzielił - rejestr dostaje `false`,
+          // a z polem dokładnie tę treść, którą osoba zaznaczyła.
+          consent: requireConsent && consent,
+          consents: requireConsent
+            ? [{ key: "rodo", text: t.consent, given: consent, lang }]
+            : undefined,
+          optionalFields: requireConsent ? undefined : ["consent"],
           lang,
+          formId: widgetId,
           formName: heading,
           source: "onboarding-form",
         },
@@ -356,7 +380,7 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
   if (done) {
     return (
       <div
-        className="animate-fade-in rounded-[6px] border border-border bg-card p-6 text-center"
+        className="animate-in fade-in duration-200 rounded-[6px] border border-border bg-card p-6 text-center"
         style={shellStyle}
       >
         <Check className="mx-auto h-6 w-6 text-[var(--ob-accent,var(--color-primary))]" />
@@ -372,7 +396,7 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
     <div className="w-full" style={shellStyle}>
       <div className="overflow-hidden rounded-[6px] border border-border bg-card">
         <div className="border-b border-border px-5 py-4">
-          <h3 className="truncate text-lg font-semibold text-foreground">{heading}</h3>
+          <h3 className="text-lg font-semibold text-foreground">{heading}</h3>
           {intro ? <p className="mt-1 text-sm text-muted-foreground">{intro}</p> : null}
           <div className="mt-3 flex gap-1.5" role="presentation">
             {STEP_IDS.map((id, i) => (
@@ -380,37 +404,40 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
                 key={id}
                 className={cn(
                   "h-1 flex-1 rounded-[6px] transition-colors",
-                  i <= step ? "bg-[var(--ob-accent,var(--color-primary))]" : "bg-muted",
+                  i <= step ? "bg-[var(--ob-accent,var(--color-primary))]" : "bg-foreground/10",
                 )}
               />
             ))}
           </div>
         </div>
 
-        <div key={current} className="animate-fade-in space-y-4 px-5 py-5">
+        <div key={current} className="animate-in fade-in duration-200 space-y-4 px-5 py-5">
           {current === "personal" && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="ob-name">{t.name}</Label>
+                <Label htmlFor={`${uid}-name`}>{t.name}</Label>
                 <Input
-                  id="ob-name"
+                  id={`${uid}-name`}
+                  maxLength={CONTACT_FIELD_LIMITS.name}
                   value={data.name}
                   onChange={(e) => set("name", e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="ob-email">{t.email}</Label>
+                <Label htmlFor={`${uid}-email`}>{t.email}</Label>
                 <Input
-                  id="ob-email"
+                  id={`${uid}-email`}
+                  maxLength={CONTACT_FIELD_LIMITS.email}
                   type="email"
                   value={data.email}
                   onChange={(e) => set("email", e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="ob-company">{t.company}</Label>
+                <Label htmlFor={`${uid}-company`}>{t.company}</Label>
                 <Input
-                  id="ob-company"
+                  id={`${uid}-company`}
+                  maxLength={CONTACT_FIELD_LIMITS.company}
                   value={data.company}
                   onChange={(e) => set("company", e.target.value)}
                 />
@@ -421,9 +448,10 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
           {current === "professional" && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="ob-profession">{t.profession}</Label>
+                <Label htmlFor={`${uid}-profession`}>{t.profession}</Label>
                 <Input
-                  id="ob-profession"
+                  id={`${uid}-profession`}
+                  maxLength={SHORT_ANSWER_MAX}
                   value={data.profession}
                   onChange={(e) => set("profession", e.target.value)}
                 />
@@ -435,9 +463,10 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
                 onPick={(v) => set("experience", v)}
               />
               <div className="space-y-2">
-                <Label htmlFor="ob-industry">{t.industry}</Label>
+                <Label htmlFor={`${uid}-industry`}>{t.industry}</Label>
                 <Input
-                  id="ob-industry"
+                  id={`${uid}-industry`}
+                  maxLength={SHORT_ANSWER_MAX}
                   value={data.industry}
                   onChange={(e) => set("industry", e.target.value)}
                 />
@@ -454,9 +483,10 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
                 onPick={(v) => set("primaryGoal", v)}
               />
               <div className="space-y-2">
-                <Label htmlFor="ob-audience">{t.targetAudience}</Label>
+                <Label htmlFor={`${uid}-audience`}>{t.targetAudience}</Label>
                 <Input
-                  id="ob-audience"
+                  id={`${uid}-audience`}
+                  maxLength={SHORT_ANSWER_MAX}
                   value={data.targetAudience}
                   onChange={(e) => set("targetAudience", e.target.value)}
                 />
@@ -485,9 +515,10 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
                 onPick={(v) => set("stylePreference", v)}
               />
               <div className="space-y-2">
-                <Label htmlFor="ob-inspirations">{t.inspirations}</Label>
+                <Label htmlFor={`${uid}-inspirations`}>{t.inspirations}</Label>
                 <Textarea
-                  id="ob-inspirations"
+                  id={`${uid}-inspirations`}
+                  maxLength={LONG_ANSWER_MAX}
                   value={data.inspirations}
                   onChange={(e) => set("inspirations", e.target.value)}
                 />
@@ -521,9 +552,10 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
                 onToggle={(v) => toggle("features", v)}
               />
               <div className="space-y-2">
-                <Label htmlFor="ob-additional">{t.additionalInfo}</Label>
+                <Label htmlFor={`${uid}-additional`}>{t.additionalInfo}</Label>
                 <Textarea
-                  id="ob-additional"
+                  id={`${uid}-additional`}
+                  maxLength={LONG_ANSWER_MAX}
                   value={data.additionalInfo}
                   onChange={(e) => set("additionalInfo", e.target.value)}
                 />
@@ -542,11 +574,10 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
           )}
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-4">
           <Button
             type="button"
             variant="outline"
-            className="justify-self-start rounded-[6px]"
             disabled={step === 0 || sending}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
@@ -554,7 +585,9 @@ export function OnboardingFormView({ c, lang }: { c: WidgetContent; lang: Lang }
           </Button>
           <Button
             type="button"
-            className="rounded-[6px] bg-[var(--ob-accent,var(--color-primary))]"
+            className="ml-auto max-w-full whitespace-normal bg-[var(--ob-accent,var(--color-primary))]"
+            // Długi napis łamie się i podnosi przycisk, a krótki zostaje równy z „Wstecz”.
+            style={{ height: "auto", minHeight: "var(--form-field-height)" }}
             disabled={!stepValid() || sending}
             onClick={() => {
               if (step < STEP_IDS.length - 1) setStep((s) => s + 1);

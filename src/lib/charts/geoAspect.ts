@@ -94,3 +94,12 @@ export function aspectFromViewBox(viewBox: string | undefined): number | null {
 export function mapAspect(region: MapRegion, asset: Pick<GeoAsset, "viewBox"> | undefined): number {
   return aspectFromViewBox(asset?.viewBox) ?? REGION_ASPECT_FALLBACK[region];
 }
+
+/**
+ * Miejsce na mapę z samej proporcji. Serwer nie zna szerokości kolumny, więc przy wysokości
+ * w pikselach mapa na telefonie zwężała się po uruchomieniu strony o około 400 px.
+ */
+export const mapBox = (aspect: number) => ({
+  aspectRatio: (1 / aspect).toFixed(4),
+  minHeight: 0,
+});

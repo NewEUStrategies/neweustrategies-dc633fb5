@@ -27,9 +27,17 @@ function fieldOf(type: string, key: string): SchemaField {
   return field;
 }
 
+/** Zapis do newslettera włączony - bez niego panel nie pokazuje jego treści. */
+const OPT_IN = { showNewsletterOptIn: "1" };
+
 function show(field: SchemaField, content: Record<string, unknown>, lang: "pl" | "en" = "pl") {
   return render(
-    <SchemaFieldControl field={field} lang={lang} content={content} setContent={() => {}} />,
+    <SchemaFieldControl
+      field={field}
+      lang={lang}
+      content={{ ...OPT_IN, ...content }}
+      setContent={() => {}}
+    />,
   );
 }
 
@@ -56,11 +64,9 @@ describe("ostrzeżenie: własny tekst zgody na newsletter wspomina pomiar", () =
     show(fieldOf(type, key), {
       [`${key}_pl`]: "Zapisuję się do newslettera i zgadzam się na pomiar otwarć",
     });
-    const note = screen.getByRole("note");
-    expect(note.textContent).toBe(WARNING);
-    expect(note.getAttribute("data-field-warning")).toBe("newsletterConsentMentionsMeasurement");
+    expect(screen.getByRole("note").textContent).toBe(WARNING);
     // Notka opisuje pole (czytnik ekranu czyta ją przy kontrolce).
-    expect(screen.getByRole("textbox").getAttribute("aria-describedby")).toBe(note.id);
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(WARNING);
   });
 
   it.each(FIELDS)(

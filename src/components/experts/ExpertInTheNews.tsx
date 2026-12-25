@@ -37,7 +37,7 @@ export function ExpertInTheNews({
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
                   <span className="text-[var(--brand)]">{m.outlet}</span>
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
                     {t(`expert.mediaKind.${m.kind}`)}
                   </span>
                 </p>

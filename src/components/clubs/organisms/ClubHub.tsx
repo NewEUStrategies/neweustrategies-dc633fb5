@@ -882,12 +882,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
             <>
               <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
               <div className="mt-4 text-center">
-                <Button
-                  variant="outline"
-                  className="rounded-lg"
-                  disabled={isFetchingNextPage}
-                  onClick={fetchNextPage}
-                >
+                <Button variant="outline" disabled={isFetchingNextPage} onClick={fetchNextPage}>
                   {isFetchingNextPage ? t("club.loadingMore") : t("club.loadMore")}
                 </Button>
               </div>

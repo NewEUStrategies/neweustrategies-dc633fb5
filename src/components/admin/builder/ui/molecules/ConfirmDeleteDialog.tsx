@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
@@ -11,22 +12,31 @@ import {
 } from "@/components/ui/alert-dialog";
 import "@/lib/i18n-builder";
 
-export type DeleteKind = "section" | "column" | "widget";
+export type DeleteKind = "section" | "inner-section" | "column" | "widget" | "widgets";
 
 export function ConfirmDeleteDialog({
   pending,
   onCancel,
   onConfirm,
 }: {
-  pending: { kind: DeleteKind; id: string } | null;
+  /** `count` = ile widgetów znika przy usuwaniu zbiorczym. */
+  pending: { kind: DeleteKind; count?: number } | null;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
+  // Okno znika z animacją, gdy `pending` jest już puste - pytanie o sekcję nie
+  // może w tym czasie zamienić się w pytanie o widget.
+  const [shown, setShown] = useState(pending);
+  if (pending && pending !== shown) setShown(pending);
   const LABELS: Record<DeleteKind, { title: string; desc: string }> = {
     section: {
       title: t("builder.confirmDelete.sectionTitle"),
       desc: t("builder.confirmDelete.sectionDesc"),
+    },
+    "inner-section": {
+      title: t("builder.confirmDelete.innerSectionTitle"),
+      desc: t("builder.confirmDelete.innerSectionDesc"),
     },
     column: {
       title: t("builder.confirmDelete.columnTitle"),
@@ -36,9 +46,13 @@ export function ConfirmDeleteDialog({
       title: t("builder.confirmDelete.widgetTitle"),
       desc: t("builder.confirmDelete.widgetDesc"),
     },
+    widgets: {
+      title: t("builder.confirmDelete.widgetsTitle", { count: shown?.count ?? 0 }),
+      desc: t("builder.confirmDelete.widgetsDesc"),
+    },
   };
   const open = !!pending;
-  const copy = pending ? LABELS[pending.kind] : LABELS.widget;
+  const copy = LABELS[shown?.kind ?? "widget"];
   return (
     <AlertDialog
       open={open}

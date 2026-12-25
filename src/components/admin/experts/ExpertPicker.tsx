@@ -157,7 +157,7 @@ export function ExpertPicker({
             onChange={(e) => setQ(e.target.value)}
             placeholder={t.search}
             aria-label={t.search}
-            className="h-6 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+            className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
         </div>
 

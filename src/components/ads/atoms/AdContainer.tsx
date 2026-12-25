@@ -10,7 +10,7 @@ import { forwardRef, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { reserveStyle, type AdDimensions } from "@/lib/ads/dimensions";
-import type { AdPosition, AdSlotKind } from "@/lib/ads/types";
+import type { AdRenderZone, AdSlotKind } from "@/lib/ads/types";
 
 type AdContainerState = "loading" | "blocked" | "ready";
 
@@ -25,7 +25,7 @@ type AdContainerState = "loading" | "blocked" | "ready";
  * wyglądu i bez zdejmowania roli - klucze siedzą w rdzeniu słownika, bo strefy
  * renderują się na powierzchni publicznej, gdzie nakładki panelu nie jadą.
  */
-const ZONE_LABEL_KEYS: Record<AdPosition, string> = {
+const ZONE_LABEL_KEYS: Record<AdRenderZone, string> = {
   header_banner: "ads.zones.headerBanner",
   top_of_post: "ads.zones.topOfPost",
   mid_post: "ads.zones.midPost",
@@ -33,6 +33,7 @@ const ZONE_LABEL_KEYS: Record<AdPosition, string> = {
   sidebar: "ads.zones.sidebar",
   in_feed: "ads.zones.inFeed",
   footer_slideup: "ads.zones.footerSlideup",
+  inline: "ads.zones.inline",
 };
 
 export interface AdContainerProps {
@@ -40,7 +41,7 @@ export interface AdContainerProps {
   dimensions: AdDimensions;
   /** Accessible label for the complementary region (already localized). */
   label: string;
-  position?: AdPosition;
+  position?: AdRenderZone;
   kind?: AdSlotKind;
   slotId?: string;
   /** Drives styling + `data-ad-state` for the reserved / blocked / ready phases. */

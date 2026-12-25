@@ -97,12 +97,13 @@ describe("copyToClipboard - zapis koperty", () => {
     expect(JSON.parse(raw as string)).toEqual({ kind: "widget", node: widget("w1") });
   });
 
-  it("przechodzi w obie strony dla kazdego z czterech rodzajow wezla", () => {
+  it("przechodzi w obie strony dla kazdego rodzaju zawartosci", () => {
     const koperty: ClipEnvelope[] = [
       { kind: "widget", node: widget("w1") },
       { kind: "column", node: column("c1", [widget("w1")]) },
       { kind: "inner-section", node: { id: "i1", kind: "inner-section", columns: [column("c1")] } },
       { kind: "section", node: section("s1", [column("c1")]) },
+      { kind: "widgets", nodes: [widget("w1"), widget("w2")] },
     ];
 
     for (const koperta of koperty) {
@@ -111,11 +112,11 @@ describe("copyToClipboard - zapis koperty", () => {
     }
   });
 
-  it("nadpisuje poprzednia zawartosc - schowek trzyma DOKLADNIE jeden wezel", () => {
+  it("nadpisuje poprzednia zawartosc - schowek trzyma jedno skopiowanie", () => {
     copyToClipboard({ kind: "widget", node: widget("stary") });
     copyToClipboard({ kind: "widget", node: widget("nowy") });
 
-    expect(readClipboard()?.node.id).toBe("nowy");
+    expect(readClipboard()).toMatchObject({ kind: "widget", node: { id: "nowy" } });
   });
 
   it("nie rzuca, gdy zapis do sessionStorage konczy sie wyjatkiem", () => {
@@ -231,17 +232,12 @@ describe("readClipboard - odmowy na uszkodzonej zawartosci", () => {
     expect(readClipboard()).toBeNull();
   });
 
-  it("STAN FAKTYCZNY: kind spoza katalogu i node niebedacy wezlem przechodza dalej", () => {
-    // `readClipboard` sprawdza wylacznie OBECNOSC obu pol - nie sprawdza, czy
-    // `kind` jest jednym z czterech rodzajow ani czy `node` ma ksztalt wezla.
-    // Trzyma to razem dopiero `safeParseBuilderDoc` po stronie wklejania
-    // (dowod: useBuilderClipboard.test.tsx, "wklejenie sanityzuje dokument
-    // przy okazji"). Przypiete, zeby usuniecie tamtej sanityzacji nie przeszlo
-    // niezauwazone: bez niej TA zawartosc trafia prosto do dokumentu.
-    sessionStorage.setItem(KEY, JSON.stringify({ kind: "nieznany-rodzaj", node: 7 }));
-
-    const koperta = readClipboard();
-
-    expect(koperta).toEqual({ kind: "nieznany-rodzaj", node: 7 });
+  it.each([
+    ["rodzaj spoza katalogu", { kind: "nieznany-rodzaj", node: { id: "x" } }],
+    ["lista widgetow bez listy", { kind: "widgets", nodes: "x" }],
+    ["pusta lista widgetow", { kind: "widgets", nodes: [] }],
+  ])("%s daje null zamiast koperty, ktorej nie da sie wkleic", (_opis, koperta) => {
+    sessionStorage.setItem(KEY, JSON.stringify(koperta));
+    expect(readClipboard()).toBeNull();
   });
 });

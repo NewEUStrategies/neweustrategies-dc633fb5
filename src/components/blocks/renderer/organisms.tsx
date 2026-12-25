@@ -13,7 +13,10 @@
 // wstrzykiwać tenanta do kluczy - patrz renderer/tenant.tsx.
 
 import type { BlockRenderer } from "./context";
-import { bool, num, readBlocksArray, str, strList } from "./data";
+import { bool, columnCount, containerBox, num, str, strList } from "./data";
+import { readChildBlocks } from "@/lib/blocks/nested";
+import { tileGrid } from "@/lib/content-model/tileGrid";
+import { readAccountHref } from "@/lib/content-model/accountLinks";
 import type { CurrentPostAuthor } from "@/lib/content-model/postContext";
 import { readProfileCardStyle } from "@/lib/content-model/profileCardStyle";
 // Ciężkie / rzadkie bloki dynamiczne (realtime live blog, ankieta, kalendarz)
@@ -45,26 +48,25 @@ import { AuthorBioView, RelatedPostsView } from "../PostContextViews";
 import { PostStatsView, PostRatingView, LoginOutView, MorePostsView } from "../FoxizExtraViews";
 
 // ---------------------------------------------------------------------------
-// Kontenery (rekurencja przez ctx.renderChild)
+// Kontenery (rekurencja przez ctx.renderChildren)
 // ---------------------------------------------------------------------------
 
 /** Dwie kolumny z blokami (responsywne 1 -> 2 kolumny). */
-export const renderColumns: BlockRenderer = ({ block, cls, renderChild }) => {
-  const left = readBlocksArray(block.data.left);
-  const right = readBlocksArray(block.data.right);
+export const renderColumns: BlockRenderer = ({ block, cls, renderChildren }) => {
+  const left = readChildBlocks(block.data, "left");
+  const right = readChildBlocks(block.data, "right");
   return (
     <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 not-prose ${cls}`}>
-      <div className="prose dark:prose-invert max-w-none">{left.map((b) => renderChild(b))}</div>
-      <div className="prose dark:prose-invert max-w-none">{right.map((b) => renderChild(b))}</div>
+      <div className="cms-flow prose dark:prose-invert max-w-none">{renderChildren(left)}</div>
+      <div className="cms-flow prose dark:prose-invert max-w-none">{renderChildren(right)}</div>
     </div>
   );
 };
 
 /** Grupa - kontener łączący bloki w sekcję (layout group/row/stack/grid). */
-export const renderGroup: BlockRenderer = ({ block, cls, renderChild }) => {
-  const bg = str(block.data, "background");
-  const padding = Math.min(120, Math.max(0, num(block.data, "padding", 16)));
-  const children = readBlocksArray(block.data.children);
+export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
+  const box = containerBox(block);
+  const children = readChildBlocks(block.data, "children");
   const layout = str(block.data, "layout", "group");
   const layoutCls =
     layout === "row"
@@ -72,53 +74,38 @@ export const renderGroup: BlockRenderer = ({ block, cls, renderChild }) => {
       : layout === "stack"
         ? "flex flex-col gap-4"
         : layout === "grid"
-          ? "grid grid-cols-1 md:grid-cols-2 gap-4"
-          : "";
+          ? "grid gap-4"
+          : "cms-flow";
+  const { style, ...grid } = layout === "grid" ? tileGrid(2) : {};
   return (
     <div
-      className={`not-prose rounded-lg ${layoutCls} ${cls}`}
-      style={{ backgroundColor: bg || undefined, padding }}
+      {...grid}
+      className={`not-prose ${box.className} ${layoutCls} ${cls}`}
+      style={{ ...style, ...box.style }}
     >
-      {children.map((c) => renderChild(c))}
+      {renderChildren(children)}
     </div>
   );
 };
 
-/**
- * Klasa kolumn siatki na `lg` jako PEŁNE literały: Tailwind generuje tylko
- * klasy, które widzi w źródle, więc szablon `lg:grid-cols-${cols}` działał
- * wyłącznie przypadkiem (gdy ta sama klasa padła gdzieś indziej). Indeks =
- * liczba kolumn - 1.
- */
-const GRID_LG_COLS = [
-  "lg:grid-cols-1",
-  "lg:grid-cols-2",
-  "lg:grid-cols-3",
-  "lg:grid-cols-4",
-  "lg:grid-cols-5",
-  "lg:grid-cols-6",
-] as const;
-
 /** Wiersz / stos / siatka - jeden renderer dla trzech pokrewnych układów. */
-export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChild }) => {
-  const bg = str(block.data, "background");
-  const padding = Math.min(120, Math.max(0, num(block.data, "padding", 0)));
-  const children = readBlocksArray(block.data.children);
-  // Zaokrąglenie: ułamek (np. „2.5" z ręcznie edytowanego JSON-a) dawał klasę
-  // `lg:grid-cols-2.5`, której nie ma - siatka spadała wtedy do 2 kolumn.
-  const cols = Math.min(6, Math.max(1, Math.round(num(block.data, "columns", 3))));
+export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChildren }) => {
+  const box = containerBox(block);
+  const children = readChildBlocks(block.data, "children");
   const layoutCls =
     block.type === "row"
       ? "flex flex-row flex-wrap gap-4"
       : block.type === "stack"
         ? "flex flex-col gap-4"
-        : `grid grid-cols-1 sm:grid-cols-2 ${GRID_LG_COLS[cols - 1]} gap-4`;
+        : "grid gap-4";
+  const { style, ...grid } = block.type === "grid" ? tileGrid(columnCount(block.data)) : {};
   return (
     <div
-      className={`not-prose rounded-lg ${layoutCls} ${cls}`}
-      style={{ backgroundColor: bg || undefined, padding: padding || undefined }}
+      {...grid}
+      className={`not-prose ${box.className} ${layoutCls} ${cls}`}
+      style={{ ...style, ...box.style }}
     >
-      {children.map((c) => renderChild(c))}
+      {renderChildren(children)}
     </div>
   );
 };
@@ -182,11 +169,7 @@ export const renderLatestPosts: BlockRenderer = ({ block, cls, lang }) => {
 /** Chmura tagów. */
 export const renderTagCloud: BlockRenderer = ({ block, cls, lang }) => (
   <div className={cls}>
-    <TagCloudView
-      count={num(block.data, "count", 30)}
-      showCount={bool(block.data, "showCount", false)}
-      lang={lang}
-    />
+    <TagCloudView count={num(block.data, "count", 30)} lang={lang} />
   </div>
 );
 
@@ -280,7 +263,7 @@ export const renderSiteLogo: BlockRenderer = ({ block, cls }) => (
 
 export const renderNavigation: BlockRenderer = ({ block, cls, lang }) => (
   <NavigationView
-    menuKey={str(block.data, "menuKey", "primary")}
+    menuKey={str(block.data, "menuKey")}
     layout={str(block.data, "layout", "horizontal")}
     lang={lang}
     cls={cls}
@@ -366,6 +349,12 @@ export const renderAuthorBio: BlockRenderer = ({ block, cls, lang }) => {
       ? (inlineRaw as unknown as CurrentPostAuthor)
       : null;
   const useInline = block.data.authorSource === "inline" && !!inlineAuthor?.name;
+  const typedAuthor = useInline
+    ? {
+        ...inlineAuthor,
+        jobTitle: [inlineAuthor.jobTitle, inlineAuthor.company].filter(Boolean).join(", "),
+      }
+    : undefined;
   return (
     <AuthorBioView
       // Wariant „profile" czyta te same klucze prezentacji, co widget
@@ -375,7 +364,7 @@ export const renderAuthorBio: BlockRenderer = ({ block, cls, lang }) => {
       showSocial={bool(block.data, "showSocial", true)}
       showPostsCount={bool(block.data, "showPostsCount", true)}
       variant={variant}
-      authorOverride={useInline ? inlineAuthor : undefined}
+      authorOverride={typedAuthor}
       authorId={
         !useInline && typeof block.data.authorId === "string" && block.data.authorId
           ? block.data.authorId
@@ -429,7 +418,7 @@ export const renderPostRating: BlockRenderer = ({ block, cls, lang }) => (
 
 export const renderLoginOut: BlockRenderer = ({ block, cls, lang }) => (
   <LoginOutView
-    loginHref={str(block.data, "loginHref", "/auth")}
+    loginHref={readAccountHref(block.data.loginHref, "signin")}
     showAvatar={bool(block.data, "showAvatar", true)}
     lang={lang}
     cls={cls}

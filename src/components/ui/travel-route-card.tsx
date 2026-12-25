@@ -40,6 +40,9 @@ import {
   TRAVEL_ROUTE_CARD_DEFAULTS,
   TRAVEL_ROUTE_LIKE_COLOR,
 } from "@/lib/builder/travelRouteCard";
+import { readableForeground } from "@/lib/a11y/contrast";
+import { cardWidth } from "@/lib/content-model/tileGrid";
+import { ownColor } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
 
 export interface TravelRouteCardLabels {
@@ -177,15 +180,20 @@ export function TravelRouteCard({
   const frameStyle: CSSProperties = {
     minHeight: `${Math.max(120, minHeight)}px`,
     borderRadius: `${Math.max(0, radius)}px`,
-    ...(maxWidth > 0 ? { maxWidth: `${maxWidth}px` } : null),
+    ...cardWidth(maxWidth),
+    // Biały tekst wzorca ginął na jasnej nakładce, a taką jest kolor marki.
+    ...ownColor(
+      overlayColor ? readableForeground(overlayColor, "#ffffff") : "var(--brand-foreground)",
+    ),
   };
 
   return (
     <div
       data-travel-route-card=""
+      data-own-color=""
       style={frameStyle}
       className={cn(
-        "relative isolate flex w-full items-end overflow-hidden p-6 text-white shadow-lg",
+        "relative isolate flex items-end overflow-hidden p-6 shadow-lg",
         animate && "trc-rise",
         hoverLift && "trc-lift",
         className,
@@ -256,11 +264,11 @@ export function TravelRouteCard({
               data-typography-exempt
               data-liked={liked ? "true" : "false"}
               className={cn(
-                "mt-4 flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-300",
+                "mt-4 flex w-fit items-center gap-2 rounded-[6px] px-4 py-2 text-sm font-semibold transition-colors duration-300",
                 href && "pointer-events-auto",
                 liked
                   ? "trc-pill-liked"
-                  : "bg-white/20 text-white backdrop-blur-sm hover:bg-white/30",
+                  : "bg-white/20 text-inherit backdrop-blur-sm hover:bg-white/30",
               )}
               style={{ "--trc-like-color": accent } as CSSProperties}
             >

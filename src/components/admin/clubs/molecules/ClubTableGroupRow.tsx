@@ -37,7 +37,7 @@ export function ClubTableGroupRow({ view, onEdit }: ClubTableGroupRowProps) {
     >
       <button
         type="button"
-        className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
+        className="cursor-grab touch-none rounded-[6px] p-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
         aria-label={t("adminClubs.groups.reorderHint")}
         {...attributes}
         {...listeners}

@@ -15,7 +15,7 @@ export const HUB_SURFACE = "rounded-lg border border-border/60 bg-card";
 
 /**
  * Szyna boczna klubu stoi 1 rem pod nagłówkiem strony. Wysokość nagłówka zna
- * tylko on sam (`Header` publikuje `--sticky-header-h`): stałe `top-20` chowało
+ * tylko on sam (`Header` publikuje `--sticky-header-h`): stałe 80 px chowało
  * górę szyny, gdy nagłówek był wyższy niż 80 px. Dół kończy się nad paskiem
  * członka.
  */

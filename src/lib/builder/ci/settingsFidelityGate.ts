@@ -42,6 +42,8 @@ export const WIDGET_PROBE_STATES: Partial<Record<WidgetType, ReadonlyArray<Widge
   "event-countdown-card": [
     { label: "mode=event", patch: { mode: "event", eventId: "stub-event" } },
   ],
+  // Czas pozycji w kole ma znaczenie tylko przy automatycznym obrocie.
+  "interactive-circle": [{ label: "autoplay=on", patch: { autoplay: "on" } }],
   // Mega menu: szerokość "fixed" odsłania suwak szerokości w px.
   "mega-menu": [{ label: "width=fixed", patch: { width: "fixed", widthPx: 900 } }],
   // Slider: samo `source: "manual"` NIE WYSTARCZA - `sliderUsesPostsSource`
@@ -60,12 +62,28 @@ export const WIDGET_PROBE_STATES: Partial<Record<WidgetType, ReadonlyArray<Widge
       },
     },
   ],
-  // Lista z oceną: źródło dynamiczne odsłania filtry zapytania, a każdy tryb
-  // przewijania - własne pole (wysokość okna vs rozmiar strony).
-  "rated-list": [
-    { label: "source=dynamic", patch: { source: "dynamic" } },
-    { label: "scrollingMode=scroll", patch: { source: "dynamic", scrollingMode: "scroll" } },
-    { label: "scrollingMode=loadmore", patch: { source: "dynamic", scrollingMode: "loadmore" } },
+  // Galeria: układ i powiększanie rysują się dopiero, gdy są zdjęcia.
+  gallery: [
+    {
+      label: "images",
+      patch: { images: [{ src: "https://example.org/probe-1.jpg", alt_pl: "Zdjęcie" }] },
+    },
+  ],
+  // Formularze: etykieta i podpowiedź pola pojawiają się w panelu razem z polem,
+  // a te pola są domyślnie wyłączone.
+  "contact-form": [{ label: "fields=on", patch: { showPhone: "1", showCompany: "1" } }],
+  contact: [{ label: "fields=on", patch: { showPhone: "1", showCompany: "1" } }],
+  "join-us": [
+    {
+      label: "fields=on",
+      patch: {
+        showPosition: "1",
+        showLinkedin: "1",
+        showPhone: "1",
+        showCompany: "1",
+        showCountry: "1",
+      },
+    },
   ],
 };
 

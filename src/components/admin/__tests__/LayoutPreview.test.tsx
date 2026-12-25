@@ -39,7 +39,6 @@ import type { LayoutPreset, PostLayoutSettings } from "@/lib/postLayouts";
 function preset(over: Partial<LayoutPreset> = {}): LayoutPreset {
   return {
     id: "layout-test",
-    label: "Layout testowy",
     header: "above-cover",
     cover: "wide",
     hasSidebar: false,

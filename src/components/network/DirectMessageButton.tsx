@@ -128,7 +128,7 @@ export function DirectMessageButton({
               onClick={handleClick}
               aria-label={aria}
               className={cn(
-                "rounded-[6px] shrink-0 transition-colors",
+                "shrink-0 transition-colors",
                 showLabel ? "h-8 gap-1.5 px-2.5" : compact || iconOnly ? "h-8 w-8" : "h-9 w-9",
                 !locked && !isBusy && "hover:bg-brand/10 hover:text-brand hover:border-brand/40",
                 locked && !isBusy && "text-muted-foreground hover:bg-muted/60",

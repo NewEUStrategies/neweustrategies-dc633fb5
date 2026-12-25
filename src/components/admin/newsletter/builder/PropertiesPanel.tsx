@@ -163,7 +163,7 @@ function ImageUrlField({
             <button
               type="button"
               onClick={clear}
-              className="w-7 h-7 rounded-md bg-background/90 backdrop-blur border border-border hover:border-destructive hover:text-destructive flex items-center justify-center"
+              className="w-7 h-7 rounded-[6px] bg-background/90 backdrop-blur border border-border hover:border-destructive hover:text-destructive flex items-center justify-center"
               title={T("Usuń obraz", "Remove image")}
               aria-label={T("Usuń obraz", "Remove image")}
             >
@@ -193,7 +193,7 @@ function ImageUrlField({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border hover:border-brand hover:bg-muted/30 text-xs whitespace-nowrap"
+            className="inline-flex items-center gap-1 h-(--form-field-height) px-2.5 rounded-[6px] border border-border hover:border-brand hover:bg-muted/30 text-xs whitespace-nowrap"
             title={T("Wybierz z biblioteki mediów", "Pick from Media Library")}
           >
             <ImageIcon className="w-3.5 h-3.5" />
@@ -485,7 +485,7 @@ function LayoutPicker({
               onClick={() => onChange(opt.v)}
               aria-pressed={active}
               className={
-                "flex flex-col items-center gap-1 p-2 rounded-md border text-[10px] transition-colors " +
+                "flex flex-col items-center gap-1 p-2 rounded-[6px] border text-[10px] transition-colors " +
                 (active
                   ? "border-primary bg-primary/5 text-foreground"
                   : "border-border text-muted-foreground hover:border-primary/40")
@@ -990,7 +990,7 @@ function WidgetProps({
             ))}
             <button
               type="button"
-              className="text-xs px-2 py-1 rounded border border-dashed border-border hover:border-primary"
+              className="text-xs px-2 py-1 rounded-[6px] border border-dashed border-border hover:border-primary"
               onClick={() =>
                 onPatch({
                   options: [
@@ -1311,7 +1311,7 @@ function WidgetProps({
               max={96}
               value={w.size ?? 32}
               onChange={(e) => onPatch({ size: Number(e.target.value) || 32 } as Partial<NlWidget>)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
           <ColorInput
@@ -1361,7 +1361,7 @@ function DocProps({
               type="button"
               onClick={() => onPatchLayout(opt.v)}
               className={
-                "flex flex-col items-center gap-1 p-2 rounded-md border text-[10px] transition-colors " +
+                "flex flex-col items-center gap-1 p-2 rounded-[6px] border text-[10px] transition-colors " +
                 (active
                   ? "border-primary bg-primary/5 text-foreground"
                   : "border-border text-muted-foreground hover:border-primary/40")

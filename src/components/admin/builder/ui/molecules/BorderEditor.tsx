@@ -1,5 +1,4 @@
 // Molecule: border editor (style/width/color/radius/box-shadow).
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectTrigger,
@@ -10,7 +9,17 @@ import {
 import { useTranslation } from "react-i18next";
 import type { BorderSettings, BorderStyle } from "@/lib/builder/types";
 import { Row, ColorInput, SidesInput } from "../atoms";
+import { ShadowField } from "./ShadowField";
 import "@/lib/i18n-builder";
+
+const STYLES: ReadonlyArray<[BorderStyle, string]> = [
+  ["none", "builder.common.none"],
+  ["solid", "builder.widgetProps.borderSolid"],
+  ["dashed", "builder.widgetProps.borderDashed"],
+  ["dotted", "builder.widgetProps.borderDotted"],
+  ["double", "builder.widgetProps.borderDouble"],
+  ["groove", "builder.border.groove"],
+];
 
 interface Props {
   value: BorderSettings | undefined;
@@ -35,9 +44,9 @@ export function BorderEditor({ value, onChange }: Props) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(["none", "solid", "dashed", "dotted", "double", "groove"] as const).map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
+            {STYLES.map(([style, name]) => (
+              <SelectItem key={style} value={style}>
+                {t(name)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -77,17 +86,15 @@ export function BorderEditor({ value, onChange }: Props) {
           }
         />
       </Row>
-      <Row label={t("builder.border.shadow")} hint={t("builder.border.shadowHint")}>
-        <Input
-          value={b.boxShadow ?? ""}
-          onChange={(e) =>
-            onChange((x) => {
-              x.boxShadow = e.target.value || undefined;
-            })
-          }
-          className="h-8 text-xs font-mono"
-        />
-      </Row>
+      <ShadowField
+        label={t("builder.border.shadow")}
+        value={b.boxShadow}
+        onChange={(shadow) =>
+          onChange((x) => {
+            x.boxShadow = shadow;
+          })
+        }
+      />
     </>
   );
 }

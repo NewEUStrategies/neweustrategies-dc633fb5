@@ -111,6 +111,7 @@ import {
   SCATTER_R2_MEANINGLESS,
   SCATTER_TREND_MIN_N,
   scatterExtent,
+  r2ToDisplay,
   scatterFormAdvice,
   scatterModelFromConfig,
   scatterTrendAt,
@@ -118,6 +119,18 @@ import {
   type ScatterModel,
   type ScatterPoint,
 } from "@/lib/charts/kinds/scatter";
+import {
+  axisName,
+  clipToWidth,
+  lastTickPad,
+  placeLabel,
+  placePointLabels,
+  segmentBoxes,
+  spacedTicks,
+  type LabelBox,
+  type LabelPlace,
+} from "@/lib/charts/pointLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
 import {
   FONT_AXIS,
   MIN_INNER_H,
@@ -135,7 +148,7 @@ import {
   pointerToPlot,
   type PlotPoint,
 } from "@/lib/charts/plot";
-import { estimateLabelWidth } from "@/lib/charts/measureText";
+import { SCATTER_LABELS_MAX_POINTS } from "@/lib/charts/valueLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
@@ -185,57 +198,17 @@ const MARKER_EDGE_PAD = SCATTER_MARKER_R + SCATTER_MARKER_STROKE;
  */
 const MARKER_HOVER_GROWTH = 1;
 
-/**
- * Minimalny odstęp między etykietami podziałki osi X, w pikselach.
- *
- * Ta sama liczba i to samo wyprowadzenie co w histogramie: etykieta liczby
- * przy `FONT_AXIS` zajmuje około 34 px (pięć znaków plus powietrze), więc
- * podziałki gęstsze niż to stykałyby się bokami. Przerzedzamy co n-tą,
- * zostawiając pierwszą i ostatnią - bez nich nie wiadomo, jaki zakres
- * pokazuje rysunek (sekcja 4, pierwszy szczebel drabiny kolizji).
- */
-const TICK_LABEL_MIN_PX = 34;
-
-/**
- * Powyżej tylu punktów etykiety bezpośrednie przestają być rysowane.
- *
- * DWANAŚCIE, i liczba jest z geometrii, nie z gustu. Etykieta zajmuje około
- * `TICK_LABEL_MIN_PX`, a pole rysunku około 660 px: przy dwunastu
- * obserwacjach średni odstęp to 55 px (etykiety mają zapas), przy dwudziestu
- * spada do 33 px i zaczynają na siebie wchodzić. Kluczowe jest to, że
- * etykiet NIE MOŻNA tu rozsuwać iteracyjnie tak, jak rozsuwa się je przy
- * końcach linii: przy linii sąsiedztwo jest jednowymiarowe, a w chmurze
- * etykieta odsunięta od swojego punktu przestaje wskazywać, do którego
- * z kilku pobliskich punktów należy. Pełny zbiór nazw niesie dymek i tabela.
- */
-const DIRECT_LABEL_MAX_POINTS = 12;
-
 /** Odsunięcie etykiety trendu od końca odcinka - ze skali odstępów sekcji 3. */
 const TREND_LABEL_PAD = 8;
+
+/** Wiersz etykiety trendu; w wąskiej kolumnie R2 i n stoją jedno pod drugim. */
+const TREND_LINE_PX = 13;
 
 /** Rozdzielnik zakresu. Półpauza, nie myślnik: para liczb to zakres. */
 const RANGE_SEP = "–";
 
 /** Rozdzielnik pól w etykiecie trendu - R2 i n stoją zawsze razem. */
 const TREND_SEP = " · ";
-
-/**
- * R2 do wypisania: obcięte W DÓŁ na drugim miejscu, więc jedynka na ekranie
- * znaczy dokładnie jedynkę w liczbie.
- *
- * `formatChartValue` zaokrągla do dwóch miejsc, czyli dopasowanie 0,997
- * wypisuje jako "1" - a "R2 = 1" czyta się jako doskonałe wyjaśnienie
- * zmienności, którego dane nie dają. To jest ten sam defekt, dla którego suma
- * kontrolna udziałów tarczy dostała własne zaokrąglenie
- * (`formatPercentPoints`): przy komunikacie, którego cała treść jest
- * porównaniem z granicą, zaokrąglenie w stronę granicy zaciera to, co
- * komunikat miał pokazać. Obcinamy tylko poniżej jedynki - R2 równe 1 (dane
- * leżące dokładnie na prostej) zostaje jedynką, bo wtedy jest prawdą.
- */
-function r2ToDisplay(r2: number): number {
-  if (!Number.isFinite(r2)) return 0;
-  return r2 >= 1 ? 1 : Math.floor(r2 * 100) / 100;
-}
 
 /**
  * Klucze NOT DLA CZYTELNIKA, wypisane jawnie, a nie sklejone z wartości
@@ -336,6 +309,7 @@ export function ScatterChart({
   });
   const [active, setActive] = useState<number | null>(null);
   const hintId = useId();
+  const textWidth = useTextWidth();
 
   const model: ScatterModel = useMemo(() => scatterModelFromConfig(config), [config]);
   const height = config.height;
@@ -401,12 +375,12 @@ export function ScatterChart({
     // MIERZ, POTEM UKŁADAJ (sekcja 4): margines lewy wynika ze szerokości
     // najszerszej etykiety podziałki plus zapas na tytuł osi. Odwrotna
     // kolejność jest jedyną przyczyną uciętych etykiet.
-    const tickW = Math.max(
-      ...yScale.ticks.map((tk) => estimateLabelWidth(formatAxisTick(tk, lang), FONT_AXIS)),
-      0,
-    );
+    const tickWidth = (tick: number): number => textWidth(formatAxisTick(tick, lang), FONT_AXIS);
+    const tickW = Math.max(...yScale.ticks.map(tickWidth), 0);
     const padLeft = Math.max(PAD_LEFT_MIN, Math.ceil(tickW) + PAD_SIDE + AXIS_TITLE_PX);
-    const innerW = Math.max(MIN_INNER_W, width - padLeft - PAD_SIDE);
+    const lastTick = xScale.ticks[xScale.ticks.length - 1];
+    const padRight = lastTickPad(tickWidth(lastTick) - 2 * MARKER_EDGE_PAD, width);
+    const innerW = Math.max(MIN_INNER_W, width - padLeft - padRight);
     const innerH = Math.max(MIN_INNER_H, height - PAD_TOP - X_AXIS_H);
     const left = padLeft;
     const right = padLeft + innerW;
@@ -479,15 +453,6 @@ export function ScatterChart({
     const posInWalk = new Map<number, number>();
     walk.forEach((flat, pos) => posInWalk.set(flat, pos));
 
-    // Przerzedzenie etykiet podziałki X: co n-tą, licząc n z rzeczywistej
-    // szerokości najszerszej etykiety, a nie ze stałej liczby podziałek.
-    const xTickW = Math.max(
-      ...xScale.ticks.map((tk) => estimateLabelWidth(formatAxisTick(tk, lang), FONT_AXIS)),
-      TICK_LABEL_MIN_PX,
-    );
-    const perTick = xScale.ticks.length > 1 ? innerW / (xScale.ticks.length - 1) : innerW;
-    const xTickStep = Math.max(1, Math.ceil(xTickW / Math.max(perTick, 1)));
-
     return {
       xScale,
       yScale,
@@ -508,9 +473,84 @@ export function ScatterChart({
       trends,
       walk,
       posInWalk,
-      xTickStep,
+      xTicks: spacedTicks(xScale.ticks, tickWidth, toX(lastTick) - toX(xScale.ticks[0])),
     };
-  }, [model, height, width, lang]);
+  }, [model, height, width, lang, textWidth]);
+
+  // NAPISY W POLU RYSUNKU rozstawiane po kolei: każdy omija postawione przed
+  // nim. Najpierw podpisy trendów, potem nazwy punktów. RAZ na układ, nie przy
+  // każdym `pointermove`: w tłoku podpis przegląda kilka tysięcy miejsc.
+  const { trendLabels, pointLabels } = useMemo(() => {
+    const { innerW, left, right, top, bottom, markers, trends } = geometry;
+    const plot = { left, right, top, bottom };
+    // Kropka z obwódką i 2 px światła, żeby napis do niej nie przylegał.
+    const dotR = SCATTER_MARKER_R + SCATTER_MARKER_STROKE / 2 + 2;
+    const dots: LabelBox[] = markers.map(({ cx, cy }) => ({
+      left: cx - dotR,
+      right: cx + dotR,
+      top: cy - dotR,
+      bottom: cy + dotR,
+    }));
+    const lines = trends.flatMap(segmentBoxes);
+    const trendBoxes: LabelBox[] = [];
+    const trendLabels = trends.map((tr) => {
+      const parts = [
+        t("scatter.trend.r2", { value: formatChartValue(r2ToDisplay(tr.r2), lang) }),
+        t("scatter.trend.n", { count: tr.n }),
+      ];
+      const whole = parts.join(TREND_SEP);
+      const rows = textWidth(whole, FONT_AXIS) <= innerW ? [whole] : parts;
+      const w = Math.max(...rows.map((row) => textWidth(row, FONT_AXIS)));
+      const h = rows.length * TREND_LINE_PX;
+      const away = 1 + h / 2;
+      // Nad odcinkiem i pod nim na całej długości napisu, żeby linia nie szła
+      // przez tekst; `end` to prawy koniec napisu, `gap` - odstęp od linii.
+      const beside = (end: number, gap: number): LabelPlace[] => {
+        const [y1, y2] = [end - w, end].map((x) => {
+          const along = Math.min(tr.x2, Math.max(tr.x1, x)) - tr.x1;
+          return tr.y1 + ((tr.y2 - tr.y1) * along) / (tr.x2 - tr.x1);
+        });
+        return [
+          { x: end, y: Math.min(y1, y2) - away - gap, anchor: "end" },
+          { x: end, y: Math.max(y1, y2) + away + gap, anchor: "end" },
+        ];
+      };
+      const places: LabelPlace[] = [
+        // Za końcem odcinka albo, gdy tam nie ma już pola, tuż przed nim.
+        { x: tr.x2 + TREND_LABEL_PAD, y: tr.y2 - away, anchor: "start" },
+        ...beside(Math.max(tr.x2 - TREND_LABEL_PAD, left + w), 0),
+        // W tłoku: najbliższe wolne miejsce wzdłuż odcinka.
+        ...Array.from({ length: 17 }, (_, i) => i * 3).flatMap((gap) =>
+          Array.from({ length: (innerW - w) / 4 + 1 }, (_, i) => beside(right - i * 4, gap)).flat(),
+        ),
+      ];
+      const place = placeLabel(
+        places,
+        { width: w, height: h },
+        { plot, busy: trendBoxes, avoid: [...dots, ...lines] },
+      );
+      if (place) trendBoxes.push(place.box);
+      return { cloud: tr.cloud, rows, place };
+    });
+    const pointLabels =
+      config.showValues && markers.length <= SCATTER_LABELS_MAX_POINTS
+        ? placePointLabels(
+            markers.map((m) => ({
+              x: m.cx,
+              y: m.cy,
+              width: textWidth(m.point.label, FONT_AXIS, 600),
+            })),
+            {
+              offset: SCATTER_MARKER_R + 4,
+              height: FONT_AXIS,
+              plot,
+              busy: [...trendBoxes, ...dots],
+              avoid: lines,
+            },
+          )
+        : [];
+    return { trendLabels, pointLabels };
+  }, [geometry, textWidth, t, lang, config.showValues]);
 
   const {
     xScale,
@@ -528,7 +568,7 @@ export function ScatterChart({
     trends,
     walk,
     posInWalk,
-    xTickStep,
+    xTicks,
   } = geometry;
 
   /** Jeden nadawca wskazania - kliknięcie i klawisz składają TEN SAM ładunek. */
@@ -825,7 +865,16 @@ export function ScatterChart({
   // dymek.
   const doRysunku =
     czynny === null ? markers : [...markers.filter((m) => m.i !== czynny.i), czynny];
-  const etykietyBezposrednie = config.showValues && markers.length <= DIRECT_LABEL_MAX_POINTS;
+
+  // NAZWA OSI dłuższa od rysunku jest skracana - pełna stoi w podpowiedzi,
+  // w dymku i w tabeli. Nazwa osi X zaczyna się za kolumną nazwy osi Y.
+  const nameW = (text: string): number => textWidth(text, FONT_AXIS);
+  const yTitle = clipToWidth(yLabel, 2 * top + innerH, nameW);
+  const xTitle = axisName(
+    xLabel,
+    { x: left + innerW / 2 - AXIS_TITLE_PX, half: width, width: width - AXIS_TITLE_PX },
+    nameW,
+  );
 
   return (
     <div ref={revealRef} className={revealClassName(revealState)}>
@@ -908,27 +957,22 @@ export function ScatterChart({
             </text>
           ))}
 
-          {/* Podziałka osi X - przerzedzona, z ZAWSZE podpisaną pierwszą
-              i ostatnią: bez skrajnych nie wiadomo, jaki zakres pokazuje
-              rysunek. */}
-          {xScale.ticks.map((tick, i) => {
-            const skrajna = i === 0 || i === xScale.ticks.length - 1;
-            if (!skrajna && i % xTickStep !== 0) return null;
-            return (
-              <text
-                key={`tx${tick}`}
-                x={px(toX(tick), left)}
-                y={bottom + 16}
-                textAnchor="middle"
-                fontSize={FONT_AXIS}
-                fill="var(--chart-ink3)"
-                className="tabular-nums"
-                data-role="tick-x"
-              >
-                {formatAxisTick(tick, lang)}
-              </text>
-            );
-          })}
+          {/* Podziałka osi X - przerzedzona; skrajne liczby niosą zakres
+              rysunku, więc odpadają ostatnie. */}
+          {xTicks.map((tick) => (
+            <text
+              key={`tx${tick}`}
+              x={px(toX(tick), left)}
+              y={bottom + 16}
+              textAnchor="middle"
+              fontSize={FONT_AXIS}
+              fill="var(--chart-ink3)"
+              className="tabular-nums"
+              data-role="tick-x"
+            >
+              {formatAxisTick(tick, lang)}
+            </text>
+          ))}
 
           {/* OBIE OSIE JAKO LINIE. Żadna nie jest linią zera: punktowy koduje
               położeniem, więc oś jest tu granicą pola odczytu, a nie krawędzią
@@ -957,14 +1001,15 @@ export function ScatterChart({
               między czym a czym. Tytuł osi Y obrócony o 90 stopni w lewo -
               w marginesie, nigdy w obszarze kreślenia. */}
           <text
-            x={left + innerW / 2}
+            x={AXIS_TITLE_PX + xTitle.x}
             y={bottom + 16 + FONT_AXIS + 2}
             textAnchor="middle"
             fontSize={FONT_AXIS}
             fill="var(--chart-ink3)"
             data-role="axis-x-title"
           >
-            {xLabel}
+            {xTitle.text}
+            {xTitle.text !== xLabel && <title>{xLabel}</title>}
           </text>
           <text
             x={0}
@@ -975,7 +1020,8 @@ export function ScatterChart({
             fill="var(--chart-ink3)"
             data-role="axis-y-title"
           >
-            {yLabel}
+            {yTitle}
+            {yTitle !== yLabel && <title>{yLabel}</title>}
           </text>
 
           {/* ODCINEK TRENDU - POD punktami, bo obserwacje są danymi, a prosta
@@ -1004,32 +1050,29 @@ export function ScatterChart({
           {/* R2 I n PRZY ODCINKU, nie tylko w podpisie. Linia regresji jest
               TWIERDZENIEM, a twierdzenie bez dowodu jest ozdobą - dlatego oba
               pola stoją razem przy tym samym końcu odcinka i nie da się
-              przeczytać nachylenia bez miary dopasowania. Etykieta ucieka na
-              lewą stronę końca, gdy po prawej nie ma już pola rysunku (sekcja
-              1: nic nie jest ucięte). */}
-          {trends.map((tr) => {
-            const tekst = `${t("scatter.trend.r2", { value: liczba(r2ToDisplay(tr.r2), "") })}${TREND_SEP}${t(
-              "scatter.trend.n",
-              { count: tr.n },
-            )}`;
-            const szerokosc = estimateLabelWidth(tekst, FONT_AXIS);
-            const zaWaskie = tr.x2 + TREND_LABEL_PAD + szerokosc > right;
-            return (
-              <text
-                key={`trl${tr.cloud}`}
-                x={zaWaskie ? tr.x2 - TREND_LABEL_PAD : tr.x2 + TREND_LABEL_PAD}
-                y={Math.min(bottom, Math.max(top + FONT_AXIS, tr.y2 - 4))}
-                textAnchor={zaWaskie ? "end" : "start"}
-                fontSize={FONT_AXIS}
-                fill="var(--chart-ink3)"
-                className="neh-fade tabular-nums"
-                data-role="trend-label"
-                data-cloud={tr.cloud}
-              >
-                {tekst}
-              </text>
-            );
-          })}
+              przeczytać nachylenia bez miary dopasowania. */}
+          {trendLabels.map(
+            ({ cloud, rows, place }) =>
+              place && (
+                <text
+                  key={`trl${cloud}`}
+                  x={place.x}
+                  y={place.y + 3.5 - ((rows.length - 1) * TREND_LINE_PX) / 2}
+                  textAnchor={place.anchor}
+                  fontSize={FONT_AXIS}
+                  fill={(paints.length > 1 && paints[cloud]?.textColor) || "var(--chart-ink3)"}
+                  className="neh-fade tabular-nums"
+                  data-role="trend-label"
+                  data-cloud={cloud}
+                >
+                  {rows.map((row, i) => (
+                    <tspan key={i} x={place.x} dy={i === 0 ? 0 : TREND_LINE_PX}>
+                      {row}
+                    </tspan>
+                  ))}
+                </text>
+              ),
+          )}
 
           {/* KROPKI OBSERWACJI. Kolor płyty w środku, obwódka w kolorze serii -
               obwódka niesie tożsamość chmury, bo punkty nie mają osi, do której
@@ -1061,43 +1104,32 @@ export function ScatterChart({
                 data-cloud={m.cloud}
                 data-overplotted={m.point.overplotted ? "true" : undefined}
                 data-active={czynnyTen ? "true" : undefined}
-              >
-                {m.point.label !== "" && <title>{m.point.label}</title>}
-              </circle>
+              />
             );
           })}
 
           {/* ETYKIETY BEZPOŚREDNIE nazw obserwacji, gdy autor włączył wartości
-              i gdy jest ich na tyle mało, że się nie nakładają. Nazwa, a nie
+              i gdy jest ich na tyle mało, że da się je rozstawić. Nazwa, a nie
               para liczb: liczby są w dymku i w tabeli, a na rysunku pozycja
               punktu JEST już parą liczb - powtórzenie jej tekstem zasłania
               chmurę, o której mówi. */}
-          {etykietyBezposrednie &&
-            markers.map((m) => {
-              if (m.point.label === "") return null;
-              // ETYKIETA UCIEKA NA LEWĄ STRONĘ KROPKI, gdy po prawej nie ma
-              // już pola rysunku. Punkt skrajny prawy jest tu regułą, nie
-              // wyjątkiem (najwyższe `x` zawsze leży u prawej krawędzi), więc
-              // bez tej gałęzi nazwa najważniejszej obserwacji wychodziłaby za
-              // płytę - a sekcja 1 nie dopuszcza treści uciętej.
-              const odsuniecie = SCATTER_MARKER_R + 4;
-              const szerokosc = estimateLabelWidth(m.point.label, FONT_AXIS);
-              const zaWaskie = m.cx + odsuniecie + szerokosc > right;
-              return (
+          {pointLabels.map(
+            (place, i) =>
+              place && (
                 <text
-                  key={`l${m.i}`}
-                  x={zaWaskie ? m.cx - odsuniecie : m.cx + odsuniecie}
-                  y={m.cy + 3.5}
-                  textAnchor={zaWaskie ? "end" : "start"}
+                  key={`l${i}`}
+                  x={place.x}
+                  y={place.y + 3.5}
+                  textAnchor={place.anchor}
                   fontSize={FONT_AXIS}
                   fill="var(--foreground)"
                   className="neh-fade neh-value-label"
                   data-role="point-label"
                 >
-                  {m.point.label}
+                  {markers[i].point.label}
                 </text>
-              );
-            })}
+              ),
+          )}
 
           {/* WARSTWA TRAFIEŃ - jedna na całe pole, NAD grafiką,
               `fill: transparent`. Adres liczy `nearestPointInCloud`, bo punkty

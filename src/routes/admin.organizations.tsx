@@ -168,7 +168,7 @@ function OrgCard({ org, tierLabel }: { org: OrganizationRow; tierLabel: string }
           <Badge variant="secondary" className="text-[10px]">
             {tierLabel}
           </Badge>
-          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+          <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
             {t("adminOrganizations.seatLimit")}: {org.seats_limit}
           </span>
           <Button asChild size="sm" variant="outline" className="ml-auto h-6 text-[10px]">
@@ -354,7 +354,7 @@ function SeatManager({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("adminOrganizations.accountEmail")}
-            className="h-8 pl-8 text-sm"
+            className="pl-8 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -376,8 +376,7 @@ function SeatManager({
           </SelectContent>
         </Select>
         <Button
-          size="sm"
-          className="h-8 shrink-0"
+          className="shrink-0"
           disabled={!email.trim() || addSeat.isPending || atLimit}
           onClick={submitAdd}
           title={atLimit ? t("adminOrganizations.seatLimitReached") : undefined}

@@ -13,7 +13,7 @@
 //      even un-sized slots hold space instead of collapsing to 0px.
 
 import type { CSSProperties } from "react";
-import type { AdPosition } from "./types";
+import type { AdRenderZone } from "./types";
 
 export interface AdDimensions {
   width: number | null;
@@ -26,13 +26,14 @@ export interface AdDimensions {
  * reserved space is close to the eventual creative and the residual shift is
  * negligible.
  */
-export const DEFAULT_RESERVE_HEIGHT: Record<AdPosition, number> = {
+export const DEFAULT_RESERVE_HEIGHT: Record<AdRenderZone, number> = {
   header_banner: 90, // leaderboard / 728x90 family
   top_of_post: 250, // medium rectangle / responsive
   mid_post: 250,
   bottom_of_post: 250,
   sidebar: 250,
   in_feed: 250,
+  inline: 250,
   footer_slideup: 90, // anchored bar; fixed-positioned so it never shifts flow
 };
 
@@ -45,7 +46,7 @@ function isPositive(value: number | null | undefined): value is number {
  * full-width, centered box so the reserved area matches the rendered ad in the
  * responsive grid; the height comes from the best signal available.
  */
-export function reserveStyle(dims: AdDimensions, position?: AdPosition): CSSProperties {
+export function reserveStyle(dims: AdDimensions, position?: AdRenderZone): CSSProperties {
   const width = isPositive(dims.width) ? dims.width : null;
   const height = isPositive(dims.height) ? dims.height : null;
 

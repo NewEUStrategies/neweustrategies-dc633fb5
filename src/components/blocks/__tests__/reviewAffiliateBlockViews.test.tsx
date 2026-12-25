@@ -46,10 +46,16 @@ describe("ReviewBlockView - ocena", () => {
     expect(barWidths(container)).toEqual(["90%", "60%"]);
   });
 
-  it("BEZ kryteriów ocena to 0.0, a sekcja pasków nie powstaje", () => {
-    const { container } = render(<ReviewBlockView title="Pusty" criteria={[]} />);
-    expect(container.textContent).toContain("0.0");
+  it("bez kryteriów nie ma oceny ani w ramce, ani w danych dla wyszukiwarek", () => {
+    const { container } = render(<ReviewBlockView title="Laptop" criteria={[]} />);
+    expect(container.textContent).toBe("Laptop");
     expect(barWidths(container)).toEqual([]);
+    expect(jsonLd(container)).toBeNull();
+  });
+
+  it("bez żadnej treści blok znika", () => {
+    const { container } = render(<ReviewBlockView criteria={[{ label: " ", score: 5 }]} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it.each([
@@ -64,7 +70,7 @@ describe("ReviewBlockView - ocena", () => {
     expect(container.textContent).toContain("Dobry.\nPolecam.");
   });
 
-  // NAPRAWIONE 2026-10-18: skala spoza pola edytora. Panel (`edit/Review.tsx`)
+  // NAPRAWIONE 2026-10-18: skala spoza pola edytora. Panel
   // przycina skalę do 5-10, a widok publiczny brał ją surowo - skala 0 z
   // importu dawała dzielenie przez zero („Infinity%" w szerokości paska,
   // `bestRating: 0` w JSON-LD), a 100 pokazywała „/ 100" tam, gdzie panel
@@ -124,6 +130,7 @@ describe("ReviewBlockView - CTA i JSON-LD", () => {
       "@context": "https://schema.org",
       "@type": "Review",
       name: "Laptop",
+      itemReviewed: { "@type": "Thing", name: "Laptop" },
       reviewRating: { "@type": "Rating", ratingValue: "7.5", bestRating: 10, worstRating: 0 },
       reviewBody: "Werdykt",
     });
@@ -154,9 +161,18 @@ describe("AffiliateBlockView", () => {
     ctaHref: "https://sklep.test/x",
   };
 
-  it("BEZ tytułu blok znika", () => {
-    const { container } = render(<AffiliateBlockView {...BASE} title="" />);
-    expect(container.innerHTML).toBe("");
+  it("bez tytułu zostaje reszta karty, a bez żadnej treści blok znika", () => {
+    const { container, rerender } = render(<AffiliateBlockView {...BASE} title="" />);
+    expect(container.textContent).toContain("Opis produktu");
+    expect(container.querySelector("h3")).toBeNull();
+    rerender(<AffiliateBlockView title="" currency="PLN" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("bez zdjęcia nie zostawia pustej kolumny", () => {
+    const { container } = render(<AffiliateBlockView {...BASE} image="" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("aside")?.children).toHaveLength(1);
   });
 
   it("domyślnie oznacza treść jako sponsorowaną: plakietka i rel sponsored nofollow (PL)", () => {
@@ -199,7 +215,7 @@ describe("AffiliateBlockView", () => {
     expect(container.textContent).toContain("4.4");
   });
 
-  // NAPRAWIONE 2026-10-18: panel (`edit/Affiliate.tsx`) przycina ocenę do 0-5,
+  // NAPRAWIONE 2026-10-18: panel przycina ocenę do 0-5,
   // a widok brał ją surowo - import z oceną 7 pokazywał „7.0" przy pięciu
   // gwiazdkach. Widok przycina tak samo jak panel.
   it("ocena powyżej skali jest przycinana do 5 jak w panelu", () => {

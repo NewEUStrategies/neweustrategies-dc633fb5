@@ -78,7 +78,7 @@ export function LinkPicker({ value, onChange, lang }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md border border-border bg-muted/40">
+      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[6px] border border-border bg-muted/40">
         {(Object.keys(TAB_META) as Tab[]).map((k) => {
           const Icon = TAB_META[k].icon;
           const active = tab === k;
@@ -174,7 +174,7 @@ export function LinkPicker({ value, onChange, lang }: Props) {
               value={value.ariaLabel ?? ""}
               placeholder={t("linkPicker.ariaOptional")}
               onChange={(e) => update({ ariaLabel: e.target.value || undefined })}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </PropField>
           <Button
@@ -211,7 +211,7 @@ function ExternalUrlEditor({
           if (!v) onChange(undefined);
           else onChange({ ...(value ?? {}), url: v });
         }}
-        className="h-8 text-xs"
+        className="text-xs"
       />
     </PropField>
   );
@@ -247,7 +247,7 @@ function EntityPicker({
     enabled: q.trim().length >= 2,
     staleTime: 30_000,
     queryFn: async () => {
-      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PagePicker`.
+      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PostPicker`.
       const term = escapeLike(q.trim());
       if (term.length < 2) return [];
       const { data } = await supabase
@@ -287,7 +287,7 @@ function EntityPicker({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={kind === "post" ? t("linkPicker.searchPosts") : t("linkPicker.searchPages")}
-          className="h-8 pl-8 text-xs"
+          className="pl-8 text-xs"
         />
       </div>
       {q.trim().length >= 2 && (
@@ -400,7 +400,7 @@ function TaxonomyPicker({
           placeholder={
             kind === "category" ? t("linkPicker.searchCategories") : t("linkPicker.searchTags")
           }
-          className="h-8 pl-8 text-xs"
+          className="pl-8 text-xs"
         />
       </div>
       <div className="max-h-64 overflow-y-auto overscroll-contain rounded border border-border bg-popover">

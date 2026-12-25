@@ -225,7 +225,7 @@ export function AuthorBusinessCard({
               title={t.followHint}
               disabled={toggleFollow.isPending}
               className={[
-                "cms-widget-label group h-auto min-h-8 min-w-0 flex-[1_0_min(100%,9rem)] items-center justify-center gap-1.5 whitespace-normal rounded-[6px] px-2 py-1.5 font-semibold shadow-none transition-all duration-200",
+                "cms-widget-label group h-auto min-h-8 min-w-0 flex-[1_0_min(100%,9rem)] items-center justify-center gap-1.5 whitespace-normal px-2 py-1.5 font-semibold shadow-none transition-all duration-200",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/40",
                 isFollowing
                   ? "border border-[color:var(--brand)]/40 bg-[color:var(--brand)]/10 text-[color:var(--brand)] hover:bg-[color:var(--brand)]/15"

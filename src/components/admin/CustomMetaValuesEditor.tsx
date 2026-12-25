@@ -50,7 +50,7 @@ export function CustomMetaValuesEditor({ tenantId, lang, values, onChange }: Pro
             value={values?.[d.key] ?? ""}
             onChange={(e) => setKey(d.key, e.target.value)}
             placeholder={d.key}
-            className="h-8 text-sm"
+            className="text-sm"
           />
         </div>
       ))}

@@ -26,12 +26,12 @@ export default function EmptyContainerPickerBox({
       style={{ gridColumn: "1 / -1" }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2 text-center">
+      <div className="text-[12px] font-medium text-muted-foreground mb-2 text-center">
         {tabsEnabled
           ? t("builder.chrome.pickTabStructure")
           : t("builder.chrome.pickContainerStructure")}
       </div>
-      <StructurePicker cols={7} compact onPick={onPick} />
+      <StructurePicker compact onPick={onPick} />
     </div>
   );
 }

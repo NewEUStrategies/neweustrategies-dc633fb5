@@ -6,15 +6,19 @@
 // wyprowadzonymi wprost ze wzorów pierwowzoru, więc podmiana wykonania nie może
 // po cichu zmienić zachowania.
 import { describe, it, expect } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { GEO_ASSET_URL, type GeoAsset } from "@/lib/charts/types";
+import { makeGeoProjector } from "@/lib/features/geoProject";
+import { arcPoints } from "../mapLabels";
 import {
-  ARC_LIFT_MAX,
   ARC_PAUSE_S,
   ARC_STAGGER_S,
-  WORLD_DOTS_URL,
+  DOTS,
+  EUROPE,
+  WORLD,
   arcLift,
-  assignLabelRows,
+  closeUp,
   MAP_VIEW_H,
   MAP_VIEW_W,
   arcKeyframes,
@@ -25,11 +29,13 @@ import {
   projectPoint,
   resolveArcs,
   resolveMarkers,
-  fitViewBox,
+  mapFrame,
   opticalScale,
   pointPercent,
   sparkKeyframes,
-  WORLD_VIEW_BOX,
+  type MapPoint,
+  type Point2D,
+  type ViewBox,
 } from "../worldMapGeo";
 
 describe("projectPoint", () => {
@@ -171,103 +177,105 @@ describe("resolveMarkers", () => {
     expect(hub?.point.href).toBe("/o-nas");
   });
 
-  it("rozkłada zbite etykiety na kolejne wiersze, a odległe zostawia w pierwszym", () => {
-    const markers = resolveMarkers(
-      arcsFromHub([
-        [52.23, 21.01, "Warszawa"],
-        [52.52, 13.4, "Berlin"],
-        [38.9, -77.04, "Waszyngton"],
-      ]),
-      WORLD_VIEW_BOX,
-    );
-    const crowded = markers.filter((m) => m.point.lng > 0).map((m) => m.labelRow);
-    expect(new Set(crowded).size).toBeGreaterThan(1);
-    // Waszyngton nie ma z czym kolidować - zostaje w pierwszym wierszu.
-    expect(markers.find((m) => m.point.label === "Waszyngton")?.labelRow).toBe(0);
-  });
-
-  it("jest deterministyczne (SSR == klient)", () => {
-    const build = () =>
-      resolveMarkers(
-        arcsFromHub([
-          [52.23, 21.01, "Warszawa"],
-          [52.52, 13.4, "Berlin"],
-          [50.45, 30.52, "Kijów"],
-        ]),
-      ).map((m) => `${m.key}:${m.labelRow}`);
-    expect(build()).toEqual(build());
-  });
-
-  it("punkt bez etykiety nie zajmuje wiersza", () => {
-    const markers = resolveMarkers(
-      resolveArcs([{ start: { lat: 50.85, lng: 4.35 }, end: { lat: 52.23, lng: 21.01 } }]),
-    );
-    expect(markers.every((m) => m.labelRow === 0)).toBe(true);
+  it("dwie osoby z jednego kraju stoją obok siebie, a ta sama osoba ma jeden punkt", () => {
+    const hub = { lat: 50.85, lng: 4.35, label: "Bruksela" };
+    const poland = (label: string) => ({ start: hub, end: { lat: 52.1, lng: 19.3, label } });
+    const arcs = [poland("Anna Kowalczyk"), poland("Piotr Zawadzki"), poland("Anna Kowalczyk")];
+    const markers = resolveMarkers(resolveArcs(arcs, EUROPE, 12));
+    expect(markers.map((m) => m.point.label)).toEqual([
+      "Bruksela",
+      "Anna Kowalczyk",
+      "Piotr Zawadzki",
+    ]);
+    expect(markers[2].xy.x - markers[1].xy.x).toBeCloseTo(12, 6);
+    expect(markers[0].xy).toEqual(EUROPE.at(hub.lat, hub.lng));
   });
 });
 
-describe("fitViewBox", () => {
-  const brussels = projectPoint(50.85, 4.35);
-  const warsaw = projectPoint(52.23, 21.01);
-  const washington = projectPoint(38.9, -77.04);
+const city = (lat: number, lng: number): MapPoint => ({ lat, lng });
+const BRUSSELS = city(50.85, 4.35);
+const WARSAW = city(52.23, 21.01);
+const WASHINGTON = city(38.9, -77.04);
 
-  it("tryb `world` zwraca całe płótno", () => {
-    expect(fitViewBox([brussels, warsaw], "world")).toEqual(WORLD_VIEW_BOX);
+const inside = (view: ViewBox, { x, y }: Point2D) =>
+  x > view.x && x < view.x + view.w && y > view.y && y < view.y + view.h;
+
+describe("mapFrame", () => {
+  const whole = { x: 0, y: 0, w: WORLD.w, h: WORLD.h };
+
+  it("cały świat: na życzenie i wtedy, gdy nie ma punktów", () => {
+    expect(mapFrame([BRUSSELS, WARSAW], "world")).toEqual({ sheet: WORLD, view: whole });
+    expect(mapFrame([], "auto").view).toEqual(whole);
   });
 
-  it("bez punktów degraduje do całego świata (nie do kadru zerowej wielkości)", () => {
-    expect(fitViewBox([], "auto")).toEqual(WORLD_VIEW_BOX);
+  it("punkt na Antarktydzie wydłuża cały świat w dół, zamiast z niego wypaść", () => {
+    const station = city(-77.85, 166.67);
+    const { sheet, view } = mapFrame([WARSAW, station], "world");
+    expect(view.h).toBeGreaterThan(sheet.h);
+    expect(inside(view, sheet.at(station.lat, station.lng))).toBe(true);
   });
 
-  it("`auto` przybliża do punktów, ale nie ciaśniej niż próg czytelności", () => {
-    const view = fitViewBox([brussels, warsaw], "auto");
-    expect(view.w).toBeLessThan(MAP_VIEW_W);
-    expect(view.w).toBeGreaterThanOrEqual(150);
-    // Oba punkty muszą zostać w kadrze, z zapasem na etykiety.
-    for (const p of [brussels, warsaw]) {
-      expect(p.x).toBeGreaterThan(view.x);
-      expect(p.x).toBeLessThan(view.x + view.w);
-      expect(p.y).toBeGreaterThan(view.y);
-      expect(p.y).toBeLessThan(view.y + view.h);
+  it("punkty w samej Europie dają całą Europę z otoczeniem, a nie wycinek wokół nich", () => {
+    const { sheet, view } = mapFrame([BRUSSELS, WARSAW], "auto");
+    expect(sheet).toBe(EUROPE);
+    // Nordkapp, Lizbona, Kreta i Ankara; Waszyngton już nie.
+    for (const edge of [city(71.17, 25.78), city(38.72, -9.14), city(35.2, 25), city(39.9, 32.9)]) {
+      expect(inside(view, sheet.at(edge.lat, edge.lng))).toBe(true);
+    }
+    expect(inside(view, sheet.at(WASHINGTON.lat, WASHINGTON.lng))).toBe(false);
+  });
+
+  it("przy punkcie za oceanem kadr obejmuje punkty, łuki i całą Europę, w proporcji 2:1", () => {
+    const { sheet, view } = mapFrame([BRUSSELS, WARSAW, WASHINGTON], "auto");
+    expect(sheet).toBe(WORLD);
+    expect(view.w).toBeLessThan(sheet.w);
+    expect(view.w / view.h).toBeCloseTo(2, 6);
+    const arcs = resolveArcs([{ start: BRUSSELS, end: WASHINGTON }], sheet);
+    for (const p of [...arcPoints(arcs), sheet.at(71.17, 25.78), sheet.at(35.2, 25)]) {
+      expect(inside(view, p)).toBe(true);
     }
   });
 
-  it("mieści łuk wznoszący się 50 jednostek nad wyższym końcem", () => {
-    const view = fitViewBox([brussels, warsaw], "auto");
-    expect(view.y).toBeLessThan(Math.min(brussels.y, warsaw.y) - 50);
+  it("punkty spoza Europy mają własny kadr, a jeden punkt nie staje się plamą", () => {
+    const { sheet, view } = mapFrame([city(35.68, 139.69), city(1.35, 103.82)], "auto");
+    expect(inside(view, sheet.at(BRUSSELS.lat, BRUSSELS.lng))).toBe(false);
+    expect(mapFrame([city(35.68, 139.69)], "auto").view.w).toBeGreaterThanOrEqual(WORLD.minWidth);
   });
 
-  it("trzyma proporcję płótna i nie wychodzi poza świat", () => {
-    for (const pts of [[brussels], [brussels, washington], [warsaw]]) {
-      const view = fitViewBox(pts, "auto");
-      expect(view.w / view.h).toBeCloseTo(MAP_VIEW_W / MAP_VIEW_H, 6);
-      expect(view.x).toBeGreaterThanOrEqual(0);
-      expect(view.y).toBeGreaterThanOrEqual(0);
-      expect(view.x + view.w).toBeLessThanOrEqual(MAP_VIEW_W + 1e-6);
-      expect(view.y + view.h).toBeLessThanOrEqual(MAP_VIEW_H + 1e-6);
-    }
+  it("wariant z kropkami kadruje tak samo, na swoim arkuszu", () => {
+    const { sheet, view } = mapFrame([BRUSSELS, WARSAW], "auto", true);
+    expect(sheet).toBe(DOTS);
+    expect(inside(view, sheet.at(71.17, 25.78))).toBe(true);
+    expect(view.w).toBeLessThan(sheet.w / 2);
   });
 
-  it("kadr Europy obejmuje Brukselę i Warszawę, a nie Waszyngton", () => {
-    const view = fitViewBox([], "europe");
-    const inside = (p: { x: number; y: number }) =>
-      p.x >= view.x && p.x <= view.x + view.w && p.y >= view.y && p.y <= view.y + view.h;
-    expect(inside(brussels)).toBe(true);
-    expect(inside(warsaw)).toBe(true);
-    expect(inside(washington)).toBe(false);
+  it("skala optyczna i pozycja procentowa są liczone względem kadru", () => {
+    expect(opticalScale({ x: 0, y: 0, w: 800, h: 400 })).toBe(1);
+    expect(opticalScale(mapFrame([BRUSSELS], "europe", true).view)).toBeLessThan(1);
+    expect(pointPercent({ x: 100, y: 50, w: 200, h: 100 }, { x: 200, y: 75 })).toEqual({
+      left: 50,
+      top: 25,
+    });
+  });
+});
+
+describe("closeUp - kadr małej mapy regionu", () => {
+  const region = { x: 0, y: 0, w: 960, h: 825 };
+
+  it("obejmuje punkty z sąsiedztwem w proporcjach regionu", () => {
+    const points = [
+      { x: 400, y: 500 },
+      { x: 700, y: 620 },
+    ];
+    const view = closeUp(points, region);
+    expect(view.w / view.h).toBeCloseTo(region.w / region.h, 6);
+    expect(view.w).toBeLessThan(region.w);
+    for (const p of points) expect(inside(view, p)).toBe(true);
   });
 
-  it("skala optyczna maleje przy zbliżeniu (grubości linii nie puchną)", () => {
-    expect(opticalScale(WORLD_VIEW_BOX)).toBe(1);
-    expect(opticalScale(fitViewBox([brussels, warsaw], "auto"))).toBeLessThan(1);
-  });
-
-  it("pozycja procentowa punktu jest liczona względem kadru", () => {
-    const view = fitViewBox([brussels, warsaw], "auto");
-    const pct = pointPercent(view, brussels);
-    expect(pct.left).toBeGreaterThan(0);
-    expect(pct.left).toBeLessThan(100);
-    expect(pointPercent(WORLD_VIEW_BOX, { x: 400, y: 200 })).toEqual({ left: 50, top: 50 });
+  it("jeden punkt nie przybliża mapy bez końca, a brak punktów zostawia cały region", () => {
+    expect(closeUp([{ x: 400, y: 500 }], region).w).toBeCloseTo(region.w * 0.35, 6);
+    expect(closeUp([], region)).toEqual(region);
   });
 });
 
@@ -303,12 +311,8 @@ describe("walidacja współrzędnych", () => {
 // ---------------------------------------------------------------------------
 // DOMKNIĘCIE BRZEGÓW (dopisane 2026-09-02).
 //
-// Powyżej stoi dowód WIERNOŚCI pierwowzorowi. Poniżej - brzegi, których
-// pierwowzór nie miał, bo nie miał ani kadrowania, ani rozkładania etykiet:
-// klamry procentów, dociśnięcia wzniesienia łuku, zawijanie wierszy etykiet
-// oraz trzy gałęzie kadru osiągalne WYŁĄCZNIE przez trzeci argument
-// `fitViewBox` (proporcję inną niż 2:1). Ten argument istnieje dla wołającego,
-// który rysuje mapę w innym kształcie niż widget - i to jego ścieżki tu domykamy.
+// Powyżej stoi dowód WIERNOŚCI pierwowzorowi. Poniżej - brzegi, których pierwowzór nie miał:
+// klamry procentów i dociśnięcia wzniesienia łuku.
 // ---------------------------------------------------------------------------
 
 describe("arcLift - trzy reżimy wzniesienia łuku", () => {
@@ -399,77 +403,6 @@ describe("sparkKeyframes - harmonogram zdegenerowany", () => {
   });
 });
 
-// UWAGA O JEDNEJ GAŁĘZI, KTÓREJ NIE DA SIĘ TRAFIĆ UCZCIWIE.
-// `worldMapGeo.ts:320` liczy `(marker.point.label?.length ?? 0)`, ale `halfWidth`
-// jest wołane DOPIERO za strażnikiem `if (!marker.point.label) continue`. Prawa
-// strona `??` jest więc martwa strukturalnie: nie ma wejścia przez publiczny
-// kontrakt, które by ją wykonało (pusty napis odpada na strażniku, a `null`
-// tym bardziej). Zapisuję to wprost, zamiast dopisywać test, który by ją
-// „trafiał" przez podstawiony obiekt i nie dowodził niczego o produkcie.
-describe("assignLabelRows - wołane bezpośrednio", () => {
-  const marker = (x: number, y: number, label: string | undefined, key = `${x},${y}`) => ({
-    key,
-    point: { lat: 0, lng: 0, ...(label === undefined ? {} : { label }) },
-    xy: { x, y },
-    labelRow: 0,
-  });
-
-  it("czwarta zbita etykieta ZAWIJA do wiersza 0, a nie ucieka na wiersz 3", () => {
-    const rows = assignLabelRows(
-      [
-        marker(100, 100, "Etykieta A"),
-        marker(105, 100, "Etykieta B"),
-        marker(110, 100, "Etykieta C"),
-        marker(115, 100, "Etykieta D"),
-      ],
-      WORLD_VIEW_BOX,
-    ).map((m) => m.labelRow);
-    // KONSEKWENCJA: `labelRow: 3` mnoży `--nes-wm-row` w CSS-ie chipa i odsuwa
-    // napis tak wysoko, że przestaje wskazywać swoją kropkę (a przy pięciu
-    // celach wychodzi poza płótno). Lepiej powtórzyć wiersz niż zgubić związek.
-    expect(rows).toEqual([0, 1, 2, 0]);
-    expect(Math.max(...rows)).toBeLessThan(3);
-  });
-
-  it("napisy oddalone w PIONIE nie kolidują, choć zachodzą na siebie w poziomie", () => {
-    const rows = assignLabelRows(
-      // Ten sam `x`, różnica `y` = 250 jednostek (rowGap przy kadrze świata to
-      // 19,2). Fixture dociska też komparator: przy równym `x` porządek
-      // rozstrzyga `y`.
-      [marker(100, 300, "Etykieta A"), marker(100, 50, "Etykieta B")],
-      WORLD_VIEW_BOX,
-    );
-    // KONSEKWENCJA: bez członu pionowego Oslo i Kair (ta sama długość
-    // geograficzna) byłyby traktowane jako kolizja i drugi napis odjeżdżałby
-    // o wiersz bez powodu.
-    expect(rows.map((m) => m.labelRow)).toEqual([0, 0]);
-    // Kolejność WYNIKU jest kolejnością wejścia, nie kolejnością sortowania -
-    // inaczej klucze Reacta przeskakiwałyby między renderami.
-    expect(rows.map((m) => m.key)).toEqual(["100,300", "100,50"]);
-  });
-
-  it("punkt bez etykiety nie rezerwuje miejsca dla sąsiada", () => {
-    const rows = assignLabelRows(
-      [marker(100, 100, undefined, "puste"), marker(102, 100, "Etykieta A")],
-      WORLD_VIEW_BOX,
-    );
-    // KONSEKWENCJA: gdyby bezimienny punkt zajmował pas, jedyna nazwa na mapie
-    // odjechałaby o wiersz od swojej kropki bez żadnego powodu widocznego dla oka.
-    expect(rows.map((m) => m.labelRow)).toEqual([0, 0]);
-  });
-
-  it("ciaśniejszy kadr rozluźnia kolizje (napis zajmuje mniej JEDNOSTEK płótna)", () => {
-    const pair = [marker(400, 200, "Etykieta bardzo długa"), marker(430, 200, "Etykieta druga")];
-    const wide = assignLabelRows(pair, WORLD_VIEW_BOX).map((m) => m.labelRow);
-    const zoomed = assignLabelRows(pair, { x: 380, y: 180, w: 100, h: 50 }).map((m) => m.labelRow);
-    // KONSEKWENCJA: bez przeliczania px -> jednostki kadru mapa przybliżona na
-    // Europę rozkładałaby napisy na trzy wiersze, choć na ekranie mają metry
-    // powietrza między sobą.
-    expect(wide).toEqual([0, 1]);
-    expect(zoomed).toEqual([0, 0]);
-  });
-});
-
 describe("resolveMarkers - scalanie i zaokrąglenie miejsca", () => {
   it("dokłada `avatar` i `role` z późniejszego łuku, nie tylko nazwę i odsyłacz", () => {
     const markers = resolveMarkers(
@@ -535,82 +468,25 @@ describe("resolveMarkers - scalanie i zaokrąglenie miejsca", () => {
   });
 });
 
-describe("fitViewBox - gałęzie osiągalne tylko przez proporcję wołającego", () => {
-  it("proporcja kwadratowa dociska wysokość do płótna i CENTRUJE kadr", () => {
-    // `aspect = 1`: szerokość 800 wymusiłaby wysokość 800, a płótno ma 400.
-    // KONSEKWENCJA braku dociśnięcia: `viewBox` wychodzi poniżej dolnej
-    // krawędzi maski kropek - dolna połowa rysunku jest pustym tłem.
-    expect(fitViewBox([], "world", 1)).toEqual({ x: 200, y: 0, w: 400, h: 400 });
-  });
-
-  it("kadr ciaśniejszy niż próg czytelności jest rozepchnięty do 150 jednostek", () => {
-    // Przy proporcji 2:1 ta gałąź jest nieosiągalna (zapas na wzniesienie łuku
-    // plus margines minimalny dają zawsze >= 268 jednostek). Wysoka proporcja
-    // wołającego (0,5) schodzi poniżej progu.
-    const view = fitViewBox([projectPoint(50.85, 4.35)], "auto", 0.5);
-    // KONSEKWENCJA: poniżej 150 jednostek kropki lądu z maski robią się kulami,
-    // a mapa przestaje być mapą.
-    expect(view.w).toBe(150);
-    expect(view.h).toBeCloseTo(300, 6);
-    expect(view.x).toBeGreaterThanOrEqual(0);
-    expect(view.y).toBeGreaterThanOrEqual(0);
-  });
-
-  it("para punktów na jednym południku jest ROZCIĄGANA do proporcji, nie zostaje paskiem", () => {
-    // Ramka takich punktów ma szerokość ~0 i wysokość ~420 jednostek.
-    const view = fitViewBox([projectPoint(70, 10), projectPoint(-40, 10)], "auto");
-    // KONSEKWENCJA: bez rozciągnięcia `viewBox` byłby pionowym paskiem, a SVG
-    // wpisany w płótno 2:1 dodałby po bokach dwa pasy pustego tła szersze niż
-    // sam rysunek.
-    expect(view.w / view.h).toBeCloseTo(MAP_VIEW_W / MAP_VIEW_H, 6);
-    expect(view.w).toBeGreaterThan(view.h);
-    expect(view).toEqual(WORLD_VIEW_BOX);
-  });
-
-  it("tryb `world` bez punktów zwraca całe płótno (kadr stały nie zależy od punktów)", () => {
-    // Tania asercja domykająca komentarz o KOLEJNOŚCI gałęzi: skrót
-    // „brak punktów -> świat" musi zostać POD gałęziami kadrów stałych.
-    expect(fitViewBox([], "world")).toEqual(WORLD_VIEW_BOX);
-    expect(fitViewBox([], "europe")).not.toEqual(WORLD_VIEW_BOX);
-  });
-
-  it("ramka punktów jest liczona bez założeń o ich kolejności", () => {
-    const pts = [
-      projectPoint(0, 0), // środek
-      projectPoint(60, -60), // lewy górny
-      projectPoint(-45, 120), // prawy dolny
-    ];
-    const view = fitViewBox(pts, "auto");
-    // KONSEKWENCJA: gdyby którekolwiek z czterech porównań min/max było
-    // odwrócone, punkt podany „w złej kolejności" wypadałby z kadru - a
-    // kolejność połączeń w panelu jest kolejnością wpisywania, czyli losową.
-    for (const p of pts) {
-      expect(p.x).toBeGreaterThanOrEqual(view.x);
-      expect(p.x).toBeLessThanOrEqual(view.x + view.w);
-      expect(p.y).toBeGreaterThanOrEqual(view.y);
-      expect(p.y).toBeLessThanOrEqual(view.y + view.h);
+describe("arkusze map i pliki w `public/`", () => {
+  it("obrazy lądu są wersjonowane i leżą na dysku", () => {
+    // Odsyłacz do nieistniejącego pliku daje łuki na pustym tle.
+    for (const { land } of [DOTS, WORLD, EUROPE]) {
+      expect(land).toMatch(/^\/geo\/[a-z-]+\.v\d+\.svg$/);
+      expect(existsSync(join(process.cwd(), "public", land))).toBe(true);
     }
   });
-});
 
-describe("kontrakty stałych modułu", () => {
-  it("maska kropek jest WERSJONOWANA i faktycznie leży w `public/`", () => {
-    // KONSEKWENCJA: `<image href>` w masce SVG wskazujący na nieistniejący plik
-    // daje mapę bez lądów - sam gradient łuków na pustym tle. Odsyłacz jest
-    // bezwzględny, bo SVG renderuje się na trasach o różnej głębokości.
-    expect(WORLD_DOTS_URL.startsWith("/")).toBe(true);
-    expect(WORLD_DOTS_URL).toMatch(/^\/geo\/world-dots\.v\d+\.svg$/);
-    expect(existsSync(join(process.cwd(), "public", WORLD_DOTS_URL))).toBe(true);
-  });
-
-  it("sufit wzniesienia łuku i zapas kadru to TA SAMA liczba", () => {
-    // `fitViewBox` odejmuje `ARC_LIFT_MAX` od górnej krawędzi ramki punktów.
-    // KONSEKWENCJA rozjechania: łuk o maksymalnym wzniesieniu wychodziłby
-    // dokładnie o różnicę tych dwóch stałych ponad kadr i byłby ucięty.
-    expect(arcLift({ x: 0, y: 0 }, { x: 10_000, y: 0 })).toBe(ARC_LIFT_MAX);
-    const view = fitViewBox([projectPoint(50.85, 4.35), projectPoint(52.23, 21.01)], "auto");
-    expect(view.y).toBeLessThanOrEqual(
-      Math.min(projectPoint(50.85, 4.35).y, projectPoint(52.23, 21.01).y) - ARC_LIFT_MAX,
-    );
+  it.each([
+    ["world", WORLD],
+    ["europe", EUROPE],
+  ] as const)("%s: punkty leżą w tym samym rzucie co kształty państw", (region, sheet) => {
+    const file = join(process.cwd(), "public", GEO_ASSET_URL[region]);
+    const { proj, viewBox }: GeoAsset = JSON.parse(readFileSync(file, "utf8"));
+    expect(viewBox).toBe(`0 0 ${sheet.w} ${sheet.h}`);
+    const expected = makeGeoProjector(proj)?.(WARSAW.lng, WARSAW.lat);
+    const { x, y } = sheet.at(WARSAW.lat, WARSAW.lng);
+    expect(x).toBeCloseTo(expected?.x ?? NaN, 0);
+    expect(y).toBeCloseTo(expected?.y ?? NaN, 0);
   });
 });

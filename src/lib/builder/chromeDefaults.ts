@@ -82,7 +82,7 @@ const defaultHeaderDoc = (): BuilderDocument =>
               widget("newsletter", {
                 title_pl: "Newsletter",
                 title_en: "Newsletter",
-                variant: "link",
+                variant: "minimal",
               }),
               // PUSTE ADRESY, A NIE `"#"`. Zaślepka `"#"` jest dla widgetu
               // adresem PRAWDZIWYM (`active = !!href`), więc świeży tenant

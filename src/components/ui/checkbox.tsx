@@ -2,6 +2,7 @@ import * as React from "react";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 
 /**
  * Animated SVG checkbox used across the whole platform.
@@ -27,6 +28,7 @@ const Checkbox = React.forwardRef<
       className,
     )}
     {...props}
+    aria-labelledby={useFieldLabel(props)}
   >
     <svg
       width="18"

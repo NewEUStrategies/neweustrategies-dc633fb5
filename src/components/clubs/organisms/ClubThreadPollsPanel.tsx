@@ -109,9 +109,8 @@ function PollComposer({
               {options.length > MIN_OPTIONS ? (
                 <Button
                   type="button"
-                  size="sm"
                   variant="ghost"
-                  className="h-8 w-8 shrink-0 p-0"
+                  className="w-8 shrink-0 p-0"
                   aria-label={t("club.workspace.polls.removeOption")}
                   onClick={() => setOptions((current) => current.filter((_, i) => i !== index))}
                 >

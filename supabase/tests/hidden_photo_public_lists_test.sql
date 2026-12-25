@@ -1,6 +1,6 @@
 -- ============================================================================
 -- pgTAP: ukryte zdjęcie profilowe na publicznych listach osób
--- (20261223230700_hidden_photo_public_lists.sql, 20261223230800_hidden_photo_event_lists.sql).
+-- (20261224230700_hidden_photo_public_lists.sql, 20261224230800_hidden_photo_event_lists.sql).
 --
 -- Jedna osoba jest prelegentem wydarzenia, prowadzi sesję, należy do zespołu
 -- programu i wystawia terminy spotkań. Gość widzi jej zdjęcie na każdej z tych

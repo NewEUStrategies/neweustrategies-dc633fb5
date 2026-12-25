@@ -129,7 +129,7 @@ describe("renderDataMap - numery z pre-passu trafiają do widoku bloku", () => {
       lang: "pl",
       allBlocks: [block],
       t: ((key: string) => key) as unknown as TFunction,
-      renderChild: () => null,
+      renderChildren: () => null,
     };
   }
 

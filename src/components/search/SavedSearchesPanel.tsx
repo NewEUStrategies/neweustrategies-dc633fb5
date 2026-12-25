@@ -99,7 +99,7 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("search.saved.name_placeholder")}
-            className="h-8 text-xs"
+            className="text-xs"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -111,17 +111,16 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
             }}
           />
           <Button
-            size="sm"
-            className="h-8"
+            aria-label={t("search.saved.save")}
             disabled={!name.trim() || save.isPending}
             onClick={doSave}
           >
             <Save className="w-3.5 h-3.5" />
           </Button>
           <Button
-            size="sm"
+            size="icon"
             variant="ghost"
-            className="h-8 w-8 p-0"
+            aria-label={t("common.cancel")}
             onClick={() => {
               setNaming(false);
               setName("");
@@ -150,7 +149,7 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
               <button
                 type="button"
                 onClick={() => onApply(s.params ?? {})}
-                className="flex-1 text-left truncate rounded px-2 py-1 text-sm hover:bg-muted"
+                className="flex-1 text-left truncate rounded-[6px] px-2 py-1 text-sm hover:bg-muted"
                 title={s.name}
               >
                 {s.name}
@@ -165,7 +164,7 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
                 onClick={() => doToggleAlert(s)}
                 disabled={toggleAlert.isPending}
                 className={cn(
-                  "shrink-0 rounded p-1 transition-colors hover:bg-muted",
+                  "shrink-0 rounded-[6px] p-1 transition-colors hover:bg-muted",
                   s.alert_enabled
                     ? "text-brand hover:text-brand"
                     : "text-muted-foreground hover:text-foreground",
@@ -181,7 +180,7 @@ export function SavedSearchesPanel({ current, canSave, onApply, entity = "posts"
                 type="button"
                 aria-label={t("search.saved.delete")}
                 onClick={() => doDelete(s.id)}
-                className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-muted"
+                className="shrink-0 rounded-[6px] p-1 text-muted-foreground hover:text-destructive hover:bg-muted"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>

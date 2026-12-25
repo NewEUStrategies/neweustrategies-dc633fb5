@@ -1,78 +1,77 @@
-// Arkusz mapy jako zasób React 19 (`<link precedence>` w renderze), NIE import CSS z boku.
-// Widget mapy jest leniwym chunkiem bez tras w manifeście Start, więc arkusz z importu
-// `import "./world-map.css"` dochodził wyłącznie pomocnikiem `import()` przy boocie:
-// mapa wyrenderowana na serwerze (granica strumienia odsłaniana przez `$RC`) stała do
-// tego czasu bez stylów - etykiety bez pozycji, skok układu. Link w renderze serwer
-// hoistuje do `<head>` (powłoka) albo wstrzymuje odsłonięcie granicy do `onload` (`$RR`);
-// po stronie klienta React wstrzymuje commit przejścia, aż arkusz się wczyta. `?url`
-// zostawia arkusz w potoku CSS Vite (lightningcss: fallbacki `color-mix`, prefiks
-// `backdrop-filter` dla `cssTarget`).
+// Arkusz mapy jako zasób React 19, NIE import CSS z boku. Widget mapy jest leniwym chunkiem bez
+// tras w manifeście Start, więc arkusz z importu `import "./world-map.css"` dochodził wyłącznie
+// pomocnikiem `import()` przy boocie: mapa wyrenderowana na serwerze stała do tego czasu bez
+// stylów - etykiety bez pozycji, skok układu. HTML serwera niesie treść arkusza, a po przejściu
+// w przeglądarce React wstrzymuje mapę, aż wczyta się plik (`WidgetSheetFile`).
+import { createIsomorphicFn } from "@tanstack/react-start";
+import worldMapCss from "./world-map.css?inline";
 import worldMapCssUrl from "./world-map.css?url";
 // Mapa świata z animowanymi łukami połączeń.
 //
-// WIERNE ODWZOROWANIE komponentu źródłowego (`WorldMap` z framer-motion +
-// dotted-map + next-themes + next/image) na stos TEGO repozytorium. Zachowane
-// 1:1: kontrakt propsów (`dots`, `lineColor`, `showLabels`, `labelClassName`,
-// `animationDuration`, `loop`), rzut równoodległościowy `projectPoint`, łuk
-// `createCurvedPath` (wierzchołek 50 px nad wyższym końcem), stagger 0,3 s,
-// pauza 2 s i klatki `startTime` / `endTime` / `resetTime`, gradient wygaszający
-// końce linii, znacznik z pulsem oraz etykiety punktów jako WARSTWA HTML nad
-// SVG (pierwowzór też rysuje je HTML-em, nie tekstem SVG).
+// Trzy warstwy, jedna nad drugą:
+//   * LĄD - statyczny obraz (`MapSheet.land`) użyty jako maska koloru, więc jeden plik obsługuje
+//     jasny i ciemny motyw, kolor z panelu i każdy kadr. Domyślnie są to państwa, a w Europie -
+//     Europa z otoczeniem; kropki zostają do wyboru w panelu.
+//   * PAŃSTWA - te same kształty z widocznymi granicami, do wskazania (`WorldMapCountries`).
+//     Zastępują obraz, gdy mapa zbliża się do okna; strona z serwera ich nie niesie.
+//   * RYSUNEK - łuki (poświata, linia, biegnąca iskra) i znaczniki punktów. Ma własną warstwę
+//     w przeglądarce, więc animacja łuków nie maluje lądu od nowa w każdej klatce.
 //
-// CZYM SIĘ RÓŻNI WYKONANIE (i dlaczego - to nie jest swoboda artystyczna):
-//   * `framer-motion` -> animacje CSS. Biblioteki nie ma w projekcie i nie
-//     wchodzi (ta sama decyzja co w `profile-card.tsx` i `circular-carousel.tsx`).
-//     `pathLength: 0 -> 1` odtwarza `pathLength="1"` + `stroke-dashoffset`,
-//     a `times` z pierwowzoru stają się procentami w `@keyframes`
-//     (rachunek w `lib/maps/worldMapGeo.ts` - jedno źródło prawdy, testowalne).
-//   * `dotted-map` -> statyczna maska `public/geo/world-dots.v1.svg` liczona
-//     przy budowie (scripts/generate-dotted-world.ts). Doktryna repo: geometria
-//     nie podróżuje w bundlu JS. Maska siedzi WEWNĄTRZ SVG (`<mask>` +
-//     `<image>`), więc kadrowanie przycina ją razem z resztą rysunku, a kolor
-//     kropek daje prostokąt pod maską - jeden plik na każdy motyw i kolor.
-//   * `next-themes` -> ŻADNEGO odczytu motywu w JS. Pierwowzór przełączał kolory
-//     ręcznie (`theme === "dark" ? … : …`), co tutaj byłoby krokiem wstecz:
-//     kolory idą z tokenów (`--foreground`, `--brand`, `--card`), które motyw
-//     podmienia sam - także w wymuszonym jasnym canvasie buildera.
-//   * `next/image` -> `<image>` w masce SVG: zero CLS, zero warstw pozycjonowanych
-//     „na oko" nad obrazkiem.
+// Nad nimi stoją nazwy punktów (`MapLabels`).
 //
-// CO DOŁOŻONE PONAD PIERWOWZÓR (i dlaczego mapa bez tego nie wygląda dobrze):
-//   * KADR (`fit`). Świat z czterema stolicami Europy to w 85% pusty ocean,
-//     a treść siedzi w rogu. Kadr dopasowany do punktów robi z tego kompozycję.
-//   * SKALA OPTYCZNA. Kadrowanie powiększa wszystko, więc grubości linii,
-//     promienie znaczników i długości „iskry" są mnożone przez `opticalScale`,
-//     żeby na ekranie wyglądały tak samo w każdym zbliżeniu.
-//   * WARSTWY ŁUKU: szeroka poświata + cienki rdzeń + biegnąca iskra. Pojedyncza
-//     kreska 1 px czyta się jak szkic, nie jak trasa.
-//   * DEDUPLIKACJA znaczników i rozkładanie etykiet na wiersze - układ
-//     „centrala -> świat" powtarza ten sam początek w każdym połączeniu, więc
-//     pierwowzór rysowałby N kropek i N napisów jeden na drugim.
+// Harmonogram animacji (odstęp startów, pauza, klatki) pochodzi z pierwowzoru opartego na
+// framer-motion; tutaj te same ułamki cyklu są procentami `@keyframes` (`lib/maps/worldMapGeo.ts`).
+// Znaczniki są bez powtórzeń - układ „centrala i kraje" ma ten sam początek w każdym połączeniu.
 //
-// Dostępność: SVG to `role="group"` z etykietą (nie `img` - punkty bywają
-// linkami do profili, a wnętrze `role="img"` jest dla czytnika prezentacyjne),
-// a KOMPLET połączeń jest dostępny jako lista tekstowa (`.sr-only`) - czytnik
-// ekranu i wyszukiwarka dostają treść, nie tylko grafikę.
-import { useId, useMemo, useState, type CSSProperties } from "react";
+// Dostępność: SVG to `role="group"` z etykietą (nie `img` - punkty bywają linkami do profili,
+// a wnętrze `role="img"` jest dla czytnika prezentacyjne), a KOMPLET połączeń jest dostępny jako
+// lista tekstowa (`.sr-only`).
+import {
+  Suspense,
+  lazy,
+  useId,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import { useMapVisible } from "@/hooks/useMapVisible";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { schemeOn } from "@/lib/a11y/contrast";
 import { useMotionGate } from "@/lib/performance/motionGate";
-import { safeUrl, safeImageUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import {
   ARC_STAGGER_S,
-  MAP_VIEW_H,
-  MAP_VIEW_W,
-  WORLD_DOTS_URL,
   arcKeyframes,
   arcTiming,
-  fitViewBox,
+  isInside,
+  mapFrame,
   opticalScale,
-  pointPercent,
+  placeKey,
   resolveArcs,
   resolveMarkers,
   sparkKeyframes,
   type MapArc,
   type MapFit,
 } from "@/lib/maps/worldMapGeo";
+import { arcPoints, labelLayout } from "@/lib/maps/mapLabels";
+import { MAP_BORDER } from "@/lib/maps/mapTone";
+import { WidgetSheetFile } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
+import { MapLabels, MapLabelStyles } from "./MapLabels";
+import { usePointedPlace } from "./usePointedPlace";
+
+const serverCss = createIsomorphicFn()
+  .server(() => worldMapCss)
+  .client(() => null);
+
+// Bez warstwy państw zostaje obraz lądu z trasami i nazwami. Nieobsłużony błąd wczytania zdjąłby
+// ze strony całą mapę.
+const WorldMapCountries = lazy(() =>
+  import("./WorldMapCountries").catch(
+    (): Pick<typeof import("./WorldMapCountries"), "default"> => ({ default: () => null }),
+  ),
+);
 
 export type WorldMapLang = "pl" | "en";
 
@@ -111,7 +110,9 @@ export interface WorldMapProps {
   animate?: boolean;
   /** Kadr rysunku: dopasowany do punktów, cały świat albo Europa. */
   fit?: MapFit;
-  /** Kolor kropek lądu; puste = półprzezroczysty kolor tekstu motywu. */
+  /** Ląd z kropek zamiast państw. */
+  dotted?: boolean;
+  /** Kolor lądu; puste = półprzezroczysty kolor tekstu motywu. */
   dotColor?: string;
   /** Kolor znaczników punktów; puste = `lineColor`. */
   pointColor?: string;
@@ -123,8 +124,16 @@ export interface WorldMapProps {
 
 /** Domyślny akcent = token marki, więc mapa bez ustawień trzyma kolorystykę platformy. */
 const DEFAULT_LINE_COLOR = "var(--brand)";
-/** Domyślny kolor kropek lądu - ledwie widoczny raster, nigdy bohater kadru. */
-const DEFAULT_DOT_COLOR = "color-mix(in oklab, var(--foreground) 22%, transparent)";
+/** Domyślny kolor lądu: tło dla tras, nigdy bohater kadru. Rzadkie kropki muszą być mocniejsze. */
+const landColor = (dotted: boolean) =>
+  `color-mix(in oklab, var(--foreground) ${dotted ? 22 : 14}%, transparent)`;
+/** Granice: tusz motywu, a na własnym kolorze lądu ten, który na nim widać. */
+const borderOn = (land: string) =>
+  ({
+    light: "color-mix(in oklab, black 27%, transparent)",
+    dark: "color-mix(in oklab, white 27%, transparent)",
+    "": MAP_BORDER,
+  })[schemeOn(land)];
 
 export function WorldMap({
   dots = [],
@@ -135,6 +144,7 @@ export function WorldMap({
   loop = true,
   animate = true,
   fit = "auto",
+  dotted = false,
   dotColor = "",
   pointColor = "",
   bgColor = "",
@@ -146,7 +156,8 @@ export function WorldMap({
   // useId() zwraca ":r0:" - dwukropki są nielegalne w nazwie @keyframes
   // i w selektorze CSS, więc identyfikator instancji musi je stracić.
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const [hovered, setHovered] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const { pointed, clear, eventsOf } = usePointedPlace(root);
   const reducedMotion = usePrefersReducedMotion();
   const animated = animate && !reducedMotion;
   // BRAMKA RUCHU (P3.5). Pętla łuków, iskier i pulsu znaczników to
@@ -169,21 +180,30 @@ export function WorldMap({
   useMotionGate(animated);
   const loopAttr = loop ? "" : undefined;
 
-  const arcs = useMemo(() => resolveArcs(dots), [dots]);
-  const view = useMemo(
+  const { sheet, view } = useMemo(
     () =>
-      fitViewBox(
-        arcs.flatMap((a) => [a.startPoint, a.endPoint]),
+      mapFrame(
+        dots.flatMap(({ start, end }) => [start, end]),
         fit,
+        dotted,
       ),
-    [arcs, fit],
+    [dots, fit, dotted],
   );
+  const arcs = useMemo(() => resolveArcs(dots, sheet, view.w * 0.02), [dots, sheet, view]);
   // Skala optyczna: przy kadrze na Europę jednostka płótna jest ~3x większa na
   // ekranie, więc wszystkie grubości i promienie muszą się o tyle skurczyć.
   const k = opticalScale(view);
-  // Znaczniki liczymy z punktów, nie z końców łuków; kadr wchodzi do środka,
-  // bo od niego zależy, ile jednostek płótna zajmuje etykieta danej długości.
-  const markers = useMemo(() => resolveMarkers(arcs, view), [arcs, view]);
+  // Znaczniki liczymy z punktów, nie z końców łuków. Punkt poza kadrem zostaje na liście połączeń,
+  // ale nie jest przystankiem klawiatury, którego nie widać.
+  const markers = useMemo(
+    () => resolveMarkers(arcs).filter(({ xy }) => isInside(view, xy)),
+    [arcs, view],
+  );
+  const layout = useMemo(
+    () => (showLabels ? labelLayout(markers, arcPoints(arcs), view) : null),
+    [showLabels, markers, arcs, view],
+  );
+  const near = useMapVisible(root, sheet.shapes !== undefined);
   const timing = useMemo(
     () => arcTiming(arcs.length, animationDuration),
     [arcs.length, animationDuration],
@@ -209,6 +229,29 @@ export function WorldMap({
   );
 
   const markerColor = pointColor || lineColor;
+  const active = markers.find((marker) => marker.key === pointed);
+  /** Końce połączeń wskazanego punktu, razem z nim. */
+  const lit = new Set(
+    arcs
+      .map((arc) => [placeKey(arc.startPoint), placeKey(arc.endPoint)])
+      .filter((ends) => active && ends.includes(active.key))
+      .flat(),
+  );
+  // Na dotyku pierwsze stuknięcie kropki z linkiem odsłania jej schowaną nazwę, a drugie otwiera
+  // stronę. Decyzja zapada przy dotknięciu, bo zanim przyjdzie `click`, kropka jest już wskazana.
+  const held = useRef(false);
+  const linkEvents = (key: string) => ({
+    onPointerDown: (e: PointerEvent) => {
+      const name = root.current?.querySelector(`[data-place="${key}"]`);
+      held.current =
+        e.pointerType === "touch" && !!name && getComputedStyle(name).visibility === "hidden";
+    },
+    onClick: (e: MouseEvent) => {
+      if (held.current) e.preventDefault();
+      held.current = false;
+    },
+  });
+  const viewBox = `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`;
   const gradientId = `nes-wm-grad-${uid}`;
   const maskId = `nes-wm-mask-${uid}`;
 
@@ -228,26 +271,55 @@ export function WorldMap({
     );
   }
 
+  const land = dotColor || landColor(dotted);
   return (
     <div
+      ref={root}
       className={["nes-world-map relative w-full", className ?? ""].filter(Boolean).join(" ")}
       style={
         {
-          aspectRatio: `${MAP_VIEW_W} / ${MAP_VIEW_H}`,
+          aspectRatio: `${view.w.toFixed(1)} / ${view.h.toFixed(1)}`,
           background: bgColor || undefined,
-          "--nes-wm-accent": lineColor,
+          "--nes-map-accent": lineColor,
+          "--nes-country-hi": lineColor,
         } as CSSProperties
       }
-      onMouseLeave={() => setHovered(null)}
+      onMouseLeave={clear}
     >
-      <link rel="stylesheet" href={worldMapCssUrl} precedence="default" />
+      <WidgetSheetFile name="nes-world-map" url={worldMapCssUrl} css={serverCss()} />
+      <MapLabelStyles />
       {keyframesCss && <style>{keyframesCss}</style>}
 
+      {near && sheet.shapes && (
+        <Suspense>
+          <WorldMapCountries
+            shapes={sheet.shapes}
+            view={view}
+            lang={lang}
+            place={active?.xy ?? null}
+            land={land}
+            border={borderOn(dotColor)}
+          />
+        </Suspense>
+      )}
       <svg
-        viewBox={`${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`}
-        className="absolute inset-0 h-full w-full select-none"
+        viewBox={viewBox}
+        className="nes-world-map__land absolute inset-0 h-full w-full"
+        aria-hidden
+      >
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={sheet.w} height={sheet.h}>
+          <image href={sheet.land} width={sheet.w} height={sheet.h} preserveAspectRatio="none" />
+        </mask>
+        <rect width={sheet.w} height={sheet.h} fill={land} mask={`url(#${maskId})`} />
+      </svg>
+
+      <svg
+        viewBox={viewBox}
+        className="nes-world-map__drawing absolute inset-0 h-full w-full select-none"
+        style={{ "--nes-wm-k": k.toFixed(4) } as CSSProperties}
         role="group"
         aria-label={t.alt}
+        data-pointing={active ? "" : undefined}
       >
         <defs>
           {/* Gradient wygaszający oba końce linii - jak w pierwowzorze. */}
@@ -257,35 +329,7 @@ export function WorldMap({
             <stop offset="94%" stopColor={lineColor} stopOpacity="1" />
             <stop offset="100%" stopColor="white" stopOpacity="0" />
           </linearGradient>
-          {/* Maska luminancji: białe kropki zasobu odsłaniają kolor prostokąta. */}
-          <mask
-            id={maskId}
-            maskUnits="userSpaceOnUse"
-            x="0"
-            y="0"
-            width={MAP_VIEW_W}
-            height={MAP_VIEW_H}
-          >
-            <image
-              href={WORLD_DOTS_URL}
-              x="0"
-              y="0"
-              width={MAP_VIEW_W}
-              height={MAP_VIEW_H}
-              preserveAspectRatio="none"
-            />
-          </mask>
         </defs>
-
-        {/* Warstwa kropek lądu. */}
-        <rect
-          x="0"
-          y="0"
-          width={MAP_VIEW_W}
-          height={MAP_VIEW_H}
-          fill={dotColor || DEFAULT_DOT_COLOR}
-          mask={`url(#${maskId})`}
-        />
 
         {arcs.map((arc, i) => {
           const arcAnimation: CSSProperties | undefined = animated
@@ -299,14 +343,22 @@ export function WorldMap({
               }
             : undefined;
           return (
-            <g key={`arc-${arc.key}`} data-active={hovered === arc.key ? "true" : undefined}>
+            <g
+              key={`arc-${arc.key}`}
+              className="nes-world-map__route"
+              data-active={
+                active && [arc.startPoint, arc.endPoint].map(placeKey).includes(active.key)
+                  ? "true"
+                  : undefined
+              }
+            >
               {/* Poświata: ta sama ścieżka, szeroka i ledwie widoczna. Bez niej
                   linia jest płaska jak kreska ołówkiem. */}
               <path
                 d={arc.path}
                 fill="none"
                 stroke={`url(#${gradientId})`}
-                strokeWidth={3.2 * k}
+                strokeWidth={4 * k}
                 strokeLinecap="round"
                 pathLength={1}
                 className="nes-world-map__arc nes-world-map__arc--glow"
@@ -317,7 +369,7 @@ export function WorldMap({
                 d={arc.path}
                 fill="none"
                 stroke={`url(#${gradientId})`}
-                strokeWidth={0.9 * k}
+                strokeWidth={1.3 * k}
                 strokeLinecap="round"
                 pathLength={1}
                 className="nes-world-map__arc"
@@ -331,7 +383,7 @@ export function WorldMap({
                   d={arc.path}
                   fill="none"
                   stroke={markerColor}
-                  strokeWidth={1.6 * k}
+                  strokeWidth={2 * k}
                   strokeLinecap="round"
                   pathLength={1}
                   className="nes-world-map__spark"
@@ -350,27 +402,29 @@ export function WorldMap({
           );
         })}
 
-        {markers.map(({ key, point, xy }) => {
-          const href = point.href ? safeUrl(point.href, "") : "";
-          const active = hovered === key;
+        {markers.map(({ key, point: place, xy }) => {
+          const href = realHref(place.href);
+          const common = {
+            className: "nes-world-map__marker",
+            "data-active": pointed === key ? "true" : undefined,
+            ...eventsOf(key),
+          };
           const marker = (
-            <g
-              className="nes-world-map__marker"
-              data-active={active ? "true" : undefined}
-              onMouseEnter={() => setHovered(key)}
-              onFocus={() => setHovered(key)}
-              onBlur={() => setHovered(null)}
-              tabIndex={!href && point.label ? 0 : undefined}
-              role={!href && point.label ? "img" : undefined}
-              aria-label={!href && point.label ? point.label : undefined}
-            >
+            <>
               {/* Poświata pod znacznikiem - „światło" punktu, nie obwódka. */}
-              <circle cx={xy.x} cy={xy.y} r={7.5 * k} fill={markerColor} opacity={0.16} />
+              <circle
+                cx={xy.x}
+                cy={xy.y}
+                r={8 * k}
+                fill={markerColor}
+                opacity={0.16}
+                className="nes-world-map__halo"
+              />
               {animated && (
                 <circle
                   cx={xy.x}
                   cy={xy.y}
-                  r={3.4 * k}
+                  r={4 * k}
                   fill="none"
                   stroke={markerColor}
                   strokeWidth={0.7 * k}
@@ -384,93 +438,59 @@ export function WorldMap({
               <circle
                 cx={xy.x}
                 cy={xy.y}
-                r={3 * k}
+                r={3.6 * k}
                 fill={markerColor}
                 stroke="var(--card)"
-                strokeWidth={0.8 * k}
+                strokeWidth={1.2 * k}
                 className="nes-world-map__core"
+                data-tip-avoid=""
               />
               {/* Niewidoczne pole trafień: kropka o promieniu 2 jednostek jest
                   celem 3-pikselowym - za małym dla kursora i dla palca. */}
-              <circle cx={xy.x} cy={xy.y} r={9 * k} fill="transparent" />
-            </g>
+              <circle
+                cx={xy.x}
+                cy={xy.y}
+                r={9 * k}
+                fill="transparent"
+                className="nes-world-map__hit"
+              />
+            </>
           );
           // Punkt z odsyłaczem (np. publiczny profil eksperta) jest linkiem,
           // więc trafia do kolejności tabulacji i czytnika ekranu jako link -
           // a nie jako grafika z podpowiedzią, której nie da się otworzyć.
           return href ? (
-            <a key={key} href={href} aria-label={point.label || undefined}>
+            <a
+              key={key}
+              {...common}
+              {...linkEvents(key)}
+              href={href}
+              aria-label={place.label || `${place.lat}, ${place.lng}`}
+            >
               {marker}
             </a>
           ) : (
-            <g key={key}>{marker}</g>
+            <g
+              key={key}
+              {...common}
+              {...(place.label ? { tabIndex: 0, role: "img", "aria-label": place.label } : {})}
+            >
+              {marker}
+            </g>
           );
         })}
       </svg>
 
-      {/* Etykiety jako HTML nad SVG: nie skalują się z kadrem, mają prawdziwą
-          szerokość (żadnego zgadywania metryk czcionki), platformowe 6px i mogą
-          pokazać zdjęcie oraz rolę eksperta pobrane z profilu. */}
-      {showLabels && (
-        <div className="pointer-events-none absolute inset-0">
-          {markers.map(({ key, point, xy, labelRow }) => {
-            if (!point.label) return null;
-            const pos = pointPercent(view, xy);
-            if (pos.left < -5 || pos.left > 105 || pos.top < -5 || pos.top > 105) return null;
-            const href = point.href ? safeUrl(point.href, "") : "";
-            const avatar = safeImageUrl(point.avatar);
-            const active = hovered === key;
-            const chip = (
-              <span
-                className={[
-                  "nes-world-map__chip",
-                  labelClassName,
-                  avatar ? "nes-world-map__chip--rich" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {avatar && <img src={avatar} alt="" loading="lazy" decoding="async" />}
-                <span className="nes-world-map__chip-text">
-                  <span className="nes-world-map__chip-name">{point.label}</span>
-                  {point.role && <span className="nes-world-map__chip-role">{point.role}</span>}
-                </span>
-              </span>
-            );
-            const style: CSSProperties = {
-              left: `${pos.left}%`,
-              top: `${pos.top}%`,
-              // Wiersz etykiety odsuwa napis od kropki - patrz `assignLabelRows`.
-              "--nes-wm-row": labelRow,
-            } as CSSProperties;
-            return href ? (
-              <a
-                key={`label-${key}`}
-                href={href}
-                className="nes-world-map__label"
-                style={style}
-                data-active={active ? "true" : undefined}
-                onMouseEnter={() => setHovered(key)}
-                onFocus={() => setHovered(key)}
-                onBlur={() => setHovered(null)}
-                tabIndex={-1}
-                aria-hidden="true"
-              >
-                {chip}
-              </a>
-            ) : (
-              <span
-                key={`label-${key}`}
-                className="nes-world-map__label"
-                style={style}
-                data-active={active ? "true" : undefined}
-                aria-hidden="true"
-              >
-                {chip}
-              </span>
-            );
-          })}
-        </div>
+      {layout && (
+        <MapLabels
+          places={markers}
+          layout={layout}
+          view={view}
+          pointed={pointed}
+          isDim={(key) => active !== undefined && !lit.has(key)}
+          eventsOf={eventsOf}
+          chipClassName={labelClassName}
+        />
       )}
 
       {/* Kanał dostępności: pełna lista połączeń tekstem. */}

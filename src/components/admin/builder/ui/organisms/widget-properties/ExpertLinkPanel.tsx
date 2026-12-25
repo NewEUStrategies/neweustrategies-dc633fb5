@@ -17,10 +17,9 @@ interface Props {
   /** Wywoływane po wczytaniu danych osoby - edytor mapuje je na swoje pola. */
   onApply: (h: ExpertHydration) => void;
   onClear: () => void;
-  hint?: string;
 }
 
-export function ExpertLinkPanel({ lang, authorId, authorSlug, onApply, onClear, hint }: Props) {
+export function ExpertLinkPanel({ lang, authorId, authorSlug, onApply, onClear }: Props) {
   const [busy, setBusy] = useState(false);
   const pl = lang === "pl";
 
@@ -57,10 +56,9 @@ export function ExpertLinkPanel({ lang, authorId, authorSlug, onApply, onClear, 
       <PropField
         label={pl ? "Wybierz z bazy wewnętrznej" : "Pick from the internal base"}
         hint={
-          hint ??
-          (pl
-            ? "Wybranie osoby wypełni pola karty danymi z profilu eksperta. Ręczne wpisy poniżej mają pierwszeństwo."
-            : "Selecting a person populates the card from the expert profile. Manual entries below take precedence.")
+          pl
+            ? "Wybranie osoby zastąpi dane na karcie danymi z jej profilu. Adresu e-mail nie kopiujemy: wpisz go poniżej, jeśli ma być widoczny na stronie."
+            : "Selecting a person replaces the card details with their profile. The email address is not copied: enter it below if it should be visible on the page."
         }
       >
         <ExpertPicker

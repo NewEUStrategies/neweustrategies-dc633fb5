@@ -113,7 +113,7 @@ SELECT is(
   (SELECT string_agg(key || '=' || COALESCE(features ->> 'expert_request_quota', '-'), ', ' ORDER BY rank)
      FROM public.membership_tiers
     WHERE key IN ('member', 'pro')
-      AND tenant_id = '03110f61-4e7b-4893-a79c-41f0d2c2f617'),
+      AND tenant_id = (SELECT id FROM public.tenants WHERE slug = 'nes')),
   'member=1, pro=3',
   'istniejący najemca: pula zapytań z cennika (decyzja właściciela 2026-12-24)'
 );

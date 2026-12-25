@@ -14,6 +14,7 @@ import { SubscribeButton } from "@/components/ui/subscribe-button";
 import { useUpdateMyNewsletterTopics } from "@/hooks/useMyNewsletterStatus";
 import type { MyNewsletterStatus } from "@/lib/newsletter-status.functions";
 import { cn } from "@/lib/utils";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 
 function formatDate(value: string | null, lang: "pl" | "en"): string | null {
   if (value === null) return null;
@@ -82,7 +83,8 @@ export function NewsletterSubscribedPanel({
   return (
     <div
       data-testid="newsletter-subscribed-panel"
-      className={cn("grid gap-6 lg:grid-cols-2 lg:gap-10", className)}
+      className={cn("grid gap-6 lg:gap-10", className)}
+      {...tileGrid(2, 260)}
     >
       <div className="min-w-0">
         <div className="flex items-start gap-3">

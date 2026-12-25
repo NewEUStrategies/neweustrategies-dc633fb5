@@ -10,6 +10,7 @@ import { billingKeys } from "@/lib/billing/keys";
 import { fetchActivePlans } from "@/lib/billing/queries";
 import { formatMoney, planBadge, planFeatures, planName } from "@/lib/billing/types";
 import type { AccessPlan } from "@/lib/billing/types";
+import { planGrid } from "@/lib/content-model/planGrid";
 
 export interface PricingPlansViewProps {
   lang: "pl" | "en";
@@ -61,7 +62,7 @@ export function PricingPlansView({
 
   if (plansQ.isLoading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+      <div className="grid gap-4" style={planGrid(3)} aria-busy="true">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-64 animate-pulse rounded-lg border border-border bg-muted/40" />
         ))}
@@ -80,7 +81,7 @@ export function PricingPlansView({
   const cta = ctaLabel?.trim() || (lang === "pl" ? "Wybierz" : "Choose");
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-4" style={planGrid(plans.length)}>
       {plans.map((p) => {
         const features = planFeatures(p, lang);
         const badge = planBadge(p, lang);
@@ -93,12 +94,12 @@ export function PricingPlansView({
             }`}
           >
             {badge && (
-              <span className="absolute -top-3 left-6 rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-brand-foreground">
+              <span className="absolute -top-3 left-6 rounded-[6px] bg-brand px-3 py-1 text-[11px] font-semibold text-brand-foreground">
                 {badge}
               </span>
             )}
             <h3 className="cms-post-title mb-2">{planName(p, lang)}</h3>
-            <div className="mb-4 flex items-baseline gap-1">
+            <div className="mb-4 flex flex-wrap items-baseline gap-x-1">
               <span className="text-3xl font-bold">
                 {formatMoney(p.price_cents, p.currency, lang)}
               </span>
@@ -114,10 +115,10 @@ export function PricingPlansView({
             </ul>
             <AppLink
               href={`/checkout/${p.id}`}
-              className={`rounded px-4 py-2 text-center text-sm font-medium ${
+              className={`rounded-[6px] px-4 py-2 text-center text-sm font-medium ${
                 p.highlighted
                   ? "bg-brand text-brand-foreground"
-                  : "border border-border hover:bg-muted"
+                  : "border border-border text-foreground hover:bg-muted"
               }`}
             >
               {cta}

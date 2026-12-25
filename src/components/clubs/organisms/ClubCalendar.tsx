@@ -356,7 +356,6 @@ export function ClubCalendar({
           <div className="flex gap-1">
             {canManage ? (
               <Button
-                size="sm"
                 onClick={() => {
                   setEditing(null);
                   setFormOpen(true);
@@ -380,7 +379,6 @@ export function ClubCalendar({
             </Button>
             <Button
               variant="outline"
-              size="sm"
               onClick={() => {
                 setSelected(null);
                 setAnchor(new Date());

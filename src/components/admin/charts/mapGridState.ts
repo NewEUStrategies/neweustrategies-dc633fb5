@@ -482,3 +482,16 @@ export function drawnMapValues(
 ): number[] {
   return values.filter((v) => regionIds === null || regionIds.has(v.id)).map((v) => v.value);
 }
+
+/**
+ * Czy rysunek ma kraj bez wartości - legenda dopisuje wtedy „brak danych".
+ * Przed wczytaniem zasobu zakładamy, że ma, tak jak legenda na stronie.
+ */
+export function hasCountryWithoutValue(
+  values: readonly { id: string }[],
+  regionIds: ReadonlySet<string> | null,
+): boolean {
+  if (regionIds === null) return true;
+  const known = new Set(values.map((v) => v.id));
+  return [...regionIds].some((id) => !known.has(id));
+}

@@ -563,7 +563,6 @@ describe("fetchExpertHydration", () => {
       photo: "a.png",
       bioPl: "Bio PL",
       bioEn: "Bio EN",
-      email: null,
     });
   });
 
@@ -587,7 +586,6 @@ describe("fetchExpertHydration", () => {
     await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({
       positionPl: "Z RPC",
       bioPl: "Bio z RPC",
-      email: "anna@nes.example",
     });
   });
 
@@ -617,10 +615,14 @@ describe("fetchExpertHydration", () => {
     });
   });
 
-  it("adres kontaktowy pochodzi WYŁĄCZNIE z RPC admina", async () => {
-    // Publiczna projekcja świadomie nie ma `contact_email` - to PII.
-    planHydration({ author_profiles_public: ok({ job_title: "Z widoku" }) });
-    await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({ email: null });
+  it("niepubliczny adres kontaktowy nie wychodzi z hydratacji nawet dla admina", async () => {
+    // Wynik trafia wprost do treści strony, którą czyta każdy.
+    h.rpcResults.admin_get_author_profile = {
+      data: { job_title: "Z RPC", contact_email: "anna@nes.example" },
+      error: null,
+    };
+    planHydration();
+    expect(JSON.stringify(await fetchExpertHydration(ANNA))).not.toContain("anna@nes.example");
   });
 });
 

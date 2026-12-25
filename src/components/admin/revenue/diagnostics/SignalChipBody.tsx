@@ -174,7 +174,7 @@ export default function SignalChipBody({
       data-variant="chip"
       data-tone={tone}
       className={cn(
-        "inline-flex flex-wrap items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs",
+        "inline-flex flex-wrap items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-xs",
         TONE_CLASS[tone],
         className,
       )}

@@ -112,7 +112,7 @@ export function PostAuthorView({
           // odnośnikach do profilu autora.
           <AppLink
             href={localizedPath(profileHref({ slug: a.slug, isAuthor: true }), lang)}
-            className="font-medium hover:text-primary"
+            className="font-medium text-foreground hover:text-primary"
           >
             {a.name}
           </AppLink>
@@ -192,12 +192,12 @@ export function PostTermsView({ taxonomy, cls }: { taxonomy: "categories" | "tag
   if (items.length === 0) return null;
   const prefix = taxonomy === "tags" ? "/tag/" : "/category/";
   return (
-    <ul className={`not-prose flex flex-wrap gap-2 list-none m-0 p-0 ${cls}`}>
+    <ul role="list" className={`not-prose flex flex-wrap gap-2 list-none p-0 ${cls}`}>
       {items.map((it) => (
         <li key={it.slug}>
           <AppLink
             href={`${prefix}${it.slug}`}
-            className="inline-flex items-center px-2 py-1 rounded-md bg-muted text-xs hover:bg-primary hover:text-primary-foreground transition-colors"
+            className="inline-flex items-center px-2 py-1 rounded-[6px] bg-muted text-xs hover:bg-brand hover:text-brand-foreground transition-colors"
           >
             {taxonomy === "tags" ? `#${it.name}` : it.name}
           </AppLink>

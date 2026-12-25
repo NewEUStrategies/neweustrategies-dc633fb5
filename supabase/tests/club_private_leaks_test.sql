@@ -1,6 +1,6 @@
 -- ============================================================================
 -- pgTAP: treść zamkniętego klubu i tożsamość uczestnika
--- (20261223230600_club_private_poll_and_ping_leaks).
+-- (20261224230600_club_private_poll_and_ping_leaks).
 --
 -- Co przybija:
 --   * ANKIETA z wątku podlega prawom wątku na każdej drodze: tabela, wyniki,

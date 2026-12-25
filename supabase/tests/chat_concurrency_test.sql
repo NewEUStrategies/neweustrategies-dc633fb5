@@ -1,5 +1,5 @@
 -- ============================================================================
--- pgTAP: czat w dwóch sesjach naraz (20261223230100, 20261223230300).
+-- pgTAP: czat w dwóch sesjach naraz (20261224230100, 20261224230300).
 --
 -- Jedna sesja nie zobaczy zakleszczenia ani wyścigu o limit, więc tu działają
 -- prawdziwe połączenia (dblink), jak w metering_concurrency_test.sql:

@@ -18,7 +18,7 @@ export function TransparencyPageShell({ eyebrow, title, lead, children, footnote
   return (
     <main className="mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
       <header className="space-y-4">
-        <div className="inline-flex items-center gap-2 rounded-full bg-brand-ink/10 text-brand-ink px-3 py-1 text-xs font-medium ring-1 ring-brand-ink/30">
+        <div className="inline-flex items-center gap-2 rounded-[6px] bg-brand-ink/10 text-brand-ink px-3 py-1 text-xs font-medium ring-1 ring-brand-ink/30">
           {eyebrow}
         </div>
         <h1 className="font-display text-3xl sm:text-4xl leading-tight">{title}</h1>

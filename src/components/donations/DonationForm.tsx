@@ -175,7 +175,7 @@ export function DonationForm({ className }: { className?: string }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={t("donate.goal")}
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="h-2 w-full overflow-hidden rounded-full bg-foreground/10"
           >
             <div
               className="h-full bg-primary transition-[width] duration-700 motion-reduce:transition-none"
@@ -224,7 +224,7 @@ export function DonationForm({ className }: { className?: string }) {
                 setCustom("");
                 setError(null);
               }}
-              className={`rounded-md border px-4 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded-[6px] border px-4 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selected === preset ? "border-primary bg-primary/10" : "hover:bg-muted"
               }`}
             >

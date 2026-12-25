@@ -7,7 +7,8 @@
 // etykietą, więc ukryty pas okładki klubu stawał się po 404 nienazwanym
 // obrazem w drzewie dostępności (axe: role-img-alt).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 
@@ -20,6 +21,36 @@ function failLoad(container: HTMLElement): void {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   fireEvent.error(container.querySelector("img") as HTMLImageElement);
 }
+
+/** HTML z serwera, w którym obraz skończył pobieranie bez wymiarów, zanim React ożywił stronę. */
+async function hydrateFinished(decode: () => Promise<void>): Promise<HTMLElement> {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const image = <OptimizedImage src="https://x.example/a.jpg" alt="Panel" />;
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(image);
+  const img = container.querySelector("img") as HTMLImageElement;
+  Object.defineProperties(img, {
+    complete: { value: true },
+    naturalWidth: { value: 0 },
+    currentSrc: { value: img.src },
+    decode: { value: decode },
+  });
+  await act(async () => void render(image, { container, hydrate: true }));
+  return container;
+}
+
+describe("OptimizedImage - obraz gotowy przed hydratacją", () => {
+  it("błąd sprzed hydratacji też daje zaślepkę", async () => {
+    const container = await hydrateFinished(() => Promise.reject(new Error("404")));
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("span")).toHaveAttribute("aria-label", "Panel");
+  });
+
+  it("plik SVG bez wymiarów to nie błąd", async () => {
+    const container = await hydrateFinished(() => Promise.resolve());
+    expect(container.querySelector("img")).not.toBeNull();
+  });
+});
 
 describe("OptimizedImage - zaślepka po błędzie", () => {
   it("obraz z treścią zostaje nazwanym obrazem", () => {

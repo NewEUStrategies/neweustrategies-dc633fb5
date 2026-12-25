@@ -2,18 +2,34 @@
 
 ## Czat: prywatność, reguły planów, wysyłka plików i nowe dymki, PR #569 (2026-12-24)
 
-- [x] Prywatność: obsługa serwisu nie czyta prywatnych rozmów, moderacja działa przez zgłoszenia; uczestnik czyta tylko własny wiersz uczestnictwa; skład cudzej rozmowy nie daje się sprawdzić po adresie; nowa osoba w kręgu nie widzi wcześniejszej historii ani podglądu (`20261223230100`, `230300`, `230400`).
-- [x] Reguły planów liczy jedna funkcja serwera: miejsca w organizacji mają czat i zapytania, wygasły plan ich nie otwiera, wyłącznik modułu działa w bazie. Decyzją właściciela Członek ma 1, a Pro 3 zapytania do ekspertów miesięcznie, jak w cenniku; flagi `chat_inmail_quota_2/5` usunięte (`20261223230000`).
-- [x] Pliki: do 30 plików i 50 MB w jednej wiadomości, także z telefonu; termin przechowywania ustawiany w panelu (domyślnie 90 dni, tylko nowe wiadomości), informacja o terminie w oknie i w dymku, sprzątanie przez API magazynu (`20261223230200`).
+- [x] Prywatność: obsługa serwisu nie czyta prywatnych rozmów, moderacja działa przez zgłoszenia; uczestnik czyta tylko własny wiersz uczestnictwa; skład cudzej rozmowy nie daje się sprawdzić po adresie; nowa osoba w kręgu nie widzi wcześniejszej historii ani podglądu (`20261224230100`, `230300`, `230400`).
+- [x] Reguły planów liczy jedna funkcja serwera: miejsca w organizacji mają czat i zapytania, wygasły plan ich nie otwiera, wyłącznik modułu działa w bazie. Decyzją właściciela Członek ma 1, a Pro 3 zapytania do ekspertów miesięcznie, jak w cenniku; flagi `chat_inmail_quota_2/5` usunięte (`20261224230000`).
+- [x] Pliki: do 30 plików i 50 MB w jednej wiadomości, także z telefonu; termin przechowywania ustawiany w panelu (domyślnie 90 dni, tylko nowe wiadomości), informacja o terminie w oknie i w dymku, sprzątanie przez API magazynu (`20261224230200`).
 - [x] Interfejs: album zdjęć, animacja wysłanej wiadomości, wyszukiwanie w rozmowie, media, kolory i pseudonimy widoczne tylko w rozmowie, minimalizowanie razem z dolnym paskiem, kolejność wiadomości napisanych bez sieci.
-- [x] Wyszukiwanie osób: dowolna kolejność słów, bez zablokowanych, własny kontakt mimo ukrytego profilu; ukryte zdjęcie profilowe nie wraca w żadnym spisie osób, także w programie wydarzenia, wśród prelegentów i na giełdzie spotkań (`20261223230500`, `230700`, `230800`).
-- [x] Kluby: ankieta z zamkniętego klubu nie jest publiczna, pytanie do eksperta z wątku anonimowego nie zdradza pytającego (`20261223230600`).
+- [x] Wyszukiwanie osób: dowolna kolejność słów, bez zablokowanych, własny kontakt mimo ukrytego profilu; ukryte zdjęcie profilowe nie wraca w żadnym spisie osób, także w programie wydarzenia, wśród prelegentów i na giełdzie spotkań (`20261224230500`, `230700`, `230800`).
+- [x] Kluby: ankieta z zamkniętego klubu nie jest publiczna, pytanie do eksperta z wątku anonimowego nie zdradza pytającego (`20261224230600`).
 - [x] Przyciski, zakładki i etykiety mają domyślnie promień 6 px, a formularze wyszukiwania równą wysokość pola i przycisku.
+- [x] Bramka `plpgsql_check` sprawdzona lokalnie z rozszerzeniem: trzy wyzwalacze klubów z PR #565 czytały pola zależne od tabeli i oblałyby CI (`20261224230900`, działanie bez zmian).
 - [x] Budżet paczki `public` 2990 -> 3030 i `overall` 5665 -> 5680 decyzją właściciela, z pomiarem obu drzew w kronice `scripts/check-bundle-size.ts`.
-- [ ] Wdrożyć wpisy dziennika 0454-0462 (razem z wcześniejszymi oczekującymi) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 454`. Do tego czasu opisane luki prywatności są w produkcji otwarte.
+- [ ] Wdrożyć wpisy dziennika 0455-0464 (razem z wcześniejszymi oczekującymi) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 455`. Do tego czasu opisane luki prywatności są w produkcji otwarte.
 - [ ] Uzupełnić teksty prawne: czas przechowywania wiadomości i plików czatu (90 dni) w `privacy.ts` i `dataProcessing.ts`, uzasadnienie dla autora usuniętej wiadomości i odwołanie obiecane w `moderation.ts`.
 - [ ] Decyzje właściciela: czy osoba spoza kontaktów może dodać kogoś do kręgu, gdy ten pozwala pisać „każdemu w organizacji"; czy egzekwować limity liczby klubów w planach.
 - [ ] Sprawdzić na prawdziwych urządzeniach: aparat i HEIC, klawiatura ekranowa, Safari, powiadomienia push, magazyn i kanały na żywo Supabase.
+## Audyt widgetów i wspólny panel CMS Elementor i CMS Gutenberg, PR #567 (2026-12-24)
+
+- [x] Oba edytory mają jeden lewy panel: menu widgetów, opcje w zakładkach Treść, Styl i Zaawansowane oraz strukturę, z tymi samymi polami, nazwami i skrótami (`src/components/admin/editor-panel`).
+- [x] Audyt 98 widgetów i 101 typów bloków: 380 usterek, z czego 378 naprawionych i 2 naprawione częściowo. Lista, metoda i wyniki: `docs/AUDYT_WIDGETOW_ELEMENTOR_GUTENBERG_2026-12-22.md`.
+- [x] Kanwa obu edytorów pokazuje tekst tak jak strona: ten sam krój, rozmiar i odstępy, bez ucinania długich pól.
+- [x] Testy przechodzą po całych rejestrach obu edytorów: opcja musi zmieniać stronę, a wartość domyślna w panelu musi być tą, której używa strona.
+- [x] Nazwy, liczby i dymki na mapach, wykresach i diagramach są mierzone i nie nachodzą na siebie. Mapa świata pokazuje państwa, a mapy Europy mają otoczenie aż do krawędzi. Słowniczek, przypisy i panel wyszukiwarki mieszczą się na ekranie i działają z klawiatury.
+- [ ] Przed wdrożeniem obejrzeć najważniejsze strony. Zaczną działać ustawienia kolumn, sekcji i widgetów, które strona dotąd ignorowała, a rozmiary ustawione tylko w podglądzie telefonu lub tabletu przestaną zmieniać komputer (punkt 7 raportu). Tabele mają teraz odstępy między komórkami.
+- [ ] Przejrzeć ręcznie zapisane wcześniej karty autorów i zespołu: mogą nadal pokazywać prywatny adres e-mail.
+- [x] Przyciski i etykiety mają domyślnie zaokrąglenie 6 px, a pole i przycisk obok siebie jedną wysokość z ustawienia motywu (`--form-field-height`).
+- [ ] Wdrożyć migrację `0454_search_index_visible_text` (sekcja „Wdrożenie bazy” w PR). Bez niej wyszukiwarka nadal czyta ukryte bloki i treść z nieużywanego edytora.
+- [ ] Osobna migracja: wyzwalacz `contact_messages_to_lead`, który przy pustym imieniu czyści nazwisko w CRM.
+- [ ] Decyzje właściciela z punktu 7 raportu, przede wszystkim kontrast domyślnej palety: link `#FA9346` ma na białym tle 2,2:1.
+- [ ] Pierwsza strona po starcie serwera dosyła część widgetów na końcu dokumentu i przesuwa treść (mapa świata: CLS 0,0997). Rozszerzyć listę widgetów wczytywanych od razu albo zarezerwować im wysokość (`docs/performance/2026-10-01-first-visit-lcp-streaming.md`).
+- [ ] Odblokować budżet GitHub Actions: kontrole PR nie startują, więc wyniki w raporcie pochodzą z przebiegu lokalnego.
 
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)
 

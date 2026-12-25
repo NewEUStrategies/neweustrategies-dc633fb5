@@ -191,7 +191,7 @@ export function FontPicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between gap-3 bg-background border border-border rounded-md px-3 py-2 text-sm hover:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand"
+        className="w-full flex items-center justify-between gap-3 bg-background border border-border rounded-[6px] px-3 py-2 text-sm hover:border-brand/60 focus:outline-none focus:ring-2 focus:ring-brand"
       >
         <span className="flex flex-col items-start min-w-0">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">

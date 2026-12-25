@@ -505,7 +505,7 @@ function DocumentsCard({
                 </ClubInlineTitle>
               </span>
               {href !== null ? (
-                <Button asChild size="sm" variant="ghost" className="h-8 shrink-0 rounded-lg px-2">
+                <Button asChild size="sm" variant="ghost" className="h-8 shrink-0 px-2">
                   <a
                     href={href}
                     target={isFile ? undefined : "_blank"}

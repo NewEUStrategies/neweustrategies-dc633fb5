@@ -271,15 +271,16 @@ describe("PostSettingsMetabox - licznik nagłówków", () => {
   it("liczy nagłówki per język i przekreśla poziomy poza zakresem globalnym", () => {
     const { view } = mountMetabox({ blocks: BLOCKS });
 
-    // Domyślny zakres to H2-H3, więc H1 jest poza nim.
+    // Domyślny zakres to H2-H3, więc H4 jest poza nim.
     expect(screen.getByText("Zakres ToC:").textContent).toContain("H2-H3");
     const cells = [...view.container.querySelectorAll<HTMLElement>(".tabular-nums")];
-    // Kolejność: H1 PL, H1 EN, H2 PL, H2 EN, H3 PL, H3 EN.
-    expect(cells.map((cell) => cell.textContent)).toEqual(["1", "0", "2", "0", "0", "1"]);
-    expect(cells[0].className).toContain("line-through");
-    expect(cells[0].getAttribute("title")).toBe("Poziom poza zakresem - nie trafi do ToC");
-    expect(cells[2].className).not.toContain("line-through");
-    expect(cells[2].getAttribute("title")).toBe("Poziom w zakresie ToC");
+    // Kolejność: H2 PL, H2 EN, H3 PL, H3 EN, H4 PL, H4 EN, H5 PL, H5 EN.
+    // Nagłówek zapisany jako H1 ma na stronie H2 - H1 to tytuł wpisu.
+    expect(cells.map((cell) => cell.textContent)).toEqual([..."30010000"]);
+    expect(cells[0].className).not.toContain("line-through");
+    expect(cells[0].getAttribute("title")).toBe("Poziom w zakresie ToC");
+    expect(cells[4].className).toContain("line-through");
+    expect(cells[4].getAttribute("title")).toBe("Poziom poza zakresem - nie trafi do ToC");
     expect(screen.queryByText(/Brak nagłówków w edytorze bloków/)).toBeNull();
   });
 
@@ -293,8 +294,8 @@ describe("PostSettingsMetabox - licznik nagłówków", () => {
     const cells = [...view.container.querySelectorAll<HTMLElement>(".tabular-nums")];
     expect(cells[0].className).not.toContain("line-through");
     // H3 wypada z zakresu, choć w treści angielskiej jest jeden.
-    expect(cells[5].textContent).toBe("1");
-    expect(cells[5].className).toContain("line-through");
+    expect(cells[3].textContent).toBe("1");
+    expect(cells[3].className).toContain("line-through");
   });
 
   it("pusty edytor mówi wprost, że nie ma z czego zbudować ToC", () => {
@@ -302,7 +303,7 @@ describe("PostSettingsMetabox - licznik nagłówków", () => {
 
     expect(screen.getByText(/Brak nagłówków w edytorze bloków/)).toBeInTheDocument();
     const cells = [...view.container.querySelectorAll<HTMLElement>(".tabular-nums")];
-    expect(cells.map((cell) => cell.textContent)).toEqual(["0", "0", "0", "0", "0", "0"]);
+    expect(cells.map((cell) => cell.textContent)).toEqual([..."00000000"]);
   });
 });
 

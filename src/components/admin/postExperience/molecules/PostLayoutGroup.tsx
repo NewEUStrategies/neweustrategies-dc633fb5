@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-layouts";
 import { LayoutPreview } from "@/components/admin/LayoutPreview";
 import {
+  layoutNameKey,
   pickVariantPatch,
   presetHasSidebar,
   presetSummary,
@@ -38,7 +39,7 @@ export function PostLayoutGroup({ group, settings, onPatch }: PostLayoutGroupPro
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
         <PanelSectionHeading tone="display">{t(group.titleKey)}</PanelSectionHeading>
         <span className="text-[11px] text-muted-foreground">
-          {t("adminLayouts.postLayouts.selectedPrefix")} <b>{selected.label}</b> (
+          {t("adminLayouts.postLayouts.selectedPrefix")} <b>{t(layoutNameKey(selected.id))}</b> (
           {selectedHasSidebar
             ? t("adminLayouts.postLayouts.withSidebar")
             : t("adminLayouts.postLayouts.withoutSidebar")}
@@ -51,15 +52,16 @@ export function PostLayoutGroup({ group, settings, onPatch }: PostLayoutGroupPro
           {group.presets.map((preset) => {
             const isSelected = value === preset.id;
             const badge = recommendedImageBadge(preset);
+            const name = t(layoutNameKey(preset.id));
             return (
               <div
                 key={preset.id}
                 className={`border rounded-md p-2 bg-background/50 ${isSelected ? "border-brand" : "border-border"}`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <p className="text-[11px] font-medium truncate">{preset.label}</p>
+                  <p className="text-[11px] font-medium truncate">{name}</p>
                   <span
-                    className="text-[9px] px-1 py-px rounded bg-muted text-muted-foreground shrink-0"
+                    className="text-[9px] px-1 py-px rounded-[6px] bg-muted text-muted-foreground shrink-0"
                     title={badge ? t("adminLayouts.postLayouts.recommendedImageTitle") : undefined}
                   >
                     {badge ?? t("adminLayouts.postLayouts.none")}
@@ -69,14 +71,14 @@ export function PostLayoutGroup({ group, settings, onPatch }: PostLayoutGroupPro
                   {[false, true].map((withSidebar) => (
                     <SelectableOptionCard
                       key={String(withSidebar)}
-                      label={preset.label}
+                      label={name}
                       // NAZWA ZAWIERA GRUPĘ FORMATÓW. Ten sam preset stoi
                       // w kilku katalogach z identyczną etykietą wariantu, więc
                       // bez przedrostka na stronie stały cztery przyciski o tej
                       // samej nazwie dostępnej i użytkownik czytnika ekranu nie
                       // wiedział, czy ustawia wpis standardowy, wideo, audio czy
                       // galerię.
-                      ariaLabel={`${t(group.titleKey)}: ${preset.label} - ${
+                      ariaLabel={`${t(group.titleKey)}: ${name} - ${
                         withSidebar
                           ? t("adminLayouts.postLayouts.withSidebar")
                           : t("adminLayouts.postLayouts.withoutSidebar")

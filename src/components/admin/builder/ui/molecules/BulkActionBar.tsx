@@ -29,7 +29,7 @@ export function BulkActionBar({ count, onDuplicate, onDelete, onCopy, onClear }:
       role="toolbar"
       aria-label={t("builder.bulk.ariaSelected")}
       data-builder-chrome
-      className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur"
+      className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 inline-flex items-center gap-2 rounded-[6px] border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur"
     >
       <span className="pl-1 pr-2 text-xs font-medium">
         {t("builder.bulk.selected")} <span className="font-semibold text-brand">{count}</span>{" "}
@@ -39,7 +39,7 @@ export function BulkActionBar({ count, onDuplicate, onDelete, onCopy, onClear }:
       <button
         type="button"
         onClick={onCopy}
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-muted"
+        className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs hover:bg-muted"
         title={t("builder.bulk.copyTitle")}
       >
         <Copy className="h-3.5 w-3.5" />
@@ -48,7 +48,7 @@ export function BulkActionBar({ count, onDuplicate, onDelete, onCopy, onClear }:
       <button
         type="button"
         onClick={onDuplicate}
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-muted"
+        className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs hover:bg-muted"
         title={t("builder.bulk.duplicateTitle")}
       >
         <Plus className="h-3.5 w-3.5" />
@@ -57,7 +57,7 @@ export function BulkActionBar({ count, onDuplicate, onDelete, onCopy, onClear }:
       <button
         type="button"
         onClick={onDelete}
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
+        className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
         title={t("builder.bulk.deleteTitle")}
       >
         <Trash2 className="h-3.5 w-3.5" />
@@ -67,7 +67,7 @@ export function BulkActionBar({ count, onDuplicate, onDelete, onCopy, onClear }:
       <button
         type="button"
         onClick={onClear}
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+        className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
         title={t("builder.bulk.deselectTitle")}
       >
         <X className="h-3.5 w-3.5" />

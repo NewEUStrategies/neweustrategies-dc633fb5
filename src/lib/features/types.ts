@@ -149,6 +149,8 @@ export interface RelationNetworkConfig extends FeatureFrameConfig {
 export interface CorridorPoint {
   lat: number;
   lon: number;
+  /** Nazwa miejscowości. */
+  label?: BiText;
 }
 
 export interface Corridor {
@@ -166,6 +168,8 @@ export interface CorridorMapConfig extends FeatureFrameConfig {
   region: MapRegion;
   corridors: Corridor[];
   markers: CorridorMarker[];
+  /** Które nazwy stoją na mapie; pozostałe pokazują się po wskazaniu kropki. */
+  labels: "all" | "nodes" | "none";
   /** Kody ISO-2 krajów do podświetlenia. */
   highlightCountries: string[];
   animate: boolean;

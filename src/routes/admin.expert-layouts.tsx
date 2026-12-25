@@ -126,7 +126,7 @@ function Page() {
         <button
           onClick={onSave}
           disabled={save.isPending}
-          className="bg-brand text-brand-foreground px-4 py-2 rounded text-sm disabled:opacity-60"
+          className="bg-brand text-brand-foreground px-4 py-2 rounded-[6px] text-sm disabled:opacity-60"
         >
           {save.isPending ? t("adminLayouts.expertLayouts.saving") : t("common.save")}
         </button>
@@ -196,7 +196,7 @@ function Page() {
                   type="button"
                   onClick={() => moveSection(idx, -1)}
                   disabled={idx === 0}
-                  className="px-1.5 py-0.5 rounded border border-border text-[11px] disabled:opacity-40"
+                  className="px-1.5 py-0.5 rounded-[6px] border border-border text-[11px] disabled:opacity-40"
                   aria-label={t("adminLayouts.expertLayouts.moveUp")}
                 >
                   ↑
@@ -205,7 +205,7 @@ function Page() {
                   type="button"
                   onClick={() => moveSection(idx, 1)}
                   disabled={idx === order.length - 1}
-                  className="px-1.5 py-0.5 rounded border border-border text-[11px] disabled:opacity-40"
+                  className="px-1.5 py-0.5 rounded-[6px] border border-border text-[11px] disabled:opacity-40"
                   aria-label={t("adminLayouts.expertLayouts.moveDown")}
                 >
                   ↓
@@ -402,7 +402,7 @@ function ColorField({
             backgroundColor: isSet ? (value as string) : "transparent",
             backgroundImage: isSet
               ? undefined
-              : "repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%)",
+              : "repeating-conic-gradient(var(--muted) 0% 25%, var(--background) 0% 50%)",
             backgroundSize: isSet ? undefined : "10px 10px",
           }}
         >

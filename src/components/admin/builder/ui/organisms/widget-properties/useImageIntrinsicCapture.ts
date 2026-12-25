@@ -15,9 +15,8 @@
 //     odrzuca;
 //   - gdy redaktor PRZEŁĄCZY ustawienie tak, że renderer zacznie rozmiaru
 //     używać (`setRenderOption`: "Proporcje" na auto, wyłączone "Użyj logo
-//     witryny") - efekt po zaznaczeniu nie uruchomi się drugi raz dla tego
-//     samego widgetu. Zmianę samego altu (słowo "logo") dogania dopiero kolejne
-//     zaznaczenie.
+//     witryny", opis bez słowa "logo") - efekt po zaznaczeniu nie uruchomi się
+//     drugi raz dla tego samego widgetu.
 // Pomiar NIGDY nie jest efektem zależnym od adresu ani od zapisanej wartości:
 // cofnięcie przywraca starszy adres albo pusty rozmiar, efekt zapisałby wtedy
 // ponownie, a każdy zapis czyści stos "ponów".

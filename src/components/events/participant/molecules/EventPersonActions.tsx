@@ -89,7 +89,7 @@ export function EventPersonActions({
             type="button"
             size="sm"
             variant="secondary"
-            className="h-8 rounded-[6px]"
+            className="h-8"
             onClick={() => setInviteOpen(true)}
           >
             {invite.isPending ? (
@@ -100,13 +100,7 @@ export function EventPersonActions({
             {t("eventMe.publicPreview.meeting")}
           </Button>
         ) : (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8 rounded-[6px]"
-            onClick={onOpenMeetings}
-          >
+          <Button type="button" size="sm" variant="ghost" className="h-8" onClick={onOpenMeetings}>
             <Users className="mr-2 h-4 w-4" aria-hidden="true" />
             {meetingStatus === "invited"
               ? t("eventMe.publicPreview.meetingInvited")

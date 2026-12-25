@@ -7,6 +7,7 @@
 // media bucket and remain accessible via the standard public URL.
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { checkerboard } from "@/lib/admin/checkerboard";
 import { brandedMediaUrl, mediaRenderUrl } from "@/lib/media/publicUrl";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,7 @@ import {
 } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
 import { matchesAccept } from "@/lib/media/acceptMatch";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 
 /** Okładka: ta sama allowlista i ten sam limit, co reszta grafik platformy. */
 const COVER_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/avif,image/apng";
@@ -125,7 +126,7 @@ export function CoverImagePicker({
     value === "" ? null : (
       <div className="w-full space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+          <div className="inline-flex rounded-[6px] border border-border bg-muted/40 p-0.5">
             {(Object.keys(DEVICE_FRAMES) as DevicePreview[]).map((d) => {
               const Icon = d === "desktop" ? Monitor : d === "tablet" ? Tablet : Smartphone;
               const active = device === d;
@@ -137,7 +138,7 @@ export function CoverImagePicker({
                   aria-pressed={active}
                   aria-label={t(`uploadArea.devices.${d}`)}
                   title={t(`uploadArea.devices.${d}`)}
-                  className={`h-6 w-7 inline-flex items-center justify-center rounded-sm transition-colors ${
+                  className={`h-6 w-7 inline-flex items-center justify-center rounded-md transition-colors ${
                     active
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -152,7 +153,10 @@ export function CoverImagePicker({
             {t(`uploadArea.devices.${device}`)} - {DEVICE_FRAMES[device].aspect.replace(" / ", ":")}
           </span>
         </div>
-        <div className="relative rounded-md border border-border bg-[linear-gradient(45deg,hsl(var(--muted)/0.6)_25%,transparent_25%,transparent_75%,hsl(var(--muted)/0.6)_75%),linear-gradient(45deg,hsl(var(--muted)/0.6)_25%,transparent_25%,transparent_75%,hsl(var(--muted)/0.6)_75%)] [background-position:0_0,6px_6px] [background-size:12px_12px] p-3 flex justify-center">
+        <div
+          className="relative rounded-md border border-border p-3 flex justify-center"
+          style={{ background: checkerboard("var(--muted)", 60, 12) }}
+        >
           <div
             className="relative w-full transition-all duration-300 ease-out rounded-md overflow-hidden border border-border/80 shadow-sm bg-background"
             style={{
@@ -168,7 +172,7 @@ export function CoverImagePicker({
             <button
               type="button"
               onClick={clear}
-              className="absolute top-1.5 right-1.5 h-6 w-6 inline-flex items-center justify-center rounded-md bg-background/90 border border-border hover:bg-destructive hover:text-destructive-foreground"
+              className="absolute top-1.5 right-1.5 h-6 w-6 inline-flex items-center justify-center rounded-[6px] bg-background/90 border border-border hover:bg-destructive hover:text-destructive-foreground"
               title={t("admin.remove")}
               aria-label={t("admin.remove")}
             >
@@ -197,10 +201,9 @@ export function CoverImagePicker({
         actions={
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             onClick={() => setPickerOpen(true)}
-            className="h-8 text-xs"
+            className="text-xs"
           >
             <ImageIcon className="w-3.5 h-3.5 mr-1" />
             {t("admin.posts.coverLibrary")}
@@ -221,7 +224,7 @@ export function CoverImagePicker({
                 }
               }}
               placeholder="https://..."
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
         }

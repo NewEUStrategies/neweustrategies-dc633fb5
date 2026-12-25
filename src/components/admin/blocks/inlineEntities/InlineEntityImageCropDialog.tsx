@@ -300,12 +300,18 @@ export function InlineEntityImageCropDialog({
                 size="sm"
                 variant="ghost"
                 onClick={() => setCrop({ x: 0, y: 0 })}
-                className="gap-1.5"
+                className="h-8 gap-1.5"
               >
                 <Crosshair className="size-3.5" aria-hidden />
                 {t("blocks.inlineEntity.crop.center")}
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={reset} className="gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={reset}
+                className="h-8 gap-1.5"
+              >
                 <RotateCcw className="size-3.5" aria-hidden />
                 {t("blocks.inlineEntity.crop.reset")}
               </Button>

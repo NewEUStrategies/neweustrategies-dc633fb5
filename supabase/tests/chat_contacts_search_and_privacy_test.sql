@@ -8,7 +8,7 @@
 --        pól i ignoruje diakrytyki („Zolw" -> „Żółw"),
 --     3. zbiór wyników to zaakceptowane połączenia z tego samego tenanta,
 --        także z ukrytym profilem - ukrycie dotyczy katalogu, nie własnych
---        kontaktów (20261223230500_people_and_contacts_search.sql),
+--        kontaktów (20261224230500_people_and_contacts_search.sql),
 --     4. `total_count` liczy zbiór PO filtrach, nie po `LIMIT`.
 --   20260806221000_chat_privacy_contacts_level.sql
 --     5. 'contacts' jest dozwoloną wartością CHECK-a,

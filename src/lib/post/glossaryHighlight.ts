@@ -10,22 +10,43 @@
 // przekazanym korzeniu DOM jest sprawdzalna bezpośrednio - także na PRAWDZIWYM
 // wyjściu sanitizera.
 //
-// Zasady oznaczania (bez zmian względem wersji w komponencie):
+// Zasady oznaczania:
 //   - tylko pierwsze wystąpienie terminu w artykule (bez "choinki"),
 //   - dopasowanie bez rozróżniania wielkości liter, na granicach słów
 //     (litery/cyfry po obu stronach dyskwalifikują - "TSI" nie łapie "eTSI"),
-//   - pomijamy linki, kod, nagłówki H1-H4 i istniejące oznaczenia,
+//   - tylko tekst wpisu, nie napisy rysowane przez widgety; w nim pomijamy linki,
+//     przyciski, karty nazw, kod, arkusze, nagłówki H1-H4 i istniejące oznaczenia,
+//   - najpierw tekst widoczny, dopiero potem zwinięte sekcje,
 //   - terminy dłuższe najpierw (zachłannie - "akt delegowany" przed "akt").
 
 /**
+ * Selektor miejsc z tekstem wpisu; poza nimi terminów nie szukamy.
+ *
+ * To gotowy HTML z edytora albo element z jednym napisem: React porównuje je przy
+ * hydratacji po całym tekście, a przy zmianie języka podmienia w całości. Napis
+ * złożony z kilku węzłów (podpisy wykresów, nazwy na mapie, formularze, cenniki)
+ * pamięta węzeł po węźle, więc podział zrywał hydratację widgetu, a po zmianie
+ * języka zostawiał dwa teksty sklejone w jeden.
+ */
+export const GLOSSARY_TEXT =
+  ".single-post-content, .cms-elementor-richtext, .cms-widget-richtext, [data-block-type], .cms-list-content, .cms-quote-text, [data-glossary-text]";
+
+/** Zwinięta sekcja: jedyne oznaczenie terminu nie może trafić w tekst, którego nie widać. */
+const FOLDED = "[hidden], details:not([open])";
+
+/**
  * Selektor przodków, w których NIE oznaczamy terminów.
+ *
+ * `svg`: przeglądarka nie rysuje HTML-owego `<span>` w tekście rysunku, więc
+ * podpis by zniknął. `style`, `script`: arkusz i dane w treści `<span>` by zepsuł.
+ * Przycisk i nazwa z kartą (`[data-nes-ie]`) otwierają już coś własnego.
  *
  * UWAGA - wymienia H1-H4, więc termin w `<h5>`/`<h6>` JEST oznaczany. To
  * zachowanie odziedziczone; test `glossaryHighlight` je przypina, żeby zmiana
  * była decyzją, a nie przypadkiem.
  */
 export const GLOSSARY_SKIP_CLOSEST =
-  "a, code, pre, h1, h2, h3, h4, [data-glossary-term], [data-fn]";
+  "a, button, summary, code, pre, script, style, h1, h2, h3, h4, svg, [data-glossary-term], [data-fn], [data-nes-ie]";
 
 /** Minimalna długość etykiety terminu - krótsze są ignorowane. */
 export const GLOSSARY_MIN_LABEL_LENGTH = 2;
@@ -103,15 +124,19 @@ export function markFirstOccurrences(
         return NodeFilter.FILTER_REJECT;
       }
       const parent = node.parentElement;
-      if (!parent || parent.closest(GLOSSARY_SKIP_CLOSEST)) return NodeFilter.FILTER_REJECT;
-      return NodeFilter.FILTER_ACCEPT;
+      return parent?.closest(GLOSSARY_TEXT) && !parent.closest(GLOSSARY_SKIP_CLOSEST)
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_REJECT;
     },
   });
 
-  const textNodes: Text[] = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) textNodes.push(n as Text);
+  const visible: Text[] = [];
+  const folded: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    (n.parentElement?.closest(FOLDED) ? folded : visible).push(n as Text);
+  }
 
-  for (const textNode of textNodes) {
+  for (const textNode of [...visible, ...folded]) {
     if (remaining.size === 0) break;
     let node: Text | null = textNode;
     let text = node.textContent ?? "";

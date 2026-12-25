@@ -5,8 +5,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CANVAS_TOOLS } from "@/components/admin/builder/ui/organisms/builder/canvasTools";
+import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
-import type { WidgetNode, WidgetType, WidgetContent } from "@/lib/builder/types";
+import type { Device, WidgetNode, WidgetType, WidgetContent } from "@/lib/builder/types";
 
 // Podział kodu (React.lazy) zamieniony na importy statyczne - bez tego pierwszy
 // render leniwych widgetów pokazuje fallback Suspense i synchroniczne asercje
@@ -47,19 +49,21 @@ vi.mock("react-i18next", () => ({
 }));
 
 let nextId = 0;
-function renderEditable(type: WidgetType, content: WidgetContent) {
+function renderEditable(type: WidgetType, content: WidgetContent, device: Device = "desktop") {
   const onContentChange = vi.fn();
   const node: WidgetNode = { id: `e-${nextId++}`, kind: "widget", type, content };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={qc}>
-      <WidgetView
-        node={node}
-        lang="pl"
-        device="desktop"
-        editable
-        onContentChange={onContentChange}
-      />
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
+        <WidgetView
+          node={node}
+          lang="pl"
+          device={device}
+          editable
+          onContentChange={onContentChange}
+        />
+      </InlineEditProvider>
     </QueryClientProvider>,
   );
   return { ...utils, onContentChange };
@@ -115,6 +119,16 @@ describe("WidgetView editable commits", () => {
     expect(onContentChange).toHaveBeenCalledWith("label_pl", "Nawigacja");
   });
 
+  it.each([
+    ["/kontakt", "A"],
+    ["", "SPAN"],
+  ])("nav-link with address '%s' keeps the page's tag, never an address", (href, tag) => {
+    const { container } = renderEditable("nav-link", { label_pl: "Menu", href });
+    const holder = container.querySelector("[contenteditable]")?.parentElement;
+    expect(holder?.tagName).toBe(tag);
+    expect(holder).not.toHaveAttribute("href");
+  });
+
   it("cta commits both title and action edits", () => {
     const { container, onContentChange } = renderEditable("cta", {
       title_pl: "Tytuł",
@@ -130,6 +144,14 @@ describe("WidgetView editable commits", () => {
     fireEvent.blur(editables[1]);
     expect(onContentChange).toHaveBeenCalledWith("title_pl", "Nowy tytuł");
     expect(onContentChange).toHaveBeenCalledWith("cta_pl", "Nowa akcja");
+  });
+
+  it("cta w podglądzie telefonu ma przycisk na cały wiersz, jak na stronie", () => {
+    const width = (device: Device) => {
+      const { container } = renderEditable("cta", { title_pl: "Tytuł", cta_pl: "Akcja" }, device);
+      return container.querySelector<HTMLElement>('[role="slider"]')?.parentElement?.style.width;
+    };
+    expect([width("mobile"), width("desktop")]).toEqual(["100%", "auto"]);
   });
 
   it("dark-featured-card commits its edited badge", () => {

@@ -88,7 +88,7 @@ function DraggableEntry({
     <div
       ref={setNodeRef}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
-      className={`group flex items-center gap-1 rounded px-1.5 py-1 text-[11px] leading-tight border ${
+      className={`group flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] leading-tight border ${
         scheduled
           ? "border-brand/40 bg-brand/10 text-brand-ink dark:text-brand"
           : "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"

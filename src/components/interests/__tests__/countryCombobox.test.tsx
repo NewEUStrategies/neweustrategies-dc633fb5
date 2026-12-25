@@ -405,14 +405,14 @@ describe("flaga rozpoznanego kraju", () => {
     const { container } = mount(PL_GERMANY);
     const flag = container.querySelector("img");
     expect(flag?.getAttribute("src")).toContain(`/${code}.png`);
-    expect(input().style.paddingLeft).not.toBe("");
+    expect(input().style.getPropertyValue("--field-start")).toContain("2.5em");
   });
 
   it("wartość spoza katalogu NIE dokłada flagi ani wcięcia", () => {
     // Flaga przy nierozpoznanej nazwie sugerowałaby, że pole zostało zrozumiane.
     const { container } = mount("Zupełnie własna nazwa");
     expect(container.querySelector("img")).toBeNull();
-    expect(input().style.paddingLeft).toBe("");
+    expect(input().style.getPropertyValue("--field-start")).toBe("");
   });
 
   it("nazwa ANGIELSKA w polskim interfejsie też jest rozpoznawana", () => {

@@ -149,7 +149,7 @@ export function DiagnosticCard({
         <span
           data-badge={badge}
           className={cn(
-            "inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
+            "inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium",
             BADGE_TONE[badge],
           )}
         >

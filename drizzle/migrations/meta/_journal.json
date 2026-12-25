@@ -3184,63 +3184,77 @@
       "idx": 454,
       "version": "7",
       "when": 1796375098979,
-      "tag": "0454_chat_tier_entitlement_single_source",
+      "tag": "0454_search_index_visible_text",
       "breakpoints": true
     },
     {
       "idx": 455,
       "version": "7",
       "when": 1796375158979,
-      "tag": "0455_chat_access_gates_and_circles",
+      "tag": "0455_chat_tier_entitlement_single_source",
       "breakpoints": true
     },
     {
       "idx": 456,
       "version": "7",
       "when": 1796375218979,
-      "tag": "0456_chat_attachments_batch_and_retention",
+      "tag": "0456_chat_access_gates_and_circles",
       "breakpoints": true
     },
     {
       "idx": 457,
       "version": "7",
       "when": 1796375278979,
-      "tag": "0457_chat_message_integrity",
+      "tag": "0457_chat_attachments_batch_and_retention",
       "breakpoints": true
     },
     {
       "idx": 458,
       "version": "7",
       "when": 1796375338979,
-      "tag": "0458_chat_private_reads_and_moderation",
+      "tag": "0458_chat_message_integrity",
       "breakpoints": true
     },
     {
       "idx": 459,
       "version": "7",
       "when": 1796375398979,
-      "tag": "0459_people_and_contacts_search",
+      "tag": "0459_chat_private_reads_and_moderation",
       "breakpoints": true
     },
     {
       "idx": 460,
       "version": "7",
       "when": 1796375458979,
-      "tag": "0460_club_private_poll_and_ping_leaks",
+      "tag": "0460_people_and_contacts_search",
       "breakpoints": true
     },
     {
       "idx": 461,
       "version": "7",
       "when": 1796375518979,
-      "tag": "0461_hidden_photo_public_lists",
+      "tag": "0461_club_private_poll_and_ping_leaks",
       "breakpoints": true
     },
     {
       "idx": 462,
       "version": "7",
       "when": 1796375578979,
-      "tag": "0462_hidden_photo_event_lists",
+      "tag": "0462_hidden_photo_public_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796375638979,
+      "tag": "0463_hidden_photo_event_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796375698979,
+      "tag": "0464_club_triggers_static_check",
       "breakpoints": true
     }
   ]

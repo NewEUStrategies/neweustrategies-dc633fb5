@@ -91,6 +91,7 @@ export function AdCampaignList({
                 {t("adminEventAdsFunnel.campaigns.costs")}
               </Button>
               <Button
+                className="h-7 w-7"
                 size="icon"
                 variant="ghost"
                 onClick={() => onEdit(campaign)}
@@ -100,6 +101,7 @@ export function AdCampaignList({
                 <Pencil className="h-4 w-4" aria-hidden="true" />
               </Button>
               <Button
+                className="h-7 w-7"
                 size="icon"
                 variant="ghost"
                 onClick={() => onDelete(campaign)}

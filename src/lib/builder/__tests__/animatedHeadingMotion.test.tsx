@@ -108,19 +108,22 @@ describe("pętla kształtu", () => {
     delayMs: 200,
   };
 
+  /** Nazwa klatek nosi identyfikator egzemplarza - tu bez niego. */
+  const plain = (text: string | null) => (text ?? "").replace(/(h-0)-\w+/g, "$1");
+
   it("serwer i stan przed otwarciem: jedno rysowanie `forwards`, bez pętli", () => {
-    const html = renderToString(<AnimatedHeadingRender config={config} />);
+    const html = plain(renderToString(<AnimatedHeadingRender config={config} />));
     expect(html).toContain("aHead-draw-h-0 1600ms 200ms 1 forwards");
     expect(html).not.toContain("infinite");
     const { container } = render(<AnimatedHeadingRender config={config} />);
-    expect(css(container)).toContain("1 forwards");
-    expect(css(container)).not.toContain("infinite");
+    expect(plain(css(container))).toContain("1 forwards");
+    expect(plain(css(container))).not.toContain("infinite");
   });
 
   it("po otwarciu pętla z nową nazwą klatek, od stanu „narysowany” (ujemne opóźnienie)", async () => {
     const { container } = render(<AnimatedHeadingRender config={config} />);
     await openGateAndSettle();
-    const sheet = css(container);
+    const sheet = plain(css(container));
     expect(sheet).toContain("@keyframes aHead-loop-h-0");
     expect(sheet).toMatch(/animation: aHead-loop-h-0 \d+ms -1600ms infinite/);
     expect(sheet).not.toContain("aHead-draw-h-0");
@@ -157,7 +160,7 @@ describe("pętla kształtu", () => {
       expect(getAnimations).not.toHaveBeenCalled();
       await openGateAndSettle();
       expect(getAnimations).toHaveBeenCalledWith({ subtree: true });
-      expect(css(container)).toContain(`animation: aHead-loop-h-0 4400ms ${delay} infinite`);
+      expect(plain(css(container))).toContain(`animation: aHead-loop-h-0 4400ms ${delay} infinite`);
     },
   );
 
@@ -168,26 +171,41 @@ describe("pętla kształtu", () => {
     );
     await openGateAndSettle();
     // Pół rysowania = round(1600 * 0,55) = 880 ms; 700 ms od startu = 500 ms rysowania.
-    expect(css(container)).toMatch(/aHead-scribbleA-loop-h-0 \d+ms -500ms infinite/);
+    expect(plain(css(container))).toMatch(/aHead-scribbleA-loop-h-0 \d+ms -500ms infinite/);
     cleanup();
     __resetMotionGateForTests();
 
     stubForwardsAt(9000);
     const late = render(<AnimatedHeadingRender config={{ ...config, shape: "scribble" }} />);
     await openGateAndSettle();
-    expect(css(late.container)).toMatch(/aHead-scribbleB-loop-h-0 \d+ms -1760ms infinite/);
+    expect(plain(css(late.container))).toMatch(/aHead-scribbleB-loop-h-0 \d+ms -1760ms infinite/);
   });
 
   it("zamontowany po otwarciu rysuje pętlę od zera (dodatnie opóźnienie)", () => {
     __openMotionGateForTests();
     const { container } = render(<AnimatedHeadingRender config={config} />);
-    expect(css(container)).toMatch(/animation: aHead-loop-h-0 \d+ms 200ms infinite/);
+    expect(plain(css(container))).toMatch(/animation: aHead-loop-h-0 \d+ms 200ms infinite/);
   });
 
   it("`loop: false` zostaje jednym rysowaniem także po otwarciu", () => {
     const { container } = render(<AnimatedHeadingRender config={{ ...config, loop: false }} />);
     act(() => __openMotionGateForTests());
-    expect(css(container)).toContain("1 forwards");
-    expect(css(container)).not.toContain("infinite");
+    expect(plain(css(container))).toContain("1 forwards");
+    expect(plain(css(container))).not.toContain("infinite");
+  });
+
+  it("dwa nagłówki na stronie nie nadpisują sobie czasu ani pętli", () => {
+    const { container } = render(
+      <>
+        <AnimatedHeadingRender config={config} />
+        <AnimatedHeadingRender config={{ ...config, durationMs: 6000, loop: false }} />
+      </>,
+    );
+    const [first, second] = Array.from(container.querySelectorAll("style"), (el) =>
+      Array.from((el.textContent ?? "").matchAll(/@keyframes (\S+)/g), (m) => m[1]),
+    );
+    expect(first?.length).toBeGreaterThan(0);
+    expect(second?.length).toBeGreaterThan(0);
+    expect(first?.filter((name) => second?.includes(name))).toEqual([]);
   });
 });

@@ -363,7 +363,7 @@ function Categories() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("admin.list.searchCategories")}
-            className="pl-8 h-8 text-xs"
+            className="pl-8 text-xs"
           />
         </div>
         <Select value={langFilter} onValueChange={(v) => setLangFilter(v as LangFilter)}>
@@ -381,12 +381,11 @@ function Categories() {
         {isFiltered && (
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               setSearch("");
               setLangFilter("all");
             }}
-            className="h-8 text-xs"
+            className="text-xs"
           >
             <X className="w-3.5 h-3.5 mr-1" /> {t("admin.list.clear")}
           </Button>
@@ -437,7 +436,7 @@ function Categories() {
                       {c.name_en || <span className="italic text-muted-foreground">-</span>}
                     </td>
                     <td className="p-2">
-                      <span className="inline-flex items-center rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                      <span className="inline-flex items-center rounded-[6px] border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                         {KIND_LABEL[c.kind] ?? c.kind}
                         {c.parent_id ? " ↳" : ""}
                       </span>

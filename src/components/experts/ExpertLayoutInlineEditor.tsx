@@ -208,7 +208,7 @@ export default function ExpertLayoutInlineEditor({
         type="button"
         onClick={openEditor}
         title={t("expertLayoutEditor.openTitle")}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2.5 text-sm font-medium text-foreground shadow-lg backdrop-blur transition hover:border-brand/60 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-[6px] border border-border bg-card/95 px-4 py-2.5 text-sm font-medium text-foreground shadow-lg backdrop-blur transition hover:border-brand/60 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
       >
         <Palette className="h-4 w-4" style={{ color: "var(--pv-accent)" }} aria-hidden />
         {t("expertLayoutEditor.open")}
@@ -269,7 +269,7 @@ export default function ExpertLayoutInlineEditor({
               type="button"
               onClick={() => setPreset(null)}
               aria-pressed={!draft?.preset}
-              className={`flex flex-col items-start justify-center rounded-md border-2 p-2 text-left transition ${
+              className={`flex flex-col items-start justify-center rounded-[6px] border-2 p-2 text-left transition ${
                 !draft?.preset
                   ? "border-brand bg-brand/5 ring-2 ring-brand/25"
                   : "border-border bg-card hover:border-brand/50"
@@ -291,7 +291,7 @@ export default function ExpertLayoutInlineEditor({
                   type="button"
                   onClick={() => setPreset(preset.id)}
                   aria-pressed={active}
-                  className={`rounded-md border-2 p-2 text-left transition ${
+                  className={`rounded-[6px] border-2 p-2 text-left transition ${
                     active
                       ? "border-brand bg-brand/5 ring-2 ring-brand/25"
                       : "border-border bg-card hover:border-brand/50"
@@ -376,7 +376,7 @@ export default function ExpertLayoutInlineEditor({
                       onClick={() => moveSection(index, -1)}
                       disabled={index === 0}
                       aria-label={t("adminLayouts.expertLayouts.moveUp")}
-                      className="rounded border border-border p-1 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+                      className="rounded-[6px] border border-border p-1 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
                     >
                       <ArrowUp className="h-3 w-3" />
                     </button>
@@ -385,7 +385,7 @@ export default function ExpertLayoutInlineEditor({
                       onClick={() => moveSection(index, 1)}
                       disabled={index === order.length - 1}
                       aria-label={t("adminLayouts.expertLayouts.moveDown")}
-                      className="rounded border border-border p-1 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+                      className="rounded-[6px] border border-border p-1 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
                     >
                       <ArrowDown className="h-3 w-3" />
                     </button>
@@ -473,7 +473,7 @@ export default function ExpertLayoutInlineEditor({
           type="button"
           onClick={onSave}
           disabled={save.isPending || !dirty}
-          className="rounded bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition disabled:opacity-60"
+          className="rounded-[6px] bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition disabled:opacity-60"
         >
           {save.isPending ? t("expertLayoutEditor.saving") : t("common.save")}
         </button>
@@ -527,7 +527,7 @@ function OverrideColorField({
           backgroundColor: shown ?? "transparent",
           backgroundImage: shown
             ? undefined
-            : "repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%)",
+            : "repeating-conic-gradient(var(--muted) 0% 25%, var(--background) 0% 50%)",
           backgroundSize: shown ? undefined : "8px 8px",
         }}
       >
@@ -556,7 +556,7 @@ function OverrideColorField({
           onClick={() => onChange(null)}
           aria-label={clearLabel}
           title={clearLabel}
-          className="shrink-0 rounded p-1 text-muted-foreground transition hover:text-foreground"
+          className="shrink-0 rounded-[6px] p-1 text-muted-foreground transition hover:text-foreground"
         >
           <X className="h-3.5 w-3.5" />
         </button>

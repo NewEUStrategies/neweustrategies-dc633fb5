@@ -9,9 +9,9 @@
 // Świadome odstępstwa od wklejonego wzorca:
 //   * `rounded-lg` -> platformowe **6 px** jako DOMYŚLNE zaokrąglenie, ale
 //     wystawione jako ustawienie panelu (`radius`),
-//   * `pt-32 sm:pt-48 lg:pt-64` (trzy sztywne progi) -> jedna sterowalna
+//   * trzy sztywne progi odstępu nad treścią -> jedna sterowalna
 //     `mediaMinHeight`; redakcja skaluje kadr, kod nie zgaduje breakpointów,
-//   * `from-gray-900/50 to-gray-900/25` -> kolor nakładki + dwa krycia z panelu;
+//   * stały szary gradient (50% u dołu, 25% u góry) -> kolor nakładki + dwa krycia z panelu;
 //     gradient liczy arkusz (`.coc-overlay`), bo `color-mix()` wpisany wprost
 //     w atrybut `style` przepada w silnikach DOM bez wsparcia tej funkcji,
 //   * `text-white/90` itd. -> ten sam biały tekst, ale tytuł i zajawka niosą
@@ -23,6 +23,7 @@ import {
   COVER_OVERLAY_CARD_DEFAULTS,
   COVER_OVERLAY_DEFAULT_COLOR,
 } from "@/lib/builder/coverOverlayCard";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import { cn } from "@/lib/utils";
 
 export interface CoverOverlayCardProps {
@@ -70,7 +71,7 @@ export function CoverOverlayCard({
 }: CoverOverlayCardProps) {
   const frameStyle: CSSProperties = {
     borderRadius: `${Math.max(0, radius)}px`,
-    ...(maxWidth > 0 ? { maxWidth: `${maxWidth}px` } : null),
+    ...cardWidth(maxWidth),
   };
   const lines = Math.min(6, Math.max(1, Math.round(clampLines)));
 
@@ -78,11 +79,7 @@ export function CoverOverlayCard({
     <article
       data-cover-overlay-card=""
       style={frameStyle}
-      className={cn(
-        "relative w-full overflow-hidden shadow-sm",
-        hoverLift && "coc-lift",
-        className,
-      )}
+      className={cn("relative overflow-hidden shadow-sm", hoverLift && "coc-lift", className)}
     >
       {/* Bez tekstu alternatywnego okładka jest DEKORACJĄ - informację niesie
           tytuł - więc znika z drzewa dostępności zamiast dyktować czytnikowi
@@ -111,7 +108,7 @@ export function CoverOverlayCard({
           } as CSSProperties
         }
       >
-        <div className="p-4 sm:p-6">
+        <div data-own-color="" className="p-4 text-white sm:p-6">
           {dateLabel ? (
             dateTime ? (
               <time dateTime={dateTime} className="block text-xs text-white/90">

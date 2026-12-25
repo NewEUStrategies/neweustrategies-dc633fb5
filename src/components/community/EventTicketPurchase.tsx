@@ -307,7 +307,7 @@ export function EventTicketPurchase({
                 setCodeRefusal(null);
               }}
               placeholder={t("eventRegistration.payment.promoPlaceholder")}
-              className="h-9 w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
         )}

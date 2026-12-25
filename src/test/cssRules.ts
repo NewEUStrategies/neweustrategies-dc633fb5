@@ -39,7 +39,12 @@ export function parseCssBlocks(source: string): CssBlock[] {
     };
     while (i < css.length) {
       const ch = css[i++];
-      if (ch === "{") {
+      if (ch === '"' || ch === "'") {
+        // Średnik i klamra w cudzysłowie (`[style*=";color:"]`) to tekst, nie granica reguły.
+        const end = css.indexOf(ch, i) + 1 || css.length;
+        buffer += css.slice(i - 1, end);
+        i = end;
+      } else if (ch === "{") {
         const prelude = buffer.trim();
         buffer = "";
         children.push({ prelude, ...readBody() });

@@ -22,6 +22,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import type { BuilderDocument } from "@/lib/builder/types";
 import { SECTION_STRUCTURE_MIME } from "@/lib/builder/dndMime";
+import { parseCssRules } from "@/test/cssRules";
 import {
   CANVAS_DOC,
   canvasNode as node,
@@ -456,7 +457,7 @@ describe("VisualCanvas - znaczniki przeciągania", () => {
 describe("VisualCanvas - duszek przeciągania", () => {
   it.each([
     ["widget", "data-widget-id", "w1", "Tekst"],
-    ["sekcja", "data-sec-id", "s1", "Sekcja"],
+    ["sekcja", "data-sec-id", "s1", "builder.canvas.section"],
   ])("%s dostaje własną etykietę i znika po zakończeniu", (_label, attr, id, expected) => {
     const { canvas } = renderCanvas();
     const dt = transfer({});
@@ -472,6 +473,38 @@ describe("VisualCanvas - duszek przeciągania", () => {
     expect(ghost.isConnected).toBe(false);
   });
 
+  it("uchwyt zaznaczenia przenosi swój widget i trzyma zaznaczenie po kliknięciu", () => {
+    const onMoveWidget = vi.fn();
+    const setSelection = vi.fn();
+    const { canvas } = renderCanvas(CANVAS_DOC, { onMoveWidget, setSelection });
+    const grip = document.createElement("div");
+    grip.dataset.dragWidgetId = "w1";
+    grip.textContent = "Nagłówek";
+    canvas.append(grip);
+
+    const dt = transfer({});
+    fireDragEvent("dragstart", grip, { dataTransfer: dt });
+    expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Nagłówek");
+    fireDragEvent("drop", node("data-widget-id", "w2"), { dataTransfer: dt });
+    expect(onMoveWidget).toHaveBeenCalledWith("w1", "w2", expect.any(String));
+
+    // Uchwyt leży poza widgetem, więc bez rozpoznania klik czyściłby wybór.
+    fireEvent.click(grip);
+    expect(setSelection).toHaveBeenLastCalledWith({ kind: "widget", id: "w1" });
+  });
+
+  it("puszczenie uchwytu wysokości nie czyści zaznaczenia", () => {
+    const setSelection = vi.fn();
+    const { canvas } = renderCanvas(CANVAS_DOC, { setSelection });
+    const edge = document.createElement("div");
+    edge.dataset.builderChrome = "";
+    canvas.append(edge);
+    fireEvent.click(edge);
+    expect(setSelection).not.toHaveBeenCalled();
+    fireEvent.click(canvas);
+    expect(setSelection).toHaveBeenLastCalledWith({ kind: null, id: null });
+  });
+
   it("widget bez opisanego typu dostaje etykietę zastępczą", () => {
     renderCanvas();
     const el = node("data-widget-id", "w1");
@@ -483,11 +516,11 @@ describe("VisualCanvas - duszek przeciągania", () => {
     expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Widget");
   });
 
-  it("po angielsku sekcja ma angielską etykietę", () => {
+  it("etykieta mówi językiem panelu, nie językiem edytowanej treści", () => {
     renderCanvas(CANVAS_DOC, { lang: "en" });
     const dt = transfer({});
-    fireDragEvent("dragstart", node("data-sec-id", "s1"), { dataTransfer: dt });
-    expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Section");
+    fireDragEvent("dragstart", node("data-widget-id", "w1"), { dataTransfer: dt });
+    expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Tekst");
   });
 
   it("odrzucony obraz przeciągania nie zostawia duszka w dokumencie", () => {
@@ -674,6 +707,16 @@ describe("VisualCanvas - zabicie nawigacji w kanwie", () => {
     expect(h.setSelection).toHaveBeenCalledWith({ kind: "widget", id: "w1" });
   });
 
+  it("ramka mapy albo filmu przepuszcza klik, bo zdarzenie z niej nie wychodzi", () => {
+    const { canvas } = renderCanvas();
+    const through = parseCssRules(canvas.querySelector("style")?.textContent ?? "")
+      .filter(({ declarations }) => declarations.get("pointer-events") === "none")
+      .flatMap((rule) => rule.selectors);
+    for (const tag of ["a", "button", "iframe"]) {
+      expect(through).toContain(`[data-visual-canvas] ${tag}`);
+    }
+  });
+
   it.each([
     ["strefa wstawiania", "[data-section-inserter] button"],
     ["chrome buildera", "[data-builder-chrome]"],
@@ -697,6 +740,24 @@ describe("VisualCanvas - gałęzie drzewa renderowania", () => {
     const frame = canvas.querySelector<HTMLElement>("div[style]");
     expect(canvas.getAttribute("data-device")).toBe(device);
     expect(frame?.style.width).toBe(width);
+    // Po tym atrybucie `devicePreviewCss` poznaje ramkę, w której liczy reguły strony.
+    expect(canvas.getAttribute("data-preview-device")).toBe(device === "desktop" ? null : device);
+  });
+
+  it("styl kanwy nie zmienia rozmiarów treści", () => {
+    // Kanwa miała własną kopię reguł strony (`height: auto`, `min-width: 0`), więc
+    // mapa i film miały w niej 150 px wysokości, a karta relacji 2 px szerokości.
+    const { canvas } = renderCanvas();
+    const rules = parseCssRules(canvas.querySelector("style")?.textContent ?? "");
+    expect(rules.length).toBeGreaterThan(10);
+    const resizing = rules
+      .filter(({ declarations }) =>
+        ["width", "height", "min-width", "max-width"].some((name) => declarations.has(name)),
+      )
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => /\b(?:img|video|iframe|svg)\b|\*/.test(selector))
+      .filter((selector) => !selector.includes("[data-section-inserter]"));
+    expect(resizing).toEqual([]);
   });
 
   it.each([

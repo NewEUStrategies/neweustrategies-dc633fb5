@@ -3,7 +3,7 @@
 // layer so the populated render paths - cards, lists, marquee, chips - and
 // their empty states are exercised.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
@@ -11,7 +11,7 @@ import type { WidgetContent } from "@/lib/builder/types";
 // Per-table dataset, mutated per test. Hoisted so the vi.mock factory can close
 // over it before the module graph is imported.
 const db = vi.hoisted(() => ({ tables: {} as Record<string, unknown[]> }));
-const podcasts = vi.hoisted(() => ({ list: [] as unknown[] }));
+const podcasts = vi.hoisted(() => ({ list: [] as unknown[], failed: false }));
 const stories = vi.hoisted(() => ({ list: [] as unknown[] }));
 
 // Podział kodu (React.lazy) zamieniony na importy statyczne - bez tego pierwszy
@@ -90,7 +90,10 @@ vi.mock("@tanstack/react-router", async (orig) => {
 vi.mock("@/lib/queries/podcastsLatest", () => ({
   latestPodcastsQueryOptions: (limit: number) => ({
     queryKey: ["pods", limit],
-    queryFn: async () => podcasts.list,
+    queryFn: async () => {
+      if (podcasts.failed) throw new Error("awaria");
+      return podcasts.list;
+    },
   }),
 }));
 vi.mock("@/lib/queries/webStories", () => ({
@@ -162,7 +165,7 @@ describe("RatedListView (manual source)", () => {
     expect(container.textContent).toContain("Anna");
   });
 
-  it("honours number position + rating + category toggles in dark mode", () => {
+  it("honours number position + rating + category toggles", () => {
     const { container } = wrap(
       <RatedListView
         c={{
@@ -174,10 +177,19 @@ describe("RatedListView (manual source)", () => {
           showDate: true,
         }}
         lang="pl"
-        mode="dark"
       />,
     );
     expect(container.textContent).toContain("Pierwszy temat");
+  });
+
+  it("numer za tytułem należy do wysokości wiersza, więc krótki wiersz go nie ucina", () => {
+    const { container } = wrap(<RatedListView c={{ source: "manual", items }} lang="pl" />);
+    for (const row of container.querySelectorAll<HTMLElement>(".rl-item")) {
+      const [number, body] = row.children as unknown as HTMLElement[];
+      expect(row).toHaveClass("grid");
+      expect(number.className).not.toContain("absolute");
+      expect(number.style.gridArea).toBe(body.style.gridArea);
+    }
   });
 
   it("localizes titles for EN", () => {
@@ -431,6 +443,16 @@ describe("PodcastLatestView", () => {
     wrap(<PodcastLatestView c={{}} lang="pl" />);
     expect(await screen.findByText(/Brak odcinków/)).toBeTruthy();
   });
+
+  it("awaria odczytu nie udaje braku odcinków", async () => {
+    podcasts.failed = true;
+    try {
+      const view = wrap(<PodcastLatestView c={{}} lang="pl" />);
+      await waitFor(() => expect(view.container).toBeEmptyDOMElement());
+    } finally {
+      podcasts.failed = false;
+    }
+  });
 });
 
 describe("WebStoriesCarouselView", () => {
@@ -576,20 +598,39 @@ describe("CategoriesView / TagsView", () => {
       { id: "c1", slug: "analizy", name_pl: "Analizy", name_en: "Analyses" },
       { id: "c2", slug: "wywiady", name_pl: "Wywiady", name_en: "Interviews" },
     ];
-    wrap(<CategoriesView lang="pl" />);
-    expect(await screen.findByText("Analizy")).toBeTruthy();
-    expect(screen.getByText("Wywiady")).toBeTruthy();
+    wrap(<CategoriesView c={{}} lang="pl" />);
+    // Etykieta bez linku jest dla czytelnika martwym napisem.
+    const first = await screen.findByRole("link", { name: "Analizy" });
+    expect(first.getAttribute("href")).toBe("/category/analizy");
+    expect(screen.getByRole("link", { name: "Wywiady" })).toBeTruthy();
+  });
+
+  it("limit i kolejność układają listę dopiero w widoku", async () => {
+    db.tables.categories = [
+      { id: "c1", slug: "zdrowie", name_pl: "Zdrowie", name_en: "Health" },
+      { id: "c2", slug: "analizy", name_pl: "Analizy", name_en: "Analyses" },
+      { id: "c3", slug: "media", name_pl: "Media", name_en: "Media" },
+    ];
+    const names = () => screen.getAllByRole("link").map((a) => a.textContent);
+    const added = wrap(<CategoriesView c={{ limit: 2 }} lang="pl" />);
+    await screen.findByText("Zdrowie");
+    expect(names()).toEqual(["Zdrowie", "Analizy"]);
+    added.unmount();
+    wrap(<CategoriesView c={{ limit: 2, order: "name" }} lang="pl" />);
+    await screen.findByText("Analizy");
+    expect(names()).toEqual(["Analizy", "Media"]);
   });
 
   it("renders tag chips from live data", async () => {
     db.tables.tags = [{ id: "t1", slug: "ue", name: "UE" }];
-    wrap(<TagsView />);
-    expect(await screen.findByText(/UE/)).toBeTruthy();
+    wrap(<TagsView c={{}} lang="en" />);
+    const link = await screen.findByRole("link", { name: "#UE" });
+    expect(link.getAttribute("href")).toBe("/en/tag/ue");
   });
 
   it("renders category chips in English", async () => {
     db.tables.categories = [{ id: "c1", slug: "ue", name_pl: "UE", name_en: "EU" }];
-    wrap(<CategoriesView lang="en" />);
+    wrap(<CategoriesView c={{}} lang="en" />);
     expect(await screen.findByText("EU")).toBeTruthy();
   });
 });

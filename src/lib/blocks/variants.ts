@@ -1,59 +1,62 @@
 // Rejestr wariantów bloków - używany przez toolbar Gutenberg-style
 // nad aktywnym blokiem (SortableBlockItem). Pozwala szybko przełączyć
 // wariant (np. "card" ↔ "split") bez otwierania panelu ustawień.
+import type { ChartKind } from "@/lib/charts/types";
+import type { BlockFormText } from "@/lib/i18n-block-forms";
 
 export interface BlockVariantOption {
   key: string;
+  /** Klucz słownika z nazwą. */
   label: string;
 }
+
+/**
+ * Nazwy rodzajów wykresu - lista na pasku nad blokiem i w panelu opcji. Rodzaj
+ * dopisany do `CHART_KINDS` bez nazwy tutaj nie skompiluje się.
+ */
+export const CHART_KIND_LABELS: Record<ChartKind, BlockFormText> = {
+  bar: "chartColumn",
+  "bar-horizontal": "chartBar",
+  line: "chartLine",
+  area: "chartArea",
+  pie: "chartPie",
+  donut: "chartDonut",
+  waterfall: "chartWaterfall",
+  histogram: "chartHistogram",
+  boxplot: "chartBoxplot",
+  beeswarm: "chartBeeswarm",
+  scatter: "chartScatter",
+  heatmap: "chartHeatmap",
+  tornado: "chartTornado",
+  fan: "chartFan",
+  "index-base": "chartIndexBase",
+  "percent-stacked": "chartPercentStacked",
+  "small-multiples": "chartSmallMultiples",
+};
 
 // Klucz mapy = Block.type. Wartość = lista wariantów zapisywanych do
 // block.data.variant. Blok bez wpisu = brak toolbara wariantów.
 export const BLOCK_VARIANTS: Record<string, BlockVariantOption[]> = {
   "author-bio": [
-    { key: "card", label: "Karta" },
-    { key: "split", label: "Split" },
-    { key: "inline", label: "Inline" },
-    { key: "profile", label: "Karta profilu" },
+    { key: "card", label: "blockForm.card" },
+    { key: "split", label: "blockForm.authorSplit" },
+    { key: "inline", label: "blockForm.authorInline" },
+    { key: "profile", label: "blockForm.authorProfile" },
   ],
 
   // Cytat: warianty spójne z rendererem `renderQuote` i edytorem `QuoteBlock`.
   quote: [
-    { key: "default", label: "Border" },
-    { key: "plain", label: "Plain" },
-    { key: "card", label: "Karta" },
-    { key: "minimal", label: "Minimal" },
+    { key: "default", label: "blockForm.quoteLine" },
+    { key: "plain", label: "blockForm.quoteMark" },
+    { key: "card", label: "blockForm.card" },
+    { key: "minimal", label: "blockForm.minimal" },
   ],
-  // Szybkie przełączanie rodzaju wykresu. Toolbar zapisuje data.variant;
-  // parseChartConfig czyta variant z pierwszeństwem nad kind (o ile variant
-  // JEST znanym rodzajem), a edytor wykresu utrzymuje oba klucze w zgodzie.
-  //
-  // LISTA MUSI OBEJMOWAĆ KAŻDY RODZAJ Z `CHART_KINDS`, i nie jest to kwestia
-  // wygody. Toolbar zapisuje `variant`, a `variant` ma pierwszeństwo - więc
-  // rodzaj, którego na tej liście nie ma, jest z toolbara NIEOSIĄGALNY, a przy
-  // okazji nie da się do niego wrócić po jednym kliknięciu w inny wariant.
-  // Tak było z mostkiem: siedział w typie i w edytorze bloku, ale nie tutaj,
-  // więc toolbar pokazywał sześć wariantów i żaden nie był aktywny.
-  // Zgodności pilnuje bramka `src/lib/charts/__tests__/chartKinds.test.ts`.
-  chart: [
-    { key: "bar", label: "Kolumny" },
-    { key: "bar-horizontal", label: "Słupki" },
-    { key: "line", label: "Linia" },
-    { key: "area", label: "Pole" },
-    { key: "pie", label: "Kołowy" },
-    { key: "donut", label: "Pierścień" },
-    { key: "waterfall", label: "Wodospad" },
-    { key: "histogram", label: "Histogram" },
-    { key: "boxplot", label: "Boxplot" },
-    { key: "beeswarm", label: "Rój (beeswarm)" },
-    { key: "scatter", label: "Punktowy" },
-    { key: "heatmap", label: "Mapa ciepła" },
-    { key: "tornado", label: "Tornado" },
-    { key: "fan", label: "Wachlarz" },
-    { key: "index-base", label: "Indeks (baza = 100)" },
-    { key: "percent-stacked", label: "Stos 100%" },
-    { key: "small-multiples", label: "Małe panele" },
-  ],
+  // Pasek zapisuje `variant`, który dla znanego rodzaju ma pierwszeństwo nad
+  // `kind` (`chartKindOf`).
+  chart: Object.entries(CHART_KIND_LABELS).map(([key, label]) => ({
+    key,
+    label: `blockForm.${label}`,
+  })),
 };
 
 export function getBlockVariants(type: string): BlockVariantOption[] | null {

@@ -686,7 +686,7 @@ export function LucideIconPicker({
         <button
           type="button"
           className={
-            "inline-flex items-center gap-2 h-7 px-2 rounded-md border border-border bg-background text-xs hover:bg-accent transition-colors min-w-0 " +
+            "inline-flex items-center gap-2 h-(--form-field-height) px-2 rounded-[6px] border border-border bg-background text-xs hover:bg-accent transition-colors min-w-0 " +
             (className ?? "")
           }
           aria-label={t("builder.iconPicker.ariaOpen")}
@@ -721,7 +721,7 @@ export function LucideIconPicker({
                       onClick={() => setActiveCat(c.id)}
                       disabled={disabled}
                       className={
-                        "w-full flex items-center gap-2 h-7 px-2 rounded-md text-[11px] font-medium transition-colors text-left " +
+                        "w-full flex items-center gap-2 h-7 px-2 rounded-[6px] text-[11px] font-medium transition-colors text-left " +
                         (isActive
                           ? "bg-primary text-primary-foreground shadow-sm"
                           : disabled
@@ -756,15 +756,14 @@ export function LucideIconPicker({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("builder.iconPicker.searchPh")}
-                  className="h-8 text-xs pl-8"
+                  className="text-xs pl-8"
                 />
               </div>
               {current ? (
                 <Button
                   type="button"
-                  size="sm"
                   variant="ghost"
-                  className="h-8 px-2"
+                  className="px-2"
                   onClick={() => {
                     onChange(undefined);
                     setOpen(false);
@@ -806,7 +805,7 @@ export function LucideIconPicker({
                           setOpen(false);
                         }}
                         className={
-                          "relative flex items-center justify-center h-8 w-8 rounded-md border transition-colors " +
+                          "relative flex items-center justify-center h-8 w-8 rounded-[6px] border transition-colors " +
                           (active
                             ? "border-primary bg-primary/10 text-primary"
                             : "border-transparent hover:bg-accent text-foreground")

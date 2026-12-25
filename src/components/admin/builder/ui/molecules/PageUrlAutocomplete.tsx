@@ -37,7 +37,7 @@ export function PageUrlAutocomplete({ value, onChange, placeholder, lang, classN
     enabled: open,
     staleTime: 30_000,
     queryFn: async (): Promise<Hit[]> => {
-      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PagePicker`.
+      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PostPicker`.
       const q = escapeLike(search.trim());
       const titleCol = lang === "en" ? "title_en" : "title_pl";
       const [pagesRes, postsRes] = await Promise.all([
@@ -130,7 +130,7 @@ export function PageUrlAutocomplete({ value, onChange, placeholder, lang, classN
             setOpen(false);
           }
         }}
-        className="h-8 text-xs"
+        className="text-xs"
         aria-autocomplete="list"
         aria-expanded={open}
       />
@@ -158,7 +158,7 @@ export function PageUrlAutocomplete({ value, onChange, placeholder, lang, classN
               <span className="truncate flex items-center gap-1.5">
                 <span
                   className={
-                    "inline-block rounded-[4px] px-1 py-0.5 text-[9px] uppercase tracking-wide " +
+                    "inline-block rounded-[6px] px-1 py-0.5 text-[9px] uppercase tracking-wide " +
                     (h.kind === "page"
                       ? "bg-brand/10 text-brand"
                       : "bg-muted-foreground/10 text-muted-foreground")

@@ -255,7 +255,7 @@ export function KpiTile({
           delta === null ? (
             // Baza 0: kreska z opisem - procent od zera nie istnieje (D9).
             <div
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-muted/60 tabular-nums"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-[6px] bg-muted/60 tabular-nums"
               style={{ color: changeToneColor("neutral") }}
               data-tone="neutral"
               data-delta="no-baseline"
@@ -270,7 +270,7 @@ export function KpiTile({
             </div>
           ) : (
             <div
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-muted/60 tabular-nums"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-[6px] bg-muted/60 tabular-nums"
               style={{ color: changeToneColor(tone) }}
               data-tone={tone}
             >

@@ -5,10 +5,10 @@ import { unpackIconNode } from "./iconNodePacking";
 import { catalogIconName } from "./catalogIconName";
 
 const chunks = [
-  () => import("./chunks/icons-0.json"),
-  () => import("./chunks/icons-1.json"),
-  () => import("./chunks/icons-2.json"),
-  () => import("./chunks/icons-3.json"),
+  () => import("./chunks/icons-0"),
+  () => import("./chunks/icons-1"),
+  () => import("./chunks/icons-2"),
+  () => import("./chunks/icons-3"),
 ];
 const cache = new Map<string, ComponentType<LucideProps>>();
 // Wywołania z własnym zastępnikiem nazwy spoza katalogu (`DynamicIcon` z
@@ -20,7 +20,7 @@ const missingCaches = new Map<
 
 async function loadNode(name: string): Promise<IconNode | null> {
   const module = await chunks[iconChunkIndex(name)]();
-  const registry: Record<string, unknown> = module.default;
+  const registry = module.default;
   const node = Object.prototype.hasOwnProperty.call(registry, name) ? registry[name] : undefined;
   // Historical aliases point to a canonical entry instead of duplicating SVGs.
   if (typeof node === "string") return loadNode(node);

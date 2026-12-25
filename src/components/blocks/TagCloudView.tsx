@@ -7,7 +7,6 @@ import { AppLink } from "@/components/atoms/AppLink";
 
 interface Props {
   count: number;
-  showCount: boolean;
   lang: "pl" | "en";
 }
 
@@ -19,7 +18,7 @@ function sizeFor(slug: string): string {
   return buckets[h % buckets.length];
 }
 
-export function TagCloudView({ count, showCount, lang }: Props) {
+export function TagCloudView({ count, lang }: Props) {
   const { data: tags = [] } = useQuery(blockTagsQueryOptions(count));
 
   if (tags.length === 0) return null;
@@ -29,10 +28,9 @@ export function TagCloudView({ count, showCount, lang }: Props) {
         <AppLink
           key={t.slug}
           href={`/tag/${t.slug}`}
-          className={`inline-flex items-center px-2 py-1 rounded-md bg-muted hover:bg-primary hover:text-primary-foreground transition-colors ${sizeFor(t.slug)}`}
+          className={`inline-flex items-center px-2 py-1 rounded-[6px] bg-muted hover:bg-brand hover:text-brand-foreground transition-colors ${sizeFor(t.slug)}`}
         >
           #{t.name}
-          {showCount ? "" : ""}
         </AppLink>
       ))}
     </div>

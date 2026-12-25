@@ -211,7 +211,7 @@ export function EventPageCreateDialog({
                       {item.elements.map((element) => (
                         <span
                           key={element.en}
-                          className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                          className="rounded-[6px] border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"
                         >
                           {templateText(element, lang)}
                         </span>

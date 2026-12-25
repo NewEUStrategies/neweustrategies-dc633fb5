@@ -4,6 +4,7 @@
 // always matches the published output.
 import type { CSSProperties, ReactElement } from "react";
 import type {
+  BuilderDocument,
   SectionNode,
   InnerSectionNode,
   Device,
@@ -16,12 +17,18 @@ import type {
   BoxSides,
   ColumnsGap,
   VerticalAlign,
+  CommonStyle,
 } from "./types";
-import { safeImageUrl } from "@/lib/sanitizePure";
+import { safeImageUrl, scopeCustomCss } from "@/lib/sanitizePure";
+import { valueOnDevice } from "./deviceValue";
+import { CURSOR_ONLY } from "./hoverCss";
+import { cssAttributeValue } from "./liveTypography";
+import { pickShared } from "./themed";
 import { PAGE_FULL_MAX_WIDTH, pageCappedMaxWidth } from "@/lib/layout/pageWidth";
 
 // ---------- responsive helper ----------
 
+/** Odstępy i wyrównanie kolumny panel ustawia naraz na wszystkich urządzeniach. */
 const pick = <T,>(
   rv: { desktop?: T; tablet?: T; mobile?: T } | undefined,
   device: Device,
@@ -61,6 +68,27 @@ const VALIGN_FLEX: Partial<Record<VerticalAlign, CSSProperties>> = {
   "space-evenly": { alignItems: "stretch", justifyContent: "space-evenly" },
 };
 
+/**
+ * Ujemny margines sekcji rozciągniętej: od środka kolumny treści do krawędzi
+ * okna. Gdzie nie ma dokąd wyjść (kanwa, popup, wpis z panelem bocznym),
+ * `--nes-stretch` ma 50% i margines wynosi zero.
+ */
+const STRETCH_MARGIN = "calc(50% - var(--nes-stretch, 50vw))";
+
+/**
+ * Styl renderera z sekcją rozciągniętą. Renderer przycina wszystko, co wystaje
+ * w poziomie, więc bez tego sekcja wysuwałaby treść poza widoczny obszar.
+ */
+export function stretchHostStyle(
+  doc: BuilderDocument,
+  pageContent: boolean,
+): CSSProperties | undefined {
+  if (!doc.sections.some((section) => section.layout?.stretch)) return undefined;
+  if (pageContent) return { overflowX: "visible" };
+  const inside: CSSProperties & Record<"--nes-stretch", string> = { "--nes-stretch": "50%" };
+  return inside;
+}
+
 /** CSS for the wrapper <section>. Stretch, min-height, overflow, vertical align. */
 export function sectionWrapperStyle(node: SectionNode | InnerSectionNode): CSSProperties {
   const L = node.layout;
@@ -70,11 +98,11 @@ export function sectionWrapperStyle(node: SectionNode | InnerSectionNode): CSSPr
     maxWidth: "100%",
     boxSizing: "border-box",
   };
-  if (L?.stretch) {
-    css.width = "100vw";
-    css.maxWidth = undefined;
-    css.marginLeft = "calc(50% - 50vw)";
-    css.marginRight = "calc(50% - 50vw)";
+  if (L?.stretch && node.kind === "section") {
+    css.width = "auto";
+    css.maxWidth = "none"; // sekcja ma klasę `max-w-full`
+    css.marginLeft = STRETCH_MARGIN;
+    css.marginRight = STRETCH_MARGIN;
   }
   if (L?.overflow === "hidden") css.overflow = "hidden";
   if (L?.height === "fit-screen") {
@@ -210,6 +238,28 @@ export function backgroundLayerStyle(bg: BackgroundSettings | undefined): CSSPro
   return css;
 }
 
+/**
+ * Tło sekcji po najechaniu. Tło zwykłe jest stylem inline, stąd `!important`.
+ * Sam kolor zdejmuje obraz albo gradient spod spodu - inaczej byłby niewidoczny.
+ */
+export function backgroundHoverCss(scopeId: string, bg: BackgroundSettings | undefined): string {
+  if (!bg?.type || bg.type === "none") return "";
+  const layer = backgroundLayerStyle(bg);
+  if (!layer.backgroundColor && !layer.backgroundImage) return "";
+  const rules = [
+    layer.backgroundColor && `background-color:${layer.backgroundColor}`,
+    `background-image:${layer.backgroundImage ?? "none"}`,
+    layer.backgroundPosition && `background-position:${layer.backgroundPosition}`,
+    layer.backgroundRepeat && `background-repeat:${layer.backgroundRepeat}`,
+    layer.backgroundSize && `background-size:${layer.backgroundSize}`,
+    layer.backgroundAttachment && `background-attachment:${layer.backgroundAttachment}`,
+  ].filter(Boolean);
+  const sel = `[data-sec-id="${cssAttributeValue(scopeId)}"]`;
+  return `${sel}{transition:background-color .2s ease-out;}${CURSOR_ONLY}{${sel}:hover{${rules
+    .map((rule) => `${rule} !important`)
+    .join(";")}}}`;
+}
+
 /** Style for the dedicated overlay element placed above background, below content. */
 export function overlayLayerStyle(ov: OverlaySettings | undefined): CSSProperties {
   if (!ov || ov.type === "none" || !ov.type) return { display: "none" };
@@ -236,12 +286,16 @@ function sides(v: BoxSides | undefined, unit = "px"): string | undefined {
   return `${t}${unit} ${r}${unit} ${b}${unit} ${l}${unit}`;
 }
 
+/** Zaokrąglenie i cień działają też bez linii - panel pokazuje je zawsze. */
 export function borderStyle(b: BorderSettings | undefined): CSSProperties {
-  if (!b || !b.style || b.style === "none") return {};
-  const css: CSSProperties = { borderStyle: b.style };
-  const w = sides(b.width);
-  if (w) css.borderWidth = w;
-  if (b.color) css.borderColor = b.color;
+  if (!b) return {};
+  const css: CSSProperties = {};
+  if (b.style && b.style !== "none") {
+    css.borderStyle = b.style;
+    const w = sides(b.width);
+    if (w) css.borderWidth = w;
+    if (b.color) css.borderColor = b.color;
+  }
   const r = sides(b.radius);
   if (r) css.borderRadius = r;
   if (b.boxShadow) css.boxShadow = b.boxShadow;
@@ -310,21 +364,81 @@ export function ShapeDivider({ s, position }: DividerProps): ReactElement | null
 
 // ---------- typography ----------
 
+/** Powierzchnie z własnym tłem - ta sama lista co przy `[data-own-color]` w styles.css. */
+export const OWN_SURFACE = String.raw`:is([data-own-surface], .builder-search-widget .input-group, .bg-card, .bg-card\/50, .bg-card\/60, .bg-card\/80, .bg-card\/95, .bg-background, .bg-background\/50, .bg-background\/60, .bg-background\/70, .bg-background\/80, .bg-background\/85, .bg-background\/90, .bg-background\/95, .bg-popover, .bg-popover\/95, .bg-foreground)`;
+
 /** Scoped CSS string applied via <style> tag. Targets descendants of the wrapper. */
 export function typographyCss(scopeAttr: string, t: TypographySettings | undefined): string {
   if (!t) return "";
   const sel = `[data-sec-id="${scopeAttr}"]`;
   const lines: string[] = [];
   // Etykieta sekcji (`h2.cms-sl`) trzyma kolor dawnego `span`; `:where()` bez wzrostu wagi.
-  if (t.headingColor)
-    lines.push(`${sel} :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl)){color:${t.headingColor};}`);
-  if (t.textColor) lines.push(`${sel}{color:${t.textColor};}`);
-  if (t.linkColor) lines.push(`${sel} a{color:${t.linkColor};}`);
-  if (t.linkHoverColor) lines.push(`${sel} a:hover{color:${t.linkHoverColor};}`);
+  // Tytuły widgetów i wpisów mają w motywie regułę o większej wadze - do nich
+  // kolor dochodzi zmienną. Karta z własnym tłem i element z własnym kolorem
+  // tekstu zostają przy swoim.
+  if (t.headingColor) {
+    lines.push(
+      `${sel} :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,${OWN_SURFACE} *,${sel} [data-own-color] *)){color:${t.headingColor};}`,
+      `${sel}[data-sec-id]{--own-heading:${t.headingColor};}`,
+      `${sel} ${OWN_SURFACE}{--own-heading:initial;}`,
+    );
+  }
+  if (t.textColor) {
+    lines.push(`${sel}[data-sec-id]{color:${t.textColor};--own-color:${t.textColor};}`);
+  }
+  // Te same wyjątki co w regule linków motywu: przycisk trzyma swój kolor.
+  const link = `${sel} a:not(.btn,[class*="button"],[class*="bg-brand"],[class*="bg-gradient"])`;
+  if (t.linkColor) lines.push(`${link}{color:${t.linkColor};}`);
+  if (t.linkHoverColor) {
+    lines.push(`${CURSOR_ONLY}{${link}:hover{color:${t.linkHoverColor};}}`);
+  }
   return lines.join("\n");
 }
 
 export function typographyAlign(t: TypographySettings | undefined, device: Device): CSSProperties {
-  const a = pick(t?.align, device);
+  const a = valueOnDevice(t?.align, device);
   return a ? { textAlign: a } : {};
+}
+
+// ---------- custom CSS ----------
+
+/** Własny CSS sekcji: te same zasady co w widgecie, zasięgiem jest sekcja. */
+export function sectionCustomCss(scopeId: string, raw: string | undefined): string {
+  const id = cssAttributeValue(scopeId);
+  return scopeCustomCss(raw, id).replaceAll(`[data-w-id="${id}"]`, `[data-sec-id="${id}"]`);
+}
+
+// ---------- column spacing ----------
+
+/** Odstępy i wyrównanie tekstu kolumny; brak wpisu zostawia układ domyślny. */
+export function columnSpacing(
+  style: CommonStyle | undefined,
+  device: Device,
+): Pick<CSSProperties, "padding" | "margin" | "textAlign"> {
+  return {
+    padding: pick(pickShared(style?.padding), device) || undefined,
+    margin: pick(pickShared(style?.margin), device) || undefined,
+    textAlign: pick(style?.align, device) || undefined,
+  };
+}
+
+/**
+ * Arkusz telefonu wymusza na kolumnie `padding: 8px` i `width: 100%` przez
+ * `!important`, więc odstępy ustawione przez redaktora muszą wygrać regułą
+ * o większej wadze. Pusty napis = kolumna bez własnych odstępów.
+ */
+export function columnSpacingCss(
+  columnId: string,
+  { padding, margin }: Pick<CSSProperties, "padding" | "margin">,
+): string {
+  const rules = [
+    padding && `padding:${padding} !important`,
+    // Kolumna nie ma domyślnego marginesu, więc zapisane zero niczego nie zmienia.
+    margin &&
+      !/^(0(px)? ?)+$/.test(String(margin)) &&
+      `margin:${margin} !important;width:auto !important`,
+  ].filter(Boolean);
+  if (!rules.length) return "";
+  const id = cssAttributeValue(columnId);
+  return `[data-builder-renderer] [data-col-id][data-col-id="${id}"]:not([data-column-slot]){${rules.join(";")}}`;
 }

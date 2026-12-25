@@ -134,15 +134,9 @@ function Tags() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("admin.tags.placeholder")}
-            className="h-8 text-xs w-[240px]"
+            className="text-xs w-[240px]"
           />
-          <Button
-            size="sm"
-            type="submit"
-            className="h-8"
-            disabled={adding}
-            aria-label={t("admin.new")}
-          >
+          <Button type="submit" disabled={adding} aria-label={t("admin.new")}>
             <Plus className="w-3.5 h-3.5" />
           </Button>
         </form>
@@ -152,11 +146,11 @@ function Tags() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("admin.list.searchTags")}
-            className="pl-8 h-8 text-xs"
+            className="pl-8 text-xs"
           />
         </div>
         {search && (
-          <Button variant="ghost" size="sm" onClick={() => setSearch("")} className="h-8 text-xs">
+          <Button variant="ghost" onClick={() => setSearch("")} className="text-xs">
             <X className="w-3.5 h-3.5 mr-1" /> {t("admin.list.clear")}
           </Button>
         )}
@@ -166,7 +160,7 @@ function Tags() {
         {filtered.map((tg) => (
           <span
             key={tg.id}
-            className="inline-flex items-center gap-1.5 bg-card border border-border rounded-full pl-2.5 pr-1 py-0.5 text-xs"
+            className="inline-flex items-center gap-1.5 bg-card border border-border rounded-[6px] pl-2.5 pr-1 py-0.5 text-xs"
           >
             {tg.name}
             <button

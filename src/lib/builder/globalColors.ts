@@ -963,28 +963,26 @@ export function globalColorsToCss(value: GlobalColorsValue): string {
 // emituje `globalColorsToCss` (`:root,.light` / `.dark`), więc kolory paska
 // z panelu działają bez zmian.
 const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
-    :where(.rl-wrap .rl-num){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-cat){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-title:hover){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-format){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-bookmark){color:var(--gc-bookmark-hover, currentColor);}
-    :where(.rl-wrap .rl-read-more){color:var(--gc-highlight, currentColor);}
-    :where(.article-body a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]), .prose a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]), [data-cms-prose] a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"])){color:var(--gc-highlight, inherit);}
+    :where(.rl-wrap :is(.rl-num, .rl-cat, .rl-title:hover, .rl-format)){color:var(--own-color, var(--gc-highlight, currentColor));}
+    :where(.rl-wrap .rl-bookmark){color:var(--own-color, var(--gc-bookmark-hover, currentColor));}
+    :where(:is(.article-body, .prose, [data-cms-prose]) a:not(.btn, .text-foreground, [class*="button"], [class*="bg-brand"], [class*="bg-gradient"], [data-slot="button"])){color:var(--own-color, var(--gc-highlight, inherit));}
     :where(.review-star-bg){background:var(--gc-review-bg, transparent);}
     :where(.review-star-icon){color:var(--gc-review-icon, currentColor);}
-    :where(.sponsor-label){color:var(--gc-sponsor-label, currentColor);font-family:var(--gc-sponsor-label-font, inherit);font-size:var(--gc-sponsor-label-size, inherit);font-weight:var(--gc-sponsor-label-weight, inherit);font-style:var(--gc-sponsor-label-style, inherit);text-decoration:var(--gc-sponsor-label-decoration, inherit);}
+    /* revert-layer: gdy motyw nie ustawia pisma, obowiązują klasy elementu. Dawne inherit dawało
+       przyciskom i etykietom wielkość oraz grubość otaczającego tekstu. */
+    :where(.sponsor-label){color:var(--gc-sponsor-label, currentColor);font-family:var(--gc-sponsor-label-font, revert-layer);font-size:var(--gc-sponsor-label-size, revert-layer);font-weight:var(--gc-sponsor-label-weight, revert-layer);font-style:var(--gc-sponsor-label-style, revert-layer);text-decoration:var(--gc-sponsor-label-decoration, inherit);}
     :where(.popular-counter){color:var(--gc-popular-counter, currentColor);font-family:var(--gc-popular-counter-font, inherit);font-size:var(--gc-popular-counter-size, inherit);font-weight:var(--gc-popular-counter-weight, inherit);font-style:var(--gc-popular-counter-style, inherit);text-decoration:var(--gc-popular-counter-decoration, inherit);}
     :where(.live-blog-dot){color:var(--gc-live-blog, currentColor);background:var(--gc-live-blog, transparent);}
     :where(.toc-wrap, .share-bar){background:var(--gc-toc-bg, transparent);}
     :where(.verified-tick){color:var(--gc-verified-tick, currentColor);}
     :where(.mode-switcher-light){color:var(--gc-switcher-light-icon, currentColor);background:var(--gc-switcher-light-bg, transparent);}
     :where(.mode-switcher-dark){color:var(--gc-switcher-dark-icon, currentColor);background:var(--gc-switcher-dark-bg, transparent);}
-    :where(button.btn-primary, .btn-primary, button.bg-primary, .bg-primary){background:var(--gc-btn-bg, var(--primary));color:var(--gc-btn-text, var(--primary-foreground));font-family:var(--gc-btn-text-font, inherit);font-size:var(--gc-btn-text-size, inherit);font-weight:var(--gc-btn-text-weight, inherit);font-style:var(--gc-btn-text-style, inherit);text-decoration:var(--gc-btn-text-decoration, inherit);}
+    :where(button.btn-primary, .btn-primary, button.bg-primary, .bg-primary){background:var(--gc-btn-bg, var(--primary));color:var(--gc-btn-text, var(--primary-foreground));font-family:var(--gc-btn-text-font, revert-layer);font-size:var(--gc-btn-text-size, revert-layer);font-weight:var(--gc-btn-text-weight, revert-layer);font-style:var(--gc-btn-text-style, revert-layer);text-decoration:var(--gc-btn-text-decoration, inherit);}
     :where(button.btn-primary:hover, .btn-primary:hover, button.bg-primary:hover, .bg-primary:hover){background:var(--gc-btn-hover-bg, var(--gc-btn-bg, var(--primary)));color:var(--gc-btn-hover-text, var(--gc-btn-text, var(--primary-foreground)));}
     @layer utilities {
-      :where(main svg, article svg, .content svg, .card svg, [class*="card"] svg, [data-card] svg){color:var(--gc-icon, var(--gc-highlight, currentColor));}
-      :where(main a:hover svg, article a:hover svg, .content a:hover svg, main button:hover svg, article button:hover svg, .card a:hover svg, [class*="card"] a:hover svg){color:var(--gc-icon-hover, var(--gc-icon, var(--gc-highlight, currentColor)));}
-      :where([data-active="true"] svg, [aria-current="page"] svg, .active > svg, a.active svg, button.active svg, [data-state="active"] svg, [data-state="on"] svg){color:var(--gc-icon-active, var(--gc-icon-hover, var(--gc-icon, currentColor)));}
+      :where(main svg, article svg, .content svg, .card svg, [class*="card"] svg, [data-card] svg){color:var(--own-color, var(--gc-icon, var(--gc-highlight, currentColor)));}
+      :where(main a:hover svg, article a:hover svg, .content a:hover svg, main button:hover svg, article button:hover svg, .card a:hover svg, [class*="card"] a:hover svg){color:var(--own-color, var(--gc-icon-hover, var(--gc-icon, var(--gc-highlight, currentColor))));}
+      :where([data-active="true"] svg, [aria-current="page"] svg, .active > svg, a.active svg, button.active svg, [data-state="active"]:not([role="tabpanel"]) svg, [data-state="on"] svg){color:var(--gc-icon-active, var(--gc-icon-hover, var(--gc-icon, currentColor)));}
       /* Wypełnione przyciski (CTA): ikona ZAWSZE w kolorze tekstu - w spoczynku,
          po najechaniu i kliknięciu. Bez tego globalny kolor ikon hover (marka)
          zlewał ikonę z tłem przycisku w tym samym kolorze i ikona znikała. */
@@ -997,11 +995,12 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
        cascade layer regardless of specificity - that was the root cause of
        the menu rendering with a different font/size on the public site than
        in the CMS canvas (which has no <header> wrapper, so the rule never
-       applied there). */
+       applied there). Only the SITE header: a widget, a form or a comment has
+       its own <header>, and its icons and links follow the content rules. */
     @layer utilities {
-      :where(header svg){color:var(--gc-header-icon, currentColor);}
-      :where(header a, header button){color:var(--gc-header-icon, inherit);font-family:var(--gc-header-icon-font, inherit);font-size:var(--gc-header-icon-size, inherit);font-weight:var(--gc-header-icon-weight, inherit);font-style:var(--gc-header-icon-style, inherit);text-decoration:var(--gc-header-icon-decoration, inherit);}
-      :where(header a:hover, header button:hover, header a:hover svg, header button:hover svg){color:var(--gc-header-icon-hover, var(--gc-header-icon, inherit));}
+      :where([data-site-header] svg){color:var(--gc-header-icon, currentColor);}
+      :where([data-site-header] :is(a, button)){color:var(--gc-header-icon, inherit);font-family:var(--gc-header-icon-font, inherit);font-size:var(--gc-header-icon-size, inherit);font-weight:var(--gc-header-icon-weight, inherit);font-style:var(--gc-header-icon-style, inherit);text-decoration:var(--gc-header-icon-decoration, inherit);}
+      :where([data-site-header] :is(a, button):hover, [data-site-header] :is(a, button):hover svg){color:var(--gc-header-icon-hover, var(--gc-header-icon, inherit));}
       /* Przyciski z ciemnym tłem dopiero pod kursorem (ghost, outline): ta sama
          zasada co przy wypełnionych, inaczej ikona znika w czarnym kwadracie. */
       :where([class~="hover:bg-accent"]:hover svg){color:inherit;}
@@ -1020,19 +1019,19 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
        keeps the look of its former span, so the H2 bridge (and its hover
        rule below) skips it. */
     @layer utilities {
-      :where(main h1, article h1){color:var(--gc-h1, inherit);font-family:var(--gc-h1-font, inherit);font-size:var(--gc-h1-size, inherit);font-weight:var(--gc-h1-weight, inherit);font-style:var(--gc-h1-style, inherit);text-decoration:var(--gc-h1-decoration, inherit);}
-      :where(main h2:not(.cms-sl), article h2:not(.cms-sl)){color:var(--gc-h2, inherit);font-family:var(--gc-h2-font, inherit);font-size:var(--gc-h2-size, inherit);font-weight:var(--gc-h2-weight, inherit);font-style:var(--gc-h2-style, inherit);text-decoration:var(--gc-h2-decoration, inherit);}
-      :where(main h3, article h3){color:var(--gc-h3, inherit);font-family:var(--gc-h3-font, inherit);font-size:var(--gc-h3-size, inherit);font-weight:var(--gc-h3-weight, inherit);font-style:var(--gc-h3-style, inherit);text-decoration:var(--gc-h3-decoration, inherit);}
-      :where(main h4, article h4){color:var(--gc-h4, inherit);font-family:var(--gc-h4-font, inherit);font-size:var(--gc-h4-size, inherit);font-weight:var(--gc-h4-weight, inherit);font-style:var(--gc-h4-style, inherit);text-decoration:var(--gc-h4-decoration, inherit);}
-      :where(main h5, article h5){color:var(--gc-h5, inherit);font-family:var(--gc-h5-font, inherit);font-size:var(--gc-h5-size, inherit);font-weight:var(--gc-h5-weight, inherit);font-style:var(--gc-h5-style, inherit);text-decoration:var(--gc-h5-decoration, inherit);}
-      :where(main h6, article h6){color:var(--gc-h6, inherit);font-family:var(--gc-h6-font, inherit);font-size:var(--gc-h6-size, inherit);font-weight:var(--gc-h6-weight, inherit);font-style:var(--gc-h6-style, inherit);text-decoration:var(--gc-h6-decoration, inherit);}
-      :where(main p, article p, main li, article li){color:var(--gc-body-text, inherit);font-family:var(--gc-body-text-font, inherit);font-size:var(--gc-body-text-size, inherit);font-weight:var(--gc-body-text-weight, inherit);font-style:var(--gc-body-text-style, inherit);text-decoration:var(--gc-body-text-decoration, inherit);}
-      :where(main small, article small, .text-muted, .muted){color:var(--gc-body-text-muted, inherit);font-family:var(--gc-body-text-muted-font, inherit);font-size:var(--gc-body-text-muted-size, inherit);font-weight:var(--gc-body-text-muted-weight, inherit);font-style:var(--gc-body-text-muted-style, inherit);text-decoration:var(--gc-body-text-muted-decoration, inherit);}
+      :where(main h1, article h1){color:var(--own-heading, var(--gc-h1, inherit));font-family:var(--gc-h1-font, inherit);font-size:var(--gc-h1-size, inherit);font-weight:var(--gc-h1-weight, inherit);font-style:var(--gc-h1-style, inherit);text-decoration:var(--gc-h1-decoration, inherit);}
+      :where(main h2:not(.cms-sl), article h2:not(.cms-sl)){color:var(--own-heading, var(--gc-h2, inherit));font-family:var(--gc-h2-font, inherit);font-size:var(--gc-h2-size, inherit);font-weight:var(--gc-h2-weight, inherit);font-style:var(--gc-h2-style, inherit);text-decoration:var(--gc-h2-decoration, inherit);}
+      :where(main h3, article h3){color:var(--own-heading, var(--gc-h3, inherit));font-family:var(--gc-h3-font, inherit);font-size:var(--gc-h3-size, inherit);font-weight:var(--gc-h3-weight, inherit);font-style:var(--gc-h3-style, inherit);text-decoration:var(--gc-h3-decoration, inherit);}
+      :where(main h4, article h4){color:var(--own-heading, var(--gc-h4, inherit));font-family:var(--gc-h4-font, inherit);font-size:var(--gc-h4-size, inherit);font-weight:var(--gc-h4-weight, inherit);font-style:var(--gc-h4-style, inherit);text-decoration:var(--gc-h4-decoration, inherit);}
+      :where(main h5, article h5){color:var(--own-heading, var(--gc-h5, inherit));font-family:var(--gc-h5-font, inherit);font-size:var(--gc-h5-size, inherit);font-weight:var(--gc-h5-weight, inherit);font-style:var(--gc-h5-style, inherit);text-decoration:var(--gc-h5-decoration, inherit);}
+      :where(main h6, article h6){color:var(--own-heading, var(--gc-h6, inherit));font-family:var(--gc-h6-font, inherit);font-size:var(--gc-h6-size, inherit);font-weight:var(--gc-h6-weight, inherit);font-style:var(--gc-h6-style, inherit);text-decoration:var(--gc-h6-decoration, inherit);}
+      :where(main p, article p, main li, article li){color:var(--own-color, var(--gc-body-text, inherit));font-family:var(--gc-body-text-font, inherit);font-size:var(--gc-body-text-size, inherit);font-weight:var(--gc-body-text-weight, inherit);font-style:var(--gc-body-text-style, inherit);text-decoration:var(--gc-body-text-decoration, inherit);}
+      :where(main small, article small, .text-muted, .muted){color:var(--own-muted, var(--gc-body-text-muted, inherit));font-family:var(--gc-body-text-muted-font, inherit);font-size:var(--gc-body-text-muted-size, inherit);font-weight:var(--gc-body-text-muted-weight, inherit);font-style:var(--gc-body-text-muted-style, inherit);text-decoration:var(--gc-body-text-muted-decoration, inherit);}
       /* Link styling is scoped to CMS prose only (article/post body),
          so links inside widgets, cards, navigation and chrome render as
          plain text and inherit the surrounding color. */
-      :where(.article-body a:not(.btn):not([class*="button"]), [data-cms-prose] a:not(.btn):not([class*="button"])){color:var(--gc-link, var(--gc-highlight, inherit));font-family:var(--gc-link-font, inherit);font-size:var(--gc-link-size, inherit);font-weight:var(--gc-link-weight, inherit);font-style:var(--gc-link-style, inherit);text-decoration:var(--gc-link-decoration, inherit);}
-      :where(.article-body a:not(.btn):not([class*="button"]):hover, [data-cms-prose] a:not(.btn):not([class*="button"]):hover){color:var(--gc-link-hover, var(--gc-link, inherit));}
+      :where(.article-body a:not(.btn):not([class*="button"]), [data-cms-prose] a:not(.btn):not([class*="button"])){color:var(--own-color, var(--gc-link, var(--gc-highlight, inherit)));font-family:var(--gc-link-font, inherit);font-size:var(--gc-link-size, inherit);font-weight:var(--gc-link-weight, inherit);font-style:var(--gc-link-style, inherit);text-decoration:var(--gc-link-decoration, inherit);}
+      :where(.article-body a:not(.btn):not([class*="button"]):hover, [data-cms-prose] a:not(.btn):not([class*="button"]):hover){color:var(--own-color, var(--gc-link-hover, var(--gc-link, inherit)));}
       :where(.article-body a:not(.btn):not([class*="button"])[aria-current="page"], .article-body a:not(.btn):not([class*="button"]).active, [data-cms-prose] a:not(.btn):not([class*="button"])[aria-current="page"], [data-cms-prose] a:not(.btn):not([class*="button"]).active){color:var(--gc-link-active, var(--gc-link-hover, var(--gc-link, inherit)));}
     }
     :where(.highlight, .text-brand, [data-highlight]){color:var(--gc-highlight, inherit);}
@@ -1045,16 +1044,20 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     /* Per-element hover (auto z isSlotHoverable).
        Gradient headings (.text-gradient-brand / .bg-clip-text) must stay
        transparent on hover, otherwise the solid hover color would hide
-       the gradient behind an opaque foreground. */
-    :where(main h1:hover:not(.text-gradient-brand):not(.bg-clip-text), article h1:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h1-hover, var(--gc-h1, inherit));}
-    :where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl)){color:var(--gc-h2-hover, var(--gc-h2, inherit));}
-    :where(main h3:hover:not(.text-gradient-brand):not(.bg-clip-text), article h3:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h3-hover, var(--gc-h3, inherit));}
-    :where(main h4:hover:not(.text-gradient-brand):not(.bg-clip-text), article h4:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h4-hover, var(--gc-h4, inherit));}
-    :where(main h5:hover:not(.text-gradient-brand):not(.bg-clip-text), article h5:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h5-hover, var(--gc-h5, inherit));}
-    :where(main h6:hover:not(.text-gradient-brand):not(.bg-clip-text), article h6:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h6-hover, var(--gc-h6, inherit));}
-
-    :where(main p:hover, article p:hover, main li:hover, article li:hover){color:var(--gc-body-text-hover, var(--gc-body-text, inherit));}
-    :where(main small:hover, article small:hover, section small:hover, .text-muted:hover, .muted:hover){color:var(--gc-body-text-muted-hover, var(--gc-body-text-muted, inherit));}
+       the gradient behind an opaque foreground.
+       Text rules sit in the same layer as the resting ones: outside it they
+       repainted text with its own utility color (white on a photo turned
+       dark under the cursor). */
+    @layer utilities {
+      :where(main h1:hover:not(.text-gradient-brand):not(.bg-clip-text), article h1:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h1-hover, var(--gc-h1, inherit)));}
+      :where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl)){color:var(--own-heading, var(--gc-h2-hover, var(--gc-h2, inherit)));}
+      :where(main h3:hover:not(.text-gradient-brand):not(.bg-clip-text), article h3:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h3-hover, var(--gc-h3, inherit)));}
+      :where(main h4:hover:not(.text-gradient-brand):not(.bg-clip-text), article h4:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h4-hover, var(--gc-h4, inherit)));}
+      :where(main h5:hover:not(.text-gradient-brand):not(.bg-clip-text), article h5:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h5-hover, var(--gc-h5, inherit)));}
+      :where(main h6:hover:not(.text-gradient-brand):not(.bg-clip-text), article h6:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h6-hover, var(--gc-h6, inherit)));}
+      :where(main p:hover, article p:hover, main li:hover, article li:hover){color:var(--own-color, var(--gc-body-text-hover, var(--gc-body-text, inherit)));}
+      :where(main small:hover, article small:hover, section small:hover, .text-muted:hover, .muted:hover){color:var(--own-muted, var(--gc-body-text-muted-hover, var(--gc-body-text-muted, inherit)));}
+    }
     :where(.sponsor-label:hover){color:var(--gc-sponsor-label-hover, var(--gc-sponsor-label, currentColor));}
     :where(.popular-counter:hover){color:var(--gc-popular-counter-hover, var(--gc-popular-counter, currentColor));}
     :where(.live-blog-dot:hover){color:var(--gc-live-blog-hover, var(--gc-live-blog, currentColor));background:var(--gc-live-blog-hover, var(--gc-live-blog, transparent));}
@@ -1069,7 +1072,7 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     :where([data-dark-accent]:hover){background:var(--gc-dark-accent-hover, var(--gc-dark-accent, transparent));}
     :where(.bookmark-icon:hover){color:var(--gc-bookmark-hover-hover, var(--gc-bookmark-hover, currentColor));}
     :where(sup.fn-ref, sup.fn-ref a){color:var(--gc-fn-ref, inherit);font-family:var(--gc-fn-ref-font, inherit);font-size:var(--gc-fn-ref-size, inherit);font-weight:var(--gc-fn-ref-weight, inherit);font-style:var(--gc-fn-ref-style, inherit);text-decoration:var(--gc-fn-ref-decoration, none);}
-    :where([data-footnotes-title]){color:var(--gc-fn-list-title, inherit);font-family:var(--gc-fn-list-title-font, inherit);font-size:var(--gc-fn-list-title-size, inherit);font-weight:var(--gc-fn-list-title-weight, inherit);font-style:var(--gc-fn-list-title-style, inherit);text-decoration:var(--gc-fn-list-title-decoration, inherit);}
+    :where([data-footnotes-title]){color:var(--gc-fn-list-title, inherit);font-family:var(--gc-fn-list-title-font, revert-layer);font-size:var(--gc-fn-list-title-size, revert-layer);font-weight:var(--gc-fn-list-title-weight, revert-layer);font-style:var(--gc-fn-list-title-style, revert-layer);text-decoration:var(--gc-fn-list-title-decoration, inherit);}
     :where([data-footnotes-list] li){color:var(--gc-fn-list-text, inherit);font-family:var(--gc-fn-list-text-font, inherit);font-size:var(--gc-fn-list-text-size, inherit);font-weight:var(--gc-fn-list-text-weight, inherit);font-style:var(--gc-fn-list-text-style, inherit);text-decoration:var(--gc-fn-list-text-decoration, inherit);}
     :where([data-footnotes-list] [data-fn-marker]){color:var(--gc-fn-list-marker, inherit);font-family:var(--gc-fn-list-marker-font, inherit);font-size:var(--gc-fn-list-marker-size, inherit);font-weight:var(--gc-fn-list-marker-weight, inherit);font-style:var(--gc-fn-list-marker-style, inherit);text-decoration:var(--gc-fn-list-marker-decoration, inherit);}
     :where([data-footnote-backlink]){color:var(--gc-fn-backlink, inherit);}

@@ -36,10 +36,6 @@ import {
 const V: SectionLabelVariant = "kinetic-signal-notch";
 
 const stylesCss = readFileSync("src/styles.css", "utf8");
-const editorSrc = readFileSync(
-  "src/components/admin/builder/ui/organisms/widget-properties/SectionLabelEditor.tsx",
-  "utf8",
-);
 
 // `label`/`action` są wymagane w RenderProps, więc helper podaje ich wartości
 // domyślne. `action: null` oznacza „brak akcji” (renderer traktuje pusty tekst
@@ -96,29 +92,22 @@ function barEasing(): number[] {
 afterEach(() => cleanup());
 
 describe("katalog wariantów", () => {
-  it("ma unikalne wartości i wpis 23 bez półpauzy", () => {
+  it("ma unikalne wartości i nazwy bez numerów i półpauzy", () => {
     const values = SECTION_LABEL_VARIANTS.map((v) => v.value);
     expect(new Set(values).size).toBe(values.length);
-    const entry = SECTION_LABEL_VARIANTS.find((v) => v.value === V);
-    expect(entry?.label).toMatch(/^23 - /);
-    for (const v of SECTION_LABEL_VARIANTS) {
-      expect(v.label).not.toContain("\u2014");
-    }
+    const labels = SECTION_LABEL_VARIANTS.map((v) => v.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    for (const label of labels) expect(label).not.toMatch(/\u2014|^\d/);
   });
 
-  it("ma tłumaczenie etykiety wariantu na angielski", () => {
-    const labels = readFileSync("src/lib/builder/labelsEn.ts", "utf8");
-    const pl = SECTION_LABEL_VARIANTS.find((v) => v.value === V)?.label ?? "";
-    expect(labels).toContain(pl);
-    expect(labels).toContain("23 - Kinetic Signal Notch (three signal bars + animated action)");
+  it("zaczyna się od wariantu domyślnego", () => {
+    expect(SECTION_LABEL_VARIANTS[0]).toEqual({ value: V, label: "Kinetic Signal Notch" });
   });
 
-  it("ma style w arkuszu globalnym i kontrolki w panelu", () => {
+  it("ma style w arkuszu globalnym", () => {
     expect(stylesCss).toContain(".nes-kinetic-bar {");
     expect(stylesCss).toContain(".nes-kinetic-action:hover");
     expect(stylesCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.nes-kinetic-bar/);
-    const extra = editorSrc.match(/const EXTRA_VARIANTS = \[([\s\S]*?)\]/);
-    expect(extra?.[1]).toContain(`"${V}"`);
   });
 });
 
@@ -207,7 +196,8 @@ describe("Kinetic Signal Notch", () => {
     expect(holder?.style.marginBottom).toBe("2px");
     // "bardziej szarawy" - ton akcji to token, nie kolor w komponencie.
     expect(stylesCss).toMatch(/--nes-kinetic-action: oklch\(/);
-    expect(stylesCss).toContain("color: var(--nes-kinetic-action");
+    // W sekcji z własnym kolorem akcja bierze przygaszony odcień tego koloru.
+    expect(stylesCss).toContain("color: var(--own-muted, var(--nes-kinetic-action));");
   });
 
   it("ton akcji na jasnej płycie trzyma kontrast AA na tle strony #f8f7f3", () => {

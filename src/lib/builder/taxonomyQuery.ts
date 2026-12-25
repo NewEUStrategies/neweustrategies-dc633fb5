@@ -19,23 +19,11 @@
 // osobne zapytanie za te same wiersze - patrz komentarz przy `LANG_TOKEN`
 // w `lib/builder/ci/localizedQueryKeys.ts`, który wskazuje DOKŁADNIE te dwa
 // widgety jako wzorzec POPRAWNY.
-//
-// UWAGA O PODWÓJNYM ZAPISIE ZAPYTANIA. Widoki nadal mają własne, dosłownie
-// takie samo `useQuery` - przełączenie ich na te fabryki jest osobną zmianą
-// w `components/builder/organisms/widget-view/`. Klucz jest ten sam literał
-// z `WIDGET_QUERY_ROOTS`, więc rozgrzany wpis TRAFIA w odczyt widgetu, ale
-// `select` istnieje w dwóch kopiach. Dryf tych kopii pilnuje statyczna asercja
-// w `__tests__/sectionPrefetch.test.ts` ("bramka dryfu": czyta pliki widoków
-// i porównuje literały) - bez niej zmiana kolumny w widoku po cichu zatruwałaby
-// cache SSR wierszami o innym kształcie.
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
 
-/**
- * Kolumny czytane przez widoki - eksportowane, bo statyczna bramka parytetu
- * porównuje ten literał z tym, co stoi w `CategoriesView` / `TagsView`.
- */
+/** Eksportowane dla testu kształtu wiersza w cache SSR. */
 export const CATEGORY_CHIP_COLUMNS = "id, slug, name_pl, name_en";
 export const TAG_CHIP_COLUMNS = "id, slug, name";
 
@@ -57,10 +45,15 @@ export function categoriesQueryOptions() {
     // ten widget.
     queryKey: [WIDGET_QUERY_ROOTS.categories] as const,
     staleTime: TAXONOMY_STALE_MS,
-    // Bez `throw` na błędzie - dokładnie jak w widoku: pusta lista chipów jest
-    // poprawnym stanem, a rzucenie zamieniłoby brak taksonomii w błąd sekcji.
-    queryFn: async () =>
-      (await supabase.from("categories").select(CATEGORY_CHIP_COLUMNS)).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("categories")
+        .select(CATEGORY_CHIP_COLUMNS)
+        .order("created_at");
+      // Awaria odczytu nie może trafić do cache jako poprawna, pusta lista.
+      if (error) throw error;
+      return data ?? [];
+    },
   });
 }
 
@@ -69,6 +62,13 @@ export function tagsQueryOptions() {
     // Jw. - korzeń z WIDGET_QUERY_ROOTS zasila inwalidację live tagów.
     queryKey: [WIDGET_QUERY_ROOTS.tags] as const,
     staleTime: TAXONOMY_STALE_MS,
-    queryFn: async () => (await supabase.from("tags").select(TAG_CHIP_COLUMNS)).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tags")
+        .select(TAG_CHIP_COLUMNS)
+        .order("created_at");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
 }

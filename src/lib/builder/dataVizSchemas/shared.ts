@@ -19,6 +19,7 @@ import {
   type MapScheme,
 } from "@/lib/charts/types";
 import { KIND_CAPS, type KindCaps } from "@/lib/charts/kindCaps";
+import { chartNumber } from "@/lib/charts/parse";
 import { CHART_PALETTES, type ChartPalette } from "@/lib/charts/seriesStyle";
 import { METRIC_DIRECTIONS, type MetricDirection } from "@/lib/charts/status";
 import {
@@ -74,8 +75,8 @@ export const MAP_REGION_OPTIONS: ReadonlyArray<SchemaOption> = MAP_REGIONS.map((
  * czytelnik. Na angielski mapuje je `BUILDER_LABELS_EN`.
  */
 const CHART_PALETTE_LABEL_PL: Record<ChartPalette, string> = {
-  focus: "akcent + neutralne (domyślna)",
-  categorical: "kategorialna (kolor serii z palety)",
+  focus: "jeden akcent (domyślna)",
+  categorical: "osobny kolor każdej serii",
 };
 
 const CHART_DIRECTION_LABEL_PL: Record<MetricDirection, string> = {
@@ -88,7 +89,7 @@ const CHART_PROVENANCE_LABEL_PL: Record<Provenance, string> = {
   D: "D - Twoje dane",
   W: "W - wyliczenie",
   B: "B - benchmark ze źródła",
-  E: "E - szacunek lub heurystyka",
+  E: "E - szacunek",
   "?": "? - brak danych",
 };
 
@@ -121,25 +122,27 @@ export const CHART_RELIABILITY_OPTIONS: ReadonlyArray<SchemaOption> = [
   ...RELIABILITIES.map((value) => ({ value, label: CHART_RELIABILITY_LABEL_PL[value] })),
 ];
 
-export const CHART_REFERENCE_GROUP = "System wykresów / odniesienia";
+export const CHART_REFERENCE_GROUP = "Odniesienia";
 
 /**
  * Pola przypisu pasma optimum mają sens dopiero przy OBU krawędziach pasma:
  * renderer (`parseChartBand`) bez jednej z nich pasma nie tworzy, więc przypis
- * nad nieistniejącym pasmem byłby obietnicą bez pokrycia. Krawędzie są
- * NAPISAMI (renderer czyta je `getStr`), stąd sprawdzenie typu.
+ * nad nieistniejącym pasmem byłby obietnicą bez pokrycia.
  */
 export const hasChartBandEdges = (c: Record<string, unknown>): boolean =>
-  typeof c.bandMin === "string" &&
-  c.bandMin.trim() !== "" &&
-  typeof c.bandMax === "string" &&
-  c.bandMax.trim() !== "";
+  chartNumber(c.bandMin) !== null && chartNumber(c.bandMax) !== null;
 
-// ---- Kolory, uczciwość i prognoza wykresu (PR2) ----
+/**
+ * Pole liczby, którą wykres i mapa czytają też z napisu („1 234,5"): do niedawna
+ * były to pola tekstu, więc opublikowane widgety trzymają w nich napisy.
+ */
+export const CHART_NUMBER = { type: "number", precision: 4, readNumber: chartNumber } as const;
 
-export const CHART_COLORS_GROUP = "System wykresów / kolory";
-export const CHART_HONESTY_GROUP = "System wykresów / uczciwość";
-export const CHART_FORECAST_GROUP = "System wykresów / prognoza";
+// ---- Kolory, rzetelność danych i prognoza wykresu (PR2) ----
+
+export const CHART_COLORS_GROUP = "Kolory";
+export const CHART_HONESTY_GROUP = "Rzetelność danych";
+export const CHART_FORECAST_GROUP = "Prognoza";
 
 /**
  * Zdolności rodzaju zapisanego w treści. Brak albo nieznany zapis to rodzaj
@@ -155,32 +158,13 @@ export function capsOfKind(kind: unknown): KindCaps {
   return KIND_CAPS[k];
 }
 
-/** Kolor ma seria (albo panel) - wybór kolorów serii ma sens. */
-export const chartColorsBySeries = (kind: unknown): boolean => {
-  const target = capsOfKind(kind).colorTarget;
-  return target === "series" || target === "panels";
-};
+/** Kolor ma seria. Małe panele malują wszystko jedną farbą i koloru serii nie czytają. */
+export const chartColorsBySeries = (kind: unknown): boolean =>
+  capsOfKind(kind).colorTarget === "series";
 
 /** Kolor ma kategoria (wycinki tarczy) - wybiera się wycinek w akcencie. */
 export const chartColorsByCategory = (kind: unknown): boolean =>
   capsOfKind(kind).colorTarget === "category";
-
-/**
- * Prognoza: granicę historii rysuje rysownik kartezjański i wachlarz; pasmo
- * niepewności tylko linia, pole i wachlarz (`CartesianChart`: `bandPct` przy
- * `isLine`, `fanChart.ts`: droga z `forecastBandPct`).
- *
- * Indeks bazy 100 jest w rodzinie kartezjańskiej, ale `forecastFrom` nie
- * czyta ani jego rysunek, ani tabela (`indexBase.ts`: okres bazowy jest
- * jawnym wyborem autora, nie granicą prognozy) - pole byłoby tam kontrolką
- * bez skutku. Bramka `chartSchemaKindCaps.test.tsx` trzyma zbiór rodzajów
- * i dowodzi renderem, że indeks granicy nie rysuje.
- */
-export const chartHasForecast = (kind: unknown): boolean =>
-  capsOfKind(kind).family === "cartesian" && kind !== "index-base";
-
-export const chartHasForecastBand = (kind: unknown): boolean =>
-  kind === "line" || kind === "area" || kind === "fan";
 
 /**
  * Schematy barw i metody podziału kartogramu. Nazwy są KANONICZNE - te same

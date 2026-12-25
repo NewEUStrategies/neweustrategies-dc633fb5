@@ -124,7 +124,7 @@ export function CareersHero({
           <Button
             size="lg"
             onClick={onSeeRoles}
-            className="group h-12 gap-2 rounded-[6px] px-6 text-sm font-semibold shadow-[0_14px_30px_-18px_color-mix(in_oklab,var(--primary)_85%,transparent)] transition-[background-color,box-shadow] duration-300 ease-out hover:bg-primary/92 motion-reduce:transition-none"
+            className="group h-12 gap-2 px-6 text-sm font-semibold shadow-[0_14px_30px_-18px_color-mix(in_oklab,var(--primary)_85%,transparent)] transition-[background-color,box-shadow] duration-300 ease-out hover:bg-primary/92 motion-reduce:transition-none"
           >
             {t("careers.ctaPrimary")}
             <ArrowRight
@@ -136,7 +136,7 @@ export function CareersHero({
             size="lg"
             variant="outline"
             onClick={onOpenApplication}
-            className="h-12 rounded-[6px] border-primary/45 px-6 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-primary hover:bg-primary/10"
+            className="h-12 border-primary/45 px-6 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-primary hover:bg-primary/10"
           >
             {t("careers.ctaSecondary")}
           </Button>

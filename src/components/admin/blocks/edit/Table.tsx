@@ -1,10 +1,13 @@
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
+import { displayText } from "@/lib/content-model/displayText";
 import { toJson } from "@/lib/content-model/json";
 import type { Block } from "@/lib/blocks/types";
-import { bool } from "@/components/blocks/renderer/data";
+import { blockClass, bool } from "@/components/blocks/renderer/data";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Plus, Trash2 } from "lucide-react";
+import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
   block: Block;
@@ -14,7 +17,7 @@ interface Props {
 function readRows(block: Block): string[][] {
   const raw = block.data.rows;
   if (!Array.isArray(raw)) return [[""]];
-  return raw.map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? "")) : [""]));
+  return raw.map((r) => (Array.isArray(r) ? r.map(displayText) : [""]));
 }
 
 /** Metadane komórek z importu (spans/aligns) - trzymane równolegle do `rows`. */
@@ -75,7 +78,7 @@ export function TableBlockEdit({ block, onChange }: Props) {
   };
 
   return (
-    <div className="space-y-2">
+    <div className={cn("space-y-2", blockClass(block))}>
       <div className="flex items-center gap-3 text-xs">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -89,20 +92,31 @@ export function TableBlockEdit({ block, onChange }: Props) {
         </label>
       </div>
       <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full text-sm">
+        <table className="w-full">
           <tbody>
             {rows.map((row, r) => (
-              <tr key={r} className={header && r === 0 ? "bg-muted/50 font-semibold" : ""}>
-                {row.map((cell, c) => (
-                  <td key={c} className="border border-border p-0 align-top">
-                    <input
-                      type="text"
-                      value={cell}
-                      onChange={(e) => updateCell(r, c, e.target.value)}
-                      className="w-full bg-transparent px-2 py-1 outline-none focus:bg-accent/40"
-                    />
-                  </td>
-                ))}
+              <tr key={r} className={header && r === 0 ? "bg-muted/50" : ""}>
+                {row.map((cell, c) => {
+                  const Cell = header && r === 0 ? "th" : "td";
+                  return (
+                    <Cell
+                      key={c}
+                      className={cn(
+                        "border border-border p-0 align-top",
+                        aligns[r]?.[c] === "center" && "text-center",
+                        aligns[r]?.[c] === "right" && "text-right",
+                      )}
+                    >
+                      <AutoGrowTextarea
+                        singleLine
+                        value={cell}
+                        aria-label={bt.editor("table", "cell", { row: r + 1, col: c + 1 })}
+                        onChange={(e) => updateCell(r, c, e.target.value)}
+                        className="block w-full px-3 py-2 focus:bg-accent/40"
+                      />
+                    </Cell>
+                  );
+                })}
                 <td className="border-l border-border w-8 text-center">
                   <button
                     type="button"

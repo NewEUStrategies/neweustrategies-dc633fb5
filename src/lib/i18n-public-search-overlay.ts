@@ -19,9 +19,6 @@ const pl = {
       experts: "Eksperci",
       ariaLabel: "Kategorie wyników",
     },
-    footerNavigate: "nawiguj",
-    footerOpen: "otwórz",
-    footerClose: "zamknij",
   },
 };
 const en: typeof pl = {
@@ -43,9 +40,6 @@ const en: typeof pl = {
       experts: "Experts",
       ariaLabel: "Result categories",
     },
-    footerNavigate: "navigate",
-    footerOpen: "open",
-    footerClose: "close",
   },
 };
 let registered = false;

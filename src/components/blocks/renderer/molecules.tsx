@@ -14,13 +14,19 @@ import {
 } from "lucide-react";
 import { Facebook, Instagram, Youtube, Linkedin, Github } from "@/lib/icons/brandIcons";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { formatIntrinsicSize, parseIntrinsicSize } from "@/lib/media/intrinsicSize";
+import { displayText } from "@/lib/content-model/displayText";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
+import { externalHref } from "@/lib/content/linkAddress";
 import { parseEmbedUrl, isIframeEmbed } from "@/lib/blocks/embed";
 import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { tileGrid } from "@/lib/content-model/tileGrid";
+import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
-import { bool, jsonList, num, objList, sanitize, str, strList } from "./data";
+import { bool, columnCount, jsonList, link, num, objList, sanitize, str, strList } from "./data";
 import { CodeBlockView } from "../CodeBlockView";
 import { GalleryBlock } from "../GalleryBlock";
 import { ReviewBlockView } from "../ReviewBlockView";
@@ -102,9 +108,9 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
   const url = safeImageUrl(str(block.data, "url"));
   const alt = str(block.data, "alt");
   const cap = str(block.data, "caption");
-  const href = safeUrl(str(block.data, "href"), "");
+  const href = link(block.data, "href");
   const source = str(block.data, "source");
-  const sourceUrl = safeUrl(str(block.data, "sourceUrl"), "");
+  const sourceUrl = link(block.data, "sourceUrl");
   const align = str(block.data, "align") || "center";
   const size = str(block.data, "size") || "full";
   const rounded = bool(block.data, "rounded", true);
@@ -112,13 +118,19 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
   if (!url) return null;
   const rawW = num(block.data, "width", NaN);
   const rawH = num(block.data, "height", NaN);
-  const dims =
-    Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawH > 0
-      ? { width: Math.round(rawW), height: Math.round(rawH) }
-      : undefined;
+  const dims = parseIntrinsicSize(formatIntrinsicSize(Math.round(rawW), Math.round(rawH)));
   const sizeCls = size === "small" ? "max-w-xs" : size === "medium" ? "max-w-md" : "w-full";
   const alignCls = align === "left" ? "mr-auto" : align === "right" ? "ml-auto" : "mx-auto";
-  const imgCls = [rounded ? "rounded-lg" : "", shadow ? "shadow-lg" : ""].filter(Boolean).join(" ");
+  // Obraz węższy od kolumny (mały plik, limit wysokości) staje tam, gdzie wskazuje
+  // wyrównanie, a nie zawsze przy lewej krawędzi nad wyśrodkowanym podpisem.
+  const imgCls = [
+    "cms-block-image",
+    alignCls,
+    rounded ? "rounded-lg" : "",
+    shadow ? "shadow-lg" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const img = (
     <OptimizedImage
       src={url}
@@ -126,8 +138,7 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
       className={imgCls}
       responsive
       sizes="(max-width: 768px) 100vw, 800px"
-      width={dims?.width}
-      height={dims?.height}
+      intrinsicSize={dims}
     />
   );
   const wrapped = href ? (
@@ -141,7 +152,7 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
     <figure className={`${cls} ${sizeCls} ${alignCls}`}>
       {wrapped}
       {cap && (
-        <figcaption className="text-sm text-muted-foreground text-center italic mt-2">
+        <figcaption className="cms-image-caption text-sm text-muted-foreground text-center italic mt-2">
           {cap}
         </figcaption>
       )}
@@ -153,6 +164,7 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
 /** Blok kodu z podświetlaniem. */
 export const renderCode: BlockRenderer = ({ block, cls, lang: uiLang }) => {
   const code = str(block.data, "code");
+  if (!code) return null;
   const lang = str(block.data, "lang");
   // `uiLang` z renderera, nie z `document.documentElement.lang` - patrz
   // komentarz w CodeBlockView. Etykieta przycisku kopiowania musi być
@@ -212,7 +224,7 @@ export function withStandaloneShortcode(render: BlockRenderer): BlockRenderer {
     if (!ctx.authoring) return null;
     return (
       <p
-        className={`not-prose inline-flex rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground ${ctx.cls}`}
+        className={`not-prose inline-flex rounded-[6px] border border-dashed border-border px-2 py-1 text-xs text-muted-foreground ${ctx.cls}`}
         data-unsupported-shortcode={resolved.name}
       >
         {ctx.t("blocksUi.unsupportedShortcode", { name: resolved.name })}
@@ -226,7 +238,7 @@ export const renderVideo: BlockRenderer = ({ block, cls, t }) => {
   const poster = safeImageUrl(str(block.data, "poster"));
   const caption = str(block.data, "caption");
   const source = str(block.data, "source");
-  const sourceUrl = safeUrl(str(block.data, "sourceUrl"), "");
+  const sourceUrl = link(block.data, "sourceUrl");
   const captionsUrl = safeUrl(str(block.data, "captionsUrl"), "");
   const aspect = str(block.data, "aspect") || "16:9";
   if (!url) return null;
@@ -266,12 +278,12 @@ export const renderVideo: BlockRenderer = ({ block, cls, t }) => {
 };
 
 /** Galeria - siatka obrazów. */
-export const renderGallery: BlockRenderer = ({ block, cls }) => {
+export const renderGallery: BlockRenderer = ({ block, cls, lang }) => {
   const images = objList(block.data, "images", (o) => ({
     url: str(o, "url"),
     alt: str(o, "alt"),
   })).filter((i) => Boolean(i.url));
-  return <GalleryBlock images={images} className={cls} />;
+  return <GalleryBlock images={images} lang={lang} className={cls} />;
 };
 
 /** Plik dźwiękowy z podpisem. */
@@ -281,7 +293,7 @@ export const renderAudio: BlockRenderer = ({ block, cls, t }) => {
   const url = safeUrl(str(block.data, "url"), "");
   const caption = str(block.data, "caption");
   const source = str(block.data, "source");
-  const sourceUrl = safeUrl(str(block.data, "sourceUrl"), "");
+  const sourceUrl = link(block.data, "sourceUrl");
   const cover = safeImageUrl(str(block.data, "cover"));
   const showDownload = bool(block.data, "download", false);
   if (!url) return null;
@@ -349,7 +361,7 @@ export const renderCover: BlockRenderer = ({ block, cls }) => {
 
 /** Plik do pobrania (link + opcjonalny przycisk). */
 export const renderFile: BlockRenderer = ({ block, cls, t }) => {
-  const url = safeUrl(str(block.data, "url"), "");
+  const url = link(block.data, "url");
   const label = str(block.data, "label") || t("blocksUi.downloadFile");
   const showButton = bool(block.data, "showButton", true);
   if (!url) return null;
@@ -360,7 +372,7 @@ export const renderFile: BlockRenderer = ({ block, cls, t }) => {
     >
       <a
         href={url}
-        className="text-foreground hover:text-primary font-medium truncate"
+        className="min-w-0 text-foreground hover:text-primary font-medium"
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -370,7 +382,7 @@ export const renderFile: BlockRenderer = ({ block, cls, t }) => {
         <a
           href={url}
           download
-          className="shrink-0 inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
+          className="shrink-0 inline-flex items-center px-3 py-1.5 rounded-[6px] text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {labelDownload}
         </a>
@@ -384,12 +396,14 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
   const url = safeImageUrl(str(block.data, "url"));
   const text = str(block.data, "text");
   const isRight = str(block.data, "mediaPosition", "left") === "right";
+  if (!url && !text) return null;
   return (
     <div
-      className={`not-prose my-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center ${isRight ? "md:[&>*:first-child]:order-2" : ""} ${cls}`}
+      className={`not-prose my-6 grid gap-6 items-center ${isRight ? "md:[&>*:first-child]:order-2" : ""} ${cls}`}
+      {...(url && text ? tileGrid(2, 200) : {})}
     >
-      <div className="aspect-video rounded-lg overflow-hidden bg-muted">
-        {url && (
+      {url ? (
+        <div className="aspect-video rounded-lg overflow-hidden bg-muted">
           <OptimizedImage
             src={url}
             alt=""
@@ -397,9 +411,11 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
             sizes="(min-width: 768px) 50vw, 100vw"
             className="w-full h-full object-cover"
           />
-        )}
-      </div>
-      <div className="prose dark:prose-invert max-w-none whitespace-pre-line">{text}</div>
+        </div>
+      ) : null}
+      {text ? (
+        <div className="prose dark:prose-invert max-w-none whitespace-pre-line">{text}</div>
+      ) : null}
     </div>
   );
 };
@@ -407,12 +423,6 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
 // ---------------------------------------------------------------------------
 // Tabela
 // ---------------------------------------------------------------------------
-
-/** Tekst komórki tabeli: napis bez zmian, liczba / wartość logiczna jako tekst, reszta pusto. */
-function cellText(c: unknown): string {
-  if (typeof c === "string") return c;
-  return typeof c === "number" || typeof c === "boolean" ? String(c) : "";
-}
 
 /**
  * Tabela z opcjonalnym wierszem nagłówka (komórki mogą nieść przypisy).
@@ -424,9 +434,9 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
   // Komórka to tekst; liczby / wartości logiczne (import arkusza) zamieniamy na
   // tekst, a obiekt lub tablica (uszkodzone dane) daje pustą komórkę zamiast
   // dosłownego „[object Object]" w publikacji.
-  const rows: string[][] = rowsRaw.map((r) => (Array.isArray(r) ? r.map(cellText) : []));
+  const rows: string[][] = rowsRaw.map((r) => (Array.isArray(r) ? r.map(displayText) : []));
   const header = bool(block.data, "header", false);
-  if (rows.length === 0) return null;
+  if (!rows.some((row) => row.some(Boolean))) return null;
   const spansRaw = Array.isArray(block.data.spans) ? block.data.spans : [];
   const alignsRaw = Array.isArray(block.data.aligns) ? block.data.aligns : [];
   const spanAt = (ri: number, ci: number): { colSpan?: number; rowSpan?: number } => {
@@ -462,7 +472,7 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
   };
   return (
     <div className={`overflow-x-auto ${cls}`}>
-      <table>
+      <table data-glossary-text="">
         {head && (
           <thead>
             <tr>{head.map((c, ci) => renderCell("th", headIdx, ci, c))}</tr>
@@ -486,35 +496,18 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
 export const renderButtons: BlockRenderer = ({ block, cls }) => {
   const items = objList(block.data, "items", (o) => ({
     label: str(o, "label"),
-    href: str(o, "href", "#"),
-    variant: str(o, "variant", "default"),
-  }));
+    href: str(o, "href"),
+    variant: str(o, "variant"),
+  })).filter((item) => item.label);
   const align = str(block.data, "align", "left");
   const alignCls =
     align === "center" ? "justify-center" : align === "right" ? "justify-end" : "justify-start";
   if (items.length === 0) return null;
   return (
     <div className={`not-prose flex flex-wrap gap-2 ${alignCls} ${cls}`}>
-      {items.map((it, i) => {
-        const label = it.label;
-        const href = safeUrl(it.href);
-        const stl =
-          it.variant === "outline"
-            ? "border border-primary text-primary hover:bg-primary/10"
-            : it.variant === "ghost"
-              ? "text-primary hover:bg-primary/10"
-              : "bg-primary text-primary-foreground hover:bg-primary/90";
-        if (!label) return null;
-        return (
-          <a
-            key={i}
-            href={href}
-            className={`inline-flex items-center px-4 py-2 rounded-md text-sm font-medium ${stl}`}
-          >
-            {label}
-          </a>
-        );
-      })}
+      {items.map((item, i) => (
+        <BlockButton key={i} {...item} />
+      ))}
     </div>
   );
 };
@@ -542,7 +535,7 @@ const SOCIAL_ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
 /** Linki do mediów społecznościowych jako ikony. */
 export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
   const items = objList(block.data, "items", (o) => ({
-    platform: str(o, "platform"),
+    platform: str(o, "platform", "rss"),
     url: str(o, "url"),
   }));
   const size = str(block.data, "size", "md");
@@ -556,7 +549,7 @@ export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
       {items.map((it, i) => {
         const platform = it.platform.toLowerCase();
         const Icon = SOCIAL_ICON_MAP[platform] ?? Rss;
-        const url = safeUrl(it.url, "");
+        const url = externalHref(it.url);
         if (!url) return null;
         return (
           <a
@@ -565,7 +558,9 @@ export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={it.platform || "social"}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-muted hover:bg-primary hover:text-primary-foreground transition-colors"
+            // Kafelek, nie odnośnik w tekście: bez `cms-button` znak brał kolor
+            // linków, który pod kursorem zlewał się z tłem.
+            className="cms-button inline-flex items-center justify-center w-10 h-10 rounded-[6px] bg-muted hover:bg-brand hover:text-brand-foreground transition-colors"
           >
             {/* Ikona wgrana w bibliotece ikon ma pierwszeństwo przed glifem w kodzie. */}
             <BrandIcon name={platform || "rss"} fallback={Icon} className={sizeCls} alt="" />
@@ -585,24 +580,22 @@ export const renderSearch: BlockRenderer = ({ block, cls, t }) => {
   const action = safeUrl(str(block.data, "action"), "/search");
   return (
     <form
-      // Jak w `SearchFormWidget`: pole ma wysokość z motywu, przycisk z wiersza.
-      className={`not-prose flex items-stretch gap-2 ${cls}`}
+      className={`not-prose flex flex-wrap gap-2 ${cls}`}
       action={action}
       method="get"
       role="search"
     >
-      <div className="min-w-0 grow basis-1/2 pointer-coarse:min-h-11">
-        <input
-          type="search"
-          name="q"
-          placeholder={placeholder}
-          aria-label={placeholder}
-          className="block min-h-full w-full rounded-[6px] border border-border bg-background px-3 text-sm"
-        />
-      </div>
+      <input
+        type="search"
+        name="q"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="min-w-0 px-3 rounded-md border border-border bg-background text-sm"
+        style={{ flex: "999 1 10rem" }}
+      />
       <button
         type="submit"
-        className="inline-flex items-center justify-center gap-1 rounded-[6px] bg-primary px-4 py-1.5 text-center text-sm font-medium leading-tight text-primary-foreground hover:bg-primary/90"
+        className="inline-flex grow items-center justify-center gap-1 px-4 h-(--form-field-height) rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
       >
         <SearchIcon className="h-4 w-4" />
         {buttonLabel}
@@ -625,12 +618,12 @@ export const renderProsCons: BlockRenderer = ({ block, cls, t }) => {
   return (
     <section className={`not-prose my-6 ${cls}`}>
       {title && <h3 className="text-base font-semibold mb-3">{title}</h3>}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid gap-3" {...tileGrid(2)}>
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 mb-2">
             <ThumbsUp className="w-4 h-4" /> {LBL.pros}
           </div>
-          <ul className="m-0 pl-5 list-disc space-y-1 text-sm">
+          <ul role="list" className="m-0 pl-5 list-disc space-y-1 text-sm">
             {pros.map((p, i) => (
               <li key={i}>{p}</li>
             ))}
@@ -640,7 +633,7 @@ export const renderProsCons: BlockRenderer = ({ block, cls, t }) => {
           <div className="flex items-center gap-2 text-sm font-semibold text-red-700 dark:text-red-300 mb-2">
             <ThumbsDown className="w-4 h-4" /> {LBL.cons}
           </div>
-          <ul className="m-0 pl-5 list-disc space-y-1 text-sm">
+          <ul role="list" className="m-0 pl-5 list-disc space-y-1 text-sm">
             {cons.map((p, i) => (
               <li key={i}>{p}</li>
             ))}
@@ -656,7 +649,7 @@ export const renderSpoiler: BlockRenderer = ({ block, fnHtml, cls, t }) => {
   const summary = str(block.data, "summary");
   // Pre-pass sanityzuje i rozwija `[fn]`; fallback zachowuje sanityzację, gdy
   // mapa nie ma wpisu (np. blok dodany poza pre-passem w testach).
-  const inner = fnHtml.get(block.id) ?? sanitize(str(block.data, "html"));
+  const inner = fnHtml.get(block.id) ?? sanitize(richTextHtml(str(block.data, "html")));
   const open = bool(block.data, "defaultOpen", false);
   if (!inner) return null;
   return (
@@ -721,22 +714,21 @@ export const renderToc: BlockRenderer = ({ block, cls, lang, allBlocks }) => {
   );
 };
 
-/** Newsletter inline (card lub inline). */
-export const renderNewsletter: BlockRenderer = ({ block, cls, lang }) => {
-  const title = str(block.data, "title");
-  const description = str(block.data, "description");
-  const variant = (str(block.data, "variant", "card") === "inline" ? "inline" : "card") as
-    "card" | "inline";
-  return (
-    <section
-      className={`not-prose my-6 rounded-lg border border-border bg-gradient-to-br from-primary/10 to-transparent p-5 ${cls}`}
-    >
-      {title && <h3 className="text-lg font-semibold m-0 mb-1">{title}</h3>}
-      {description && <p className="text-sm text-muted-foreground mb-3 m-0">{description}</p>}
-      <NewsletterForm lang={lang} source="inline-block" variant={variant} />
-    </section>
-  );
-};
+/** Zapis do newslettera. Ramkę, nagłówek i opis rysuje sam formularz - raz. */
+export const renderNewsletter: BlockRenderer = ({ block, cls, lang }) => (
+  <div className={`not-prose my-6 ${cls}`}>
+    <NewsletterForm
+      lang={lang}
+      source="inline-block"
+      variant={str(block.data, "variant", "card") === "inline" ? "inline" : "card"}
+      widgetConfig={{
+        [`title_${lang}`]: str(block.data, "title"),
+        [`description_${lang}`]: str(block.data, "description"),
+        [`cta_${lang}`]: str(block.data, "submitLabel"),
+      }}
+    />
+  </div>
+);
 
 /** Recenzja (Review Box). */
 export const renderReview: BlockRenderer = ({ block, cls, lang }) => {
@@ -751,7 +743,7 @@ export const renderReview: BlockRenderer = ({ block, cls, lang }) => {
         summary={str(block.data, "summary")}
         criteria={criteria}
         ctaLabel={str(block.data, "ctaLabel")}
-        ctaHref={str(block.data, "ctaHref")}
+        ctaHref={link(block.data, "ctaHref")}
         scale={num(block.data, "scale", 10)}
         lang={lang}
       />
@@ -770,7 +762,7 @@ export const renderAffiliate: BlockRenderer = ({ block, cls, lang }) => (
       currency={str(block.data, "currency")}
       store={str(block.data, "store")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       rating={num(block.data, "rating", 0)}
       sponsored={bool(block.data, "sponsored", true)}
       lang={lang}
@@ -917,7 +909,7 @@ export const renderIconBox: BlockRenderer = ({ block, cls }) => {
       icon={str(block.data, "icon", "star")}
       title={str(block.data, "title")}
       description={str(block.data, "description")}
-      href={str(block.data, "href")}
+      href={link(block.data, "href")}
       linkLabel={str(block.data, "linkLabel")}
       align={a === "left" ? "left" : "center"}
       cls={cls}
@@ -965,9 +957,9 @@ export const renderHero: BlockRenderer = ({ block, cls }) => {
       subtitle={str(block.data, "subtitle")}
       bgImage={str(block.data, "bgImage")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       secondaryLabel={str(block.data, "secondaryLabel")}
-      secondaryHref={str(block.data, "secondaryHref")}
+      secondaryHref={link(block.data, "secondaryHref")}
       align={a === "left" ? "left" : "center"}
       height={height}
       overlay={num(block.data, "overlay", 40)}
@@ -984,7 +976,7 @@ export const renderCtaSection: BlockRenderer = ({ block, cls }) => {
       title={str(block.data, "title")}
       description={str(block.data, "description")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       variant={variant}
       cls={cls}
     />
@@ -1011,6 +1003,7 @@ export const renderContactForm: BlockRenderer = ({ block, cls, lang }) => (
     requireConsent={bool(block.data, "requireConsent", true)}
     submitLabel={str(block.data, "submitLabel")}
     successMessage={str(block.data, "successMessage")}
+    formId={block.id}
     lang={lang}
     cls={cls}
   />
@@ -1034,7 +1027,7 @@ export const renderTeamGrid: BlockRenderer = ({ block, cls, lang }) => {
     <TeamGridView
       title={str(block.data, "title")}
       items={jsonList(block.data, "items")}
-      columns={num(block.data, "columns", 3)}
+      columns={columnCount(block.data)}
       shape={s === "square" ? "square" : "circle"}
       lang={lang}
       cls={cls}
@@ -1046,7 +1039,7 @@ export const renderLogoGrid: BlockRenderer = ({ block, cls }) => (
   <LogoGridView
     title={str(block.data, "title")}
     items={jsonList(block.data, "items")}
-    columns={num(block.data, "columns", 5)}
+    columns={columnCount(block.data, 5)}
     grayscale={bool(block.data, "grayscale", true)}
     bordered={block.data.bordered === true}
     cls={cls}
@@ -1061,7 +1054,7 @@ export const renderFeatureGrid: BlockRenderer = ({ block, cls, lang }) => {
       title={str(block.data, "title")}
       subtitle={str(block.data, "subtitle")}
       items={jsonList(block.data, "items")}
-      columns={num(block.data, "columns", 3)}
+      columns={columnCount(block.data)}
       style={style}
       lang={lang}
       cls={cls}
@@ -1079,7 +1072,7 @@ export const renderAlertBanner: BlockRenderer = ({ block, cls, lang }) => {
       title={str(block.data, "title")}
       message={str(block.data, "message")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       dismissible={block.data.dismissible === true}
       showIcon={bool(block.data, "showIcon", true)}
       lang={lang}
@@ -1136,7 +1129,7 @@ export const renderBannerImage: BlockRenderer = ({ block, cls }) => {
       title={str(block.data, "title")}
       description={str(block.data, "description")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       position={pos === "center" || pos === "right" ? pos : "left"}
       theme={th === "light" ? "light" : "dark"}
       aspect={str(block.data, "aspect", "21:9")}
@@ -1156,7 +1149,7 @@ export const renderVideoHero: BlockRenderer = ({ block, cls }) => {
       title={str(block.data, "title")}
       subtitle={str(block.data, "subtitle")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       height={h === "md" || h === "screen" ? h : "lg"}
       align={al === "left" ? "left" : "center"}
       overlay={num(block.data, "overlay", 45)}

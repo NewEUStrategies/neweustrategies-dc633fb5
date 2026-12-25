@@ -29,7 +29,7 @@ export function GiftCopyButton({
       data-testid="gift-copy-button"
       aria-live="polite"
       className={[
-        "w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-[5px]",
+        "w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-[6px]",
         "text-[12px] font-semibold tracking-tight transition active:scale-[0.98]",
         "disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100",
         copied

@@ -12,11 +12,12 @@
 //     (napis "0" jest prawdziwy w JS - tak właśnie kilku przełączników nie
 //     dało się wyłączyć), a pole liczbowe czyści się przez `null`, nie przez 0.
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import type { Json } from "@/lib/builder/types";
-import type { SchemaField } from "@/lib/builder/schemas";
+import type { ContentPatch, SchemaField } from "@/lib/builder/schemas";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
 import { SchemaFieldControl } from "../SchemaFieldControl";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -94,23 +95,17 @@ vi.mock("../LucideIconPicker", () => ({
 vi.mock("../ChartDataSpreadsheetDialog", () => ({
   ChartDataSpreadsheetDialog: ({
     value,
-    onChange,
-    kind,
-    unit,
-    title,
+    content,
+    onPatch,
   }: {
     value: string;
-    onChange: (v: string) => void;
-    kind: string;
-    unit: string;
-    title: string;
+    content: Record<string, unknown>;
+    onPatch: (patch: ContentPatch) => void;
   }) => (
     <button
       type="button"
-      data-kind={kind}
-      data-unit={unit}
-      data-title={title}
-      onClick={() => onChange(`${value}!`)}
+      data-content={JSON.stringify(content)}
+      onClick={() => onPatch({ data: `${value}!`, seriesColors: undefined })}
     >
       arkusz
     </button>
@@ -295,6 +290,18 @@ describe("SchemaFieldControl - klucze historyczne", () => {
     expect(screen.getByDisplayValue("Stara")).toBeInTheDocument();
   });
 
+  it("wyczyszczenie pola usuwa też wartość ze starego klucza", () => {
+    const { written } = renderField(
+      { key: "lead", type: "i18nText", label: "Zajawka", legacyKeys: ["intro", "teaser"] },
+      { intro_pl: "Zajawka PL", intro_en: "Lead EN" },
+    );
+    fireEvent.change(screen.getByDisplayValue("Zajawka PL"), { target: { value: "" } });
+    expect(written).toEqual([
+      ["lead_pl", ""],
+      ["intro_pl", null],
+    ]);
+  });
+
   it("alias pola językowego dostaje ten sam sufiks języka", () => {
     renderField(
       { key: "lead", type: "i18nText", label: "Zajawka", legacyKeys: ["intro"] },
@@ -325,9 +332,8 @@ describe("SchemaFieldControl - pola liczbowe", () => {
     );
     const input = screen.getByRole("spinbutton") as HTMLInputElement;
     expect(input.value).toBe("3");
-    expect(input.min).toBe("1");
-    expect(input.max).toBe("6");
-    expect(input.step).toBe("1");
+    expect(input).toHaveAttribute("aria-valuemin", "1");
+    expect(input).toHaveAttribute("aria-valuemax", "6");
   });
 
   it("bez wartości pokazuje domyślną ze schematu", () => {
@@ -357,7 +363,7 @@ describe("SchemaFieldControl - pola liczbowe", () => {
     const input = screen.getByRole("spinbutton");
     fireEvent.change(input, { target: { value: "5" } });
     expect(last()).toEqual(["cols", 5]);
-    fireEvent.change(input, { target: { value: "" } });
+    enterNumber(input, "");
     // `null` USUWA ustawienie (widget wraca do domyślnej), zero by je ustawiło
     // na zero - to dwie różne rzeczy i dwie różne strony w podglądzie.
     expect(last()).toEqual(["cols", null]);
@@ -365,11 +371,35 @@ describe("SchemaFieldControl - pola liczbowe", () => {
 
   it("wpis nieliczbowy nie trafia do dokumentu jako liczba", () => {
     const { last } = renderField({ key: "cols", type: "number", label: "Kolumny" }, { cols: 3 });
-    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "abc" } });
-    // Kontrolka jest typu `number`, więc tekst nie przechodzi już przez DOM -
-    // do obsługi trafia pusta wartość, czyli wyczyszczenie ustawienia. Zapis
-    // `NaN` (i CSS `NaNpx`) jest w ten sposób niemożliwy z dwóch stron.
-    expect(last()).toEqual(["cols", null]);
+    enterNumber(screen.getByRole("spinbutton"), "abc");
+    // Pole nie przyjmuje znaków spoza zapisu liczby, więc `NaN` (i CSS `NaNpx`)
+    // nie ma skąd trafić do dokumentu.
+    expect(last()).toBeUndefined();
+    expect(screen.getByRole("spinbutton")).toHaveValue("3");
+  });
+
+  it("wyczyszczone pole da się wypełnić od nowa mimo wartości domyślnej", () => {
+    renderField({ key: "cols", type: "number", label: "Kolumny", default: 4 }, {});
+    const input = screen.getByRole("spinbutton");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "" } });
+    // Dawniej w puste pole od razu wskakiwała „4", więc „12" stawało się „412".
+    expect(input).toHaveValue("");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("4");
+  });
+
+  it("ułamki przyjmuje tylko pole, którego krok albo domyślna są ułamkiem", () => {
+    const whole = renderField({ key: "cols", type: "number", label: "Kolumny" }, { cols: 3 });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1.5" } });
+    expect(whole.last()).toBeUndefined();
+    cleanup();
+    const part = renderField(
+      { key: "scale", type: "number", label: "Skala", step: 0.05 },
+      { scale: 1 },
+    );
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1,15" } });
+    expect(part.last()).toEqual(["scale", 1.15]);
   });
 });
 
@@ -412,12 +442,12 @@ describe("SchemaFieldControl - listy wyboru", () => {
     expect(screen.getByText("Układ")).toBeInTheDocument();
   });
 
-  it("opcja bez etykiety pokazuje swoją wartość", () => {
+  it("opcja bez etykiety pokazuje swoją wartość, wielką literą jak pozostałe", () => {
     renderField(
       { key: "layout", type: "select", label: "Układ", options: [{ value: "grid" }] },
       { layout: "grid" },
     );
-    expect(screen.getByRole("option", { name: "grid" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Grid" })).toBeInTheDocument();
   });
 });
 
@@ -598,38 +628,33 @@ describe("SchemaFieldControl - pola delegujące do dzieci", () => {
     expect(last()).toEqual(["eventId", "ev-2"]);
   });
 
-  it("pole danych wykresu ma tekst CSV i arkusz z kontekstem widgetu", () => {
-    const { last } = renderField(
-      { key: "csv", type: "chartData", label: "Dane", rows: 8 },
-      { csv: "a,1", kind: "bar", unit: "%", title_pl: "Tytuł" },
+  it("pole danych wykresu ma tekst CSV i arkusz, który zna całą treść widgetu", () => {
+    const content = { data: "a,1", kind: "bar", unit: "%", title_pl: "Tytuł" };
+    const { last, written } = renderField(
+      { key: "data", type: "chartData", label: "Dane", rows: 8 },
+      content,
     );
     const area = screen.getByRole("textbox") as HTMLTextAreaElement;
     expect(String(area.rows)).toBe("8");
     expect(area.placeholder).toBe("builder.schemaField.chartDataPlaceholder");
     fireEvent.change(area, { target: { value: "a,2" } });
-    expect(last()).toEqual(["csv", "a,2"]);
+    expect(last()).toEqual(["data", "a,2"]);
 
     const sheet = screen.getByRole("button", { name: "arkusz" });
-    // Arkusz musi znać rodzaj wykresu, jednostkę i tytuł - inaczej podgląd
-    // w arkuszu rysuje coś innego niż strona.
-    expect(sheet.dataset.kind).toBe("bar");
-    expect(sheet.dataset.unit).toBe("%");
-    expect(sheet.dataset.title).toBe("Tytuł");
+    // Bez rodzaju wykresu, jednostki i tytułu podgląd w arkuszu rysowałby coś
+    // innego niż strona.
+    expect(JSON.parse(sheet.dataset.content ?? "")).toEqual(content);
+    written.length = 0;
     fireEvent.click(sheet);
-    expect(last()).toEqual(["csv", "a,1!"]);
-  });
-
-  it("arkusz wykresu spada na tytuł polski, gdy nie ma tytułu w języku panelu", () => {
-    renderField(
-      { key: "csv", type: "chartData", label: "Dane" },
-      { csv: "", title_pl: "Polski" },
-      "en",
-    );
-    expect(screen.getByRole("button", { name: "arkusz" }).dataset.title).toBe("Polski");
+    // Bez historii buildera łatka idzie kluczami, a usunięcie zapisuje null.
+    expect(written).toEqual([
+      ["data", "a,1!"],
+      ["seriesColors", null],
+    ]);
   });
 
   it("pole danych wykresu bez podanej liczby wierszy ma sześć", () => {
-    renderField({ key: "csv", type: "chartData", label: "Dane" }, {});
+    renderField({ key: "data", type: "chartData", label: "Dane" }, {});
     expect(String((screen.getByRole("textbox") as HTMLTextAreaElement).rows)).toBe("6");
   });
 });

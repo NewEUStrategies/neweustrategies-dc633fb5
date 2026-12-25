@@ -217,7 +217,7 @@ function RepeatedFields({
               type="button"
               variant="ghost"
               size="icon"
-              className="mt-1 h-9 w-9 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+              className="mt-1 shrink-0"
               aria-label={removeLabel(index + 1)}
               onClick={() => onChange(items.filter((_, i) => i !== index))}
             >
@@ -231,7 +231,7 @@ function RepeatedFields({
           type="button"
           variant="outline"
           size="sm"
-          className="gap-1 self-start rounded-[6px] pointer-coarse:min-h-11"
+          className="gap-1 self-start"
           onClick={() => onChange([...items, ""])}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />

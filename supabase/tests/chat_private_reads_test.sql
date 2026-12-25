@@ -1,6 +1,6 @@
 -- ============================================================================
 -- pgTAP: prywatną rozmowę czytają jej uczestnicy
--- (20261223230400_chat_private_reads_and_moderation).
+-- (20261224230400_chat_private_reads_and_moderation).
 --
 -- Co przybija:
 --   * uczestnik czyta WYŁĄCZNIE własny wiersz ustawień; o innych dostaje rolę

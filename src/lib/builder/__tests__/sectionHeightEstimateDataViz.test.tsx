@@ -16,13 +16,15 @@ import type { WidgetNode } from "@/lib/builder/types";
 import { CHART_HEIGHT_DEFAULT } from "@/lib/charts/parse";
 import { REGION_ASPECT_FALLBACK } from "@/lib/charts/geoAspect";
 import { MAP_REGIONS } from "@/lib/charts/types";
-import { DataMapWidgetView } from "@/components/builder/organisms/widget-view/DataVizWidgets";
+import {
+  ChartWidgetView,
+  DataMapWidgetView,
+} from "@/components/builder/organisms/widget-view/DataVizWidgets";
 import {
   DATAVIZ_CHART_HEIGHT_DEFAULT,
   DATAVIZ_FRAME_PX,
   DATAVIZ_NOTE_PX,
   DATAVIZ_REGION_ASPECT,
-  DATAVIZ_SSR_WIDTH_PX,
   estimateDataVizHeight,
   estimateWidgetHeight,
 } from "@/lib/builder/sectionHeightEstimate";
@@ -38,18 +40,20 @@ describe("kopie liczb silnika", () => {
     expect(Object.keys(DATAVIZ_REGION_ASPECT).sort()).toEqual([...MAP_REGIONS].sort());
   });
 
-  it.each(MAP_REGIONS)("rysunek SSR mapy %s ma wysokość z szerokości SSR i aspektu", (region) => {
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}>
-        <DataMapWidgetView
-          node={widget("data-map", { region, data: "PL; 1\nDE; 2", showLegend: "on" })}
-          lang="pl"
-        />
-      </QueryClientProvider>,
-    );
-    const expected = Math.round(DATAVIZ_SSR_WIDTH_PX * DATAVIZ_REGION_ASPECT[region]);
-    expect(html).toContain(`height:${expected}px`);
-  });
+  it.each(MAP_REGIONS)(
+    "rysunek SSR mapy %s trzyma aspekt, z którego liczy się rezerwa",
+    (region) => {
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <DataMapWidgetView
+            node={widget("data-map", { region, data: "PL; 1\nDE; 2", showLegend: "on" })}
+            lang="pl"
+          />
+        </QueryClientProvider>,
+      );
+      expect(html).toContain(`aspect-ratio:${(1 / DATAVIZ_REGION_ASPECT[region]).toFixed(4)}`);
+    },
+  );
 });
 
 describe("szacunek z treści", () => {
@@ -70,6 +74,22 @@ describe("szacunek z treści", () => {
     expect(estimateDataVizHeight(widget("chart", content))).toBe(
       320 + DATAVIZ_FRAME_PX + 2 * DATAVIZ_NOTE_PX,
     );
+  });
+
+  it("ranking poziomy rośnie z liczbą wierszy tak jak jego rysunek", () => {
+    const rows = Array.from({ length: 27 }, (_, i) => `Kraj ${i + 1}; ${30 - i}`);
+    const node = widget("chart", {
+      kind: "bar-horizontal",
+      data: ["; Wydatki", ...rows, ""].join("\n"),
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChartWidgetView node={node} lang="pl" />
+      </QueryClientProvider>,
+    );
+    const drawn = Number(/data-chart-canvas[^>]*?height:(\d+)px/.exec(html)?.[1]);
+    expect(drawn).toBeGreaterThan(DATAVIZ_CHART_HEIGHT_DEFAULT);
+    expect(estimateDataVizHeight(node)).toBe(drawn + DATAVIZ_FRAME_PX);
   });
 
   it("mapa: aspekt regionu; nieznany zapis (także klucz prototypu) to Europa", () => {

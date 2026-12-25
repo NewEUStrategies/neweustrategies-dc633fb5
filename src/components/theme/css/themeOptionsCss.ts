@@ -52,7 +52,7 @@ function themeOptionsCss(cfg: ThemeOptionsCfg): string {
   const i = cfg.text_fields ?? {};
   const tg = cfg.toggles ?? {};
 
-  const btnRadius = b.default_variant === "pill" ? 999 : (b.radius ?? 8);
+  const btnRadius = b.default_variant === "pill" ? 999 : (b.radius ?? 6);
   const buttonsCss = `
     :root {
       --to-btn-radius: ${btnRadius}px;
@@ -86,7 +86,7 @@ function themeOptionsCss(cfg: ThemeOptionsCfg): string {
   const inputsCss = `
     :root {
       --to-input-radius: ${radius}px;
-      --to-input-height: ${i.height ?? 40}px;
+      --to-input-height: ${i.height ?? 35}px;
       --to-input-bw: ${bw}px;
       --to-input-ring-w: ${ringWidth}px;
     }
@@ -99,9 +99,6 @@ function themeOptionsCss(cfg: ThemeOptionsCfg): string {
       }
       border-style: solid;
       ${isFilled ? "" : ""}
-    }
-    :where(input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]), select) {
-      height: var(--to-input-height);
     }
     :where(input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus-visible, textarea:focus, textarea:focus-visible, select:focus, select:focus-visible) {
       outline: var(--to-input-ring-w) solid ${ringColor};

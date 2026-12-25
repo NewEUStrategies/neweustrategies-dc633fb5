@@ -126,7 +126,7 @@ export function SidebarRowButton({
       }
       data-sidebar="menu-button"
       className={cn(
-        "w-full flex items-center py-1 rounded-md text-[13px] text-left transition",
+        "w-full flex items-center py-1 rounded-[6px] text-[13px] text-left transition",
         compact ? "justify-center px-0" : "gap-1.5 px-2",
         tone === "destructive" && "text-destructive hover:bg-destructive/10",
         tone === "accent" &&
@@ -187,7 +187,7 @@ export function SidebarExternalNavLink({
       data-sidebar="menu-button"
       data-external-link="true"
       className={cn(
-        "flex items-center py-1 rounded-md text-[13px] leading-tight transition text-foreground hover:bg-muted",
+        "flex items-center py-1 rounded-[6px] text-[13px] leading-tight transition text-foreground hover:bg-muted",
         compact ? "justify-center px-0" : "gap-1.5 px-2",
         className,
       )}
@@ -285,7 +285,7 @@ function AdminNavRow({
       data-sidebar="menu-button"
       data-active={active ? "true" : "false"}
       className={cn(
-        "flex items-center py-1 rounded-md text-[13px] leading-tight transition",
+        "flex items-center py-1 rounded-[6px] text-[13px] leading-tight transition",
         compact ? "justify-center px-0" : "gap-1.5 px-2",
         active ? "bg-brand text-brand-foreground" : "text-foreground hover:bg-muted",
       )}
@@ -604,7 +604,7 @@ function AdminShellInner({
                           onClick={() => toggleGroup(group.id)}
                           data-sidebar="group-label"
                           aria-expanded={!collapsed}
-                          className="flex w-full items-center gap-1 rounded px-2 pt-1 pb-0.5 text-[11px] uppercase tracking-wider text-muted-foreground font-semibold hover:text-foreground"
+                          className="flex w-full items-center gap-1 rounded-[6px] px-2 pt-1 pb-0.5 text-[11px] uppercase tracking-wider text-muted-foreground font-semibold hover:text-foreground"
                         >
                           <ChevronDown
                             className={cn(
@@ -672,7 +672,7 @@ function AdminShellInner({
                   title={compact ? undefined : t("admin.viewSite")}
                   aria-label={compact ? t("admin.viewSite") : undefined}
                   data-sidebar="menu-button"
-                  className={`flex items-center py-1 rounded-md text-[13px] text-muted-foreground hover:bg-muted ${compact ? "justify-center px-0" : "gap-1.5 px-2"}`}
+                  className={`flex items-center py-1 rounded-[6px] text-[13px] text-muted-foreground hover:bg-muted ${compact ? "justify-center px-0" : "gap-1.5 px-2"}`}
                 >
                   <Home className="w-3 h-3 shrink-0" />
                   <span className={compact ? "hidden" : ""}>{t("admin.viewSite")}</span>

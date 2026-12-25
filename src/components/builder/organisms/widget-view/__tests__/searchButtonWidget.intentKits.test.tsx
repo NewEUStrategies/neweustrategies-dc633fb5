@@ -101,17 +101,7 @@ function installRecordingOnly(): void {
 }
 
 const widget = () => (
-  <SearchButtonWidget
-    label="Szukaj"
-    mode="dropdown"
-    heading=""
-    liveResults
-    limit={8}
-    lang="pl"
-    height={36}
-    radius={6}
-    fontSize={14}
-  />
+  <SearchButtonWidget label="Szukaj" liveResults limit={8} lang="pl" height={36} radius={6} />
 );
 
 /** Przycisk mikrofonu niezależnie od widoczności (role pomijają ukryte). */

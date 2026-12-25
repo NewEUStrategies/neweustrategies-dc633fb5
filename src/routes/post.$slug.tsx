@@ -73,7 +73,7 @@ function LegacyPostError({ error, reset }: ErrorComponentProps) {
           router.invalidate();
           reset();
         }}
-        className="mt-6 bg-brand text-brand-foreground px-4 py-2 rounded text-sm"
+        className="mt-6 bg-brand text-brand-foreground px-4 py-2 rounded-[6px] text-sm"
       >
         {copy.tryAgain}
       </button>

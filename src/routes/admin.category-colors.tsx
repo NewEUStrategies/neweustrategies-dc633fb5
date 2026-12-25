@@ -215,7 +215,7 @@ function CategoryColorsPage() {
                   <tr key={r.id} className="border-t border-border hover:bg-muted/20">
                     <td className="p-2">
                       <span
-                        className="inline-flex items-center rounded-sm px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide shadow-sm"
+                        className="inline-flex items-center rounded-[6px] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide shadow-sm"
                         style={{ backgroundColor: c, color: pickText(c) }}
                       >
                         {label}

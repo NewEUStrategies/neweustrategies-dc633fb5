@@ -1,12 +1,10 @@
-// Dwa warianty markera przypisu i granica między nimi.
+// Marker przypisu dokumentu i marker globalnego widgetu - i granica między nimi.
 //
-// Treść dokumentu ma sekcję końcową, więc jej marker jest KOTWICZONY
-// (href/id/data-fn wiążą go z listą i tooltipem). Globalny widget sekcji końcowej
-// NIE ma - jest reużywalny między stronami, więc numeruje się per-widget. Gdyby
-// jego marker też kotwiczył, na stronie z własnym przypisem nr 1 powstałby
-// zduplikowany `id="fnref-1"` (niepoprawny HTML), `href="#fn-1"` skakałby do
-// CUDZEGO przypisu, a `data-fn="1"` kazałby `<FootnoteTooltips>` pokazać treść
-// cudzej noty.
+// Oba są odsyłaczami, więc działają z klawiatury i na dotyk. Treść dokumentu ma
+// sekcję końcową, więc jej marker wskazuje listę. Globalny widget jest reużywalny
+// między stronami i numeruje się sam: na stronie z własnym przypisem nr 1 marker
+// bez zakresu dałby drugi `id="fnref-1"`, `href="#fn-1"` skakałby do CUDZEGO
+// przypisu, a dymek strony pokazałby treść cudzej noty.
 import { describe, it, expect } from "vitest";
 import {
   expandFootnotes,
@@ -14,6 +12,7 @@ import {
   createCounter,
   processDocFootnotes,
 } from "@/lib/footnotes";
+import { globalMarker } from "@/test/footnoteMarker";
 import type { BuilderDocument, WidgetNode } from "@/lib/builder/types";
 
 const textWidget = (html: string): WidgetNode =>
@@ -22,7 +21,7 @@ const textWidget = (html: string): WidgetNode =>
 const html_pl = (w: WidgetNode): string =>
   String((w.content as unknown as { html_pl: string }).html_pl);
 
-describe("marker kotwiczony (treść dokumentu)", () => {
+describe("marker treści dokumentu", () => {
   it("niesie href/id/data-fn oraz role=doc-noteref", () => {
     const out = expandFootnotes("A[fn] nota [/fn]", createCounter(1));
     expect(out).toContain('href="#fn-1"');
@@ -34,7 +33,7 @@ describe("marker kotwiczony (treść dokumentu)", () => {
     expect(out).not.toContain("title=");
   });
 
-  it("widgety w dokumencie buildera są kotwiczone (domyślnie)", () => {
+  it("widgety w dokumencie buildera wskazują sekcję końcową (domyślnie)", () => {
     const doc = {
       sections: [
         {
@@ -54,36 +53,26 @@ describe("marker kotwiczony (treść dokumentu)", () => {
   });
 });
 
-describe("marker samodzielny (globalny widget)", () => {
-  it("NIE niesie href/id/data-fn, ale zachowuje treść w title", () => {
+describe("marker globalnego widgetu", () => {
+  it("jest odsyłaczem do samego siebie, związanym z dymkiem swojego widgetu", () => {
     const { widget, notes } = processWidgetFootnotes(textWidget("G[fn] nota globalna [/fn]"), "pl");
-    const out = html_pl(widget);
-
-    // Sedno poprawki: żadnego kotwiczenia, więc żadnej kolizji z dokumentem.
-    expect(out).not.toContain("href=");
-    expect(out).not.toContain("id=");
-    expect(out).not.toContain("data-fn=");
-    // Treść nadal dostępna dla czytelnika (natywny tooltip przeglądarki).
-    expect(out).toContain('title="nota globalna"');
-    expect(out).toContain('role="note"');
-    expect(out).toContain("[1]");
+    expect(html_pl(widget)).toBe(`G${globalMarker(1, "w1")}`);
     expect(notes).toEqual([{ id: 1, html: "nota globalna" }]);
   });
 
   it("nie tworzy id, które mogłoby zderzyć się z markerem dokumentu", () => {
-    // Ta sama numeracja (oba startują od 1), więc gdyby marker globalny kotwiczył,
-    // oba wyprodukowałyby `id="fnref-1"` w jednym drzewie DOM.
+    // Ta sama numeracja (oba startują od 1) w jednym drzewie DOM.
     const docMarker = expandFootnotes("A[fn] nota dokumentu [/fn]", createCounter(1));
-    const globalMarker = html_pl(
+    const globalHtml = html_pl(
       processWidgetFootnotes(textWidget("G[fn] nota globalna [/fn]"), "pl").widget,
     );
 
-    const ids = (s: string) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+    const ids = (s: string) => [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     expect(ids(docMarker)).toEqual(["fnref-1"]);
-    expect(ids(globalMarker)).toEqual([]);
+    expect(ids(globalHtml)).toEqual(["w-w1-fnref-1"]);
   });
 
-  it("można wymusić kotwiczenie jawnie, gdy wywołujący ma sekcję końcową", () => {
+  it("można wymusić odsyłacz do listy, gdy wywołujący ma sekcję końcową", () => {
     const { widget } = processWidgetFootnotes(
       textWidget("A[fn] nota [/fn]"),
       "pl",
@@ -92,11 +81,11 @@ describe("marker samodzielny (globalny widget)", () => {
         anchored: true,
       },
     );
-    expect(html_pl(widget)).toContain('data-fn="1"');
+    expect(html_pl(widget)).toContain('href="#fn-1" id="fnref-1" data-fn="1"');
   });
 });
 
-describe("wspólne reguły obu wariantów", () => {
+describe("wspólne reguły obu markerów", () => {
   it("puste [fn][/fn] jest pomijane bez zużycia numeru", () => {
     const col = createCounter(1);
     const out = expandFootnotes("A[fn][/fn]B[fn]  [/fn]C[fn] realny [/fn]", col);
@@ -104,19 +93,21 @@ describe("wspólne reguły obu wariantów", () => {
     expect(out).not.toContain("[2]");
     expect(col.notes).toEqual([{ id: 1, html: "realny" }]);
 
-    const standalone = html_pl(
+    const ofWidget = html_pl(
       processWidgetFootnotes(textWidget("A[fn][/fn]B[fn] realny [/fn]"), "pl").widget,
     );
-    expect(standalone).toContain("[1]");
-    expect(standalone).not.toContain("[2]");
+    expect(ofWidget).toContain("[1]");
+    expect(ofWidget).not.toContain("[2]");
   });
 
-  it("title jest dostępny tylko w wariancie samodzielnym i jest bezpieczny", () => {
-    const anchored = expandFootnotes('A[fn]<b>x</b> & "y"[/fn]', createCounter(1));
-    const standalone = html_pl(
-      processWidgetFootnotes(textWidget('A[fn]<b>x</b> & "y"[/fn]'), "pl").widget,
-    );
-    expect(anchored).not.toContain("title=");
-    expect(standalone).toContain('title="x &amp; &quot;y&quot;"');
+  it("treść noty nie trafia do atrybutów: pokazuje ją dymek, nie `title`", () => {
+    const source = 'A[fn]<b>x</b> & "y"[/fn]';
+    for (const out of [
+      expandFootnotes(source, createCounter(1)),
+      html_pl(processWidgetFootnotes(textWidget(source), "pl").widget),
+    ]) {
+      expect(out).not.toContain("title=");
+      expect(out).not.toContain("<b>");
+    }
   });
 });

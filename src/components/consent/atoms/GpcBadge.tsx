@@ -33,7 +33,7 @@ export function GpcBadge({ variant = "subtle", labelKey, className }: GpcBadgePr
       data-testid="gpc-badge"
       title={t("consentGpc.badgeTitle")}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5",
+        "inline-flex shrink-0 items-center gap-1 rounded-[6px] px-2 py-0.5",
         "text-[10px] font-semibold uppercase tracking-[0.1em] leading-none",
         solid
           ? "bg-[color:var(--cb-accent,var(--primary))] text-[color:var(--cb-accent-fg,var(--primary-foreground))]"

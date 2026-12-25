@@ -31,20 +31,14 @@ function Host({ cofniete }: { cofniete: (string | null)[] }) {
     if (canRedo) historyRedo();
   }, [canRedo, historyRedo]);
   useBuilderShortcuts({
-    selection: { kind: null, id: null },
-    setSelection: () => {},
+    rootRef: { current: null },
+    actions: {},
+    onClearSelection: () => {},
     undo,
     redo,
     copySelection: () => {},
     cutSelection: () => {},
     pasteFromClipboard: () => {},
-    duplicateSection: () => {},
-    duplicateColumn: () => {},
-    duplicateWidget: () => {},
-    askRemoveSection: () => {},
-    askRemoveColumn: () => {},
-    askRemoveWidget: () => {},
-    moveSection: () => {},
   });
 
   // Siatka z ODŁOŻONYM zapisem etykiety (jak arkusz widgetu).

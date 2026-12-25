@@ -162,7 +162,6 @@ function ExpertRequestsPanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="rounded-[6px]"
                         disabled={resolve.isPending}
                         onClick={() => setDeclining(row)}
                       >
@@ -170,7 +169,6 @@ function ExpertRequestsPanel() {
                       </Button>
                       <Button
                         size="sm"
-                        className="rounded-[6px]"
                         disabled={resolve.isPending}
                         onClick={() => act(row, "approve")}
                       >

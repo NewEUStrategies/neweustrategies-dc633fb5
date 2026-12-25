@@ -156,7 +156,7 @@ describe("PostBlockEditor - menedzer encji pisze przez historie dokumentu", () =
       within(dialog).getAllByRole("button", { name: t("blocks.inlineEntity.manager.close") })[0],
     );
     const pasek = document.querySelector('[data-tour="blocks-history"]') as HTMLElement;
-    fireEvent.click(within(pasek).getByRole("button", { name: t("blocks.actions.undo") }));
+    fireEvent.click(within(pasek).getByRole("button", { name: t("editorPanel.history.undo") }));
 
     expect(idyRejestru(ostatnia(zmiany).pl)).toEqual([maya.id]);
     expect(idyRejestru(ostatnia(zmiany).en)).toEqual([maya.id]);

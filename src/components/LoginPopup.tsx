@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -260,7 +260,7 @@ export function LoginPopup({ request }: { request?: LoginPopupOptions }) {
               onChange={(e) => setEmail(e.target.value)}
               label="Email"
             />
-            <div className="relative">
+            <div className="relative" style={{ "--field-end": "2.75rem" } as CSSProperties}>
               <FloatingInput
                 id="lp-pwd"
                 type={showPw ? "text" : "password"}
@@ -270,12 +270,11 @@ export function LoginPopup({ request }: { request?: LoginPopupOptions }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 label={t("authForms.passwordLabel")}
-                className="pr-11"
               />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
-                className="absolute right-2 top-[calc(50%-2px)] -translate-y-1/2 p-1.5 text-muted-foreground hover:text-foreground"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-muted-foreground hover:text-foreground"
                 aria-label={showPw ? t("authForms.hidePassword") : t("authForms.showPassword")}
               >
                 {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

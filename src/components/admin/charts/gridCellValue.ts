@@ -10,7 +10,7 @@ import {
 } from "@/lib/charts/clipboardTable";
 
 export const gridCellCls =
-  "w-full min-w-[72px] h-8 rounded border border-border bg-background px-2 py-1.5 text-xs tabular-nums aria-[invalid=true]:border-destructive";
+  "w-full min-w-[72px] rounded border border-border bg-background px-2 py-1.5 text-xs tabular-nums aria-[invalid=true]:border-destructive";
 
 /** Wynik odczytu szkicu: `ok` - liczba albo świadoma luka; inaczej wpis do poprawy. */
 export function readCellDraft(text: string): { ok: boolean; value: number | null } {

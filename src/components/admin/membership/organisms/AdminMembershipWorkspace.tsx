@@ -312,7 +312,7 @@ export function AdminMembershipWorkspace({
           <TabsTrigger value="tiers" className={TAB_TRIGGER}>
             <Layers className="h-4 w-4 shrink-0" aria-hidden />
             <span className="truncate">{tm("tabs.tiers")}</span>
-            <span className="ml-0.5 rounded-[4px] bg-muted px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+            <span className="ml-0.5 rounded-[6px] bg-muted px-1.5 py-0 text-[10px] font-semibold tabular-nums">
               {tiers.length}
             </span>
           </TabsTrigger>
@@ -323,7 +323,7 @@ export function AdminMembershipWorkspace({
           <TabsTrigger value="grants" className={TAB_TRIGGER}>
             <Gift className="h-4 w-4 shrink-0" aria-hidden />
             <span className="truncate">{tm("tabs.grants")}</span>
-            <span className="ml-0.5 rounded-[4px] bg-muted px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+            <span className="ml-0.5 rounded-[6px] bg-muted px-1.5 py-0 text-[10px] font-semibold tabular-nums">
               {activeGrantsCount}
             </span>
           </TabsTrigger>

@@ -482,7 +482,7 @@ function StepEditor({
                 value={value}
                 placeholder={spec.example}
                 onChange={(e) => onChange(stepWithParam(step, spec.key, e.target.value))}
-                className="h-8 text-sm"
+                className="text-sm"
                 aria-invalid={Boolean(issue)}
                 aria-required={spec.required || undefined}
                 aria-describedby={issueId}

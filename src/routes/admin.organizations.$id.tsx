@@ -413,7 +413,7 @@ function GeneralPane({
               <Input
                 value={draft.name}
                 onChange={(e) => patch((d) => ({ ...d, name: e.target.value }))}
-                className="h-8 text-sm"
+                className="text-sm"
               />
             </Field>
             <div className="grid gap-3 md:grid-cols-2">
@@ -426,14 +426,14 @@ function GeneralPane({
                       slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") || null,
                     }))
                   }
-                  className="h-8 text-sm"
+                  className="text-sm"
                 />
               </Field>
               <Field label={t("adminOrganizations.sector")}>
                 <Input
                   value={draft.sector ?? ""}
                   onChange={(e) => patch((d) => ({ ...d, sector: e.target.value || null }))}
-                  className="h-8 text-sm"
+                  className="text-sm"
                 />
               </Field>
             </div>
@@ -461,7 +461,7 @@ function GeneralPane({
                 type="email"
                 value={draft.contact_email ?? ""}
                 onChange={(e) => patch((d) => ({ ...d, contact_email: e.target.value || null }))}
-                className="h-8 text-sm"
+                className="text-sm"
               />
             </Field>
             <Field
@@ -476,7 +476,7 @@ function GeneralPane({
                 type="url"
                 value={draft.website_url ?? ""}
                 onChange={(e) => patch((d) => ({ ...d, website_url: e.target.value || null }))}
-                className="h-8 text-sm"
+                className="text-sm"
               />
             </Field>
             <Field
@@ -490,14 +490,14 @@ function GeneralPane({
               <Input
                 value={draft.city ?? ""}
                 onChange={(e) => patch((d) => ({ ...d, city: e.target.value || null }))}
-                className="h-8 text-sm"
+                className="text-sm"
               />
             </Field>
             <Field label={t("adminOrganizations.country")}>
               <Input
                 value={draft.country ?? ""}
                 onChange={(e) => patch((d) => ({ ...d, country: e.target.value || null }))}
-                className="h-8 text-sm"
+                className="text-sm"
               />
             </Field>
           </div>
@@ -538,7 +538,7 @@ function GeneralPane({
                 value={draft.seats_limit}
                 readOnly
                 disabled
-                className="h-8 text-sm"
+                className="text-sm"
               />
               <p className="mt-1 text-[10px] text-muted-foreground">
                 {draft.seats_source === "subscription"
@@ -628,13 +628,13 @@ function BrandingPane({
             <p className="mt-1 text-lg font-semibold">Aa Bb Cc 1234</p>
             <div className="mt-3 flex gap-2">
               <span
-                className="rounded-md px-3 py-1 text-xs font-medium"
+                className="rounded-[6px] px-3 py-1 text-xs font-medium"
                 style={{ background: accent, color: "#fff" }}
               >
                 {t("adminOrganizations.accentButton")}
               </span>
               <span
-                className="rounded-md border px-3 py-1 text-xs font-medium"
+                className="rounded-[6px] border px-3 py-1 text-xs font-medium"
                 style={{ borderColor: "#ffffff40" }}
               >
                 {t("adminOrganizations.outline")}
@@ -1121,14 +1121,12 @@ function SeatsPane({
             max={500}
             value={nextSeats}
             onChange={(e) => setNextSeats(clampSeats(Number(e.target.value)))}
-            className="h-8 w-24 text-sm"
+            className="w-24 text-sm"
             aria-label={t("adminOrganizations.seatCount")}
             aria-invalid={teamLimitRejected || undefined}
             aria-describedby={teamLimitRejected ? teamCapAlertId : undefined}
           />
           <Button
-            size="sm"
-            className="h-8"
             disabled={
               applySeats.isPending || clampSeats(nextSeats) === seatsLimit || teamLimitRejected
             }
@@ -1183,13 +1181,11 @@ function SeatsPane({
             max={MAX_GRACE_DAYS}
             value={nextGrace}
             onChange={(e) => setNextGrace(clampGraceDays(Number(e.target.value)))}
-            className="h-8 w-24 text-sm"
+            className="w-24 text-sm"
             aria-label={t("adminOrganizations.gracePeriodDays")}
           />
           <Button
-            size="sm"
             variant="secondary"
-            className="h-8"
             disabled={
               applyGrace.isPending || clampGraceDays(nextGrace) === clampGraceDays(graceDays)
             }
@@ -1199,19 +1195,11 @@ function SeatsPane({
               ? t("adminOrganizations.saving")
               : t("adminOrganizations.applyGracePeriod")}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8"
-            disabled={expireNow.isPending}
-            onClick={() => expireNow.mutate()}
-          >
+          <Button variant="ghost" disabled={expireNow.isPending} onClick={() => expireNow.mutate()}>
             {t("adminOrganizations.closeOverdue")}
           </Button>
           <Button
-            size="sm"
             variant="ghost"
-            className="h-8"
             disabled={sendReminders.isPending}
             onClick={() => sendReminders.mutate()}
           >
@@ -1248,13 +1236,11 @@ function SeatsPane({
             value={daysText}
             onChange={(e) => setDaysText(e.target.value)}
             placeholder="14, 7, 3, 1"
-            className="h-8 w-40 text-sm tabular-nums"
+            className="w-40 text-sm tabular-nums"
             aria-label={t("adminOrganizations.reminderDays")}
           />
           <Button
-            size="sm"
             variant="secondary"
-            className="h-8"
             disabled={applyReminderDays.isPending || !daysDirty}
             onClick={() => applyReminderDays.mutate()}
           >
@@ -1350,7 +1336,7 @@ function SeatsPane({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("adminOrganizations.accountEmail")}
-            className="h-8 pl-8 text-sm"
+            className="pl-8 text-sm"
           />
         </div>
         <Select value={role} onValueChange={(v) => setRole(v as "owner" | "member")}>
@@ -1363,8 +1349,7 @@ function SeatsPane({
           </SelectContent>
         </Select>
         <Button
-          size="sm"
-          className="h-8 shrink-0"
+          className="shrink-0"
           disabled={!email.trim() || addSeat.isPending || atLimit || teamAddBlocked}
           onClick={() => addSeat.mutate()}
         >

@@ -4,9 +4,12 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
+import { fitColumns } from "@/lib/content-model/tileGrid";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import { useAuth } from "@/hooks/useAuth";
+import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { morePostsBlockQueryOptions } from "@/lib/queries/blocks";
 import { Clock, Eye, User, Calendar, FolderOpen, Star, LogIn, LogOut } from "lucide-react";
 import { formatDate, uiLocale } from "@/lib/i18n/format";
@@ -18,7 +21,6 @@ const L = {
   pl: {
     minRead: (m: number) => `${m} min`,
     views: "wyświetleń",
-    comments: "kom.",
     signIn: "Zaloguj się",
     signOut: "Wyloguj",
     rateTitle: "Oceń ten wpis",
@@ -30,7 +32,6 @@ const L = {
   en: {
     minRead: (m: number) => `${m} min`,
     views: "views",
-    comments: "cmt",
     signIn: "Sign in",
     signOut: "Sign out",
     rateTitle: "Rate this post",
@@ -54,6 +55,7 @@ export function PostStatsView({ items, separator = "•", lang = "pl", cls }: Po
   const ctx = useCurrentPostCtx();
   const t = L[lang];
   const list = items?.length ? items : ["date", "author", "reading"];
+  const views = usePostViewCount(list.includes("views"));
 
   const dateStr = useMemo(() => {
     const d = ctx?.publishedAt ? new Date(ctx.publishedAt) : null;
@@ -112,11 +114,8 @@ export function PostStatsView({ items, separator = "•", lang = "pl", cls }: Po
           </span>
         ),
       });
-    } else if (it === "views" && Number.isFinite(ctx.viewCount)) {
-      // Bez licznika w kontekście pozycja znika (jak „comments"), zamiast
-      // pokazywać każdemu wpisowi „0 wyświetleń". Trasa publiczna licznika
-      // jeszcze nie podaje - ma go tylko próbka podglądu buildera.
-      const f = new Intl.NumberFormat(uiLocale(lang)).format(ctx.viewCount as number);
+    } else if (it === "views" && views !== null) {
+      const f = new Intl.NumberFormat(uiLocale(lang)).format(views);
       parts.push({
         key: "views",
         node: (
@@ -126,7 +125,6 @@ export function PostStatsView({ items, separator = "•", lang = "pl", cls }: Po
         ),
       });
     }
-    // "comments" intentionally omitted - no comments aggregate in CurrentPostCtx yet.
   }
 
   if (parts.length === 0) return null;
@@ -264,7 +262,7 @@ interface LoginOutProps {
 }
 
 export function LoginOutView({
-  loginHref = "/auth",
+  loginHref = "/login",
   showAvatar = true,
   lang = "pl",
   cls,
@@ -283,40 +281,36 @@ export function LoginOutView({
   const name = meta.display_name ?? meta.name ?? null;
 
   const baseCls =
-    "inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors";
+    "cms-button inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted transition-colors";
 
   if (!email) {
     return (
-      <AppLink href={loginHref} className={`${baseCls} ${cls ?? ""}`}>
+      <AppLink href={loginHref} data-icon-inherit="" className={`${baseCls} ${cls ?? ""}`}>
         <LogIn className="w-4 h-4" aria-hidden />
         <span>{t.signIn}</span>
       </AppLink>
     );
   }
 
-  const initial = (name ?? email).charAt(0).toUpperCase();
-
   return (
     <div className={`inline-flex items-center gap-2 ${cls ?? ""}`}>
       {showAvatar ? (
-        avatar ? (
-          <img
-            src={avatar}
-            alt={name ?? email}
-            loading="lazy"
-            decoding="async"
-            className="w-7 h-7 rounded-full object-cover border border-border"
-          />
-        ) : (
-          <span className="w-7 h-7 rounded-full bg-muted text-foreground inline-flex items-center justify-center text-xs font-semibold">
-            {initial}
-          </span>
-        )
+        <PersonPhoto
+          src={avatar}
+          px={28}
+          alt={name ?? email}
+          className="w-7 h-7 rounded-full object-cover border border-border"
+          fallback={
+            <span className="w-7 h-7 rounded-full bg-muted text-foreground inline-flex items-center justify-center text-xs font-semibold">
+              {(name ?? email).charAt(0).toUpperCase()}
+            </span>
+          }
+        />
       ) : null}
       <span className="text-sm text-foreground hidden sm:inline truncate max-w-[160px]">
         {name ?? email}
       </span>
-      <button type="button" onClick={signOut} className={baseCls}>
+      <button type="button" onClick={signOut} data-icon-inherit="" className={baseCls}>
         <LogOut className="w-4 h-4" aria-hidden />
         <span>{t.signOut}</span>
       </button>
@@ -376,7 +370,7 @@ export function MorePostsView({
       aria-label={h}
     >
       <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground mb-3">{h}</h3>
-      <ul className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <ul role="list" className="not-prose grid gap-3" style={fitColumns(4, 120)}>
         {posts.map((p) => {
           const title =
             (lang === "pl" ? p.title_pl : p.title_en) ?? p.title_pl ?? p.title_en ?? p.slug;

@@ -1,14 +1,16 @@
 // Publiczne renderery dla Phase 4 batch 11 (sekcje marketingowe).
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
+import { linkHref } from "@/lib/content/linkAddress";
 import { AppLink } from "@/components/atoms/AppLink";
 import { DeferredFrame } from "@/components/atoms/DeferredFrame";
+import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import { safeImageUrl } from "@/lib/sanitize";
 import { CAROUSEL_INTERVAL_RANGE, clampAnimationMs } from "@/lib/blocks/animationRanges";
-import { MapPin } from "lucide-react";
+import { MapPin, Pause, Play } from "lucide-react";
 import { BlockSliderArrow } from "./BlockSliderArrow";
 import "@/lib/i18n-public";
 
@@ -60,12 +62,15 @@ export function HeroView({
   // w rendererze) - z cudzysłowem zakodowanym, żeby `");position:fixed` nie
   // stał się drugą deklaracją stylu w HTML z serwera.
   const bg = safeImageUrl(bgImage).replace(/["\\\n\r]/g, encodeURIComponent);
+  if (![bg, eyebrow, title, subtitle, ctaLabel, secondaryLabel].some(Boolean)) return null;
   const isCenter = align === "center";
   const ov = Math.max(0, Math.min(90, overlay));
   return (
     <section
       className={[
-        "relative overflow-hidden rounded-2xl",
+        // `flex`: warstwa treści ma wysokość całej sekcji także wtedy, gdy ta
+        // wynika z `min-height` - procent wysokości się do niej nie liczy.
+        "relative flex overflow-hidden rounded-2xl",
         HERO_HEIGHT_CLS[height],
         bg ? "bg-cover bg-center" : "bg-gradient-to-br from-primary/15 via-background to-muted",
         cls ?? "",
@@ -77,7 +82,7 @@ export function HeroView({
       ) : null}
       <div
         className={[
-          "relative h-full w-full p-6 md:p-12 flex flex-col justify-center",
+          "relative w-full p-6 md:p-12 flex flex-col justify-center",
           isCenter ? "items-center text-center" : "items-start text-left",
         ].join(" ")}
       >
@@ -85,27 +90,28 @@ export function HeroView({
           {eyebrow ? (
             <div
               className={[
-                "inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide",
+                "inline-block px-3 py-1 rounded-[6px] text-xs font-semibold uppercase tracking-wide",
                 bg ? "bg-white/10 text-white backdrop-blur" : "bg-primary/10 text-primary",
               ].join(" ")}
             >
               {eyebrow}
             </div>
           ) : null}
+          {/* H2: H1 strony to tytuł wpisu. */}
           {title ? (
-            <h1
+            <h2
               className={[
                 "font-serif text-3xl md:text-5xl lg:text-6xl font-bold leading-tight",
                 bg ? "text-white" : "text-foreground",
               ].join(" ")}
             >
               {title}
-            </h1>
+            </h2>
           ) : null}
           {subtitle ? (
             <p
               className={[
-                "text-base md:text-lg leading-relaxed",
+                "text-base md:text-lg leading-relaxed whitespace-pre-line",
                 bg ? "text-white/90" : "text-muted-foreground",
               ].join(" ")}
             >
@@ -117,7 +123,7 @@ export function HeroView({
               {ctaLabel && ctaHref ? (
                 <AppLink
                   href={ctaHref}
-                  className="inline-flex items-center justify-center px-5 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+                  className="border border-transparent inline-flex items-center justify-center px-5 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
                 >
                   {ctaLabel}
                 </AppLink>
@@ -126,7 +132,7 @@ export function HeroView({
                 <AppLink
                   href={secondaryHref}
                   className={[
-                    "inline-flex items-center justify-center px-5 py-3 rounded-lg border text-sm font-semibold transition-colors",
+                    "cms-button inline-flex items-center justify-center px-5 py-3 rounded-lg border text-sm font-semibold transition-colors",
                     bg
                       ? "border-white/30 text-white hover:bg-white/10"
                       : "border-border text-foreground hover:bg-muted",
@@ -148,16 +154,22 @@ export function HeroView({
 type CtaVariant = "primary" | "muted" | "gradient" | "outline";
 
 const CTA_CONTAINER: Record<CtaVariant, string> = {
-  primary: "bg-primary text-primary-foreground",
+  primary: "bg-brand text-brand-foreground",
   muted: "bg-muted text-foreground",
-  gradient: "bg-gradient-to-br from-primary via-primary/80 to-primary/60 text-primary-foreground",
+  gradient: "bg-brand text-brand-foreground",
   outline: "border-2 border-primary text-foreground",
 };
 
+/** Jaśnieje (w ciemnym motywie ciemnieje) ku tłu strony; ciemny napis pozostaje czytelny. */
+const CTA_GRADIENT: CSSProperties = {
+  backgroundImage:
+    "linear-gradient(to bottom right, transparent, color-mix(in oklab, var(--background) 30%, transparent))",
+};
+
 const CTA_BUTTON: Record<CtaVariant, string> = {
-  primary: "bg-primary-foreground text-primary hover:bg-primary-foreground/90",
+  primary: "bg-white text-brand-foreground hover:bg-white/90",
   muted: "bg-primary text-primary-foreground hover:bg-primary/90",
-  gradient: "bg-white text-primary hover:bg-white/90",
+  gradient: "bg-white text-brand-foreground hover:bg-white/90",
   outline: "bg-primary text-primary-foreground hover:bg-primary/90",
 };
 
@@ -178,6 +190,8 @@ export function CtaSectionView({
   variant = "primary",
   cls,
 }: CtaSectionProps) {
+  const hasButton = ctaLabel && ctaHref;
+  if (!title && !description && !hasButton) return null;
   return (
     <section
       className={[
@@ -185,16 +199,20 @@ export function CtaSectionView({
         CTA_CONTAINER[variant],
         cls ?? "",
       ].join(" ")}
+      style={variant === "gradient" ? CTA_GRADIENT : undefined}
+      data-own-color={variant === "primary" || variant === "gradient" ? "" : undefined}
     >
       {title ? <h2 className="font-serif text-2xl md:text-3xl font-bold">{title}</h2> : null}
       {description ? (
-        <p className="max-w-2xl text-sm md:text-base opacity-90">{description}</p>
+        <p className="max-w-2xl text-sm md:text-base opacity-90 whitespace-pre-line">
+          {description}
+        </p>
       ) : null}
-      {ctaLabel && ctaHref ? (
+      {hasButton ? (
         <AppLink
           href={ctaHref}
           className={[
-            "mt-2 inline-flex items-center justify-center px-6 py-3 rounded-lg text-sm font-semibold transition-colors",
+            "cms-button mt-2 inline-flex items-center justify-center px-6 py-3 rounded-lg text-sm font-semibold transition-colors",
             CTA_BUTTON[variant],
           ].join(" ")}
         >
@@ -220,6 +238,17 @@ const ASPECT_CLS: Record<string, string> = {
   "1:1": "aspect-square",
   "21:9": "aspect-[21/9]",
 };
+
+/**
+ * Podpis na zdjęciu karuzeli. Długi zostawia boki strzałkom i na telefonie maleje. Na zdjęciu
+ * węższym niż 16rem strzałki zabierałyby mu dwie trzecie miejsca, więc zostają same kropki.
+ */
+const CAROUSEL_CSS = `[data-image-carousel]{container-type:inline-size}
+@container (max-width:32rem){
+[data-caption=long]{padding-inline:3.5rem;padding-top:.5rem;font-size:min(max(.75rem,3vw),var(--tt-fs-sm,.875rem))!important}}
+@container (max-width:16rem){
+[data-image-carousel] .eh-slider-arrow{display:none}
+[data-caption]{padding-inline:.75rem;padding-top:.5rem;font-size:.75rem!important}}`;
 
 /** Pole slajdu jako tekst: napis albo liczba; obiekt z importu to brak wartości. */
 function slideText(v: Json | undefined): string {
@@ -257,13 +286,15 @@ export function ImageCarouselView({
           url: slideText(o.url),
           alt: slideText(o.alt),
           caption: slideText(o.caption),
-          href: slideText(o.href),
+          href: linkHref(o.href),
         };
       })
       .filter((s) => s.url.length > 0);
   }, [items]);
   const [rawIdx, setIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
+  // Zatrzymanie przyciskiem trwa, a mysz i fokus wstrzymują tylko na chwilę.
+  const [stopped, setStopped] = useState(false);
+  const [held, setHeld] = useState(false);
   const total = parsed.length;
   // Lista skrócona w podglądzie na żywo nie może zostawić indeksu poza nią.
   const idx = total > 0 ? rawIdx % total : 0;
@@ -281,26 +312,35 @@ export function ImageCarouselView({
   // przeglądarka odpala NATYCHMIAST (karuzela skakała w pętli), oraz `NaN`.
   const intervalMs = clampAnimationMs(interval, CAROUSEL_INTERVAL_RANGE);
 
+  // Dopiero podpis dłuższy niż wiersz telefonu sięga strzałek w połowie zdjęcia.
+  const longCaption = total > 1 && parsed.some((s) => s.caption.length > 30);
+
   // Bramka ruchu (P3.5): automat rusza dopiero po pierwszej interakcji albo w
   // punkcie ciszy strony - pierwszy przeskok = otwarcie + pełny interwał.
-  const motion = useMotionGate(Boolean(autoplay) && total > 1);
+  const automatic = Boolean(autoplay) && total > 1;
+  const motion = useMotionGate(automatic);
+  const running = automatic && motion && !stopped && !held;
   useEffect(() => {
-    if (!autoplay || !motion || paused || total < 2) return;
+    if (!running) return;
     const t = window.setInterval(() => setIdx((cur) => (cur + 1) % total), intervalMs);
     return () => window.clearInterval(t);
-  }, [autoplay, motion, paused, intervalMs, total]);
+  }, [running, intervalMs, total]);
 
   if (total === 0) return null;
   const aspectCls = ASPECT_CLS[aspect] ?? ASPECT_CLS["16:9"];
 
   return (
     <div
+      data-image-carousel=""
       className={`eh-block-slider relative overflow-hidden rounded-2xl ${cls ?? ""}`}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
       role="region"
       aria-roledescription={t("blocksUi.carouselRole", { lng: lang })}
     >
+      <WidgetStyleSheet name="nes-image-carousel" css={CAROUSEL_CSS} />
       <div className={`relative w-full ${aspectCls} bg-muted`}>
         {parsed.map((s, i) => {
           const visible = i === idx;
@@ -313,8 +353,11 @@ export function ImageCarouselView({
                 className="w-full h-full object-cover"
               />
               {s.caption ? (
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-sm text-white">
-                  {s.caption}
+                <div
+                  data-caption={longCaption ? "long" : ""}
+                  className={`absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-gradient-to-t from-black/70 to-transparent p-4 text-sm text-white ${total > 1 ? "pb-6" : ""}`}
+                >
+                  <div className="overflow-y-auto">{s.caption}</div>
                 </div>
               ) : null}
             </>
@@ -322,7 +365,8 @@ export function ImageCarouselView({
           return (
             <div
               key={i}
-              aria-hidden={!visible}
+              // `inert`: link niewidocznego slajdu nie przyjmuje fokusu.
+              inert={!visible}
               className={[
                 "absolute inset-0 transition-opacity duration-500",
                 visible ? "opacity-100" : "opacity-0 pointer-events-none",
@@ -357,7 +401,9 @@ export function ImageCarouselView({
             onClick={() => go(1)}
             className="absolute right-3 top-1/2 -translate-y-1/2"
           />
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+          {/* Kropka ma 6 px, ale pole dotyku 24 px (WCAG 2.5.8). `w-6`, bo `min-width` zeruje
+              na telefonie arkusz artykułu i kropki zlewały się ze sobą. */}
+          <div className="absolute bottom-1 left-1/2 flex max-w-full -translate-x-1/2 items-center">
             {parsed.map((_, i) => (
               <button
                 key={i}
@@ -365,13 +411,33 @@ export function ImageCarouselView({
                 onClick={() => setIdx(i)}
                 aria-label={t("blocksUi.carouselSlide", { lng: lang, n: i + 1 })}
                 aria-current={i === idx}
-                className={[
-                  "h-1.5 rounded-full transition-all",
-                  i === idx ? "w-6 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80",
-                ].join(" ")}
-              />
+                className="group/dot flex h-6 w-6 items-center justify-center"
+              >
+                <span
+                  className={[
+                    "h-1.5 rounded-full transition-all",
+                    i === idx ? "w-6 bg-white" : "w-1.5 bg-white/50 group-hover/dot:bg-white/80",
+                  ].join(" ")}
+                />
+              </button>
             ))}
           </div>
+          {automatic ? (
+            <button
+              type="button"
+              onClick={() => setStopped((now) => !now)}
+              aria-label={t(stopped ? "blocksUi.carouselPlay" : "blocksUi.carouselPause", {
+                lng: lang,
+              })}
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-black/40 text-white hover:bg-black/60"
+            >
+              {stopped ? (
+                <Play className="h-4 w-4" aria-hidden />
+              ) : (
+                <Pause className="h-4 w-4" aria-hidden />
+              )}
+            </button>
+          ) : null}
         </>
       ) : null}
     </div>

@@ -1,203 +1,104 @@
-// Sortable wrapper for a block row. Uses @dnd-kit/sortable.
-// Owns: drag handle, hover toolbar (move/duplicate/remove), selection styling,
-// and a permanent "size badge" (jak `TREŚĆ - MAX 960PX` w LayoutScaffold) który
-// pokazuje typ bloku oraz zmierzoną szerokość x wysokość - dostępny dla każdego
-// bloku w CMS builderze wpisów.
-
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+// Wiersz bloku w kanwie: zaznaczenie, uchwyt przeciągania, pasek działań i menu
+// prawego przycisku. Sam wygląd i gesty - co robi działanie, wie wołający.
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
-import {
-  ChevronUp,
-  ChevronDown,
-  Copy,
-  Trash2,
-  GripVertical,
-  Link as LinkIcon,
-  Check,
-} from "@/lib/lucide-shim";
-import { IconButton } from "../atoms/IconButton";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuRadioGroup,
-  ContextMenuRadioItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-
-import type { BlockVariantOption } from "@/lib/blocks/variants";
-
-type BlockIcon = React.ComponentType<{ className?: string }>;
-
-/** Pozycja menu „Przekształć w" (jak w WP: akapit -> nagłówek/lista/cytat…). */
-export interface BlockTransformOption {
-  type: string;
-  label: string;
-  icon: BlockIcon;
-}
+import { EyeOff, GripVertical } from "lucide-react";
+import type { PanelIcon } from "@/components/admin/editor-panel/types";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { isEditableTarget } from "@/lib/blocks/selectionDom";
+import { cn } from "@/lib/utils";
+import { BlockContextMenu } from "./BlockContextMenu";
+import type { BlockMenu } from "./blockMenu";
+import { BlockToolbar } from "./BlockToolbar";
+import { BlockToolbarSlotProvider } from "./BlockToolbarSlot";
 
 interface Props {
   id: string;
-  index: number;
-  total: number;
+  /** Nazwa bloku w języku panelu. */
+  label: string;
+  icon?: PanelIcon;
   active: boolean;
-  /** Blok objęty zaznaczeniem wielokrotnym (Ctrl/Cmd+A). */
+  /** Blok objęty zaznaczeniem wielu bloków. */
   selected?: boolean;
-  /** Etykieta typu bloku widoczna w stałym badge'u (np. "AKAPIT", "OBRAZ"). */
-  typeLabel?: string;
-  /** Ikona bieżącego typu - trigger menu „Przekształć w" w toolbarze. */
-  typeIcon?: BlockIcon;
-  /** Klik w blok; zdarzenie niesie modyfikatory (Shift/Ctrl = multi-select). */
-  onSelect: (e?: React.MouseEvent) => void;
-  onMove: (dir: -1 | 1) => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
-  variants?: BlockVariantOption[] | null;
-  currentVariant?: string;
-  onVariantChange?: (v: string) => void;
-  /** Dostępne transformacje typu (puste/undefined = menu ukryte). */
-  transforms?: BlockTransformOption[];
-  onTransform?: (type: string) => void;
+  /** Blok w kontenerze - mniejsze marginesy na uchwyt. */
+  nested?: boolean;
+  /** Blok ukryty na stronie: przygaszony, z oznaczeniem. */
+  hidden?: boolean;
+  /** Blok bez pola tekstowego: Tab wchodzi na niego samego. */
+  focusable?: boolean;
+  menu: BlockMenu;
+  /** Klik w blok; zdarzenie niesie Shift i Ctrl/Cmd (zaznaczanie wielu). */
+  onSelect: (e?: MouseEvent) => void;
+  /** Klawisz wciśnięty, gdy fokus jest na samym bloku, nie w jego treści. */
+  onKeyDown?: (e: KeyboardEvent) => void;
   children: ReactNode;
 }
 
-export function SortableBlockItem(props: Props) {
+export function SortableBlockItem({
+  id,
+  label,
+  icon,
+  active,
+  selected = false,
+  nested = false,
+  hidden = false,
+  focusable = false,
+  menu,
+  onSelect,
+  onKeyDown,
+  children,
+}: Props) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: props.id,
+    id,
   });
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  const [toolbarPos, setToolbarPos] = useState<{
-    left: number;
-    top: number;
-    placement: "top" | "bottom";
-  }>({ left: 0, top: 0, placement: "top" });
-
-  const setRefs = (node: HTMLDivElement | null) => {
-    setNodeRef(node);
-    containerRef.current = node;
-  };
-
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    const toolbar = toolbarRef.current;
-    if (!container || !toolbar) return;
-
-    const compute = () => {
-      const cRect = container.getBoundingClientRect();
-      const tRect = toolbar.getBoundingClientRect();
-      const margin = 8;
-      const vw = window.innerWidth;
-      // Prefer right-aligned to the container
-      let left = cRect.width - tRect.width - 4;
-      // Clamp within viewport horizontally relative to container origin
-      const absLeft = cRect.left + left;
-      if (absLeft < margin) left += margin - absLeft;
-      const absRight = cRect.left + left + tRect.width;
-      if (absRight > vw - margin) left -= absRight - (vw - margin);
-      // Vertical: place above unless not enough room, then below
-      const spaceAbove = cRect.top;
-      const placement: "top" | "bottom" = spaceAbove < tRect.height + margin ? "bottom" : "top";
-      const top = placement === "top" ? -tRect.height - 4 : cRect.height + 4;
-      setToolbarPos({ left, top, placement });
-    };
-
-    compute();
-    const ro = new ResizeObserver(compute);
-    ro.observe(container);
-    ro.observe(toolbar);
-    window.addEventListener("scroll", compute, true);
-    window.addEventListener("resize", compute);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("scroll", compute, true);
-      window.removeEventListener("resize", compute);
-    };
-  }, []);
-
-  // Ciągły pomiar szerokosci x wysokosci bloku (bez zaokrąglania w dół do 0,
-  // gdy element jeszcze się nie zamountował). Aktualizacja przez
-  // ResizeObserver - badge zawsze zna aktualne rozmiary renderu.
-  const [size, setSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => {
-      const r = el.getBoundingClientRect();
-      setSize({ w: Math.round(r.width), h: Math.round(r.height) });
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.45 : 1,
-  };
-
-  const [copied, setCopied] = useState(false);
-  const copyId = async () => {
-    try {
-      await navigator.clipboard.writeText(props.id);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* noop */
-    }
-  };
-
-  const [transformOpen, setTransformOpen] = useState(false);
-  const hasTransforms = Boolean(props.transforms?.length && props.onTransform);
-  const TypeIcon = props.typeIcon;
-
-  const transformItems = (onPick: (type: string) => void) =>
-    (props.transforms ?? []).map((option) => {
-      const OptionIcon = option.icon;
-      return (
-        <button
-          key={option.type}
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onPick(option.type);
-          }}
-          className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-accent text-left"
-        >
-          <OptionIcon className="w-4 h-4 text-muted-foreground" />
-          {option.label}
-        </button>
-      );
-    });
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState("");
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
+  const dragLabel = t("blocks.actions.dragNamed", { name: label });
 
   return (
-    <ContextMenu>
+    <ContextMenu
+      onOpenChange={(open) => {
+        const rect = open ? rowRef.current?.getBoundingClientRect() : null;
+        if (rect) setSize(`${Math.round(rect.width)}×${Math.round(rect.height)} px`);
+      }}
+    >
       <ContextMenuTrigger asChild>
         <div
-          ref={setRefs}
-          style={style}
-          data-block-id={props.id}
-          onClick={props.onSelect}
-          onContextMenu={() => props.onSelect()}
-          aria-selected={props.selected || undefined}
-          data-block-selected={props.selected ? "true" : undefined}
-          className={`group relative pl-8 pr-3 pt-2 pb-2 scroll-mt-24 rounded-sm ${
-            props.active
-              ? "before:absolute before:left-0 before:top-1 before:bottom-1 before:w-0.5 before:bg-foreground before:rounded"
-              : ""
-          } ${props.selected ? "bg-foreground/10 ring-1 ring-foreground/20" : ""}`.trim()}
+          ref={(node) => {
+            setNodeRef(node);
+            rowRef.current = node;
+          }}
+          style={{ transform: CSS.Translate.toString(transform), transition }}
+          role="group"
+          aria-label={selected ? t("blocks.selection.row", { name: label }) : label}
+          tabIndex={focusable ? 0 : -1}
+          data-block-id={id}
+          data-active={active || undefined}
+          data-block-selected={selected || undefined}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(e);
+          }}
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget) onKeyDown?.(e);
+          }}
+          onContextMenu={(e) => {
+            // Kontener nie otwiera swojego menu pod menu bloku, który jest w nim.
+            e.stopPropagation();
+            onSelect();
+          }}
+          className={cn(
+            // Bez odstępów w pionie: marginesy bloków zlewają się przez wiersz jak na stronie,
+            // a ramkę i pole kliknięcia nad i pod blokiem daje `::before` (`admin-styles.css`).
+            "block-row group/row relative scroll-mt-24",
+            nested ? "pl-6 pr-1" : "pl-8 pr-3",
+            isDragging && "opacity-45",
+          )}
         >
           <button
             type="button"
@@ -205,230 +106,40 @@ export function SortableBlockItem(props: Props) {
             {...listeners}
             onClick={(e) => {
               e.stopPropagation();
-              props.onSelect();
+              onSelect();
             }}
-            title={t("blocks.actions.drag")}
-            aria-label={t("blocks.actions.drag")}
-            className="absolute left-1 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-accent cursor-grab active:cursor-grabbing"
+            title={dragLabel}
+            aria-label={dragLabel}
+            className={cn(
+              "absolute top-1/2 flex h-7 w-5 -translate-y-1/2 cursor-grab items-center justify-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-muted active:cursor-grabbing",
+              "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 pointer-coarse:opacity-60",
+              nested ? "left-0" : "left-1.5",
+              active && "opacity-100",
+            )}
           >
-            <GripVertical className="w-3.5 h-3.5" />
+            <GripVertical className="h-4 w-4" />
           </button>
-
-          {/* Badge typu/rozmiaru bloku ukryty - informacja dostępna w menu kontekstowym. */}
-
+          {active ? <BlockToolbar icon={icon} menu={menu} slotRef={setToolbarSlot} /> : null}
+          {hidden ? (
+            <span className="absolute right-1 top-1 z-10 inline-flex items-center gap-1 rounded-[6px] bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+              <EyeOff className="h-3 w-3" />
+              {t("blocks.selection.hidden")}
+            </span>
+          ) : null}
           <div
-            ref={toolbarRef}
-            style={{ left: toolbarPos.left, top: toolbarPos.top }}
-            onClick={(e) => e.stopPropagation()}
-            aria-hidden={!props.active}
-            data-widget-toolbar="block"
-            className={`absolute flex max-w-[min(100%,calc(100vw-1.5rem))] flex-wrap items-center gap-1 z-50 bg-popover border border-border rounded-md shadow-lg px-1 py-0.5 transition-all duration-150 ${
-              props.active
-                ? "opacity-100 visible pointer-events-auto translate-y-0"
-                : "opacity-0 invisible pointer-events-none translate-y-1"
-            }`}
+            className={cn("relative", hidden && "opacity-40")}
+            // W polu tekstowym prawy przycisk zostaje przeglądarce: tam są
+            // podpowiedzi pisowni.
+            onContextMenu={(e) => {
+              if (isEditableTarget(e.target)) e.stopPropagation();
+            }}
           >
-            {hasTransforms && (
-              <>
-                <Popover open={transformOpen} onOpenChange={setTransformOpen}>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => e.stopPropagation()}
-                      title={t("blocks.transform.menuLabel")}
-                      aria-label={t("blocks.transform.menuLabel")}
-                      className="flex items-center gap-0.5 px-1.5 h-6 rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-                    >
-                      {TypeIcon ? <TypeIcon className="w-3.5 h-3.5" /> : null}
-                      <ChevronDown className="w-3 h-3" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    className="w-56 p-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <p className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {t("blocks.transform.menuLabel")}
-                    </p>
-                    <div className="max-h-72 overflow-y-auto">
-                      {transformItems((type) => {
-                        setTransformOpen(false);
-                        props.onTransform?.(type);
-                      })}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-                <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-              </>
-            )}
-
-            {props.variants && props.variants.length > 1 && props.onVariantChange && (
-              <>
-                <div
-                  className="flex items-center gap-0.5"
-                  role="group"
-                  aria-label={t("blocks.actions.variant")}
-                >
-                  {props.variants.map((v) => {
-                    const isCurrent = v.key === props.currentVariant;
-                    return (
-                      <button
-                        key={v.key}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!isCurrent) props.onVariantChange!(v.key);
-                        }}
-                        aria-pressed={isCurrent}
-                        title={v.label}
-                        className={`px-2 h-6 text-[11px] font-medium rounded transition-colors ${
-                          isCurrent
-                            ? "bg-foreground text-background"
-                            : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                        }`}
-                      >
-                        {v.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-              </>
-            )}
-
-            <IconButton
-              disabled={props.index === 0}
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onMove(-1);
-              }}
-              title={t("blocks.actions.up")}
-              aria-label={t("blocks.actions.up")}
-            >
-              <ChevronUp className="w-3 h-3" />
-            </IconButton>
-            <IconButton
-              disabled={props.index === props.total - 1}
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onMove(1);
-              }}
-              title={t("blocks.actions.down")}
-              aria-label={t("blocks.actions.down")}
-            >
-              <ChevronDown className="w-3 h-3" />
-            </IconButton>
-            <IconButton
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onDuplicate();
-              }}
-              title={t("blocks.actions.duplicate")}
-              aria-label={t("blocks.actions.duplicate")}
-            >
-              <Copy className="w-3 h-3" />
-            </IconButton>
-            <IconButton
-              danger
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onRemove();
-              }}
-              title={t("blocks.actions.remove")}
-              aria-label={t("blocks.actions.remove")}
-            >
-              <Trash2 className="w-3 h-3" />
-            </IconButton>
+            <BlockToolbarSlotProvider value={toolbarSlot}>{children}</BlockToolbarSlotProvider>
           </div>
-
-          {props.children}
         </div>
       </ContextMenuTrigger>
-
-      <ContextMenuContent className="w-60">
-        <ContextMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          {props.typeLabel || t("blocks.actions.block")}
-          {size.w && size.h ? ` · ${size.w}×${size.h}px` : ""}
-        </ContextMenuLabel>
-        <ContextMenuSeparator />
-
-        {props.variants && props.variants.length > 1 && props.onVariantChange && (
-          <>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>{t("blocks.actions.variant")}</ContextMenuSubTrigger>
-              <ContextMenuSubContent>
-                <ContextMenuRadioGroup
-                  value={props.currentVariant ?? ""}
-                  onValueChange={(v) => props.onVariantChange?.(v)}
-                >
-                  {props.variants.map((v) => (
-                    <ContextMenuRadioItem key={v.key} value={v.key}>
-                      {v.label}
-                    </ContextMenuRadioItem>
-                  ))}
-                </ContextMenuRadioGroup>
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-            <ContextMenuSeparator />
-          </>
-        )}
-
-        {hasTransforms && (
-          <>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>{t("blocks.transform.menuLabel")}</ContextMenuSubTrigger>
-              <ContextMenuSubContent className="max-h-72 overflow-y-auto">
-                {(props.transforms ?? []).map((option) => {
-                  const OptionIcon = option.icon;
-                  return (
-                    <ContextMenuItem
-                      key={option.type}
-                      onSelect={() => props.onTransform?.(option.type)}
-                    >
-                      <OptionIcon className="w-3.5 h-3.5 mr-2" />
-                      {option.label}
-                    </ContextMenuItem>
-                  );
-                })}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-            <ContextMenuSeparator />
-          </>
-        )}
-
-        <ContextMenuItem disabled={props.index === 0} onSelect={() => props.onMove(-1)}>
-          <ChevronUp className="w-3.5 h-3.5 mr-2" />
-          {t("blocks.actions.up")}
-        </ContextMenuItem>
-        <ContextMenuItem
-          disabled={props.index === props.total - 1}
-          onSelect={() => props.onMove(1)}
-        >
-          <ChevronDown className="w-3.5 h-3.5 mr-2" />
-          {t("blocks.actions.down")}
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={() => props.onDuplicate()}>
-          <Copy className="w-3.5 h-3.5 mr-2" />
-          {t("blocks.actions.duplicate")}
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => void copyId()}>
-          {copied ? (
-            <Check className="w-3.5 h-3.5 mr-2" />
-          ) : (
-            <LinkIcon className="w-3.5 h-3.5 mr-2" />
-          )}
-          {t("blocks.actions.copyId")}
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem
-          className="text-destructive focus:text-destructive"
-          onSelect={() => props.onRemove()}
-        >
-          <Trash2 className="w-3.5 h-3.5 mr-2" />
-          {t("blocks.actions.remove")}
-        </ContextMenuItem>
+      <ContextMenuContent className="w-64">
+        <BlockContextMenu label={label} size={size} menu={menu} />
       </ContextMenuContent>
     </ContextMenu>
   );

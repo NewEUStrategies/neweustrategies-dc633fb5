@@ -703,7 +703,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT conversation_id FROM public.conversation_participants WHERE user_id = auth.uid()
 $$;
 
--- 20261223230100. W stanie koncowym uzywana WYLACZNIE przez
+-- 20261224230100. W stanie koncowym uzywana WYLACZNIE przez
 -- polityki kanalow realtime, ktorych ta atrapa nie odtwarza; stoi tu, bo
 -- zadanie wprost o nia prosi i bo jej cialo jest samodzielnym dowodem, ze
 -- czlonkostwo w rozmowie liczy sie TYLKO w obrebie wlasnego tenanta.
@@ -749,7 +749,7 @@ GRANT EXECUTE ON FUNCTION public.is_super_admin(uuid) TO authenticated, service_
 --   conversations, conversation_participants, conversation_nicknames,
 --   expert_inmails  -> tylko SELECT (zapis idzie WYLACZNIE przez RPC)
 --   messages        -> SELECT, INSERT bez kolumn czasu, UPDATE tylko tresci
---                      (20261223230300: daty stawia serwer)
+--                      (20261224230300: daty stawia serwer)
 --   message_reactions -> SELECT, INSERT, UPDATE samej emotki, DELETE
 --   message_stars, user_blocks -> SELECT, INSERT, DELETE
 -- --------------------------------------------------------------------------

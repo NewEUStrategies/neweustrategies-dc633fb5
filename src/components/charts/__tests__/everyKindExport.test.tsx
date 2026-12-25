@@ -106,6 +106,19 @@ describe("eksport rysunku - każdy rodzaj", () => {
     });
   }
 
+  it("plik z powiększenia ma w kluczu każdą serię raz, choć legendy na stronie są dwie", async () => {
+    const { container } = renderKind("bar");
+    fireEvent.click(screen.getByRole("button", { name: "Powiększ wykres" }));
+    expect(container.querySelectorAll(".neh-legend")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Zapisz wykres jako PNG" }).at(-1)!);
+    await waitFor(() => expect(eksport.svgDoPng).toHaveBeenCalledTimes(1));
+    expect((eksport.svgDoPng.mock.calls[0][1].klucz ?? []).map((w) => w.label)).toEqual([
+      "Wynik 2025",
+      "Wynik 2024",
+      "Zmiana",
+    ]);
+  });
+
   it("tarcza dokłada do PNG klucz z wycinkami i udziałami (nie ma legendy ramy)", async () => {
     renderKind("donut");
     fireEvent.click(screen.getByRole("button", { name: "Zapisz wykres jako PNG" }));

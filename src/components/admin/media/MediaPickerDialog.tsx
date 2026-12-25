@@ -59,7 +59,7 @@ import {
   FolderPlus,
 } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toastError";
@@ -593,7 +593,7 @@ export function MediaPickerDialog({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("adminTeamMedia.mediaPicker.searchPlaceholder")}
-              className="pl-8 h-8 text-xs placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="pl-8 text-xs placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-primary/40"
             />
           </div>
           <Popover
@@ -610,7 +610,7 @@ export function MediaPickerDialog({
                 role="combobox"
                 aria-expanded={folderPickerOpen}
                 aria-label={t("adminTeamMedia.mediaPicker.folderFilter")}
-                className="h-8 min-w-[190px] max-w-[260px] justify-between gap-2 rounded-[6px] border-border/70 bg-background/80 px-2.5 text-xs font-medium shadow-sm backdrop-blur-md hover:border-primary/40 hover:bg-muted/60 focus-visible:ring-primary/30"
+                className="min-w-[190px] max-w-[260px] justify-between gap-2 border-border/70 bg-background/80 px-2.5 text-xs font-medium shadow-sm backdrop-blur-md hover:border-primary/40 hover:bg-muted/60 focus-visible:ring-primary/30"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <Folder className="size-3.5 shrink-0 text-primary" aria-hidden />
@@ -648,7 +648,7 @@ export function MediaPickerDialog({
                     value={folderQuery}
                     onChange={(event) => setFolderQuery(event.target.value)}
                     placeholder={t("adminTeamMedia.mediaPicker.folderSearchPlaceholder")}
-                    className="h-8 rounded-[6px] border-border/70 bg-background/70 pl-8 pr-2 text-xs placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-primary/30"
+                    className="rounded-[6px] border-border/70 bg-background/70 pl-8 pr-2 text-xs placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-primary/30"
                   />
                 </div>
               </div>
@@ -661,7 +661,7 @@ export function MediaPickerDialog({
                   type="button"
                   variant="ghost"
                   onClick={() => setNewFolderOpen(true)}
-                  className="h-8 w-full justify-start gap-2 rounded-[6px] px-2.5 text-xs text-primary"
+                  className="h-8 w-full justify-start gap-2 px-2.5 text-xs text-primary"
                 >
                   <FolderPlus className="size-3.5" aria-hidden />
                   {t("adminTeamMedia.mediaPicker.createFolder")}
@@ -673,7 +673,7 @@ export function MediaPickerDialog({
                     role="option"
                     aria-selected={folder === "all"}
                     onClick={() => selectFolder("all")}
-                    className={`h-8 w-full justify-start gap-2 rounded-[6px] px-2.5 text-xs ${
+                    className={`h-8 w-full justify-start gap-2 px-2.5 text-xs ${
                       folder === "all"
                         ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -704,7 +704,7 @@ export function MediaPickerDialog({
                       }}
                       onDragLeave={() => setDragTargetFolder(null)}
                       onDrop={onFolderDrop(path)}
-                      className={`h-8 w-full justify-start gap-2 rounded-[6px] px-2.5 text-xs ${
+                      className={`h-8 w-full justify-start gap-2 px-2.5 text-xs ${
                         dragTargetFolder === path
                           ? "bg-primary/15 text-primary ring-1 ring-primary/40"
                           : selected
@@ -740,8 +740,7 @@ export function MediaPickerDialog({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-8 text-xs"
+            className="text-xs"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -771,11 +770,10 @@ export function MediaPickerDialog({
                 if (event.key === "Escape") setNewFolderOpen(false);
               }}
               placeholder={t("adminTeamMedia.mediaPicker.folderNamePlaceholder")}
-              className="h-8 min-w-0 flex-1 text-xs"
+              className="min-w-0 flex-1 text-xs"
             />
             <Button
               type="button"
-              size="sm"
               disabled={!newFolderName.trim() || creatingFolder}
               onClick={() => void createNewFolder()}
             >
@@ -792,7 +790,6 @@ export function MediaPickerDialog({
               variant="ghost"
               aria-label={t("adminTeamMedia.mediaPicker.cancel")}
               onClick={() => setNewFolderOpen(false)}
-              className="size-8"
             >
               <X className="size-3.5" />
             </Button>
@@ -864,7 +861,7 @@ export function MediaPickerDialog({
               />
             </div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:max-lg:grid-cols-5 lg:grid-cols-6 gap-2">
               {filtered.map((m) => {
                 const selected = selectedIds.has(m.id);
                 const isImg = m.mime_type?.startsWith("image/");
@@ -882,7 +879,7 @@ export function MediaPickerDialog({
                       onPick(brandedMediaUrl(m.public_url));
                       onOpenChange(false);
                     }}
-                    className={`relative h-auto aspect-square rounded-[6px] border overflow-hidden p-0 text-left transition-colors ${
+                    className={`relative h-auto aspect-square border overflow-hidden p-0 text-left transition-colors ${
                       selected
                         ? "border-brand ring-2 ring-brand/40"
                         : "border-border hover:border-brand/50"
@@ -948,7 +945,7 @@ export function MediaPickerDialog({
               value={filenameDraft}
               onChange={(e) => setFilenameDraft(e.target.value.slice(0, 255))}
               maxLength={255}
-              className="h-8 text-xs"
+              className="text-xs"
             />
             {pickedIsImage && (
               <>

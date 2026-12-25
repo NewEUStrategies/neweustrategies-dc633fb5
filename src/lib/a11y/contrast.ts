@@ -17,12 +17,36 @@ export function contrastRatio(foreground: string, background: string): number | 
   return a === null || b === null ? null : (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-export function readableForeground(background: string, preferred: string): string {
+/**
+ * Motyw, którego tekst jest czytelny na podanym tle. Nazwa jest zarazem klasą, która
+ * przywraca w kontenerze wszystkie kolory tego motywu. Pusta, gdy jasności tła nie da
+ * się policzyć (zmienna, przezroczystość).
+ */
+export function schemeOn(background: string): "light" | "dark" | "" {
   const light = luminance(background);
-  if (light === null) return preferred;
+  if (light === null) return "";
+  return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "light" : "dark";
+}
+
+export function readableForeground(background: string, preferred: string): string {
+  const scheme = schemeOn(background);
+  if (!scheme) return preferred;
   const ratio = contrastRatio(preferred, background);
   if (ratio !== null && ratio >= 4.5) return preferred;
-  return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#ffffff";
+  return scheme === "light" ? "#000000" : "#ffffff";
+}
+
+/** Domyślne wartości `--brand` i `--brand-foreground` - do liczenia kontrastu. */
+export const BRAND = "#fa9346";
+export const BRAND_INK = "#141414";
+
+/**
+ * Kolor napisu na tle, które redakcja wybrała bez koloru napisu. `variantInk` to kolor,
+ * który napis ma w tym miejscu domyślnie: `undefined` oznacza, że jest na tym tle czytelny.
+ */
+export function inkOn(background: string, variantInk = ""): string | undefined {
+  const ink = readableForeground(background, variantInk);
+  return ink === variantInk ? undefined : ink;
 }
 
 /** Brand fills stay orange; text uses the theme's readable orange ink. */

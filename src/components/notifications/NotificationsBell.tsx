@@ -374,7 +374,7 @@ export function NotificationsBell({ panelWidth = 340 }: NotificationsBellProps) 
                         <button
                           type="button"
                           onClick={() => markMany.mutate(unreadIds)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           aria-label={t("notifications.markRead")}
                           title={t("notifications.markRead")}
                         >
@@ -384,7 +384,7 @@ export function NotificationsBell({ panelWidth = 340 }: NotificationsBellProps) 
                         <button
                           type="button"
                           onClick={() => unreadOne.mutate(g.latest.id)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           aria-label={t("notifications.markUnread")}
                           title={t("notifications.markUnread")}
                         >

@@ -24,7 +24,7 @@ import {
   DonationsConfigSchema,
   type DonationsConfig,
 } from "@/lib/billing/donationsConfig";
-import { ensureI18n as ensureDonateI18n } from "@/lib/i18n-donate";
+import { ensureI18n as ensureDonateI18n } from "@/lib/i18n-admin-donations";
 import { DonationsRecordsPanel } from "./DonationsRecordsPanel";
 import { DonationsSummaryPanel } from "./DonationsSummaryPanel";
 
@@ -120,7 +120,7 @@ function invalidFieldLabels(issues: readonly z.ZodIssue[], t: TFunction): string
 
 export function AdminDonations() {
   // Rejestracja słownika w chunku KOMPONENTU trasy (nie w entry) - patrz
-  // komentarz przy ensureI18n w lib/i18n-donate.ts.
+  // komentarz przy ensureI18n w lib/i18n-admin-donations.ts.
   ensureDonateI18n();
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith("en") ? "en" : "pl";

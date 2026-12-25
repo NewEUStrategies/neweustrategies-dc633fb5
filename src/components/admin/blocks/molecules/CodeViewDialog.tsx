@@ -1,7 +1,7 @@
 // Widok kodu dokumentu (odpowiednik "Edytora kodu" z WP): markup Gutenberga
-// całego wpisu w aktywnym języku - do podglądu i skopiowania. Dzięki temu
-// treść jest w 100% przenośna: wklejenie tego markupu do WordPressa (lub
-// z powrotem do naszej kanwy) odtwarza bloki.
+// całego wpisu w aktywnym języku - do podglądu i skopiowania. Wklejony z powrotem
+// do naszej kanwy odtwarza każdy blok z ustawieniami, a w WordPressie te bloki,
+// które WordPress zna.
 
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -70,7 +70,7 @@ export function CodeViewDialog({ doc, lang, open, onOpenChange }: Props) {
           <button
             type="button"
             onClick={() => void copy()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 transition-opacity"
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 transition-opacity"
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             {t("blocks.codeView.copy")}

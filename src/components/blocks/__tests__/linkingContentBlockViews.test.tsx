@@ -17,7 +17,7 @@
 // warstwy danych) zastępujemy opcjami zapytania z danymi z testu; reszta to
 // publiczny `BlocksRenderer` z prawdziwym i18n i prawdziwy react-query.
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import type { Block, BlocksDoc, Json } from "@/lib/blocks/types";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
@@ -142,6 +142,28 @@ describe("cytat do udostępnienia na X", () => {
 });
 
 describe("podgląd linków", () => {
+  it("po najechaniu pokazuje własny obraz pozycji (imageSrc)", async () => {
+    const own = "https://cdn.example.com/okladka.png";
+    const { getByRole } = render(
+      <BlocksRenderer
+        doc={doc([
+          {
+            id: "lp",
+            type: "link-preview",
+            data: {
+              items: [{ url: "https://eur-lex.europa.eu/a", labelPl: "Dyrektywa", imageSrc: own }],
+              preview: true,
+            },
+          },
+        ])}
+      />,
+    );
+    fireEvent.pointerEnter(getByRole("link", { name: "Dyrektywa" }));
+    await waitFor(() =>
+      expect(document.querySelector("[data-link-preview-card] img")?.getAttribute("src")).toBe(own),
+    );
+  });
+
   const ITEMS: Json[] = [
     { url: "https://eur-lex.europa.eu/a", labelPl: "Dyrektywa", labelEn: "Directive" },
     { url: "javascript:alert(1)", labelPl: "Zło" },
@@ -201,7 +223,7 @@ describe("chmura tagów", () => {
       { slug: "energia", name: "Energia" },
     ];
     const { findByLabelText, getAllByRole } = renderWithQueryClient(
-      <TagCloudView count={12} showCount={false} lang="en" />,
+      <TagCloudView count={12} lang="en" />,
     );
     await findByLabelText("Tags");
     expect(getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([

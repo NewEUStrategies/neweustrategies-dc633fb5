@@ -117,7 +117,7 @@ describe("CoverOverlayCardView", () => {
     );
     const frame = card();
     expect(frame.style.borderRadius).toBe("20px");
-    expect(frame.style.maxWidth).toBe("600px");
+    expect(frame.style.width).toBe("600px");
     const ov = overlay();
     expect(ov.style.getPropertyValue("--coc-overlay-color")).toBe("#ff0000");
     expect(ov.style.getPropertyValue("--coc-overlay-top")).toBe("10%");
@@ -136,7 +136,7 @@ describe("CoverOverlayCardView", () => {
     );
     expect(overlay().style.getPropertyValue("--coc-overlay-top")).toBe("100%");
     expect(card().style.borderRadius).toBe("0px");
-    expect(card().style.maxWidth).toBe("");
+    expect(card().style.width).toBe("100vw");
     expect(
       card().querySelector<HTMLElement>(".coc-clamp")?.style.getPropertyValue("--coc-clamp-lines"),
     ).toBe("6");

@@ -52,6 +52,10 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+vi.mock("@/components/ui/select", async () =>
+  (await import("@/test/reactStubs")).radixSelectStub(await import("react")),
+);
+
 vi.mock("@/components/admin/analytics/ChartCard", () => ({
   ChartCard: (props: ChartCardProps) => {
     h.charts.push(props);
@@ -722,7 +726,7 @@ describe("GeoPanel", () => {
       target: { value: "DE" },
     });
     expect(h.maps.at(-1)?.config.focusCountries).toEqual(["PL", "DE"]);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Granice administracyjne" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Granice administracyjne" }));
     expect(h.maps.at(-1)?.config.showDivisions).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Świat" }));
     expect(h.maps.at(-1)?.config.focusCountries).toEqual([]);

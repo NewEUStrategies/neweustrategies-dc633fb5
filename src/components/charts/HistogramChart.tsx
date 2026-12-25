@@ -49,7 +49,12 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChartConfig } from "@/lib/charts/types";
-import { formatAxisTick, formatChartValue, type ChartLang } from "@/lib/charts/format";
+import {
+  formatAxisTick,
+  formatChartValue,
+  formatPercent,
+  type ChartLang,
+} from "@/lib/charts/format";
 import { linearScale, niceScale } from "@/lib/charts/scale";
 import {
   HISTOGRAM_MAX_BINS,
@@ -76,6 +81,7 @@ import {
 import { bandIndex, pointerToPlot } from "@/lib/charts/plot";
 import { resolveBarStyle, barStyleHasEdge } from "@/lib/charts/palette";
 import { estimateLabelWidth } from "@/lib/charts/measureText";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -86,14 +92,13 @@ import { ACCENT_EDGE_PX, kindSinglePaint } from "./kindPaint";
 import "@/lib/i18n-charts";
 
 /**
- * Ile etykiet krawędzi zmieści się bez nachodzenia. Liczba wyprowadzona
- * z geometrii, nie z gustu: etykieta liczby przy `FONT_AXIS` ma około 34 px
- * (pięć znaków plus powietrze), a pole rysunku około 660 px - czyli
- * dziewiętnaście etykiet stykałoby się bokami. Bierzemy co n-tą tak, żeby
- * odstęp nie spadł pod tę szerokość; pierwsza i ostatnia krawędź są ZAWSZE
- * podpisane, bo bez nich nie wiadomo, jaki zakres pokazuje rysunek.
+ * Najmniejszy odstęp środków dwóch podpisów krawędzi. Dłuższe liczby („18,5
+ * tys.") dostają więcej: odstęp liczy się wtedy z ich szerokości.
  */
 const EDGE_LABEL_MIN_PX = 34;
+
+/** Prześwit między dwiema liczbami pod osią. */
+const EDGE_LABEL_GAP = 4;
 
 /**
  * Klucze OBSERWACJI dla czytelnika, wypisane jawnie. Histogram nie ma tu
@@ -119,6 +124,9 @@ const READING_KEYS: Record<HistogramFormAdvice, string> = {
 /** Ile pikseli obwódki dzieli stykające się słupki. Patrz nagłówek pliku. */
 const TOUCHING_EDGE_PX = 1;
 
+/** Tyle nazw obserwacji mieści się w dymku; wszystkie są w tabeli danych. */
+const MEMBERS_IN_TIP = 8;
+
 interface HistogramChartProps {
   config: ChartConfig;
   lang: ChartLang;
@@ -142,13 +150,20 @@ export function HistogramChart({ config, lang, ariaLabel: nazwaZadana }: Histogr
     [scoped, lang],
   );
   const { ref: widthRef, width } = useContainerWidth<HTMLDivElement>();
+  const textWidth = useTextWidth();
   const { ref: revealRef, state: revealState } = useRevealOnScroll<HTMLDivElement>(config.animate, {
     onMount: true,
   });
   const [active, setActive] = useState<number | null>(null);
   const hintId = useId();
 
-  const model: HistogramModel = useMemo(() => histogramModelFromConfig(config), [config]);
+  const model: HistogramModel = useMemo(
+    () =>
+      histogramModelFromConfig(config, {
+        formatValue: (v) => formatChartValue(v, lang, config.unit),
+      }),
+    [config, lang],
+  );
   const bins = model.bins;
   const height = config.height;
 
@@ -201,12 +216,18 @@ export function HistogramChart({ config, lang, ariaLabel: nazwaZadana }: Histogr
     [config.palette, model.colorSlot],
   );
 
-  // Etykiety krawędzi: bierzemy co `krok`, ale pierwsza i ostatnia zawsze.
-  const edgeStep = useMemo(() => {
-    if (bins.length === 0 || rozpietosc <= 0) return 1;
-    const pxPerBin = innerW / bins.length;
-    return Math.max(1, Math.ceil(EDGE_LABEL_MIN_PX / Math.max(pxPerBin, 1)));
-  }, [bins.length, innerW, rozpietosc]);
+  // Etykiety krawędzi: co `edgeStep`, a pierwsza i ostatnia zawsze - bez nich
+  // nie wiadomo, jaki zakres pokazuje rysunek. Maksimum stoi KOŃCEM na swojej
+  // krawędzi, więc sięga w lewo całą szerokością i liczba, która by na nie
+  // weszła (na prawo od `edgeLimit`), ustępuje mu miejsca.
+  const edgeLabels = [...bins.map((b) => b.from), geometry.dom.max].map((v) =>
+    formatAxisTick(v, lang),
+  );
+  const edgeW = Math.max(...edgeLabels.map((label) => textWidth(label, FONT_AXIS)));
+  const edgeStep = Math.ceil(
+    (Math.max(EDGE_LABEL_MIN_PX, edgeW + EDGE_LABEL_GAP) * Math.max(1, bins.length)) / innerW,
+  );
+  const edgeLimit = along(geometry.dom.max) - edgeW * 1.5 - EDGE_LABEL_GAP;
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (bins.length === 0) return;
@@ -348,7 +369,7 @@ export function HistogramChart({ config, lang, ariaLabel: nazwaZadana }: Histogr
         },
         {
           name: t("frame.share"),
-          value: `${(czynne.share * 100).toFixed(1)}%`,
+          value: formatPercent(czynne.share, lang),
           colorSlot: null,
         },
         // GĘSTOŚĆ W DYMKU TYLKO WTEDY, GDY TO ONA NIESIE WYSOKOŚĆ. Przy
@@ -369,7 +390,11 @@ export function HistogramChart({ config, lang, ariaLabel: nazwaZadana }: Histogr
           ? [
               {
                 name: t("histogram.table.members"),
-                value: czynne.members.join(", "),
+                value:
+                  czynne.members.slice(0, MEMBERS_IN_TIP).join(", ") +
+                  (czynne.members.length > MEMBERS_IN_TIP
+                    ? ` +${czynne.members.length - MEMBERS_IN_TIP}`
+                    : ""),
                 colorSlot: null,
               },
             ]
@@ -499,21 +524,21 @@ export function HistogramChart({ config, lang, ariaLabel: nazwaZadana }: Histogr
 
           {/* Etykiety KRAWĘDZI, nie środków pasm - bo oś jest ciągła i to
               krawędzie są liczbami, które czytelnik odczytuje. Pierwsza
-              i ostatnia zawsze, żeby zakres rysunku był jawny. */}
+              i ostatnia zawsze, żeby zakres rysunku był jawny - w kolumnie,
+              w której się nie mieszczą, pierwsza odsuwa się w lewo. */}
           {bins.map((b, i) => {
-            const pokaz = i % edgeStep === 0;
-            if (!pokaz) return null;
+            if (i > 0 && (i % edgeStep !== 0 || along(b.from) > edgeLimit)) return null;
             return (
               <text
                 key={`e${b.index}`}
-                x={along(b.from)}
+                x={Math.min(along(b.from), edgeLimit)}
                 y={PAD_TOP + innerH + 16}
                 textAnchor="middle"
                 fontSize={FONT_AXIS}
                 fill="var(--chart-ink3)"
                 className="tabular-nums"
               >
-                {formatAxisTick(b.from, lang)}
+                {edgeLabels[i]}
               </text>
             );
           })}
@@ -525,7 +550,7 @@ export function HistogramChart({ config, lang, ariaLabel: nazwaZadana }: Histogr
             fill="var(--chart-ink3)"
             className="tabular-nums"
           >
-            {formatAxisTick(geometry.dom.max, lang)}
+            {edgeLabels[bins.length]}
           </text>
 
           {/* Warstwa trafień - jedna na całe pole, jak w kartezjańskim. */}

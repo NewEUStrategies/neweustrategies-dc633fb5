@@ -4,18 +4,19 @@
 // szklana karta z inline'owym numerem, tytułem, awatarem i imieniem autora.
 // Dane pochodzą z tego samego zapytania co `news-ticker`, więc prefetch,
 // cache i de-duplikacja wpisów na stronie działają identycznie.
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { useUsedPostIds } from "@/lib/builder/usedPostIds";
+import { usePagePosts } from "@/lib/builder/usedPostIds";
 import { AppLink } from "@/components/atoms/AppLink";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { hasAuthorByline, resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
-import { dedupeAndSlice, type Lang } from "@/lib/builder/postListQuery";
+import type { Lang } from "@/lib/builder/postListQuery";
 import { asBool, asNum, asStr } from "@/lib/content-model/contentValue";
 import { WIDGET_SHEET_PRECEDENCE } from "./widgetStyleSheets";
+import { rewindTicker, TICKER_BADGE_BG, TICKER_TITLE_BOX, tickerStillCss } from "./tickerWindow";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import {
   newsTickerQueryOptions,
@@ -45,13 +46,20 @@ export function buildTrendingKeyframes(slots: number, animName: string): string 
     frames += `${start.toFixed(2)}%,${end.toFixed(2)}%{transform:translate3d(0,${y.toFixed(2)}%,0)}`;
   }
   frames += `100%{transform:translate3d(0,${(-((steps * 100) / slots)).toFixed(2)}%,0)}`;
-  return `@keyframes ${animName}{0%{transform:translate3d(0,0,0)}${frames}}
-    @media (prefers-reduced-motion: reduce){
-      [data-trending-now] [style*="animation"]{animation:none !important}
-    }`;
+  return `@keyframes ${animName}{0%{transform:translate3d(0,0,0)}${frames}}${tickerStillCss("[data-trending-now]")}`;
 }
 
-export function TrendingNowView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+const NO_POSTS: readonly TickerPost[] = [];
+
+export function TrendingNowView({
+  c,
+  lang,
+  widgetId,
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  widgetId?: string;
+}) {
   const { t } = useTranslation();
   const badge = readStr(c, `badge_${lang}`) || readStr(c, "badge_pl") || t("trendingTicker.badge");
   const displayLimit = newsTickerDisplayLimit(c);
@@ -66,24 +74,14 @@ export function TrendingNowView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const showIndex = asBool(c.showIndex, true);
   const uniqueOnPage = asBool(c.uniqueOnPage, false);
 
-  const used = useUsedPostIds();
   const { data, isLoading } = useQuery(newsTickerQueryOptions(c, lang));
-  const fetched: TickerPost[] = data ?? [];
 
-  const [excludeIds, setExcludeIds] = useState<readonly string[]>([]);
-  useEffect(() => {
-    if (!uniqueOnPage) return;
-    setExcludeIds(used.getSnapshot());
-  }, [uniqueOnPage, used, data]);
-
-  const rows: TickerPost[] = uniqueOnPage
-    ? dedupeAndSlice(fetched, excludeIds, displayLimit)
-    : fetched.slice(0, displayLimit);
-
-  const visibleIdsKey = rows.map((r) => r.id).join(",");
-  useEffect(() => {
-    if (visibleIdsKey) used.register(visibleIdsKey.split(","));
-  }, [visibleIdsKey, used]);
+  const rows = usePagePosts({
+    widgetId,
+    rows: data ?? NO_POSTS,
+    limit: displayLimit,
+    unique: uniqueOnPage,
+  });
 
   // Bramka ruchu (P3.5): nieskończona rotacja jest w HTML z SSR, więc tor
   // nosi `data-motion-loop` (pauza do pierwszej interakcji albo punktu ciszy);
@@ -119,15 +117,27 @@ export function TrendingNowView({ c, lang }: { c: WidgetContent; lang: Lang }) {
       data-trending-now
       role="marquee"
       aria-label={badge}
-      className="flex w-full items-stretch gap-0 overflow-hidden rounded-2xl shadow-[0_18px_40px_-28px_color-mix(in_oklab,var(--foreground)_60%,transparent)]"
-      style={{ fontFamily: "var(--font-display)" }}
+      // W wąskiej kolumnie etykieta staje nad oknem z wpisem.
+      className="flex w-full flex-wrap overflow-hidden rounded-2xl border border-border bg-card"
+      style={{
+        fontFamily: "var(--font-display)",
+        boxShadow: "0 18px 40px -28px color-mix(in oklab, var(--foreground) 60%, transparent)",
+      }}
     >
-      <span className="flex shrink-0 items-center gap-2 rounded-l-2xl bg-[linear-gradient(135deg,var(--brand),color-mix(in_oklab,var(--brand)_65%,white))] px-5 text-[13px] font-black uppercase tracking-[0.14em] text-brand-foreground">
+      <span
+        data-icon-inherit=""
+        className="flex grow flex-wrap items-center justify-center gap-x-2 py-2 text-center text-[13px] font-black uppercase tracking-[0.14em] text-brand-foreground"
+        style={{ background: TICKER_BADGE_BG, paddingInline: "min(1.25rem, 5%)" }}
+      >
         <Flame className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="whitespace-nowrap">{badge}</span>
+        <span>{badge}</span>
       </span>
 
-      <div className="relative min-w-0 flex-1 overflow-hidden rounded-r-2xl border border-l-0 border-border bg-card">
+      <div
+        className="relative h-12 min-w-0 overflow-hidden"
+        style={{ flex: "999 1 14rem" }}
+        onBlur={rewindTicker}
+      >
         <div
           className="flex flex-col"
           data-motion-loop={keyframes ? "" : undefined}
@@ -161,18 +171,21 @@ export function TrendingNowView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                     ? ({ "--abl-title-fs": `${TRENDING_TITLE_PX}px` } as CSSProperties)
                     : undefined
                 }
-                className="group flex h-12 shrink-0 items-center gap-3 px-5 transition-colors hover:bg-muted/40"
+                className="group flex h-12 shrink-0 flex-wrap content-start items-center gap-x-3 overflow-hidden px-5 transition-colors hover:bg-muted/40"
               >
-                {showIndex ? (
-                  <span className="shrink-0 text-[15px] font-bold tabular-nums text-[var(--brand)]">
-                    {String((i % rows.length) + 1).padStart(2, "0")}
+                {/* Autor, który nie mieści się obok tytułu, zawija się pod wiersz i znika. */}
+                <span className="flex h-12 min-w-0 items-center gap-3" style={TICKER_TITLE_BOX}>
+                  {showIndex ? (
+                    <span className="shrink-0 text-[15px] font-bold tabular-nums text-[var(--brand)]">
+                      {String((i % rows.length) + 1).padStart(2, "0")}
+                    </span>
+                  ) : null}
+                  <span
+                    data-title-root
+                    className="min-w-0 line-clamp-2 text-[15px] font-bold leading-tight tracking-tight text-foreground transition-colors group-hover:text-[var(--brand-ink)]"
+                  >
+                    {title(p)}
                   </span>
-                ) : null}
-                <span
-                  data-title-root
-                  className="min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-foreground transition-colors group-hover:text-[var(--brand-ink)]"
-                >
-                  {title(p)}
                 </span>
                 {withAuthor ? (
                   <span

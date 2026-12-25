@@ -268,7 +268,7 @@ export function ClubBoardScreen({ clubId, canPost }: { clubId: string; canPost: 
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-7 shrink-0 rounded-lg px-2 text-[11px]"
+                        className="h-7 shrink-0 px-2 text-[11px]"
                         disabled={close.isPending}
                         onClick={() =>
                           close.mutate(row.id, {
@@ -302,7 +302,6 @@ export function ClubBoardScreen({ clubId, canPost }: { clubId: string; canPost: 
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-lg"
                 disabled={page === 0}
                 onClick={() => setPage((current) => Math.max(0, current - 1))}
               >
@@ -315,7 +314,6 @@ export function ClubBoardScreen({ clubId, canPost }: { clubId: string; canPost: 
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-lg"
                 disabled={page + 1 >= pages}
                 onClick={() => setPage((current) => current + 1)}
               >

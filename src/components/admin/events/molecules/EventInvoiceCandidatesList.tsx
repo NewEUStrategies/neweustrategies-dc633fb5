@@ -464,7 +464,7 @@ function BookPaymentForm({
           id={inputId}
           value={amount}
           inputMode="decimal"
-          className="h-8 w-36"
+          className="w-36"
           disabled={record.isPending}
           aria-invalid={!valid}
           onChange={(event) => setAmount(event.target.value)}
@@ -473,10 +473,10 @@ function BookPaymentForm({
       <p className="min-w-0 flex-1 text-xs text-muted-foreground">
         {t("adminEventInvoices.candidates.bookPaymentHint")}
       </p>
-      <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+      <Button type="button" variant="ghost" onClick={onDone}>
         {t("adminEventInvoices.candidates.bookPaymentCancel")}
       </Button>
-      <Button type="submit" size="sm" disabled={!valid || record.isPending}>
+      <Button type="submit" disabled={!valid || record.isPending}>
         {t("adminEventInvoices.candidates.bookPaymentSave")}
       </Button>
     </form>

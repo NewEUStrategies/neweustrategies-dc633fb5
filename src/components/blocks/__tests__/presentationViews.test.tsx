@@ -341,7 +341,7 @@ describe("PricingTableView", () => {
 });
 
 describe("TimelineView", () => {
-  it("lista uporządkowana: data, tytuł, opis jako tekst; puste pola bez pustych węzłów", () => {
+  it("lista uporządkowana: data, tytuł, opis jako tekst; pusty wpis nie rysuje kropki na osi", () => {
     const { container } = render(
       <TimelineView
         items={[
@@ -352,12 +352,11 @@ describe("TimelineView", () => {
       />,
     );
     const steps = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(steps).toHaveLength(3);
+    expect(steps).toHaveLength(2);
     expect(steps[0].querySelector("time")?.textContent).toBe("2024");
     expect(within(steps[0]).getByRole("heading", { name: "Start" })).toBeInTheDocument();
     expect(within(steps[0]).getByText("Pierwszy raport")).toBeInTheDocument();
     expect(steps[1].querySelector("time")).toBeNull();
-    expect(steps[2].querySelector("time, h3, p")).toBeNull();
     expect(container.querySelector("em")).toBeNull();
   });
 

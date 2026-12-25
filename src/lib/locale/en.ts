@@ -181,6 +181,7 @@ export const en = {
       sidebar: "sidebar",
       inFeed: "in the post list",
       footerSlideup: "bottom bar",
+      inline: "on the page",
     },
     dismiss: "Close ad",
   },

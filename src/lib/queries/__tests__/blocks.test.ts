@@ -3,8 +3,8 @@
 // the loader warms a cache entry nobody reads (and crawlers get skeletons).
 import { describe, expect, it, vi } from "vitest";
 import type { BlocksDoc } from "@/lib/blocks/types";
+import { blockQueryOptionsList } from "@/lib/blocks/prefetch";
 import {
-  blockQueryOptionsList,
   calendarTarget,
   latestPostsBlockQueryOptions,
   morePostsBlockQueryOptions,

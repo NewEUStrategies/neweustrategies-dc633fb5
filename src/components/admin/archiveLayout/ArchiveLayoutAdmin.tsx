@@ -31,6 +31,7 @@ import { LAYOUT_REGISTRY, type LayoutVariant } from "@/components/archive/layout
 import { ImageUrlField } from "@/components/admin/auth/organisms/ImageUrlField";
 import { ArchiveLivePreview } from "./ArchiveLivePreview";
 import { moveWidget as moveWidgetIn, toggleWidget as toggleWidgetIn } from "./lib/widgetOrder";
+import "@/lib/i18n-admin-archive-layout";
 import "@/lib/i18n-archive-layout";
 
 interface Props {
@@ -185,7 +186,7 @@ export function ArchiveLayoutAdmin({ archiveType, sampleSlug }: Props) {
                   type="button"
                   onClick={() => set("layout_variant", num)}
                   aria-pressed={active}
-                  className={`text-left rounded-md border-2 p-2 transition ${
+                  className={`text-left rounded-[6px] border-2 p-2 transition ${
                     active
                       ? "border-brand ring-2 ring-brand/20"
                       : "border-border hover:border-foreground/30"
@@ -404,7 +405,7 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center gap-3 rounded-md border border-border bg-card/60 px-3 py-2 text-sm cursor-pointer">
+    <label className="flex items-center gap-3 rounded-[6px] border border-border bg-card/60 px-3 py-2 text-sm cursor-pointer">
       <Switch checked={checked} onCheckedChange={onChange} />
       <span className="flex-1">{label}</span>
     </label>
@@ -465,7 +466,6 @@ function NumberField({
         min={min}
         max={max}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-9"
       />
     </div>
   );

@@ -389,7 +389,7 @@ export function ClubInsights({ clubId }: { clubId: string }) {
                 <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums",
+                    "shrink-0 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] tabular-nums",
                     index === 0 && "bg-primary/10 text-primary",
                   )}
                 >

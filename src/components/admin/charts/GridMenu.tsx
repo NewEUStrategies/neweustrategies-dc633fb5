@@ -78,7 +78,7 @@ export function GridMenu({
           aria-label={label}
           aria-haspopup="menu"
           className={cn(
-            "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
+            "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground",
             triggerClassName,
           )}
         >

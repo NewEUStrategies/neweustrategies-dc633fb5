@@ -112,7 +112,7 @@ export function SeoTextField({
               bez tego puste pole z podpowiedzią wyglądało jak brak wartości. */}
           <span
             className={cn(
-              "rounded px-1.5 py-0.5 text-[10px] font-medium",
+              "rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium",
               ownValue ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
             )}
           >

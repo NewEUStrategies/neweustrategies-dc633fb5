@@ -1,6 +1,8 @@
 // Publiczne renderery dla Phase 4 batch 13 (konwersja / SEO).
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { htmlToPlainText } from "@/lib/sanitize";
 import { firstFrameVideoSrc, useGatedVideoAutoplay } from "@/lib/performance/motionGate";
 
@@ -43,9 +45,9 @@ export function StepListView({
   const list: StepLite[] = (Array.isArray(items) ? items : [])
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
-      return { title: String(o.title ?? ""), description: String(o.description ?? "") };
+      return { title: displayText(o.title), description: displayText(o.description) };
     })
-    .filter((s) => s.title);
+    .filter(hasContent);
   if (list.length === 0) return null;
   const numCls = [
     "inline-flex items-center justify-center w-10 h-10 shrink-0 font-bold text-sm",
@@ -61,7 +63,7 @@ export function StepListView({
             {title}
           </h2>
         ) : null}
-        <ol className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ol role="list" {...tileGrid(Math.min(4, list.length))} className="not-prose grid gap-6">
           {list.map((s, idx) => (
             <li key={idx} className="rounded-2xl border border-border bg-card p-6 space-y-3">
               <div className={numCls}>{idx + 1}</div>
@@ -83,7 +85,10 @@ export function StepListView({
       {title ? (
         <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
       ) : null}
-      <ol className="relative space-y-6 before:absolute before:left-5 before:top-2 before:bottom-2 before:w-px before:bg-border">
+      <ol
+        role="list"
+        className="not-prose relative space-y-6 before:absolute before:left-5 before:top-2 before:bottom-2 before:w-px before:bg-border"
+      >
         {list.map((s, idx) => (
           <li key={idx} className="relative flex gap-4">
             <div className={numCls}>{idx + 1}</div>
@@ -136,13 +141,16 @@ export function ComparisonTableView({
   const { t } = useTranslation();
   const yes = t("blocksUi.comparisonYes", { lng: lang });
   const no = t("blocksUi.comparisonNo", { lng: lang });
-  const cols: string[] = (Array.isArray(columns) ? columns : []).map((c) => String(c ?? ""));
+  const cols: string[] = (Array.isArray(columns) ? columns : []).map(displayText);
   const rowList = (Array.isArray(rows) ? rows : []).map((r) => {
     const o = (r ?? {}) as Record<string, Json>;
     const vs = Array.isArray(o.values) ? (o.values as Json[]) : [];
-    return { feature: String(o.feature ?? ""), values: vs.map((v) => String(v ?? "")) };
+    return { feature: displayText(o.feature), values: vs.map(displayText) };
   });
   if (cols.length === 0 || rowList.length === 0) return null;
+  if (![title, ...cols, ...rowList.flatMap((r) => [r.feature, ...r.values])].some(Boolean)) {
+    return null;
+  }
 
   return (
     <section className={`space-y-4 ${cls ?? ""}`}>
@@ -241,12 +249,15 @@ export function BannerImageView({
 }: BannerImageProps) {
   const aspectCls = BANNER_ASPECT[aspect] ?? BANNER_ASPECT["21:9"];
   const posCls = BANNER_POS[position] ?? BANNER_POS.left;
+  if (![image, title, description, ctaLabel].some(Boolean)) return null;
   const ov = Math.max(0, Math.min(90, overlay));
   const textCls = theme === "light" ? "text-foreground" : "text-white";
   const subCls = theme === "light" ? "text-muted-foreground" : "text-white/85";
 
   return (
-    <section className={`relative overflow-hidden rounded-2xl ${aspectCls} ${cls ?? ""}`}>
+    // `clip` i `grid`: proporcja jest wtedy wysokością minimalną, więc na telefonie
+    // sekcja rośnie razem z tekstem. Przy `hidden` albo `flex` ucina przycisk.
+    <section className={`relative grid overflow-clip rounded-2xl ${aspectCls} ${cls ?? ""}`}>
       {image ? (
         <img
           src={image}
@@ -265,7 +276,7 @@ export function BannerImageView({
         }}
         aria-hidden
       />
-      <div className={`relative h-full w-full p-6 md:p-10 flex flex-col justify-center ${posCls}`}>
+      <div className={`relative w-full p-6 md:p-10 flex flex-col justify-center ${posCls}`}>
         <div className="max-w-xl space-y-3">
           {title ? (
             <h2 className={`font-serif text-2xl md:text-4xl font-bold leading-tight ${textCls}`}>
@@ -273,16 +284,18 @@ export function BannerImageView({
             </h2>
           ) : null}
           {description ? (
-            <p className={`text-sm md:text-base leading-relaxed ${subCls}`}>{description}</p>
+            <p className={`text-sm md:text-base leading-relaxed whitespace-pre-line ${subCls}`}>
+              {description}
+            </p>
           ) : null}
           {ctaLabel && ctaHref ? (
             <AppLink
               href={ctaHref}
               className={[
-                "inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors mt-2",
+                "cms-button inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors mt-2",
                 theme === "light"
                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "bg-white text-foreground hover:bg-white/90",
+                  : "bg-white text-brand-foreground hover:bg-white/90",
               ].join(" ")}
             >
               {ctaLabel}
@@ -341,9 +354,10 @@ export function VideoHeroView({
   // albo - bez plakatu - pierwsza klatka, także na iOS (`firstFrameVideoSrc`).
   const videoRef = useRef<HTMLVideoElement | null>(null);
   useGatedVideoAutoplay(videoRef, autoplay && Boolean(src), src ?? "");
+  if (![src, poster, title, subtitle, ctaLabel].some(Boolean)) return null;
 
   return (
-    <section className={`relative overflow-hidden rounded-2xl ${heightCls} ${cls ?? ""}`}>
+    <section className={`relative flex overflow-hidden rounded-2xl ${heightCls} ${cls ?? ""}`}>
       {src ? (
         <video
           ref={videoRef}
@@ -372,18 +386,21 @@ export function VideoHeroView({
       <div className="absolute inset-0 bg-black" style={{ opacity: ov / 100 }} aria-hidden />
       <div
         className={[
-          "relative h-full w-full p-6 md:p-12 flex flex-col justify-center",
+          "relative w-full p-6 md:p-12 flex flex-col justify-center",
           isCenter ? "items-center text-center" : "items-start text-left",
         ].join(" ")}
       >
         <div className={`max-w-3xl ${isCenter ? "mx-auto" : ""} space-y-4`}>
+          {/* H2: H1 strony to tytuł wpisu. */}
           {title ? (
-            <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl font-bold leading-tight text-white">
+            <h2 className="font-serif text-3xl md:text-5xl lg:text-6xl font-bold leading-tight text-white">
               {title}
-            </h1>
+            </h2>
           ) : null}
           {subtitle ? (
-            <p className="text-base md:text-lg leading-relaxed text-white/90">{subtitle}</p>
+            <p className="text-base md:text-lg leading-relaxed text-white/90 whitespace-pre-line">
+              {subtitle}
+            </p>
           ) : null}
           {ctaLabel && ctaHref ? (
             <div className="pt-2">

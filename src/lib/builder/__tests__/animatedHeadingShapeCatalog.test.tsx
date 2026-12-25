@@ -34,7 +34,8 @@ function drawn(shape: unknown, mode: AnimatedHeadingConfig["mode"] = "highlight"
       }}
     />,
   );
-  const html = container.innerHTML;
+  // Nazwy klatek niosą identyfikator egzemplarza - tu liczy się sam rysunek.
+  const html = container.innerHTML.replace(/(h-0)-\w+/g, "$1");
   const hasSvg = container.querySelector("svg") !== null;
   unmount();
   return { html, hasSvg };

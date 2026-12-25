@@ -1,8 +1,8 @@
 // All builder tree mutations, extracted from Builder.tsx. The pure logic lives
 // in @/lib/builder/operations; this hook binds each op to the deep-clone +
 // history `update` cycle and owns the side effects that touch React state
-// (selection after insert, section-template prompt, focused-column memo).
-import { useCallback, useMemo, useRef } from "react";
+// (selection after insert, section-template prompt).
+import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { toast } from "sonner";
@@ -10,12 +10,14 @@ import { makeWidget } from "@/lib/builder/registry";
 import type {
   BuilderDocument,
   ColumnNode,
+  InnerSectionNode,
   SectionNode,
   WidgetNode,
   WidgetType,
   Device,
 } from "@/lib/builder/types";
 import type { History } from "@/hooks/useHistory";
+import { insertSections, insertWidgets } from "@/lib/builder/insertion";
 import * as ops from "@/lib/builder/operations";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 import { useSectionTemplates, type SectionTemplate } from "@/lib/builder/templates";
@@ -35,6 +37,14 @@ interface Args {
   setSelection: (s: Selection) => void;
   device: Device;
 }
+
+/** Napis kroku „Cofnij" po przesunięciu, zależny od rodzaju elementu. */
+const MOVED_LABEL: Record<ops.NodeKind, string> = {
+  section: "movedSection",
+  "inner-section": "movedInnerSection",
+  column: "movedColumn",
+  widget: "movedWidget",
+};
 
 export function useBuilderOperations({ history, doc, selection, setSelection, device }: Args) {
   const { t } = useTranslation();
@@ -78,37 +88,23 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
     [history],
   );
 
-  // ---------- focused column / add widget ----------
-  // `ops.columnForCanvasId`, a nie `ops.findColumn`: zaznaczenie rodzaju
-  // „column" niesie identyfikator, KTÓRY PODAŁA KANWA, a ten bywa
-  // identyfikatorem sekcji wewnętrznej (`data-col-id` stoi na SLOCIE dziecka
-  // sekcji - patrz opis resolwera). Kliknięcie w jej wyściółkę dawało wcześniej
-  // brak ogniska, więc widget wzięty z biblioteki KLIKNIĘCIEM lądował w nowej
-  // sekcji na samym dole dokumentu - podczas gdy PRZECIĄGNIĘTY na ten sam
-  // piksel trafiał tam, gdzie trzeba. Resolwer jest czysty, bo to `useMemo`.
-  const focusedColumn = useMemo<ColumnNode | null>(() => {
-    if (selection.kind === "column" && selection.id)
-      return ops.columnForCanvasId(doc, selection.id);
-    if (selection.kind === "widget" && selection.id)
-      return ops.findWidget(doc, selection.id)?.column ?? null;
-    const normalized = safeParseBuilderDoc(doc);
-    for (const s of normalized.sections)
-      for (const c of s.children) {
-        if (c.kind === "column") return c;
-        if (c.kind === "inner-section" && c.columns[0]) return c.columns[0];
-      }
-    return null;
-  }, [doc, selection]);
-
   // ---------- structural ops ----------
   // Labels feed the undo/redo toast so users see "Cofnięto: Dodano sekcję"
   // instead of a generic "Cofnięto".
+  //
+  // Wstawiona sekcja zostaje ZAZNACZONA - jak wstawiony widget: redaktor widzi,
+  // gdzie wylądowała, a następny widget z biblioteki trafia do niej.
+  const addSections = (sections: readonly SectionNode[], label: string) => {
+    update((d) => insertSections(d, sections, selection), { label });
+    if (sections[0]) setSelection({ kind: "section", id: sections[0].id });
+  };
   const addSection = (colsOrSpans: number | number[]) =>
-    update((d) => ops.addSection(d, colsOrSpans), { label: t("builder.ops.addedSection") });
+    addSections([ops.newSection(colsOrSpans)], t("builder.ops.addedSection"));
   const addContainer = (withTabs: boolean) =>
-    update((d) => ops.insertSectionNode(d, ops.newContainerSection(withTabs)), {
-      label: withTabs ? t("builder.ops.addedTabContainer") : t("builder.ops.addedContainer"),
-    });
+    addSections(
+      [ops.newContainerSection(withTabs)],
+      withTabs ? t("builder.ops.addedTabContainer") : t("builder.ops.addedContainer"),
+    );
   const insertContainerAt = (index: number, withTabs: boolean) =>
     update((d) => ops.insertContainerAt(d, index, withTabs), {
       label: withTabs ? t("builder.ops.addedTabContainer") : t("builder.ops.addedContainer"),
@@ -117,18 +113,11 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
     history.set(buildHomepageDocument(), { label: t("builder.ops.loadedHomepage") });
   }, [history, t]);
   const insertTemplateSection = (tpl: SectionTemplate) =>
-    update((d) => ops.insertSectionNode(d, ops.cloneSection(tpl.data)), {
-      label: t("builder.ops.insertedTemplate"),
-    });
+    addSections([ops.cloneSection(tpl.data)], t("builder.ops.insertedTemplate"));
   // Szablony startowe (wbudowane, wielosekcyjne): build() zwraca swieze
   // SectionNode z nowymi id, wiec wstawiamy bez klonowania.
   const insertStarterTemplate = (tpl: StarterTemplate) =>
-    update(
-      (d) => {
-        for (const s of tpl.build()) ops.insertSectionNode(d, s);
-      },
-      { label: t("builder.ops.insertedTemplate") },
-    );
+    addSections(tpl.build(), t("builder.ops.insertedTemplate"));
   const saveSectionAsTemplate = async (sid: string) => {
     const s = ops.findSection(doc, sid);
     if (!s) return;
@@ -145,8 +134,6 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
   };
   const removeSection = (id: string) =>
     update((d) => ops.removeSection(d, id), { label: t("builder.ops.removedSection") });
-  const moveSection = (id: string, dir: -1 | 1) =>
-    update((d) => ops.moveSection(d, id, dir), { label: t("builder.ops.movedSection") });
   const duplicateSection = (id: string) =>
     update((d) => ops.duplicateSection(d, id), { label: t("builder.ops.duplicatedSection") });
   const insertSectionAt = (index: number, colsOrSpans: number | number[]) =>
@@ -169,6 +156,12 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
     update((d) => ops.removeColumn(d, colId), { label: t("builder.ops.removedColumn") });
   const duplicateColumn = (colId: string) =>
     update((d) => ops.duplicateColumn(d, colId), { label: t("builder.ops.duplicatedColumn") });
+  const removeInnerSection = (id: string) =>
+    update((d) => ops.removeInnerSection(d, id), { label: t("builder.ops.removedInnerSection") });
+  const duplicateInnerSection = (id: string) =>
+    update((d) => ops.duplicateInnerSection(d, id), {
+      label: t("builder.ops.duplicatedInnerSection"),
+    });
   const removeWidget = (wid: string) =>
     update((d) => ops.removeWidget(d, wid), { label: t("builder.ops.removedWidget") });
   const duplicateWidget = (wid: string) =>
@@ -196,8 +189,16 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
       },
       { label: t("builder.ops.editSection"), coalesceKey: `s:${sid}` },
     );
-  // Jak w `focusedColumn`: `cid` przychodzi z zaznaczenia, więc może być
-  // identyfikatorem sekcji wewnętrznej.
+  const updateInnerSection = (id: string, mut: (s: InnerSectionNode) => void) =>
+    update(
+      (d) => {
+        const inner = ops.findInner(d, id);
+        if (inner) mut(inner);
+      },
+      { label: t("builder.ops.editSection"), coalesceKey: `i:${id}` },
+    );
+  // `columnForCanvasId`: `cid` przychodzi z zaznaczenia na kanwie, więc może
+  // być identyfikatorem sekcji wewnętrznej.
   const updateColumn = (cid: string, mut: (c: ColumnNode) => void) =>
     update(
       (d) => {
@@ -212,26 +213,15 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
   const makeNode = (type: WidgetType, global?: GlobalDragPayload): WidgetNode =>
     global ? makeGlobalInstance(global) : makeWidget(type);
 
-  const addWidgetToFocused = (type: WidgetType) => {
-    const w = makeWidget(type);
-    if (!focusedColumn)
-      update((d) => ops.addWidgetToNewSection(d, w), { label: t("builder.ops.addedWidget") });
-    else
-      update((d) => ops.addWidgetToColumn(d, focusedColumn.id, w), {
-        label: t("builder.ops.addedWidget"),
-      });
-    setSelection({ kind: "widget", id: w.id });
+  // Klik w bibliotece: miejsce wynika z zaznaczenia (`insertion.ts`).
+  const insertAtSelection = (widget: WidgetNode, label: string) => {
+    update((d) => insertWidgets(d, [widget], selection), { label });
+    setSelection({ kind: "widget", id: widget.id });
   };
-  const addGlobalWidgetToFocused = (g: Pick<GlobalWidget, "id" | "data">) => {
-    const w = makeGlobalInstance(g);
-    if (!focusedColumn)
-      update((d) => ops.addWidgetToNewSection(d, w), { label: t("builder.ops.addedGlobalWidget") });
-    else
-      update((d) => ops.addWidgetToColumn(d, focusedColumn.id, w), {
-        label: t("builder.ops.addedGlobalWidget"),
-      });
-    setSelection({ kind: "widget", id: w.id });
-  };
+  const addWidgetToFocused = (type: WidgetType) =>
+    insertAtSelection(makeWidget(type), t("builder.ops.addedWidget"));
+  const addGlobalWidgetToFocused = (g: Pick<GlobalWidget, "id" | "data">) =>
+    insertAtSelection(makeGlobalInstance(g), t("builder.ops.addedGlobalWidget"));
   const addWidgetToColumn = (colId: string, type: WidgetType, global?: GlobalDragPayload) => {
     const w = makeNode(type, global);
     update((d) => ops.addWidgetToColumn(d, colId, w), { label: t("builder.ops.addedWidget") });
@@ -375,6 +365,9 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
       t("builder.ops.movedWidgetToSection"),
     );
   };
+  const moveNode = (id: string, kind: ops.NodeKind, dir: -1 | 1) => {
+    runMove((d) => ops.moveByStep(d, id, dir), t(`builder.ops.${MOVED_LABEL[kind]}`));
+  };
   const moveSectionTo = (srcId: string, targetId: string, pos: "before" | "after") => {
     runMove((d) => ops.moveSectionTo(d, srcId, targetId, pos), t("builder.ops.movedSection"));
   };
@@ -384,7 +377,6 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
 
   return {
     update,
-    focusedColumn,
     addSection,
     addContainer,
     insertContainerAt,
@@ -393,7 +385,7 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
     insertStarterTemplate,
     saveSectionAsTemplate,
     removeSection,
-    moveSection,
+    moveNode,
     duplicateSection,
     insertSectionAt,
     addSectionToTab,
@@ -402,10 +394,13 @@ export function useBuilderOperations({ history, doc, selection, setSelection, de
     addColumn,
     removeColumn,
     duplicateColumn,
+    removeInnerSection,
+    duplicateInnerSection,
     removeWidget,
     duplicateWidget,
     updateWidget,
     updateSection,
+    updateInnerSection,
     updateColumn,
     addWidgetToFocused,
     addWidgetToColumn,

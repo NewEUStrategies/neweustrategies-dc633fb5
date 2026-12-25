@@ -117,7 +117,7 @@ export function ImageUrlField({
               className="absolute inset-0 w-full h-full object-cover"
             />
             {isFallback ? (
-              <span className="absolute top-2 left-2 z-10 rounded-full bg-black/70 text-white text-[10px] px-2 py-0.5 uppercase tracking-wider backdrop-blur">
+              <span className="absolute top-2 left-2 z-10 rounded-[6px] bg-black/70 text-white text-[10px] px-2 py-0.5 uppercase tracking-wider backdrop-blur">
                 {t("adminLoginSettings.defaultBadge")}
               </span>
             ) : null}
@@ -139,7 +139,7 @@ export function ImageUrlField({
           aria-describedby={describedBy === "" ? undefined : describedBy}
           className="flex-1"
         />
-        <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
+        <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>
           <Upload className="w-3.5 h-3.5 mr-1.5" aria-hidden /> {t("adminLoginSettings.pick")}
         </Button>
       </div>

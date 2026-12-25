@@ -147,7 +147,7 @@ export function EventListFilters({
               aria-selected={active}
               onClick={() => onTabChange(tab.key)}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
+                "flex shrink-0 items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                 active
                   ? "border-primary/40 bg-primary/10 text-foreground"
                   : "border-border/60 text-muted-foreground hover:text-foreground",
@@ -195,7 +195,7 @@ export function EventListFilters({
             className="w-full sm:w-44"
           />
           {hasFilters ? (
-            <Button variant="ghost" size="sm" onClick={onClear}>
+            <Button variant="ghost" onClick={onClear}>
               <X className="h-4 w-4" aria-hidden="true" />
               {clearLabel}
             </Button>

@@ -8,6 +8,8 @@
 // * `ResizeObserver` - obecny (obserwacja kontenera) i NIEOBECNY (gałąź
 //   `typeof ResizeObserver === "undefined"`, którą happy-dom wybiera domyślnie),
 // * nasłuch `resize` na oknie,
+// * `deviceFromWindow` - treść strony i wpisu bierze urządzenie z OKNA, nie z
+//   szerokości kolumny tekstu (840 px we wpisie to na komputerze nadal komputer),
 // * `device` podane właściwością wygrywa z pomiarem (przełącznik podglądu
 //   w panelu),
 // * `resolveSpan` i `resolveOrder` - WSZYSTKIE ramiona rezerwy responsywnej,
@@ -30,6 +32,7 @@
 // z testing-library pokazuje już stan PO korekcie. Zamierzonego PIERWSZEGO
 // renderu „desktop-first" (który chroni hydratację przed rozjazdem) tą drogą
 // zobaczyć nie można - dowodzi go osobno `renderToString` w tym samym pliku.
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -40,6 +43,7 @@ import "@/test/i18nReal";
 import { __resetBuilderDebugForTests } from "@/lib/builder/builderDebug";
 import { __resetFirstInteractionForTests } from "@/lib/performance/firstInteraction";
 import { __resetPostInteractionQueueForTests } from "@/lib/performance/postInteractionQueue";
+import { __resetViewportDeviceForTests } from "@/lib/performance/viewportDevice";
 import { BuilderRenderer } from "../BuilderRenderer";
 import {
   column,
@@ -240,6 +244,108 @@ describe("reakcja na zmianę rozmiaru", () => {
   });
 });
 
+describe("treść strony i wpisu: urządzenie z okna (`deviceFromWindow`)", () => {
+  /** Kolumna tekstu wpisu bez sidebara - węższa od progu „komputera". */
+  const KOLUMNA_WPISU = 840;
+  let przywrocSzerokosc: () => void;
+  let zmienOkno: (width: number) => void;
+
+  beforeEach(() => {
+    __resetViewportDeviceForTests();
+    przywrocSzerokosc = stubClientWidth(KOLUMNA_WPISU);
+    let okno = 0;
+    const sluchacze = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      media: query,
+      get matches() {
+        return okno >= Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity);
+      },
+      addEventListener: (_: string, listener: () => void) => sluchacze.add(listener),
+      removeEventListener: (_: string, listener: () => void) => sluchacze.delete(listener),
+    }));
+    zmienOkno = (width) => {
+      okno = width;
+      for (const listener of sluchacze) listener();
+    };
+  });
+
+  afterEach(() => {
+    cleanup();
+    __resetViewportDeviceForTests();
+    vi.unstubAllGlobals();
+    przywrocSzerokosc();
+  });
+
+  const tresc = () =>
+    renderWithQueryClient(
+      <BuilderRenderer
+        doc={doc([
+          section("s", [
+            column("c", [
+              widget("w-komputer", "heading", { advanced: hideOn({ desktop: true }) }),
+              widget("w-tablet", "heading", { advanced: hideOn({ tablet: true }) }),
+              widget("w-telefon", "heading", { advanced: hideOn({ mobile: true }) }),
+            ]),
+          ]),
+        ])}
+        lang="pl"
+        deviceFromWindow
+      />,
+    ).container;
+
+  it.each([
+    [1600, "desktop", ["T-w-tablet", "T-w-telefon"]],
+    [900, "tablet", ["T-w-komputer", "T-w-telefon"]],
+    [390, "mobile", ["T-w-komputer", "T-w-tablet"]],
+  ])("okno %i px to %s także w kolumnie 840 px", (width, oczekiwane, widoczne) => {
+    zmienOkno(width);
+    const container = tresc();
+    expect(urzadzenie(container)).toBe(oczekiwane);
+    for (const id of ["w-komputer", "w-tablet", "w-telefon"]) {
+      const text = `T-${id}`;
+      expect(container.textContent?.includes(text), text).toBe(widoczne.includes(text));
+    }
+  });
+
+  it("zmiana szerokości okna przełącza urządzenie", () => {
+    zmienOkno(1600);
+    const container = tresc();
+    act(() => zmienOkno(500));
+    expect(urzadzenie(container)).toBe("mobile");
+    act(() => zmienOkno(1100));
+    expect(urzadzenie(container)).toBe("desktop");
+  });
+
+  it("sekcja rozciągnięta wychodzi poza kolumnę tylko w treści strony", () => {
+    const rozciagnieta = doc([section("s", [column("c", [])])]);
+    rozciagnieta.sections[0].layout = { stretch: true };
+    const styl = (page: boolean) =>
+      renderWithQueryClient(
+        <BuilderRenderer doc={rozciagnieta} lang="pl" deviceFromWindow={page} />,
+      ).container.querySelector<HTMLElement>("[data-builder-renderer]")?.style;
+    expect(styl(true)?.overflowX).toBe("visible");
+    expect(styl(false)?.getPropertyValue("--nes-stretch")).toBe("50%");
+  });
+
+  it("bez tej właściwości (podgląd w panelu) nadal liczy się kontener", () => {
+    zmienOkno(1600);
+    const { container } = renderWithQueryClient(
+      <BuilderRenderer doc={doc([simpleSection("a")])} lang="pl" />,
+    );
+    expect(urzadzenie(container)).toBe("tablet");
+  });
+
+  it.each([
+    "src/components/content/ContentRenderer.tsx",
+    "src/components/home/molecules/HomeBuilderContent.tsx",
+    "src/components/archive/TaxonomyPage.tsx",
+  ])("%s rysuje treść strony, więc bierze urządzenie z okna", (path) => {
+    const element = /<BuilderRenderer[\s\S]*?\/>/.exec(readFileSync(path, "utf8"))?.[0] ?? "";
+    expect(element).toContain("lcpOwner");
+    expect(element).toContain("deviceFromWindow");
+  });
+});
+
 describe("PIERWSZY render jest desktop-first (dowód przez renderToString)", () => {
   it("serwerowy render telefonu i tak emituje data-device=desktop", () => {
     // Determinizm pierwszego renderu to warunek hydratacji: gdyby klient policzył
@@ -287,7 +393,7 @@ describe("resolveSpan - rezerwa responsywna szerokości kolumn", () => {
 
   it("telefon: inline `grid-column` zostaje desktopowe (F13) - układ jednej kolumny narzuca CSS", () => {
     // `span.mobile` nigdy nie wygrywał na telefonie: `[data-device="mobile"]
-    // [data-column-slot]{grid-column:1/-1!important}` (i `auto` dla kart osób).
+    // [data-column-slot]{grid-column:auto!important}` w wierszu o jednej kolumnie.
     // Inline zostaje więc takie jak w HTML serwera (desktop) i przełączenie
     // urządzenia go nie przepisuje.
     const { container } = renderWithQueryClient(
@@ -316,7 +422,8 @@ describe("resolveSpan - rezerwa responsywna szerokości kolumn", () => {
     );
     const slots = [...container.querySelectorAll<HTMLElement>("[data-column-slot]")];
     const wewnetrzne = slots.filter((el) => !el.hasAttribute("data-col-id"));
-    expect(wewnetrzne.map((el) => el.style.gridColumn)).toEqual(["span 6", "span 4"]);
+    // 6 i 4 dwunaste to ta sama proporcja co 3 i 2.
+    expect(wewnetrzne.map((el) => el.style.gridColumn)).toEqual(["span 3", "span 2"]);
   });
 });
 
@@ -401,9 +508,9 @@ describe("resolveOrder - kolejność kolumn", () => {
 
 describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", () => {
   it.each([
-    [1, "repeat(2, minmax(0, 1fr))"],
-    [3, "repeat(6, minmax(0, 1fr))"],
-    [6, "repeat(12, minmax(0, 1fr))"],
+    [1, "repeat(1, minmax(0, 1fr))"],
+    [3, "repeat(3, minmax(0, 1fr))"],
+    [6, "repeat(6, minmax(0, 1fr))"],
   ])("%i kolumn po 2: na telefonie inline jak na desktopie - %s", (ile, oczekiwane) => {
     const kolumny = Array.from({ length: ile }, (_, i) =>
       column(`k${i}`, [widget(`w${i}`)], { span: { desktop: 2 } }),
@@ -430,7 +537,7 @@ describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", ()
     expect(row?.style.gridTemplateColumns).toBe("repeat(12, minmax(0, 1fr))");
   });
 
-  it("na desktopie siatka trzyma sumę spanów, nie liczbę kolumn", () => {
+  it("na desktopie siatka trzyma proporcje spanów, nie liczbę kolumn", () => {
     const { container } = renderWithQueryClient(
       <BuilderRenderer
         doc={doc([
@@ -444,7 +551,9 @@ describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", ()
       />,
     );
     const row = container.querySelector<HTMLElement>("[data-columns-row]");
-    expect(row?.style.gridTemplateColumns).toBe("repeat(12, minmax(0, 1fr))");
+    expect(row?.style.gridTemplateColumns).toBe("repeat(3, minmax(0, 1fr))");
+    expect(slot(container, "a")?.style.gridColumn).toBe("span 1");
+    expect(slot(container, "b")?.style.gridColumn).toBe("span 2");
   });
 
   it("sekcja ZAGNIEŻDŻONA na telefonie: inline jak na desktopie (domyślny span 6)", () => {
@@ -461,7 +570,7 @@ describe("siatka kolumn na telefonie (F13: inline desktopowe, układ z CSS)", ()
     );
     const wiersze = [...container.querySelectorAll<HTMLElement>("[data-columns-row]")];
     expect(wiersze).toHaveLength(2);
-    expect(wiersze[1].style.gridTemplateColumns).toBe("repeat(24, minmax(0, 1fr))");
+    expect(wiersze[1].style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
   });
 
   it("przełączenie desktop -> telefon (pomiar kontenera) nie przepisuje inline stylu wierszy ani kolumn (K16)", async () => {

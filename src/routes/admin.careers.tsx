@@ -711,7 +711,7 @@ function AdminCareersPage() {
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
-                className={`rounded px-2 py-1 text-[11px] ${
+                className={`rounded-[6px] px-2 py-1 text-[11px] ${
                   filter === f ? "bg-brand text-brand-foreground" : "hover:bg-muted"
                 }`}
               >
@@ -732,7 +732,7 @@ function AdminCareersPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={L.search}
-              className="h-8 text-xs"
+              className="text-xs"
             />
             <AdminSelect
               aria-label={L.stage}
@@ -779,7 +779,7 @@ function AdminCareersPage() {
                   </p>
                   {m.pipeline && (
                     <span
-                      className={`mt-1 inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${
+                      className={`mt-1 inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
                         CAREER_STAGE_STYLE[m.pipeline.stage]
                       }`}
                     >
@@ -788,7 +788,7 @@ function AdminCareersPage() {
                   )}
                   {m.pipeline && needsReview(m.pipeline, new Date(), reviewDays) && (
                     <span
-                      className="ml-1 mt-1 inline-flex h-4 items-center rounded border border-destructive/40 px-1.5 text-[10px] font-medium text-destructive"
+                      className="ml-1 mt-1 inline-flex h-4 items-center rounded-[6px] border border-destructive/40 px-1.5 text-[10px] font-medium text-destructive"
                       title={L.needsReviewHint}
                     >
                       {L.needsReview}
@@ -796,7 +796,7 @@ function AdminCareersPage() {
                   )}
                   {m.pipeline && isInCandidatePool(m.pipeline) && (
                     <span
-                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
+                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
                     >
                       {L.poolUntil.replace(
                         "{date}",
@@ -837,7 +837,7 @@ function AdminCareersPage() {
                     )}
                     {current.pipeline && (
                       <span
-                        className={`inline-flex h-5 items-center rounded px-1.5 text-[10px] font-medium ${
+                        className={`inline-flex h-5 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
                           CAREER_STAGE_STYLE[current.pipeline.stage]
                         }`}
                       >
@@ -1027,7 +1027,7 @@ function AdminCareersPage() {
                       value={noteDraft}
                       onChange={(e) => setNoteDraft(e.target.value)}
                       placeholder={L.stageNotePh}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   </div>
 

@@ -53,6 +53,12 @@ export function publicLeadEmailNorm(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** Postać telefonu, pod którą baza trzyma kontakt (lustro `crm_normalize_phone`). */
+export function publicLeadPhoneNorm(phone: string): string {
+  const digits = phone.replace(/[^0-9]/g, "");
+  return phone.trim().startsWith("+") ? `+${digits}` : digits;
+}
+
 export function planPublicLeadSync(
   leadExists: boolean,
   fields: PublicLeadFields,

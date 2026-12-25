@@ -1,5 +1,5 @@
 // Table of Contents widget (3 warianty: list / grid / sidebar).
-// Autoscan H2/H3 z bieżącej strony (data-cms-content lub main/article)
+// Autoscan H2/H3 z treści bieżącej strony (`getScanRoot`), bez jej obudowy,
 // z fallbackiem do manualnych pozycji zdefiniowanych w builderze.
 // Responsywne: mobile = collapsible; desktop = pełny układ zgodny z wariantem.
 //
@@ -14,13 +14,17 @@
 // odwracało nowe, prawdziwie booleanowe zapisy przełączników, a lista pozycji
 // czytana wprost z `items_pl` gubiła treść zapisaną pod bezjęzykowym `items`.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { List, LayoutGrid, PanelLeft, ChevronDown, Menu as MenuIcon } from "@/lib/lucide-shim";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { cn } from "@/lib/utils";
 import type { WidgetContent } from "@/lib/builder/types";
 import { asBool, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { scanHeadings, type ScannedHeading } from "@/lib/content/anchorScan";
+import { smoothScrollToAnchor } from "@/lib/smoothAnchorScroll";
 import { parseManualTocItems, readManualTocLines, type ManualTocItem } from "@/lib/toc/manualItems";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { type Lang } from "./frame";
 
 type Variant = "list" | "grid" | "sidebar";
@@ -37,12 +41,16 @@ const VARIANTS = ["list", "grid", "sidebar"] as const;
 const isTocLevel = (h: ScannedHeading): h is ScannedHeading & { level: 2 | 3 } =>
   h.level === 2 || h.level === 3;
 
-/** Korzeń skanu widgetu - od najbardziej do najmniej jawnego kontenera treści. */
-function getScanRoot(): HTMLElement {
+/** Treść strony bez jej obudowy (odsłuch, cytowanie, komentarze, stopka). */
+const PAGE_CONTENT = "[data-cms-content], .article-body, .home-body";
+
+/** Treść, w której stoi widget (także wpis doczytany pod artykułem); spoza treści - główna. */
+function getScanRoot(widget: Element | null): HTMLElement {
   return (
-    document.querySelector<HTMLElement>("[data-cms-content]") ||
-    document.querySelector<HTMLElement>("main article") ||
-    document.querySelector<HTMLElement>("main") ||
+    widget?.closest<HTMLElement>(`${PAGE_CONTENT}, [data-next-post-id]`) ??
+    document.querySelector<HTMLElement>(PAGE_CONTENT) ??
+    document.querySelector<HTMLElement>("main article") ??
+    document.querySelector<HTMLElement>("main") ??
     document.body
   );
 }
@@ -51,25 +59,33 @@ const sameItems = (a: readonly TocItem[], b: readonly TocItem[]): boolean =>
   a.length === b.length &&
   a.every((x, i) => x.id === b[i].id && x.text === b[i].text && x.level === b[i].level);
 
-function useTocItems(manual: TocItem[], skipText: string): TocItem[] {
-  const [auto, setAuto] = useState<TocItem[]>([]);
+/** `null` do pierwszego skanu strony (serwer i pierwsza klatka przeglądarki). */
+function useTocItems(
+  widget: RefObject<Element | null>,
+  manual: TocItem[],
+  skipText: string,
+): TocItem[] | null {
+  const [auto, setAuto] = useState<TocItem[] | null>(null);
   const manualMode = manual.length > 0;
   useEffect(() => {
     if (manualMode) return;
     if (typeof document === "undefined") return;
     let raf = 0;
+    // Zapamiętany: widget bez pozycji nic nie rysuje, więc nie wskaże już swojej treści.
+    let root: HTMLElement | null = null;
     const scan = () => {
+      if (!root?.isConnected) root = getScanRoot(widget.current);
       // Wspólny skaner nadaje brakujące `id` kanonicznym slugifyAnchor,
       // deduplikuje od bazy i dokłada aliasy legacy dla starych `#kotwic`.
-      const items = scanHeadings(getScanRoot(), {
+      const items = scanHeadings(root, {
         // Etykietę sekcji (`h2.cms-sl`) pomija sam skaner (anchorScan).
         selector: "h2, h3",
-        excludeAncestor: "[data-widget-toc]",
+        excludeAncestor: "[data-widget-toc], [data-next-post-id] > h2",
         skipText,
       }).filter(isTocLevel);
       // Stabilna referencja, gdy nic się nie zmieniło - scrollspy nie musi
       // wtedy przepinać listenera scrolla po każdym re-skanie.
-      setAuto((prev) => (sameItems(prev, items) ? prev : items));
+      setAuto((prev) => (prev && sameItems(prev, items) ? prev : items));
     };
     const schedule = () => {
       cancelAnimationFrame(raf);
@@ -86,7 +102,7 @@ function useTocItems(manual: TocItem[], skipText: string): TocItem[] {
       cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [manualMode, skipText]);
+  }, [widget, manualMode, skipText]);
   return manualMode ? manual : auto;
 }
 
@@ -103,6 +119,7 @@ interface TocScrollState {
 }
 
 const INITIAL_SCROLL_STATE: TocScrollState = { active: null, progress: 0 };
+const NO_ITEMS: readonly TocItem[] = [];
 
 /**
  * Aktywny nagłówek z geometrii: spośród nagłówków nad linią odniesienia ten
@@ -183,17 +200,6 @@ function useTocScrollState(items: readonly TocItem[], trackProgress: boolean): T
   return state;
 }
 
-function scrollToId(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const top = el.getBoundingClientRect().top + window.scrollY - 96;
-  window.scrollTo({ top, behavior: "smooth" });
-  // Stan wpisu historii należy do routera (`__TSR_key` - klucz przywracania
-  // scrolla, `__TSR_index` - kierunek wstecz/dalej); `null` go kasował.
-  // Ta sama naprawa co w `lib/footnotes/navigation.ts`.
-  if (history.replaceState) history.replaceState(history.state, "", `#${id}`);
-}
-
 export function TocWidget({ content, lang }: Props) {
   const variant: Variant = asOneOf<Variant>(content.variant, VARIANTS, "list");
   const title =
@@ -206,27 +212,29 @@ export function TocWidget({ content, lang }: Props) {
   // a niestabilne `items` przepinałyby listener scrolla scrollspy.
   const manualKey = readManualTocLines(content, lang).join("\n");
   const manual = useMemo(() => parseManualTocItems([manualKey]), [manualKey]);
-  const items = useTocItems(manual, title);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const scanned = useTocItems(ref, manual, title);
+  const items = scanned ?? NO_ITEMS;
   const { active, progress } = useTocScrollState(items, showProgress);
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
+  const bodyId = useId();
+  const { t } = useTranslation();
 
-  const onClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
-    scrollToId(id);
+    // Ten sam skok co w pływającym spisie treści: wysokość nagłówka strony i „ogranicz ruch".
+    smoothScrollToAnchor(id);
     setOpen(false);
-  }, []);
+  };
 
-  if (items.length === 0) {
-    return (
-      <div
-        data-widget-toc
-        className="cms-widget-label rounded-[6px] border border-dashed border-border/60 p-6 text-center text-muted-foreground"
-      >
-        {lang === "en" ? "No headings detected on this page." : "Brak nagłówków na tej stronie."}
-      </div>
-    );
-  }
+  // Numer mają rozdziały (H2), więc podrozdział go nie zużywa.
+  let chapter = 0;
+  const chapters = items.map((it) => (it.level === 2 ? ++chapter : chapter));
+
+  // Spis powstaje dopiero w przeglądarce. Do tego czasu pusta ramka trzyma
+  // miejsce; komunikat o braku nagłówków widzi tylko redaktor w kanwie.
+  if (!scanned) return <div ref={ref} data-widget-toc aria-hidden className="h-16" />;
+  if (items.length === 0) return <CanvasHint>{t("builder.canvasHint.tocEmpty")}</CanvasHint>;
 
   const NumberBadge = ({ n, isActive }: { n: number; isActive: boolean }) => (
     <span
@@ -242,8 +250,10 @@ export function TocWidget({ content, lang }: Props) {
     </span>
   );
 
+  // `role="navigation"` zamiast `<nav>`: arkusz telefonu układa listy w `nav`
+  // jak menu strony (rząd, środek), po dwie pozycje spisu w wierszu.
   const renderList = () => (
-    <nav aria-label={title} className="p-2">
+    <div role="navigation" aria-label={title} className="p-2">
       <ul className="flex flex-col gap-0.5">
         {items.map((it, i) => {
           const isActive = active === it.id;
@@ -263,7 +273,7 @@ export function TocWidget({ content, lang }: Props) {
               >
                 {showNumbers && it.level === 2 && (
                   <span className="cms-toc-index font-bold text-primary tabular-nums mt-0.5">
-                    {String(i + 1).padStart(2, "0")}.
+                    {String(chapters[i]).padStart(2, "0")}.
                   </span>
                 )}
                 <span className={cn("min-w-0 flex-1", it.level === 3 && "text-muted-foreground")}>
@@ -274,11 +284,16 @@ export function TocWidget({ content, lang }: Props) {
           );
         })}
       </ul>
-    </nav>
+    </div>
   );
 
   const renderGrid = () => (
-    <nav aria-label={title} className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+    <div
+      role="navigation"
+      aria-label={title}
+      className="p-4 sm:p-6 grid gap-x-6 gap-y-1"
+      {...tileGrid(2, 200)}
+    >
       {items.map((it, i) => {
         const isActive = active === it.id;
         return (
@@ -308,11 +323,11 @@ export function TocWidget({ content, lang }: Props) {
           </a>
         );
       })}
-    </nav>
+    </div>
   );
 
   const renderSidebar = () => (
-    <nav aria-label={title} className="p-2 max-h-[70vh] overflow-y-auto">
+    <div role="navigation" aria-label={title} className="p-2 max-h-[70vh] overflow-y-auto">
       <ul className="space-y-0.5">
         {items.map((it, i) => {
           const isActive = active === it.id;
@@ -337,7 +352,7 @@ export function TocWidget({ content, lang }: Props) {
                       isActive ? "text-primary" : "text-muted-foreground group-hover:text-primary",
                     )}
                   >
-                    {String(i + 1).padStart(2, "0")}
+                    {String(chapters[i]).padStart(2, "0")}
                   </span>
                 )}
                 <span
@@ -356,7 +371,7 @@ export function TocWidget({ content, lang }: Props) {
           );
         })}
       </ul>
-    </nav>
+    </div>
   );
 
   const body =
@@ -377,12 +392,12 @@ export function TocWidget({ content, lang }: Props) {
         onClick={() => setOpen((v) => !v)}
         className="lg:hidden w-full flex items-center justify-between gap-3 px-4 py-3 rounded-[6px] border border-border bg-background hover:bg-muted/60 transition-colors"
         aria-expanded={open}
-        aria-controls="toc-body"
+        aria-controls={bodyId}
       >
         <span className="cms-toc-heading flex items-center gap-2 font-semibold">
           <MenuIcon className="w-4 h-4 text-primary" />
           {title}
-          <span className="cms-toc-index font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-0.5 rounded-[4px] ml-1">
+          <span className="cms-toc-index font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-0.5 rounded-[6px] ml-1">
             {items.length}
           </span>
         </span>
@@ -390,7 +405,7 @@ export function TocWidget({ content, lang }: Props) {
       </button>
 
       <div
-        id="toc-body"
+        id={bodyId}
         className={cn(
           "rounded-[6px] border border-border bg-background overflow-hidden",
           "mt-2 lg:mt-0",
@@ -398,15 +413,13 @@ export function TocWidget({ content, lang }: Props) {
         )}
       >
         {/* Desktop header */}
-        <div className="hidden lg:flex items-center justify-between px-5 py-4 border-b border-border">
+        <div className="hidden lg:flex items-center justify-between gap-3 px-5 py-4 border-b border-border">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-1.5 h-6 bg-primary rounded-full shrink-0" aria-hidden />
-            <h2 className="cms-toc-heading font-bold tracking-tight truncate">{title}</h2>
+            {/* `text-foreground` wyłącza skalę H2 motywu: rozmiar daje `cms-toc-heading`. */}
+            <h2 className="cms-toc-heading font-bold tracking-tight text-foreground">{title}</h2>
           </div>
-          <span
-            className="cms-toc-index inline-flex items-center gap-1.5 font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-1 rounded-[4px] shrink-0"
-            title={variant}
-          >
+          <span className="cms-toc-index inline-flex items-center gap-1.5 font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-1 rounded-[6px] shrink-0">
             <VariantIcon className="w-3 h-3" />
             {items.length}
           </span>
@@ -414,7 +427,7 @@ export function TocWidget({ content, lang }: Props) {
 
         {showProgress && (
           <div
-            className="h-[3px] bg-muted"
+            className="h-[3px] bg-foreground/10"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}

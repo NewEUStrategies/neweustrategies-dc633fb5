@@ -30,24 +30,25 @@ import {
 afterEach(cleanup);
 
 describe("TeamGridView", () => {
-  it("pomija osoby bez imienia; imię, rola i biogram jako czysty tekst", () => {
+  it("pomija puste karty, ale nie osobę, której redaktor nie wpisał jeszcze imienia", () => {
     render(
       <TeamGridView
         title="Zespół"
         items={[
           { name: "Anna Nowak", role: "Analityczka", bio: "<p>Energetyka <b>i</b> klimat</p>" },
           { name: "", role: "Bez imienia" },
+          { name: "", role: "" },
           null,
         ]}
       />,
     );
     expect(screen.getByRole("heading", { name: "Zespół" })).toBeInTheDocument();
     const members = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(members).toHaveLength(1);
+    expect(members).toHaveLength(2);
     expect(within(members[0]).getByText("Analityczka")).toBeInTheDocument();
     expect(within(members[0]).getByText("Energetyka i klimat")).toBeInTheDocument();
     expect(members[0].querySelector("b")).toBeNull();
-    expect(screen.queryByText("Bez imienia")).toBeNull();
+    expect(within(members[1]).getByText("Bez imienia")).toBeInTheDocument();
   });
 
   it("link profilu tylko dla bezpiecznego adresu; `javascript:` nie daje linku", () => {
@@ -90,7 +91,7 @@ describe("TeamGridView", () => {
   it("karta bez adresu nie jest linkiem; pusta lista = brak bloku", () => {
     const { container, rerender } = render(<TeamGridView items={[{ name: "Anna" }]} />);
     expect(screen.queryByRole("link")).toBeNull();
-    rerender(<TeamGridView title="Zespół" items={[{ role: "bez imienia" }]} />);
+    rerender(<TeamGridView title="" items={[{ name: "", role: "" }]} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -125,19 +126,23 @@ describe("LogoGridView", () => {
 });
 
 describe("FeatureGridView", () => {
-  it("nagłówek z tytułem i podtytułem; pozycje bez tytułu pominięte", () => {
+  it("nagłówek z tytułem i podtytułem; pozycja bez tytułu zostaje, pusta znika", () => {
     render(
       <FeatureGridView
         title="Dlaczego my"
         subtitle="Trzy powody"
-        items={[{ title: "Szybko", description: "W 24 h" }, { description: "bez tytułu" }]}
+        items={[
+          { title: "Szybko", description: "W 24 h" },
+          { description: "bez tytułu" },
+          { title: "", description: "" },
+        ]}
       />,
     );
     expect(screen.getByRole("heading", { name: "Dlaczego my" })).toBeInTheDocument();
     expect(screen.getByText("Trzy powody")).toBeInTheDocument();
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByText("W 24 h")).toBeInTheDocument();
-    expect(screen.queryByText("bez tytułu")).toBeNull();
+    expect(screen.getByText("bez tytułu")).toBeInTheDocument();
   });
 
   it("pozycja z adresem jest w całości linkiem z zachętą; bez adresu - zwykła karta", () => {

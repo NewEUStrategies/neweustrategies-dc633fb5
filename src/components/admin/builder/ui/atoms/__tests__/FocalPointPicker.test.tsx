@@ -41,7 +41,7 @@ function stubRect(): void {
   });
 }
 
-const canvas = (): HTMLElement => screen.getByRole("application");
+const canvas = (): HTMLElement => screen.getByRole("img");
 
 afterEach(() => {
   vi.restoreAllMocks();

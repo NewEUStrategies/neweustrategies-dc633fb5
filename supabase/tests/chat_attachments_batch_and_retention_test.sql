@@ -1,5 +1,5 @@
 -- ============================================================================
--- pgTAP: pliki w czacie (20261223230200_chat_attachments_batch_and_retention).
+-- pgTAP: pliki w czacie (20261224230200_chat_attachments_batch_and_retention).
 --
 -- Co przybija:
 --   * PACZKA: 1-30 plików i razem 50 MB, rozmiar liczy magazyn, a nie klient;

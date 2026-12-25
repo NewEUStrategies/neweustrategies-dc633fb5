@@ -126,7 +126,7 @@ export function EventStudioTopBar({
         /* Szkic nie ma jeszcze wiersza w bazie, wiec nie ma czego przestawiac.
            Plakietka zamiast droplisty: kontrolka, ktora nie moze nic zmienic,
            klamie samym tym, ze wyglada na klikalna. */
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-muted-foreground">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-border px-2.5 text-xs text-muted-foreground">
           <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
           {t(STATUS_LABEL_KEYS.draft)}
         </span>

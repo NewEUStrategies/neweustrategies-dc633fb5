@@ -4,8 +4,8 @@
 // Kontrakt zapisu zostaje ten sam - napis POZYCYJNY slotów i indeks liczony
 // od zera - ale autor widzi serie z danych widgetu:
 //   * próbka przy serii to kolor NARYSOWANY; pod paletą ról pierwsze serie
-//     mają etykietę roli zamiast próbnika i zdanie „Kolory własne działają
-//     w palecie kategorialnej";
+//     mają etykietę roli zamiast próbnika i zdanie, przy której palecie
+//     działają własne kolory;
 //   * pod paletą kategorialną próbnik zapisuje napis pozycyjny pod kluczem
 //     pola (`setContent`), bez kolorów domyślnych;
 //   * seria i wycinek wyróżniony wybiera się z NAZW; wybór domyślny zapisuje
@@ -54,7 +54,9 @@ describe("chartSeriesColors - próbki serii z danych widgetu", () => {
     expect(screen.getByText("Akcent")).toBeInTheDocument();
     expect(screen.getByText("Tło 2")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Kolor serii/ })).toBeNull();
-    expect(screen.getByText("Kolory własne działają w palecie kategorialnej")).toBeInTheDocument();
+    expect(
+      screen.getByText("Własne kolory działają przy palecie „Osobny kolor każdej serii”."),
+    ).toBeInTheDocument();
   });
 
   it("seria wyróżniona ma akcent niezależnie od pozycji", () => {

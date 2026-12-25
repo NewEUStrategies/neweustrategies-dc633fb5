@@ -32,7 +32,8 @@ const h = vi.hoisted(() => ({
   termsVersion: null as null | Record<string, unknown>,
 }));
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async () => ({
+  ...(await import("@/test/i18nStub")).reactI18nextStub(),
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
       typeof opts?.defaultValue === "string" ? opts.defaultValue : key,
@@ -56,7 +57,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => h.navigate,
 }));
 
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => h.guard }));
+vi.mock("@tanstack/react-start", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-start")>()),
+  useServerFn: () => h.guard,
+}));
 // Wersja regulaminu z bazy (RPC `legal_current_version`) - podstawiona.
 vi.mock("@/lib/legal/useLegalTerms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/legal/useLegalTerms")>()),
@@ -109,10 +113,13 @@ const lost = (data: Data = {}, lang: Lang = "pl") =>
 const reset = (data: Data = {}, lang: Lang = "pl") =>
   render(<ResetPasswordFormView data={data} lang={lang} />);
 
+/** Pole formularza: identyfikator ma przedrostek osobny dla każdego formularza na stronie. */
+const field = <T extends HTMLElement = HTMLInputElement>(id: string) =>
+  document.querySelector<T>(`[id$="-${id}"]`);
 const byId = (id: string): HTMLInputElement => {
-  const el = document.getElementById(id);
-  expect(el, `input #${id}`).toBeTruthy();
-  return el as HTMLInputElement;
+  const el = field(id);
+  if (!el) throw new Error(`brak pola ${id}`);
+  return el;
 };
 const typeInto = (id: string, value: string) => {
   fireEvent.change(byId(id), { target: { value } });
@@ -222,7 +229,7 @@ describe("warianty powłoki - każdy renderuje się inaczej", () => {
     expect(el.dataset.authVariant).toBe("card");
     expect(el.className).toContain("border");
     expect(el.className).toContain("shadow-sm");
-    expect(el.className).toContain("max-w-md");
+    expect(el.style.width).toBe("28rem");
   });
 
   it("flat nie ma ramki ani cienia", () => {
@@ -231,23 +238,24 @@ describe("warianty powłoki - każdy renderuje się inaczej", () => {
     expect(el.dataset.authVariant).toBe("flat");
     expect(el.className).not.toContain("shadow-sm");
     expect(el.className).not.toContain("rounded-xl");
-    expect(el.className).toContain("max-w-md");
+    expect(el.style.width).toBe("28rem");
   });
 
   it("inline jest kompaktowy, szeroki i układa pola w siatkę", () => {
     login({ variant: "inline" });
     const el = shell();
     expect(el.dataset.authVariant).toBe("inline");
-    expect(el.className).toContain("max-w-3xl");
-    expect(form().className).toContain("sm:grid-cols-2");
-    // Elementy pełnej szerokości dostają span na obie kolumny.
-    expect(document.querySelector(".sm\\:col-span-2")).toBeTruthy();
+    expect(el.style.width).toBe("48rem");
+    // Liczba kolumn wynika z miejsca, w którym stoi formularz, a nie z ekranu.
+    expect(form().dataset.widgetGrid).toBe("2");
+    // Elementy pełnej szerokości zajmują cały wiersz siatki.
+    expect(document.querySelector(".col-span-full")).toBeTruthy();
   });
 
   it("card i flat zachowują układ pionowy (space-y), nie siatkę", () => {
     login({ variant: "card" });
     expect(form().className).toContain("space-y-4");
-    expect(form().className).not.toContain("grid-cols");
+    expect(form().dataset.widgetGrid).toBeUndefined();
   });
 
   it("legacy plain -> flat, legacy split -> card", () => {
@@ -273,7 +281,6 @@ describe("warianty powłoki - każdy renderuje się inaczej", () => {
 /* ------------------------------------------------------------------ login */
 
 describe("login-form: przełączniki naprawdę ukrywają pola", () => {
-  const rememberVisible = () => screen.queryByText("authForms.remember") !== null;
   const forgotVisible = () => screen.queryByText("authForms.forgot") !== null;
   const registerVisible = () => screen.queryByText("authForms.registerLink") !== null;
   const googleVisible = () => screen.queryByRole("button", { name: "authForms.google" }) !== null;
@@ -282,7 +289,6 @@ describe("login-form: przełączniki naprawdę ukrywają pola", () => {
 
   it("domyślnie pokazuje wszystko", () => {
     login();
-    expect(rememberVisible()).toBe(true);
     expect(forgotVisible()).toBe(true);
     expect(registerVisible()).toBe(true);
     expect(googleVisible()).toBe(true);
@@ -290,11 +296,17 @@ describe("login-form: przełączniki naprawdę ukrywają pola", () => {
   });
 
   for (const off of [false, "0", "nie", 0] as const) {
-    it(`ukrywa "zapamiętaj mnie" dla wartości ${JSON.stringify(off)}`, () => {
-      login({ showRemember: off });
-      expect(rememberVisible()).toBe(false);
+    it(`ukrywa link odzyskiwania hasła dla wartości ${JSON.stringify(off)}`, () => {
+      login({ showForgot: off });
+      expect(forgotVisible()).toBe(false);
     });
   }
+
+  it("nie rysuje pola „Zapamiętaj mnie”, bo sesja i tak trwa tyle samo", () => {
+    login({ showRemember: true, rememberLabel_pl: "Nie wylogowuj mnie" });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText("Nie wylogowuj mnie")).toBeNull();
+  });
 
   it("ukrywa przycisk pokaż hasło (boolean i legacy string)", () => {
     login({ showShowPassword: false });
@@ -304,12 +316,10 @@ describe("login-form: przełączniki naprawdę ukrywają pola", () => {
     expect(pwToggleVisible()).toBe(false);
   });
 
-  it("ukrywa link odzyskiwania hasła (boolean i legacy string)", () => {
-    login({ showForgot: false });
-    expect(forgotVisible()).toBe(false);
-    cleanup();
-    login({ showForgot: "0" });
-    expect(forgotVisible()).toBe(false);
+  it("przycisk pokaż hasło leży na polu i razem z nim wraca do kolorów strony", () => {
+    login();
+    const toggle = screen.getByRole("button", { name: "authForms.showPassword" });
+    expect(toggle.closest("[data-own-surface]")?.querySelector("input")).toBeTruthy();
   });
 
   it("ukrywa link rejestracji (boolean i legacy string)", () => {
@@ -328,21 +338,36 @@ describe("login-form: przełączniki naprawdę ukrywają pola", () => {
     expect(googleVisible()).toBe(false);
   });
 
-  it("gdy oba elementy wiersza pomocniczego są wyłączone, wiersz znika", () => {
-    login({ showRemember: "0", showForgot: "0" });
-    expect(rememberVisible()).toBe(false);
-    expect(forgotVisible()).toBe(false);
-  });
-
-  it("honoruje własne etykiety pól i checkboxa", () => {
-    login({
-      emailLabel_pl: "Adres służbowy",
-      passwordLabel_pl: "Tajne hasło",
-      rememberLabel_pl: "Nie wylogowuj mnie",
-    });
+  it("honoruje własne etykiety pól", () => {
+    login({ emailLabel_pl: "Adres służbowy", passwordLabel_pl: "Tajne hasło" });
     expect(screen.getByLabelText("Adres służbowy")).toBeTruthy();
     expect(screen.getByLabelText("Tajne hasło")).toBeTruthy();
-    expect(screen.getByText("Nie wylogowuj mnie")).toBeTruthy();
+  });
+
+  it("dwa formularze na stronie mają różne identyfikatory pól, więc etykiety trafiają w swoje pola", () => {
+    render(
+      <>
+        <LoginFormView data={{ emailLabel_pl: "Pierwszy e-mail" }} lang="pl" />
+        <LoginFormView data={{ emailLabel_pl: "Drugi e-mail" }} lang="pl" />
+      </>,
+    );
+    const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const [first, second] = document.querySelectorAll('[id$="-auth-email"]');
+    expect(screen.getByLabelText("Pierwszy e-mail")).toBe(first);
+    expect(screen.getByLabelText("Drugi e-mail")).toBe(second);
+  });
+
+  it("bez własnych adresów (i ze starymi domyślnymi) prowadzi do ekranów konta", () => {
+    const hrefs = () =>
+      ["authForms.forgot", "authForms.registerLink"].map((text) =>
+        screen.getByText(text).getAttribute("href"),
+      );
+    login();
+    expect(hrefs()).toEqual(["/login?mode=reset", "/login?mode=signup"]);
+    cleanup();
+    login({ forgotHref: "/lost-password", registerHref: "?mode=signup" });
+    expect(hrefs()).toEqual(["/login?mode=reset", "/login?mode=signup"]);
   });
 
   it("honoruje adresy linków", () => {
@@ -382,39 +407,39 @@ describe("register-form: konfigurowalny zestaw pól", () => {
   // (`useRegistrationFields`), a ustawienia widgetu tylko go nadpisują.
   it("domyślnie idzie za globalnym rejestrem pól; powtórka hasła zostaje wyłączona", () => {
     register();
-    expect(document.getElementById("reg-first-name")).toBeTruthy();
-    expect(document.getElementById("reg-last-name")).toBeTruthy();
-    expect(document.getElementById("reg-email")).toBeTruthy();
-    expect(document.getElementById("reg-password")).toBeTruthy();
-    expect(document.getElementById("reg-phone")).toBeTruthy();
-    expect(document.getElementById("reg-company")).toBeTruthy();
-    expect(document.getElementById("reg-confirm")).toBeNull();
+    expect(field("reg-first-name")).toBeTruthy();
+    expect(field("reg-last-name")).toBeTruthy();
+    expect(field("reg-email")).toBeTruthy();
+    expect(field("reg-password")).toBeTruthy();
+    expect(field("reg-phone")).toBeTruthy();
+    expect(field("reg-company")).toBeTruthy();
+    expect(field("reg-confirm")).toBeNull();
   });
 
   it("ustawienie widgetu wygrywa z rejestrem i ukrywa telefon oraz firmę", () => {
     register({ showPhone: false, showCompany: "0" });
-    expect(document.getElementById("reg-phone")).toBeNull();
-    expect(document.getElementById("reg-company")).toBeNull();
+    expect(field("reg-phone")).toBeNull();
+    expect(field("reg-company")).toBeNull();
   });
 
   it("pokazuje telefon i firmę po włączeniu (boolean i legacy string)", () => {
     register({ showPhone: true, showCompany: "1" });
-    expect(document.getElementById("reg-phone")).toBeTruthy();
-    expect(document.getElementById("reg-company")).toBeTruthy();
+    expect(field("reg-phone")).toBeTruthy();
+    expect(field("reg-company")).toBeTruthy();
   });
 
   it("ukrywa imię i nazwisko po wyłączeniu (także legacy string '0')", () => {
     register({ showFirstName: "0", showLastName: false });
-    expect(document.getElementById("reg-first-name")).toBeNull();
-    expect(document.getElementById("reg-last-name")).toBeNull();
+    expect(field("reg-first-name")).toBeNull();
+    expect(field("reg-last-name")).toBeNull();
     // E-mail jest strukturalny - zostaje.
-    expect(document.getElementById("reg-email")).toBeTruthy();
+    expect(field("reg-email")).toBeTruthy();
   });
 
   it("respektuje legacy klucz showName dla imienia i nazwiska", () => {
     register({ showName: "0" });
-    expect(document.getElementById("reg-first-name")).toBeNull();
-    expect(document.getElementById("reg-last-name")).toBeNull();
+    expect(field("reg-first-name")).toBeNull();
+    expect(field("reg-last-name")).toBeNull();
   });
 
   it("przełącznik require steruje atrybutem required", () => {
@@ -448,17 +473,17 @@ describe("register-form: konfigurowalny zestaw pól", () => {
 describe("register-form: rozjazdy kluczy działają z obu stron", () => {
   it("showPasswordConfirm (nowy klucz) pokazuje powtórkę hasła", () => {
     register({ showPasswordConfirm: true });
-    expect(document.getElementById("reg-confirm")).toBeTruthy();
+    expect(field("reg-confirm")).toBeTruthy();
   });
 
   it("showConfirmPassword (stary klucz) nadal pokazuje powtórkę hasła", () => {
     register({ showConfirmPassword: true });
-    expect(document.getElementById("reg-confirm")).toBeTruthy();
+    expect(field("reg-confirm")).toBeTruthy();
   });
 
   it("legacy string '1' w starym kluczu też działa", () => {
     register({ showConfirmPassword: "1" });
-    expect(document.getElementById("reg-confirm")).toBeTruthy();
+    expect(field("reg-confirm")).toBeTruthy();
   });
 
   // Domyślne pole „newsletter" pokazuje pełną treść zgody (b, bez pomiaru -
@@ -708,10 +733,10 @@ describe("register-form: pola dodatkowe (customFields)", () => {
     typeInto("reg-last-name", "Kowalski");
     typeInto("reg-email", "jan@example.com");
     typeInto("reg-password", "haslo12345");
-    fireEvent.change(document.getElementById("custom_branza") as HTMLSelectElement, {
+    fireEvent.change(byId("custom_branza"), {
       target: { value: "fintech" },
     });
-    fireEvent.change(document.getElementById("custom_nip") as HTMLInputElement, {
+    fireEvent.change(byId("custom_nip"), {
       target: { value: "1234567890" },
     });
     fireEvent.submit(form());
@@ -754,25 +779,24 @@ describe("lost-password-form: martwe ustawienia ożyły", () => {
 /* ------------------------------------------------------------------ reset password */
 
 describe("reset-password-form: przełączniki i komunikaty", () => {
-  const waitReady = () =>
-    waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+  const waitReady = () => waitFor(() => expect(field("rs-password")).toBeTruthy());
 
   it("domyślnie pokazuje powtórkę hasła", async () => {
     reset();
     await waitReady();
-    expect(document.getElementById("rs-confirm")).toBeTruthy();
+    expect(field("rs-confirm")).toBeTruthy();
   });
 
   it("showPasswordConfirm '0' realnie ukrywa powtórkę (legacy string)", async () => {
     reset({ showPasswordConfirm: "0" });
     await waitReady();
-    expect(document.getElementById("rs-confirm")).toBeNull();
+    expect(field("rs-confirm")).toBeNull();
   });
 
   it("stary klucz showConfirmPassword nadal ukrywa powtórkę", async () => {
     reset({ showConfirmPassword: false });
     await waitReady();
-    expect(document.getElementById("rs-confirm")).toBeNull();
+    expect(field("rs-confirm")).toBeNull();
   });
 
   it("requirePasswordConfirm steruje atrybutem required", async () => {
@@ -786,6 +810,12 @@ describe("reset-password-form: przełączniki i komunikaty", () => {
     await waitReady();
     expect(screen.getByLabelText("Nowy klucz")).toBeTruthy();
     expect(screen.getByLabelText("Powtórz klucz")).toBeTruthy();
+  });
+
+  it("przycisk nosi etykietę z ustawień", async () => {
+    reset({ submitLabel_pl: "Zmień hasło" });
+    await waitReady();
+    expect(screen.getByRole("button", { name: "Zmień hasło" })).toBeTruthy();
   });
 
   it("ukrywa przycisk pokaż hasło po wyłączeniu", async () => {
@@ -818,7 +848,7 @@ describe("reset-password-form: przełączniki i komunikaty", () => {
     h.session.current = null;
     reset();
     await waitFor(() => expect(screen.getByText("authForms.noToken")).toBeTruthy());
-    expect(document.getElementById("rs-password")).toBeNull();
+    expect(field("rs-password")).toBeNull();
   });
 });
 
@@ -894,10 +924,8 @@ describe("kontrakt schemat <-> komponent", () => {
     const keys = new Set((WIDGET_SCHEMAS["login-form"] ?? []).map((f) => f.key));
     // customFields nie miało dokąd trafić przy logowaniu.
     expect(keys.has("customFields")).toBe(false);
-    // "Zapamiętaj mnie" to checkbox: bez require/placeholder.
-    expect(keys.has("requireRemember")).toBe(false);
-    expect(keys.has("rememberPlaceholder")).toBe(false);
-    expect(keys.has("rememberLabel")).toBe(true);
+    // „Zapamiętaj mnie” nie zmieniało czasu trwania sesji.
+    expect([...keys].filter((key) => /remember/i.test(key))).toEqual([]);
   });
 });
 
@@ -1063,6 +1091,15 @@ describe("przywracanie hasła - straż i błędy", () => {
     await waitFor(() => expect(h.resetForEmail).not.toHaveBeenCalled());
   });
 
+  it("link z wiadomości prowadzi pod adres ustawiony w formularzu", async () => {
+    h.resetForEmail.mockResolvedValue({ error: null });
+    lost({ redirectTo: "/nowe-haslo" });
+    typeInto("lost-email", "jan@firma.pl");
+    fireEvent.submit(form());
+    await waitFor(() => expect(h.resetForEmail).toHaveBeenCalled());
+    expect(JSON.stringify(h.resetForEmail.mock.calls[0])).toContain("/nowe-haslo");
+  });
+
   it("poprawny adres wysyła żądanie i pokazuje potwierdzenie", async () => {
     h.resetForEmail.mockResolvedValue({ error: null });
     lost();
@@ -1112,7 +1149,7 @@ describe("ustawianie nowego hasła", () => {
   it("hasło KRÓTSZE niż minimum nie jest zapisywane", async () => {
     h.session.current = { user: { id: "u-1" } };
     reset({ minLength: 8 });
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     typeInto("rs-password", "krotkie");
     fireEvent.submit(form());
     await waitFor(() => expect(h.updateUser).not.toHaveBeenCalled());
@@ -1122,7 +1159,7 @@ describe("ustawianie nowego hasła", () => {
   it("NIEZGODNE potwierdzenie hasła blokuje zapis", async () => {
     h.session.current = { user: { id: "u-1" } };
     reset({ minLength: 6, showPasswordConfirm: true });
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     typeInto("rs-password", "DobreHaslo1");
     typeInto("rs-confirm", "InneHaslo1");
     fireEvent.submit(form());
@@ -1133,7 +1170,7 @@ describe("ustawianie nowego hasła", () => {
     h.session.current = { user: { id: "u-1" } };
     h.updateUser.mockResolvedValue({ error: null });
     reset({ minLength: 6, showPasswordConfirm: true });
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     typeInto("rs-password", "DobreHaslo1");
     typeInto("rs-confirm", "DobreHaslo1");
     fireEvent.submit(form());
@@ -1147,7 +1184,7 @@ describe("ustawianie nowego hasła", () => {
     // Pole potwierdzenia jest domyślnie WŁĄCZONE, więc bez jego wyłączenia
     // walidacja zgodności zatrzymałaby żądanie przed dostawcą.
     reset({ minLength: 6, showPasswordConfirm: false });
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     typeInto("rs-password", "DobreHaslo1");
     fireEvent.submit(form());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("hasło zbyt proste"));
@@ -1175,7 +1212,7 @@ describe("rejestracja - walidacja i wysyłka", () => {
   const fillBase = () => {
     typeInto("reg-email", "jan@firma.pl");
     typeInto("reg-password", "TajneHaslo1");
-    if (document.getElementById("reg-confirm")) typeInto("reg-confirm", "TajneHaslo1");
+    if (field("reg-confirm")) typeInto("reg-confirm", "TajneHaslo1");
   };
 
   it("BEZ hasła nie wysyła żądania rejestracji", async () => {
@@ -1231,7 +1268,7 @@ describe("rejestracja - walidacja i wysyłka", () => {
     register({ requireConsent: false });
     typeInto("reg-email", "  jan@firma.pl  ");
     typeInto("reg-password", "TajneHaslo1");
-    if (document.getElementById("reg-confirm")) typeInto("reg-confirm", "TajneHaslo1");
+    if (field("reg-confirm")) typeInto("reg-confirm", "TajneHaslo1");
     fireEvent.submit(form());
     await waitFor(() => expect(h.signUp).toHaveBeenCalled());
     // Adres z białymi znakami na brzegach to najczęstsza wklejka ze skrzynki -
@@ -1407,7 +1444,7 @@ describe("nagłówek widgetu: podtytuł z ustawień", () => {
       cleanup();
     }
     reset({ subtitle_pl: "Podtytuł" });
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     expect(document.querySelector("header p")?.textContent).toBe("Podtytuł");
   });
 });
@@ -1440,16 +1477,6 @@ describe("odsłonięcie hasła: logowanie", () => {
   });
 });
 
-describe("checkbox „zapamiętaj mnie”", () => {
-  it("klik przestawia zaznaczenie, bo domyślnie jest włączony", () => {
-    login();
-    const box = screen.getByRole("checkbox");
-    expect(box).toHaveAttribute("data-state", "checked");
-    fireEvent.click(box);
-    expect(box).toHaveAttribute("data-state", "unchecked");
-  });
-});
-
 describe("odsłonięcie hasła: rejestracja", () => {
   it("odsłania OBA pola naraz - hasło i jego powtórkę", () => {
     // Powtórka hasła istnieje po to, żeby wyłapać literówkę. Gdyby odsłaniało
@@ -1467,7 +1494,7 @@ describe("odsłonięcie hasła: rejestracja", () => {
 describe("odsłonięcie hasła: ustawianie nowego hasła", () => {
   it("odsłania oba pola nowego hasła", async () => {
     reset();
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     expect(byId("rs-password").type).toBe("password");
     expect(byId("rs-confirm").type).toBe("password");
 
@@ -1514,7 +1541,7 @@ describe("pola dodatkowe: pozostałe typy", () => {
     // Redakcja potrafi zapisać listę, zanim doda do niej opcje. Wtedy pole ma
     // zostać puste i wybieralne dopiero po uzupełnieniu, a nie wysypać render.
     register({ customFields: ['{"id":"branza","type":"select","labelPl":"Branża"}'] });
-    const select = document.getElementById("custom_branza") as HTMLSelectElement | null;
+    const select = field<HTMLSelectElement>("custom_branza");
     expect(select).toBeTruthy();
     expect(select?.options).toHaveLength(1);
     expect(select?.options[0].textContent).toBe("newsletterForm.selectPlaceholder");
@@ -1530,7 +1557,7 @@ describe("pola dodatkowe: pozostałe typy", () => {
       },
       "en",
     );
-    const select = document.getElementById("custom_branza") as HTMLSelectElement | null;
+    const select = field<HTMLSelectElement>("custom_branza");
     expect(Array.from(select?.options ?? []).map((o) => o.textContent)).toContain("Finance");
     expect(document.body.textContent).not.toContain("Finanse");
   });
@@ -1543,7 +1570,7 @@ describe("pola dodatkowe: pozostałe typy", () => {
         '{"id":"branza","type":"select","labelPl":"Branża","options":[{"value":"fintech","labelEn":"Finance"}]}',
       ],
     });
-    const select = document.getElementById("custom_branza") as HTMLSelectElement | null;
+    const select = field<HTMLSelectElement>("custom_branza");
     expect(Array.from(select?.options ?? []).map((o) => o.textContent)).toContain("fintech");
   });
 });
@@ -1582,14 +1609,14 @@ describe("awarie odrzucone wartością, która nie jest Error", () => {
   it("zapis nowego hasła odrzucony napisem: komunikat i formularz wraca do pracy", async () => {
     h.updateUser.mockRejectedValue("boom");
     reset();
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     typeInto("rs-password", "haslo123456");
     typeInto("rs-confirm", "haslo123456");
     fireEvent.submit(form());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("Error"));
     expect(h.navigate).not.toHaveBeenCalled();
     // Formularz zostaje na ekranie: człowiek ma gdzie spróbować jeszcze raz.
-    expect(document.getElementById("rs-password")).toBeTruthy();
+    expect(field("rs-password")).toBeTruthy();
   });
 });
 
@@ -1610,14 +1637,14 @@ describe("sesja odzyskiwania, która dojechała po renderze", () => {
 
     await waitFor(() => expect(h.authCb).toBeTruthy());
     h.authCb?.("PASSWORD_RECOVERY");
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
     expect(screen.queryByText("authForms.noToken")).toBeNull();
   });
 
   it("zdarzenie SIGNED_IN także odsłania formularz", async () => {
     await mountWithoutSession();
     h.authCb?.("SIGNED_IN");
-    await waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await waitFor(() => expect(field("rs-password")).toBeTruthy());
   });
 
   it("zdarzenie niezwiązane z odzyskiwaniem NIE odsłania formularza", async () => {
@@ -1625,7 +1652,7 @@ describe("sesja odzyskiwania, która dojechała po renderze", () => {
     await mountWithoutSession();
     h.authCb?.("SIGNED_OUT");
     await waitFor(() => expect(screen.getByText("authForms.noToken")).toBeTruthy());
-    expect(document.getElementById("rs-password")).toBeNull();
+    expect(field("rs-password")).toBeNull();
   });
 
   it("odmontowanie odpina nasłuch zdarzeń auth", async () => {

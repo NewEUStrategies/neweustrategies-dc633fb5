@@ -13,6 +13,7 @@ import {
   createRoute,
   createRouter,
   RouterProvider,
+  useSearch,
 } from "@tanstack/react-router";
 import "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
@@ -49,7 +50,7 @@ async function openInbox() {
     path: "/",
     validateSearch: (search: Record<string, unknown>) => ({ c: String(search.c) }),
     component: function Inbox() {
-      const { c } = inbox.useSearch();
+      const { c = "a" } = useSearch({ strict: false });
       return (
         <MessageList
           key={c}

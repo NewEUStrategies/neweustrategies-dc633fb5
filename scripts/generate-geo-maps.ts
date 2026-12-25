@@ -6,11 +6,12 @@
 // JSON and paints <path d>. Country display names (PL/EN) are embedded at
 // build time from i18n-iso-countries, so no locale data ships to the client.
 //
-// Generuje SIEDEM zasobów:
-//   world-50m.v2.json           świat, Natural Earth I, bez Antarktydy
-//   europe-50m.v2.json          LAEA (52, 10),    okno -25..50,5 / 34..72
+// Generuje siedem zasobów z krajami i dwa rysunki lądu dla mapy świata
+// (`world-countries.v1.svg`, `europe-countries.v1.svg`):
+//   world-50m.v3.json           świat, Natural Earth I, bez Antarktydy
+//   europe-50m.v3.json          LAEA (52, 10),    kadr z otoczeniem Europy
 //   africa-50m.v1.json          LAEA (0, 15),     okno -26..58 / -35,5..37,5
-//   asia-50m.v1.json            LAEA (35, 100),   okno 25..191 / -11,5..82
+//   asia-50m.v2.json            LAEA (35, 100),   okno 25..191 / -11,5..82
 //   north-america-50m.v1.json   LAEA (45, -105),  okno -190..-10 / 6,5..84
 //   south-america-50m.v1.json   LAEA (-20, -60),  okno -93..-33 / -56..13
 //   oceania-50m.v2.json         LAEA (-25, 172,5) okno 110..240 / -48..21
@@ -105,8 +106,33 @@ function stitchRing(arcIndices: number[], arcs: Ring[]): Ring {
   return ring;
 }
 
+/**
+ * Krym w granicach Ukrainy.
+ *
+ * Natural Earth rysuje stan faktyczny i dołącza półwysep do Rosji, a szczegółowa mapa
+ * Ukrainy (`generate-map-details.py`) liczy go do Ukrainy po kodach ISO 3166-2 (UA-43,
+ * UA-40), zgodnie z rezolucją Zgromadzenia Ogólnego ONZ 68/262. Przegląd i szczegół muszą
+ * pokazywać to samo. Wspólny łuk obu obrysów znika, więc przez Perekop nie biegnie granica.
+ */
+function joinCrimea(topo: Topology, arcs: Ring[]): void {
+  const parts = (id: string) =>
+    topo.objects.countries.geometries.find((g) => String(g.id) === id)?.arcs as number[][][];
+  const [russia, ukraine] = [parts("643"), parts("804")];
+  const at = russia.findIndex(([outer]) =>
+    stitchRing(outer, arcs).every(([lon, lat]) => lon > 32 && lon < 37 && lat > 44 && lat < 46.5),
+  );
+  const crimea = russia[at]?.[0] ?? [];
+  const outer = ukraine[0][0];
+  const shared = outer.findIndex((arc) => crimea.includes(~arc));
+  if (shared < 0) throw new Error("Nie znaleziono Krymu w danych źródłowych");
+  const cut = crimea.indexOf(~outer[shared]);
+  outer.splice(shared, 1, ...crimea.slice(cut + 1), ...crimea.slice(0, cut));
+  russia.splice(at, 1);
+}
+
 function decodeCountries(topo: Topology): CountryFeature[] {
   const arcs = decodeArcs(topo);
+  joinCrimea(topo, arcs);
   const out: CountryFeature[] = [];
   for (const geom of topo.objects.countries.geometries) {
     const polygonsRaw: number[][][] =
@@ -335,12 +361,19 @@ interface FitTransform {
   padding: number;
 }
 
+/** Stały kadr płótna; bez niego kadr wynika z zasięgu lądu. */
+type Frame = FitTransform & { height: number };
+
+/** Ile jednostek za krawędzią płótna kończy się ląd, żeby linia cięcia nie była widoczna. */
+const BLEED = 6;
+
 /** Project every ring, flip y for SVG, fit into width x height with padding. */
 function projectAndFit(
   features: CountryFeature[],
   project: Project,
   width: number,
   padding: number,
+  frame?: Frame,
 ): { projected: Map<string, number[][][][]>; height: number; fit: FitTransform } {
   const bounds = emptyBounds();
   const rawByCountry = new Map<string, number[][][][]>();
@@ -365,27 +398,38 @@ function projectAndFit(
   }
   const spanX = bounds.maxX - bounds.minX;
   const spanY = bounds.maxY - bounds.minY;
-  const scale = (width - padding * 2) / spanX;
-  const height = Math.round(spanY * scale + padding * 2);
+  const fitted = (width - padding * 2) / spanX;
+  const { height, ...fit }: Frame = frame ?? {
+    minX: bounds.minX,
+    minY: bounds.minY,
+    scale: fitted,
+    padding,
+    height: Math.round(spanY * fitted + padding * 2),
+  };
+  const canvas = {
+    lonMin: -BLEED,
+    lonMax: width + BLEED,
+    latMin: -BLEED,
+    latMax: height + BLEED,
+  };
   const projected = new Map<string, number[][][][]>();
   for (const [key, polys] of rawByCountry) {
     projected.set(
       key,
-      polys.map((rings) =>
-        rings.map((ring) =>
-          ring.map(([x, y]) => [
-            (x - bounds.minX) * scale + padding,
-            (y - bounds.minY) * scale + padding,
+      polys.flatMap((rings) => {
+        const placed = rings.map((ring) =>
+          ring.map(([x, y]): [number, number] => [
+            (x - fit.minX) * fit.scale + fit.padding,
+            (y - fit.minY) * fit.scale + fit.padding,
           ]),
-        ),
-      ),
+        );
+        if (!frame) return [placed];
+        const inside = placed.map((ring) => clipRing(ring, canvas));
+        return inside[0].length < 3 ? [] : [inside.filter((ring) => ring.length >= 3)];
+      }),
     );
   }
-  return {
-    projected,
-    height,
-    fit: { minX: bounds.minX, minY: bounds.minY, scale, padding },
-  };
+  return { projected, height, fit };
 }
 
 /**
@@ -468,12 +512,15 @@ function douglasPeucker(pts: number[][], tolerance: number): number[][] {
  * zerową długość i cała reszta wypada „blisko" niej. Dlatego pierścień idzie
  * na dwie połówki (podział w indeksie n/2) i każda upraszcza się osobno.
  *
- * Pierścienie z world-atlas są zamknięte (sprawdzone: 1629 na 1629 w 50m ma
- * ostatni punkt równy pierwszemu), więc odcięcie ostatniego punktu każdej
- * połówki niczego nie gubi - `Z` w ścieżce SVG domyka figurę samo.
+ * Pierścienie z world-atlas są zamknięte (ostatni punkt równy pierwszemu), ale
+ * `clipRing` oddaje je OTWARTE, gdy pierwszy punkt leżał poza kadrem. Domykamy je
+ * więc tutaj: bez tego odcięcie ostatniego punktu gubiło róg i kraj przy krawędzi
+ * mapy kończył się skosem. Powtórzony punkt nie trafia do ścieżki - domyka ją `Z`.
  */
-function simplifyRing(ring: number[][], epsilon: number): number[][] {
-  if (ring.length < 4) return ring;
+function simplifyRing(open: number[][], epsilon: number): number[][] {
+  if (open.length < 4) return open;
+  const [first, last] = [open[0], open[open.length - 1]];
+  const ring = first[0] === last[0] && first[1] === last[1] ? open : [...open, first];
   const mid = Math.floor(ring.length / 2);
   const head = douglasPeucker(ring.slice(0, mid + 1), epsilon);
   const tail = douglasPeucker(ring.slice(mid), epsilon);
@@ -537,7 +584,7 @@ function polygonsToPath(
   // FALLBACK: kraj MNIEJSZY OD PROGU UPRASZCZANIA znikał z zasobu bez śladu.
   // Upraszczanie mogło zejść poniżej trzech punktów, `d` wychodziło puste,
   // a `buildAsset` pomijał taki kraj przez `if (!d) continue` - cicho, bez
-  // ostrzeżenia. Tak właśnie WYPADŁ WATYKAN z europe-50m.v2.json: zasób miał
+  // ostrzeżenia. Tak właśnie WYPADŁ WATYKAN z europe-50m.v3.json: zasób miał
   // 64 kraje zamiast 65 i nikt tego nie zauważył, bo San Marino, Monako,
   // Liechtenstein, Andora i Malta są odrobinę większe i przechodziły.
   // Przy kontynentach problem urósłby: bez tego fallbacku ginęły MO, MV
@@ -580,6 +627,8 @@ interface OutCountry {
   id: string;
   pl: string;
   en: string;
+  /** Otoczenie regionu: rysowane, ale nie należy do niego (`GeoAssetCountry.near`). */
+  near?: true;
   d: string;
 }
 
@@ -625,8 +674,10 @@ function buildAsset(
   projMeta: Pick<GeoProjectionMeta, "type" | "lat0" | "lon0">,
   width: number,
   epsilon: number,
+  frame?: Frame,
+  core?: ReadonlySet<string>,
 ): GeoAsset {
-  const { projected, height, fit } = projectAndFit(features, project, width, 8);
+  const { projected, height, fit } = projectAndFit(features, project, width, 8, frame);
   // JEDEN WPIS NA KRAJ, NIE NA FEATURE. world-atlas potrafi mieć dwa osobne
   // feature'y o tym samym numerze ISO - w 50m są to „Australia" i „Ashmore and
   // Cartier Is.", oba z numerem 036. Wcześniejsze `countries.push()` per feature
@@ -648,7 +699,12 @@ function buildAsset(
     if (!d) continue;
     const prev = byId.get(identity.id);
     if (prev) prev.d += d;
-    else byId.set(identity.id, { ...identity, d });
+    else
+      byId.set(identity.id, {
+        ...identity,
+        ...(core?.has(identity.id) === false && { near: true }),
+        d,
+      });
   }
   const countries = [...byId.values()];
   countries.sort((a, b) => a.id.localeCompare(b.id));
@@ -721,10 +777,24 @@ const worldFeatures = [...world50Features, ...supplement]
       polygon.flatMap((ring) => splitAtAntimeridian(ring, -90, 90)),
     ),
   }));
-emit(
-  "world-50m.v2.json",
-  buildAsset(worldFeatures, naturalEarth1, { type: "naturalEarth1" }, 960, 0.4),
-);
+const world = buildAsset(worldFeatures, naturalEarth1, { type: "naturalEarth1" }, 960, 0.4);
+emit("world-50m.v3.json", world);
+
+/**
+ * Ląd dla mapy świata (`WorldMap.tsx`): te same kształty co w zasobie z krajami, jako obraz,
+ * więc mapa stoi od pierwszej klatki, bez skryptu i bez 240 ścieżek w dokumencie. Obraz jest
+ * maską: biel odsłania kolor lądu, czerń granic zostaje przezroczysta na każdym tle.
+ */
+function emitLand(file: string, { viewBox, countries }: GeoAsset): void {
+  const [, , width, height] = viewBox.split(" ");
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}">` +
+    `<g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width=".7" stroke-linejoin="round">` +
+    countries.map((c) => `<path d="${c.d}"/>`).join("") +
+    `</g></svg>\n`;
+  writeFileSync(join(outDir, file), svg);
+}
+emitLand("world-countries.v1.svg", world);
 
 // ----------------------------------------------------------------------------
 // Mapy regionalne (50m, LAEA, przycięte oknem)
@@ -737,11 +807,14 @@ interface RegionSpec {
   /** Środek LAEA. */
   lat0: number;
   lon0: number;
+  /** Lista ISO alpha-2 państw regionu. */
+  iso: readonly string[];
   /**
-   * Lista ISO alpha-2 albo `null` = bierz wszystko, co wpadło w okno.
-   * Europa jedzie bez listy (patrz komentarz przy EUROPE_WINDOW).
+   * Stały kadr w układzie projekcji. Z kadrem mapa pokazuje też OTOCZENIE regionu: ląd sięga
+   * krawędzi płótna, a kraje spoza listy dostają znacznik `near`. Bez kadru region jest
+   * wycięty z tła (`window`), a sąsiadów nie ma.
    */
-  iso: readonly string[] | null;
+  frame?: Frame;
 }
 
 /**
@@ -771,15 +844,76 @@ interface RegionSpec {
  */
 const REGIONS: RegionSpec[] = [
   {
-    // Europa bez listy krajów - świadomie. Okno jest wąskie, więc sąsiedzi
-    // wchodzą tylko wąskim marginesem (DZ, MA, TN, IQ, IR, KZ, SY, LB) i są
-    // KONTEKSTEM przyciętym krawędzią, dokładnie jak na urzędowych mapach UE.
-    // Ten sam trik nie skaluje się na Afrykę czy Azję - stąd listy niżej.
-    file: "europe-50m.v2.json",
-    window: { lonMin: -25, lonMax: 50.5, latMin: 34, latMax: 72 },
+    // Europa z otoczeniem. Okno w stopniach (dawniej -25..50,5 / 34..72) jest w tej
+    // projekcji wycinkiem koła, więc ucinało Rosję, Kazachstan i Irak skosem przez rysunek,
+    // a w rogach zostawiało pusty papier. Kadr jest prostokątem płótna: od Grenlandii po
+    // Morze Kaspijskie i od Nordkappu po Synaj, z całym Morzem Śródziemnym. Okno odcina tu
+    // tylko drugą półkulę.
+    //
+    // Lista to członkowie Rady Europy z terytoriami oraz Białoruś, Rosja, Watykan i Kosowo.
+    file: "europe-50m.v3.json",
+    window: { lonMin: -80, lonMax: 130, latMin: 0, latMax: 90 },
     lat0: 52,
     lon0: 10,
-    iso: null,
+    frame: { minX: -0.304, minY: -0.384, scale: 1050, padding: 0, height: 825 },
+    iso: [
+      "AD",
+      "AL",
+      "AM",
+      "AT",
+      "AX",
+      "AZ",
+      "BA",
+      "BE",
+      "BG",
+      "BY",
+      "CH",
+      "CY",
+      "CZ",
+      "DE",
+      "DK",
+      "EE",
+      "ES",
+      "FI",
+      "FO",
+      "FR",
+      "GB",
+      "GE",
+      "GG",
+      "GR",
+      "HR",
+      "HU",
+      "IE",
+      "IM",
+      "IS",
+      "IT",
+      "JE",
+      "LI",
+      "LT",
+      "LU",
+      "LV",
+      "MC",
+      "MD",
+      "ME",
+      "MK",
+      "MT",
+      "NL",
+      "NO",
+      "PL",
+      "PT",
+      "RO",
+      "RS",
+      "RU",
+      "SE",
+      "SI",
+      "SK",
+      "SM",
+      "TR",
+      "UA",
+      "VA",
+      "XK",
+      "XN",
+    ],
   },
   {
     // lonMin -26: Wyspy Zielonego Przylądka (Santo Antao, -25,4).
@@ -859,7 +993,7 @@ const REGIONS: RegionSpec[] = [
     // lonMax 191: Czukotka - pierścień Rosji po unwrapie sięga 190,3.
     // latMax 82: Ziemia Franciszka Józefa (81,9).
     // latMin -11,5: Indonezja (Roti, -10,9) i Timor Wschodni.
-    file: "asia-50m.v1.json",
+    file: "asia-50m.v2.json",
     window: { lonMin: 25, lonMax: 191, latMin: -11.5, latMax: 82 },
     lat0: 35,
     lon0: 100,
@@ -1031,16 +1165,16 @@ const REGIONS: RegionSpec[] = [
 ];
 
 for (const region of REGIONS) {
-  const allowed = region.iso ? new Set(region.iso) : null;
+  const core = new Set(region.iso);
   const lonCenter = (region.window.lonMin + region.window.lonMax) / 2;
   const features: CountryFeature[] = [];
   const source = region.file.startsWith("oceania-")
     ? [...world50Features, ...supplement]
     : world50Features;
   for (const f of source) {
-    if (allowed) {
+    if (!region.frame) {
       const identity = identify(f);
-      if (!identity || !allowed.has(identity.id)) continue;
+      if (!identity || !core.has(identity.id)) continue;
     }
     const polygons: Polygon[] = [];
     for (const polygon of f.polygons) {
@@ -1059,16 +1193,17 @@ for (const region of REGIONS) {
     }
     if (polygons.length) features.push({ ...f, polygons });
   }
-  emit(
-    region.file,
-    buildAsset(
-      features,
-      makeLaea(region.lat0, region.lon0),
-      { type: "laea", lat0: region.lat0, lon0: region.lon0 },
-      960,
-      0.5,
-    ),
+  const asset = buildAsset(
+    features,
+    makeLaea(region.lat0, region.lon0),
+    { type: "laea", lat0: region.lat0, lon0: region.lon0 },
+    960,
+    0.5,
+    region.frame,
+    core,
   );
+  emit(region.file, asset);
+  if (region.frame) emitLand(region.file.replace(/-50m.*/, "-countries.v1.svg"), asset);
 }
 
 // ----------------------------------------------------------------------------

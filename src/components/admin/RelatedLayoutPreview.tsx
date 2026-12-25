@@ -46,10 +46,10 @@ const LABELS: Record<RelatedLayout, { pl: string; en: string; desc_pl: string; d
 const ORDER: RelatedLayout[] = ["grid", "list", "slider", "cards", "magazine", "timeline"];
 
 function Thumb({ layout }: { layout: RelatedLayout }) {
-  const stroke = "hsl(var(--border))";
-  const soft = "hsl(var(--muted))";
-  const ink = "hsl(var(--foreground) / 0.55)";
-  const accent = "hsl(var(--primary))";
+  const stroke = "var(--border)";
+  const soft = "var(--muted)";
+  const ink = "color-mix(in oklab, var(--foreground) 55%, transparent)";
+  const accent = "var(--primary)";
   switch (layout) {
     case "grid":
       return (
@@ -126,9 +126,9 @@ function Thumb({ layout }: { layout: RelatedLayout }) {
       return (
         <svg viewBox="0 0 120 70" className="w-full h-full">
           {[
-            { x: 6, c: "hsl(var(--primary) / 0.18)" },
-            { x: 44, c: "hsl(var(--accent) / 0.28)" },
-            { x: 82, c: "hsl(var(--secondary) / 0.6)" },
+            { x: 6, c: "color-mix(in oklab, var(--primary) 18%, transparent)" },
+            { x: 44, c: "color-mix(in oklab, var(--accent) 28%, transparent)" },
+            { x: 82, c: "color-mix(in oklab, var(--secondary) 60%, transparent)" },
           ].map((card, i) => (
             <g key={i}>
               <rect x={card.x} y={8} width={32} height={54} rx={4} fill={card.c} stroke={stroke} />

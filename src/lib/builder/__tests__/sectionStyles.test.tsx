@@ -5,7 +5,9 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  OWN_SURFACE,
   sectionWrapperStyle,
+  stretchHostStyle,
   sectionContainerStyle,
   columnsRowStyle,
   backgroundLayerStyle,
@@ -18,6 +20,8 @@ import {
   COLUMN_SAFE_AREA_PX,
 } from "../sectionStyles";
 import type {
+  BuilderDocument,
+  InnerSectionNode,
   SectionNode,
   BackgroundSettings,
   OverlaySettings,
@@ -51,14 +55,32 @@ describe("sectionWrapperStyle", () => {
     expect(css.height).toBeUndefined();
   });
 
-  it("`stretch` wypycha sekcję na całą szerokość okna", () => {
-    // Ujemne marginesy `calc(50% - 50vw)` wyrywają sekcję z kontenera - bez
-    // zdjęcia `maxWidth` nie zadziałałyby.
+  it("`stretch` wypycha sekcję do krawędzi okna", () => {
+    // Szerokość wynika z marginesów, więc kontener może je zmniejszyć do zera
+    // (`--nes-stretch: 50%`). `none`, bo sekcja ma klasę `max-w-full`: z limitem
+    // 100% sekcja przesuwała się w lewo i traciła pierwszą kolumnę.
     const css = sectionWrapperStyle(section({ layout: { stretch: true } }));
-    expect(css.width).toBe("100vw");
-    expect(css.maxWidth).toBeUndefined();
-    expect(css.marginLeft).toBe("calc(50% - 50vw)");
-    expect(css.marginRight).toBe("calc(50% - 50vw)");
+    expect(css.width).toBe("auto");
+    expect(css.maxWidth).toBe("none");
+    expect(css.marginLeft).toBe("calc(50% - var(--nes-stretch, 50vw))");
+    expect(css.marginRight).toBe(css.marginLeft);
+  });
+
+  it("sekcja wewnętrzna nie wychodzi z kolumny, choć ma zapisane `stretch`", () => {
+    const inner = { ...section({ layout: { stretch: true } }), kind: "inner-section" };
+    const css = sectionWrapperStyle(inner as unknown as InnerSectionNode);
+    expect(css.width).toBe("100%");
+    expect(css.marginLeft).toBeUndefined();
+  });
+
+  it("renderer przepuszcza sekcję rozciągniętą na stronie, a w ramce trzyma ją w środku", () => {
+    const doc = (stretch: boolean): BuilderDocument => ({
+      version: 1,
+      sections: [section(), section({ layout: { stretch } })],
+    });
+    expect(stretchHostStyle(doc(true), true)).toEqual({ overflowX: "visible" });
+    expect(stretchHostStyle(doc(true), false)).toEqual({ "--nes-stretch": "50%" });
+    expect(stretchHostStyle(doc(false), true)).toBeUndefined();
   });
 
   it("`overflow: hidden` jest przenoszone, inne wartości nie", () => {
@@ -464,7 +486,7 @@ describe("typographyCss", () => {
     // Brak zakresu przelałby kolory na całą stronę - to był realny defekt klasy
     // „sekcja przemalowała cudzy nagłówek".
     const css = typographyCss("abc", t({ textColor: "#111" }));
-    expect(css).toContain('[data-sec-id="abc"]{color:#111;}');
+    expect(css).toBe('[data-sec-id="abc"][data-sec-id]{color:#111;--own-color:#111;}');
   });
 
   it("mapuje nagłówki, tekst, link i link pod kursorem", () => {
@@ -478,10 +500,29 @@ describe("typographyCss", () => {
       }),
     );
     // Etykieta sekcji (`h2.cms-sl`) zostaje w kolorze dawnego `span`.
-    expect(css).toContain(":is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl)){color:#1;}");
-    expect(css).toContain('[data-sec-id="s1"]{color:#2;}');
-    expect(css).toContain("a{color:#3;}");
-    expect(css).toContain("a:hover{color:#4;}");
+    expect(css).toContain(":is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,");
+    expect(css).toContain("{color:#1;}");
+    expect(css).toContain('[data-sec-id="s1"][data-sec-id]{color:#2;--own-color:#2;}');
+    expect(css).toMatch(/\sa:not\([^{]*\)\{color:#3;\}/);
+    expect(css).toMatch(/\sa:not\([^{]*\):hover\{color:#4;\}/);
+  });
+
+  it("kolor nagłówków dochodzi do tytułów widgetów i wpisów, a karty z tłem omija", () => {
+    // Reguły motywu mają większą wagę niż selektor sekcji - bez zmiennej
+    // `h2`, `h3` i tytuły wpisów zostawały w kolorze motywu.
+    const css = typographyCss("s1", t({ headingColor: "#1" }));
+    expect(css).toContain('[data-sec-id="s1"][data-sec-id]{--own-heading:#1;}');
+    expect(css).toContain(`[data-sec-id="s1"] ${OWN_SURFACE}{--own-heading:initial;}`);
+  });
+
+  it("kolor nagłówków sekcji nie przemalowuje elementu z własnym kolorem tekstu", () => {
+    const css = typographyCss("s1", t({ headingColor: "#1" }));
+    expect(css).toContain('[data-sec-id="s1"] [data-own-color] *');
+  });
+
+  it("kolor linków omija przyciski", () => {
+    const css = typographyCss("s1", t({ linkColor: "#3" }));
+    for (const part of [".btn", "button", "bg-brand", "bg-gradient"]) expect(css).toContain(part);
   });
 });
 
@@ -500,15 +541,11 @@ describe("typographyAlign", () => {
     expect(typographyAlign(ty, "mobile")).toEqual({ textAlign: "right" });
   });
 
-  it("spada na desktop, potem tablet, potem mobile", () => {
+  it("telefon i tablet dziedziczą po komputerze, nigdy odwrotnie", () => {
     expect(typographyAlign(t({ align: { desktop: "center" } }), "mobile")).toEqual({
       textAlign: "center",
     });
-    expect(typographyAlign(t({ align: { tablet: "right" } }), "desktop")).toEqual({
-      textAlign: "right",
-    });
-    expect(typographyAlign(t({ align: { mobile: "left" } }), "desktop")).toEqual({
-      textAlign: "left",
-    });
+    expect(typographyAlign(t({ align: { tablet: "right" } }), "desktop")).toEqual({});
+    expect(typographyAlign(t({ align: { mobile: "left" } }), "desktop")).toEqual({});
   });
 });

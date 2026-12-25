@@ -11,14 +11,10 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  OAuthConsentError,
-  OAuthConsentPanel,
-  ConsentShell,
-} from "@/components/oauth/OAuthConsentPanel";
+import { OAuthConsentError, OAuthConsentPanel } from "@/components/oauth/OAuthConsentPanel";
+import { ConsentShell } from "@/components/oauth/OAuthConsentShell";
 import { supabase } from "@/integrations/supabase/client";
 import { loginSearch } from "@/lib/access/paywallLinks";
-import "@/lib/i18n-oauth-consent";
 import { Loader2 } from "@/lib/lucide-shim";
 import {
   consentReturnPath,

@@ -132,7 +132,7 @@ export function TxEmailContentPanel() {
                 type="button"
                 onClick={() => setType(txType)}
                 className={
-                  "text-left px-3 py-2 rounded-md text-[0.8125rem] transition-colors " +
+                  "text-left px-3 py-2 rounded-[6px] text-[0.8125rem] transition-colors " +
                   (txType === type
                     ? "bg-primary/10 text-foreground font-medium"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
@@ -208,7 +208,7 @@ interface SegmentedProps {
 
 function Segmented({ value, onChange, options }: SegmentedProps) {
   return (
-    <div className="flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60">
+    <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -216,7 +216,7 @@ function Segmented({ value, onChange, options }: SegmentedProps) {
           onClick={() => onChange(o.value)}
           aria-pressed={o.value === value}
           className={
-            "px-3 py-1.5 rounded-md text-xs font-medium transition-colors " +
+            "rounded px-3 text-xs font-medium transition-colors " +
             (o.value === value
               ? "bg-background shadow-sm text-foreground"
               : "text-muted-foreground hover:text-foreground")

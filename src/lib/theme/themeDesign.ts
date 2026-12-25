@@ -126,7 +126,7 @@ const ThemeDesignSchema = z
         bgColor: COLOR.default(THEME_DESIGN_COLOR_INHERITANCE.readMoreButton.bgColor.token),
         color: COLOR.default(THEME_DESIGN_COLOR_INHERITANCE.readMoreButton.color.token),
         borderColor: COLOR.default(THEME_DESIGN_COLOR_INHERITANCE.readMoreButton.borderColor.token),
-        radius: PX.default("9999px"),
+        radius: PX.default("6px"),
         paddingX: PX.default("16px"),
         paddingY: PX.default("8px"),
         fontWeight: z.number().min(100).max(900).default(600),
@@ -187,7 +187,7 @@ const ThemeDesignSchema = z
         hoverBgColor: COLOR.default(THEME_DESIGN_COLOR_INHERITANCE.socialIcons.hoverBgColor.token),
         size: PX.default("18px"),
         gap: PX.default("8px"),
-        radius: PX.default("9999px"),
+        radius: PX.default("6px"),
         paddingX: PX.default("6px"),
         paddingY: PX.default("6px"),
       })

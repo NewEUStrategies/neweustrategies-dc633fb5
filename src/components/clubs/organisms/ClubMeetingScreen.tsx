@@ -75,7 +75,7 @@ export function ClubMeetingScreen({
       <div className="rounded-lg border border-dashed border-border/60 p-10 text-center">
         <CalendarClock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
         <p className="mt-2 text-sm text-muted-foreground">{t("club.network.meeting.notFound")}</p>
-        <Button asChild variant="outline" size="sm" className="mt-4 rounded-lg">
+        <Button asChild variant="outline" size="sm" className="mt-4">
           <Link to="/club/$clubSlug/calendar" params={{ clubSlug }}>
             {t("club.network.meeting.toCalendar")}
           </Link>
@@ -175,7 +175,7 @@ export function ClubMeetingScreen({
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {event.meeting_url !== null && event.meeting_url.trim() !== "" ? (
-                <Button asChild size="sm" className="rounded-lg">
+                <Button asChild size="sm">
                   <a href={event.meeting_url} target="_blank" rel="noreferrer">
                     <Video className="mr-1.5 h-4 w-4" aria-hidden="true" />
                     {t("club.network.meeting.join")}
@@ -185,7 +185,7 @@ export function ClubMeetingScreen({
               {/* Rozmowa, z której to spotkanie wyrosło - jeśli istnieje.
                   To jest ten sam dowód proweniencji, co przy dorobku. */}
               {event.thread_slug !== null ? (
-                <Button asChild variant="outline" size="sm" className="rounded-lg">
+                <Button asChild variant="outline" size="sm">
                   <Link
                     to="/club/$clubSlug/t/$threadSlug"
                     params={{ clubSlug, threadSlug: event.thread_slug }}
