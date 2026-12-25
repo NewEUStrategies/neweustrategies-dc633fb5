@@ -1,7 +1,6 @@
 // Cotygodniowe pomiary wydajności: decyzja `mierzyć / pominąć` i jej podpięcie
 // w workflowach (widgety CMS, First visit, Lighthouse).
 import { readFileSync } from "node:fs";
-import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 import { COMPARE_FILES_LIMIT } from "../docsOnlyGate";
@@ -76,18 +75,13 @@ describe("wasMeasured", () => {
   });
 });
 
-interface Workflow {
-  on: Record<string, unknown> & { schedule?: Array<{ cron: string }> };
-  permissions?: Record<string, string>;
-  jobs: Record<
-    string,
-    {
-      "runs-on"?: string;
-      needs?: string | string[];
-      if?: string;
-      steps?: Array<{ name?: string; run?: string }>;
-    }
-  >;
+/** Blok pod kluczem o podanym wcięciu, bez komentarzy (jak releaseWorkflow.test.ts). */
+function block(source: string, key: string, indent: number): string {
+  const lines = source.split(/\r?\n/).filter((line) => line.trim() && !/^\s*#/.test(line));
+  const start = lines.indexOf(`${" ".repeat(indent)}${key}:`);
+  if (start < 0) return "";
+  const length = lines.slice(start + 1).findIndex((line) => line.search(/\S/) <= indent);
+  return lines.slice(start + 1, length < 0 ? undefined : start + 1 + length).join("\n");
 }
 
 describe.each([
@@ -95,24 +89,28 @@ describe.each([
   ["first-visit.yml", "first-visit"],
   ["lighthouse.yml", "lighthouse"],
 ])("%s", (file, job) => {
-  const workflow = load(readFileSync(`.github/workflows/${file}`, "utf8")) as Workflow;
+  const workflow = readFileSync(`.github/workflows/${file}`, "utf8");
+  const jobs = block(workflow, "jobs", 0);
+  const plan = block(jobs, "plan", 2);
 
   it("jedzie raz w tygodniu i ręcznie, nigdy na push ani pull_request", () => {
-    expect(Object.keys(workflow.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
-    expect(workflow.on.schedule).toHaveLength(1);
+    const on = block(workflow, "on", 0);
+    const events = [...on.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]);
+    expect(events.sort()).toEqual(["schedule", "workflow_dispatch"]);
+    const crons = [...on.matchAll(/cron: "([^"]+)"/g)].map((match) => match[1]);
+    expect(crons).toHaveLength(1);
     // Ostatnie pole crona to JEDEN dzień tygodnia.
-    expect(workflow.on.schedule?.[0]?.cron).toMatch(/^\d+ \d+ \* \* [0-6]$/);
+    expect(crons[0]).toMatch(/^\d+ \d+ \* \* [0-6]$/);
   });
 
   it("job pomiarowy czeka na tani plan i pyta o własną historię", () => {
-    expect(workflow.jobs.plan?.["runs-on"]).toBe("ubuntu-slim");
+    expect(plan).toContain("runs-on: ubuntu-slim");
     // Bez `actions: read` plan nie zobaczy historii przebiegów w prywatnym repo.
-    expect(workflow.permissions).toEqual({ contents: "read", actions: "read" });
-    expect(
-      workflow.jobs.plan?.steps?.some((s) => s.run?.includes(`--workflow ${file} --job ${job}`)),
-    ).toBe(true);
-    expect(workflow.jobs[job]?.needs).toBe("plan");
-    expect(workflow.jobs[job]?.if).toContain("needs.plan.outputs.run == 'true'");
+    expect(block(workflow, "permissions", 0)).toBe("  contents: read\n  actions: read");
+    expect(plan).toContain(`--workflow ${file} --job ${job}`);
+    const measure = block(jobs, job, 2);
+    expect(measure).toMatch(/^ {4}needs: plan$/m);
+    expect(measure).toContain("needs.plan.outputs.run == 'true'");
   });
 });
 
