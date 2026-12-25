@@ -72,6 +72,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 
 /** Katalog domen (`tenants`) - jedyne źródło prawdy o tym, czyja to własność. */
 const katalog = vi.hoisted(() => ({

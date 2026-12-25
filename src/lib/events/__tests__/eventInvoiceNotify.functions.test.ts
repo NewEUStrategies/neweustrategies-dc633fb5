@@ -21,6 +21,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 vi.mock("@/lib/events/eventInvoiceNotify.server", () => ({ notifyIssuedInvoices }));
 
 const { notifyEventInvoicesIssued } = await import("@/lib/events/eventInvoiceNotify.functions");
@@ -32,8 +35,8 @@ beforeEach(() => {
 });
 
 describe("notifyEventInvoicesIssued", () => {
-  it("wymaga sesji (middleware requireSupabaseAuth)", () => {
-    expect(serverFnMiddlewareNames(notifyEventInvoicesIssued)).toEqual(["requireSupabaseAuth"]);
+  it("wymaga sesji (middleware requireStepUp)", () => {
+    expect(serverFnMiddlewareNames(notifyEventInvoicesIssued)).toEqual(["requireStepUp"]);
   });
 
   it("walidator: 1-200 identyfikatorow UUID", () => {

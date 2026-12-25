@@ -5,6 +5,7 @@
 // ten komponent odpowiada wyłącznie za wejście użytkownika i a11y.
 import { RotateCcw, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -49,14 +50,15 @@ export function PermissionMatrixToolbar({
           onChange={(event) => onChange({ ...filter, query: event.target.value })}
           placeholder={t("adminPermissions.toolbar.search")}
           aria-label={t("adminPermissions.toolbar.searchLabel")}
-          className="pl-8 text-sm"
+          className="pl-8"
         />
       </div>
 
       <SegmentedControl<ActorKind | "all">
         value={filter.actorKind}
-        ariaLabel={t("adminPermissions.toolbar.actorAll")}
+        ariaLabel={t("adminPermissions.toolbar.actorLabel")}
         size="md"
+        className="min-h-(--form-field-height)"
         onChange={(actorKind) => onChange({ ...filter, actorKind })}
         options={[
           { value: "all", label: t("adminPermissions.toolbar.actorAll") },
@@ -71,10 +73,7 @@ export function PermissionMatrixToolbar({
           onChange({ ...filter, group: value as PermissionGroupId | "all" })
         }
       >
-        <SelectTrigger
-          className="h-8 w-[200px] text-xs"
-          aria-label={t("adminPermissions.toolbar.groupAll")}
-        >
+        <SelectTrigger className="w-[200px]" aria-label={t("adminPermissions.toolbar.groupLabel")}>
           <SelectValue placeholder={t("adminPermissions.toolbar.groupAll")} />
         </SelectTrigger>
         <SelectContent>
@@ -87,7 +86,7 @@ export function PermissionMatrixToolbar({
         </SelectContent>
       </Select>
 
-      <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+      <label className="flex min-h-(--form-field-height) cursor-pointer items-center gap-2 text-xs text-muted-foreground">
         <Switch
           checked={filter.onlyEnforced}
           onCheckedChange={(onlyEnforced) => onChange({ ...filter, onlyEnforced })}
@@ -101,16 +100,17 @@ export function PermissionMatrixToolbar({
       </span>
 
       {canReset && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             onChange({ query: "", actorKind: "all", onlyEnforced: false, group: "all" })
           }
-          className="h-(--form-field-height) inline-flex items-center gap-1 rounded-[6px] border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <RotateCcw className="h-3 w-3" aria-hidden="true" />
+          <RotateCcw aria-hidden="true" />
           {t("adminPermissions.toolbar.reset")}
-        </button>
+        </Button>
       )}
     </div>
   );

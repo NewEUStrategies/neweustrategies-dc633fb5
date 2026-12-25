@@ -24,7 +24,7 @@ const ENTITY_LABEL: Readonly<Record<ConflictEntity, string>> = {
 export function editConflictError(entity: ConflictEntity): Error {
   return new Error(
     `${EDIT_CONFLICT_CODE}: ktoś inny zapisał ${ENTITY_LABEL[entity]} w międzyczasie. ` +
-      `Odśwież, aby zobaczyć najnowszą wersję (Twoje niezapisane zmiany zostaną w edytorze).`,
+      `Zapis wstrzymano, żeby nie nadpisać cudzej pracy. Skopiuj swoje zmiany, zanim odświeżysz stronę.`,
   );
 }
 

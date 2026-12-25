@@ -29,6 +29,17 @@ describe("accountAdminErrorKey", () => {
     );
   });
 
+  it("odmowa drugiego składnika i roli to nie „konto spoza organizacji”", () => {
+    expect(
+      accountAdminErrorKey(
+        new Error("Forbidden: mfa_required - verify your second factor (aal2) to perform admin"),
+      ),
+    ).toBe("adminUsers.mfaRequired");
+    expect(accountAdminErrorKey(new Error("Forbidden: admin role required"))).toBe(
+      "adminUsers.adminRoleRequired",
+    );
+  });
+
   it("ma bezpieczny wariant domyślny", () => {
     expect(accountAdminErrorKey(new Error("boom"))).toBe("adminUsers.accountErrGeneric");
     expect(accountAdminErrorKey(null)).toBe("adminUsers.accountErrGeneric");
@@ -43,6 +54,8 @@ describe("accountAdminErrorKey", () => {
       "accountErrSuperAdminRequired",
       "accountErrDeleteFailed",
       "accountErrGeneric",
+      "mfaRequired",
+      "adminRoleRequired",
     ] as const;
     for (const key of keys) {
       expect(typeof i18n.getResource("pl", "translation", `adminUsers.${key}`)).toBe("string");

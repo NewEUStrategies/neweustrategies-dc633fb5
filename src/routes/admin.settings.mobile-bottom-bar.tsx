@@ -6,14 +6,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import {
-  Field,
-  Text,
-  Checkbox,
-  NumberInput,
-  Select,
-  SaveBar,
-} from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Checkbox, NumberInput, Select } from "@/components/admin/settings/fields";
 import { LucideIconPicker } from "@/components/admin/builder/ui/molecules/LucideIconPicker";
 import { MobileBottomBarView } from "@/components/mobile/bottomBar/MobileBottomBarView";
 import {
@@ -70,7 +65,7 @@ function ColorField({
           aria-label={label}
           value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#ffffff"}
           onChange={(e) => onChange(e.currentTarget.value)}
-          className="h-10 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
+          className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
         />
         <Text value={value} onChange={(e) => onChange(e.currentTarget.value)} className="w-40" />
       </div>
@@ -90,7 +85,7 @@ function MobileBottomBarSettings() {
   const [draft, setDraft] = useDraft(query.data);
   const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("light");
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const items = Array.isArray(draft.items) ? draft.items : [];
   const patchItem = (index: number, patch: Partial<MobileBottomBarItem>) =>
@@ -284,6 +279,7 @@ function MobileBottomBarSettings() {
                     {t("mobileBottomBar.icon")}
                     <div className="mt-1">
                       <LucideIconPicker
+                        className="h-8 w-full"
                         value={item.icon}
                         onChange={(icon) => patchItem(index, { icon })}
                       />
@@ -299,9 +295,10 @@ function MobileBottomBarSettings() {
                         aria-label={t("mobileBottomBar.colorLight")}
                         value={/^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : "#4343f5"}
                         onChange={(e) => patchItem(index, { color: e.currentTarget.value })}
-                        className="h-10 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
+                        className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
                       />
                       <Text
+                        aria-label={t("mobileBottomBar.colorLight")}
                         value={item.color}
                         onChange={(e) => patchItem(index, { color: e.currentTarget.value })}
                       />
@@ -319,9 +316,10 @@ function MobileBottomBarSettings() {
                             : "#8f8ffb"
                         }
                         onChange={(e) => patchItem(index, { color_dark: e.currentTarget.value })}
-                        className="h-10 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
+                        className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
                       />
                       <Text
+                        aria-label={t("mobileBottomBar.colorDark")}
                         value={item.color_dark ?? ""}
                         onChange={(e) => patchItem(index, { color_dark: e.currentTarget.value })}
                       />
@@ -400,7 +398,7 @@ function MobileBottomBarSettings() {
         </div>
       </section>
 
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
     </div>
   );
 }

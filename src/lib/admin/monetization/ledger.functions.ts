@@ -5,26 +5,28 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { MonetizationLedgerResult } from "@/lib/admin/monetization/ledger.server";
+import type { MonetizationLedgerPage } from "@/lib/admin/monetization/ledger.server";
+import { MONETIZATION_SECTIONS } from "@/lib/admin/monetization/model";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
 const ledgerSchema = z.object({
-  environment: z.enum(["all", "live", "sandbox"]).default("all"),
-  limit: z.number().int().min(1).max(200).default(50),
+  environment: z.enum(["all", "live", "sandbox"]).default("live"),
+  section: z.enum(MONETIZATION_SECTIONS).default("donations"),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(200).default(50),
 });
 
 export const listMonetizationLedger = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => ledgerSchema.parse(input))
-  .handler(async ({ data, context }): Promise<MonetizationLedgerResult> => {
+  .handler(async ({ data, context }): Promise<MonetizationLedgerPage> => {
     const { assertAdmin } = await import("@/lib/billing/diagnostics.server");
-    // Najemca jest WYNIKIEM bramki, nie osobnym rozstrzygnięciem po hoście:
-    // rola autoryzuje się po `profiles.tenant_id` wołającego i po tym samym
-    // polu ma iść zakres rejestru.
-    const { tenantId } = await assertAdmin(context.supabase, context.userId);
+    // Bramka sprawdza rolę i zgodność hosta z obszarem administratora; zakres
+    // danych wyznacza potem baza z TEJ SAMEJ sesji (`context.supabase`).
+    await assertAdmin(context.supabase, context.userId);
     const { loadMonetizationLedger } = await import("@/lib/admin/monetization/ledger.server");
     return loadMonetizationLedger({
-      environment: data.environment,
-      limit: data.limit,
-      tenantId,
+      client: context.supabase as unknown as RpcCallable,
+      ...data,
     });
   });

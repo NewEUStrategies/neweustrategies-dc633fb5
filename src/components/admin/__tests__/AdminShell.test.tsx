@@ -9,7 +9,7 @@
  *     panel z własną nawigacją (extras) ODBIERA zwinięcie trasie edycji. Bez
  *     tego ostatniego dowodu regresja „edytor wyglądu zwija sobie sidebar
  *     z podmenu" wraca niezauważona.
- *  2. PAMIĘĆ ZWINIĘTYCH GRUP. Preferencja mieszka w localStorage pod
+ *  2. PAMIĘĆ ZWINIĘTYCH GRUP. Bez zapisu otwarte są treści i grupa bieżącej trasy. Preferencja mieszka w localStorage pod
  *     `nes.admin.nav.collapsedGroups`; test sprawdza ZAPIS (klik), ODCZYT
  *     (stan startowy), odporność na uszkodzony wpis (JSON nie do sparsowania,
  *     wartość nie-tablicowa, tablica ze śmieciami) oraz regułę nadrzędną:
@@ -60,6 +60,7 @@
  *
  * RODO: żadnych prawdziwych osób ani adresów - logo z `example.com`.
  */
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { act, useEffect, type ReactNode } from "react";
@@ -172,8 +173,14 @@ h.t = (lang) => realT(lang);
 /** Słownik jako źródło asercji - test nie powtarza napisów z komponentu. */
 const dict = (lang: "pl" | "en" = "pl"): TFunction => realT(lang);
 
+/** Źródło powłoki - do asercji o propsie, którego atrapa `Link` nie oddaje. */
+const SHELL_SOURCE = readFileSync("src/components/admin/AdminShell.tsx", "utf8");
+
 /** Klucz preferencji zwiniętych grup - lustro stałej z `AdminShell.tsx`. */
 const NAV_COLLAPSED_KEY = "nes.admin.nav.collapsedGroups";
+
+/** Zapisany układ „nic nie jest zwinięte" - testy WIDOCZNOŚCI pozycji nie zależą od domyślnego. */
+const ALL_GROUPS_OPEN = "[]";
 
 /** Klucz zapytania zbiorczego `site_settings` (patrz `lib/useSiteSetting.ts`). */
 const SETTINGS_QUERY_KEY = ["site_settings_public", "all"] as const;
@@ -287,6 +294,17 @@ function sidebar(): HTMLElement {
   return el;
 }
 
+/** Kontener treści ekranu - pod paskiem kontekstu. */
+function contentBox(): HTMLElement {
+  const el = document.querySelector<HTMLElement>("main > [data-admin-content]");
+  if (!el) throw new Error("test: kontener treści nie jest wyrenderowany");
+  return el;
+}
+
+function savedCollapsedGroups(): unknown {
+  return JSON.parse(window.localStorage.getItem(NAV_COLLAPSED_KEY) ?? "null");
+}
+
 function searchBox(): HTMLElement {
   return screen.getByRole("searchbox", { name: dict()("admin.sidebar.searchLabel") });
 }
@@ -376,7 +394,9 @@ describe("AdminShell - tryby sidebara", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     const main = screen.getByRole("main");
     expect(main.className).toContain("min-w-0");
-    expect(main.firstElementChild?.className).toBe("p-2");
+    expect(contentBox()).toHaveClass("p-2");
+    // Edytor ma własny pasek akcji, więc pasek kontekstu zostaje tylko na telefonie.
+    expect(main.firstElementChild?.className).toBe("sm:hidden");
   });
 
   it("trasa wyglądu (`/admin/appearance/...`) też liczy się jako edycja", () => {
@@ -467,13 +487,13 @@ describe("AdminShell - tryby sidebara", () => {
     expect(screen.getByRole("main").className).toContain("w-full");
   });
 
-  it("kontener treści ma osobny układ dla opcji motywu i dla zwykłego ekranu", () => {
+  it("opcje motywu mają ten sam kontener treści co każdy zwykły ekran", () => {
     const { unmount } = renderShell({ pathname: "/admin/theme-options" });
-    expect(screen.getByRole("main").firstElementChild?.className).toContain("pl-3");
+    const themeOptions = contentBox().className;
     unmount();
 
     renderShell({ pathname: "/admin/users" });
-    expect(screen.getByRole("main").firstElementChild?.className).toContain("px-3");
+    expect(contentBox().className).toBe(themeOptions);
   });
 });
 
@@ -487,9 +507,27 @@ describe("AdminShell - zwijanie grup nawigacji", () => {
 
     expect(screen.queryByRole("link", { name: dict()("admin.nav.posts") })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-expanded", "false");
-    expect(JSON.parse(window.localStorage.getItem(NAV_COLLAPSED_KEY) ?? "null")).toEqual([
-      "content",
-    ]);
+    // Pierwszy klik zapisuje CAŁY układ (domyślny plus zmiana), a nie samą
+    // klikniętą grupę - inaczej klik w jedną etykietę otwierałby wszystkie inne.
+    expect(savedCollapsedGroups()).toEqual(expect.arrayContaining(["content", "system"]));
+  });
+
+  it("bez zapisanego układu otwarte są treści i grupa bieżącej trasy, reszta stoi zwinięta", () => {
+    renderShell({ pathname: "/admin/tags" });
+
+    const expanded = within(sidebar())
+      .getAllByRole("button", { expanded: true })
+      .map((button) => button.getAttribute("aria-label"));
+    expect(expanded).toEqual(
+      expect.arrayContaining([
+        dict()("admin.navGroups.content"),
+        dict()("admin.navGroups.taxonomy"),
+      ]),
+    );
+    expect(screen.getByRole("button", { name: dict()("admin.navGroups.system") })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 
   it("drugi klik rozwija grupę i usuwa ją z zapisanej preferencji", () => {
@@ -500,7 +538,7 @@ describe("AdminShell - zwijanie grup nawigacji", () => {
     fireEvent.click(screen.getByRole("button", { name: label }));
 
     expect(screen.getByRole("link", { name: dict()("admin.nav.posts") })).toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem(NAV_COLLAPSED_KEY) ?? "null")).toEqual([]);
+    expect(savedCollapsedGroups()).not.toContain("content");
   });
 
   it("zapisana preferencja jest wczytywana przy montowaniu powłoki", async () => {
@@ -556,7 +594,10 @@ describe("AdminShell - zwijanie grup nawigacji", () => {
     // na każdym ekranie panelu.
     renderShell({ pathname: "/admin/media", collapsedGroups: JSON.stringify(["overview"]) });
 
-    const dashboard = await screen.findByRole("link", { name: dict()("admin.nav.dashboard") });
+    const nav = within(sidebar()).getByRole("navigation");
+    const dashboard = await within(nav).findByRole("link", {
+      name: dict()("admin.nav.dashboard"),
+    });
     const renderedGroups = Array.from(sidebar().querySelectorAll("nav > div"));
     const overviewGroup = renderedGroups.find((group) => group.contains(dashboard));
 
@@ -564,13 +605,22 @@ describe("AdminShell - zwijanie grup nawigacji", () => {
     expect(overviewGroup?.querySelector('button[data-sidebar="group-label"]')).toBeNull();
   });
 
-  it("w trybie zwiniętym nie ma etykiet grup ani zwijania", () => {
+  it("w trybie zwiniętym grupa jest jedną ikoną, a jej pozycje wysuwają się po kliknięciu", async () => {
     renderShell({ pathname: "/admin/posts/abc", collapsedGroups: JSON.stringify(["content"]) });
 
-    expect(
-      screen.queryByRole("button", { name: dict()("admin.navGroups.content") }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: dict()("admin.nav.posts") })).toBeInTheDocument();
+    const nav = within(sidebar()).getByRole("navigation");
+    expect(within(nav).queryByRole("link", { name: dict()("admin.nav.posts") })).toBeNull();
+    const group = within(nav).getByRole("button", { name: dict()("admin.navGroups.content") });
+    expect(group).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(group);
+
+    const flyout = await screen.findByRole("dialog");
+    const posts = within(flyout).getByRole("link", { name: dict()("admin.nav.posts") });
+    expect(posts).toHaveAttribute("href", "/admin/posts");
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    // Wysunięcie to nie rozwinięcie akordeonu - zapisany układ zostaje nietknięty.
+    expect(savedCollapsedGroups()).toEqual(["content"]);
   });
 });
 
@@ -708,15 +758,30 @@ describe("AdminShell - odznaka kolejki klubów", () => {
     expect(badge).toHaveTextContent(expected);
   });
 
+  it("zwinięta grupa niesie sumę kolejek, a rozwinięta oddaje ją pozycji", () => {
+    renderShell({ pathname: "/admin", clubCounts: { moderationPending: 3, joinRequests: 2 } });
+    const group = screen.getByRole("button", { name: dict()("admin.navGroups.community") });
+    expect(within(group).getByLabelText(dict()("admin.nav.pendingItems"))).toHaveTextContent("5");
+
+    fireEvent.click(group);
+
+    expect(within(group).queryByLabelText(dict()("admin.nav.pendingItems"))).toBeNull();
+    expect(screen.getByLabelText(dict()("admin.nav.pendingItems"))).toHaveTextContent("5");
+  });
+
   it("przy pustych kolejkach odznaki nie ma wcale", () => {
-    renderShell({ pathname: "/admin", clubCounts: { moderationPending: 0, joinRequests: 0 } });
+    renderShell({
+      pathname: "/admin",
+      clubCounts: { moderationPending: 0, joinRequests: 0 },
+      collapsedGroups: ALL_GROUPS_OPEN,
+    });
 
     expect(screen.queryByLabelText(dict()("admin.nav.pendingItems"))).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: dict()("admin.nav.clubs") })).toBeInTheDocument();
   });
 
   it("dopóki zapytanie o kolejki nie ma danych, pozycja klubów stoi bez odznaki", () => {
-    renderShell({ pathname: "/admin", clubCounts: null });
+    renderShell({ pathname: "/admin", clubCounts: null, collapsedGroups: ALL_GROUPS_OPEN });
 
     expect(screen.getByRole("link", { name: dict()("admin.nav.clubs") })).toBeInTheDocument();
     expect(screen.queryByLabelText(dict()("admin.nav.pendingItems"))).not.toBeInTheDocument();
@@ -741,7 +806,7 @@ describe("AdminShell - odznaka kolejki klubów", () => {
 describe("AdminShell - hub „Przychód i lejek”", () => {
   it("admin widzi hub w monetyzacji i Ścieżki komunikacji w CRM", () => {
     h.roles = ["admin"];
-    renderShell({ pathname: "/admin" });
+    renderShell({ pathname: "/admin", collapsedGroups: ALL_GROUPS_OPEN });
 
     expect(screen.getByRole("link", { name: "Przychód i lejek" })).toHaveAttribute(
       "href",
@@ -756,7 +821,7 @@ describe("AdminShell - hub „Przychód i lejek”", () => {
   it("redaktor też widzi hub; autor i sam super_admin - nie (pozycja = dostęp do trasy)", () => {
     h.roles = ["editor"];
     h.isAdmin = false;
-    renderShell({ pathname: "/admin" });
+    renderShell({ pathname: "/admin", collapsedGroups: ALL_GROUPS_OPEN });
     expect(screen.getByRole("link", { name: "Przychód i lejek" })).toBeInTheDocument();
     cleanup();
 
@@ -766,30 +831,33 @@ describe("AdminShell - hub „Przychód i lejek”", () => {
     ] as const) {
       h.roles = [...roles];
       h.isAdmin = isAdmin;
-      renderShell({ pathname: "/admin" });
+      renderShell({ pathname: "/admin", collapsedGroups: ALL_GROUPS_OPEN });
       expect(screen.queryByRole("link", { name: "Przychód i lejek" }), roles[0]).toBeNull();
       expect(screen.queryByRole("link", { name: "Ścieżki komunikacji" }), roles[0]).toBeNull();
       cleanup();
     }
   });
 
-  it("na zakładce huba świeci się hub, a na edytorze ścieżki - Ścieżki komunikacji", () => {
+  it("na zakładce huba świeci się hub, a na edytorze ścieżki - Ścieżki komunikacji", async () => {
     h.roles = ["admin"];
-    renderShell({ pathname: "/admin/revenue/retention" });
-    expect(screen.getByRole("link", { name: "Przychód i lejek" })).toHaveAttribute(
+    renderShell({ pathname: "/admin/revenue/retention", collapsedGroups: ALL_GROUPS_OPEN });
+    expect(within(sidebar()).getByRole("link", { name: "Przychód i lejek" })).toHaveAttribute(
       "data-active",
       "true",
     );
 
+    // Edytor ścieżki zwija pasek, więc pozycje czekają w wysuwanej grupie.
     navigateTo("/admin/revenue/journeys/j-1");
-    expect(screen.getByRole("link", { name: "Ścieżki komunikacji" })).toHaveAttribute(
+    const nav = within(sidebar()).getByRole("navigation");
+    fireEvent.click(within(nav).getByRole("button", { name: dict()("admin.navGroups.crm") }));
+    const flyout = await screen.findByRole("dialog");
+    expect(within(flyout).getByRole("link", { name: "Ścieżki komunikacji" })).toHaveAttribute(
       "data-active",
       "true",
     );
-    expect(screen.getByRole("link", { name: "Przychód i lejek" })).toHaveAttribute(
-      "data-active",
-      "false",
-    );
+    expect(
+      within(nav).getByRole("button", { name: dict()("admin.navGroups.monetization") }),
+    ).toHaveAttribute("data-active", "false");
   });
 
   it("⌘K: „churn” daje adminowi Retencję z nazwą huba, a Enter tam przenosi", () => {
@@ -1034,7 +1102,7 @@ describe("AdminShell - widoczność pozycji według roli", () => {
 
   it('super-admin dostaje dodatkowe pozycje w grupach „Wygląd" i „System"', () => {
     h.isSuperAdmin = true;
-    renderShell({ pathname: "/admin" });
+    renderShell({ pathname: "/admin", collapsedGroups: ALL_GROUPS_OPEN });
 
     expect(
       screen.getByRole("link", { name: dict()("admin.nav.mobileDrawer") }),
@@ -1045,7 +1113,7 @@ describe("AdminShell - widoczność pozycji według roli", () => {
   });
 
   it("administrator bez rangi super-admina tych pozycji nie ma", () => {
-    renderShell({ pathname: "/admin" });
+    renderShell({ pathname: "/admin", collapsedGroups: ALL_GROUPS_OPEN });
 
     expect(
       screen.queryByRole("link", { name: dict()("admin.nav.loginSettings") }),
@@ -1077,7 +1145,8 @@ describe("AdminShell - podpowiedzi w trybie zwiniętym", () => {
   it("wiersz nawigacji dostaje podpowiedź (Radix oznacza wyzwalacz `data-state`)", () => {
     renderShell({ pathname: "/admin/posts/abc" });
 
-    const row = screen.getByRole("link", { name: dict()("admin.nav.posts") });
+    const nav = within(sidebar()).getByRole("navigation");
+    const row = within(nav).getByRole("link", { name: dict()("admin.nav.dashboard") });
     expect(row).toHaveAttribute("data-state", "closed");
   });
 
@@ -1106,5 +1175,103 @@ describe("AdminShell - kontener treści", () => {
     const main = screen.getByRole("main");
     expect(main).toHaveAttribute("id", "main-content");
     expect(within(main).getByRole("heading", { name: "Kokpit redakcji" })).toBeInTheDocument();
+  });
+});
+
+describe("AdminShell - przypięte pozycje", () => {
+  const pinName = () => dict()("admin.sidebar.pin", { name: dict()("admin.nav.media") });
+  const unpinName = () => dict()("admin.sidebar.unpin", { name: dict()("admin.nav.media") });
+
+  it("przypięcie dokłada skrót na górze i przeżywa ponowne wejście, odpięcie go zdejmuje", () => {
+    const { unmount } = renderShell({ pathname: "/admin" });
+    expect(document.querySelector("[data-admin-nav-pinned]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: pinName() }));
+    unmount();
+    renderShell({ pathname: "/admin" });
+
+    const section = document.querySelector<HTMLElement>("[data-admin-nav-pinned]");
+    if (!section) throw new Error("test: brak sekcji przypiętych");
+    expect(within(section).getByRole("link", { name: dict()("admin.nav.media") })).toHaveAttribute(
+      "href",
+      "/admin/media",
+    );
+
+    fireEvent.click(within(section).getByRole("button", { name: unpinName() }));
+    expect(document.querySelector("[data-admin-nav-pinned]")).toBeNull();
+  });
+
+  it("zapamiętana pozycja, której rola nie widzi, nie staje się martwym skrótem", () => {
+    h.isAdmin = false;
+    window.localStorage.setItem(
+      "nes.admin.nav.pinned",
+      JSON.stringify(["/admin/users", "/admin/media"]),
+    );
+    renderShell({ pathname: "/admin" });
+
+    const section = document.querySelector<HTMLElement>("[data-admin-nav-pinned]");
+    if (!section) throw new Error("test: brak sekcji przypiętych");
+    expect(within(section).getAllByRole("link")).toHaveLength(1);
+  });
+});
+
+describe("AdminShell - nazwa serwisu w pasku", () => {
+  // Domyślna klasa `active` routera malowała napis kolorem pozycji aktywnej
+  // (biały) na tle paska, więc na każdej podstronie nazwa znikała.
+  it("odnośnik marki nie dostaje klasy aktywnej pozycji na podtrasach", () => {
+    renderShell({ pathname: "/admin/posts" });
+
+    const brand = document.querySelector("[data-sidebar-brand]");
+    expect(brand).not.toBeNull();
+    expect(brand?.className.split(" ")).not.toContain("active");
+    expect(SHELL_SOURCE).toMatch(/data-sidebar-brand[\s\S]*?activeProps=\{NO_ACTIVE_PROPS\}/);
+  });
+});
+
+describe("AdminShell - pasek kontekstu", () => {
+  const crumbs = () =>
+    screen.getByRole("navigation", { name: dict()("admin.contextBar.breadcrumbs") });
+
+  it("okruszki mówią, gdzie jest ekran: panel, grupa i pozycja", () => {
+    renderShell({ pathname: "/admin/tags" });
+
+    expect(crumbs()).toHaveTextContent(dict()("admin.navGroups.taxonomy"));
+    expect(within(crumbs()).getByText(dict()("admin.nav.tags"))).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("na podstronie ostatni okruszek prowadzi z powrotem do listy", () => {
+    renderShell({ pathname: "/admin/media/123" });
+
+    expect(within(crumbs()).getByRole("link", { name: dict()("admin.nav.media") })).toHaveAttribute(
+      "href",
+      "/admin/media",
+    );
+  });
+
+  it("„Utwórz” pokazuje tylko to, do czego rola ma dostęp", async () => {
+    h.isAdmin = false;
+    h.roles = ["author"];
+    renderShell({ pathname: "/admin" });
+    fireEvent.click(screen.getByRole("button", { name: dict()("admin.contextBar.create") }));
+
+    expect(
+      await screen.findByRole("link", { name: dict()("admin.contextBar.newPost") }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: dict()("admin.contextBar.newPage") }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("przycisk menu otwiera szufladę z pełną nawigacją, a wybór pozycji ją zamyka", async () => {
+    renderShell({ pathname: "/admin/posts/abc" });
+    fireEvent.click(screen.getByRole("button", { name: dict()("admin.sidebar.openNav") }));
+
+    const drawer = await screen.findByRole("dialog");
+    fireEvent.click(within(drawer).getByRole("link", { name: dict()("admin.nav.media") }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

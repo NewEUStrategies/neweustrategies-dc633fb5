@@ -24,8 +24,15 @@ import {
 } from "lucide-react";
 import { retentionFeedbackWindowQueryOptions } from "@/components/admin/pricing/retentionFeedbackWindow";
 import { RetentionAggregateNote } from "@/components/admin/settings/dataRetention/RetentionAggregateNote";
+import {
+  localDayEndIso,
+  localDayStartIso,
+  localDaysAgo,
+} from "@/components/admin/coupons/dayRange";
+import { historyDayOf } from "@/components/admin/revenue/atoms/historyDay";
 import { supabase } from "@/integrations/supabase/client";
 import { billingKeys } from "@/lib/billing/keys";
+import { formatMoney } from "@/lib/billing/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Database } from "@/integrations/supabase/types";
@@ -58,13 +65,34 @@ interface DashboardShape {
   aggregate_before?: string | null;
   metered_views: { total: number; members: number; anonymous: number };
   metering_events: { consumed: number; denied: number; reg_wall: number };
-  orders: { total: number; paid: number; revenue_cents: number };
+  /**
+   * `revenue` - waluty osobno, od największej kwoty. Brak klucza = baza sprzed
+   * migracji 20261225103100, gdzie jest jedna liczba podpisywana złotówkami.
+   */
+  orders: { total: number; paid: number; revenue_cents: number; revenue?: CurrencyCents[] };
   coupons: { total: number; active: number; redemptions: number };
-  redemptions: { in_range: number; discount_cents: number };
+  redemptions: {
+    in_range: number;
+    discount_cents: number;
+    reserved?: number;
+    discounts?: CurrencyCents[];
+  };
   checkout_settings: Record<string, unknown>;
 }
 
+interface CurrencyCents {
+  currency: string;
+  cents: number;
+}
+
 const ALL = "__all__";
+
+/** Lokalna północ dnia z pola daty (`YYYY-MM-DD`), nie północ UTC. */
+const localMidnight = (day: string) => new Date(`${day}T00:00:00`);
+
+/** Kwoty per waluta; brak kwot = zero w walucie zapasowej bazy. */
+const amountsOf = (list: CurrencyCents[] | undefined, plnCents: number): CurrencyCents[] =>
+  list && list.length > 0 ? list : [{ currency: "PLN", cents: plnCents }];
 
 function AdminMonetizationPage() {
   ensureI18n();
@@ -73,13 +101,8 @@ function AdminMonetizationPage() {
   const lang = i18n.language === "en" ? "en" : "pl";
   const L = (pl: string, en: string) => (lang === "pl" ? pl : en);
 
-  const nowIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const monthAgoIso = useMemo(
-    () => new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
-    [],
-  );
-  const [from, setFrom] = useState(monthAgoIso);
-  const [to, setTo] = useState(nowIso);
+  const [from, setFrom] = useState(() => historyDayOf(localDaysAgo(30).toISOString()) ?? "");
+  const [to, setTo] = useState(() => historyDayOf(localDaysAgo(0).toISOString()) ?? "");
   const [planId, setPlanId] = useState<string>(ALL);
   const [orgId, setOrgId] = useState<string>(ALL);
   const validRange =
@@ -116,10 +139,12 @@ function AdminMonetizationPage() {
     enabled: validRange,
     queryFn: async (): Promise<DashboardShape> => {
       const { data, error } = await supabase.rpc("monetization_dashboard", {
-        _from: new Date(from).toISOString(),
-        _to: new Date(new Date(to).getTime() + 24 * 3600 * 1000 - 1).toISOString(),
-        _plan_id: planId === ALL ? "00000000-0000-0000-0000-000000000000" : planId,
-        _organization_id: orgId === ALL ? "00000000-0000-0000-0000-000000000000" : orgId,
+        _from: localDayStartIso(localMidnight(from)) ?? undefined,
+        _to: localDayEndIso(localMidnight(to)) ?? undefined,
+        // „Wszystkie" = brak parametru: RPC rozumie wyłącznie NULL, każdy inny
+        // identyfikator (także same zera) zawęża do planu, którego nie ma.
+        ...(planId === ALL ? {} : { _plan_id: planId }),
+        ...(orgId === ALL ? {} : { _organization_id: orgId }),
       });
       if (error) throw error;
       if (!data) throw new Error("Empty monetization dashboard response");
@@ -128,11 +153,8 @@ function AdminMonetizationPage() {
   });
 
   const fmt = new Intl.NumberFormat(uiLocale(lang));
-  const fmtMoney = (cents: number, currency = "PLN") =>
-    new Intl.NumberFormat(uiLocale(lang), {
-      style: "currency",
-      currency,
-    }).format(cents / 100);
+  const money = (list: CurrencyCents[]) =>
+    list.map((row) => formatMoney(row.cents, row.currency, lang));
 
   return (
     <div className="space-y-6">
@@ -183,7 +205,7 @@ function AdminMonetizationPage() {
             <div>
               <Label className="text-xs">{L("Plan", "Plan")}</Label>
               <Select value={planId} onValueChange={setPlanId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={L("Plan", "Plan")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -199,7 +221,7 @@ function AdminMonetizationPage() {
             <div>
               <Label className="text-xs">{L("Organizacja", "Organisation")}</Label>
               <Select value={orgId} onValueChange={setOrgId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={L("Organizacja", "Organisation")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -255,18 +277,31 @@ function AdminMonetizationPage() {
               icon={<BadgePercent className="h-4 w-4" />}
               label={L("Użycia kuponów", "Coupon redemptions")}
               value={fmt.format(dashQ.data?.redemptions.in_range ?? 0)}
-              hint={fmtMoney(dashQ.data?.redemptions.discount_cents ?? 0)}
+              hint={t("adminMonetization.dashboard.couponHint", {
+                discount: money(
+                  amountsOf(
+                    dashQ.data.redemptions.discounts,
+                    dashQ.data.redemptions.discount_cents,
+                  ),
+                ).join(" + "),
+                reserved: fmt.format(dashQ.data.redemptions.reserved ?? 0),
+              })}
             />
             <MetricCard
               icon={<TrendingUp className="h-4 w-4" />}
-              label={L("Przychód (opłacone)", "Revenue (paid)")}
-              value={fmtMoney(dashQ.data?.orders.revenue_cents ?? 0)}
-              hint={L(
-                `${dashQ.data?.orders.paid ?? 0} / ${dashQ.data?.orders.total ?? 0} zamówień`,
-                `${dashQ.data?.orders.paid ?? 0} / ${dashQ.data?.orders.total ?? 0} orders`,
-              )}
+              label={t("adminMonetization.dashboard.revenue")}
+              value={money(amountsOf(dashQ.data.orders.revenue, dashQ.data.orders.revenue_cents))}
+              hint={t("adminMonetization.dashboard.ordersHint", {
+                paid: fmt.format(dashQ.data.orders.paid),
+                total: fmt.format(dashQ.data.orders.total),
+              })}
             />
           </div>
+          <p className="text-xs text-muted-foreground">
+            {t("adminMonetization.dashboard.definition")}
+            {planId !== ALL && ` ${t("adminMonetization.dashboard.planScope")}`}
+            {orgId !== ALL && ` ${t("adminMonetization.dashboard.organizationScope")}`}
+          </p>
           {/* Okno sięgające przed granicę retencji: skąd liczby starszych dni. */}
           <RetentionAggregateNote before={dashQ.data.aggregate_before ?? null} from={from} />
 
@@ -434,7 +469,8 @@ function MetricCard({
 }: {
   icon: React.ReactNode;
   label: string;
-  value: string;
+  /** Lista = kwoty w różnych walutach, każda w osobnym wierszu. */
+  value: string | string[];
   hint?: string;
 }) {
   return (
@@ -444,7 +480,14 @@ function MetricCard({
           <span>{label}</span>
           <span className="text-foreground/60">{icon}</span>
         </div>
-        <div className="text-2xl font-semibold mt-1">{value}</div>
+        {[value].flat().map((line, index) => (
+          <div
+            key={line}
+            className={index === 0 ? "text-2xl font-semibold mt-1" : "text-sm font-semibold"}
+          >
+            {line}
+          </div>
+        ))}
         {hint && <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>}
       </CardContent>
     </Card>

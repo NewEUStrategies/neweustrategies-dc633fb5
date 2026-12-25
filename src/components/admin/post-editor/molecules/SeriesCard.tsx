@@ -1,11 +1,16 @@
 // Karta "Seria / dossier" w edytorze wpisu (A8): przypięcie wpisu do serii
 // z numerem części + tworzenie nowej serii inline. Mutacje bezpośrednio przez
-// RLS (staff manage), niezależnie od zapisu formularza - jak taksonomie.
+// RLS, niezależnie od zapisu formularza - jak taksonomie. Przypięcie zmienia ten,
+// kto może edytować wpis (`can_edit_post`): autorowi cudzego wpisu karta mówi to
+// od razu, a zapis bez zmienionego wiersza jest odmową, nie sukcesem.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { assertWritten } from "@/lib/content/confirmedWrite";
+import { useCanEditPost } from "@/lib/content/contentAccess";
 import { slugifyTaxonomy } from "@/lib/content/taxonomySlug";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +41,7 @@ export function SeriesCard({ postId }: { postId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [newName, setNewName] = useState("");
+  const locked = useCanEditPost(postId) === false;
 
   const seriesKey = ["admin", "series-list"] as const;
   const linkKey = ["admin", "post-series", postId] as const;
@@ -73,20 +79,27 @@ export function SeriesCard({ postId }: { postId: string }) {
   const assignM = useMutation({
     mutationFn: async (input: { seriesId: string | null; part: number }) => {
       if (!input.seriesId) {
-        const { error } = await supabase.from("post_series").delete().eq("post_id", postId);
-        if (error) throw error;
+        assertWritten(
+          await supabase.from("post_series").delete().eq("post_id", postId).select("post_id"),
+        );
         return;
       }
-      const { error } = await supabase
-        .from("post_series")
-        .upsert(
-          { post_id: postId, series_id: input.seriesId, part_number: input.part },
-          { onConflict: "post_id" },
-        );
-      if (error) throw error;
+      assertWritten(
+        await supabase
+          .from("post_series")
+          .upsert(
+            { post_id: postId, series_id: input.seriesId, part_number: input.part },
+            { onConflict: "post_id" },
+          )
+          .select("post_id"),
+      );
     },
     onSuccess: invalidate,
-    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
+    onError: (e) => {
+      toast.error(e instanceof Error ? e.message : String(e));
+      // Odmowa mogła wynikać ze zmiany w innej karcie - pokazujemy stan z bazy.
+      void qc.invalidateQueries({ queryKey: linkKey });
+    },
   });
 
   const createM = useMutation({
@@ -112,7 +125,9 @@ export function SeriesCard({ postId }: { postId: string }) {
   return (
     <div className="space-y-2">
       <p className="text-[11px] text-muted-foreground -mt-1">{t("adminPostPanes.series.hint")}</p>
+      {locked && <ContentAccessNotice reason="foreignPost" />}
       <Select
+        disabled={locked}
         value={link?.series_id ?? NONE}
         onValueChange={(v) =>
           assignM.mutate({ seriesId: v === NONE ? null : v, part: link?.part_number ?? 1 })
@@ -139,6 +154,7 @@ export function SeriesCard({ postId }: { postId: string }) {
             type="number"
             min={1}
             max={999}
+            disabled={locked}
             value={link.part_number}
             onChange={(e) =>
               assignM.mutate({
@@ -153,6 +169,7 @@ export function SeriesCard({ postId }: { postId: string }) {
       <div className="flex items-center gap-1.5">
         <Input
           value={newName}
+          disabled={locked}
           onChange={(e) => setNewName(e.target.value)}
           placeholder={t("adminPostPanes.series.newPlaceholder")}
           className="text-xs"
@@ -161,7 +178,7 @@ export function SeriesCard({ postId }: { postId: string }) {
         <Button
           type="button"
           variant="outline"
-          disabled={!newName.trim() || createM.isPending}
+          disabled={locked || !newName.trim() || createM.isPending}
           onClick={() => createM.mutate()}
         >
           {t("adminPostPanes.series.create")}

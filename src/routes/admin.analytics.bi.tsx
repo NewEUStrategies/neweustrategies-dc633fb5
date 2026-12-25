@@ -19,11 +19,12 @@
 import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { useAuth } from "@/hooks/useAuth";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n as ensureAnalyticsI18n } from "@/lib/i18n-admin-analytics";
 import { ensureI18n as ensureExtrasI18n } from "@/lib/i18n-admin-extras";
@@ -140,52 +141,50 @@ function AnalyticsBiPage() {
   });
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <BarChart3 className="w-6 h-6" />
-          {t("adminAnalytics.bi.title")}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("adminAnalytics.bi.subtitle")}</p>
-      </header>
-
-      {/* Mapa choropletowa - najwyższy panel na tym ekranie. */}
-      <Suspense fallback={<Fallback minHeight={560} />}>
-        <TrafficGeoDashboard />
-      </Suspense>
-
-      <Suspense fallback={<Fallback />}>
-        <VitalsBiDashboard />
-      </Suspense>
-
-      <Suspense fallback={<Fallback />}>
-        <ClientErrorsDashboard />
-      </Suspense>
-
-      <Suspense fallback={<Fallback />}>
-        <AudienceSegmentsDashboard />
-      </Suspense>
-
-      <Suspense fallback={<Fallback />}>
-        <GscBiDashboard configured={statusQ.data?.gsc.configured ?? false} />
-      </Suspense>
-
-      <Suspense fallback={<Fallback />}>
-        <Ga4BiDashboard
-          configured={statusQ.data?.ga4.configured ?? false}
-          activeMode={statusQ.data?.ga4.activeMode ?? undefined}
-        />
-      </Suspense>
-
-      <Suspense fallback={<Fallback minHeight={280} />}>
-        <FooterAnalyticsPanel />
-      </Suspense>
-
-      {showRevenue ? (
-        <Suspense fallback={<Fallback minHeight={REVENUE_RESERVE_PX} />}>
-          <RevenueInsightSection />
+    <>
+      <AdminPageHeader
+        title={t("adminAnalytics.bi.title")}
+        description={t("adminAnalytics.bi.subtitle")}
+      />
+      <div className="space-y-6">
+        {/* Mapa choropletowa - najwyższy panel na tym ekranie. */}
+        <Suspense fallback={<Fallback minHeight={560} />}>
+          <TrafficGeoDashboard />
         </Suspense>
-      ) : null}
-    </div>
+
+        <Suspense fallback={<Fallback />}>
+          <VitalsBiDashboard />
+        </Suspense>
+
+        <Suspense fallback={<Fallback />}>
+          <ClientErrorsDashboard />
+        </Suspense>
+
+        <Suspense fallback={<Fallback />}>
+          <AudienceSegmentsDashboard />
+        </Suspense>
+
+        <Suspense fallback={<Fallback />}>
+          <GscBiDashboard configured={statusQ.data?.gsc.configured ?? false} />
+        </Suspense>
+
+        <Suspense fallback={<Fallback />}>
+          <Ga4BiDashboard
+            configured={statusQ.data?.ga4.configured ?? false}
+            activeMode={statusQ.data?.ga4.activeMode ?? undefined}
+          />
+        </Suspense>
+
+        <Suspense fallback={<Fallback minHeight={280} />}>
+          <FooterAnalyticsPanel />
+        </Suspense>
+
+        {showRevenue ? (
+          <Suspense fallback={<Fallback minHeight={REVENUE_RESERVE_PX} />}>
+            <RevenueInsightSection />
+          </Suspense>
+        ) : null}
+      </div>
+    </>
   );
 }

@@ -310,7 +310,7 @@ export function TechnicalFoundationCard() {
         <button
           type="button"
           onClick={retry}
-          className="text-xs font-medium text-brand hover:underline"
+          className="text-xs font-medium text-brand-ink hover:underline dark:text-brand"
         >
           {t("adminSeoHub.foundationOriginRetry")}
         </button>
@@ -358,7 +358,10 @@ export function TechnicalFoundationCard() {
       {isPending ? (
         <p className="text-xs text-muted-foreground">{t("admin.loading")}</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border" data-seo-foundation>
+        <div
+          className="overflow-x-auto rounded-md border border-border bg-card"
+          data-seo-foundation
+        >
           <table className="w-full text-sm">
             <tbody>
               {checks.map((check) => (
@@ -384,7 +387,7 @@ export function TechnicalFoundationCard() {
                         href={`${origin ?? ""}${OPEN_PATH[check.id] ?? "/"}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-brand hover:underline"
+                        className="inline-flex items-center gap-1 text-brand-ink hover:underline dark:text-brand"
                       >
                         {t("adminSeoHub.open")}
                         <ExternalLink className="h-3 w-3 shrink-0" />
@@ -394,7 +397,7 @@ export function TechnicalFoundationCard() {
                           href={DOWNLOAD[check.id]?.href}
                           download={DOWNLOAD[check.id]?.file}
                           data-seo-download={check.id}
-                          className="inline-flex items-center gap-1 text-brand hover:underline"
+                          className="inline-flex items-center gap-1 text-brand-ink hover:underline dark:text-brand"
                         >
                           {t("adminSeoHub.download")}
                           <Download className="h-3 w-3 shrink-0" />
@@ -422,7 +425,7 @@ export function TechnicalFoundationCard() {
               onClick={() => void refetch()}
               disabled={isFetching}
               data-seo-sitemap-recheck
-              className="text-xs font-medium text-brand hover:underline disabled:opacity-60"
+              className="text-xs font-medium text-brand-ink hover:underline dark:text-brand disabled:opacity-60"
             >
               {isFetching ? t("adminSeoHub.sitemapChecking") : t("adminSeoHub.sitemapRecheck")}
             </button>
@@ -434,12 +437,12 @@ export function TechnicalFoundationCard() {
             <a
               href="/admin/seo/search-console"
               data-seo-sitemap-google
-              className="font-medium text-brand hover:underline"
+              className="font-medium text-brand-ink hover:underline dark:text-brand"
             >
               {t("adminSeoHub.sitemapGoogleLink")} &rarr;
             </a>
           </p>
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div className="overflow-x-auto rounded-md border border-border bg-card">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
@@ -522,7 +525,7 @@ export function TechnicalFoundationCard() {
                             href={`${origin ?? ""}${path}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-brand hover:underline"
+                            className="inline-flex items-center gap-1 text-brand-ink hover:underline dark:text-brand"
                           >
                             {t("adminSeoHub.open")}
                             <ExternalLink className="h-3 w-3 shrink-0" />
@@ -532,7 +535,7 @@ export function TechnicalFoundationCard() {
                               href={path}
                               download={fileNameOf(path)}
                               data-seo-sitemap-download={path}
-                              className="inline-flex items-center gap-1 text-brand hover:underline"
+                              className="inline-flex items-center gap-1 text-brand-ink hover:underline dark:text-brand"
                             >
                               {t("adminSeoHub.download")}
                               <Download className="h-3 w-3 shrink-0" />

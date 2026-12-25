@@ -23,7 +23,7 @@
 // i przestawała linkować wewnętrznie.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 
 /**
  * Górna granica kandydatów w finalnym `.in("id", ids)`. Powiązania z
@@ -144,7 +144,7 @@ function tokens(...values: Array<string | null | undefined>): string[] {
 }
 
 export const suggestInternalLinks = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }): Promise<LinkSuggestion[]> => {
     const { supabase, userId } = context;

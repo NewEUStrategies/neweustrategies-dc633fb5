@@ -19,6 +19,8 @@ import type { DashboardRange } from "@/lib/admin/dashboard/period";
 
 const h = vi.hoisted(() => ({
   language: "pl",
+  roles: ["admin"] as string[],
+  clubQueue: undefined as { moderationPending: number; joinRequests: number } | undefined,
   fixedT: null as null | typeof realT,
   traffic: vi.fn(),
   crm: vi.fn(),
@@ -65,7 +67,13 @@ vi.mock("@/lib/admin/dashboard/dashboard.functions", () => ({
   getDashboardRealtime: h.realtime,
 }));
 
-vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-a" }));
+vi.mock("@/hooks/useAuth", () => ({
+  useRequiredTenant: () => "tenant-a",
+  useAuth: () => ({ isAdmin: h.roles.includes("admin"), roles: h.roles }),
+}));
+vi.mock("@/lib/clubs/useClubAdminModeration", () => ({
+  useClubPendingCounts: (enabled: boolean) => ({ data: enabled ? h.clubQueue : undefined }),
+}));
 
 vi.mock("../RealtimeStrip", () => ({ RealtimeStrip: h.stub("realtime") }));
 vi.mock("../TrafficPanel", () => ({ TrafficPanel: h.stub("traffic") }));
@@ -120,6 +128,8 @@ function section(title: string): HTMLElement {
 
 beforeEach(() => {
   h.language = "pl";
+  h.roles = ["admin"];
+  h.clubQueue = undefined;
   localStorage.clear();
   for (const fn of [h.traffic, h.crm, h.marketing, h.audience, h.content, h.realtime]) {
     fn.mockReset();
@@ -320,6 +330,42 @@ describe("AdminDashboard - jedno okno czasu", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Site traffic" })).toBeTruthy();
     await waitFor(() => expect(h.content).toHaveBeenCalled());
     expect(h.content.mock.calls[0]?.[0]).toMatchObject({ data: { lang: "en" } });
+  });
+});
+
+describe("AdminDashboard - do zrobienia", () => {
+  it("pokazuje kolejki z liczbą i odnośnikiem, a pustych nie wymienia", async () => {
+    answerAll();
+    h.clubQueue = { moderationPending: 1, joinRequests: 2 };
+    const audience = parseAudienceReport(null);
+    h.audience.mockImplementation(() =>
+      ok({ ...audience, totals: { ...audience.totals, pendingComments: 7 } }),
+    );
+    renderWithQueryClient(<AdminDashboard />);
+
+    expect(
+      await screen.findByRole("link", { name: "7 komentarzy czeka na decyzję" }),
+    ).toHaveAttribute("href", "/admin/comments");
+    expect(screen.getByRole("link", { name: "3 zgłoszenia w klubach" })).toHaveAttribute(
+      "href",
+      "/admin/community/clubs",
+    );
+    expect(screen.queryByRole("link", { name: /zada\S+ CRM po terminie/ })).toBeNull();
+  });
+
+  it("mówi wprost, gdy nic nie czeka", async () => {
+    answerAll();
+    renderWithQueryClient(<AdminDashboard />);
+    expect(await screen.findByText("Nic nie czeka na decyzję redakcji.")).toBeInTheDocument();
+  });
+
+  it("redaktor nie dostaje odnośnika do ekranu, którego nie otworzy", async () => {
+    answerAll();
+    h.roles = ["editor"];
+    renderWithQueryClient(<AdminDashboard />);
+    await screen.findByTestId("audience");
+    expect(screen.getByRole("link", { name: "Otwórz CRM" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Otwórz użytkowników" })).toBeNull();
   });
 });
 

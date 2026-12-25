@@ -9,7 +9,7 @@ export const workflowsPl = {
   adminWorkflows: {
     title: "Automatyzacje",
     subtitle:
-      "Deklaratywne przepisy „gdy zdarzenie -> wykonaj akcje” na szynie zdarzeń domenowych. Każdy przebieg zostawia ślad z correlation_id, więc zawsze widać, co i dlaczego się wydarzyło.",
+      "Przepisy „gdy zdarzenie -> wykonaj akcje”. Każdy przebieg zostawia ślad, po którym widać, co i dlaczego się wydarzyło.",
     // (I9, SPEC §2.7) Drogowskaz do ścieżek huba „Przychód i lejek".
     hubBanner: {
       hint: "Wieloetapowe ścieżki są w hubie „Przychód i lejek” - wiadomości z odstępami, warunkami i celem. Tutaj zostają przepisy „gdy zdarzenie -> wykonaj akcje”.",
@@ -20,6 +20,7 @@ export const workflowsPl = {
       runsWindow: "Przebiegi (ostatnie {{count}})",
       failuresWindow: "Nieudane (ostatnie {{count}})",
       templatesInstalled: "Szablony zainstalowane",
+      showFailures: "Pokaż nieudane przebiegi: {{count}}",
     },
     tabs: {
       definitions: "Przepisy",
@@ -44,7 +45,9 @@ export const workflowsPl = {
       condition: "Warunek",
       conditionNone: "zawsze",
       steps: "Akcje",
-      runs30: "Przebiegi (okno)",
+      stepsNone: "brak akcji",
+      enabledLabel: "Przepis „{{name}}” działa",
+      runs30: "Ostatnie przebiegi",
       failures: "Błędy",
       lastRun: "Ostatni przebieg",
       fromTemplate: "Z szablonu",
@@ -285,7 +288,7 @@ export const workflowsEn = {
   adminWorkflows: {
     title: "Automations",
     subtitle:
-      'Declarative "when an event happens -> run actions" recipes on the domain event bus. Every run leaves a correlation_id trail, so you can always see what happened and why.',
+      'Recipes "when an event happens -> run actions". Every run leaves a trail that shows what happened and why.',
     hubBanner: {
       hint: "Multi-step journeys live in the “Revenue and funnel” hub - messages with waits, conditions and a goal. Recipes “when an event happens -> run actions” stay on this page.",
       action: "Open communication journeys",
@@ -295,6 +298,7 @@ export const workflowsEn = {
       runsWindow: "Runs (last {{count}})",
       failuresWindow: "Failed (last {{count}})",
       templatesInstalled: "Templates installed",
+      showFailures: "Show failed runs: {{count}}",
     },
     tabs: {
       definitions: "Recipes",
@@ -319,7 +323,9 @@ export const workflowsEn = {
       condition: "Condition",
       conditionNone: "always",
       steps: "Actions",
-      runs30: "Runs (window)",
+      stepsNone: "no actions",
+      enabledLabel: "Recipe “{{name}}” is on",
+      runs30: "Recent runs",
       failures: "Failures",
       lastRun: "Last run",
       fromTemplate: "From template",

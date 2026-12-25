@@ -31,6 +31,11 @@ async function renderEditor(id: string) {
 }
 
 describe("trasa edytora popupu /admin/popups/$id", () => {
+  it("ma własny tytuł karty przeglądarki", async () => {
+    const { meta } = await renderEditor("popup-a");
+    expect(meta()).toContainEqual({ title: "Edytor popupu | New European Strategies" });
+  });
+
   it("przekazuje identyfikator z adresu do panelu edytora", async () => {
     const { getByTestId } = await renderEditor("11111111-1111-4111-8111-111111111111");
 

@@ -19,6 +19,31 @@ const pl = {
       reset: "Przywróć domyślne sekcje",
     },
 
+    attention: {
+      title: "Do zrobienia",
+      empty: "Nic nie czeka na decyzję redakcji.",
+      overdueTasks_one: "{{count}} zadanie CRM po terminie",
+      overdueTasks_few: "{{count}} zadania CRM po terminie",
+      overdueTasks_many: "{{count}} zadań CRM po terminie",
+      overdueTasks_other: "{{count}} zadania CRM po terminie",
+      pendingComments_one: "{{count}} komentarz czeka na decyzję",
+      pendingComments_few: "{{count}} komentarze czekają na decyzję",
+      pendingComments_many: "{{count}} komentarzy czeka na decyzję",
+      pendingComments_other: "{{count}} komentarza czeka na decyzję",
+      clubQueue_one: "{{count}} zgłoszenie w klubach",
+      clubQueue_few: "{{count}} zgłoszenia w klubach",
+      clubQueue_many: "{{count}} zgłoszeń w klubach",
+      clubQueue_other: "{{count}} zgłoszenia w klubach",
+    },
+
+    author: {
+      title: "Twoje wpisy",
+      subtitle: "Co piszesz, co czeka na redakcję i co jest już opublikowane.",
+      newPost: "Nowy wpis",
+      recent: "Ostatnio zmieniane",
+      empty: "Nie masz jeszcze żadnego wpisu. Zacznij od „Nowy wpis”.",
+    },
+
     period: {
       label: "Okres",
       realtime: "Na żywo",
@@ -278,6 +303,25 @@ const en = {
       chooseSections: "Dashboard sections",
       empty: "Choose dashboard sections to add reports to this view.",
       reset: "Restore default sections",
+    },
+
+    attention: {
+      title: "To do",
+      empty: "Nothing is waiting for the editors.",
+      overdueTasks_one: "{{count}} overdue CRM task",
+      overdueTasks_other: "{{count}} overdue CRM tasks",
+      pendingComments_one: "{{count}} comment awaiting a decision",
+      pendingComments_other: "{{count}} comments awaiting a decision",
+      clubQueue_one: "{{count}} request in clubs",
+      clubQueue_other: "{{count}} requests in clubs",
+    },
+
+    author: {
+      title: "Your posts",
+      subtitle: "What you are writing, what awaits the editors and what is already live.",
+      newPost: "New post",
+      recent: "Recently edited",
+      empty: "You have no posts yet. Start with “New post”.",
     },
 
     period: {

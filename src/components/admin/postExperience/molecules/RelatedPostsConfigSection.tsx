@@ -1,10 +1,10 @@
 import { PanelNumberField } from "@/components/admin/postExperience/atoms/PanelNumberField";
 import { PanelSectionHeading } from "@/components/admin/postExperience/atoms/PanelSectionHeading";
 import { PanelSelectField } from "@/components/admin/postExperience/atoms/PanelSelectField";
+import { PanelTextField } from "@/components/admin/postExperience/atoms/PanelTextField";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-related-posts";
 import { Button } from "@/components/ui/button";
-import { FloatingInput } from "@/components/ui/floating-input";
 import { SettingToggle } from "@/components/admin/atoms/SettingToggle";
 import { RelatedLayoutPreview } from "@/components/admin/RelatedLayoutPreview";
 import {
@@ -24,6 +24,8 @@ interface RelatedPostsConfigSectionProps {
   onChange: <K extends keyof RelatedPostsConfig>(key: K, value: RelatedPostsConfig[K]) => void;
   onSave: () => void;
   pending: boolean;
+  /** Zapis zablokowany z innego powodu niż trwające żądanie (brak danych, rola). */
+  saveDisabled?: boolean;
 }
 
 /** Molekuła: konfiguracja podstawowa sekcji rekomendacji (widok, pozycja, treść kart). */
@@ -32,10 +34,11 @@ export function RelatedPostsConfigSection({
   onChange,
   onSave,
   pending,
+  saveDisabled = pending,
 }: RelatedPostsConfigSectionProps) {
   const { t } = useTranslation();
   return (
-    <section className="space-y-5 rounded-lg border border-border bg-card p-5">
+    <section className="space-y-4 rounded-lg border border-border bg-card">
       <SettingToggle
         label={t("adminRelatedPosts.fields.enabled")}
         hint={t("adminRelatedPosts.fields.enabledHint")}
@@ -44,15 +47,15 @@ export function RelatedPostsConfigSection({
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <FloatingInput
+        <PanelTextField
           label={t("adminRelatedPosts.fields.titlePl")}
           value={form.title_pl}
-          onChange={(e) => onChange("title_pl", e.target.value)}
+          onChange={(v) => onChange("title_pl", v)}
         />
-        <FloatingInput
+        <PanelTextField
           label={t("adminRelatedPosts.fields.titleEn")}
           value={form.title_en}
-          onChange={(e) => onChange("title_en", e.target.value)}
+          onChange={(v) => onChange("title_en", v)}
         />
       </div>
 
@@ -104,7 +107,7 @@ export function RelatedPostsConfigSection({
 
       <div className="space-y-2 border-t border-border pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <PanelSectionHeading as="h3" tone="field">
+          <PanelSectionHeading as="h2" tone="field">
             {t("adminRelatedPosts.fields.layoutPreview")}
           </PanelSectionHeading>
           <span className="text-xs text-muted-foreground">
@@ -155,8 +158,8 @@ export function RelatedPostsConfigSection({
         />
       </div>
 
-      <div className="flex justify-end border-t border-border pt-3">
-        <Button onClick={onSave} disabled={pending}>
+      <div className="flex border-t border-border pt-3">
+        <Button onClick={onSave} disabled={saveDisabled}>
           {pending ? t("adminRelatedPosts.actions.saving") : t("adminRelatedPosts.actions.save")}
         </Button>
       </div>

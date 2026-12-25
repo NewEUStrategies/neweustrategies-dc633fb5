@@ -174,8 +174,29 @@ export const adminEventsPl = {
         chathamHouse: "Chatham House",
         membersOnly: "Tylko członkowie",
         editAction: "Edytuj wydarzenie {{title}}",
+        salesAction: "Cena i zapisy: {{title}}",
         openPublicAction: "Otwórz stronę wydarzenia {{title}}",
         noDate: "Bez terminu",
+      },
+
+      // Okno redaktora: tylko cena, adres spotkania i tryb zapisów.
+      salesSettings: {
+        title: "Cena i zapisy",
+        loading: "Wczytuję ustawienia wydarzenia…",
+        loadFailed: "Nie udało się wczytać ustawień tego wydarzenia.",
+        retry: "Spróbuj ponownie",
+        formHint: "Uczestnik wypełnia formularz zgłoszenia przygotowany przez administratora.",
+        urlHint: "Pełny adres https, na który odeślemy zapisujących się.",
+        priceHint: "Na przykład 250,00. Puste pole znaczy „wydarzenie bezpłatne”.",
+        joinUrlLabel: "Link do spotkania",
+        joinUrlHint: "Pełny adres https. Widzą go tylko uczestnicy z dostępem.",
+        cancel: "Anuluj",
+        save: "Zapisz",
+        saving: "Zapisuję…",
+        saved: "Zapisano cenę i zapisy",
+        saveFailed: "Nie udało się zapisać zmian. Spróbuj ponownie.",
+        changedElsewhere:
+          "Ktoś zmienił to wydarzenie, zanim zapisano Twoje zmiany. Wczytaliśmy aktualne ustawienia - wprowadź zmiany jeszcze raz.",
       },
 
       status: {
@@ -490,6 +511,32 @@ export const adminEventsPl = {
         // nie zobaczy - i wróciłby sprawdzić, czy formularz w ogóle się zapisał.
         previewForm: "Podgląd formularza",
         publish: "Opublikuj wydarzenie",
+        publishShort: "Opublikuj",
+      },
+
+      // KWOTY OSOBNO DLA KAŻDEJ WALUTY I OSOBNO DLA KAŻDEJ DROGI: zwrot, który
+      // rusza sam, i zwrot, który czeka na decyzję, to dwie różne obietnice.
+      cancelDialog: {
+        title: "Odwołać wydarzenie?",
+        description: "Wydarzenie dostanie status „odwołane”.",
+        paidDescription:
+          "Opłacone zgłoszenia zostaną zamknięte, a zwroty ruszą od razu. Przywrócenie wydarzenia tego nie cofnie.",
+        notified: "Zapisane osoby dostaną zawiadomienie o odwołaniu.",
+        loading: "Liczenie opłaconych zgłoszeń i zwrotów…",
+        loadError:
+          "Nie udało się policzyć opłaconych zgłoszeń i zwrotów. Jeśli wydarzenie je ma, odwołanie zamknie zgłoszenia i zleci zwroty.",
+        retry: "Policz ponownie",
+        nothingPaid: "To wydarzenie nie ma opłaconych zgłoszeń ani pakietów - nie będzie zwrotów.",
+        registrations: "Opłacone zgłoszenia: {{value}}",
+        packages: "Opłacone pakiety grupowe: {{value}}",
+        refund: "Zwroty w {{currency}}:",
+        automatic: "ruszą automatycznie: {{amount}} (wpłaty: {{value}})",
+        review: "do Twojej decyzji w dzienniku zwrotów: {{amount}} (wpłaty: {{value}})",
+        reviewWithoutAmount: "Wpłaty do sprawdzenia bez ustalonej kwoty zwrotu: {{value}}",
+        ended:
+          "Wydarzenie już się skończyło, więc żaden zwrot nie ruszy sam - każdy trafi do Twojej decyzji.",
+        keep: "Nie odwołuj",
+        confirm: "Odwołaj wydarzenie",
       },
 
       // PIGUŁKA POMOCY WISI NA KOŃCU AKAPITU OPISU EKRANU, nie w pasku narzędzi,
@@ -627,7 +674,9 @@ export const adminEventsPl = {
         invalidSurveyMinResults: "Próg anonimowości: od 5 do 50 odpowiedzi.",
         surveyLocked: "Ankieta ma już odpowiedzi - jej anonimowości nie można zmienić.",
         forbidden:
-          "Twoje konto nie ma uprawnień redaktora w tej organizacji. Poproś administratora o dostęp.",
+          "Moduł wydarzeń (zakładanie, studio, zmiany) jest dostępny tylko dla administratora organizacji. Poproś administratora o dostęp.",
+        loadFailed: "Nie udało się wczytać wydarzenia. Sprawdź połączenie i spróbuj ponownie.",
+        loadRetry: "Spróbuj ponownie",
         unknown:
           "Baza odrzuciła zapis i nie podała powodu, który umiemy nazwać. Odśwież ekran i spróbuj jeszcze raz.",
       },
@@ -1415,8 +1464,28 @@ export const adminEventsEn = {
         chathamHouse: "Chatham House",
         membersOnly: "Members only",
         editAction: "Edit the {{title}} event",
+        salesAction: "Price and sign-ups: {{title}}",
         openPublicAction: "Open the public page of {{title}}",
         noDate: "No date",
+      },
+
+      salesSettings: {
+        title: "Price and sign-ups",
+        loading: "Loading the event settings…",
+        loadFailed: "The settings of this event could not be loaded.",
+        retry: "Try again",
+        formHint: "The attendee fills in the application form prepared by an administrator.",
+        urlHint: "A full https address we send people to when they sign up.",
+        priceHint: "For example 250.00. An empty field means the event is free.",
+        joinUrlLabel: "Meeting link",
+        joinUrlHint: "A full https address. Only attendees with access can see it.",
+        cancel: "Cancel",
+        save: "Save",
+        saving: "Saving…",
+        saved: "Price and sign-ups saved",
+        saveFailed: "The changes could not be saved. Try again.",
+        changedElsewhere:
+          "Someone changed this event before your changes were saved. The current settings are loaded - please make your changes again.",
       },
 
       status: {
@@ -1689,6 +1758,30 @@ export const adminEventsEn = {
         preview: "Preview event",
         previewForm: "Preview form",
         publish: "Publish event",
+        publishShort: "Publish",
+      },
+
+      cancelDialog: {
+        title: "Cancel this event?",
+        description: "The event will be marked as cancelled.",
+        paidDescription:
+          "Paid registrations will be closed and refunds will start right away. Restoring the event will not undo this.",
+        notified: "People who signed up will be notified.",
+        loading: "Counting paid registrations and refunds…",
+        loadError:
+          "Could not count paid registrations and refunds. If the event has any, cancelling will close the registrations and queue the refunds.",
+        retry: "Count again",
+        nothingPaid: "This event has no paid registrations or packages - there will be no refunds.",
+        registrations: "Paid registrations: {{value}}",
+        packages: "Paid group packages: {{value}}",
+        refund: "Refunds in {{currency}}:",
+        automatic: "starting automatically: {{amount}} (payments: {{value}})",
+        review: "waiting for your decision in the refund journal: {{amount}} (payments: {{value}})",
+        reviewWithoutAmount: "Payments to check without a known refund amount: {{value}}",
+        ended:
+          "The event is already over, so no refund starts on its own - each one waits for your decision.",
+        keep: "Keep the event",
+        confirm: "Cancel event",
       },
 
       help: {
@@ -1794,7 +1887,9 @@ export const adminEventsEn = {
         invalidSurveyMinResults: "Anonymity threshold: 5 to 50 responses.",
         surveyLocked: "The survey already has responses - its anonymity cannot change.",
         forbidden:
-          "Your account is not an editor in this organisation. Ask an administrator for access.",
+          "The events module (creating, studio, changes) is available to organisation administrators only. Ask an administrator for access.",
+        loadFailed: "Could not load the event. Check your connection and try again.",
+        loadRetry: "Try again",
         unknown:
           "The database refused the save and gave no reason we can name. Refresh the screen and try again.",
       },

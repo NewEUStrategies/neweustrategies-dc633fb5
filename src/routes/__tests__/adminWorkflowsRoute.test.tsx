@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   definitions: [] as unknown[],
   runs: [] as unknown[],
   templates: [] as unknown[],
+  definitionsError: null as Error | null,
   save: null as unknown,
   setEnabled: null as unknown,
   remove: null as unknown,
@@ -66,7 +67,10 @@ vi.mock("@/lib/admin/workflows", async (importOriginal) => {
   h.remove = v.fn(async () => undefined);
   return {
     ...actual,
-    fetchWorkflowDefinitions: async () => h.definitions,
+    fetchWorkflowDefinitions: async () => {
+      if (h.definitionsError) throw h.definitionsError;
+      return h.definitions;
+    },
     fetchRecentWorkflowRuns: async () => h.runs,
     fetchWorkflowTemplates: async () => h.templates,
     saveWorkflowDefinition: h.save,
@@ -128,6 +132,7 @@ beforeEach(() => {
   h.definitions = [workflowDefinition()];
   h.runs = [workflowRun()];
   h.templates = [workflowTemplate()];
+  h.definitionsError = null;
   h.captured = {};
   h.auth = { roles: [], tenantId: null };
   (h.save as Mock).mockReset();
@@ -249,9 +254,20 @@ describe("/admin/workflows - KPI z okna przebiegów", () => {
     await waitFor(() =>
       expect(screen.getByText("adminWorkflows.kpi.activeDefinitions")).toBeInTheDocument(),
     );
-    const card = screen.getByText("adminWorkflows.kpi.activeDefinitions")
-      .parentElement as HTMLElement;
+    const card = screen.getByText("adminWorkflows.kpi.activeDefinitions").parentElement
+      ?.parentElement as HTMLElement;
     expect(card.textContent).toContain("1");
+  });
+
+  it("nieudany odczyt przepisów to komunikat z ponowieniem i „-”, a nie „0” i „brak przepisów”", async () => {
+    h.definitionsError = new Error("odmowa");
+    await render();
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent("adminWorkflows.common.loadError");
+    expect(screen.queryByTestId("definitions")).toBeNull();
+    const card = screen.getByText("adminWorkflows.kpi.activeDefinitions").parentElement
+      ?.parentElement as HTMLElement;
+    expect(card.textContent).toBe("adminWorkflows.kpi.activeDefinitions-");
   });
 
   it("liczy przepisy Z KATALOGU osobno od własnych", async () => {
@@ -263,8 +279,8 @@ describe("/admin/workflows - KPI z okna przebiegów", () => {
     await waitFor(() =>
       expect(screen.getByText("adminWorkflows.kpi.templatesInstalled")).toBeInTheDocument(),
     );
-    const card = screen.getByText("adminWorkflows.kpi.templatesInstalled")
-      .parentElement as HTMLElement;
+    const card = screen.getByText("adminWorkflows.kpi.templatesInstalled").parentElement
+      ?.parentElement as HTMLElement;
     expect(card.textContent).toContain("1");
   });
 
@@ -278,8 +294,8 @@ describe("/admin/workflows - KPI z okna przebiegów", () => {
     await waitFor(() =>
       expect(screen.getByText(/adminWorkflows\.kpi\.failuresWindow/)).toBeInTheDocument(),
     );
-    const card = screen.getByText(/adminWorkflows\.kpi\.failuresWindow/)
-      .parentElement as HTMLElement;
+    const card = screen.getByText(/adminWorkflows\.kpi\.failuresWindow/).parentElement
+      ?.parentElement as HTMLElement;
     expect(card.textContent).toContain("2");
   });
 
@@ -290,10 +306,7 @@ describe("/admin/workflows - KPI z okna przebiegów", () => {
     await waitFor(() =>
       expect(screen.getByText(/adminWorkflows\.kpi\.failuresWindow/)).toBeInTheDocument(),
     );
-    const card = screen
-      .getByText(/adminWorkflows\.kpi\.failuresWindow/)
-      .closest("div[class]") as HTMLElement;
-    expect(card.className).not.toContain("cursor-pointer");
+    expect(screen.queryByRole("button", { name: /kpi\.showFailures/ })).toBeNull();
   });
 
   it("klik w kafelek awarii przełącza na historię i USTAWIA filtr awarii", async () => {
@@ -304,11 +317,7 @@ describe("/admin/workflows - KPI z okna przebiegów", () => {
       expect(screen.getByText(/adminWorkflows\.kpi\.failuresWindow/)).toBeInTheDocument(),
     );
 
-    const card = screen
-      .getByText(/adminWorkflows\.kpi\.failuresWindow/)
-      .closest("div.cursor-pointer") as HTMLElement;
-    expect(card).not.toBeNull();
-    fireEvent.click(card);
+    fireEvent.click(screen.getByRole("button", { name: /kpi\.showFailures/ }));
 
     await waitFor(() => expect(screen.getByTestId("runs")).toBeInTheDocument());
     expect((props("runs").filter as { status: string }).status).toBe("failed");

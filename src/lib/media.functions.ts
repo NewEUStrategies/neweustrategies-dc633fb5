@@ -205,10 +205,14 @@ export const MEDIA_USAGE_SIBLINGS = 50;
  * Stable, language-neutral usage areas. The UI translates them (PL/EN in
  * MediaPreviewDialog) - the server must not bake one language into data.
  */
-export type MediaUsageArea = "cover" | "excerpt" | "content" | "builder" | "blocks" | "layout";
+export type MediaUsageArea =
+  "cover" | "og" | "audio" | "logo" | "excerpt" | "content" | "builder" | "blocks" | "layout";
 
 const USAGE_AREAS: ReadonlySet<string> = new Set<MediaUsageArea>([
   "cover",
+  "og",
+  "audio",
+  "logo",
   "excerpt",
   "content",
   "builder",

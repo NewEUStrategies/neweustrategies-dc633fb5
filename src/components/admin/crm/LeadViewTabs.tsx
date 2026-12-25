@@ -147,6 +147,7 @@ export function LeadViewTabs({
               {t("Nazwa widoku", "View name")}
             </label>
             <Input
+              aria-label={t("Nazwa widoku", "View name")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={t("np. Gorące leady z UE", "e.g. Hot EU leads")}

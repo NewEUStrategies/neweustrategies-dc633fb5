@@ -7,18 +7,21 @@ import {
   HITS_404_LIMIT,
   REDIRECTS_INVALIDATE_KEYS,
   REDIRECTS_LIST_COLUMNS,
-  REDIRECTS_LIST_LIMIT,
+  REDIRECTS_PAGE_SIZE,
   applyHits404Query,
   applyRedirectsListQuery,
   coerceRedirectStatusCode,
   editorStateFromHit,
   editorStateFromRow,
   filterRedirects,
+  csvIssueText,
   formatRedirectStamp,
   importSkippedSuffix,
   isGoneCode,
   normalizationHint,
+  readAllRedirects,
   redirectDraftValidity,
+  redirectErrorText,
   redirectSourceLabel,
   redirectUpsertInput,
   redirectsCsvDownload,
@@ -79,9 +82,35 @@ describe("zapytania panelu przekierowań", () => {
     const stub = supabaseFromStub();
     applyRedirectsListQuery((stub.from("redirects") as StubChain).select(REDIRECTS_LIST_COLUMNS));
     const chain = stub.lastChain("redirects");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([REDIRECTS_LIST_LIMIT]);
-    expect(REDIRECTS_LIST_LIMIT).toBe(2000);
+    // Drugi klucz jest konieczny: import CSV zapisuje setki reguł z jedną datą.
+    expect(chain?.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(chain?.argsOf("range")).toEqual([0, 999]);
+    // API i tak nie odda więcej niż 1000 wierszy naraz.
+    expect(REDIRECTS_PAGE_SIZE).toBe(1000);
+  });
+
+  it("czyta WSZYSTKIE strony, także gdy API oddaje mniejsze niż prosiliśmy", async () => {
+    const all = Array.from({ length: 2345 }, (_, i) => row({ id: `r-${i}` }));
+    const from: number[] = [];
+    const rows = await readAllRedirects(async (start) => {
+      from.push(start);
+      return { data: all.slice(start, start + 500), error: null, count: all.length };
+    });
+    expect(rows.map((r) => r.id)).toEqual(all.map((r) => r.id));
+    expect(from).toEqual([0, 500, 1000, 1500, 2000]);
+  });
+
+  it("błąd którejkolwiek strony przerywa odczyt zamiast oddać listę bez reszty", async () => {
+    await expect(
+      readAllRedirects(async (start) =>
+        start === 0
+          ? { data: [row()], error: null, count: 2 }
+          : { data: null, error: new Error("timeout") },
+      ),
+    ).rejects.toThrow("timeout");
   });
 
   it("monitor 404 idzie od NAJCZĘŚCIEJ trafianego adresu i ma sufit 300", () => {
@@ -596,5 +625,28 @@ describe("eksport i import CSV", () => {
     // sprawdza, że 40 starych adresów nadal zwraca 404.
     expect(importSkippedSuffix(40, "pl")).toBe(" (40 pominiętych wierszy)");
     expect(importSkippedSuffix(40, "en-US")).toBe(" (40 rows skipped)");
+  });
+});
+
+describe("komunikaty importu i odmów serwera", () => {
+  it("pominięty wiersz mówi, który i dlaczego - w obu językach", () => {
+    const issue = { line: 12, reason: "loop" as const, detail: "/a/* -> /b/* -> /a/*" };
+    expect(csvIssueText(issue, "pl")).toBe(
+      "Wiersz 12: reguła zamyka pętlę przekierowań (/a/* -> /b/* -> /a/*)",
+    );
+    expect(csvIssueText(issue, "en-US")).toBe(
+      "Line 12: the rule closes a redirect loop (/a/* -> /b/* -> /a/*)",
+    );
+    expect(csvIssueText({ line: 3, reason: "invalid_status" }, "pl")).toContain("301, 302");
+  });
+
+  it("pętla i brak dostępu mają zdanie dla redaktora, nieznany błąd wraca surowy", () => {
+    const loop = new Error("Redirect loop: /a -> /b -> /a");
+    expect(redirectErrorText(loop, "pl")).toContain("tworzy pętlę: /a -> /b -> /a.");
+    expect(redirectErrorText(loop, "en")).toContain("creates a loop: /a -> /b -> /a.");
+    expect(redirectErrorText(new Error("Redirect not found or access denied"), "pl")).toContain(
+      "Nic nie zmieniono",
+    );
+    expect(redirectErrorText("plik zbyt duży", "pl")).toBe("plik zbyt duży");
   });
 });

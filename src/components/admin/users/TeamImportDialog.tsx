@@ -7,6 +7,7 @@ import "@/lib/i18n-admin-team-media";
 // Błędy osób z importu tłumaczy `invitationErrorKey` (klucze dynamiczne),
 // więc nakładka `adminUsers` jest importowana wprost.
 import "@/lib/i18n-admin-users";
+import { adminActionErrorText } from "@/lib/admin/adminActionErrors";
 import { invitationErrorKey } from "@/lib/admin/invitationErrors";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -52,6 +53,9 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
   const [sendNow, setSendNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Odmowa albo awaria podglądu stoi w miejscu listy: pusta tabela wyglądałaby
+  // jak „nie ma kogo importować".
+  const [previewError, setPreviewError] = useState<unknown>(null);
 
   const preview = useServerFn(previewTeamImport);
   const create = useServerFn(createInvitations);
@@ -62,6 +66,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
   useEffect(() => {
     if (!open) return;
     setLoading(true);
+    setPreviewError(null);
     preview({ data: { pageSlug } })
       .then((r) => {
         setCandidates(r.candidates);
@@ -74,7 +79,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
           ),
         );
       })
-      .catch((e) => toast.error(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => setPreviewError(e ?? new Error()))
       .finally(() => setLoading(false));
   }, [open, pageSlug, preview]);
 
@@ -140,7 +145,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
       onDone?.();
       onOpenChange(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(adminActionErrorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -157,7 +162,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
           <div>
             <Label>{t("adminTeamMedia.teamImport.roleAll")}</Label>
             <Select value={role} onValueChange={(v) => setRole(v as typeof role)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminTeamMedia.teamImport.roleAll")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -171,7 +176,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
           <div>
             <Label>{t("adminTeamMedia.teamImport.sendMode")}</Label>
             <Select value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminTeamMedia.teamImport.sendMode")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -202,6 +207,10 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
             <div className="p-6 text-sm text-muted-foreground">
               {t("adminTeamMedia.teamImport.loading")}
             </div>
+          ) : previewError !== null ? (
+            <p role="alert" className="m-0 p-6 text-sm text-destructive">
+              {adminActionErrorText(previewError, t)}
+            </p>
           ) : (
             <table className="w-full text-sm">
               <thead className="bg-muted/30 text-xs uppercase">
@@ -289,7 +298,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
                 onDone?.();
                 onOpenChange(false);
               } catch (e) {
-                toast.error(e instanceof Error ? e.message : String(e));
+                toast.error(adminActionErrorText(e, t));
               } finally {
                 setBusy(false);
               }

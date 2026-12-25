@@ -18,10 +18,10 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Crown, Layers, ListChecks, Sparkles, Star, Users } from "lucide-react";
+import { Crown, Layers, ListChecks, Star, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { PricingKpi } from "@/components/admin/pricing/atoms/PricingKpi";
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 import { TierMarketingCard } from "@/components/admin/pricing/molecules/TierMarketingCard";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
 import {
@@ -150,26 +150,23 @@ export function TiersTab({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <PricingKpi icon={Layers} label={ta("tabs.tiers")} value={totalTiers} tone="primary" />
-        <PricingKpi icon={Users} label={ta("tabs.audiences")} value={audiences.length} tone="sky" />
-        <PricingKpi icon={Star} label={ta("tiers.highlight")} value={highlighted} tone="amber" />
-        <PricingKpi
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AdminMetricTile icon={Layers} label={ta("tiers.total")} value={totalTiers} />
+        <AdminMetricTile icon={Users} label={ta("tabs.audiences")} value={audiences.length} />
+        <AdminMetricTile icon={Star} label={ta("tiers.highlighted")} value={highlighted} />
+        <AdminMetricTile
           icon={ListChecks}
           label={ta("tiers.assigned")}
           value={`${assignedTiers}/${totalTiers}`}
-          tone="emerald"
+          tone={assignedTiers < totalTiers ? "warn" : "neutral"}
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-gradient-to-r from-primary/5 via-transparent to-transparent px-3 py-2.5">
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          {ta("tiers.coreHint")}
-        </p>
-        <Button asChild size="sm" variant="outline" className="h-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 text-sm text-muted-foreground">{ta("tiers.coreHint")}</p>
+        <Button asChild size="sm" variant="outline">
           <Link to="/admin/membership">
-            <Crown className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Crown aria-hidden="true" />
             {ta("tiers.openMembership")}
           </Link>
         </Button>
@@ -181,24 +178,14 @@ export function TiersTab({
         const Icon = audienceIcon(audience.icon);
         return (
           <section key={audience.key} className="space-y-3">
-            <div className="flex items-center gap-3 rounded-md border border-border/60 bg-card px-3 py-2.5">
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
-                aria-hidden="true"
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-sm font-semibold text-foreground">
-                  {lang === "en" ? audience.name_en : audience.name_pl}
-                </h2>
-                <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  {audience.key}
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                <Layers className="h-3 w-3" aria-hidden="true" />
-                {list.length}
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <h2 className="m-0 truncate text-base font-semibold">
+                {lang === "en" ? audience.name_en : audience.name_pl}
+              </h2>
+              <span className="font-mono text-xs text-muted-foreground">{audience.key}</span>
+              <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] leading-none text-muted-foreground">
+                {ta("audiences.tiersCount", { count: list.length })}
               </span>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">{list.map(renderTierCard)}</div>
@@ -208,21 +195,9 @@ export function TiersTab({
 
       {groups.unassigned.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center gap-3 rounded-md border border-dashed border-border/70 bg-muted/30 px-3 py-2.5">
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-              aria-hidden="true"
-            >
-              <Layers className="h-[18px] w-[18px]" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-semibold text-foreground">
-                {ta("tiers.unassigned")}
-              </h2>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {ta("tiers.unassignedHint")}
-              </p>
-            </div>
+          <div>
+            <h2 className="m-0 text-base font-semibold">{ta("tiers.unassigned")}</h2>
+            <p className="m-0 mt-0.5 text-sm text-muted-foreground">{ta("tiers.unassignedHint")}</p>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">{groups.unassigned.map(renderTierCard)}</div>
         </section>

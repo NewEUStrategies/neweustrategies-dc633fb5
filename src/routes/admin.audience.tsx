@@ -24,12 +24,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { Chart } from "@/components/charts/Chart";
 import type { ChartConfig } from "@/lib/charts/types";
 import { defaultChartConfig } from "@/lib/charts/parse";
-import { Button } from "@/components/ui/button";
+import { AdminFilterChips } from "@/components/admin/molecules/AdminFilterChips";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { cn } from "@/lib/utils";
 import { slotForSeries } from "@/lib/charts/palette";
 
 export const Route = createFileRoute("/admin/audience")({
   component: AudienceDashboard,
+  head: () =>
+    adminPageHead("Audytorium i retencja", "Lejek członka, dzienna aktywność i kohorty retencji."),
 });
 
 interface FunnelRow {
@@ -58,14 +63,15 @@ interface RetentionRow {
   active_members: number;
 }
 
-const WINDOWS = [7, 30, 90] as const;
+const WINDOWS = ["7", "30", "90"] as const;
 
 function AudienceDashboard() {
   // Rejestracja słownika w chunku KOMPONENTU trasy (nie w entry) - patrz
   // komentarz przy ensureI18n w lib/i18n-admin-audience.ts.
   ensureAdminAudienceI18n();
   const { t, i18n } = useTranslation();
-  const [days, setDays] = useState<(typeof WINDOWS)[number]>(30);
+  const [windowId, setWindowId] = useState<(typeof WINDOWS)[number]>("30");
+  const days = Number(windowId);
 
   const funnelQ = useQuery({
     queryKey: ["admin", "audience", "funnel", days],
@@ -185,109 +191,125 @@ function AudienceDashboard() {
   const maxFunnel = Math.max(1, ...funnelSteps.map((s) => s.value));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold">{t("adminAudience.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("adminAudience.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-1 rounded-md border border-border p-1">
-          {WINDOWS.map((w) => (
-            <Button
-              key={w}
-              size="sm"
-              variant={days === w ? "default" : "ghost"}
-              className="h-7 px-3 text-xs"
-              onClick={() => setDays(w)}
-            >
-              {w} {t("adminAudience.days")}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {funnelQ.isError ? (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
-          {t("adminAudience.funnel.error")}
-        </div>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <section className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
-            <h2 className="m-0 mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("adminAudience.funnel.title")}
-            </h2>
-            <div className="space-y-3">
-              {(funnelQ.isLoading ? Array.from({ length: 4 }) : funnelSteps).map((step, i) => {
-                if (!step) {
-                  return <div key={i} className="h-12 animate-pulse rounded-md bg-muted/60" />;
-                }
-                const s = step as (typeof funnelSteps)[number];
-                const pct = Math.max(2, Math.round((s.value / maxFunnel) * 100));
-                const Icon = s.icon;
-                return (
-                  <div key={s.label}>
-                    <div className="mb-1 flex items-baseline justify-between text-sm">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                        {s.label}
-                      </span>
-                      <span className="tabular-nums font-semibold">
-                        {s.value}
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          {s.sub}
+    <>
+      <AdminPageHeader
+        title={t("adminAudience.title")}
+        description={t("adminAudience.subtitle")}
+        actions={
+          <AdminFilterChips
+            label={t("adminAudience.window")}
+            options={WINDOWS.map((id) => ({ id, label: `${id} ${t("adminAudience.days")}` }))}
+            value={windowId}
+            onChange={setWindowId}
+          />
+        }
+      />
+      <div className="space-y-4">
+        {funnelQ.isError ? (
+          <AdminLoadError
+            className="rounded-lg border border-border bg-card p-4 text-sm"
+            message={t("adminAudience.funnel.error")}
+            retrying={funnelQ.isFetching}
+            onRetry={() => void funnelQ.refetch()}
+          />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-3">
+            <section className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
+              <h2 className="m-0 mb-4 text-sm font-semibold">{t("adminAudience.funnel.title")}</h2>
+              <div className="space-y-3">
+                {(funnelQ.isLoading ? Array.from({ length: 4 }) : funnelSteps).map((step, i) => {
+                  if (!step) {
+                    return <div key={i} className="h-12 animate-pulse rounded-md bg-muted/60" />;
+                  }
+                  const s = step as (typeof funnelSteps)[number];
+                  const pct = Math.max(2, Math.round((s.value / maxFunnel) * 100));
+                  const Icon = s.icon;
+                  return (
+                    <div key={s.label}>
+                      <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Icon
+                            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden
+                          />
+                          {s.label}
                         </span>
-                      </span>
+                        <span className="tabular-nums font-semibold">
+                          {s.value}
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {s.sub}
+                          </span>
+                        </span>
+                      </div>
+                      <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-[var(--chart-1,#2563eb)]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-[var(--chart-1,#2563eb)]"
-                        style={{ width: `${pct}%` }}
-                      />
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-border bg-card p-5">
+              <h2 className="m-0 mb-4 text-sm font-semibold">
+                {t("adminAudience.activity.inWindow")}
+              </h2>
+              <dl className="m-0 space-y-3">
+                {(funnelQ.isLoading ? Array.from({ length: 4 }) : sideStats).map((stat, i) => {
+                  if (!stat) {
+                    return <div key={i} className="h-9 animate-pulse rounded-md bg-muted/60" />;
+                  }
+                  const s = stat as (typeof sideStats)[number];
+                  const Icon = s.icon;
+                  return (
+                    <div key={s.label} className="flex items-center justify-between text-sm">
+                      <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        {s.label}
+                      </dt>
+                      <dd className="m-0 tabular-nums font-semibold">{s.value}</dd>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  );
+                })}
+              </dl>
+            </section>
+          </div>
+        )}
 
-          <section className="rounded-xl border border-border bg-card p-5">
-            <h2 className="m-0 mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("adminAudience.activity.inWindow")}
-            </h2>
-            <dl className="m-0 space-y-3">
-              {(funnelQ.isLoading ? Array.from({ length: 4 }) : sideStats).map((stat, i) => {
-                if (!stat) {
-                  return <div key={i} className="h-9 animate-pulse rounded-md bg-muted/60" />;
-                }
-                const s = stat as (typeof sideStats)[number];
-                const Icon = s.icon;
-                return (
-                  <div key={s.label} className="flex items-center justify-between text-sm">
-                    <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
-                      <Icon className="h-3.5 w-3.5" aria-hidden />
-                      {s.label}
-                    </dt>
-                    <dd className="m-0 tabular-nums font-semibold">{s.value}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          </section>
-        </div>
-      )}
-
-      <section className="rounded-xl border border-border bg-card p-5">
-        {seriesQ.isLoading ? (
-          <div className="h-[300px] animate-pulse rounded-md bg-muted/60" />
+        {/* `Chart` ma własną kartę z nagłówkiem - bez drugiej ramki dookoła. */}
+        {seriesQ.isError ? (
+          <AdminLoadError
+            className="rounded-lg border border-border bg-card p-4 text-sm"
+            message={t("adminAudience.activity.error")}
+            retrying={seriesQ.isFetching}
+            onRetry={() => void seriesQ.refetch()}
+          />
+        ) : seriesQ.isLoading ? (
+          <div className="h-[300px] animate-pulse rounded-xl border border-border bg-muted/60" />
         ) : series.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">{t("adminAudience.activity.empty")}</p>
+          <section className="rounded-xl border border-border bg-card p-5">
+            <h2 className="m-0 mb-1 text-sm font-semibold">{t("adminAudience.activity.title")}</h2>
+            <p className="m-0 text-sm text-muted-foreground">{t("adminAudience.activity.empty")}</p>
+          </section>
         ) : (
           <Chart config={activityChart} lang={uiLang(i18n.language)} />
         )}
-      </section>
 
-      <RetentionTable rows={retentionQ.data ?? []} loading={retentionQ.isLoading} />
-    </div>
+        {retentionQ.isError ? (
+          <AdminLoadError
+            className="rounded-lg border border-border bg-card p-4 text-sm"
+            message={t("adminAudience.retention.error")}
+            retrying={retentionQ.isFetching}
+            onRetry={() => void retentionQ.refetch()}
+          />
+        ) : (
+          <RetentionTable rows={retentionQ.data ?? []} loading={retentionQ.isLoading} />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -307,9 +329,7 @@ function RetentionTable({ rows, loading }: { rows: RetentionRow[]; loading: bool
 
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <h2 className="m-0 mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("adminAudience.retention.title")}
-      </h2>
+      <h2 className="m-0 mb-1 text-sm font-semibold">{t("adminAudience.retention.title")}</h2>
       <p className="mt-0 mb-4 text-xs text-muted-foreground">
         {t("adminAudience.retention.description")}
       </p>
@@ -359,7 +379,7 @@ function RetentionTable({ rows, loading }: { rows: RetentionRow[]; loading: bool
                         <td key={w} className="px-1 py-1 text-center">
                           <span
                             className={cn(
-                              "inline-block min-w-10 rounded px-1.5 py-1 tabular-nums",
+                              "inline-flex min-w-10 items-center justify-center rounded px-1.5 py-1 leading-none tabular-nums",
                               pct >= 60
                                 ? "bg-emerald-500/30"
                                 : pct >= 30

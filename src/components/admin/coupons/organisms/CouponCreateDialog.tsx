@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePickerField } from "@/components/admin/coupons/DatePickerField";
+import { localDayEndIso } from "@/components/admin/coupons/dayRange";
 import type { CouponDiscountKind } from "@/lib/billing/coupons";
 import { normalizeCouponCode } from "@/lib/billing/coupons";
 
@@ -73,7 +74,8 @@ export function CouponCreateDialog({ plans, tiers, onCreated }: CreateDialogProp
       currency: kind === "fixed" ? currency.toUpperCase() : null,
       max_redemptions: maxRedemptions ? Number(maxRedemptions) : null,
       valid_from: validFrom ? validFrom.toISOString() : null,
-      valid_until: validUntil ? validUntil.toISOString() : null,
+      // Kalendarz oddaje PÓŁNOC wybranego dnia, a „ważne do" obejmuje cały dzień.
+      valid_until: localDayEndIso(validUntil),
       plan_ids: planIds,
       grants_tier_key: grantsTierKey || null,
       grants_duration_days: grantsDurationDays ? Number(grantsDurationDays) : null,

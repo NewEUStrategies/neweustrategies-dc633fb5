@@ -204,6 +204,7 @@ export function SystemEmailsPanel() {
               setSearch(e.target.value);
               setPage(1);
             }}
+            aria-label={t("systemEmails.filters.search")}
             placeholder={t("systemEmails.filters.search")}
             className="pl-9 rounded-[6px] text-[0.8125rem]"
           />

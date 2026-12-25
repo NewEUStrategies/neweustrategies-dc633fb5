@@ -11,7 +11,7 @@
 // gdy kodów jest mniej niż odbiorców. Kody błędów trybu kuponowego
 // (`COUPON_CODES_INSUFFICIENT:<n>:<m>`, `COUPON_SEGMENT_INVALID`) idą do
 // operatora zdaniem, nie surowym kodem.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -29,6 +29,7 @@ import {
   sendCampaign,
   readAudienceFilter,
   type AudienceFilter,
+  type CampaignRow,
 } from "@/lib/newsletter-campaigns.functions";
 import { Button } from "@/components/ui/button";
 
@@ -37,6 +38,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { Textarea } from "@/components/ui/textarea";
 import { CampaignContentBuilder } from "@/components/admin/newsletter/CampaignContentBuilder";
+import { campaignErrorText } from "@/components/admin/newsletter/campaignErrors";
 import { CampaignEngagementCard } from "@/components/admin/newsletter/molecules/CampaignEngagementCard";
 import { couponSendErrorMessage } from "@/components/admin/coupons/couponSendErrors";
 import { couponSendBlock } from "@/components/admin/coupons/couponSendBlock";
@@ -100,6 +102,11 @@ interface FormState {
   scheduled_at_local: string;
 }
 
+/** Kampania w wysyłce albo wysłana - treści i odbiorców nie da się już zmienić. */
+function isCampaignLocked(status: string): boolean {
+  return status === "sending" || status === "sent";
+}
+
 /** ISO (UTC) -> wartość datetime-local w strefie przeglądarki. */
 function isoToLocalInput(iso: string | null): string {
   if (!iso) return "";
@@ -107,6 +114,24 @@ function isoToLocalInput(iso: string | null): string {
   if (Number.isNaN(d.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Stan formularza z wiersza kampanii. */
+function formFromCampaign(campaign: CampaignRow): FormState {
+  return {
+    name: campaign.name,
+    subject_pl: campaign.subject_pl,
+    subject_en: campaign.subject_en,
+    html_pl: campaign.html_pl,
+    html_en: campaign.html_en,
+    editor: campaign.editor === "doc" ? "doc" : "html",
+    content_doc: parseEmailDoc(campaign.content_doc) ?? createDefaultEmailDoc(),
+    from_name: campaign.from_name ?? "",
+    from_email: campaign.from_email ?? "",
+    reply_to: campaign.reply_to ?? "",
+    audience_filter: readAudienceFilter(campaign.audience_filter),
+    scheduled_at_local: isoToLocalInput(campaign.scheduled_at),
+  };
 }
 
 /** Wartość datetime-local -> ISO (UTC); pusta/niepoprawna -> null. */
@@ -143,6 +168,9 @@ function CampaignEditor() {
   });
 
   const [form, setForm] = useState<FormState | null>(null);
+  // Ostatnia wersja zapisana na serwerze - porównanie po referencji, bo każda
+  // edycja formularza tworzy nowy obiekt.
+  const savedForm = useRef<FormState | null>(null);
   const [testEmail, setTestEmail] = useState("");
   const [testLang, setTestLang] = useState<"pl" | "en">("pl");
   const [previewLang, setPreviewLang] = useState<"pl" | "en">("pl");
@@ -154,24 +182,18 @@ function CampaignEditor() {
 
   useEffect(() => {
     if (campaign && !form) {
-      setForm({
-        name: campaign.name,
-        subject_pl: campaign.subject_pl,
-        subject_en: campaign.subject_en,
-        html_pl: campaign.html_pl,
-        html_en: campaign.html_en,
-        editor: campaign.editor === "doc" ? "doc" : "html",
-        content_doc: parseEmailDoc(campaign.content_doc) ?? createDefaultEmailDoc(),
-        from_name: campaign.from_name ?? "",
-        from_email: campaign.from_email ?? "",
-        reply_to: campaign.reply_to ?? "",
-        audience_filter: readAudienceFilter(campaign.audience_filter),
-        scheduled_at_local: isoToLocalInput(campaign.scheduled_at),
-      });
+      const loaded = formFromCampaign(campaign);
+      savedForm.current = loaded;
+      setForm(loaded);
     }
   }, [campaign, form]);
 
-  const { data: audience } = useQuery({
+  const {
+    data: audience,
+    isFetching: audienceCounting,
+    isError: audienceFailed,
+    refetch: recountAudience,
+  } = useQuery({
     queryKey: newsletterKeys.campaignAudience(id, form?.audience_filter),
     queryFn: () => count({ data: form?.audience_filter ?? {} }),
     enabled: Boolean(form),
@@ -191,44 +213,69 @@ function CampaignEditor() {
   });
   const measurement = measurementRead?.state === "ready" ? measurementRead.data : null;
 
+  const persist = async (state: FormState) => {
+    const result = await save({
+      data: {
+        id,
+        name: state.name,
+        subject_pl: state.subject_pl,
+        subject_en: state.subject_en,
+        html_pl: state.html_pl,
+        html_en: state.html_en,
+        editor: state.editor,
+        // Zawsze utrwalamy oba silniki (wzorzec posts: blocks_data +
+        // builder_data współistnieją); `editor` decyduje, który jest
+        // autorytatywny przy wysyłce. Dzięki temu przełączenie doc↔html
+        // i zapis NIE kasuje pracy w drugim silniku.
+        content_doc: state.content_doc,
+        from_name: state.from_name || null,
+        from_email: state.from_email || null,
+        reply_to: state.reply_to || null,
+        audience_filter: state.audience_filter,
+        scheduled_at: localInputToIso(state.scheduled_at_local),
+      },
+    });
+    savedForm.current = state;
+    return result;
+  };
+
+  /**
+   * Zapis poprzedzający wysyłkę albo test: serwer czyta kampanię z BAZY, więc
+   * bez niego wyszłaby poprzednia wersja, a nie ta z ekranu. Błąd zapisu leci
+   * dalej i zatrzymuje wysyłkę. Termin, który już minął, nie jest zapisywany:
+   * automat uznałby kampanię za zaległą i wysłał ją do całej listy, choć
+   * operator kliknął tylko test.
+   */
+  const persistBeforeSend = async (state: FormState) => {
+    const scheduled = localInputToIso(state.scheduled_at_local);
+    const overdue = scheduled !== null && new Date(scheduled).getTime() <= Date.now();
+    const next = overdue ? { ...state, scheduled_at_local: "" } : state;
+    await persist(next);
+    if (overdue) setForm((current) => current && { ...current, scheduled_at_local: "" });
+    void qc.invalidateQueries({ queryKey: newsletterKeys.campaignsAll() });
+  };
+
   const saveMut = useMutation({
-    mutationFn: (state: FormState) =>
-      save({
-        data: {
-          id,
-          name: state.name,
-          subject_pl: state.subject_pl,
-          subject_en: state.subject_en,
-          html_pl: state.html_pl,
-          html_en: state.html_en,
-          editor: state.editor,
-          // Zawsze utrwalamy oba silniki (wzorzec posts: blocks_data +
-          // builder_data współistnieją); `editor` decyduje, który jest
-          // autorytatywny przy wysyłce. Dzięki temu przełączenie doc↔html
-          // i zapis NIE kasuje pracy w drugim silniku.
-          content_doc: state.content_doc,
-          from_name: state.from_name || null,
-          from_email: state.from_email || null,
-          reply_to: state.reply_to || null,
-          audience_filter: state.audience_filter,
-          scheduled_at: localInputToIso(state.scheduled_at_local),
-        },
-      }),
+    mutationFn: persist,
     onSuccess: () => {
       toast.success(t("adminNewsletter.campaigns.detailSaved"));
       qc.invalidateQueries({ queryKey: newsletterKeys.campaignsAll() });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(campaignErrorText(err.message, t)),
   });
 
   const testMut = useMutation({
-    mutationFn: () => test({ data: { id, toEmail: testEmail, language: testLang } }),
+    mutationFn: async () => {
+      const editable = campaign && !isCampaignLocked(campaign.status);
+      if (form && editable && form !== savedForm.current) await persistBeforeSend(form);
+      return test({ data: { id, toEmail: testEmail, language: testLang } });
+    },
     onSuccess: () => toast.success(t("adminNewsletter.campaigns.testSent")),
     onError: (err: Error) =>
       toast.error(
         err.message.includes("test_recipient_not_allowed")
           ? t("adminNewsletter.campaigns.testRecipientNotAllowed")
-          : err.message,
+          : campaignErrorText(err.message, t),
       ),
   });
 
@@ -238,6 +285,9 @@ function CampaignEditor() {
     // karty NIE przerywa kampanii trwale: tick crona / ponowne wejście
     // podejmie ją dzięki oddanej dzierżawie.
     mutationFn: async (acknowledgeReputation: boolean) => {
+      // Wznowienie (`sending`) idzie na zapisanej wersji - tej, którą część
+      // listy już dostała.
+      if (form && campaign && !isCampaignLocked(campaign.status)) await persistBeforeSend(form);
       let res = await send({ data: { id, acknowledgeReputation } });
       let guard = 0;
       while (!res.done && guard < 500) {
@@ -273,7 +323,8 @@ function CampaignEditor() {
         qc.invalidateQueries({ queryKey: newsletterKeys.campaign(id) });
         return;
       }
-      toast.error(err.message);
+      toast.error(campaignErrorText(err.message, t));
+      qc.invalidateQueries({ queryKey: newsletterKeys.campaign(id) });
     },
   });
 
@@ -290,7 +341,13 @@ function CampaignEditor() {
     );
   }
 
-  const readonly = campaign.status === "sending" || campaign.status === "sent";
+  const readonly = isCampaignLocked(campaign.status);
+  // Do ilu osób wyjdzie TA wysyłka: przy wznowieniu po błędzie bez tych, które
+  // już dostały maila. `null` = jeszcze nie wiadomo (nigdy „0 na zapas").
+  const recipientsToSend =
+    audience && !audienceCounting && !audienceFailed
+      ? Math.max(0, audience.count - campaign.sent_count)
+      : null;
   const canResume = campaign.status === "sending" && !sendMut.isPending;
   // R-25: kampania kuponowa wychodzi dopiero, gdy wiadomo, do ilu osób, i gdy
   // kodów starczy dla wszystkich.
@@ -332,9 +389,9 @@ function CampaignEditor() {
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
-            <h2 className="text-xl font-semibold">
+            <h1 className="m-0 font-display">
               {form.name || t("adminNewsletter.campaigns.detailEyebrow")}
-            </h2>
+            </h1>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="outline">{campaign.status}</Badge>
               {campaign.sent_count > 0 && (
@@ -351,7 +408,7 @@ function CampaignEditor() {
             <Button
               variant="outline"
               onClick={() => saveMut.mutate(form)}
-              disabled={!canManage || saveMut.isPending || readonly}
+              disabled={!canManage || saveMut.isPending || sendMut.isPending || readonly}
             >
               <Save className="w-4 h-4 mr-2" />
               {t("adminNewsletter.campaigns.saveChanges")}
@@ -368,7 +425,10 @@ function CampaignEditor() {
           <AlertDialog>
             <DisabledReason reason={readonly ? null : sendReason}>
               <AlertDialogTrigger asChild>
-                <Button disabled={readonly || sendMut.isPending || sendReason !== null}>
+                <Button
+                  disabled={readonly || sendMut.isPending || sendReason !== null}
+                  onClick={() => void recountAudience()}
+                >
                   <Send className="w-4 h-4 mr-2" />
                   {t("adminNewsletter.campaigns.sendNow")}
                 </Button>
@@ -380,9 +440,12 @@ function CampaignEditor() {
                   {t("adminNewsletter.campaigns.sendConfirmHeading")}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {t("adminNewsletter.campaigns.sendConfirmCount", {
-                    count: audience?.count ?? 0,
-                  })}
+                  {recipientsToSend !== null
+                    ? t("adminNewsletter.campaigns.sendConfirmCount", { count: recipientsToSend })
+                    : audienceFailed && !audienceCounting
+                      ? t("adminNewsletter.campaigns.sendConfirmCountError")
+                      : t("adminNewsletter.campaigns.sendConfirmCounting")}{" "}
+                  {t("adminNewsletter.campaigns.sendConfirmSaves")}
                   {campaign.coupon && (
                     <>
                       {" "}
@@ -395,7 +458,10 @@ function CampaignEditor() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("adminNewsletter.campaigns.cancel")}</AlertDialogCancel>
-                <AlertDialogAction onClick={() => sendMut.mutate(false)}>
+                <AlertDialogAction
+                  disabled={recipientsToSend === null}
+                  onClick={() => sendMut.mutate(false)}
+                >
                   {t("adminNewsletter.campaigns.send")}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -577,6 +643,7 @@ function CampaignEditor() {
                     <div>
                       <Label>HTML (PL)</Label>
                       <Textarea
+                        aria-label="HTML (PL)"
                         value={form.html_pl}
                         onChange={(e) => setForm({ ...form, html_pl: e.target.value })}
                         disabled={readonly}
@@ -590,6 +657,7 @@ function CampaignEditor() {
                     <div>
                       <Label>HTML (EN)</Label>
                       <Textarea
+                        aria-label="HTML (EN)"
                         value={form.html_en}
                         onChange={(e) => setForm({ ...form, html_en: e.target.value })}
                         disabled={readonly}
@@ -685,7 +753,7 @@ function CampaignEditor() {
                   }
                   disabled={readonly}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("adminNewsletter.campaigns.membershipLevel")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

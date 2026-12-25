@@ -7,12 +7,11 @@
 //     pustą (rozmiary domyślne z arkusza), a nie wyjątek na trasie;
 //   * zapis PRZYCINA wartość do znanych tokenów i ich zakresów ZANIM pójdzie
 //     do bazy - śmieć z formularza nie dociera do CSS ani do `jsonb`;
-//   * zapis jest per najemca (`onConflict: tenant_id`), a po sukcesie cache
-//     dostaje wartość PRZYCIĘTĄ, więc podgląd od razu pokazuje to, co w bazie;
+//   * zapis nanosi SAME ZMIANY szkicu na bieżący wiersz najemcy (dawny `upsert`
+//     całej tabeli cofał rozmiary zapisane w drugiej karcie), a po sukcesie
+//     cache dostaje to, co naprawdę trafiło do bazy;
 //   * odczyt EDYTORA (`useAdminFontScale`) NIE degraduje: awaria bazy jest
-//     błędem, a pusta tabela znaczy wyłącznie „brak wiersza". Zapis wysyła
-//     `font_scale` w całości, więc edytor zbudowany na zdegradowanej pustej
-//     tabeli kasowałby nadpisania najemcy.
+//     błędem, a pusta tabela znaczy wyłącznie „brak wiersza".
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, waitFor } from "@testing-library/react";
 import type { SupabaseFromStub } from "@/test/supabaseChain";
@@ -22,6 +21,15 @@ const h = vi.hoisted(() => ({
   row: null as null | { font_scale: unknown },
   notifySuccess: vi.fn(),
   notifyError: vi.fn(),
+  serverRefreshes: vi.fn(),
+  roles: ["editor"],
+}));
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: false, isSuperAdmin: false, roles: h.roles }),
+}));
+vi.mock("@/lib/admin/siteSettingsCache.functions", () => ({
+  refreshServerSettings: h.serverRefreshes,
 }));
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -30,7 +38,8 @@ vi.mock("@/integrations/supabase/client", async () => {
   h.from = from;
   return { supabase: { from: from.from } };
 });
-vi.mock("@/lib/builder/designTokens", () => ({
+vi.mock("@/lib/builder/designTokens", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/builder/designTokens")>()),
   fetchSiteDesignTokensRow: () => Promise.resolve(h.row),
 }));
 vi.mock("@/lib/notify", () => ({
@@ -57,6 +66,8 @@ beforeEach(() => {
   h.row = null;
   h.notifySuccess.mockReset();
   h.notifyError.mockReset();
+  h.serverRefreshes.mockReset();
+  h.roles = ["editor"];
 });
 
 describe("useFontScale - odczyt", () => {
@@ -114,19 +125,31 @@ describe("useAdminFontScale - odczyt edytora", () => {
 });
 
 describe("useSaveFontScale - zapis", () => {
-  it("wysyła wartość PRZYCIĘTĄ, per najemca, i wkłada ją do cache", async () => {
-    db().setResponse("site_design_tokens", ok(null));
-    const { result, queryClient } = renderHookWithQueryClient(() => useSaveFontScale());
+  /** Wiersz najemcy w bazie; `null` = najemca bez wiersza. */
+  function table(fontScale: Record<string, unknown> | null) {
+    const writes: Record<string, unknown>[] = [];
+    db().setResponse("site_design_tokens", (chain) => {
+      const patch = (chain.argsOf("update") ?? chain.argsOf("insert"))?.[0];
+      if (!patch) {
+        return ok(
+          fontScale && { tenant_id: "t-1", font_scale: fontScale, updated_at: "2026-12-24" },
+        );
+      }
+      writes.push(patch as Record<string, unknown>);
+      return ok([{ tenant_id: "t-1" }]);
+    });
+    return writes;
+  }
+
+  it("wysyła wartość PRZYCIĘTĄ, bez obcych kluczy, i wkłada ją do cache", async () => {
+    const writes = table(null);
+    const { result, queryClient } = renderHookWithQueryClient(() => useSaveFontScale({}));
 
     await act(async () => {
       await result.current.mutateAsync({ label: 2, input: 15, obcy: 99 });
     });
 
-    const upsert = db().lastChain("site_design_tokens");
-    expect(upsert?.argsOf("upsert")).toEqual([
-      { font_scale: { label: 9, input: 15 } },
-      { onConflict: "tenant_id" },
-    ]);
+    expect(writes).toEqual([{ font_scale: { label: 9, input: 15 } }]);
     expect(queryClient.getQueryData(["site_font_scale"])).toEqual({ label: 9, input: 15 });
     // Odczyt edytora dostaje to samo - powrót na ekran nie pokaże stanu sprzed zapisu.
     expect(queryClient.getQueryData(adminFontScaleQueryOptions.queryKey)).toEqual({
@@ -135,24 +158,48 @@ describe("useSaveFontScale - zapis", () => {
     });
     expect(h.notifySuccess).toHaveBeenCalledTimes(1);
     expect(h.notifyError).not.toHaveBeenCalled();
+    // Bez tego strona po F5 wraca z cache serwera na stare rozmiary.
+    expect(h.serverRefreshes).toHaveBeenCalledTimes(1);
+  });
+
+  it("zapisuje same zmiany: rozmiar z innej karty zostaje, a skasowane nadpisanie znika", async () => {
+    const writes = table({ label: 14, input: 12, button: 16 });
+    const { result } = renderHookWithQueryClient(() => useSaveFontScale({ label: 14, input: 12 }));
+
+    await act(async () => {
+      await result.current.mutateAsync({ input: 13 });
+    });
+
+    expect(writes).toEqual([{ font_scale: { input: 13, button: 16 } }]);
   });
 
   it("odmowa bazy zgłasza komunikat bazy i nie rusza cache", async () => {
-    db().setResponse("site_design_tokens", fail("permission denied for table"));
-    const { result, queryClient } = renderHookWithQueryClient(() => useSaveFontScale());
+    db().setResponse("site_design_tokens", fail("connection reset"));
+    const { result, queryClient } = renderHookWithQueryClient(() => useSaveFontScale({}));
 
     await act(async () => {
       await result.current.mutateAsync({ label: 12 }).catch(() => undefined);
     });
 
-    expect(h.notifyError).toHaveBeenCalledWith("permission denied for table");
+    expect(h.notifyError).toHaveBeenCalledWith("connection reset");
     expect(h.notifySuccess).not.toHaveBeenCalled();
     expect(queryClient.getQueryData(["site_font_scale"])).toBeUndefined();
   });
 
+  it("rola bez prawa zapisu dostaje zdanie po ludzku i nic nie trafia do bazy", async () => {
+    h.roles = ["author"];
+    const writes = table({ label: 14 });
+    const { result } = renderHookWithQueryClient(() => useSaveFontScale({ label: 14 }));
+    await act(async () => {
+      await result.current.mutateAsync({ label: 12 }).catch(() => undefined);
+    });
+    expect(h.notifyError.mock.calls[0]?.[0]).toContain("Twoja rola");
+    expect(writes).toEqual([]);
+  });
+
   it("błąd bez treści dostaje komunikat zapasowy zamiast pustego toastu", async () => {
     db().setResponse("site_design_tokens", fail(""));
-    const { result } = renderHookWithQueryClient(() => useSaveFontScale());
+    const { result } = renderHookWithQueryClient(() => useSaveFontScale({}));
     await act(async () => {
       await result.current.mutateAsync({}).catch(() => undefined);
     });

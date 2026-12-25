@@ -16,7 +16,7 @@
 //     widać.
 //
 // CZEGO TEN PLIK NIE DOWODZI: AUTORYZACJI. Harness nie uruchamia middleware,
-// więc `requireSupabaseAuth` przybijamy STRUKTURALNIE.
+// więc `requireStepUp` przybijamy STRUKTURALNIE.
 //
 // Atrapa stoi na GRANICY: `loadPaymentOrders` (dotyka bazy). Schemat zod
 // biegnie PRAWDZIWY, a lista statusów jest porównywana z WYGENEROWANYM
@@ -39,6 +39,9 @@ vi.mock("@tanstack/react-start", async () =>
 );
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 vi.mock("@/lib/billing/paymentOrders.server", () => ({
   loadPaymentOrders: h.loadPaymentOrders,
@@ -72,7 +75,7 @@ describe("obudowa - bramka i metoda", () => {
     // Dowód STRUKTURALNY: harness nie wykonuje middleware. Gdyby ta deklaracja
     // zniknęła, lista zamówień z kwotami i adresami kupujących byłaby
     // odczytywalna bez sesji.
-    expect(serverFnMiddlewareNames(listPaymentOrders)).toEqual(["requireSupabaseAuth"]);
+    expect(serverFnMiddlewareNames(listPaymentOrders)).toEqual(["requireStepUp"]);
   });
 
   it("odczyt listy idzie metodą GET", () => {
@@ -157,6 +160,16 @@ describe("walidator - sufit liczby wierszy", () => {
   });
 });
 
+describe("walidator - początek strony", () => {
+  it("zero i dalsza strona przechodzą, wartość ujemna i ułamek - nie", () => {
+    expect(validateServerFnInput(listPaymentOrders, { offset: 0 })).toEqual({ offset: 0 });
+    expect(validateServerFnInput(listPaymentOrders, { offset: 1400 })).toEqual({ offset: 1400 });
+    for (const zle of [-1, 0.5, "50", null]) {
+      expect(() => validateServerFnInput(listPaymentOrders, { offset: zle })).toThrow(ZodError);
+    }
+  });
+});
+
 describe("walidator - brak ładunku i klucze spoza schematu", () => {
   it("brak ładunku jest DOPUSZCZALNY i daje pusty obiekt", () => {
     // Panel woła tę funkcję bez argumentów przy pierwszym renderze listy.
@@ -198,6 +211,7 @@ describe("handler - co robi z argumentami", () => {
     expect(h.loadPaymentOrders).toHaveBeenCalledWith(KLIENT_UZYTKOWNIKA, {
       status: "all",
       limit: 100,
+      offset: 0,
     });
   });
 
@@ -209,18 +223,20 @@ describe("handler - co robi z argumentami", () => {
     expect(h.loadPaymentOrders).toHaveBeenCalledWith(KLIENT_UZYTKOWNIKA, {
       status: "all",
       limit: 100,
+      offset: 0,
     });
   });
 
-  it("wskazany filtr i limit jadą dalej 1:1", async () => {
+  it("wskazany filtr, rozmiar i początek strony jadą dalej 1:1", async () => {
     await callServerFn(listPaymentOrders, {
-      data: { status: "failed", limit: 200 },
+      data: { status: "failed", limit: 50, offset: 100 },
       context: kontekst(),
     });
 
     expect(h.loadPaymentOrders).toHaveBeenCalledWith(KLIENT_UZYTKOWNIKA, {
       status: "failed",
-      limit: 200,
+      limit: 50,
+      offset: 100,
     });
   });
 
@@ -312,6 +328,7 @@ describe("rozdział piaskownicy od produkcji", () => {
     expect(h.loadPaymentOrders).toHaveBeenCalledWith(KLIENT_UZYTKOWNIKA, {
       status: "paid",
       limit: 200,
+      offset: 0,
       environment: "live",
     });
   });

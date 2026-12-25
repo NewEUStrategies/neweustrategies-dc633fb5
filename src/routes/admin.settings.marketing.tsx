@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Code2 } from "lucide-react";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
 import { adminPageHead } from "@/lib/adminPageHead";
-import { Field, Text, SaveBar } from "@/components/admin/settings/fields";
+import { Field, Text } from "@/components/admin/settings/fields";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   GoogleAdsBrandIcon,
@@ -67,7 +69,7 @@ function PixelsSettings() {
   const activeTab = tab ?? DEFAULT_PIXELS_TAB;
   const { query, save } = useSettings<MarketingConfig>("marketing", defaultMarketingConfig());
   const [draft, setDraft] = useDraft(query.data);
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const set = <K extends keyof MarketingConfig>(k: K, v: MarketingConfig[K]) =>
     setDraft({ ...draft, [k]: v });
@@ -426,7 +428,7 @@ function PixelsSettings() {
           </p>
         </TabsContent>
       </Tabs>
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(normalizedDraft())} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(normalizedDraft())} />
     </div>
   );
 }

@@ -286,6 +286,7 @@ function EntityPicker({
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          aria-label={kind === "post" ? t("linkPicker.searchPosts") : t("linkPicker.searchPages")}
           placeholder={kind === "post" ? t("linkPicker.searchPosts") : t("linkPicker.searchPages")}
           className="pl-8 text-xs"
         />

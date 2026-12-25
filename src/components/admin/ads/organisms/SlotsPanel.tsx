@@ -1,11 +1,12 @@
 // Organizm: zakladka SLOTY panelu reklam - lista slotow plus formularz
 // dodawania/edycji.
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-ads-admin";
 import { toast } from "sonner";
-import { Plus, Trash2 as Trash } from "@/lib/lucide-shim";
+import { Pencil, Plus, Trash2 as Trash } from "@/lib/lucide-shim";
 import { supabase } from "@/integrations/supabase/client";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
@@ -32,11 +33,20 @@ export function SlotsPanel() {
   const [slots, setSlots] = useState<AdSlot[]>([]);
   const [draft, setDraft] = useState<Partial<AdSlot>>(emptySlot());
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const formRef = useRef<HTMLElement>(null);
+  const kindLabelId = useId();
+  const activeId = useId();
+  const consentId = useId();
 
   // Pełne wiersze (z notatkami operatora) tylko przez funkcję redakcji -
   // `notes` nie jest czytelne wprost nawet dla zalogowanych (20261007120100).
   const load = async () => {
+    setLoading(true);
     const { slots: rows, error } = await fetchAdminAdSlots(supabase);
+    setLoading(false);
+    setLoadError(error?.message ?? null);
     if (error) toast.error(error.message);
     else setSlots(rows);
   };
@@ -103,9 +113,25 @@ export function SlotsPanel() {
     }
   };
 
+  // Formularz stoi POD listą, więc „Edytuj" w pierwszym wierszu wypełniało pola
+  // poza ekranem i wyglądało na martwy przycisk.
+  const edit = (slot: AdSlot) => {
+    setDraft(slot);
+    formRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    formRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <div className="space-y-6">
-      <section className="border border-border rounded-lg bg-card overflow-hidden">
+    <div className="space-y-5">
+      {loadError ? (
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={`${t("adsAdmin.slots.loadError")} ${loadError}`}
+          retrying={loading}
+          onRetry={() => void load()}
+        />
+      ) : null}
+      <section className="border border-border rounded-lg bg-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-muted-foreground border-b border-border">
             <tr>
@@ -139,25 +165,34 @@ export function SlotsPanel() {
                 <td className="p-3">
                   <TargetingSummary slot={s} />
                 </td>
-                <td className="p-3 text-right space-x-2">
-                  <Button size="sm" variant="outline" onClick={() => setDraft(s)}>
-                    {t("adsAdmin.edit")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={t("adsAdmin.slots.deleteAction")}
-                    onClick={() => remove(s.id)}
-                  >
-                    <Trash className="w-4 h-4" />
-                  </Button>
+                <td className="p-3">
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("adsAdmin.edit")}
+                      title={t("adsAdmin.edit")}
+                      onClick={() => edit(s)}
+                    >
+                      <Pencil />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("adsAdmin.slots.deleteAction")}
+                      title={t("adsAdmin.slots.deleteAction")}
+                      onClick={() => remove(s.id)}
+                    >
+                      <Trash />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
-            {slots.length === 0 && (
+            {slots.length === 0 && !loadError && (
               <tr>
                 <td colSpan={6} className="p-6 text-center text-muted-foreground text-sm">
-                  {t("adsAdmin.slots.empty")}
+                  {loading ? t("adsAdmin.stats.loading") : t("adsAdmin.slots.empty")}
                 </td>
               </tr>
             )}
@@ -165,23 +200,29 @@ export function SlotsPanel() {
         </table>
       </section>
 
-      <section className="border border-border rounded-lg bg-card p-5">
+      <section
+        ref={formRef}
+        tabIndex={-1}
+        className="max-w-4xl scroll-mt-4 rounded-lg border border-border bg-card p-5 outline-none"
+      >
         <h2 className="font-semibold mb-4">
           {draft.id ? t("adsAdmin.slots.editTitle") : t("adsAdmin.slots.addTitle")}
         </h2>
-        <div className="grid sm:grid-cols-2 gap-4">
+        {/* `items-end`: pole z etykietą w środku i lista z etykietą nad polem
+            trzymają wspólną dolną krawędź. */}
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <FloatingInput
             label={t("adsAdmin.slots.fieldName")}
             value={draft.name ?? ""}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
           <div>
-            <Label>{t("adsAdmin.slots.fieldKind")}</Label>
+            <Label id={kindLabelId}>{t("adsAdmin.slots.fieldKind")}</Label>
             <Select
               value={draft.kind ?? "html"}
               onValueChange={(v) => setDraft({ ...draft, kind: v as AdSlotKind })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-labelledby={kindLabelId}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -260,17 +301,23 @@ export function SlotsPanel() {
 
           <div className="flex items-center gap-2">
             <Switch
+              id={activeId}
               checked={draft.status === "active"}
               onCheckedChange={(v) => setDraft({ ...draft, status: v ? "active" : "paused" })}
             />
-            <Label className="m-0">{t("adsAdmin.slots.fieldActive")}</Label>
+            <Label htmlFor={activeId} className="m-0">
+              {t("adsAdmin.slots.fieldActive")}
+            </Label>
           </div>
           <div className="flex items-center gap-2">
             <Switch
+              id={consentId}
               checked={!!draft.requires_consent}
               onCheckedChange={(v) => setDraft({ ...draft, requires_consent: v })}
             />
-            <Label className="m-0">{t("adsAdmin.slots.fieldRequiresConsent")}</Label>
+            <Label htmlFor={consentId} className="m-0">
+              {t("adsAdmin.slots.fieldRequiresConsent")}
+            </Label>
           </div>
 
           <TargetingEditor
@@ -286,9 +333,9 @@ export function SlotsPanel() {
             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
           />
         </div>
-        <div className="flex gap-2 mt-5">
+        <div className="mt-5 flex flex-wrap items-center gap-2">
           <Button onClick={save} disabled={busy}>
-            <Plus className="w-4 h-4 mr-2" />
+            {draft.id ? null : <Plus />}
             {draft.id ? t("adsAdmin.save") : t("adsAdmin.slots.addAction")}
           </Button>
           {draft.id && (

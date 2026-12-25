@@ -6,6 +6,7 @@ import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -22,6 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { formatDateTime, formatDateTimeAttr } from "@/lib/i18n/format";
 import { useAuth } from "@/hooks/useAuth";
 import { ExpertRequestDeclineDialog } from "@/components/chat/ExpertRequestDeclineDialog";
 import { ExpertRequestStatusBadge } from "@/components/chat/ExpertRequestCard";
@@ -35,12 +38,8 @@ import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request
 
 export const Route = createFileRoute("/admin/expert-requests")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Zapytania do ekspertów - Admin" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
-  }),
+  head: () =>
+    adminPageHead("Zapytania do ekspertów", "Kolejka sformalizowanych zapytań do ekspertów."),
   component: AdminExpertRequests,
 });
 
@@ -55,7 +54,7 @@ const STATUSES = ["pending", "approved", "declined", "answered", "cancelled"] as
 
 function ExpertRequestsPanel() {
   ensureExpertRequestI18n();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const filterId = useId();
   const [status, setStatus] = useState<string>("pending");
   const [declining, setDeclining] = useState<AdminExpertRequestRow | null>(null);
@@ -87,12 +86,10 @@ function ExpertRequestsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
-        <h1 className="text-xl font-bold uppercase italic tracking-tight text-foreground">
-          {t("expertRequest.admin.title")}
-        </h1>
-        <p className="mt-1 text-xs text-muted-foreground">{t("expertRequest.admin.subtitle")}</p>
-      </header>
+      <AdminPageHeader
+        title={t("expertRequest.admin.title")}
+        description={t("expertRequest.admin.subtitle")}
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <label
@@ -102,7 +99,7 @@ function ExpertRequestsPanel() {
           {t("expertRequest.admin.filter")}
         </label>
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger id={filterId} className="h-9 w-56 rounded-[6px]">
+          <SelectTrigger id={filterId} className="w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -127,6 +124,7 @@ function ExpertRequestsPanel() {
             <TableRow>
               <TableHead>{t("expertRequest.admin.columnPeople")}</TableHead>
               <TableHead>{t("expertRequest.fields.subject")}</TableHead>
+              <TableHead>{t("expertRequest.admin.columnSent")}</TableHead>
               {/* Ta sama etykieta wymiaru „status”, co filtr nad tabelą. */}
               <TableHead>{t("expertRequest.admin.filter")}</TableHead>
               <TableHead className="text-right">{t("expertRequest.admin.columnActions")}</TableHead>
@@ -144,6 +142,20 @@ function ExpertRequestsPanel() {
                   <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted-foreground">
                     {row.reason}
                   </p>
+                  {row.questions.length > 0 && (
+                    <details className="mt-1 text-xs">
+                      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                        {t("expertRequest.inbox.questions")} ({row.questions.length})
+                      </summary>
+                      <ol className="m-0 mt-1 list-decimal space-y-0.5 pl-5">
+                        {row.questions.map((question, index) => (
+                          <li key={index} className="break-words">
+                            {question}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
                   {row.status === "declined" && row.decline_reason && (
                     <p className="mt-1 whitespace-pre-line break-words text-xs">
                       <span className="font-semibold">
@@ -152,6 +164,11 @@ function ExpertRequestsPanel() {
                       {row.decline_reason}
                     </p>
                   )}
+                </TableCell>
+                <TableCell className="whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground">
+                  <time dateTime={formatDateTimeAttr(row.created_at)}>
+                    {formatDateTime(row.created_at, i18n.language)}
+                  </time>
                 </TableCell>
                 <TableCell className="align-top">
                   <ExpertRequestStatusBadge status={row.status} />
@@ -181,7 +198,7 @@ function ExpertRequestsPanel() {
             ))}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="text-center text-xs text-muted-foreground">
+                <TableCell colSpan={5} className="text-center text-xs text-muted-foreground">
                   <EmptyState
                     loading={q.isPending}
                     error={q.error}

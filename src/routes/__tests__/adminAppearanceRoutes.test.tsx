@@ -296,7 +296,7 @@ describe("/admin/appearance - pasek zakładek", () => {
     await mount("/admin/appearance/menu");
     const aktywne = screen
       .getAllByRole("link")
-      .filter((a) => a.className.includes("border-brand"))
+      .filter((a) => a.getAttribute("aria-current") === "page")
       .map((a) => a.getAttribute("href"));
 
     expect(aktywne).toEqual(["/admin/appearance/menu"]);

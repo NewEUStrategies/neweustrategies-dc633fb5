@@ -38,7 +38,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 
 /**
  * `sent` - liczba wysłanych maili z biletem (0 = nic nie wyszło),
@@ -57,7 +57,7 @@ const Input = z.object({
 });
 
 export const resendEventTicket = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }): Promise<TicketResendResult> => {
     const scope = await context.supabase.rpc("admin_event_ticket_resend_scope", {

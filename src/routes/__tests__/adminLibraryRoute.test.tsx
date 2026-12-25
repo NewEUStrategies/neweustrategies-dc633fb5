@@ -73,6 +73,7 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("@/lib/i18n-admin-library", () => ({ ensureI18n: () => undefined }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
@@ -109,9 +110,24 @@ vi.mock("@/lib/admin/library", () => ({
 vi.mock("@/lib/billing/tiers", () => ({
   useMembershipTiers: () => ({
     data: [
-      { id: "t0", rank: 0, active: true, name_pl: "Czytelnik", name_en: "Reader" },
-      { id: "t10", rank: 10, active: true, name_pl: "Członek", name_en: "Member" },
-      { id: "t20", rank: 20, active: false, name_pl: "Wycofana", name_en: "Retired" },
+      { id: "t0", key: "reader", rank: 0, active: true, name_pl: "Czytelnik", name_en: "Reader" },
+      { id: "t10", key: "member", rank: 10, active: true, name_pl: "Członek", name_en: "Member" },
+      {
+        id: "t10s",
+        key: "student",
+        rank: 10,
+        active: true,
+        name_pl: "Student",
+        name_en: "Student",
+      },
+      {
+        id: "t20",
+        key: "retired",
+        rank: 20,
+        active: false,
+        name_pl: "Wycofana",
+        name_en: "Retired",
+      },
     ],
   }),
   tierName: (tier: { name_pl: string; name_en: string }, lang: string) =>
@@ -457,6 +473,14 @@ describe("admin.library - nowy materiał", () => {
       min_tier_rank: 0,
     });
     expect(typeof h.creates[0].min_tier_rank).toBe("number");
+  });
+
+  it("warstwy o tej samej randze to JEDNA pozycja z obiema nazwami", async () => {
+    // Zapisywana jest ranga; dwie pozycje o wartości „10" Radix pokazywał
+    // w polu jako sklejony napis „10 · Członek10 · Student".
+    await openNew();
+    const pozycje = Array.from(document.querySelectorAll('option[value="10"]'));
+    expect(pozycje.map((el) => el.textContent)).toEqual(["10 · Członek / Student"]);
   });
 
   it("lista warstw pomija warstwy WYCOFANE z cennika", async () => {

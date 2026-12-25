@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, LayoutGrid, ListChecks, PanelLeft, Palette, ShieldCheck, Type } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PopupPreview } from "@/components/admin/newsletter/PopupPreview";
 import type { NewsletterSettings } from "@/hooks/useNewsletterSettings";
 import {
@@ -40,9 +41,11 @@ type TabId = (typeof TABS)[number]["id"];
 interface Props {
   value: NewsletterSettings;
   onChange: (patch: Partial<NewsletterSettings>) => void;
+  /** Rola bez prawa zapisu widzi tylko podgląd - pola udawałyby, że coś zmieniają. */
+  readOnly?: boolean;
 }
 
-export function SignupPopupEditor({ value, onChange }: Props) {
+export function SignupPopupEditor({ value, onChange, readOnly = false }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<TabId>("layout");
   const [lang, setLang] = useState<"pl" | "en">("pl");
@@ -85,69 +88,64 @@ export function SignupPopupEditor({ value, onChange }: Props) {
   const resolvedPreviewMode = previewMode ?? effectivePopupMode(design, "dark");
 
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-5">
+    <section className="space-y-4 rounded-lg border border-border bg-card">
       <header className="space-y-1">
-        <div className="flex items-center gap-2">
-          <LayoutGrid className="h-4 w-4 text-muted-foreground" />
-          <h3 className="font-display text-lg">{t("adminPopupSignup.title")}</h3>
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {t("adminPopupSignup.subtitle")}
-        </p>
+        <h2 className="m-0 font-display">{t("adminPopupSignup.title")}</h2>
+        <p className="m-0 text-muted-foreground">{t("adminPopupSignup.subtitle")}</p>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {TABS.map((entry) => {
-          const Icon = entry.icon;
-          const active = tab === entry.id;
-          return (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => setTab(entry.id)}
-              aria-pressed={active}
-              className={
-                "flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] border px-3 py-2 text-sm transition-colors " +
-                (active
-                  ? "border-primary bg-primary/10 text-foreground shadow-sm"
-                  : "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground")
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {t(`adminPopupSignup.tabs.${entry.id}`)}
-            </button>
-          );
-        })}
-      </div>
+      {readOnly ? null : (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {TABS.map((entry) => {
+            const Icon = entry.icon;
+            const active = tab === entry.id;
+            return (
+              <Button
+                key={entry.id}
+                type="button"
+                variant="outline"
+                onClick={() => setTab(entry.id)}
+                aria-pressed={active}
+                className={
+                  active ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground"
+                }
+              >
+                <Icon />
+                {t(`adminPopupSignup.tabs.${entry.id}`)}
+              </Button>
+            );
+          })}
+        </div>
+      )}
 
-      {tab === "layout" && <LayoutTab {...tabProps} />}
-      {tab === "gallery" && <GalleryTab {...tabProps} />}
-      {tab === "form" && <FormTab {...tabProps} />}
-      {tab === "fields" && <FieldsTab {...tabProps} />}
-      {tab === "consents" && <ConsentsTab {...tabProps} />}
-      {tab === "colors" && <ColorsTab {...tabProps} />}
+      {readOnly ? null : (
+        <>
+          {tab === "layout" && <LayoutTab {...tabProps} />}
+          {tab === "gallery" && <GalleryTab {...tabProps} />}
+          {tab === "form" && <FormTab {...tabProps} />}
+          {tab === "fields" && <FieldsTab {...tabProps} />}
+          {tab === "consents" && <ConsentsTab {...tabProps} />}
+          {tab === "colors" && <ColorsTab {...tabProps} />}
+        </>
+      )}
 
       <div className="space-y-2 pt-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Eye className="h-4 w-4 text-muted-foreground" />
-          <h4 className="text-sm font-semibold">{t("adminPopupSignup.preview.heading")}</h4>
+          <Eye className="size-4 shrink-0 text-muted-foreground" />
+          <h3 className="m-0">{t("adminPopupSignup.preview.heading")}</h3>
           <div className="ml-auto flex items-center gap-3">
             <div className="flex items-center gap-1">
               {(["pl", "en"] as const).map((code) => (
-                <button
+                <Button
                   key={code}
                   type="button"
+                  size="sm"
+                  variant={lang === code ? "secondary" : "ghost"}
                   onClick={() => setLang(code)}
                   aria-pressed={lang === code}
-                  className={
-                    "rounded-[6px] px-2.5 py-1 text-xs transition-colors " +
-                    (lang === code
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground hover:text-foreground")
-                  }
                 >
                   {code.toUpperCase()}
-                </button>
+                </Button>
               ))}
             </div>
             <div className="flex items-center gap-1">
@@ -157,26 +155,22 @@ export function SignupPopupEditor({ value, onChange }: Props) {
                   { mode: "dark" as const, label: t("adminPopupSignup.preview.dark") },
                 ] satisfies Array<{ mode: "light" | "dark"; label: string }>
               ).map((entry) => (
-                <button
+                <Button
                   key={entry.mode}
                   type="button"
+                  size="sm"
+                  variant={resolvedPreviewMode === entry.mode ? "secondary" : "ghost"}
                   onClick={() => setPreviewMode(entry.mode)}
                   aria-pressed={resolvedPreviewMode === entry.mode}
-                  className={
-                    "rounded-[6px] px-2.5 py-1 text-xs transition-colors " +
-                    (resolvedPreviewMode === entry.mode
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground hover:text-foreground")
-                  }
                 >
                   {entry.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
         </div>
-        <p className="text-[11px] text-muted-foreground">{t("adminPopupSignup.preview.hint")}</p>
-        <div className="overflow-hidden rounded-md border border-border bg-gradient-to-br from-muted/40 to-muted/10">
+        <p className="text-xs text-muted-foreground">{t("adminPopupSignup.preview.hint")}</p>
+        <div className="overflow-hidden rounded-md border border-border bg-muted/30">
           <PopupPreview settings={value} lang={lang} mode={resolvedPreviewMode} />
         </div>
       </div>

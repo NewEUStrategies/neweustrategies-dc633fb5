@@ -9,6 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
 import "@/lib/i18n-admin-layouts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { expertHubQueryOptions } from "@/lib/experts/queries";
 import { findExpertPreset, type ExpertLayoutSettings } from "@/lib/expertLayouts";
@@ -125,8 +127,8 @@ export function ExpertLayoutPreview({
     <section className="space-y-2">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="font-display text-base">{t("adminLayouts.expertPreview.title")}</h2>
-          <p className="text-[11px] text-muted-foreground">
+          <h2 className="m-0">{t("adminLayouts.expertPreview.title")}</h2>
+          <p className="text-xs text-muted-foreground">
             {mode === "draft"
               ? t("adminLayouts.expertPreview.draftDesc")
               : t("adminLayouts.expertPreview.publishedDesc")}
@@ -169,43 +171,45 @@ export function ExpertLayoutPreview({
             onChange={(v) => setShowPlaceholders(v === "on")}
           />
           {mode === "published" && (
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => setIframeNonce((n) => n + 1)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-border text-[11px] hover:bg-muted"
               title={t("adminLayouts.expertPreview.refreshTitle")}
             >
               {t("adminLayouts.expertPreview.refresh")}
-            </button>
+            </Button>
           )}
           {publicHref && (
-            <a
-              href={publicHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-border text-[11px] hover:bg-muted"
-              title={lang === "en" ? "Open in a new tab" : "Otwórz w nowej karcie"}
-            >
-              <ExternalLink className="h-3 w-3" />
-              {lang === "en" ? "Open" : "Otwórz"}
-            </a>
+            <Button variant="outline" asChild>
+              <a
+                href={publicHref}
+                target="_blank"
+                rel="noreferrer"
+                title={lang === "en" ? "Open in a new tab" : "Otwórz w nowej karcie"}
+              >
+                <ExternalLink aria-hidden="true" />
+                {lang === "en" ? "Open" : "Otwórz"}
+              </a>
+            </Button>
           )}
         </div>
       </div>
 
-      <label className="block text-[11px] text-muted-foreground">
+      <label className="block text-xs text-muted-foreground">
         <span>{t("adminLayouts.expertPreview.slugLabel")}</span>
-        <input
+        <Input
           type="text"
           value={slug}
           onChange={(e) => setSlug(e.target.value.trim())}
           placeholder={sampleSlug ?? t("adminLayouts.expertPreview.slugPlaceholder")}
-          className="mt-1 w-full max-w-xs px-2 py-1.5 rounded-[6px] border border-input bg-background text-xs font-mono text-foreground"
+          className="mt-1 max-w-xs font-mono text-foreground"
         />
       </label>
 
       <div
-        className={`rounded-[6px] border border-border overflow-hidden shadow-sm ${
+        data-testid="expert-preview-frame"
+        className={`overflow-hidden rounded-md border border-border ${
           theme === "dark" && mode === "draft" ? "dark" : ""
         }`}
         style={previewStyle}
@@ -254,8 +258,9 @@ export function ExpertLayoutPreview({
         )}
       </div>
 
-      <p className="text-[11px] text-muted-foreground">
-        Aktywny preset: <b>{lang === "en" ? preset.label_en : preset.label_pl}</b> ·{" "}
+      <p className="text-xs text-muted-foreground">
+        {lang === "en" ? "Active preset:" : "Aktywny preset:"}{" "}
+        <b>{lang === "en" ? preset.label_en : preset.label_pl}</b> ·{" "}
         {lang === "en" ? preset.description_en : preset.description_pl}
       </p>
     </section>
@@ -272,14 +277,14 @@ function ToggleGroup<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-[6px] border border-border overflow-hidden text-[11px]">
+    <div className="inline-flex h-8 overflow-hidden rounded-md border border-border text-xs">
       {options.map((o, i) => (
         <button
           key={o.v}
           type="button"
           onClick={() => onChange(o.v)}
           aria-pressed={value === o.v}
-          className={`px-2 py-1 ${i > 0 ? "border-l border-border" : ""} ${
+          className={`inline-flex h-full items-center px-2 ${i > 0 ? "border-l border-border" : ""} ${
             value === o.v ? "bg-brand text-brand-foreground" : "bg-background text-foreground"
           }`}
         >

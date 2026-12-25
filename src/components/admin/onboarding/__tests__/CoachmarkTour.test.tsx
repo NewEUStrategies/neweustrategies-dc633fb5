@@ -572,7 +572,7 @@ describe("dostępność nakładki", () => {
     expect(await axeViolations(screen.getByRole("dialog")).then(summarize)).toBe("");
   });
 
-  it.fails("DEFEKT: po zamknięciu przewodnika fokus NIE wraca tam, gdzie był", () => {
+  it("po zamknięciu przewodnika fokus wraca tam, gdzie był", () => {
     // CO: `CoachmarkTour` przenosi fokus do karty (`cardRef.current?.focus()`,
     //     `CoachmarkTour.tsx:119`), ale nigdzie nie zapamiętuje, co było
     //     aktywne wcześniej, i nie przywraca tego po zgaszeniu nakładki.
@@ -593,7 +593,29 @@ describe("dostępność nakładki", () => {
     expect(document.activeElement).toBe(wyzwalacz);
   });
 
-  it.fails("DEFEKT: nakładka ogłasza się modalną, ale nie zatrzymuje fokusu w środku", () => {
+  it("nie odbiera fokusu otwartemu oknu, które samo go pilnuje", () => {
+    // REGRESJA: edytor treści widgetu stoi w oknie z własną pułapką fokusu. Dwie
+    // pułapki odbierały go sobie bez końca („Maximum call stack size exceeded").
+    const okno = document.createElement("div");
+    okno.setAttribute("role", "dialog");
+    const pole = document.createElement("input");
+    okno.appendChild(pole);
+    document.body.appendChild(okno);
+    const pilnujOkna = (event: FocusEvent) => {
+      if (event.target instanceof Node && !okno.contains(event.target)) pole.focus();
+    };
+    document.addEventListener("focusin", pilnujOkna);
+    try {
+      render(<CoachmarkTour controller={sterownik()} />);
+      pole.focus();
+      expect(document.activeElement).toBe(pole);
+    } finally {
+      document.removeEventListener("focusin", pilnujOkna);
+      okno.remove();
+    }
+  });
+
+  it("nakładka modalna zatrzymuje fokus w środku", () => {
     // CO: dialog ma `aria-modal="true"`, więc obiecuje czytnikowi ekranu, że
     //     poza nim nie ma nic do obsługi. Nakładka nie pilnuje jednak fokusu:
     //     nie ma ani pułapki na Tab, ani nasłuchu `focusin`, który wciągnąłby

@@ -23,7 +23,6 @@
 // dialogi, i18n oraz prymitywy Radiksa nieklikalne pod happy-dom.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { ok, okCount, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { SupabaseRpcStub } from "@/test/supabase/rpc";
@@ -33,7 +32,6 @@ const h = vi.hoisted(() => ({
   rpc: null as unknown,
   rt: null as unknown,
   ensureI18n: vi.fn(),
-  shellProps: [] as Array<{ hideSidebar?: boolean }>,
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -45,16 +43,6 @@ vi.mock("@/lib/adminToasts", () => ({
 
 // GRANICA i18n: sprawdzamy WYWOLANIE rejestracji, nie jej srodek.
 vi.mock("@/lib/i18n-ads-admin", () => ({ ensureI18n: h.ensureI18n }));
-
-// Powloka administracyjna ciagnie router, sesje i motyw - to infrastruktura
-// spoza modulu reklam. Atrapa zachowuje to, co ten organizm faktycznie do niej
-// wysyla: przelacznik ukrycia bocznego menu.
-vi.mock("@/components/admin/AdminShell", () => ({
-  AdminShell: ({ children, hideSidebar }: { children?: ReactNode; hideSidebar?: boolean }) => {
-    h.shellProps.push({ hideSidebar });
-    return <div data-testid="powloka">{children}</div>;
-  },
-}));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
@@ -113,7 +101,6 @@ beforeEach(() => {
   rpc().reset();
   (h.rt as { reset(): void }).reset();
   h.ensureI18n.mockClear();
-  h.shellProps.length = 0;
   withEmptyDatabase();
 });
 
@@ -131,9 +118,9 @@ describe("AdsAdmin", () => {
     expect(screen.getByText("adsAdmin.subtitle")).toBeInTheDocument();
   });
 
-  it("chowa boczne menu powloki - panel reklam potrzebuje pelnej szerokosci", () => {
-    renderWithQueryClient(<AdsAdmin />);
-    expect(h.shellProps[0]).toEqual({ hideSidebar: true });
+  it("oddaje SAM kontent - powloke panelu montuje layout `/admin`", () => {
+    const { container } = renderWithQueryClient(<AdsAdmin />);
+    expect(container.querySelector("[data-admin-shell], main")).toBeNull();
   });
 
   it("ma DOKLADNIE trzy zakladki, opisane kluczami slownika", () => {

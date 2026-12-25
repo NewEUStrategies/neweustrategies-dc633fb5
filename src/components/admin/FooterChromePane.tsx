@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +15,14 @@ import { toastError } from "@/lib/toastError";
 import { Save, Loader2 } from "@/lib/lucide-shim";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-panes-misc";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import {
+  editsOrWholeForm,
+  settingRowObject,
+  useAdminSettingRow,
+} from "@/lib/admin/useAdminSettingRow";
+import { useDraft } from "@/lib/admin/useSettings";
 import {
   FooterChromeSchema,
   defaultFooterChrome,
@@ -24,51 +30,35 @@ import {
   type FooterLayout as FooterLayoutT,
 } from "@/lib/theme/footerSettings";
 
-type Row = Record<string, unknown> & { chrome?: Partial<FooterChrome> };
+const withDefaults = (chrome: unknown) => ({
+  ...defaultFooterChrome(),
+  ...settingRowObject(chrome),
+});
+const isReadable = (chrome: unknown) => FooterChromeSchema.safeParse(withDefaults(chrome)).success;
+
+const chromeFromRow = (raw: unknown): FooterChrome => {
+  const parsed = FooterChromeSchema.safeParse(withDefaults(settingRowObject(raw).chrome));
+  return parsed.success ? parsed.data : defaultFooterChrome();
+};
 
 export function FooterChromePane() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
-  const { data } = useQuery({
-    queryKey: ["site_settings", "footer"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", "footer")
-        .maybeSingle();
-      if (error) throw error;
-      return (data?.value ?? {}) as Row;
-    },
+  const canSave = useCanSaveSettings("admin");
+  const { query, save } = useAdminSettingRow("footer", settingRowObject, {
+    onSaved: () => toast.success(t("adminPanesMisc.savedToast")),
+    onError: (e) => toastError(e, "save"),
   });
+  const loaded = useMemo(() => (query.data ? chromeFromRow(query.data) : undefined), [query.data]);
+  const [c, setC] = useDraft(loaded);
 
-  const [c, setC] = useState<FooterChrome | null>(null);
-  useEffect(() => {
-    if (!data || c) return;
-    const parsed = FooterChromeSchema.safeParse({
-      ...defaultFooterChrome(),
-      ...(data.chrome ?? {}),
-    });
-    setC(parsed.success ? parsed.data : defaultFooterChrome());
-  }, [data, c]);
+  // W tym samym wierszu mieszka dokument buildera stopki.
+  const persist = (next: FooterChrome) =>
+    save.mutate((current) => ({
+      ...current,
+      chrome: editsOrWholeForm(current.chrome, loaded, next, isReadable),
+    }));
 
-  const save = useMutation({
-    mutationFn: async (next: FooterChrome) => {
-      const merged = { ...(data ?? {}), chrome: next };
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key: "footer", value: merged as never }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["site_settings", "footer"] });
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      toast.success(t("adminPanesMisc.savedToast"));
-    },
-    onError: (e: Error) => toastError(e, "save"),
-  });
-
-  if (!c) return <p className="text-sm text-muted-foreground">{t("adminPanesMisc.loading")}</p>;
+  if (!c) return <SettingsLoadState reads={[query]} loadingLabel={t("adminPanesMisc.loading")} />;
   const upd = (p: Partial<FooterChrome>) => setC({ ...c, ...p });
 
   return (
@@ -80,7 +70,7 @@ export function FooterChromePane() {
             value={c.layout}
             onValueChange={(v: string) => upd({ layout: v as FooterLayoutT })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Layout">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -112,6 +102,7 @@ export function FooterChromePane() {
         <div>
           <Label>Copyright (PL)</Label>
           <Input
+            aria-label="Copyright (PL)"
             value={c.copyright_pl}
             onChange={(e) => upd({ copyright_pl: e.target.value })}
             placeholder={t("adminPanesMisc.footer.copyrightPlaceholderPl")}
@@ -121,6 +112,7 @@ export function FooterChromePane() {
         <div>
           <Label>Copyright (EN)</Label>
           <Input
+            aria-label="Copyright (EN)"
             value={c.copyright_en}
             onChange={(e) => upd({ copyright_en: e.target.value })}
             placeholder="© {year} Site name"
@@ -146,6 +138,7 @@ export function FooterChromePane() {
         <div>
           <Label>{t("adminPanesMisc.footer.threshold")}</Label>
           <Input
+            aria-label={t("adminPanesMisc.footer.threshold")}
             type="number"
             min={0}
             max={5000}
@@ -156,7 +149,7 @@ export function FooterChromePane() {
         </div>
       </div>
 
-      <Button onClick={() => save.mutate(c)} disabled={save.isPending}>
+      <Button onClick={() => persist(c)} disabled={save.isPending || !canSave}>
         {save.isPending ? (
           <>
             <Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t("adminPanesMisc.saving")}

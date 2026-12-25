@@ -16,13 +16,15 @@ interface Deps {
   /** Kopiowanie, wycinanie i wklejanie przy TYM elemencie. */
   clipboard: Required<Pick<BuilderContextMenuActions, "copy" | "cut" | "paste" | "hasClipboard">>;
   openProperties: () => void;
+  /** Widget globalny jest treścią całego serwisu - zapisuje go redakcja, nie autor. */
+  canEditGlobals: boolean;
   /** Usunięcie zawsze przechodzi przez pytanie. */
   remove: () => void;
 }
 
 export function nodeActions(
   element: NodeRef,
-  { doc, device, operations: ops, clipboard, openProperties, remove }: Deps,
+  { doc, device, operations: ops, clipboard, openProperties, canEditGlobals, remove }: Deps,
 ): BuilderContextMenuActions {
   const { kind, node } = element;
   const { id } = node;
@@ -71,7 +73,9 @@ export function nodeActions(
         duplicate: () => ops.duplicateWidget(id),
         ...(element.node.globalId
           ? { unlinkGlobal: () => ops.unlinkGlobalWidget(id) }
-          : { saveAsGlobal: () => void ops.saveWidgetAsGlobal(id) }),
+          : canEditGlobals
+            ? { saveAsGlobal: () => void ops.saveWidgetAsGlobal(id) }
+            : {}),
       };
   }
 }

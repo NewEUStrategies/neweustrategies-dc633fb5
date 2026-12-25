@@ -282,7 +282,11 @@ vi.mock("@/components/admin/seo/SeoScorePill", () => ({
 }));
 
 vi.mock("@/components/admin/ImageSlot", () => ({
-  ImageSlot: ({ label }: { label: string }) => <div data-testid="image-slot">{label}</div>,
+  ImageSlot: ({ label, value }: { label: string; value: string }) => (
+    <div data-testid="image-slot" data-value={value}>
+      {label}
+    </div>
+  ),
 }));
 
 vi.mock("@/components/admin/seo/RobotsTxtPreview", () => ({
@@ -297,29 +301,6 @@ vi.mock("@/components/admin/seo/RobotsTxtPreview", () => ({
 vi.mock("@/components/admin/seo/GscSitemapsCard", () => ({
   GscSitemapsCard: ({ siteUrl }: { siteUrl: string }) => (
     <div data-testid="gsc-sitemaps-card" data-site-url={siteUrl} />
-  ),
-}));
-
-vi.mock("@/components/admin/settings/LinkedSource", () => ({
-  // `preview` przychodzi PROPEM, nie jako children - atrapa musi go
-  // wyrenderować, inaczej podgląd źródła znika z drzewa i test „puste pole
-  // dziedziczy logo z motywu" nie ma czego znaleźć.
-  LinkedSourceHeader: ({
-    children,
-    preview,
-    sourceValue,
-  }: {
-    children?: ReactNode;
-    preview?: ReactNode;
-    sourceValue?: string;
-  }) => (
-    <div data-testid="linked-source" data-source-value={sourceValue ?? ""}>
-      {preview}
-      {children}
-    </div>
-  ),
-  LinkedImagePreview: ({ src }: { src?: string }) => (
-    <div data-testid="linked-image" data-src={src ?? ""} />
   ),
 }));
 
@@ -1051,25 +1032,39 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
   });
 
   it.each([
-    ["4", 5],
     ["5", 5],
-    ["30", 30],
+    ["45", 45],
     ["100", 100],
-    ["101", 100],
-    ["", 30],
-    ["nie-liczba", 30],
-  ])("liczba wpisów w RSS %j zaciska się do %s", async (typed, expected) => {
-    // Klamry mają znaczenie po obu stronach: 0 wyłączyłoby kanał bez informacji,
-    // a 5000 wygenerowałoby dokument, którego czytniki nie przyjmą.
+  ])("liczba wpisów w RSS %j zapisuje się jako %s", async (typed, expected) => {
     h.seoSettings = { ...SEO_DEFAULTS, ...{ rss_item_count: 30 } };
     await mount();
     await waitFor(() => expect(screen.getByText("admin.seoSettings.title")).toBeTruthy());
-    const number = screen.getByRole("spinbutton");
-    fireEvent.change(number, { target: { value: typed } });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: typed } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.savePayloads).toHaveLength(1));
     expect(h.savePayloads[0]).toMatchObject({ rss_item_count: expected });
   });
+
+  it.each(["4", "101", "", "7.5"])(
+    "liczba wpisów w RSS %j jest błędem przy polu, a nie inną liczbą",
+    async (typed) => {
+      // Granice mają znaczenie po obu stronach: 0 wyłączyłoby kanał bez
+      // informacji, a 5000 wygenerowałoby dokument, którego czytniki nie
+      // przyjmą. Podmiana wpisu na dozwoloną wartość zmieniała jednak „45"
+      // pisane z klawiatury w „55".
+      h.seoSettings = { ...SEO_DEFAULTS, ...{ rss_item_count: 30 } };
+      await mount();
+      await waitFor(() => expect(screen.getByText("admin.seoSettings.title")).toBeTruthy());
+      fireEvent.change(screen.getByRole("spinbutton"), { target: { value: typed } });
+      fireEvent.click(saveButton());
+      await waitFor(() =>
+        expect(screen.getByRole("alert").textContent).toContain(
+          "adminSettingsGuard.seoForm.rssCount",
+        ),
+      );
+      expect(h.savePayloads).toHaveLength(0);
+    },
+  );
 
   it("przełącznik RSS trafia do payloadu w obie strony", async () => {
     h.seoSettings = { ...SEO_DEFAULTS, ...{ rss_enabled: true } };
@@ -1145,12 +1140,9 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
       ["https://www.linkedin.com/company/nes", "https://x.com/nes"],
     ],
     ["  https://x.com/nes  ", ["https://x.com/nes"]],
-    ["x.com/nes\nftp://plik", []],
     ["", []],
   ])("`sameAs` przyjmuje %j i normalizuje do %j", async (typed, expected) => {
-    // To pole zasila `sameAs` w JSON-LD organizacji. Wiersz, który nie jest
-    // adresem http(s), MUSI wypaść: Google czyta ten graf jako tożsamość
-    // wydawcy, a nieprawidłowy adres unieważnia cały węzeł.
+    // To pole zasila `sameAs` w JSON-LD organizacji.
     h.seoSettings = { ...SEO_DEFAULTS, organization_same_as: [] };
     await mount();
     await waitFor(() => expect(screen.getByText("admin.seoSettings.sameAs")).toBeTruthy());
@@ -1161,50 +1153,38 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
     expect(h.savePayloads[0]).toMatchObject({ organization_same_as: expected });
   });
 
-  it("`sameAs` obcina listę do dwudziestu pozycji", async () => {
+  it.each([
+    ["x.com/nes\nftp://plik", "adminSettingsGuard.seoForm.sameAsInvalid"],
+    [
+      Array.from({ length: 25 }, (_, i) => `https://example.com/${i}`).join("\n"),
+      "adminSettingsGuard.seoForm.sameAsTooMany",
+    ],
+  ])("`sameAs` z błędem nie zapisuje niczego i mówi, co poprawić (%#)", async (typed, message) => {
+    // Google czyta ten graf jako tożsamość wydawcy, a nieprawidłowy adres
+    // unieważnia cały węzeł - dlatego nie wchodzi do bazy, ale też nie znika
+    // po cichu.
     h.seoSettings = { ...SEO_DEFAULTS, organization_same_as: [] };
     await mount();
     await waitFor(() => expect(screen.getByText("admin.seoSettings.sameAs")).toBeTruthy());
-    const many = Array.from({ length: 25 }, (_, i) => `https://example.com/${i}`).join("\n");
-    fireEvent.change(screen.getByPlaceholderText(/linkedin\.com/), { target: { value: many } });
+    fireEvent.change(screen.getByPlaceholderText(/linkedin\.com/), { target: { value: typed } });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(h.savePayloads).toHaveLength(1));
-    const saved = h.savePayloads[0].organization_same_as;
-    expect(Array.isArray(saved) && saved.length).toBe(20);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(message));
+    expect(h.savePayloads).toHaveLength(0);
   });
 
-  it.each([
-    [
-      { logo: { organization: "https://cdn/org.png", main: "https://cdn/main.png" } },
-      "https://cdn/org.png",
-    ],
-    [{ logo: { main: "https://cdn/main.png" } }, "https://cdn/main.png"],
-    [{ logo: {} }, ""],
-    [{}, ""],
-  ])("logo wydawcy dziedziczone z motywu: %j -> %j", async (themeOptions, expected) => {
-    // Lancuch `themeLogo.organization || themeLogo.main || ""` decyduje, co
-    // trafia do `publisher` w JSON-LD artykulu, gdy redakcja nie nadpisala
-    // logo. Kazde ramie osobno, bo pomylka daje wezel wydawcy bez logo -
-    // a Google traktuje to jako brak, nie jako logo domyslne.
-    h.themeOptions = themeOptions;
-    h.seoSettings = { ...SEO_DEFAULTS, publisher_logo_url: "" };
-    await mount();
-    await waitFor(() => expect(screen.getByTestId("linked-source")).toBeTruthy());
-    expect(screen.getByTestId("linked-source").getAttribute("data-source-value")).toBe(expected);
-    expect(screen.getByTestId("linked-image").getAttribute("data-src")).toBe(expected);
-  });
-
-  it("nadpisane logo wydawcy wygrywa nad logo z motywu", async () => {
-    h.themeOptions = { logo: { organization: "https://cdn/org.png" } };
-    h.seoSettings = { ...SEO_DEFAULTS, publisher_logo_url: "https://cdn/wlasne.png" };
-    await mount();
-    await waitFor(() => expect(screen.getByTestId("image-slot")).toBeTruthy());
-    // Zrodlo (motyw) nadal jest widoczne jako informacja, ale wartosc pola to
-    // nadpisanie - inaczej redakcja nie wiedzialaby, ze cos nadpisala.
-    expect(screen.getByTestId("linked-source").getAttribute("data-source-value")).toBe(
-      "https://cdn/org.png",
-    );
-  });
+  it.each(["", "https://cdn/wlasne.png"])(
+    "pole logo wydawcy pokazuje dokładnie to, czego użyje strona: %j",
+    async (publisherLogo) => {
+      // Strona bierze logo wydawcy WYŁĄCZNIE z `publisher_logo_url`. Podstawianie
+      // logo z opcji motywu sugerowało, że pole jest ustawione.
+      h.themeOptions = { logo: { organization: "https://cdn/org.png", main: "https://cdn/m.png" } };
+      h.seoSettings = { ...SEO_DEFAULTS, publisher_logo_url: publisherLogo };
+      await mount();
+      await waitFor(() => expect(screen.getByTestId("image-slot")).toBeTruthy());
+      expect(screen.getByTestId("image-slot").getAttribute("data-value")).toBe(publisherLogo);
+      expect(document.body.innerHTML).not.toContain("https://cdn/org.png");
+    },
+  );
 
   it("sekcje ekosystemu (wspólny panel z robots.txt) i encji wydawcy renderują nagłówki z kluczy", async () => {
     await mount();

@@ -659,7 +659,9 @@ describe("usePopupEditor - zapis pojedynczego popupu", () => {
   });
 
   it("zapis dokumentu i ustawień idzie do bazy jako JSON, nie jako instancja klasy", async () => {
-    db().setResponse(TABLE, () => ok(popupRow()));
+    db().setResponse(TABLE, (chain: RecordedChain) =>
+      chain.has("update") ? ok([{ id: "pop-1" }]) : ok(popupRow()),
+    );
     const { wrapper, invalidateSpy } = harness();
     const view = renderHook(() => usePopupEditor("pop-1"), { wrapper });
     await waitFor(() => expect(view.result.current.popup).not.toBeNull());
@@ -688,6 +690,21 @@ describe("usePopupEditor - zapis pojedynczego popupu", () => {
       ]),
     );
     expect(h.emitInvalidate).toHaveBeenCalled();
+  });
+
+  it("zapis odfiltrowany przez RLS (zero wierszy, bez błędu) to porażka", async () => {
+    db().setResponse(TABLE, (chain: RecordedChain) =>
+      chain.has("update") ? ok([]) : ok(popupRow()),
+    );
+    const { wrapper } = harness();
+    const view = renderHook(() => usePopupEditor("pop-1"), { wrapper });
+    await waitFor(() => expect(view.result.current.popup).not.toBeNull());
+
+    let saved = true;
+    await act(async () => {
+      saved = await view.result.current.save({ name: "Autor bez prawa zapisu" });
+    });
+    expect(saved).toBe(false);
   });
 
   it("odrzucony zapis nie unieważnia cache - inaczej praca redaktora znika z ekranu", async () => {

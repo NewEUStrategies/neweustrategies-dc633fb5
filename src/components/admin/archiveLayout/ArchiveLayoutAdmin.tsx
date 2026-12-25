@@ -429,7 +429,7 @@ function SelectField({
     <div className="flex flex-col gap-1.5 text-sm">
       <Label className="text-muted-foreground text-xs font-medium">{label}</Label>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger className="h-9 text-sm">
+        <SelectTrigger aria-label={label} className="h-9 text-sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -461,6 +461,7 @@ function NumberField({
     <div className="flex flex-col gap-1.5 text-sm">
       <Label className="text-muted-foreground text-xs font-medium">{label}</Label>
       <Input
+        aria-label={label}
         type="number"
         value={value}
         min={min}

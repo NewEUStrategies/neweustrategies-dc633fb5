@@ -148,6 +148,8 @@ const db = () => h.from as SupabaseFromStub;
 /** Blob-y przekazane do `URL.createObjectURL` - z nich czytamy tresc CSV. */
 const pobraneBloby: Blob[] = [];
 const zwolnioneUrl: string[] = [];
+let numerTestu = 0;
+const adresBloba = (numer: number) => `blob:test/${numerTestu}-${numer}`;
 
 function kampania(over: Partial<CampaignRow> = {}): CampaignRow {
   return {
@@ -206,6 +208,7 @@ beforeEach(() => {
   h.tenantId = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
   pobraneBloby.length = 0;
   zwolnioneUrl.length = 0;
+  numerTestu += 1;
   // happy-dom nie implementuje API obiektow URL. To granica przegladarki,
   // a jednoczesnie jedyne miejsce, z ktorego da sie odczytac wygenerowany plik.
   Object.defineProperty(URL, "createObjectURL", {
@@ -213,7 +216,7 @@ beforeEach(() => {
     writable: true,
     value: (blob: Blob) => {
       pobraneBloby.push(blob);
-      return "blob:test/pobrany.csv";
+      return adresBloba(pobraneBloby.length);
     },
   });
   Object.defineProperty(URL, "revokeObjectURL", {
@@ -620,7 +623,15 @@ describe("CampaignsPage - archiwizacja i przywrocenie (RPC z tokenem)", () => {
 });
 
 describe("CampaignsPage - eksport CSV", () => {
-  const KODY = [
+  interface Kod {
+    code: string;
+    name: string | null;
+    active: boolean;
+    valid_until: string | null;
+    max_redemptions: number | null;
+    redemptions_count: number;
+  }
+  const KODY: Kod[] = [
     {
       code: "NES-AAA111",
       name: "Partner A",
@@ -639,30 +650,74 @@ describe("CampaignsPage - eksport CSV", () => {
     },
   ];
 
-  async function eksportuj(): Promise<string> {
-    db().setResponse("b2b_coupons", ok(KODY));
+  /** Kody tak, jak oddaje je PostgREST: zadany wycinek (max 1000) i licznik. */
+  function zKodami(kody: typeof KODY): void {
+    db().setResponse("b2b_coupons", (chain) => {
+      const [od, doWiersza] = (chain.argsOf("range") ?? [0, 999]) as [number, number];
+      return {
+        data: kody.slice(od, Math.min(doWiersza + 1, od + 1000)),
+        error: null,
+        count: kody.length,
+      };
+    });
+  }
+
+  async function eksportuj(kody = KODY): Promise<string> {
+    zKodami(kody);
     await renderPage([kampania({ status: "generated" })]);
     fireEvent.click(within(await wiersz("Q1 2026 VIP")).getByRole("button", { name: /CSV/ }));
     await waitFor(() => expect(pobraneBloby).toHaveLength(1));
     return pobraneBloby[0].text();
   }
 
-  it("eksport czyta kody TEJ kampanii, w kolejnosci zakladania, z sufitem", async () => {
+  it("eksport czyta kody TEJ kampanii, w stalej kolejnosci zakladania", async () => {
     // Bez `eq("campaign_id", ...)` plik dla partnera zawieralby WSZYSTKIE kody
     // w systemie - w tym kody innych partnerow.
     await eksportuj();
     const chain = db().lastChain("b2b_coupons");
     expect(chain?.argsOf("eq")).toEqual(["campaign_id", "cccccccc-1111-4111-8111-cccccccccccc"]);
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: true }]);
-    expect(chain?.argsOf("limit")).toEqual([10000]);
+    // Hurt ma jeden `created_at` - dopiero `id` ustala kolejnosc miedzy stronami.
+    expect(chain?.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: true }],
+      ["id", { ascending: true }],
+    ]);
+  });
+
+  it("kampania na 1300 kodow daje plik z 1300 kodami, nie z pierwszym 1000", async () => {
+    const csv = await eksportuj(
+      Array.from({ length: 1300 }, (_, i) => ({ ...KODY[0], code: `NES-${i}` })),
+    );
+    const linie = csv.split("\n");
+    expect(linie).toHaveLength(1301);
+    expect(linie.at(-1)).toMatch(/^NES-1299,/);
+  });
+
+  it("NIEPELNY odczyt jest bledem - nie krotszym plikiem z komunikatem sukcesu", async () => {
+    db().setResponse("b2b_coupons", (chain) => ({
+      data: chain.argsOf("range")?.[0] === 0 ? KODY : [],
+      error: null,
+      count: 1300,
+    }));
+    await renderPage([kampania({ status: "generated" })]);
+    fireEvent.click(within(await wiersz("Q1 2026 VIP")).getByRole("button", { name: /CSV/ }));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
+    expect(pobraneBloby).toHaveLength(0);
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("nazwa z FORMULA albo przecinkiem nie wykona sie w arkuszu i nie przesunie kolumn", async () => {
+    const csv = await eksportuj([{ ...KODY[0], name: "=1+1, partner" }]);
+    expect(csv.split("\n")[1]).toBe(
+      `NES-AAA111,"'=1+1, partner",true,2026-12-31T00:00:00.000Z,1,0`,
+    );
   });
 
   it("plik ma NAGLOWEK i wiersz na kazdy kod", async () => {
     const csv = await eksportuj();
     const linie = csv.split("\n");
-    expect(linie[0]).toBe("code;name;active;valid_until;max_redemptions;redemptions_count");
+    expect(linie[0]).toBe("\ufeffcode,name,active,valid_until,max_redemptions,redemptions_count");
     expect(linie).toHaveLength(3);
-    expect(linie[1]).toBe("NES-AAA111;Partner A;true;2026-12-31T00:00:00.000Z;1;0");
+    expect(linie[1]).toBe("NES-AAA111,Partner A,true,2026-12-31T00:00:00.000Z,1,0");
   });
 
   it("puste pola zostaja PUSTE, a nie znikaja - kolumny nie moga sie przesunac", async () => {
@@ -670,8 +725,8 @@ describe("CampaignsPage - eksport CSV", () => {
     // przez co arkusz partnera przesuwa wszystkie kolejne kolumny.
     const csv = await eksportuj();
     const wiersz2 = csv.split("\n")[2];
-    expect(wiersz2).toBe("NES-BBB222;;false;;;3");
-    expect(wiersz2.split(";")).toHaveLength(6);
+    expect(wiersz2).toBe("NES-BBB222,,false,,,3");
+    expect(wiersz2.split(",")).toHaveLength(6);
   });
 
   it("plik dostaje nazwe z nazwy kampanii, bez spacji", async () => {
@@ -685,18 +740,19 @@ describe("CampaignsPage - eksport CSV", () => {
     // Nietrwaly wyciek pamieci karty: kazdy eksport bez `revokeObjectURL`
     // trzyma caly plik w pamieci do konca zycia karty.
     await eksportuj();
-    expect(zwolnioneUrl).toEqual(["blob:test/pobrany.csv"]);
+    // Zwolnienie idzie po sekundzie (`downloadBlob`), więc liczy się adres TEGO testu.
+    await waitFor(() => expect(zwolnioneUrl).toContain(adresBloba(1)), { timeout: 2000 });
   });
 
   it("kampania BEZ kodow (`data: null`) daje plik z SAMYM naglowkiem", async () => {
     // Naglowek jest kontraktem z partnerem - plik bez niego nie zaimportuje
     // sie nawet jako pusty. Brak wierszy nie moze tez wywrocic eksportu.
-    db().setResponse("b2b_coupons", ok(null));
+    db().setResponse("b2b_coupons", { data: null, error: null, count: 0 });
     await renderPage([kampania({ status: "generated" })]);
     fireEvent.click(within(await wiersz("Q1 2026 VIP")).getByRole("button", { name: /CSV/ }));
     await waitFor(() => expect(pobraneBloby).toHaveLength(1));
     const linie = (await pobraneBloby[0].text()).split("\n").filter((l) => l !== "");
-    expect(linie).toEqual(["code;name;active;valid_until;max_redemptions;redemptions_count"]);
+    expect(linie).toEqual(["\ufeffcode,name,active,valid_until,max_redemptions,redemptions_count"]);
     expect(h.toastSuccess).toHaveBeenCalledWith("adminCoupons.csvExported");
   });
 

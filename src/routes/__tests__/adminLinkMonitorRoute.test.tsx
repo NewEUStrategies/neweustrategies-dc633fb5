@@ -27,7 +27,7 @@
 //      błędem sieciowym pokazany jako pusta komórka jest nieodróżnialny od
 //      wiersza niesprawdzonego.
 //
-// GRANICE. Atrapowane są: powłoka panelu (`AdminShell` - własny test),
+// GRANICE. Powłokę panelu montuje layout `/admin`, więc trasa jej nie ma. Atrapowane są:
 // `supabase` (atrapa łańcucha PostgREST z `@/test/supabaseChain`), serwerowa
 // funkcja skanu, schowek i toasty. PRAWDZIWE biegną: `validateSearch` i sklejenie
 // trasy (harness), `useQuery`/`useQueryClient`, oraz - co najważniejsze -
@@ -47,7 +47,6 @@
 // cache nie przeżywa zmiany tożsamości.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 
 interface CheckRow {
   id: string;
@@ -91,12 +90,6 @@ vi.mock("sonner", () => ({
     error: (...a: unknown[]) => void h.toastError.push(a),
   },
 }));
-vi.mock("@/components/admin/AdminShell", () => ({
-  // Atrapa MUSI renderować dzieci: cała treść trasy siedzi w powłoce.
-  AdminShell: ({ children }: { children?: ReactNode }) => (
-    <div data-testid="AdminShell">{children}</div>
-  ),
-}));
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-start")>()),
   useServerFn: () => async (payload: unknown) => {
@@ -120,7 +113,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { supabaseFromStub, fail, ok, type SupabaseFromStub } from "@/test/supabaseChain";
-import { renderRoute } from "@/test/routeHarness";
+import { renderRoute, routeMeta } from "@/test/routeHarness";
 import {
   BROKEN_LINK_ALERT_THRESHOLD,
   waybackSearchUrl,
@@ -264,7 +257,9 @@ describe("kontrakt zapytania", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
       "admin.linkMonitor.title",
     );
-    expect(screen.getByText("admin.linkMonitor.empty")).toBeTruthy();
+    // Nieudany odczyt mówi o błędzie, a nie „brak zepsutych linków”.
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
 
@@ -310,6 +305,12 @@ describe("pustka jest komunikatem, nie brakiem tabeli", () => {
     const cell = screen.getByText("admin.linkMonitor.empty").closest("td");
     expect(cell?.getAttribute("colspan")).toBe("5");
     expect(dataRows()).toHaveLength(0);
+  });
+
+  it("karta przeglądarki nosi nazwę ekranu", async () => {
+    expect(await routeMeta(LinkMonitorRoute)).toContainEqual({
+      title: "Monitor linków wychodzących | New European Strategies",
+    });
   });
 
   it("nagłówki wszystkich pięciu kolumn idą ze SŁOWNIKA", async () => {

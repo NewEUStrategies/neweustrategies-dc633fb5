@@ -34,7 +34,8 @@ import { readChromeWarmup } from "@/lib/ssr/chromeWarmup";
 import { chromeDegradedCacheControl } from "@/lib/http/cachePolicy";
 import { QueryClient } from "@tanstack/react-query";
 import { createBackgroundScope } from "@/lib/backgroundScope";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetBrandDefaults } from "@/lib/seo/brandDefaults";
 import { GA4_MEASUREMENT_ID } from "@/lib/analytics/ga4Client";
 import { HOME_CHROME_LATE_BUDGET_MS, homeSsrDeadline } from "@/lib/ssr/homeSsrBudget";
 import { trackSsrQueryCompleteness } from "@/lib/ssr/resilientLoad";
@@ -1286,6 +1287,30 @@ describe("root chrome gate uses real query freshness", () => {
     await qc.cancelQueries();
     qc.clear();
     expect(verdict()).toEqual({ complete: true, reasons: [] });
+  });
+});
+
+describe("__root -> wyłączone indeksowanie", () => {
+  type HeadWithMeta = (ctx: { loaderData: unknown }) => { meta: Record<string, string>[] };
+  const robotsOf = (loaderData: unknown) =>
+    (Route.options.head as unknown as HeadWithMeta)({ loaderData }).meta.filter(
+      (m) => m.name === "robots",
+    );
+  afterEach(() => resetBrandDefaults());
+
+  it("ustawienie trafia do SSR head(), a przeglądarka odtwarza je z loaderData", async () => {
+    h.settings = { reading: { search_engine_visibility: false } };
+    const data = await runLoader(qc);
+    expect(robotsOf(data)).toEqual([{ name: "robots", content: "noindex, nofollow" }]);
+    // Przeglądarka po hydratacji: pusta pamięć modułu, loader korzenia nie biegnie.
+    resetBrandDefaults();
+    expect(robotsOf(data)).toEqual([{ name: "robots", content: "noindex, nofollow" }]);
+  });
+
+  it("brak ustawienia nie dokłada ani meta, ani pola w loaderData", async () => {
+    const data = await runLoader(qc);
+    expect(data).not.toHaveProperty("noindex");
+    expect(robotsOf(data)).toEqual([]);
   });
 });
 

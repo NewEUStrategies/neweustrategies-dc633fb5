@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Organizm: cala strona panelu darowizn - konfiguracja checkoutu, synchronizacja
 // ze Stripe i zlozenie panelu podsumowania z panelem listy wplat.
@@ -193,15 +194,19 @@ export function AdminDonations() {
 
   return (
     <div>
-      <h2 className="font-display text-xl">{t("donate.admin.title")}</h2>
-      <p className="mb-5 mt-1 text-sm text-muted-foreground">
-        {t("donate.admin.intro")} <code className="rounded bg-muted px-1 py-0.5">/donate</code>.
-      </p>
+      <AdminPageHeader
+        title={t("donate.admin.title")}
+        description={
+          <>
+            {t("donate.admin.intro")} <code className="rounded bg-muted px-1 py-0.5">/donate</code>.
+          </>
+        }
+      />
 
       <DonationsSummaryPanel stats={stats.data} currency={currency} lang={lang} />
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold">{t("donate.admin.engine.title")}</h3>
+        <h2 className="mb-2 text-sm font-semibold">{t("donate.admin.engine.title")}</h2>
         <Field
           label={t("donate.admin.engine.enabledLabel")}
           hint={t("donate.admin.engine.enabledHint")}
@@ -257,7 +262,7 @@ export function AdminDonations() {
       </section>
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold">{t("donate.admin.amounts.title")}</h3>
+        <h2 className="mb-2 text-sm font-semibold">{t("donate.admin.amounts.title")}</h2>
         <Field
           label={t("donate.admin.amounts.presetsLabel")}
           hint={t("donate.admin.amounts.presetsHint")}
@@ -303,7 +308,7 @@ export function AdminDonations() {
       </section>
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold">{t("donate.admin.form.title")}</h3>
+        <h2 className="mb-2 text-sm font-semibold">{t("donate.admin.form.title")}</h2>
         <Checkbox
           label={t("donate.admin.form.allowCustom")}
           checked={draft.allowCustom}
@@ -327,7 +332,7 @@ export function AdminDonations() {
       </section>
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold">{t("donate.admin.content.title")}</h3>
+        <h2 className="mb-2 text-sm font-semibold">{t("donate.admin.content.title")}</h2>
         <Field label={t("donate.admin.content.headlinePl")} htmlFor={ID.headlinePl}>
           <Text
             id={ID.headlinePl}
@@ -359,7 +364,7 @@ export function AdminDonations() {
       </section>
 
       <section className="mb-6">
-        <h3 className="mb-2 text-sm font-semibold">{t("donate.admin.sync.title")}</h3>
+        <h2 className="mb-2 text-sm font-semibold">{t("donate.admin.sync.title")}</h2>
         <p className="mb-3 max-w-3xl text-sm text-muted-foreground">
           {t("donate.admin.sync.description")}
         </p>

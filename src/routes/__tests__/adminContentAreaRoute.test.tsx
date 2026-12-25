@@ -127,10 +127,7 @@ import { defaultPostLayoutSettings } from "@/lib/postLayouts";
 import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { adminPostLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettingsAdmin";
 import { axeViolations, summarize } from "@/test/axe";
-import {
-  adminContentPaddingClass,
-  isAdminThemeOptionsRoute,
-} from "@/components/admin/adminShellGeometry";
+import { adminContentPaddingClass } from "@/components/admin/adminShellGeometry";
 import { isCompactSidebarRoute } from "@/lib/admin/adminNav";
 
 /** Wiersz najemcy - świadomie RÓŻNY od domyślnych w każdym polu ekranu. */
@@ -171,7 +168,7 @@ async function mount() {
 /** Montuje i czeka, aż formularz pokaże wiersz najemcy. */
 async function mountLoaded() {
   const view = await mount();
-  await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+  await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
   return view;
 }
 
@@ -184,8 +181,8 @@ const numberIn = (label: string) =>
 const selectIn = (label: string) => within(field(label)).getByRole("combobox") as HTMLSelectElement;
 const colorText = (label: string) => within(field(label)).getByRole("textbox") as HTMLInputElement;
 const colorPicker = (label: string) =>
-  within(field(label)).getByLabelText("color picker") as HTMLInputElement;
-const saveButton = () => screen.getByRole("button", { name: /^(Zapisz|Ładowanie…)$/ });
+  within(field(label)).getByLabelText("Wybierz kolor") as HTMLInputElement;
+const saveButton = () => screen.getByRole("button", { name: /^(Zapisz|Zapisywanie…)$/ });
 const previewLink = () => screen.getByText("to jest link w treści") as HTMLAnchorElement;
 const lastPayload = () => h.upserts.at(-1)?.payload as Row;
 
@@ -226,12 +223,12 @@ describe("/admin/content-area - nagłówek i wczytanie", () => {
   it("head() daje tytuł sekcji i noindex - wprost i przez zamontowany router", async () => {
     expect(routeHead(Route as AnyRoute).meta).toEqual(
       expect.arrayContaining([
-        { title: "Content layout | New European Strategies" },
+        { title: "Obszar treści wpisu | New European Strategies" },
         { name: "robots", content: "noindex, nofollow" },
       ]),
     );
     const { meta } = await mountLoaded();
-    expect(meta()).toContainEqual({ title: "Content layout | New European Strategies" });
+    expect(meta()).toContainEqual({ title: "Obszar treści wpisu | New European Strategies" });
     expect(meta()).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 
@@ -240,11 +237,12 @@ describe("/admin/content-area - nagłówek i wczytanie", () => {
     h.holdSelect = gate.promise;
     await mount();
     expect(await screen.findByText("Ładowanie…")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Obszar treści wpisu");
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
     gate.resolve();
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     expect(numberIn("Z sidebarem (px)").value).toBe("700");
     expect(numberIn("Bez sidebara (px)").value).toBe("900");
     expect(numberIn("Maks. szerokość obrazu (px)").value).toBe("1400");
@@ -269,7 +267,7 @@ describe("/admin/content-area - nagłówek i wczytanie", () => {
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
 
     gate.resolve();
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     // Wartości najemcy (700/900/square), nie domyślne (760/840/circle)...
     expect(numberIn("Z sidebarem (px)").value).toBe("700");
     expect(numberIn("Bez sidebara (px)").value).toBe("900");
@@ -309,8 +307,8 @@ describe("/admin/content-area - szkic i zapis", () => {
     fireEvent.change(selectIn("Styl list (ul)"), { target: { value: "none" } });
     fireEvent.change(selectIn("Styl"), { target: { value: "bold" } });
     fireEvent.change(selectIn("Podkreślenie"), { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Pokaż lewy border/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Pokaż pasek meta/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /Pokaż lewy border/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /Pokaż pasek meta/ }));
     // Zmiana i powrót do wartości z bazy - pole nie jest zmienione.
     fireEvent.change(selectIn("Styl list (ul)"), { target: { value: "square" } });
     fireEvent.change(selectIn("Styl list (ul)"), { target: { value: "none" } });
@@ -356,7 +354,7 @@ describe("/admin/content-area - szkic i zapis", () => {
     await mountLoaded();
     // Formularz pokazuje domyślne aplikacji.
     expect(numberIn("Z sidebarem (px)").value).toBe("760");
-    expect(screen.getByRole("checkbox", { name: /Pokaż pasek meta/ })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: /Pokaż pasek meta/ })).not.toBeChecked();
 
     fireEvent.change(selectIn("Styl list (ul)"), { target: { value: "square" } });
     fireEvent.click(saveButton());
@@ -398,7 +396,7 @@ describe("/admin/content-area - szkic i zapis", () => {
     fireEvent.change(selectIn("Styl list (ul)"), { target: { value: "circle" } });
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(saveButton()).toHaveTextContent("Ładowanie…"));
+    await waitFor(() => expect(saveButton()).toHaveTextContent("Zapisywanie…"));
     expect(saveButton()).toBeDisabled();
     // Edycja w locie - nie należy do wysłanej migawki.
     fireEvent.change(selectIn("Styl"), { target: { value: "italic" } });
@@ -464,11 +462,11 @@ describe("/admin/content-area - pola kolorów", () => {
     await mountLoaded();
     const shell = field("Kolor linku (light)");
     expect(within(shell).queryByText("auto")).not.toBeInTheDocument();
-    fireEvent.click(within(shell).getByRole("button", { name: "clear" }));
+    fireEvent.click(within(shell).getByRole("button", { name: "Wyczyść kolor" }));
 
     expect(colorText("Kolor linku (light)").value).toBe("");
     expect(within(shell).getByText("auto")).toBeInTheDocument();
-    expect(within(shell).queryByRole("button", { name: "clear" })).not.toBeInTheDocument();
+    expect(within(shell).queryByRole("button", { name: "Wyczyść kolor" })).not.toBeInTheDocument();
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.upserts).toHaveLength(1));
     expect(lastPayload().hyperlink_color).toBeNull();
@@ -513,9 +511,11 @@ describe("/admin/content-area - pola kolorów", () => {
 
     fireEvent.change(selectIn("Podkreślenie"), { target: { value: "0" } });
     expect(previewLink().style.textDecorationLine).toBe("none");
-    fireEvent.click(within(field("Kolor linku (light)")).getByRole("button", { name: "clear" }));
     fireEvent.click(
-      within(field("Kolor podkreślenia (light)")).getByRole("button", { name: "clear" }),
+      within(field("Kolor linku (light)")).getByRole("button", { name: "Wyczyść kolor" }),
+    );
+    fireEvent.click(
+      within(field("Kolor podkreślenia (light)")).getByRole("button", { name: "Wyczyść kolor" }),
     );
     expect(previewLink().style.color).toBe("");
     expect(previewLink().style.textDecorationColor).toBe("");
@@ -620,7 +620,7 @@ describe("/admin/content-area - sklejenie z layoutem /admin i dostępność", ()
     expect(h.shellRenders).toBe(0);
 
     gate.resolve();
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     expect(h.shellRenders).toBe(0);
     expect(screen.queryByTestId("admin-shell")).toBeNull();
   });
@@ -629,10 +629,7 @@ describe("/admin/content-area - sklejenie z layoutem /admin i dostępność", ()
     await mountLoaded();
     const header = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
     const path = "/admin/content-area";
-    const padding = adminContentPaddingClass({
-      isEditRoute: isCompactSidebarRoute(path),
-      isThemeOptions: isAdminThemeOptionsRoute(path),
-    })
+    const padding = adminContentPaddingClass({ isEditRoute: isCompactSidebarRoute(path) })
       .split(/\s+/)
       .filter((cls) => /^(lg:)?px-\d+$/.test(cls));
     // `px-3` w kolumnie -> `-mx-3 px-3` w nagłówku (i tak samo od `lg:`).
@@ -669,13 +666,13 @@ describe("/admin/content-area - odczyt edytora", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Nie udało się wczytać ustawień obszaru treści.");
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^(Zapisz|Ładowanie…)$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Zapisz|Zapisywanie…)$/ })).toBeNull();
     expect(h.upserts).toHaveLength(0);
 
     // Ponowienie po ustąpieniu błędu daje wiersz NAJEMCY, nie domyślne.
     h.selectError = null;
     fireEvent.click(within(alert).getByRole("button", { name: "Spróbuj ponownie" }));
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     expect(numberIn("Z sidebarem (px)").value).toBe("700");
     expect(selectIn("Styl list (ul)").value).toBe("square");
     expect(saveButton()).toBeDisabled();
@@ -718,7 +715,7 @@ describe("/admin/content-area - odczyt edytora", () => {
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
 
     gate.resolve();
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     expect(numberIn("Z sidebarem (px)").value).toBe("700");
     expect(selectIn("Styl list (ul)").value).toBe("square");
     expect(h.selects).toBe(1);
@@ -747,7 +744,7 @@ describe("/admin/content-area - odczyt edytora", () => {
     expect(h.selects).toBe(1);
 
     gate.resolve();
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     // Szkic z bazy (700/square), a nie z cache'u (640/disc) zatrzaśniętego wcześniej.
     expect(numberIn("Z sidebarem (px)").value).toBe("700");
     expect(selectIn("Styl list (ul)").value).toBe("square");
@@ -774,7 +771,7 @@ describe("/admin/content-area - odczyt edytora", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Nie udało się wczytać ustawień obszaru treści.");
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^(Zapisz|Ładowanie…)$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Zapisz|Zapisywanie…)$/ })).toBeNull();
 
     // Z danymi w cache'u status zostaje „error" przez całe ponowienie - bez
     // `!isFetching` komunikat wisiałby nad żądaniem, które właśnie trwa.
@@ -787,7 +784,7 @@ describe("/admin/content-area - odczyt edytora", () => {
     expect(h.selects).toBe(2);
 
     gate.resolve();
-    await screen.findByRole("heading", { level: 1, name: "Obszar treści wpisu" });
+    await screen.findByRole("heading", { level: 2, name: "Szerokość treści" });
     expect(numberIn("Z sidebarem (px)").value).toBe("700");
     expect(selectIn("Styl list (ul)").value).toBe("square");
     expect(saveButton()).toBeDisabled();

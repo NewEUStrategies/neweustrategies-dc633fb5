@@ -12,9 +12,8 @@
 //      istniejący plik trasy.
 //   2. WPIS BIEŻĄCY. „Gdzie ja jestem" to jedyna informacja, jaką ten pasek
 //      niesie poza listą adresów. Podświetlenie liczy sam komponent
-//      (`exact` dla pulpitu, prefiks dla reszty), ale `aria-current` dokłada
-//      ROUTER ze swojego dopasowania - i te dwa dopasowania NIE SĄ TE SAME.
-//      Rozjazd jest tu przypięty `it.fails` z kontrolą dodatnią (patrz niżej).
+//      (`exact` dla pulpitu, prefiks dla reszty), a `aria-current` dokłada też
+//      ROUTER ze swojego dopasowania. Oba muszą wskazywać ten sam wpis.
 //   3. PLAKIETKA KOLEJEK KLUBÓW. Suma premoderacji i próśb o dostęp; zero
 //      musi znikać (plakietka „0" to szum), a zapytanie nie może lecieć dla
 //      kogoś, komu RPC i tak odmówi.
@@ -139,9 +138,6 @@ const WPISY = [
 /** Adres podstrony klubów - dowodzi prefiksowego dopasowania w głąb. */
 const ADRES_ZAGNIEZDZONY = "/admin/community/clubs/applications";
 
-/** Klasa tła, którą komponent maluje wpis bieżący. */
-const KLASA_BIEZACA = "bg-background";
-
 /**
  * Montuje pasek w PRAWDZIWYM routerze: korzeń renderuje podnawigację i treść,
  * dzieci mają produkcyjne ścieżki. Bez tego `Link` nie zna swojego `href`,
@@ -186,7 +182,7 @@ function wpis(klucz: string): HTMLElement {
 }
 
 function bieżący(el: HTMLElement): boolean {
-  return el.className.includes(KLASA_BIEZACA);
+  return el.getAttribute("aria-current") === "page";
 }
 
 beforeEach(() => {
@@ -203,10 +199,8 @@ describe("podnawigacja społeczności - co jest na pasku i dokąd prowadzi", () 
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(
       WPISY.map((w) => t(`adminCommunity.nav.${w.klucz}`)),
     );
-    // Nagłówek sekcji odróżnia ten pasek od nawigacji głównej panelu.
-    expect(
-      screen.getByRole("heading", { name: t("adminCommunity.nav.sectionTitle") }),
-    ).toBeInTheDocument();
+    // Tytuł strony (`h1`) należy do podstrony; pasek nie dokłada drugiego.
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("każdy wpis prowadzi pod adres, pod którym ISTNIEJE trasa", async () => {
@@ -289,10 +283,6 @@ describe("podnawigacja społeczności - który wpis jest bieżący", () => {
   });
 
   it("kontrola dodatnia: na pulpicie `aria-current` jest DOKŁADNIE JEDEN i stoi na pulpicie", async () => {
-    // Ta asercja jest parą do `it.fails` niżej. Dowodzi, że mechanizm
-    // `aria-current` w ogóle działa i że przypięty defekt dotyczy WYŁĄCZNIE
-    // adresów podstron - czyli że naprawa ma zawęzić dopasowanie routera,
-    // a nie dołożyć brakujący atrybut.
     await zamontuj("/admin/community");
 
     const bieżące = screen.getAllByRole("link", { current: "page" });
@@ -300,41 +290,16 @@ describe("podnawigacja społeczności - który wpis jest bieżący", () => {
     expect(bieżące[0]).toHaveTextContent(t("adminCommunity.nav.overview"));
   });
 
-  it.fails(
-    'DEFEKT: na podstronie DWA wpisy mają `aria-current="page"` - w tym wpis wygaszony',
-    async () => {
-      // ZMIERZONE na `/admin/community/chat`: `aria-current=\"page\"` niesie
-      // i „Chat" (poprawnie), i „Podsumowanie" (błędnie) - a ten drugi jest
-      // PIERWSZY w pasku i jest wizualnie WYGASZONY (`text-muted-foreground`).
-      //
-      // PRZYCZYNA. Komponent liczy podświetlenie sam (`tab.exact`), ale
-      // `aria-current` dokłada `<Link>` z WŁASNEGO dopasowania, a jego
-      // domyślne `activeOptions` to prefiks (`exact: false`). Pulpit
-      // „/admin/community" jest prefiksem każdego adresu modułu, więc router
-      // uznaje go za bieżący wszędzie. Ten sam odnośnik dostaje przy okazji
-      // domyślną klasę `active` od routera.
-      //
-      // KONSEKWENCJA. Czytnik ekranu ogłasza „Podsumowanie, bieżąca strona"
-      // na każdej z ośmiu podstron modułu - i robi to ZANIM dojdzie do
-      // zakładki, która naprawdę jest bieżąca. Użytkownik klawiatury dostaje
-      // od paska informację sprzeczną z tym, co widzi użytkownik myszy.
-      // `axeViolations()` tego nie widzi: liczba wpisów `aria-current` nie
-      // jest regułą axe (potwierdzone pomiarem - patrz `describe` dostępności).
-      //
-      // NAPRAWA to jedna właściwość na `<Link>`:
-      // `activeOptions={{ exact: tab.exact }}` - dokładnie ten zabieg stosuje
-      // już `AdminShell` (`activeOptions={{ exact: true }}`) po tej samej
-      // lekcji z paskiem bocznym panelu. Nie robię jej tutaj, bo zlecenie
-      // pozwalało zmienić komponent tylko przy naruszeniu axe.
-      await zamontuj("/admin/community/chat");
+  it("na podstronie `aria-current` niesie DOKŁADNIE JEDEN wpis - ten podświetlony", async () => {
+    // Router dokłada `aria-current` z własnego dopasowania, domyślnie po
+    // przedrostku, a „/admin/community" jest przedrostkiem każdego adresu
+    // modułu. Bez `activeOptions.exact` czytnik ekranu ogłaszał „Podsumowanie,
+    // bieżąca strona" na każdej z ośmiu podstron.
+    await zamontuj("/admin/community/chat");
 
-      const bieżące = screen.getAllByRole("link", { current: "page" });
-      expect(
-        bieżące.map((a) => a.textContent),
-        "aria-current musi wskazywać jeden wpis - ten podświetlony",
-      ).toEqual([t("adminCommunity.nav.chat")]);
-    },
-  );
+    const bieżące = screen.getAllByRole("link", { current: "page" });
+    expect(bieżące.map((a) => a.textContent)).toEqual([t("adminCommunity.nav.chat")]);
+  });
 });
 
 describe("podnawigacja społeczności - plakietka kolejek klubów", () => {

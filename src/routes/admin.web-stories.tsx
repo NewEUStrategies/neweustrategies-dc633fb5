@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/appDialogs";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { createFileRoute } from "@tanstack/react-router";
@@ -23,6 +24,11 @@ import {
   type WebStoryStatus,
 } from "@/lib/web-stories/types";
 import { adminToast } from "@/lib/adminToasts";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { ContentLoadError } from "@/components/admin/content/ContentLoadError";
+import { assertWritten } from "@/lib/content/confirmedWrite";
+import { useContentAccess } from "@/lib/content/contentAccess";
+import { renameContentSlug } from "@/lib/content/slugRename.functions";
 import { replaceStrokeLetters } from "@/lib/text/strokeLetters";
 
 // BEZ WŁASNEJ POWŁOKI PANELU. `admin.tsx` rysuje `<AdminShell>` wokół KAŻDEJ
@@ -105,9 +111,15 @@ function Page() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { tenantId } = useAuth();
+  const { canAdminister, canEdit } = useContentAccess();
   const [editing, setEditing] = useState<WebStory | null>(null);
 
-  const { data: rows } = useQuery({
+  const {
+    data: rows,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ADMIN_KEY,
     queryFn: async (): Promise<Row[]> => {
       const { data, error } = await supabase
@@ -171,8 +183,11 @@ function Page() {
           s.status === "published" ? (s.published_at ?? new Date().toISOString()) : s.published_at,
       };
       if (s.id) {
-        const { error } = await supabase.from("web_stories").update(payload).eq("id", s.id);
-        if (error) throw error;
+        // Adres osobno i najpierw: serwer zna poprzedni slug i zostawia 301.
+        await renameContentSlug({ data: { kind: "web_story", id: s.id, slug } });
+        assertWritten(
+          await supabase.from("web_stories").update(payload).eq("id", s.id).select("id"),
+        );
       } else {
         if (!tenantId) throw new Error(t("adminMiscRoutes.webStories.errTenant"));
         const { error } = await supabase
@@ -192,8 +207,7 @@ function Page() {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("web_stories").delete().eq("id", id);
-      if (error) throw error;
+      assertWritten(await supabase.from("web_stories").delete().eq("id", id).select("id"));
     },
     onSuccess: () => {
       // OBA klucze, jak przy zapisie: bez publicznego czytelnik w tej samej
@@ -209,11 +223,17 @@ function Page() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl">Web Stories</h1>
-        <Button onClick={() => setEditing(newDraft())}>
-          <Plus className="w-4 h-4 mr-2" />
-          {t("adminMiscRoutes.webStories.newStory")}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setEditing(newDraft())}>
+            <Plus className="w-4 h-4 mr-2" />
+            {t("adminMiscRoutes.webStories.newStory")}
+          </Button>
+        )}
       </div>
+
+      {!canAdminister && !editing && (
+        <ContentAccessNotice reason={canEdit ? "storyDelete" : "editor"} />
+      )}
 
       {editing ? (
         // `key` PRZEMONTOWUJE edytor przy zmianie edytowanej historii. Edytor
@@ -250,35 +270,53 @@ function Page() {
                     )}
                   </td>
                   <td className="p-2">
-                    <button
-                      className="hover:underline text-left"
-                      onClick={() => loadOne.mutate(r.id)}
-                    >
-                      {r.title_pl}
-                    </button>
+                    {canEdit ? (
+                      <button
+                        className="hover:underline text-left"
+                        onClick={() => loadOne.mutate(r.id)}
+                      >
+                        {r.title_pl}
+                      </button>
+                    ) : (
+                      r.title_pl
+                    )}
                   </td>
                   <td className="p-2 font-mono text-xs text-muted-foreground">{r.slug}</td>
                   <td className="p-2">
                     <span className="text-xs px-2 py-0.5 rounded-[6px] bg-muted">{r.status}</span>
                   </td>
                   <td className="p-2 text-right">
-                    <button
-                      onClick={() => {
-                        if (confirm(t("adminMiscRoutes.webStories.confirmRemove")))
-                          remove.mutate(r.id);
-                      }}
-                      className="text-xs text-destructive hover:underline"
-                    >
-                      <Trash2 className="w-3 h-3 inline mr-1" />
-                      {t("adminMiscRoutes.webStories.remove")}
-                    </button>
+                    {canAdminister && (
+                      <button
+                        onClick={async () => {
+                          if (
+                            await confirmDialog({
+                              title: t("adminMiscRoutes.webStories.confirmRemove"),
+                              destructive: true,
+                              confirmLabel: t("adminMiscRoutes.webStories.remove"),
+                            })
+                          )
+                            remove.mutate(r.id);
+                        }}
+                        className="text-xs text-destructive hover:underline"
+                      >
+                        <Trash2 className="w-3 h-3 inline mr-1" />
+                        {t("adminMiscRoutes.webStories.remove")}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
               {!rows?.length && (
                 <tr>
                   <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                    {t("adminMiscRoutes.webStories.empty")}
+                    {rows ? (
+                      t("adminMiscRoutes.webStories.empty")
+                    ) : isError ? (
+                      <ContentLoadError onRetry={() => void refetch()} busy={isFetching} />
+                    ) : (
+                      t("admin.loading")
+                    )}
                   </td>
                 </tr>
               )}

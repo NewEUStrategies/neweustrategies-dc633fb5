@@ -34,6 +34,7 @@ import { CreditCard } from "lucide-react";
 
 import { CheckoutPlanePreview } from "@/components/admin/paywall/CheckoutPlanePreview";
 import { SectionCard } from "@/components/admin/membership/atoms/SectionCard";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { DisabledReason } from "@/components/admin/pricing/atoms/DisabledReason";
 import { HintTooltip } from "@/components/admin/pricing/atoms/HintTooltip";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
@@ -155,12 +156,12 @@ export function CheckoutSettingsCard({ readOnly = false }: { readOnly?: boolean 
       description={t("adminPaywall.checkout.subtitle")}
     >
       {settingsQ.isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          {t("adminPaywall.checkout.readError")}
-          <Button size="sm" variant="outline" onClick={() => void settingsQ.refetch()}>
-            {t("adminPaywall.checkout.retry")}
-          </Button>
-        </div>
+        <AdminLoadError
+          className="p-0 text-sm"
+          message={t("adminPaywall.checkout.readError")}
+          retrying={settingsQ.isFetching}
+          onRetry={() => void settingsQ.refetch()}
+        />
       ) : !current ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t("common.loading")}
@@ -183,7 +184,7 @@ export function CheckoutSettingsCard({ readOnly = false }: { readOnly?: boolean 
               </p>
             </div>
           ))}
-          <div className="w-64">
+          <div className="w-full sm:w-64">
             <Label htmlFor={`${id}-address`}>{t("adminPaywall.checkout.addressCollection")}</Label>
             <FormSelect
               id={`${id}-address`}
@@ -225,7 +226,7 @@ export function CheckoutSettingsCard({ readOnly = false }: { readOnly?: boolean 
                   : `${id}-abandon-hint ${id}-abandon-help`
               }
               onChange={(e) => setAbandonText(e.target.value)}
-              className="w-40"
+              className="w-full sm:w-40"
             />
             <p id={`${id}-abandon-hint`} className="mt-1 text-xs text-muted-foreground">
               {t("adminPaywall.checkout.abandonAfterHint", ABANDON_BOUNDS)}
@@ -240,14 +241,16 @@ export function CheckoutSettingsCard({ readOnly = false }: { readOnly?: boolean 
               samą czystą funkcją co serwer, więc panel nie może obiecać flagi,
               której API nie dostanie (np. `automatic_tax` w trybie MoR). */}
           <CheckoutPlanePreview settings={current} />
-          <DisabledReason reason={readOnlyReason}>
-            <Button
-              onClick={() => void save()}
-              disabled={readOnly || saveM.isPending || abandonInvalid}
-            >
-              {t("adminPaywall.checkout.save")}
-            </Button>
-          </DisabledReason>
+          <div className="flex justify-end">
+            <DisabledReason reason={readOnlyReason}>
+              <Button
+                onClick={() => void save()}
+                disabled={readOnly || saveM.isPending || abandonInvalid}
+              >
+                {t("adminPaywall.checkout.save")}
+              </Button>
+            </DisabledReason>
+          </div>
         </fieldset>
       )}
     </SectionCard>

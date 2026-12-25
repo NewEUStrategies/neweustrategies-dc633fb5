@@ -13,7 +13,10 @@ import { toast } from "sonner";
 // pliku trasy, a ta jedzie w chunku wejściowym każdej strony publicznej
 // (`i18n-admin-users`, 15 kB źródeł, siedział w `app-initial`).
 import { ensureI18n as ensureAdminUsersI18n } from "@/lib/i18n-admin-users";
-import { invitationErrorKey } from "@/lib/admin/invitationErrors";
+import { adminActionErrorText, adminDenialKey } from "@/lib/admin/adminActionErrors";
+import { INVITATION_ERROR_GENERIC_KEY, invitationErrorKey } from "@/lib/admin/invitationErrors";
+import type { LinkOutcome, RoleOutcome } from "@/lib/admin/invitationRoleGrant";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,6 +33,7 @@ import {
   sendInvitation,
   revokeInvitation,
 } from "@/lib/admin/invitations.functions";
+import { invalidateAdminUsers } from "@/lib/admin/usersDirectory";
 import { adminToast } from "@/lib/adminToasts";
 import { ensureI18n as ensureAdminMiscRoutesI18n } from "@/lib/i18n-admin-misc-routes";
 export const Route = createFileRoute("/admin/users/invitations")({
@@ -46,6 +50,21 @@ export const Route = createFileRoute("/admin/users/invitations")({
   }),
 });
 
+// Wynik wycofania mówi osobno o roli i o linku; brak klucza = nie ma o czym mówić.
+const ROLE_OUTCOME_KEY: Record<RoleOutcome, string | null> = {
+  removed: "adminMiscRoutes.invitations.revokeRoleRemoved",
+  kept: "adminMiscRoutes.invitations.revokeRoleKept",
+  unknown: "adminMiscRoutes.invitations.revokeRoleUnknown",
+  otherInvitation: "adminMiscRoutes.invitations.revokeRoleOther",
+  none: null,
+};
+const LINK_OUTCOME_KEY: Record<LinkOutcome, string | null> = {
+  disabled: "adminMiscRoutes.invitations.revokeLinkDisabled",
+  otherInvitation: "adminMiscRoutes.invitations.revokeLinkOther",
+  unavailable: "adminMiscRoutes.invitations.revokeLinkUnavailable",
+  notSent: null,
+};
+
 function InvitationsPage() {
   // Rejestracja słowników w chunku trasy (nie w entry) - patrz lib/i18n-*.
   ensureAdminMiscRoutesI18n();
@@ -57,28 +76,64 @@ function InvitationsPage() {
   const revoke = useServerFn(revokeInvitation);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  // Jedna akcja naraz: drugi klik w trakcie wysłałby drugą wiadomość.
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const { data } = useQuery({
+  const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["user-invitations"],
     queryFn: () => list(),
   });
 
   const doResend = async (id: string) => {
-    const r = await resend({ data: { id } });
-    if (r.ok) {
-      toast.success(adminToast.sent());
-      if (r.tempPassword)
-        toast.info(t("adminMiscRoutes.invitations.passwordToast", { password: r.tempPassword }));
-    } else toast.error(t(invitationErrorKey(r.error)));
-    qc.invalidateQueries({ queryKey: ["user-invitations"] });
+    setBusyId(id);
+    try {
+      const r = await resend({ data: { id } });
+      if (r.ok) {
+        toast.success(adminToast.sent());
+        if (r.tempPassword)
+          toast.info(t("adminMiscRoutes.invitations.passwordToast", { password: r.tempPassword }));
+      } else toast.error(t(invitationErrorKey(r.error)));
+    } catch (cause) {
+      toast.error(adminActionErrorText(cause, t));
+    } finally {
+      setBusyId(null);
+      void qc.invalidateQueries({ queryKey: ["user-invitations"] });
+    }
   };
 
   const doRevoke = async (id: string) => {
-    await revoke({ data: { id } });
-    qc.invalidateQueries({ queryKey: ["user-invitations"] });
+    setBusyId(id);
+    try {
+      const result = await revoke({ data: { id } });
+      const description = [
+        ROLE_OUTCOME_KEY[result.roleOutcome],
+        LINK_OUTCOME_KEY[result.linkOutcome],
+      ]
+        .flatMap((key) => (key ? [t(key, { role: result.role })] : []))
+        .join(" ");
+      // Rola albo link, które zostały, wymagają uwagi administratora.
+      const attention = result.roleOutcome === "unknown" || result.linkOutcome === "unavailable";
+      toast[attention ? "warning" : "success"](t("adminMiscRoutes.invitations.revokeDone"), {
+        description: description || undefined,
+        duration: 10_000,
+      });
+      invalidateAdminUsers(qc);
+    } catch (cause) {
+      const key =
+        adminDenialKey(cause) ??
+        invitationErrorKey(cause instanceof Error ? cause.message : String(cause));
+      toast.error(
+        t(key === INVITATION_ERROR_GENERIC_KEY ? "adminMiscRoutes.invitations.revokeFailed" : key),
+      );
+    } finally {
+      setBusyId(null);
+      void qc.invalidateQueries({ queryKey: ["user-invitations"] });
+    }
   };
 
-  const invitations = data?.invitations ?? [];
+  const invitations = useMemo(() => data?.invitations ?? [], [data]);
   const stats = useMemo(
     () => ({
       all: invitations.length,
@@ -106,6 +161,10 @@ function InvitationsPage() {
       return matchesStatus && matchesSearch;
     });
   }, [invitations, search, status]);
+  // Wycofanie ostatniego wiersza strony nie może zostawić pustej tabeli.
+  const lastPage = Math.max(1, Math.ceil(visible.length / pageSize));
+  const currentPage = Math.min(page, lastPage);
+  const pageRows = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const date = (value: string | null) =>
     value
@@ -144,14 +203,18 @@ function InvitationsPage() {
           <button
             key={key}
             type="button"
-            onClick={() => setStatus(key)}
+            onClick={() => {
+              setStatus(key);
+              setPage(1);
+            }}
             className="flex min-h-20 items-center gap-3 rounded-[6px] border border-border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-muted">
               <Icon className="size-5" />
             </span>
             <span>
-              <span className="block text-2xl font-semibold">{value}</span>
+              {/* Nieznana liczba to kreska - „0" mówiłoby, że zaproszeń nie ma. */}
+              <span className="block text-2xl font-semibold">{data ? value : "-"}</span>
               <span className="text-xs text-muted-foreground">
                 {t(
                   `adminMiscRoutes.invitations.summary${key.charAt(0).toUpperCase()}${key.slice(1)}`,
@@ -167,12 +230,22 @@ function InvitationsPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            aria-label={t("adminMiscRoutes.invitations.searchPlaceholder")}
             placeholder={t("adminMiscRoutes.invitations.searchPlaceholder")}
             className="pl-9"
           />
         </div>
-        <Select value={status} onValueChange={setStatus}>
+        <Select
+          value={status}
+          onValueChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+        >
           <SelectTrigger className="w-full sm:w-56">
             <SelectValue />
           </SelectTrigger>
@@ -205,10 +278,11 @@ function InvitationsPage() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((inv) => {
+            {pageRows.map((inv) => {
               const activated = inv.status === "accepted" || Boolean(inv.accepted_at);
               const sendCount = inv.send_count ?? 0;
-              const canSend = !activated && inv.status !== "revoked" && sendCount < 5;
+              const open = !activated && inv.status !== "revoked";
+              const canSend = open && sendCount < 5;
               return (
                 <tr key={inv.id} className="border-t border-border">
                   <td className="p-3">{inv.display_name}</td>
@@ -257,16 +331,27 @@ function InvitationsPage() {
                   </td>
                   <td className="p-3 text-right whitespace-nowrap">
                     {canSend && (
-                      <>
-                        <Button size="sm" variant="ghost" onClick={() => doResend(inv.id)}>
-                          {inv.status === "sent"
-                            ? t("adminMiscRoutes.invitations.resend")
-                            : t("adminMiscRoutes.invitations.send")}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => doRevoke(inv.id)}>
-                          {t("adminMiscRoutes.invitations.revoke")}
-                        </Button>
-                      </>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busyId !== null}
+                        onClick={() => void doResend(inv.id)}
+                      >
+                        {inv.status === "sent"
+                          ? t("adminMiscRoutes.invitations.resend")
+                          : t("adminMiscRoutes.invitations.send")}
+                      </Button>
+                    )}
+                    {/* Wyczerpany limit wysyłek nie odbiera prawa do wycofania. */}
+                    {open && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busyId !== null}
+                        onClick={() => void doRevoke(inv.id)}
+                      >
+                        {t("adminMiscRoutes.invitations.revoke")}
+                      </Button>
                     )}
                     {inv.auth_user_id && (
                       <Button asChild size="sm" variant="ghost">
@@ -282,13 +367,49 @@ function InvitationsPage() {
             {visible.length === 0 && (
               <tr>
                 <td colSpan={10} className="p-8 text-center text-sm text-muted-foreground">
-                  {t("adminMiscRoutes.invitations.empty")}
+                  {data ? (
+                    t(
+                      invitations.length > 0
+                        ? "adminMiscRoutes.invitations.noMatch"
+                        : "adminMiscRoutes.invitations.empty",
+                    )
+                  ) : error ? (
+                    <span
+                      role="alert"
+                      className="inline-flex flex-wrap items-center justify-center gap-3"
+                    >
+                      <span className="text-destructive">
+                        {t(adminDenialKey(error) ?? "adminMiscRoutes.invitations.listFailed")}
+                      </span>
+                      <Button
+                        variant="outline"
+                        disabled={isFetching}
+                        onClick={() => void refetch()}
+                      >
+                        {t("common.retry")}
+                      </Button>
+                    </span>
+                  ) : (
+                    t("adminUsers.loading")
+                  )}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {visible.length > 0 && (
+        <AdminPagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={visible.length}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      )}
     </div>
   );
 }

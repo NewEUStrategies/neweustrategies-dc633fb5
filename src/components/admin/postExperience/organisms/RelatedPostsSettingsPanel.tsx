@@ -3,6 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 import { RelatedPostsAnalytics } from "@/components/admin/analytics/RelatedPostsAnalytics";
 import { RelatedPostsConfigSection } from "@/components/admin/postExperience/molecules/RelatedPostsConfigSection";
 import { RelatedPostsEngineSection } from "@/components/admin/postExperience/molecules/RelatedPostsEngineSection";
@@ -28,7 +32,9 @@ import { ensureI18n } from "@/lib/i18n-admin-related-posts";
 export function RelatedPostsSettingsPanel() {
   ensureI18n();
   const { t } = useTranslation();
-  const { data } = useQuery(relatedPostsAdminConfigQueryOptions());
+  const query = useQuery(relatedPostsAdminConfigQueryOptions());
+  const { data } = query;
+  const canEdit = useCanSaveSettings("editor");
   const [form, setForm] = useState<RelatedPostsConfig>(RELATED_POSTS_DEFAULTS);
 
   useEffect(() => {
@@ -36,6 +42,9 @@ export function RelatedPostsSettingsPanel() {
   }, [data]);
 
   const save = useSaveRelatedPostsConfig();
+  // Zapis przed wczytaniem albo po nieudanym odczycie nadpisałby konfigurację
+  // wartościami domyślnymi, na których stoi pusty formularz.
+  const saveBlocked = !data || !canEdit || save.isPending;
 
   const onSave = (): void => {
     save.mutate(form, {
@@ -60,36 +69,53 @@ export function RelatedPostsSettingsPanel() {
     setForm((s) => ({ ...s, [k]: v }));
   };
 
+  const loadError =
+    query.isError && !data ? (
+      <AdminLoadError
+        message={t("adminRelatedPosts.loadFailed")}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    ) : null;
+
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="font-display text-2xl">{t("adminRelatedPosts.pageTitle")}</h1>
-        <p className="text-sm text-muted-foreground">{t("adminRelatedPosts.intro")}</p>
-      </header>
+    <div className="space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminRelatedPosts.pageTitle")}
+        description={t("adminRelatedPosts.intro")}
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
       <Tabs defaultValue="config">
-        <TabsList aria-label={t("adminRelatedPosts.pageTitle")}>
+        <TabsList className="w-auto" aria-label={t("adminRelatedPosts.pageTitle")}>
           <TabsTrigger value="config">{t("adminRelatedPosts.tabs.config")}</TabsTrigger>
           <TabsTrigger value="engine">{t("adminRelatedPosts.tabs.engine")}</TabsTrigger>
           <TabsTrigger value="analytics">{t("adminRelatedPosts.tabs.analytics")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="config" className="mt-4">
-          <RelatedPostsConfigSection
-            form={form}
-            onChange={set}
-            onSave={onSave}
-            pending={save.isPending}
-          />
+        <TabsContent value="config" className="mt-4 max-w-4xl">
+          {loadError ?? (
+            <RelatedPostsConfigSection
+              form={form}
+              onChange={set}
+              onSave={onSave}
+              pending={save.isPending}
+              saveDisabled={saveBlocked}
+            />
+          )}
         </TabsContent>
 
-        <TabsContent value="engine" className="mt-4">
-          <RelatedPostsEngineSection
-            form={form}
-            onChange={set}
-            onSave={onSave}
-            pending={save.isPending}
-          />
+        <TabsContent value="engine" className="mt-4 max-w-4xl">
+          {loadError ?? (
+            <RelatedPostsEngineSection
+              form={form}
+              onChange={set}
+              onSave={onSave}
+              pending={save.isPending}
+              saveDisabled={saveBlocked}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="analytics" className="mt-4">

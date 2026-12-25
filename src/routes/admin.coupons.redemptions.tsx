@@ -1,14 +1,17 @@
 // Zakładka Realizacje - historia użyć kuponów + CRM/subskrypcja context.
 //
-// S1: odczyt przez `couponRedemptionsQueryOptions` (klucz z fabryki
-// `couponKeys`, stronicowanie do sufitu z jawną flagą `truncated` zamiast
-// cichego `limit(500)`), a granice zakresu to pełne doby LOKALNE
-// (`dayRange.ts`) - „do 19 października" obejmuje cały 19 października.
-import { useMemo, useState } from "react";
+// Lista idzie stronami z bazy, a kafle z `admin_coupon_money` - tego samego
+// źródła, co Analityka: opłacone, prawdziwe płatności minus zwroty. Dawniej
+// ten ekran sumował też rezerwacje, za które nikt nie zapłacił. Granice
+// zakresu to pełne doby LOKALNE (`dayRange.ts`) - „do 19 października"
+// obejmuje cały 19 października.
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Loader2, Download } from "lucide-react";
+import { toast } from "sonner";
+import { useAdminOnly } from "@/components/admin/billing/useAdminOnly";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,15 +21,22 @@ import {
   localDayStartIso,
   localDaysAgo,
 } from "@/components/admin/coupons/dayRange";
-import { adminPageHead } from "@/lib/adminPageHead";
 import {
-  COUPON_READ_LIMIT,
-  couponRedemptionsQueryOptions,
-  type CouponRedemptionRow,
-} from "@/lib/admin/couponQueries";
-import { couponPaidCents, sumCouponTotals, type CouponTotals } from "@/lib/billing/couponMoney";
+  couponMoneyQueryOptions,
+  couponRedemptionsPageQueryOptions,
+  fetchAllCouponRedemptions,
+  REDEMPTION_CSV_COLUMNS,
+  redemptionCsvRow,
+  redemptionPaidMinor,
+  type CouponMoneyCurrency,
+} from "@/components/admin/coupons/couponMoneyQueries";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { Stat } from "@/components/admin/coupons/atoms/Stat";
+import { csvFileNameFor, toCsv } from "@/lib/csv/formatCsv";
+import { downloadTextFile } from "@/lib/files/downloadBlob";
 import { ensureI18n as ensureAdminCouponsI18n } from "@/lib/i18n-admin-coupons";
+import { useCurrentTenantId } from "@/lib/tenant";
 
 export const Route = createFileRoute("/admin/coupons/redemptions")({
   head: () =>
@@ -37,14 +47,17 @@ export const Route = createFileRoute("/admin/coupons/redemptions")({
   component: RedemptionsPage,
 });
 
-/**
- * Wiersz realizacji. `applied_cents` to RABAT zastosowany przy realizacji -
- * NIE kwota zapłacona (pisarzem jest `redeem_b2b_coupon(_applied_cents :=
- * couponDiscountCents)`; niezmiennik: `@/lib/billing/couponMoney`).
- * `effects_applied_at` ustawia `apply_b2b_coupon_effects` PO potwierdzonej
- * płatności - NULL przy kuponie nadającym plan = zamówienie (jeszcze) nieopłacone.
- */
-type RedRow = CouponRedemptionRow;
+/** Kwoty wierszy i kafli: „100.00 PLN". */
+const amount = (minor: number, currency: string) => `${(minor / 100).toFixed(2)} ${currency}`;
+
+/** Każda waluta osobno - nigdy jedna suma; pusty okres to samo „0.00". */
+function perCurrency(
+  currencies: CouponMoneyCurrency[],
+  pick: (money: CouponMoneyCurrency) => number,
+): string {
+  if (currencies.length === 0) return (0).toFixed(2);
+  return currencies.map((money) => amount(pick(money), money.currency)).join(" + ");
+}
 
 function RedemptionsPage() {
   // Słownik modułu kuponów w chunku trasy - patrz komentarz przy ensureI18n
@@ -60,85 +73,59 @@ function RedemptionsPage() {
   const [from, setFrom] = useState<Date | undefined>(() => localDaysAgo(30));
   const [to, setTo] = useState<Date | undefined>(() => localDaysAgo(0));
 
-  const q = useQuery(couponRedemptionsQueryOptions(localDayStartIso(from), localDayEndIso(to)));
+  const fromIso = localDayStartIso(from);
+  const toIso = localDayEndIso(to);
 
-  const rows = useMemo<RedRow[]>(() => q.data?.rows ?? [], [q.data]);
-  const truncated = q.data?.truncated === true;
-  const totals = useMemo(() => sumCouponTotals(rows), [rows]);
+  // Strona pamięta okres, dla którego ją wybrano - nowy okres zaczyna od pierwszej.
+  const rangeKey = `${fromIso}|${toIso}`;
+  const [paging, setPaging] = useState({ rangeKey, page: 1 });
+  const [pageSize, setPageSize] = useState(50);
+  const page = paging.rangeKey === rangeKey ? paging.page : 1;
 
-  /**
-   * KAFLE LICZĄ PER WALUTA. `sumCouponTotals` dodaje grosze wiersz po wierszu,
-   * bez patrzenia na kolumnę `currency` - a kupony B2B są wystawiane także
-   * partnerom rozliczanym w euro. Kafel z gołą liczbą pokazywał więc 80,00 PLN
-   * + 40,00 EUR jako „120.00" i czytał się jak podsumowanie tabeli obok, która
-   * walutę podaje PRZY KAŻDYM wierszu.
-   *
-   * WYBRANE ROZWIĄZANIE: rozbicie po walucie w samym kaflu (zamiast wymuszania
-   * waluty w filtrze albo przeliczania po kursie - to drugie wymaga źródła
-   * kursu z dnia realizacji, czyli nowego kontraktu danych). Grupujemy wiersze
-   * i wołamy ten sam, przetestowany `sumCouponTotals` na każdej grupie, żeby
-   * niezmiennik „applied_cents to RABAT" został w jednym miejscu.
-   *
-   * EKSPORT CSV zostaje bez zmian: ma kolumnę `currency` przy każdym wierszu,
-   * więc nigdy nie mieszał walut w jednej liczbie - kafel był jedynym miejscem,
-   * które to robiło.
-   */
-  const perCurrency = useMemo<{ currency: string; totals: CouponTotals }[]>(() => {
-    const groups = new Map<string, RedRow[]>();
-    for (const row of rows) {
-      const currency = row.currency.toUpperCase();
-      const group = groups.get(currency);
-      if (group) group.push(row);
-      else groups.set(currency, [row]);
-    }
-    return [...groups.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([currency, group]) => ({ currency, totals: sumCouponTotals(group) }));
-  }, [rows]);
+  const q = useQuery({
+    ...couponRedemptionsPageQueryOptions(fromIso, toIso, page, pageSize),
+    // Poprzednia strona zostaje do czasu nowej, ale nigdy pod innym okresem.
+    placeholderData: paging.rangeKey === rangeKey ? keepPreviousData : undefined,
+  });
+  const rows = q.data?.rows ?? [];
+  const total = q.data?.total ?? 0;
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    if (q.isSuccess && page > lastPage) setPaging({ rangeKey, page: lastPage });
+  }, [q.isSuccess, page, lastPage, rangeKey]);
+
+  // Kwoty zamówień baza oddaje wyłącznie administratorowi.
+  const canSeeMoney = useAdminOnly();
+  const moneyOptions = couponMoneyQueryOptions(useCurrentTenantId(), fromIso, toIso);
+  const moneyQ = useQuery({
+    ...moneyOptions,
+    enabled: Boolean(moneyOptions.enabled) && canSeeMoney,
+  });
+  const money = moneyQ.data;
+  const refunded = money?.currencies.filter((c) => c.refunds_minor > 0) ?? [];
 
   /**
-   * Kwota kafla: jedna pozycja na walutę obecną w zakresie. Zakres bez wierszy
-   * daje samo „0.00" - zera nie ma czym podpisać i nie ma czego przekłamać.
-   */
-  const moneyPerCurrency = (pick: (group: CouponTotals) => number): string =>
-    perCurrency.length === 0
-      ? (0).toFixed(2)
-      : perCurrency
-          .map((group) => `${(pick(group.totals) / 100).toFixed(2)} ${group.currency}`)
-          .join(" + ");
-
-  /**
-   * AWARIA ODCZYTU NIE MOŻE WYGLĄDAĆ JAK PUSTY ZAKRES. Bez tej gałęzi odmowa
-   * RLS i padnięty PostgREST dawały ten sam ekran co poprawny odczyt pustego
-   * okna („Brak realizacji w zakresie." + kafle zer), czyli fałszywy fakt
-   * księgowy - a eksport CSV utrwalał go w arkuszu. Kafle pokazują wtedy
+   * AWARIA ODCZYTU NIE MOŻE WYGLĄDAĆ JAK PUSTY ZAKRES. Kafle pokazują wtedy
    * kreski (zero jest twierdzeniem o pieniądzach, kreska nie), lista mówi
    * o niedostępności zamiast o braku realizacji, a eksport jest zablokowany.
    */
   const failed = q.isError;
-  const stat = (value: string) => (failed ? "-" : value);
+  const moneyStat = (pick: (currencies: CouponMoneyCurrency[]) => string) =>
+    money && !moneyQ.isError ? pick(money.currencies) : "-";
 
-  const exportCsv = () => {
-    // Nagłówek nazywa kolumny po znaczeniu: `discount` to applied_cents,
-    // `paid` to original - applied. Poprzedni „applied" sugerował kwotę
-    // zapłaconą i utrwalał inwersję w każdym wyeksportowanym arkuszu.
-    const header = "date;code;user_id;order_id;original;discount;paid;currency";
-    const body = rows
-      .map(
-        (r) =>
-          `${r.created_at};${r.b2b_coupons?.code ?? ""};${r.user_id ?? ""};${r.order_id ?? ""};${
-            r.original_cents / 100
-          };${r.applied_cents / 100};${couponPaidCents(r) / 100};${r.currency}`,
-      )
-      .join("\n");
-    const blob = new Blob([`${header}\n${body}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `coupon-redemptions-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = useMutation({
+    mutationFn: async () => {
+      const all = await fetchAllCouponRedemptions(fromIso, toIso);
+      downloadTextFile(
+        toCsv(REDEMPTION_CSV_COLUMNS, all.map(redemptionCsvRow)),
+        csvFileNameFor("coupon-redemptions", new Date().toISOString()),
+        "text/csv;charset=utf-8",
+        true,
+      );
+    },
+    onSuccess: () => toast.success(t("adminCoupons.csvExported")),
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   return (
     <div className="space-y-6">
@@ -147,13 +134,23 @@ function RedemptionsPage() {
           <DatePickerField value={from} onChange={setFrom} label={L("Od", "From")} />
           <DatePickerField value={to} onChange={setTo} label={L("Do", "To")} />
         </div>
-        <Button variant="outline" className="h-10" onClick={exportCsv} disabled={failed}>
-          <Download className="h-4 w-4 mr-2" />
+        <Button
+          variant="outline"
+          className="h-10"
+          onClick={() => exportCsv.mutate()}
+          disabled={failed || exportCsv.isPending}
+        >
+          {" "}
+          {exportCsv.isPending ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
           {L("Eksport CSV", "Export CSV")}
         </Button>
       </div>
 
-      {failed && (
+      {(failed || (canSeeMoney && moneyQ.isError)) && (
         <div
           role="alert"
           className="rounded-[6px] border border-destructive/40 bg-destructive/5 p-4 text-sm"
@@ -163,23 +160,43 @@ function RedemptionsPage() {
         </div>
       )}
 
-      {truncated && !failed && (
-        <p className="text-xs text-muted-foreground" role="note">
-          {t("adminCoupons.redemptionsTruncated", { limit: COUPON_READ_LIMIT })}
+      {!canSeeMoney && (
+        <p className="text-sm text-muted-foreground" role="note">
+          {t("adminCoupons.analytics.adminOnly")}
         </p>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Stat label={L("Realizacje", "Redemptions")} value={stat(String(totals.count))} />
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <Stat
+          label={L("Realizacje", "Redemptions")}
+          value={failed || !q.data ? "-" : String(total)}
+        />
         <Stat
           label={L("Przychód netto", "Net revenue")}
-          value={stat(moneyPerCurrency((group) => group.revenueCents))}
+          value={moneyStat((c) => perCurrency(c, (m) => m.net_minor))}
         />
         <Stat
           label={L("Rabat udzielony", "Discount granted")}
-          value={stat(moneyPerCurrency((group) => group.discountCents))}
+          value={moneyStat((c) => perCurrency(c, (m) => m.discount_minor))}
+        />
+        <Stat
+          label={t("adminCoupons.money.reserved")}
+          value={money && !moneyQ.isError ? String(money.reserved) : "-"}
         />
       </div>
+      {canSeeMoney && (
+        <p className="text-xs text-muted-foreground">
+          {t("adminCoupons.money.definition")}
+          {refunded.length > 0 && (
+            <>
+              {" "}
+              {t("adminCoupons.money.refunds", {
+                amounts: perCurrency(refunded, (m) => m.refunds_minor),
+              })}
+            </>
+          )}
+        </p>
+      )}
 
       <Card>
         <CardHeader>
@@ -210,6 +227,8 @@ function RedemptionsPage() {
                     <th className="text-left py-2 pr-3">{L("Przed rabatem", "Before discount")}</th>
                     <th className="text-left py-2 pr-3">{L("Rabat", "Discount")}</th>
                     <th className="text-left py-2 pr-3">{L("Zapłacono", "Paid")}</th>
+                    <th className="text-left py-2 pr-3">{t("adminCoupons.money.refunded")}</th>
+                    <th className="text-left py-2 pr-3">{t("adminCoupons.money.state")}</th>
                     <th className="text-left py-2 pr-3">{L("Plan", "Plan")}</th>
                   </tr>
                 </thead>
@@ -220,29 +239,33 @@ function RedemptionsPage() {
                         {new Date(r.created_at).toLocaleString(lang)}
                       </td>
                       <td className="py-3 pr-3">
-                        <code className="font-mono font-semibold text-sm">
-                          {r.b2b_coupons?.code ?? "-"}
-                        </code>
-                        {r.b2b_coupons?.name && (
-                          <div className="text-xs text-muted-foreground">{r.b2b_coupons.name}</div>
-                        )}
+                        <code className="font-mono font-semibold text-sm">{r.code ?? "-"}</code>
+                        {r.name && <div className="text-xs text-muted-foreground">{r.name}</div>}
                       </td>
                       <td className="py-3 pr-3 text-xs font-mono">
                         {r.user_id ? r.user_id.slice(0, 8) : "-"}
                       </td>
                       <td className="py-3 pr-3 text-muted-foreground">
-                        {(r.original_cents / 100).toFixed(2)} {r.currency}
+                        {amount(r.original_minor, r.currency)}
                       </td>
                       <td className="py-3 pr-3 text-emerald-600">
-                        -{(r.applied_cents / 100).toFixed(2)} {r.currency}
+                        -{amount(r.discount_minor, r.currency)}
                       </td>
                       <td className="py-3 pr-3 font-medium">
-                        {(couponPaidCents(r) / 100).toFixed(2)} {r.currency}
+                        {r.state === "paid" ? amount(redemptionPaidMinor(r), r.currency) : "-"}
                       </td>
                       <td className="py-3 pr-3">
-                        {r.b2b_coupons?.grants_tier_key ? (
+                        {r.refunds_minor > 0 ? `-${amount(r.refunds_minor, r.currency)}` : "-"}
+                      </td>
+                      <td className="py-3 pr-3">
+                        <Badge variant={r.state === "paid" ? "secondary" : "outline"}>
+                          {t(`adminCoupons.money.states.${r.state}`)}
+                        </Badge>
+                      </td>
+                      <td className="py-3 pr-3">
+                        {r.grants_tier_key ? (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="outline">{r.b2b_coupons.grants_tier_key}</Badge>
+                            <Badge variant="outline">{r.grants_tier_key}</Badge>
                             {r.effects_applied_at ? (
                               <Badge
                                 variant="secondary"
@@ -250,11 +273,11 @@ function RedemptionsPage() {
                               >
                                 {L("nadano", "granted")}
                               </Badge>
-                            ) : (
+                            ) : r.state === "reserved" ? (
                               <Badge variant="outline" className="text-brand-ink border-brand/50">
                                 {L("czeka na płatność", "awaiting payment")}
                               </Badge>
-                            )}
+                            ) : null}
                           </div>
                         ) : (
                           <span className="text-muted-foreground">-</span>
@@ -265,6 +288,18 @@ function RedemptionsPage() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!failed && (
+            <AdminPagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={(next) => setPaging({ rangeKey, page: next })}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPaging({ rangeKey, page: 1 });
+              }}
+            />
           )}
         </CardContent>
       </Card>

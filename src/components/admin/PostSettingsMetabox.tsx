@@ -267,7 +267,7 @@ function TocTab({
         overridden={value.enabled !== null && value.enabled !== undefined}
         onClear={() => patch({ enabled: null })}
       >
-        <div className="flex gap-1">
+        <div role="group" aria-label={t("admin.metabox.toc.enabled")} className="flex gap-1">
           {(
             [
               { id: null, label: "Globalny" },
@@ -309,7 +309,7 @@ function TocTab({
           value={value.layout ?? defaults.layout}
           onValueChange={(v) => patch({ layout: v as TocLayout })}
         >
-          <SelectTrigger className="h-9 w-[200px]">
+          <SelectTrigger aria-label={t("admin.metabox.toc.layout")} className="h-9 w-[200px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -377,6 +377,7 @@ function TocTab({
         onClear={() => patch({ position: null })}
       >
         <Input
+          aria-label={t("admin.metabox.toc.position")}
           type="number"
           min={-1}
           max={20}
@@ -393,6 +394,7 @@ function TocTab({
         onClear={() => patch({ sticky: null })}
       >
         <Switch
+          aria-label={t("admin.metabox.toc.sticky")}
           checked={value.sticky ?? defaults.sticky}
           onCheckedChange={(v) => patch({ sticky: v })}
         />
@@ -405,6 +407,7 @@ function TocTab({
         onClear={() => patch({ showInBody: null })}
       >
         <Switch
+          aria-label={t("admin.metabox.toc.showInBody")}
           checked={value.showInBody ?? defaults.showInBody}
           onCheckedChange={(v) => patch({ showInBody: v })}
         />

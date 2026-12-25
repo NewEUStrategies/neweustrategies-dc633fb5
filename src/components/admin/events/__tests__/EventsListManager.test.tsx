@@ -239,6 +239,11 @@ vi.mock("@/lib/events/useEventTypes", () => ({
   useEventTypes: () => ({ data: h.types }),
 }));
 
+vi.mock("@/components/admin/events/organisms/EventSalesSettingsDialog", () => ({
+  EventSalesSettingsDialog: ({ event }: { event: { id: string } | null }) =>
+    event === null ? null : <div data-testid="okno-ceny">{event.id}</div>,
+}));
+
 vi.mock("@/lib/admin/community", () => ({
   deleteEvent: (id: string) => {
     h.deleted.push(id);
@@ -349,13 +354,12 @@ function typeOption(over: Partial<EventTypeOption> = {}): EventTypeOption {
 }
 
 /**
- * `canClone` - rola administratora podana przez trasę (kopia edycji). Brak
- * klucza zostawia DOMYŚLNĄ wartość organizmu - tak montuje go każdy
- * dotychczasowy przypadek w tym pliku.
+ * `canManage` - rola administratora podana przez trasę (tworzenie, kopia,
+ * usuwanie). Domyślnie administrator; redaktora przypadek podaje jawnie.
  */
-type OpcjePanelu = { canClone?: boolean };
+type OpcjePanelu = { canManage?: boolean };
 
-function panel(params: EventListParams = {}, opcje: OpcjePanelu = {}) {
+function panel(params: EventListParams = {}, opcje: OpcjePanelu = { canManage: true }) {
   const wynik = renderWithQueryClient(<EventsListManager params={params} now={TERAZ} {...opcje} />);
   const klient: QueryClient = wynik.queryClient;
   return {
@@ -371,7 +375,7 @@ function panel(params: EventListParams = {}, opcje: OpcjePanelu = {}) {
 }
 
 /** Renderuje panel i czeka, aż lista wierszy naprawdę stanie na ekranie. */
-async function panelZWierszami(params: EventListParams = {}, opcje: OpcjePanelu = {}) {
+async function panelZWierszami(params: EventListParams = {}, opcje?: OpcjePanelu) {
   const wynik = panel(params, opcje);
   await screen.findByRole("table");
   return wynik;
@@ -1135,6 +1139,24 @@ describe("zaznaczenie i operacje masowe", () => {
     expect(screen.getByText("adminEvents.list.select.count(count=2)")).toBeTruthy();
   });
 
+  it("odmowa roli (42501) mówi zdaniem ze słownika, nie komunikatem bazy", async () => {
+    h.rows = dwaWiersze();
+    h.deleteError = Object.assign(
+      new Error("forbidden: deleting an event requires an admin role"),
+      {
+        code: "42501",
+      },
+    );
+    await panelZWierszami();
+    fireEvent.click(pole("adminEvents.list.select.all"));
+    fireEvent.click(przycisk("adminCommunityEvents.actions.deleteEvent"));
+    fireEvent.click(przycisk("adminCommunityEvents.common.delete"));
+
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("adminCommunityEvents.toasts.deleteForbidden"),
+    );
+  });
+
   it("podwójne kliknięcie w potwierdzenie wysyła JEDNO kasowanie", async () => {
     h.rows = dwaWiersze();
     h.deleteHang = true;
@@ -1167,7 +1189,7 @@ describe("nowa edycja z zaznaczonego wiersza", () => {
 
   it("administrator z JEDNYM zaznaczonym wierszem nawiguje pod ?from=<ten wiersz>", async () => {
     h.rows = dwaWiersze();
-    await panelZWierszami({}, { canClone: true });
+    await panelZWierszami();
     expect(screen.queryByRole("button", { name: KOPIA })).toBeNull();
 
     fireEvent.click(pole("adminEvents.list.select.row(title=Warsztat)"));
@@ -1178,20 +1200,40 @@ describe("nowa edycja z zaznaczonego wiersza", () => {
 
   it("dwa zaznaczone wiersze: przycisku kopii NIE ma", async () => {
     h.rows = dwaWiersze();
-    await panelZWierszami({}, { canClone: true });
+    await panelZWierszami();
     fireEvent.click(pole("adminEvents.list.select.all"));
 
     expect(screen.getByText("adminEvents.list.select.count(count=2)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: KOPIA })).toBeNull();
   });
 
-  it("bez roli administratora: przycisku kopii NIE ma nawet przy jednym wierszu", async () => {
-    h.rows = dwaWiersze();
+  it("redaktor otwiera cenę i zapisy, a nie studio, do którego nie ma wstępu", async () => {
+    await panelZWierszami({}, { canManage: false });
+    fireEvent.click(przycisk("adminEvents.list.row.salesAction(title=Kongres)"));
+
+    expect(screen.getByTestId("okno-ceny").textContent).toBe("ev-1");
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
+  it("administrator nadal wchodzi z listy do studia", async () => {
     await panelZWierszami();
+    fireEvent.click(przycisk("adminEvents.list.row.editAction(title=Kongres)"));
+
+    expect(ostatniAdres().to).toBe("/admin/events/$eventId/general");
+    expect(screen.queryByTestId("okno-ceny")).toBeNull();
+  });
+
+  it("bez roli administratora: ani tworzenia, ani kopii, ani usuwania", async () => {
+    h.rows = dwaWiersze();
+    await panelZWierszami({}, { canManage: false });
+    expect(screen.queryByRole("button", { name: "adminEvents.list.createAction" })).toBeNull();
     fireEvent.click(pole("adminEvents.list.select.row(title=Kongres)"));
 
     expect(screen.getByText("adminEvents.list.select.count(count=1)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: KOPIA })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "adminCommunityEvents.actions.deleteEvent" }),
+    ).toBeNull();
   });
 });
 

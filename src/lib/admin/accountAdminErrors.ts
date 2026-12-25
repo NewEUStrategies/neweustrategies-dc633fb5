@@ -3,6 +3,7 @@
 // "Forbidden: user outside tenant" - dostaje zdanie, które wyjaśnia przyczynę
 // i podpowiada, co zrobić dalej.
 import { ADMIN_ACCOUNT_ERROR } from "./accountAdmin.functions";
+import { adminDenialKey } from "./adminActionErrors";
 
 const KEY_BY_CODE: Record<string, string> = {
   [ADMIN_ACCOUNT_ERROR.outsideTenant]: "adminUsers.accountErrOutsideTenant",
@@ -24,6 +25,10 @@ export function accountAdminErrorKey(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? "");
   const direct = KEY_BY_CODE[message.trim()];
   if (direct) return direct;
+  // Przed `/forbidden/`: odmowa drugiego składnika albo roli też zaczyna się od
+  // „Forbidden", a nie znaczy „konto spoza Twojej organizacji".
+  const denial = adminDenialKey(error);
+  if (denial) return denial;
   for (const [pattern, key] of LEGACY_MATCHERS) {
     if (pattern.test(message)) return key;
   }

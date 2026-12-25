@@ -7,7 +7,7 @@ import i18n from "./i18n";
 export const adminTransparencyPl = {
   adminTransparency: {
     title: "Przejrzystość instytucjonalna",
-    hint: "Skład organów jest publiczny (/rada-programowa). Finansowanie, raporty roczne, polityka korekt i zasady wydawnicze są prywatne, dopóki administrator nie upubliczni ich w karcie „Widoczność sekcji”. Wiersz trafia na stronę dopiero po zaznaczeniu „Opublikowane”. Politykę korekt i zasady wydawnicze edytujesz w wersjach dokumentów.",
+    hint: "Skład organów jest publiczny. Pozostałe sekcje widzi tylko administrator, dopóki ich nie upubliczni. Wiersz trafia na stronę po zaznaczeniu „Opublikowane”.",
     visibility: {
       title: "Widoczność sekcji",
       hint: "Sekcja prywatna: strona odpowiada czytelnikom błędem 404, nie ma jej w nawigacji ani mapie strony, a jej dane widzi wyłącznie administrator. Przełączenie działa od razu.",
@@ -107,7 +107,7 @@ export const adminTransparencyPl = {
 export const adminTransparencyEn = {
   adminTransparency: {
     title: "Institutional transparency",
-    hint: "The membership of governing bodies is public (/rada-programowa). Funding, annual reports, the corrections policy and the publishing principles stay private until an administrator makes them public in the “Section visibility” card. A row appears on a page only once “Published” is ticked. Edit the corrections policy and publishing principles in document versions.",
+    hint: "Membership of governing bodies is public. Other sections are visible to administrators only until one makes them public. A row appears on the site once “Published” is ticked.",
     visibility: {
       title: "Section visibility",
       hint: "A private section answers readers with a 404, is absent from navigation and the site map, and its data is visible to administrators only. Switching takes effect immediately.",

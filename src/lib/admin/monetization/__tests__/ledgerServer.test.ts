@@ -1,207 +1,147 @@
-// Warstwa danych rejestru monetyzacji: izolacja najemcy, filtr środowiska
-// i mapowanie wierszy. Klient serwisowy omija RLS, więc zawężenie `tenant_id`
-// MUSI być dowiedzione testem.
+// Warstwa danych rejestru monetyzacji: parametry RPC i mapowanie odpowiedzi.
 //
-// NAJEMCA JEST ARGUMENTEM, NIE ROZSTRZYGNIĘCIEM Z HOSTA. Podaje go wołający,
-// a jedynym legalnym źródłem jest bramka `assertAdmin` (profil administratora)
-// - to samo pole, po którym autoryzuje się rola. Wcześniej moduł pytał o hosta
-// sam, więc admin obszaru A na domenie obszaru B przechodził bramkę w A
-// i dostawał rejestr B. Atrapy `currentTenantHost` i `resolveTenantIdForHost`
-// zniknęły stąd razem z tamtym kontraktem.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// Sumy z CAŁEJ tabeli, filtr środowiska, zwroty i izolację najemcy dowodzi
+// `supabase/tests/monetization_ledger_totals_test.sql` - liczy je baza. Tu
+// dowodem jest to, że moduł niczego nie dolicza z wczytanej strony i że pusta
+// odpowiedź nie udaje pustego rejestru.
+import { describe, expect, it, vi } from "vitest";
 
-const state: {
-  tenantId: string | null;
-  donations: Record<string, unknown>[];
-  grants: Record<string, unknown>[];
-  links: Record<string, unknown>[];
-  errors: Partial<Record<string, { message: string }>>;
-  queries: Array<{ table: string; tenantId: string | null; limit: number }>;
-} = {
-  tenantId: "t-1",
-  donations: [],
-  grants: [],
-  links: [],
-  errors: {},
-  queries: [],
+import { loadMonetizationLedger } from "@/lib/admin/monetization/ledger.server";
+
+const SUMMARY = {
+  paid_totals: [
+    { currency: "PLN", net_minor: 1_160_000, refunds_minor: 49_800, count: 240 },
+    { currency: "EUR", net_minor: 9_000, refunds_minor: 0, count: 3 },
+  ],
+  donation_count: 247,
+  pending_count: 4,
+  active_grants: 158,
+  active_gift_links: 12,
 };
 
-vi.mock("@/integrations/supabase/client.server", () => {
-  function builder(table: string) {
-    const q: { table: string; tenantId: string | null; limit: number } = {
-      table,
-      tenantId: null,
-      limit: 0,
-    };
-    state.queries.push(q);
-    const rows =
-      table === "donations"
-        ? state.donations
-        : table === "membership_grants"
-          ? state.grants
-          : state.links;
-    const chain = {
-      select: () => chain,
-      eq: (_col: string, value: string) => {
-        q.tenantId = value;
-        return chain;
-      },
-      order: () => chain,
-      limit: (n: number) => {
-        q.limit = n;
-        const error = state.errors[table] ?? null;
-        return Promise.resolve(error ? { data: null, error } : { data: rows, error: null });
-      },
-    };
-    return chain;
-  }
-  return { supabaseAdmin: { from: (table: string) => builder(table) } };
-});
-
-import { loadMonetizationLedger as loadMonetizationLedgerRaw } from "@/lib/admin/monetization/ledger.server";
-
-// Wołanie takie jak w handlerze: najemca z bramki, polem wejścia. Pusty
-// identyfikator odwzorowuje wartość, której bramka nigdy nie wypuści -
-// zostaje jako dowód bezpiecznika (pusty zakres to pusty rejestr).
-const loadMonetizationLedger = (input: {
-  environment: "all" | "live" | "sandbox";
-  limit: number;
-}) => loadMonetizationLedgerRaw({ ...input, tenantId: state.tenantId ?? "" });
-
-function donationRow(over: Record<string, unknown> = {}) {
-  return {
-    id: "d1",
-    amount_cents: 5000,
-    currency: "PLN",
-    status: "paid",
-    recurring: false,
-    donor_email: "anna@example.com",
-    environment: "live",
-    created_at: "2026-08-01T10:00:00.000Z",
-    paid_at: "2026-08-01T10:01:00.000Z",
-    ...over,
-  };
+function client(data: unknown, error: { message: string } | null = null) {
+  return { rpc: vi.fn(async () => ({ data, error })) };
 }
 
-function grantRow(over: Record<string, unknown> = {}) {
-  return {
-    id: "g1",
-    user_id: "u1",
-    tier_key: "pro",
-    source: "donation",
-    note: null,
-    source_donation_id: "d1",
-    starts_at: "2026-08-01T10:00:00.000Z",
-    expires_at: null,
-    revoked_at: null,
-    created_at: "2026-08-01T10:00:00.000Z",
-    ...over,
-  };
-}
-
-function linkRow(over: Record<string, unknown> = {}) {
-  return {
-    id: "l1",
-    code: "abcdef123456",
-    post_id: "p1",
-    created_at: "2026-08-01T10:00:00.000Z",
-    expires_at: null,
-    revoked_at: null,
-    redemption_count: 0,
-    max_redemptions: 5,
-    ...over,
-  };
-}
-
-beforeEach(() => {
-  state.tenantId = "t-1";
-  state.donations = [donationRow()];
-  state.grants = [grantRow()];
-  state.links = [linkRow()];
-  state.errors = {};
-  state.queries = [];
-});
+const INPUT = { environment: "live", section: "donations", page: 1, pageSize: 50 } as const;
 
 describe("loadMonetizationLedger", () => {
-  it("zawęża każdą tabelę do najemcy podanego przez wołającego", async () => {
-    await loadMonetizationLedger({ environment: "all", limit: 50 });
-    expect(state.queries.map((q) => q.table).sort()).toEqual([
-      "donations",
-      "membership_grants",
-      "post_gift_links",
-    ]);
-    expect(state.queries.every((q) => q.tenantId === "t-1")).toBe(true);
-  });
-
-  it("pusty najemca = pusty rejestr, bez zapytań", async () => {
-    state.tenantId = null;
-    const result = await loadMonetizationLedger({ environment: "all", limit: 50 });
-    expect(result.tenantResolved).toBe(false);
-    expect(result.donations).toEqual([]);
-    expect(result.grants).toEqual([]);
-    expect(result.giftLinks).toEqual([]);
-    expect(result.summary.donationCount).toBe(0);
-    expect(state.queries).toHaveLength(0);
-  });
-
-  it("mapuje wiersze na model domenowy", async () => {
-    const result = await loadMonetizationLedger({ environment: "all", limit: 10 });
-    expect(result.donations[0]).toMatchObject({
-      id: "d1",
-      amountCents: 5000,
-      donorEmail: "anna@example.com",
-      environment: "live",
+  it("strona i filtry jadą do RPC, a kafle są z podsumowania bazy, nie z wierszy strony", async () => {
+    const db = client({
+      section: "donations",
+      total: 247,
+      rows: [
+        {
+          id: "d1",
+          amount_minor: 10_000,
+          refunded_minor: 2_500,
+          currency: "PLN",
+          status: "paid",
+          recurring: true,
+          donor_email: "anna@example.com",
+          environment: "live",
+          provider: "stripe",
+          created_at: "2026-08-01T10:00:00.000Z",
+          paid_at: "2026-08-01T10:01:00.000Z",
+        },
+      ],
+      summary: SUMMARY,
     });
-    expect(result.grants[0]).toMatchObject({ tierKey: "pro", sourceDonationId: "d1" });
-    expect(result.giftLinks[0]).toMatchObject({ code: "abcdef123456", maxRedemptions: 5 });
+    const out = await loadMonetizationLedger({ client: db, ...INPUT, page: 3 });
+
+    expect(db.rpc).toHaveBeenCalledWith("admin_monetization_ledger", {
+      p_environment: "live",
+      p_section: "donations",
+      p_limit: 50,
+      p_offset: 100,
+    });
+    expect(out).toMatchObject({ section: "donations", environment: "live", total: 247 });
+    // Zwrot częściowy przy statusie `paid` - dotąd niewidoczny.
+    expect(out.rows).toEqual([
+      {
+        id: "d1",
+        amountCents: 10_000,
+        refundedCents: 2_500,
+        currency: "PLN",
+        status: "paid",
+        recurring: true,
+        donorEmail: "anna@example.com",
+        environment: "live",
+        createdAt: "2026-08-01T10:00:00.000Z",
+        paidAt: "2026-08-01T10:01:00.000Z",
+      },
+    ]);
+    expect(out.summary).toEqual({
+      paidTotals: [
+        { currency: "PLN", netCents: 1_160_000, refundsCents: 49_800, count: 240 },
+        { currency: "EUR", netCents: 9_000, refundsCents: 0, count: 3 },
+      ],
+      donationCount: 247,
+      pendingCount: 4,
+      activeGrants: 158,
+      activeGiftLinks: 12,
+    });
   });
 
-  it("stosuje filtr środowiska, w tym dziedziczenie przez nadania", async () => {
-    state.donations = [
-      donationRow({ id: "d-live", environment: "live" }),
-      donationRow({ id: "d-box", environment: "sandbox" }),
-    ];
-    state.grants = [
-      grantRow({ id: "g-live", source_donation_id: "d-live" }),
-      grantRow({ id: "g-box", source_donation_id: "d-box" }),
-    ];
-    const result = await loadMonetizationLedger({ environment: "sandbox", limit: 50 });
-    expect(result.donations.map((d) => d.id)).toEqual(["d-box"]);
-    expect(result.grants.map((g) => g.id)).toEqual(["g-box"]);
-    expect(result.environment).toBe("sandbox");
+  it("nadanie niesie środowisko darowizny źródłowej z bazy, a bez niej - `unknown`", async () => {
+    const row = {
+      user_id: "u1",
+      tier_key: "pro",
+      source: "donation",
+      note: null,
+      starts_at: "2026-08-01T10:00:00.000Z",
+      expires_at: null,
+      revoked_at: null,
+      created_at: "2026-08-01T10:00:00.000Z",
+    };
+    const out = await loadMonetizationLedger({
+      client: client({
+        total: 2,
+        rows: [
+          { ...row, id: "g1", environment: "sandbox" },
+          { ...row, id: "g2", source: "coupon", environment: null },
+        ],
+        summary: SUMMARY,
+      }),
+      ...INPUT,
+      section: "grants",
+    });
+    expect(out.rows).toMatchObject([
+      { id: "g1", tierKey: "pro", environment: "sandbox" },
+      { id: "g2", source: "coupon", environment: "unknown" },
+    ]);
   });
 
-  it("puste środowisko w bazie daje unknown i nie znika przy zawężeniu", async () => {
-    state.donations = [donationRow({ id: "d-legacy", environment: null })];
-    const result = await loadMonetizationLedger({ environment: "live", limit: 50 });
-    expect(result.donations[0]?.environment).toBe("unknown");
+  it("linki prezentowe: liczniki użyć i limit z wiersza", async () => {
+    const out = await loadMonetizationLedger({
+      client: client({
+        total: 1,
+        rows: [
+          {
+            id: "l1",
+            code: "abcdef123456",
+            post_id: "p1",
+            created_at: "2026-08-01T10:00:00.000Z",
+            expires_at: null,
+            revoked_at: null,
+            redemption_count: 2,
+            max_redemptions: 5,
+          },
+        ],
+        summary: SUMMARY,
+      }),
+      ...INPUT,
+      section: "giftLinks",
+    });
+    expect(out.rows).toMatchObject([{ id: "l1", redemptionCount: 2, maxRedemptions: 5 }]);
   });
 
-  it("ogranicza limit do zakresu 1..200", async () => {
-    await loadMonetizationLedger({ environment: "all", limit: 5000 });
-    expect(state.queries.every((q) => q.limit === 200)).toBe(true);
-    state.queries = [];
-    await loadMonetizationLedger({ environment: "all", limit: 0 });
-    expect(state.queries.every((q) => q.limit === 1)).toBe(true);
-  });
-
-  it.each(["donations", "membership_grants", "post_gift_links"])(
-    "błąd zapytania %s propaguje",
-    async (table) => {
-      state.errors = { [table]: { message: `boom ${table}` } };
-      await expect(loadMonetizationLedger({ environment: "all", limit: 10 })).rejects.toThrow(
-        `boom ${table}`,
-      );
-    },
-  );
-
-  it("liczy podsumowanie z odfiltrowanego rejestru", async () => {
-    state.donations = [
-      donationRow({ id: "a", amount_cents: 1000 }),
-      donationRow({ id: "b", amount_cents: 2000, status: "pending" }),
-    ];
-    const result = await loadMonetizationLedger({ environment: "all", limit: 50 });
-    expect(result.summary.paidTotals).toEqual([{ currency: "PLN", amountCents: 1000, count: 1 }]);
-    expect(result.summary.pendingCount).toBe(1);
+  it("odmowa bazy jest błędem, a pusta odpowiedź nie udaje pustego rejestru", async () => {
+    await expect(
+      loadMonetizationLedger({ client: client(null, { message: "forbidden" }), ...INPUT }),
+    ).rejects.toThrow("forbidden");
+    await expect(loadMonetizationLedger({ client: client(null), ...INPUT })).rejects.toThrow(
+      "unexpected_shape",
+    );
   });
 });

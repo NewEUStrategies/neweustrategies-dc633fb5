@@ -30,7 +30,7 @@
 // CZEGO TEN HARNESS NIE UDAJE - I DLACZEGO TO NIE JEST LUKA.
 // `@/test/serverFnHarness` NIE URUCHAMIA middleware, więc „żądanie bez sesji”
 // i „konto bez roli admina” są tu dowodzone jako DEKLARACJA
-// `requireSupabaseAuth` (sekcja 1) plus fakt, że cała autoryzacja siedzi
+// `requireStepUp` (sekcja 1) plus fakt, że cała autoryzacja siedzi
 // w ciele RPC. Bramka roli w tych handlerach NIE ISTNIEJE i to jest zamierzone:
 // sprawdza ją SECURITY DEFINER w bazie. Test na atrapie nie może tego dowieść
 // ani podważyć.
@@ -69,6 +69,9 @@ vi.mock("@tanstack/react-start", async () => {
 
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 
 import {
@@ -179,11 +182,11 @@ describe("audyt zgód - obudowa server functions", () => {
     { name: "listConsentStats", fn: listConsentStats },
   ];
 
-  it.each(EXPORTS)("$name deklaruje `requireSupabaseAuth`", ({ fn }) => {
+  it.each(EXPORTS)("$name deklaruje `requireStepUp`", ({ fn }) => {
     // Bez tego middleware `context.supabase` nie istnieje, a RPC pojechałoby
     // rolą anonimową - czyli albo błąd, albo (gorzej) pusta lista czytana
     // jako „brak zgód”.
-    expect(serverFnMiddlewareNames(fn)).toContain("requireSupabaseAuth");
+    expect(serverFnMiddlewareNames(fn)).toContain("requireStepUp");
   });
 
   it.each(EXPORTS)("$name jest ODCZYTEM (GET)", ({ fn }) => {

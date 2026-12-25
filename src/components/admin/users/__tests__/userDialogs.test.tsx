@@ -45,10 +45,8 @@
 // (`items.length === 0` w `TeamImportDialog.run()`) jest opisana przy testach
 // importu.
 //
-// ZAREJESTROWANY DEFEKT (`it.fails`). `reset()` w `InviteUserDialog` czyści
-// pola osoby i przywraca autoakceptację, ale NIE przywraca `role` ani `mode` -
-// więc rola z poprzedniego zaproszenia zostaje na następne. Opis skutku
-// i przyczyny stoi przy samym teście.
+// `reset()` w `InviteUserDialog` przywraca też rolę i tryb zaproszenia, żeby
+// uprawnienie z poprzedniego zaproszenia nie przeszło na następne.
 //
 // RODO: żadnych realnych danych osobowych - adresy wyłącznie w `example.org`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,6 +87,8 @@ const h = vi.hoisted(() => ({
    * odpowiedzi nie-JSON rzuca surową treścią odpowiedzi.
    */
   throwRaw: false,
+  /** Odmowa `requireAdmin` dla sesji `aal1` konta z drugim składnikiem. */
+  throwMfa: false,
   uploadCalls: [] as string[],
   uploadResult: { error: null } as { error: { message: string } | null },
   /**
@@ -126,6 +126,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 function boom(step: string): never {
   if (h.throwRaw) throw `${step}_raw`;
+  if (h.throwMfa) throw new Error("Forbidden: mfa_required - verify your second factor (aal2)");
   throw new Error(`${step}_failed`);
 }
 
@@ -301,6 +302,7 @@ beforeEach(() => {
   h.provisionResult = { created: 1, skipped: 0, linked: 1, errors: [] };
   h.throwOn = null;
   h.throwRaw = false;
+  h.throwMfa = false;
 });
 
 // ---------------------------------------------------------------------------
@@ -638,6 +640,15 @@ describe("InviteUserDialog", () => {
     await waitFor(() => expect(buttonWith("adminTeamMedia.inviteUser.send").disabled).toBe(false));
   });
 
+  it("sesja bez drugiego składnika dostaje zdanie, a nie surową odmowę bramki", async () => {
+    h.throwOn = "create";
+    h.throwMfa = true;
+    mount();
+    fill();
+    fireEvent.click(buttonWith("adminTeamMedia.inviteUser.send"));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("adminUsers.mfaRequired"));
+  });
+
   it("wyjątek wysyłki pokazuje komunikat", async () => {
     h.throwOn = "send";
     mount();
@@ -675,31 +686,28 @@ describe("InviteUserDialog", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
-  it.fails(
-    "DEFEKT: po wysłanym zaproszeniu ROLA zostaje podniesiona na następne zaproszenie",
-    async () => {
-      // `reset()` czyści adres, imię, nazwisko, LinkedIn i zdjęcie ORAZ
-      // przywraca autoakceptację do `true` - ale NIE dotyka `role` ani `mode`.
-      // Modalka nie jest odmontowywana (steruje nią wyłącznie `open`), więc
-      // wybór z poprzedniego zaproszenia zostaje w stanie.
-      //
-      // SKUTEK W PRODUKCIE: administrator zaprasza jedną osobę jako `admin`,
-      // zamyka modalkę, otwiera ją dla kolejnej osoby - i selektor nadal stoi
-      // na `admin`. Formularz wygląda na wyczyszczony (wszystkie pola puste),
-      // więc nie ma sygnału, że uprawnienie jest niedomyślne. Kolejne konto
-      // dostaje pełne uprawnienia panelu przez przeoczenie.
-      //
-      // PRZYCZYNA: `reset()` w `InviteUserDialog.tsx` pomija `setRole("author")`
-      // i `setMode("magic_link")`. Niespójność jest widoczna wprost - sąsiednia
-      // `autoAccept` JEST przywracana do wartości domyślnej.
-      mount();
-      fill();
-      fireEvent.change(selects()[0], { target: { value: "admin" } });
-      fireEvent.click(buttonWith("adminTeamMedia.inviteUser.send"));
-      await waitFor(() => expect(field("invite-email").value).toBe(""));
-      expect(selects()[0].getAttribute("data-value")).toBe("author");
-    },
-  );
+  it("po wysłanym zaproszeniu rola wraca do domyślnej", async () => {
+    // `reset()` czyści adres, imię, nazwisko, LinkedIn i zdjęcie ORAZ
+    // przywraca autoakceptację do `true` - ale NIE dotyka `role` ani `mode`.
+    // Modalka nie jest odmontowywana (steruje nią wyłącznie `open`), więc
+    // wybór z poprzedniego zaproszenia zostaje w stanie.
+    //
+    // SKUTEK W PRODUKCIE: administrator zaprasza jedną osobę jako `admin`,
+    // zamyka modalkę, otwiera ją dla kolejnej osoby - i selektor nadal stoi
+    // na `admin`. Formularz wygląda na wyczyszczony (wszystkie pola puste),
+    // więc nie ma sygnału, że uprawnienie jest niedomyślne. Kolejne konto
+    // dostaje pełne uprawnienia panelu przez przeoczenie.
+    //
+    // PRZYCZYNA: `reset()` w `InviteUserDialog.tsx` pomija `setRole("author")`
+    // i `setMode("magic_link")`. Niespójność jest widoczna wprost - sąsiednia
+    // `autoAccept` JEST przywracana do wartości domyślnej.
+    mount();
+    fill();
+    fireEvent.change(selects()[0], { target: { value: "admin" } });
+    fireEvent.click(buttonWith("adminTeamMedia.inviteUser.send"));
+    await waitFor(() => expect(field("invite-email").value).toBe(""));
+    expect(selects()[0].getAttribute("data-value")).toBe("author");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -975,7 +983,9 @@ describe("TeamImportDialog", () => {
   it("wyjątek podglądu pokazuje komunikat i kończy wczytywanie", async () => {
     h.throwOn = "preview";
     mount();
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("preview_failed"));
+    // W miejscu listy: pusta tabela mówiłaby „nie ma kogo importować".
+    expect((await screen.findByRole("alert")).textContent).toBe("preview_failed");
+    expect(rows()).toHaveLength(0);
     // Napis „wczytywanie" zostawiony na zawsze wyglądałby jak zawieszenie.
     await waitFor(() =>
       expect(document.body.textContent).not.toContain("adminTeamMedia.teamImport.loading"),
@@ -1111,7 +1121,7 @@ describe("TeamImportDialog", () => {
     h.throwOn = "preview";
     h.throwRaw = true;
     mount();
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("preview_raw"));
+    expect((await screen.findByRole("alert")).textContent).toBe("preview_raw");
   });
 
   it("wyjątek NIE-`Error` w IMPORCIE degraduje do tekstowej postaci wartości", async () => {

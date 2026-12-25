@@ -34,8 +34,41 @@ describe("isPrivateOrReservedIp", () => {
     }
   });
 
-  it("allows public IPv6", () => {
-    expect(isPrivateOrReservedIp("2606:4700:4700::1111")).toBe(false);
+  // `new URL("https://[::ffff:127.0.0.1]/")` oddaje host `::ffff:7f00:1`, więc
+  // wzorzec szukający kropek nie widział adresu wewnętrznego w środku.
+  it("flags IPv4 hidden in IPv6, whatever the spelling", () => {
+    for (const ip of [
+      "::ffff:7f00:1", // 127.0.0.1
+      "::ffff:a9fe:a9fe", // 169.254.169.254
+      "0:0:0:0:0:FFFF:0A00:0001", // 10.0.0.1
+      "::7f00:1", // zgodne z IPv4 (::/96)
+      "::ffff:0:7f00:1", // SIIT
+      "64:ff9b::a9fe:a9fe", // NAT64
+      "64:ff9b::169.254.169.254",
+      "64:ff9b:1::a9fe:a9fe",
+      "2002:a9fe:a9fe::1", // 6to4
+      "2001:0:4136:e378:8000:63bf:3fff:fdd2", // Teredo
+    ]) {
+      expect(isPrivateOrReservedIp(ip), ip).toBe(true);
+    }
+  });
+
+  it("flags whole reserved IPv6 ranges, not only their first address", () => {
+    for (const ip of ["fe90::1", "febf::1", "fec0::1", "ff02::1", "fe80::1%eth0", "2001:db8::1"]) {
+      expect(isPrivateOrReservedIp(ip), ip).toBe(true);
+    }
+  });
+
+  it("allows public IPv6 and IPv4-mapped public addresses", () => {
+    for (const ip of [
+      "2606:4700:4700::1111",
+      "2001:4860:4860::8888",
+      "2a00:1450:4001:82a::200e",
+      "::ffff:8.8.8.8",
+      "::ffff:808:808",
+    ]) {
+      expect(isPrivateOrReservedIp(ip), ip).toBe(false);
+    }
   });
 
   it("refuses anything that is not a recognisable IP", () => {
@@ -59,6 +92,9 @@ describe("assertPublicHttpUrl (paths that never touch DNS)", () => {
       "https://127.0.0.1/",
       "https://10.0.0.1/",
       "https://[::1]/",
+      "https://[::ffff:127.0.0.1]/",
+      "https://[::ffff:169.254.169.254]/latest/meta-data/",
+      "https://[64:ff9b::a9fe:a9fe]/latest/meta-data/",
     ]) {
       await expect(assertPublicHttpUrl(u)).rejects.toThrow(/blocked_url:ip/);
     }

@@ -1,7 +1,7 @@
 import { adminPageHead } from "@/lib/adminPageHead";
 import { DateInput } from "@/components/ui/date-input";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -34,6 +34,9 @@ import { LangCoverageBadges } from "@/components/admin/atoms/LangCoverageBadges"
 import { StatusBadge } from "@/components/admin/atoms/StatusBadge";
 import { useTenantAuthors, authorLabel } from "@/components/admin/hooks/useTenantAuthors";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   POSTS_LIST_COLUMNS,
   POSTS_LIST_INVALIDATE_KEYS,
@@ -73,8 +76,8 @@ import {
 export const Route = createFileRoute("/admin/posts")({
   head: () =>
     adminPageHead(
-      "Posts",
-      "Manage articles and publication dates. New European Strategies administration.",
+      "Wpisy",
+      "Artykuły redakcji: statusy, wersje językowe, terminy publikacji i kosz.",
     ),
   component: PostsLayout,
 });
@@ -107,6 +110,8 @@ function PostsList() {
   const [authorFilter, setAuthorFilter] = useState<string>("all");
   const [trashFrom, setTrashFrom] = useState("");
   const [trashTo, setTrashTo] = useState("");
+  const trashFromId = useId();
+  const trashToId = useId();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   // Debounce the search box so server-side filtering fires per pause, not per
@@ -148,7 +153,13 @@ function PostsList() {
     ],
   );
 
-  const { data: postsResult, isLoading } = useQuery({
+  const {
+    data: postsResult,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     enabled: !!tenantId,
     placeholderData: keepPreviousData,
     queryKey: postsListQueryKey(tenantId, filters),
@@ -361,7 +372,7 @@ function PostsList() {
     if (!ids.length) return;
     try {
       const res = await migrate$({ data: { ids } });
-      toast.success(`Skonwertowano: ${res.migrated}/${res.total}`);
+      toast.success(t("admin.bulkResult.migrated", { migrated: res.migrated, total: res.total }));
       clear();
       invalidate();
     } catch (e) {
@@ -386,74 +397,70 @@ function PostsList() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{t("admin.posts.title")}</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {total} {t("admin.posts.count")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/admin/import-wordpress">
-            <Button size="sm" variant="outline" className="text-xs">
-              {t("admin.posts.import_wp")}
+    <>
+      <AdminPageHeader
+        title={t("admin.posts.title")}
+        description={isError ? undefined : t("admin.posts.total", { count: total })}
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link to="/admin/import-wordpress">{t("admin.posts.import_wp")}</Link>
             </Button>
-          </Link>
-          <Link to="/admin/posts/calendar">
-            <Button size="sm" variant="outline">
-              <CalendarDays className="w-4 h-4 mr-1.5" />
-              {t("admin.calendar.title")}
+            <Button asChild variant="outline">
+              <Link to="/admin/posts/calendar">
+                <CalendarDays aria-hidden="true" />
+                {t("admin.calendar.title")}
+              </Link>
             </Button>
-          </Link>
-          <Link to="/admin/posts/new">
-            <Button size="sm">
-              <Plus className="w-4 h-4 mr-1.5" /> {t("admin.posts.new")}
+            <Button asChild>
+              <Link to="/admin/posts/new">
+                <Plus aria-hidden="true" />
+                {t("admin.posts.new")}
+              </Link>
             </Button>
-          </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <Tabs
-        value={view}
-        onValueChange={(v) => {
-          setView(v as PostsListView);
-          clear();
-        }}
-        className="mb-3"
-      >
-        <TabsList className="h-8">
-          <TabsTrigger value="active" className="text-xs h-7">
-            {t("admin.list.tabs.all")}
-          </TabsTrigger>
-          <TabsTrigger value="trash" className="text-xs h-7">
-            {t("admin.list.tabs.trash")}
-            {typeof trashCount === "number" && trashCount > 0 ? ` (${trashCount})` : ""}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {shouldShowParityGap(view, missingEnCount) && (
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(PARITY_GAP_FILTERS.status);
-            setLangFilter(PARITY_GAP_FILTERS.lang);
-            setPage(PARITY_GAP_FILTERS.page);
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Tabs
+          value={view}
+          onValueChange={(v) => {
+            setView(v as PostsListView);
+            clear();
           }}
-          className="mb-3 inline-flex items-center gap-2 rounded-[6px] border border-brand/40 bg-brand/10 px-3 py-1.5 text-xs text-brand-ink dark:text-brand hover:bg-brand/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            {t("admin.list.enParityGap", {
-              count: missingEnCount,
-            })}
-          </span>
-          <span className="font-medium underline underline-offset-2">
-            {t("admin.list.enParityShow")}
-          </span>
-        </button>
-      )}
+          <TabsList className="w-auto">
+            <TabsTrigger value="active">{t("admin.list.tabs.all")}</TabsTrigger>
+            <TabsTrigger value="trash">
+              {t("admin.list.tabs.trash")}
+              {typeof trashCount === "number" && trashCount > 0 ? ` (${trashCount})` : ""}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {shouldShowParityGap(view, missingEnCount) && (
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter(PARITY_GAP_FILTERS.status);
+              setLangFilter(PARITY_GAP_FILTERS.lang);
+              setPage(PARITY_GAP_FILTERS.page);
+            }}
+            className="inline-flex min-h-(--form-field-height) items-center gap-2 rounded-md border border-brand/40 bg-brand/10 px-3 py-1 text-left text-xs leading-snug text-brand-ink transition-colors hover:bg-brand/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand"
+          >
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {t("admin.list.enParityGap", {
+                count: missingEnCount,
+              })}
+            </span>
+            <span className="font-medium underline underline-offset-2">
+              {t("admin.list.enParityShow")}
+            </span>
+          </button>
+        )}
+      </div>
 
       <AdminListToolbar
         search={search}
@@ -469,50 +476,56 @@ function PostsList() {
         authors={authorsQ.data ?? []}
         resultsCount={total}
         totalCount={viewCount}
+        extraRight={
+          isTrash ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={trashFromId} className="text-muted-foreground">
+                {t("admin.list.deletedFrom")}
+              </label>
+              <DateInput
+                id={trashFromId}
+                type="date"
+                value={trashFrom}
+                onChange={(e) => setTrashFrom(e.target.value)}
+                className="w-36"
+              />
+              <label htmlFor={trashToId} className="text-muted-foreground">
+                {t("admin.list.deletedTo")}
+              </label>
+              <DateInput
+                id={trashToId}
+                type="date"
+                value={trashTo}
+                onChange={(e) => setTrashTo(e.target.value)}
+                className="w-36"
+              />
+            </div>
+          ) : undefined
+        }
       />
 
-      {isTrash && (
-        <div className="flex flex-wrap items-end gap-2 mb-3">
-          <div className="flex flex-col">
-            <label className="text-[10px] uppercase text-muted-foreground mb-1">
-              {t("admin.list.deletedFrom")}
-            </label>
-            <DateInput
-              type="date"
-              value={trashFrom}
-              onChange={(e) => setTrashFrom(e.target.value)}
-              className="text-xs"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-[10px] uppercase text-muted-foreground mb-1">
-              {t("admin.list.deletedTo")}
-            </label>
-            <DateInput
-              type="date"
-              value={trashTo}
-              onChange={(e) => setTrashTo(e.target.value)}
-              className="text-xs"
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
         {isTrash ? (
           selected.size > 0 ? (
-            <div className="flex items-center gap-2 p-2 border-b border-border bg-muted/30 text-xs">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 p-2 text-xs">
               <span className="px-2">
                 {t("admin.list.selected")}: {selected.size}
               </span>
-              <Button size="sm" variant="outline" onClick={onBulkRestore} className="h-7 text-xs">
-                <Undo2 className="w-3.5 h-3.5 mr-1.5" /> {t("admin.list.restore")}
+              <Button variant="outline" onClick={onBulkRestore}>
+                <Undo2 aria-hidden="true" /> {t("admin.list.restore")}
               </Button>
-              <Button size="sm" variant="destructive" onClick={onBulkPurge} className="h-7 text-xs">
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" /> {t("admin.list.purge")}
+              <Button variant="destructive" onClick={onBulkPurge}>
+                <Trash2 aria-hidden="true" /> {t("admin.list.purge")}
               </Button>
-              <Button size="sm" variant="ghost" onClick={clear} className="ml-auto h-7">
-                <X className="w-3.5 h-3.5" />
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={clear}
+                className="ml-auto"
+                aria-label={t("admin.list.clear")}
+                title={t("admin.list.clear")}
+              >
+                <X aria-hidden="true" />
               </Button>
             </div>
           ) : null
@@ -527,15 +540,26 @@ function PostsList() {
           />
         )}
         {isLoading ? (
-          <div className="p-8 text-center text-muted-foreground text-xs">…</div>
+          <div role="status" aria-label={t("admin.loading")} className="space-y-2 p-2">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <Skeleton key={row} className="h-9 w-full" />
+            ))}
+          </div>
+        ) : isError ? (
+          <AdminLoadError onRetry={() => void refetch()} retrying={isFetching} />
         ) : !total ? (
-          <div className="p-10 text-center text-muted-foreground text-sm">
-            {t(emptyStateKey(view, viewCount))}
+          <div className="flex flex-col items-center gap-3 p-10 text-center text-muted-foreground">
+            <p className="m-0">{t(emptyStateKey(view, viewCount))}</p>
+            {emptyStateKey(view, viewCount) === "admin.posts.empty" ? (
+              <Button asChild variant="outline">
+                <Link to="/admin/posts/new">{t("admin.posts.new")}</Link>
+              </Button>
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground tracking-wide">
+              <thead>
                 <tr>
                   <th className="p-2 w-8">
                     <Checkbox
@@ -551,7 +575,9 @@ function PostsList() {
                   <th className="text-left p-2 w-[150px] hidden md:table-cell">
                     {isTrash ? t("admin.list.deletedAt") : t("admin.posts.updated")}
                   </th>
-                  <th className="p-2 w-[90px]" />
+                  <th className="w-[110px] p-2">
+                    <span className="sr-only">{t("admin.list.actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -581,7 +607,7 @@ function PostsList() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-muted-foreground truncate max-w-[420px]">
+                            <div className="max-w-[420px] truncate text-[11px] text-muted-foreground">
                               /{p.slug}
                             </div>
                           </>
@@ -592,14 +618,14 @@ function PostsList() {
                             search={{ lang: viewLang }}
                             className="block group"
                           >
-                            <div className="font-medium text-[13px] truncate max-w-[420px] text-[#231f20] dark:text-[#F8F6F4] group-hover:text-[#FA9346] group-hover:underline underline-offset-2">
+                            <div className="max-w-[420px] truncate text-[13px] font-medium text-foreground underline-offset-2 group-hover:text-brand-ink group-hover:underline dark:group-hover:text-brand">
                               {rowTitleOf(p, viewLang) ?? (
                                 <span className="italic text-muted-foreground">
                                   - {t("admin.list.untitled")} -
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-[#231f20] dark:text-[#F8F6F4] truncate max-w-[420px] group-hover:text-[#FA9346] group-hover:underline">
+                            <div className="max-w-[420px] truncate text-[11px] text-muted-foreground">
                               /{p.slug}
                             </div>
                           </Link>
@@ -645,53 +671,57 @@ function PostsList() {
                           {isTrash ? (
                             <>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
                                 title={t("admin.list.restore")}
+                                aria-label={t("admin.list.restore")}
                                 onClick={() => restoreOne(p.id, dialogTitleOf(p, viewLang))}
                               >
-                                <Undo2 className="w-3.5 h-3.5" />
+                                <Undo2 aria-hidden="true" />
                               </Button>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
+                                className="text-destructive"
                                 title={t("admin.list.purge")}
+                                aria-label={t("admin.list.purge")}
                                 onClick={() => purgeOne(p.id, dialogTitleOf(p, viewLang))}
                               >
-                                <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                <Trash2 aria-hidden="true" />
                               </Button>
                             </>
                           ) : (
                             <>
-                              <Link
-                                to="/admin/posts/$slug"
-                                params={{ slug: p.slug }}
-                                search={{ lang: viewLang }}
-                              >
-                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0">
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </Button>
-                              </Link>
+                              <Button asChild size="icon" variant="ghost">
+                                <Link
+                                  to="/admin/posts/$slug"
+                                  params={{ slug: p.slug }}
+                                  search={{ lang: viewLang }}
+                                  title={t("admin.list.edit")}
+                                  aria-label={t("admin.list.edit")}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                </Link>
+                              </Button>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
                                 title={t("admin.list.duplicate")}
+                                aria-label={t("admin.list.duplicate")}
                                 disabled={duplicating === p.id}
                                 onClick={() => void duplicateOne(p.id)}
                               >
-                                <Copy className="w-3.5 h-3.5" />
+                                <Copy aria-hidden="true" />
                               </Button>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
+                                className="text-destructive"
                                 title={t("admin.list.toTrash")}
+                                aria-label={t("admin.list.toTrash")}
                                 onClick={() => del(p.id, dialogTitleOf(p, viewLang))}
                               >
-                                <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                <Trash2 aria-hidden="true" />
                               </Button>
                             </>
                           )}
@@ -702,15 +732,17 @@ function PostsList() {
                 })}
               </tbody>
             </table>
-            <AdminPagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
           </div>
         )}
+        {!isLoading && !isError && total > 0 ? (
+          <AdminPagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        ) : null}
       </div>
 
       <ConfirmDialog
@@ -719,6 +751,6 @@ function PostsList() {
           if (!o) setConfirmState(null);
         }}
       />
-    </div>
+    </>
   );
 }

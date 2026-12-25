@@ -25,14 +25,14 @@ export function GateProvenanceChip({ file, className }: GateProvenanceChipProps)
   return (
     <span
       className={cn(
-        "inline-flex h-5 max-w-full items-center gap-1 rounded-[6px] border border-border/60 bg-background px-1.5 text-[10px] text-muted-foreground",
+        "inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/60 bg-background px-1.5 text-[11px] leading-none text-muted-foreground",
         className,
       )}
       title={`${t("adminPermissions.gate.provenanceHint")} ${file}`}
     >
       <GitCommitVertical className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span className="sr-only">{t("adminPermissions.gate.provenance")}: </span>
-      <span className="truncate font-mono">{date ?? version}</span>
+      <span className="truncate font-mono leading-4">{date ?? version}</span>
     </span>
   );
 }

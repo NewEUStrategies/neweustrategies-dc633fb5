@@ -1,4 +1,5 @@
 import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // USTAWIENIA LOGOWANIA I REJESTRACJI (/admin/login-settings).
 //
@@ -9,8 +10,9 @@ import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // i pokazuje wynik. Pola (para PL/EN, obraz z podglądem, wiersz przełącznika)
 // są w `components/admin/auth/{atoms,molecules,organisms}`.
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { useState, useEffect, useMemo } from "react";
-import { useAuthSettingsQuery, useSaveAuthSettings } from "@/hooks/useAuthSettings";
+import { useMemo } from "react";
+import { useAdminAuthSettings } from "@/hooks/useAuthSettingsAdmin";
+import { useDraft } from "@/lib/admin/useSettings";
 import { AUTH_DEFAULTS, type AuthSettings } from "@/lib/authSettings";
 import {
   authSettingsSaveErrorKey,
@@ -61,16 +63,12 @@ function LoginSettingsPage() {
   // Ukrycie pozycji w nawigacji niczego nie chroni - adres wpisuje się z ręki,
   // więc trasa sama pilnuje roli super_admina.
   const { isSuperAdmin, loading } = useAuth();
-  const { settings: remote, isPending, isError } = useAuthSettingsQuery();
-  const save = useSaveAuthSettings();
-  const [s, setS] = useState<AuthSettings>(remote);
-
-  useEffect(() => {
-    setS(remote);
-  }, [remote]);
+  const { query, save, isSaving } = useAdminAuthSettings();
+  const [draft, setS] = useDraft(query.data);
+  const s = draft ?? AUTH_DEFAULTS;
 
   const update = <K extends keyof AuthSettings>(k: K, v: AuthSettings[K]) =>
-    setS((prev) => ({ ...prev, [k]: v }));
+    setS((prev) => prev && { ...prev, [k]: v });
 
   // DWA WIĄZANIA ZAMIAST PIĘĆDZIESIĘCIU DOMKNIĘĆ. Panel ma trzydzieści kilka
   // pól i każde miało własne `(v) => update("klucz", v)` - trzydzieści kilka
@@ -101,7 +99,7 @@ function LoginSettingsPage() {
       return;
     }
     try {
-      await save.mutateAsync(s);
+      await save(s);
       toast.success(adminToast.saved());
     } catch (e) {
       // Surowy komunikat Postgresa wystawiłby nazwy tabel i polityk osobie,
@@ -115,35 +113,40 @@ function LoginSettingsPage() {
   // AWARIA ODCZYTU NIE MOŻE WYGLĄDAĆ JAK „nic nie ustawiono". Panel pokazujący
   // wtedy domyślne zaprasza administratora do zapisania ich na wierzch wartości,
   // których po prostu nie zdołał odczytać - i to jest zapis nieodwracalny.
-  if (isError) {
+  if (query.isError && !query.data) {
     return (
       <div className="w-full space-y-4">
-        <h1 className="font-display text-2xl font-bold">{t("adminLoginSettings.pageTitle")}</h1>
+        <AdminPageHeader title={t("adminLoginSettings.pageTitle")} />
         <p
           role="alert"
           className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
         >
           {t("adminLoginSettings.loadFailed")}
         </p>
+        <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          {t("common.retry")}
+        </Button>
       </div>
     );
   }
-  if (isPending) return null;
+  if (!draft) return null;
 
   return (
     <div className="w-full space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">{t("adminLoginSettings.pageTitle")}</h1>
-        <div className="flex gap-2">
-          <RestoreDefaultsButton
-            onRestore={() => setS(AUTH_DEFAULTS)}
-            label={t("adminLoginSettings.reset")}
-          />
-          <Button onClick={submit} disabled={save.isPending}>
-            {save.isPending ? t("adminLoginSettings.saving") : t("adminLoginSettings.saveChanges")}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("adminLoginSettings.pageTitle")}
+        actions={
+          <>
+            <RestoreDefaultsButton
+              onRestore={() => setS(AUTH_DEFAULTS)}
+              label={t("adminLoginSettings.reset")}
+            />
+            <Button onClick={submit} disabled={isSaving}>
+              {isSaving ? t("adminLoginSettings.saving") : t("adminLoginSettings.saveChanges")}
+            </Button>
+          </>
+        }
+      />
 
       <AuthSettingsIssueList issues={issues} />
 
@@ -159,7 +162,11 @@ function LoginSettingsPage() {
             title={t("adminLoginSettings.popupEnableTitle")}
             description={t("adminLoginSettings.popupEnableDesc")}
           >
-            <Switch checked={s.popup_enabled} onCheckedChange={bind("popup_enabled")} />
+            <Switch
+              aria-label={t("adminLoginSettings.popupEnableTitle")}
+              checked={s.popup_enabled}
+              onCheckedChange={bind("popup_enabled")}
+            />
           </SettingToggleCard>
           <BilingualTextField
             label={t("adminLoginSettings.heading")}
@@ -301,6 +308,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.bgColorLabel")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.bgColorLabel")}
                 value={s.login_bg_color}
                 onChange={bindText("login_bg_color")}
                 placeholder="#0a0a0a"
@@ -312,6 +320,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.privacyLink")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.privacyLink")}
                 value={s.privacy_url}
                 onChange={bindText("privacy_url")}
                 placeholder="/polityka-prywatnosci"
@@ -320,6 +329,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.termsLink")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.termsLink")}
                 value={s.terms_url}
                 onChange={bindText("terms_url")}
                 placeholder="/regulamin"
@@ -331,6 +341,7 @@ function LoginSettingsPage() {
             description={t("adminLoginSettings.langSwitchDesc")}
           >
             <Switch
+              aria-label={t("adminLoginSettings.langSwitchTitle")}
               checked={s.show_language_switcher}
               onCheckedChange={bind("show_language_switcher")}
             />
@@ -338,6 +349,7 @@ function LoginSettingsPage() {
           <div>
             <Label>{t("adminLoginSettings.formPosition")}</Label>
             <AdminSelect
+              aria-label={t("adminLoginSettings.formPosition")}
               className="w-full mt-1 border rounded p-2 bg-background"
               value={s.login_position}
               // Straznik zamiast rzutowania: `e.target.value` jest `string`,
@@ -356,12 +368,17 @@ function LoginSettingsPage() {
             </p>
           </div>
           <SettingToggleCard title={t("adminLoginSettings.backHomeTitle")} description="">
-            <Switch checked={s.show_back_to_home} onCheckedChange={bind("show_back_to_home")} />
+            <Switch
+              aria-label={t("adminLoginSettings.backHomeTitle")}
+              checked={s.show_back_to_home}
+              onCheckedChange={bind("show_back_to_home")}
+            />
           </SettingToggleCard>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>{t("adminLoginSettings.customLoginUrl")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.customLoginUrl")}
                 value={s.custom_login_url}
                 onChange={bindText("custom_login_url")}
                 placeholder="/membership/login"
@@ -373,6 +390,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.logoutRedirect")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.logoutRedirect")}
                 value={s.logout_redirect_url}
                 onChange={bindText("logout_redirect_url")}
                 placeholder="/"
@@ -389,7 +407,11 @@ function LoginSettingsPage() {
             title={t("adminLoginSettings.publicSignupTitle")}
             description={t("adminLoginSettings.publicSignupDesc")}
           >
-            <Switch checked={s.allow_public_signup} onCheckedChange={bind("allow_public_signup")} />
+            <Switch
+              aria-label={t("adminLoginSettings.publicSignupTitle")}
+              checked={s.allow_public_signup}
+              onCheckedChange={bind("allow_public_signup")}
+            />
           </SettingToggleCard>
           <BilingualTextField
             label={t("adminLoginSettings.signinLabel")}

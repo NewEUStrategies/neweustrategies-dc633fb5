@@ -10,7 +10,10 @@ import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 
 import { ensureI18n } from "@/lib/i18n-admin-dashboard";
+import { useAuth } from "@/hooks/useAuth";
 import { AdminBiStrip } from "@/components/admin/analytics/AdminBiStrip";
+import { AuthorHome } from "@/components/admin/dashboard/AuthorHome";
+import { adminPageHead } from "@/lib/adminPageHead";
 
 const loadAdminDashboard = () => import("@/components/admin/dashboard/AdminDashboard");
 
@@ -65,6 +68,7 @@ export const Route = createFileRoute("/admin/")({
     if (typeof document === "undefined") return;
     void loadAdminDashboard().catch(() => undefined);
   },
+  head: () => adminPageHead("Kokpit", "Ruch, sprzedaż, marketing i społeczność w jednym miejscu."),
   component: Dashboard,
 });
 
@@ -93,6 +97,9 @@ function Dashboard() {
   // Słownik rejestrujemy JUŻ W TRASIE, nie dopiero w leniwym komponencie -
   // inaczej migotka pod spodem wypisałaby surowy klucz zamiast "Wczytywanie".
   ensureI18n();
+  const { isAdmin, roles } = useAuth();
+  // Raporty oddaje `admin_dashboard_tenant` - wyłącznie administratorowi i redaktorowi.
+  const seesReports = roles.includes("admin") || roles.includes("editor");
 
   // ZASIĘG TYPOGRAFII MOTYWU STOI NA TRASIE, nie w leniwym komponencie, i to
   // jest różnica zachowania, a nie porządki. Wewnątrz `AdminDashboard` obejmuje
@@ -102,15 +109,20 @@ function Dashboard() {
   // korzeniem widoku.
   return (
     <div data-theme-typography>
-      <Suspense fallback={<Fallback />}>
-        <AdminDashboard />
-      </Suspense>
+      {seesReports ? (
+        <Suspense fallback={<Fallback />}>
+          <AdminDashboard />
+        </Suspense>
+      ) : (
+        <AuthorHome />
+      )}
 
       {/* KONDYCJA PLATFORMY zostaje na dole i zostaje świadomie: Web Vitals
           i błędy przeglądarki to jedyny sygnał, że strona, której ruch pokazuje
           pulpit, w ogóle działa. Nad nimi stoją teraz pytania biznesowe, a nie
-          odwrotnie - ale usunięcie ich byłoby stratą, nie uproszczeniem. */}
-      <AdminBiStrip days={14} className="mt-6" />
+          odwrotnie - ale usunięcie ich byłoby stratą, nie uproszczeniem.
+          Pomiary (`web_vitals`) czyta tylko administrator; redaktor widziałby zera. */}
+      {isAdmin ? <AdminBiStrip days={14} className="mt-6" /> : null}
     </div>
   );
 }

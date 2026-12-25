@@ -32,6 +32,8 @@ export interface PaymentOrderRow {
   /** Brak = sesja u operatora nigdy nie została powiązana z zamówieniem. */
   sessionId: string | null;
   amountCents: number;
+  /** Zwrócona część - przy zwrocie częściowym status zostaje `paid`. */
+  refundedCents: number;
   currency: string;
   planId: string | null;
   /**
@@ -45,12 +47,16 @@ export interface PaymentOrderRow {
   buyerEmail: string | null;
 }
 
+/** Liczniki z CAŁEJ tabeli po filtrze, nie z wczytanej strony. */
 export interface PaymentOrdersSummary {
+  /** Zamówienia pasujące do filtra - podstawa stronicowania. */
   total: number;
-  /** Zamówienia „wiszące": pending/processing bez identyfikatora sesji. */
+  /**
+   * Zamówienia „wiszące": pending/processing bez identyfikatora sesji. Liczone
+   * w całym środowisku niezależnie od filtra statusu - to alarm o przerwanej
+   * kasie, nie opis bieżącej listy.
+   */
   stuck: number;
-  paid: number;
-  failed: number;
 }
 
 /**
@@ -78,6 +84,7 @@ type OrderRecord = Pick<
   | "environment"
   | "provider_session_id"
   | "amount_cents"
+  | "refunded_amount_cents"
   | "currency"
   | "plan_id"
   | "user_id"
@@ -88,29 +95,41 @@ type OrderRecord = Pick<
 type PlanNameRecord = Pick<Tables<"access_plans">, "id" | "name_pl" | "name_en">;
 
 const SELECT =
-  "id, created_at, paid_at, status, kind, provider, environment, provider_session_id, amount_cents, currency, plan_id, user_id, receipt_email";
+  "id, created_at, paid_at, status, kind, provider, environment, provider_session_id, amount_cents, refunded_amount_cents, currency, plan_id, user_id, receipt_email";
 
 export async function loadPaymentOrders(
   supabase: SupabaseClient,
   options: {
     status: PaymentOrderStatusFilter;
     limit: number;
+    offset?: number;
     environment?: PaymentOrderEnvironmentFilter;
   },
 ): Promise<{ rows: PaymentOrderRow[]; summary: PaymentOrdersSummary }> {
+  const offset = options.offset ?? 0;
   let query = supabase
     .from("payment_orders")
-    .select(SELECT)
+    .select(SELECT, { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(options.limit);
+    // Klucz rozstrzyga remisy daty - bez niego strony gubią i powtarzają wiersze.
+    .order("id")
+    .range(offset, offset + options.limit - 1);
   if (options.status !== "all") query = query.eq("status", options.status);
-  // Zawężenie po środowisku idzie DO BAZY, a nie do pamięci: `limit` musi
-  // działać na wierszach już odsianych, inaczej okno 200 wierszy zapełniają
-  // zamówienia z piaskownicy, zanim ktokolwiek je odfiltruje.
+  // Zawężenie po środowisku idzie DO BAZY, a nie do pamięci: strona musi
+  // powstać z wierszy już odsianych, inaczej zapełniają ją zamówienia
+  // z piaskownicy, zanim ktokolwiek je odfiltruje.
   if (options.environment) query = query.eq("environment", options.environment);
 
-  const { data, error } = await query;
+  let stuckQuery = supabase
+    .from("payment_orders")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["pending", "processing"])
+    .is("provider_session_id", null);
+  if (options.environment) stuckQuery = stuckQuery.eq("environment", options.environment);
+
+  const [{ data, error, count }, stuck] = await Promise.all([query, stuckQuery]);
   if (error) throw error;
+  if (stuck.error) throw stuck.error;
   const records = data as OrderRecord[];
 
   const planIds = [...new Set(records.map((r) => r.plan_id).filter((v): v is string => !!v))];
@@ -143,6 +162,7 @@ export async function loadPaymentOrders(
     environment: r.environment,
     sessionId: r.provider_session_id,
     amountCents: r.amount_cents,
+    refundedCents: r.refunded_amount_cents,
     currency: r.currency,
     planId: r.plan_id,
     planNamePl: r.plan_id ? (planNames.get(r.plan_id)?.pl ?? null) : null,
@@ -151,14 +171,8 @@ export async function loadPaymentOrders(
     buyerEmail: r.receipt_email,
   }));
 
-  const summary: PaymentOrdersSummary = {
-    total: rows.length,
-    stuck: rows.filter(
-      (r) => (r.status === "pending" || r.status === "processing") && r.sessionId === null,
-    ).length,
-    paid: rows.filter((r) => r.status === "paid").length,
-    failed: rows.filter((r) => r.status === "failed").length,
+  return {
+    rows,
+    summary: { total: count ?? offset + rows.length, stuck: stuck.count ?? 0 },
   };
-
-  return { rows, summary };
 }

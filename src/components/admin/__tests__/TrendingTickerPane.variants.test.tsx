@@ -8,8 +8,7 @@
 //   1. ZAPIS SCALA, A NIE NADPISUJE. `value` nagłówka trzyma też inne sekcje
 //      (nawigacja, logo); zapis paska, który zgubiłby obce klucze, kasuje
 //      konfigurację całego nagłówka jednym kliknięciem. Dlatego asercja czyta
-//      PEŁEN ładunek `upsert` razem z `onConflict: "tenant_id,key"` (bez tego
-//      klucza wielodostępność wstawiałaby duplikaty wierszy zamiast aktualizacji).
+//      PEŁEN wiersz, a obce klucze zmieniają się w bazie już po odczycie panelu.
 //   2. HISTORIA (cofnij/ponów/anuluj + skróty Ctrl/Cmd) jest jedyną siatką
 //      bezpieczeństwa redaktora - panel nie ma potwierdzeń, a „Anuluj zmiany”
 //      wraca do stanu OSTATNIO ZAPISANEGO, nie do domyślnego.
@@ -37,33 +36,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useEffect } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { fail, ok, supabaseFromStub } from "@/test/supabase";
+import { ok, supabaseFromStub } from "@/test/supabase";
 import type { RecordedChain, SupabaseResult } from "@/test/supabase";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
 import type { TickerPreviewSink } from "@/test/ticker/tickerPaneStubs";
 import type { TickerConfig } from "@/lib/views/headerTickerQuery";
 import type { TickerSettings } from "@/lib/views/tickerVariants";
 
-/** Wiersz, jaki panel wysyła do `site_settings` przez `upsert`. */
-interface SavedRow {
-  key: string;
-  value: Record<string, unknown>;
-}
-
 const h = vi.hoisted(() => ({
   /** Język panelu (czytany getterem, jak realna instancja i18next). */
   language: "pl",
-  /** Zawartość `site_settings.header.value` w atrapie bazy. */
-  headerValue: {} as Record<string, unknown>,
-  /** Gdy `true`, odczyt ustawień kończy się błędem PostgREST. */
-  headerReadFails: false,
-  /** Gdy `true`, w `site_settings` NIE MA jeszcze wiersza `header`. */
-  headerRowMissing: false,
-  /** Komunikat błędu zapisu (null = zapis się udaje). */
-  saveError: null as string | null,
+  isAdmin: true,
   /** Bramka opóźniająca zapis - do obserwacji stanu „Zapisywanie…”. */
   saveGate: null as Promise<void> | null,
-  /** Wszystkie wiersze wysłane przez `upsert`, w kolejności. */
-  saved: [] as SavedRow[],
   toastSuccess: vi.fn<(message: string) => void>(),
   toastInfo: vi.fn<(message: string) => void>(),
   toastErrorToast: vi.fn<(message: string) => void>(),
@@ -71,6 +56,10 @@ const h = vi.hoisted(() => ({
   preview: { renders: [], mounts: 0 } as TickerPreviewSink,
   /** Podstawiane po imporcie - patrz komentarz przy atrapie klienta. */
   from: null as ((table: string) => unknown) | null,
+}));
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: h.isAdmin, isSuperAdmin: false, roles: [] }),
 }));
 
 vi.mock("react-i18next", async () =>
@@ -119,7 +108,7 @@ import { TrendingTickerPane } from "@/components/admin/TrendingTickerPane";
 const db = supabaseFromStub();
 h.from = db.from;
 
-const HEADER_KEY = ["site_settings", "header"];
+const HEADER_KEY = ["site_settings", "header", "admin"];
 const POSTS_KEY = ["ticker_post_options"];
 
 /** Ustawienia z dwoma nazwanymi wariantami + OBCA sekcja nagłówka do scalenia. */
@@ -144,23 +133,12 @@ function headerWithVariants(): Record<string, unknown> {
   };
 }
 
+/** Tabela ustawień w pamięci: zapis panelu czyta się z niej z powrotem. */
+let settings: SiteSettingsTable = siteSettingsTable();
+
 function headerResponder(chain: RecordedChain): SupabaseResult | Promise<SupabaseResult> {
-  const upsert = chain.argsOf("upsert");
-  if (upsert) {
-    const row = upsert[0] as SavedRow;
-    h.saved.push(row);
-    const finish = (): SupabaseResult => {
-      if (h.saveError) return fail(h.saveError);
-      // Atrapa zachowuje się jak baza: po zapisie odczyt oddaje NOWĄ wartość,
-      // więc unieważnienie cache nie cofa właśnie zapisanych zmian.
-      h.headerValue = row.value;
-      return ok(null);
-    };
-    return h.saveGate ? h.saveGate.then(finish) : finish();
-  }
-  if (h.headerReadFails) return fail("permission denied for table site_settings", "42501");
-  if (h.headerRowMissing) return ok(null);
-  return ok({ value: h.headerValue });
+  if (chain.has("update") && h.saveGate) return h.saveGate.then(() => settings.respond(chain));
+  return settings.respond(chain);
 }
 
 /** Kolejne stany draftu widziane przez PUBLICZNY hak mostu (tak jak `Header`). */
@@ -190,7 +168,7 @@ async function renderPane() {
 
 /** Ładunek `trending` wysłany do bazy (domyślnie z ostatniego zapisu). */
 function savedSettings(index = -1): TickerSettings {
-  const row = h.saved.at(index);
+  const row = settings.writes.at(index);
   if (!row) throw new Error("test: nie zapisano żadnego wiersza site_settings");
   return row.value.trending as TickerSettings;
 }
@@ -213,15 +191,12 @@ function saveButton(): HTMLElement {
 
 beforeEach(() => {
   db.reset();
+  settings = siteSettingsTable({ header: {} });
   db.setResponse("site_settings", headerResponder);
   db.setResponse("posts", () => ok([{ id: "post-alfa", title_pl: "Alfa", title_en: "Alpha" }]));
   h.language = "pl";
-  h.headerValue = {};
-  h.headerReadFails = false;
-  h.headerRowMissing = false;
-  h.saveError = null;
+  h.isAdmin = true;
   h.saveGate = null;
-  h.saved.length = 0;
   h.preview.renders.length = 0;
   h.preview.mounts = 0;
   drafts.length = 0;
@@ -245,7 +220,7 @@ describe("TrendingTickerPane - stany bazowe i język panelu", () => {
   });
 
   it("stan Z DANYMI wczytuje warianty z ustawień i aktywuje zapisany", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
 
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
@@ -261,7 +236,7 @@ describe("TrendingTickerPane - stany bazowe i język panelu", () => {
   });
 
   it("PIERWSZE URUCHOMIENIE (brak wiersza w site_settings) też daje wariant domyślny", async () => {
-    h.headerRowMissing = true;
+    settings = siteSettingsTable();
     const view = await renderPane();
 
     expect(view.queryClient.getQueryState(HEADER_KEY)?.status).toBe("success");
@@ -269,14 +244,20 @@ describe("TrendingTickerPane - stany bazowe i język panelu", () => {
     expect(chips()).toHaveLength(1);
   });
 
-  it("stan BŁĘDU odczytu nie wywraca panelu - formularz stoi na wartościach domyślnych", async () => {
-    h.headerReadFails = true;
-    const view = await renderPane();
+  it("stan BŁĘDU odczytu daje komunikat z ponowieniem, a nie formularz z domyślnymi", async () => {
+    // Zapis takiego formularza kasował dawniej cały wiersz `header` razem z
+    // układem nagłówka, którego panel nie zdołał odczytać.
+    settings.put("header", headerWithVariants());
+    settings.readError = "permission denied for table site_settings";
+    await renderPane();
 
-    expect(view.queryClient.getQueryState(HEADER_KEY)?.status).toBe("error");
-    expect(nameInput()).toHaveValue("Domyślny");
-    expect(screen.getByLabelText("Liczba wpisów")).toHaveValue(8);
-    expect(h.toastError).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(screen.queryByLabelText("Nazwa wariantu")).not.toBeInTheDocument();
+    expect(screen.getByTestId("draft-source")).toHaveTextContent("-");
+
+    settings.readError = null;
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
   });
 
   it("wariant EN podmienia CAŁY słownik panelu, nie tylko tytuł", async () => {
@@ -332,7 +313,7 @@ describe("TrendingTickerPane - warianty", () => {
   });
 
   it("duplikuje AKTYWNY wariant razem z konfiguracją, a kolory kopiuje głęboko", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -342,7 +323,7 @@ describe("TrendingTickerPane - warianty", () => {
     expect(screen.getByLabelText("Liczba wpisów")).toHaveValue(5);
 
     fireEvent.click(saveButton());
-    await waitFor(() => expect(h.saved).toHaveLength(1));
+    await waitFor(() => expect(settings.writes).toHaveLength(1));
     const [redakcja, weekend, kopia] = savedSettings().variants;
     expect([redakcja.name, weekend.name, kopia.name]).toEqual([
       "Redakcja",
@@ -357,7 +338,7 @@ describe("TrendingTickerPane - warianty", () => {
   });
 
   it("przełącza aktywny wariant pigułką - formularz pokazuje JEGO ustawienia", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -369,21 +350,21 @@ describe("TrendingTickerPane - warianty", () => {
   });
 
   it("edycja pola konfiguracji dotyka WYŁĄCZNIE wariantu aktywnego", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
     fireEvent.change(screen.getByLabelText("Liczba wpisów"), { target: { value: "9" } });
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(h.saved).toHaveLength(1));
+    await waitFor(() => expect(settings.writes).toHaveLength(1));
     const [redakcja, weekend] = savedSettings().variants;
     expect(redakcja.config.limit).toBe(9);
     expect(weekend.config.limit).toBe(3);
   });
 
   it("zmiana nazwy jedzie do pigułki i do zapisu", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -391,12 +372,12 @@ describe("TrendingTickerPane - warianty", () => {
 
     expect(screen.getByRole("button", { name: /Poranek/ })).toBeInTheDocument();
     fireEvent.click(saveButton());
-    await waitFor(() => expect(h.saved).toHaveLength(1));
+    await waitFor(() => expect(settings.writes).toHaveLength(1));
     expect(savedSettings().variants[0].name).toBe("Poranek");
   });
 
   it("usuwa aktywny wariant i przenosi aktywność na pierwszy z pozostałych", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -410,7 +391,7 @@ describe("TrendingTickerPane - warianty", () => {
 
 describe("TrendingTickerPane - historia zmian", () => {
   it("cofa i ponawia pojedynczą zmianę, a przyciski pilnują końców stosu", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -481,7 +462,7 @@ describe("TrendingTickerPane - historia zmian", () => {
   });
 
   it("„Anuluj zmiany” wraca do stanu OSTATNIO ZAPISANEGO i czyści oba stosy", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -504,29 +485,46 @@ describe("TrendingTickerPane - historia zmian", () => {
 });
 
 describe("TrendingTickerPane - zapis", () => {
-  it("scala ładunek z obcymi sekcjami nagłówka i używa klucza konfliktu tenanta", async () => {
-    h.headerValue = headerWithVariants();
+  it("scala ładunek ze ŚWIEŻYM wierszem: układ zapisany obok zostaje", async () => {
+    settings.put("header", headerWithVariants());
     const view = await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
-    const invalidate = vi.spyOn(view.queryClient, "invalidateQueries");
+    settings.put("header", { ...headerWithVariants(), builder_data: { sections: ["nowe"] } });
 
     fireEvent.change(nameInput(), { target: { value: "Poranek" } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("Zapisano"));
-    const row = h.saved[0];
+    const row = settings.writes[0];
     expect(row.key).toBe("header");
     expect(row.value.nav).toEqual({ style: "wide" });
+    expect(row.value.builder_data).toEqual({ sections: ["nowe"] });
     expect(savedSettings().variants[0].name).toBe("Poranek");
-    // Ostatni łańcuch to już ODCZYT po unieważnieniu cache - klucza konfliktu
-    // szukamy w tym łańcuchu, który naprawdę zapisywał.
-    const upsertChain = db.chainsFor("site_settings").find((c) => c.has("upsert"));
-    expect(upsertChain?.argsOf("upsert")?.[1]).toEqual({ onConflict: "tenant_id,key" });
-    expect(invalidate.mock.calls.map(([arg]) => arg)).toEqual([
-      { queryKey: ["site_settings", "header"] },
-      { queryKey: ["site_settings_public", "all"] },
-      { queryKey: ["site_settings_public", "header"] },
-    ]);
+    // Strona czyta mapę zbiorczą - zapis podmienia ją od razu.
+    expect(view.queryClient.getQueryData(["site_settings_public", "all"])).toMatchObject({
+      header: { trending: { activeVariantId: "var-redakcja" } },
+    });
+  });
+
+  it("zapis BEZ zmian nie cofa wariantów zapisanych w drugiej karcie", async () => {
+    settings.put("header", headerWithVariants());
+    await renderPane();
+    await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
+    const other = headerWithVariants();
+    (other.trending as { activeVariantId: string }).activeVariantId = "var-weekend";
+    settings.put("header", other);
+
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("Zapisano"));
+    expect(settings.value("header")).toEqual(other);
+  });
+
+  it("rola bez prawa zapisu ma nieczynny przycisk", async () => {
+    h.isAdmin = false;
+    await renderPane();
+
+    expect(saveButton()).toBeDisabled();
   });
 
   it("udany zapis czyści historię i ustawia nową bazę dla anulowania", async () => {
@@ -539,18 +537,6 @@ describe("TrendingTickerPane - zapis", () => {
     expect(screen.getByRole("button", { name: "Cofnij" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Anuluj zmiany" })).toBeDisabled();
     expect(nameInput()).toHaveValue("Poranek");
-  });
-
-  it("zapis po nieudanym odczycie wysyła sam pasek, bez zmyślonej reszty nagłówka", async () => {
-    h.headerReadFails = true;
-    await renderPane();
-
-    fireEvent.change(nameInput(), { target: { value: "Poranek" } });
-    fireEvent.click(saveButton());
-
-    await waitFor(() => expect(h.saved).toHaveLength(1));
-    expect(Object.keys(h.saved[0].value)).toEqual(["trending"]);
-    expect(savedSettings().variants[0].name).toBe("Poranek");
   });
 
   it("w trakcie zapisu przycisk zmienia napis i jest zablokowany", async () => {
@@ -571,7 +557,7 @@ describe("TrendingTickerPane - zapis", () => {
   });
 
   it("odrzucony zapis idzie do toastError z kategorią zapisu, bez toastu sukcesu", async () => {
-    h.saveError = "new row violates row-level security policy";
+    settings.writeError = "new row violates row-level security policy";
     await renderPane();
 
     fireEvent.change(nameInput(), { target: { value: "Poranek" } });
@@ -590,7 +576,7 @@ describe("TrendingTickerPane - zapis", () => {
 
 describe("TrendingTickerPane - most podglądu (draft do nagłówka)", () => {
   it("rozgłasza bieżącą, NIEZAPISANĄ konfigurację i kasuje ją przy odmontowaniu", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     const view = await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 
@@ -609,7 +595,7 @@ describe("TrendingTickerPane - most podglądu (draft do nagłówka)", () => {
   });
 
   it("podgląd dostaje konfigurację aktywnego wariantu i przemontowuje się po zmianie", async () => {
-    h.headerValue = headerWithVariants();
+    settings.put("header", headerWithVariants());
     await renderPane();
     await waitFor(() => expect(nameInput()).toHaveValue("Redakcja"));
 

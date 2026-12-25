@@ -147,6 +147,7 @@ export function PostSettingsCard({
       <div>
         <Label>{t("admin.posts.readMinutes")}</Label>
         <Input
+          aria-label={t("admin.posts.readMinutes")}
           type="number"
           value={form.read_minutes ?? ""}
           onChange={(e) => set("read_minutes", e.target.value ? Number(e.target.value) : null)}

@@ -188,6 +188,7 @@ export function SuppressionTable({ locale }: SuppressionTableProps) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("adminDeliverability.list.searchPlaceholder")}
             placeholder={t("adminDeliverability.list.searchPlaceholder")}
             className="icon-input"
           />

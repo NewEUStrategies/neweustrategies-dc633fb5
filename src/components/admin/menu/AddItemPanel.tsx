@@ -245,6 +245,7 @@ function PickList({
       <Input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
+        aria-label={t("admin.menu.searchPlaceholder")}
         placeholder={t("admin.menu.searchPlaceholder")}
         className="text-xs"
       />
@@ -284,6 +285,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
       <div>
         <label className="text-[11px] font-medium text-muted-foreground">URL</label>
         <Input
+          aria-label="URL"
           value={href}
           onChange={(e) => setHref(e.target.value)}
           placeholder="https://... lub /sciezka"
@@ -294,13 +296,23 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
         <label className="text-[11px] font-medium text-muted-foreground">
           {t("admin.menu.labelPl")}
         </label>
-        <Input value={labelPl} onChange={(e) => setLabelPl(e.target.value)} className="text-xs" />
+        <Input
+          aria-label={t("admin.menu.labelPl")}
+          value={labelPl}
+          onChange={(e) => setLabelPl(e.target.value)}
+          className="text-xs"
+        />
       </div>
       <div>
         <label className="text-[11px] font-medium text-muted-foreground">
           {t("admin.menu.labelEn")}
         </label>
-        <Input value={labelEn} onChange={(e) => setLabelEn(e.target.value)} className="text-xs" />
+        <Input
+          aria-label={t("admin.menu.labelEn")}
+          value={labelEn}
+          onChange={(e) => setLabelEn(e.target.value)}
+          className="text-xs"
+        />
       </div>
       <Button
         size="sm"

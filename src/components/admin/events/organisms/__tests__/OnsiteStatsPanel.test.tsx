@@ -121,7 +121,7 @@ function pulpit(overrides: Partial<OnsiteStats> = {}): OnsiteStats {
     arrivedRegistered: 300,
     walkInTotal: 10,
     noShowTotal: 100,
-    attendanceRate: 0.75,
+    attendanceRate: 75,
     deniedTotal: 6,
     deniedByReason: { denied_registration_status: 4, wrong_event: 2 },
     repeatTotal: 12,
@@ -245,11 +245,11 @@ describe("kafelki - liczba z dziennika, nie z deklaracji", () => {
 });
 
 describe("frekwencja - procent albo myślnik, nigdy zmyślone zero", () => {
-  it("ułamek z bazy staje się procentem z jednym miejscem po przecinku", () => {
-    h.data = pulpit({ attendanceRate: 0.7534 });
+  it("procent z bazy (skala 0-100, jedno miejsce po przecinku) nie jest mnożony drugi raz", () => {
+    h.data = pulpit({ attendanceRate: 21.7 });
     panel();
 
-    expect(kafelek("attendanceRate")).toBe("75.3%");
+    expect(kafelek("attendanceRate")).toBe("21.7%");
   });
 
   it("BRAK MIANOWNIKA to „-”, a nie „0%”", () => {
@@ -269,7 +269,7 @@ describe("frekwencja - procent albo myślnik, nigdy zmyślone zero", () => {
   });
 
   it("komplet obecności to równe 100%, bez ogona zaokrąglenia", () => {
-    h.data = pulpit({ attendanceRate: 1 });
+    h.data = pulpit({ attendanceRate: 100 });
     panel();
 
     expect(kafelek("attendanceRate")).toBe("100%");

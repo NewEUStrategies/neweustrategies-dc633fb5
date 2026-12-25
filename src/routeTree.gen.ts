@@ -213,7 +213,7 @@ import { Route as ProfileTicketsRouteImport } from './routes/profile.tickets'
 import { Route as ProfilePortalRouteImport } from './routes/profile_.portal'
 import { Route as ProgramsIndexRouteImport } from './routes/programs.index'
 import { Route as ProgramsSlugRouteImport } from './routes/programs.$slug'
-import { Route as QaSlugRouteImport } from './routes/qa.$slug'
+import { Route as QaSlugRouteImport } from './routes/qa_.$slug'
 import { Route as RekrutacjaZgodaRouteImport } from './routes/rekrutacja.zgoda'
 import { Route as SeriesSlugRouteImport } from './routes/series.$slug'
 import { Route as SitemapsSectionRouteImport } from './routes/sitemaps.$section'
@@ -277,8 +277,8 @@ import { Route as AdminNewsletterOverviewRouteImport } from './routes/admin.news
 import { Route as AdminNewsletterPopupRouteImport } from './routes/admin.newsletter.popup'
 import { Route as AdminNewsletterSubscribersRouteImport } from './routes/admin.newsletter.subscribers'
 import { Route as AdminNewsletterSystemEmailsRouteImport } from './routes/admin.newsletter.system-emails'
-import { Route as AdminOrganizationsIdRouteImport } from './routes/admin.organizations.$id'
-import { Route as AdminOrganizationsNewRouteImport } from './routes/admin.organizations.new'
+import { Route as AdminOrganizationsIdRouteImport } from './routes/admin.organizations_.$id'
+import { Route as AdminOrganizationsNewRouteImport } from './routes/admin.organizations_.new'
 import { Route as AdminPagesSlugRouteImport } from './routes/admin.pages.$slug'
 import { Route as AdminPagesNewRouteImport } from './routes/admin.pages.new'
 import { Route as AdminPopupsIdRouteImport } from './routes/admin.popups.$id'
@@ -361,7 +361,7 @@ import { Route as EventsSlugSponsorReportRouteImport } from './routes/events.$sl
 import { Route as EventsSlugTicketRouteImport } from './routes/events.$slug_.ticket'
 import { Route as EventsInviteTokenRouteImport } from './routes/events_.invite.$token'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
-import { Route as NetworkMutualUserIdRouteImport } from './routes/network.mutual.$userId'
+import { Route as NetworkMutualUserIdRouteImport } from './routes/network_.mutual.$userId'
 import { Route as PlatformEmailSuppressionRouteImport } from './routes/platform/email/suppression'
 import { Route as PodcastsShowRssDotxmlRouteImport } from './routes/podcasts.$show.rss[.]xml'
 import { Route as ProgramsSlugRssDotxmlRouteImport } from './routes/programs.$slug.rss[.]xml'
@@ -1476,9 +1476,9 @@ const ProgramsSlugRoute = ProgramsSlugRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const QaSlugRoute = QaSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => QaRoute,
+  id: '/qa_/$slug',
+  path: '/qa/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const RekrutacjaZgodaRoute = RekrutacjaZgodaRouteImport.update({
   id: '/rekrutacja/zgoda',
@@ -1812,14 +1812,14 @@ const AdminNewsletterSystemEmailsRoute =
     getParentRoute: () => AdminNewsletterRoute,
   } as any)
 const AdminOrganizationsIdRoute = AdminOrganizationsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AdminOrganizationsRoute,
+  id: '/organizations_/$id',
+  path: '/organizations/$id',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminOrganizationsNewRoute = AdminOrganizationsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => AdminOrganizationsRoute,
+  id: '/organizations_/new',
+  path: '/organizations/new',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminPagesSlugRoute = AdminPagesSlugRouteImport.update({
   id: '/$slug',
@@ -2238,9 +2238,9 @@ const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const NetworkMutualUserIdRoute = NetworkMutualUserIdRouteImport.update({
-  id: '/mutual/$userId',
-  path: '/mutual/$userId',
-  getParentRoute: () => NetworkRoute,
+  id: '/network_/mutual/$userId',
+  path: '/network/mutual/$userId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PlatformEmailSuppressionRoute =
   PlatformEmailSuppressionRouteImport.update({
@@ -2764,7 +2764,7 @@ export interface FileRoutesByFullPath {
   '/membership-registration': typeof MembershipRegistrationRoute
   '/messages': typeof MessagesRoute
   '/moderacja-komentarzy': typeof ModeracjaKomentarzyRoute
-  '/network': typeof NetworkRouteWithChildren
+  '/network': typeof NetworkRoute
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/people': typeof PeopleRouteWithChildren
   '/polityka-korekt': typeof PolitykaKorektRoute
@@ -2776,7 +2776,7 @@ export interface FileRoutesByFullPath {
   '/przejrzystosc': typeof PrzejrzystoscRoute
   '/przejrzystosc-ai': typeof PrzejrzystoscAiRoute
   '/publications': typeof PublicationsRoute
-  '/qa': typeof QaRouteWithChildren
+  '/qa': typeof QaRoute
   '/quiz': typeof QuizRoute
   '/rada-programowa': typeof RadaProgramowaRoute
   '/raport-roczny': typeof RaportRocznyRoute
@@ -2850,7 +2850,7 @@ export interface FileRoutesByFullPath {
   '/admin/monetization-ledger': typeof AdminMonetizationLedgerRoute
   '/admin/names': typeof AdminNamesRoute
   '/admin/newsletter': typeof AdminNewsletterRouteWithChildren
-  '/admin/organizations': typeof AdminOrganizationsRouteWithChildren
+  '/admin/organizations': typeof AdminOrganizationsRoute
   '/admin/pages': typeof AdminPagesRouteWithChildren
   '/admin/paywall': typeof AdminPaywallRoute
   '/admin/performance': typeof AdminPerformanceRoute
@@ -3201,7 +3201,7 @@ export interface FileRoutesByTo {
   '/membership-registration': typeof MembershipRegistrationRoute
   '/messages': typeof MessagesRoute
   '/moderacja-komentarzy': typeof ModeracjaKomentarzyRoute
-  '/network': typeof NetworkRouteWithChildren
+  '/network': typeof NetworkRoute
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/polityka-korekt': typeof PolitykaKorektRoute
   '/polityka-prywatnosci': typeof PolitykaPrywatnosciRoute
@@ -3211,7 +3211,7 @@ export interface FileRoutesByTo {
   '/przejrzystosc': typeof PrzejrzystoscRoute
   '/przejrzystosc-ai': typeof PrzejrzystoscAiRoute
   '/publications': typeof PublicationsRoute
-  '/qa': typeof QaRouteWithChildren
+  '/qa': typeof QaRoute
   '/quiz': typeof QuizRoute
   '/rada-programowa': typeof RadaProgramowaRoute
   '/raport-roczny': typeof RaportRocznyRoute
@@ -3278,7 +3278,7 @@ export interface FileRoutesByTo {
   '/admin/monetization': typeof AdminMonetizationRoute
   '/admin/monetization-ledger': typeof AdminMonetizationLedgerRoute
   '/admin/names': typeof AdminNamesRoute
-  '/admin/organizations': typeof AdminOrganizationsRouteWithChildren
+  '/admin/organizations': typeof AdminOrganizationsRoute
   '/admin/pages': typeof AdminPagesRouteWithChildren
   '/admin/paywall': typeof AdminPaywallRoute
   '/admin/performance': typeof AdminPerformanceRoute
@@ -3625,7 +3625,7 @@ export interface FileRoutesById {
   '/membership-registration': typeof MembershipRegistrationRoute
   '/messages': typeof MessagesRoute
   '/moderacja-komentarzy': typeof ModeracjaKomentarzyRoute
-  '/network': typeof NetworkRouteWithChildren
+  '/network': typeof NetworkRoute
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/people': typeof PeopleRouteWithChildren
   '/polityka-korekt': typeof PolitykaKorektRoute
@@ -3637,7 +3637,7 @@ export interface FileRoutesById {
   '/przejrzystosc': typeof PrzejrzystoscRoute
   '/przejrzystosc-ai': typeof PrzejrzystoscAiRoute
   '/publications': typeof PublicationsRoute
-  '/qa': typeof QaRouteWithChildren
+  '/qa': typeof QaRoute
   '/quiz': typeof QuizRoute
   '/rada-programowa': typeof RadaProgramowaRoute
   '/raport-roczny': typeof RaportRocznyRoute
@@ -3711,7 +3711,7 @@ export interface FileRoutesById {
   '/admin/monetization-ledger': typeof AdminMonetizationLedgerRoute
   '/admin/names': typeof AdminNamesRoute
   '/admin/newsletter': typeof AdminNewsletterRouteWithChildren
-  '/admin/organizations': typeof AdminOrganizationsRouteWithChildren
+  '/admin/organizations': typeof AdminOrganizationsRoute
   '/admin/pages': typeof AdminPagesRouteWithChildren
   '/admin/paywall': typeof AdminPaywallRoute
   '/admin/performance': typeof AdminPerformanceRoute
@@ -3796,7 +3796,7 @@ export interface FileRoutesById {
   '/profile/tickets': typeof ProfileTicketsRoute
   '/profile_/portal': typeof ProfilePortalRoute
   '/programs/$slug': typeof ProgramsSlugRouteWithChildren
-  '/qa/$slug': typeof QaSlugRoute
+  '/qa_/$slug': typeof QaSlugRoute
   '/rekrutacja/zgoda': typeof RekrutacjaZgodaRoute
   '/series/$slug': typeof SeriesSlugRoute
   '/sitemaps/$section': typeof SitemapsSectionRoute
@@ -3861,8 +3861,8 @@ export interface FileRoutesById {
   '/admin/newsletter/popup': typeof AdminNewsletterPopupRoute
   '/admin/newsletter/subscribers': typeof AdminNewsletterSubscribersRoute
   '/admin/newsletter/system-emails': typeof AdminNewsletterSystemEmailsRoute
-  '/admin/organizations/$id': typeof AdminOrganizationsIdRoute
-  '/admin/organizations/new': typeof AdminOrganizationsNewRoute
+  '/admin/organizations_/$id': typeof AdminOrganizationsIdRoute
+  '/admin/organizations_/new': typeof AdminOrganizationsNewRoute
   '/admin/pages/$slug': typeof AdminPagesSlugRoute
   '/admin/pages/new': typeof AdminPagesNewRoute
   '/admin/popups/$id': typeof AdminPopupsIdRoute
@@ -3939,7 +3939,7 @@ export interface FileRoutesById {
   '/events/$slug_/ticket': typeof EventsSlugTicketRoute
   '/events_/invite/$token': typeof EventsInviteTokenRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
-  '/network/mutual/$userId': typeof NetworkMutualUserIdRoute
+  '/network_/mutual/$userId': typeof NetworkMutualUserIdRoute
   '/platform/email/suppression': typeof PlatformEmailSuppressionRoute
   '/podcasts/$show/rss.xml': typeof PodcastsShowRssDotxmlRoute
   '/programs/$slug/rss.xml': typeof ProgramsSlugRssDotxmlRoute
@@ -5098,7 +5098,7 @@ export interface FileRouteTypes {
     | '/profile/tickets'
     | '/profile_/portal'
     | '/programs/$slug'
-    | '/qa/$slug'
+    | '/qa_/$slug'
     | '/rekrutacja/zgoda'
     | '/series/$slug'
     | '/sitemaps/$section'
@@ -5163,8 +5163,8 @@ export interface FileRouteTypes {
     | '/admin/newsletter/popup'
     | '/admin/newsletter/subscribers'
     | '/admin/newsletter/system-emails'
-    | '/admin/organizations/$id'
-    | '/admin/organizations/new'
+    | '/admin/organizations_/$id'
+    | '/admin/organizations_/new'
     | '/admin/pages/$slug'
     | '/admin/pages/new'
     | '/admin/popups/$id'
@@ -5241,7 +5241,7 @@ export interface FileRouteTypes {
     | '/events/$slug_/ticket'
     | '/events_/invite/$token'
     | '/lovable/email/suppression'
-    | '/network/mutual/$userId'
+    | '/network_/mutual/$userId'
     | '/platform/email/suppression'
     | '/podcasts/$show/rss.xml'
     | '/programs/$slug/rss.xml'
@@ -5368,7 +5368,7 @@ export interface RootRouteChildren {
   MembershipRegistrationRoute: typeof MembershipRegistrationRoute
   MessagesRoute: typeof MessagesRoute
   ModeracjaKomentarzyRoute: typeof ModeracjaKomentarzyRoute
-  NetworkRoute: typeof NetworkRouteWithChildren
+  NetworkRoute: typeof NetworkRoute
   NewsSitemapDotxmlRoute: typeof NewsSitemapDotxmlRoute
   PeopleRoute: typeof PeopleRouteWithChildren
   PolitykaKorektRoute: typeof PolitykaKorektRoute
@@ -5380,7 +5380,7 @@ export interface RootRouteChildren {
   PrzejrzystoscRoute: typeof PrzejrzystoscRoute
   PrzejrzystoscAiRoute: typeof PrzejrzystoscAiRoute
   PublicationsRoute: typeof PublicationsRoute
-  QaRoute: typeof QaRouteWithChildren
+  QaRoute: typeof QaRoute
   QuizRoute: typeof QuizRoute
   RadaProgramowaRoute: typeof RadaProgramowaRoute
   RaportRocznyRoute: typeof RaportRocznyRoute
@@ -5435,6 +5435,7 @@ export interface RootRouteChildren {
   PreviewTokenRoute: typeof PreviewTokenRoute
   ProfilePortalRoute: typeof ProfilePortalRoute
   ProgramsSlugRoute: typeof ProgramsSlugRouteWithChildren
+  QaSlugRoute: typeof QaSlugRoute
   RekrutacjaZgodaRoute: typeof RekrutacjaZgodaRoute
   SeriesSlugRoute: typeof SeriesSlugRoute
   SitemapsSectionRoute: typeof SitemapsSectionRoute
@@ -5470,6 +5471,7 @@ export interface RootRouteChildren {
   ApiPublicVitalsRoute: typeof ApiPublicVitalsRoute
   EventsInviteTokenRoute: typeof EventsInviteTokenRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  NetworkMutualUserIdRoute: typeof NetworkMutualUserIdRoute
   PlatformEmailSuppressionRoute: typeof PlatformEmailSuppressionRoute
   ApiPublicCareersConsentRoute: typeof ApiPublicCareersConsentRoute
   ApiPublicHooksRefreshOgImageRoute: typeof ApiPublicHooksRefreshOgImageRoute
@@ -6923,12 +6925,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProgramsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/qa/$slug': {
-      id: '/qa/$slug'
-      path: '/$slug'
+    '/qa_/$slug': {
+      id: '/qa_/$slug'
+      path: '/qa/$slug'
       fullPath: '/qa/$slug'
       preLoaderRoute: typeof QaSlugRouteImport
-      parentRoute: typeof QaRoute
+      parentRoute: typeof rootRouteImport
     }
     '/rekrutacja/zgoda': {
       id: '/rekrutacja/zgoda'
@@ -7371,19 +7373,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNewsletterSystemEmailsRouteImport
       parentRoute: typeof AdminNewsletterRoute
     }
-    '/admin/organizations/$id': {
-      id: '/admin/organizations/$id'
-      path: '/$id'
+    '/admin/organizations_/$id': {
+      id: '/admin/organizations_/$id'
+      path: '/organizations/$id'
       fullPath: '/admin/organizations/$id'
       preLoaderRoute: typeof AdminOrganizationsIdRouteImport
-      parentRoute: typeof AdminOrganizationsRoute
+      parentRoute: typeof AdminRoute
     }
-    '/admin/organizations/new': {
-      id: '/admin/organizations/new'
-      path: '/new'
+    '/admin/organizations_/new': {
+      id: '/admin/organizations_/new'
+      path: '/organizations/new'
       fullPath: '/admin/organizations/new'
       preLoaderRoute: typeof AdminOrganizationsNewRouteImport
-      parentRoute: typeof AdminOrganizationsRoute
+      parentRoute: typeof AdminRoute
     }
     '/admin/pages/$slug': {
       id: '/admin/pages/$slug'
@@ -7959,12 +7961,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailSuppressionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/network/mutual/$userId': {
-      id: '/network/mutual/$userId'
-      path: '/mutual/$userId'
+    '/network_/mutual/$userId': {
+      id: '/network_/mutual/$userId'
+      path: '/network/mutual/$userId'
       fullPath: '/network/mutual/$userId'
       preLoaderRoute: typeof NetworkMutualUserIdRouteImport
-      parentRoute: typeof NetworkRoute
+      parentRoute: typeof rootRouteImport
     }
     '/platform/email/suppression': {
       id: '/platform/email/suppression'
@@ -8773,19 +8775,6 @@ const AdminNewsletterRouteWithChildren = AdminNewsletterRoute._addFileChildren(
   AdminNewsletterRouteChildren,
 )
 
-interface AdminOrganizationsRouteChildren {
-  AdminOrganizationsIdRoute: typeof AdminOrganizationsIdRoute
-  AdminOrganizationsNewRoute: typeof AdminOrganizationsNewRoute
-}
-
-const AdminOrganizationsRouteChildren: AdminOrganizationsRouteChildren = {
-  AdminOrganizationsIdRoute: AdminOrganizationsIdRoute,
-  AdminOrganizationsNewRoute: AdminOrganizationsNewRoute,
-}
-
-const AdminOrganizationsRouteWithChildren =
-  AdminOrganizationsRoute._addFileChildren(AdminOrganizationsRouteChildren)
-
 interface AdminPagesRouteChildren {
   AdminPagesSlugRoute: typeof AdminPagesSlugRoute
   AdminPagesNewRoute: typeof AdminPagesNewRoute
@@ -9083,7 +9072,7 @@ interface AdminRouteChildren {
   AdminMonetizationLedgerRoute: typeof AdminMonetizationLedgerRoute
   AdminNamesRoute: typeof AdminNamesRoute
   AdminNewsletterRoute: typeof AdminNewsletterRouteWithChildren
-  AdminOrganizationsRoute: typeof AdminOrganizationsRouteWithChildren
+  AdminOrganizationsRoute: typeof AdminOrganizationsRoute
   AdminPagesRoute: typeof AdminPagesRouteWithChildren
   AdminPaywallRoute: typeof AdminPaywallRoute
   AdminPerformanceRoute: typeof AdminPerformanceRoute
@@ -9116,6 +9105,8 @@ interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminEventsEventIdRoute: typeof AdminEventsEventIdRouteWithChildren
   AdminEventsNewRoute: typeof AdminEventsNewRoute
+  AdminOrganizationsIdRoute: typeof AdminOrganizationsIdRoute
+  AdminOrganizationsNewRoute: typeof AdminOrganizationsNewRoute
   AdminSuperMobileDrawerRoute: typeof AdminSuperMobileDrawerRoute
   AdminRevenueJourneysJourneyIdRoute: typeof AdminRevenueJourneysJourneyIdRoute
 }
@@ -9167,7 +9158,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMonetizationLedgerRoute: AdminMonetizationLedgerRoute,
   AdminNamesRoute: AdminNamesRoute,
   AdminNewsletterRoute: AdminNewsletterRouteWithChildren,
-  AdminOrganizationsRoute: AdminOrganizationsRouteWithChildren,
+  AdminOrganizationsRoute: AdminOrganizationsRoute,
   AdminPagesRoute: AdminPagesRouteWithChildren,
   AdminPaywallRoute: AdminPaywallRoute,
   AdminPerformanceRoute: AdminPerformanceRoute,
@@ -9200,6 +9191,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminEventsEventIdRoute: AdminEventsEventIdRouteWithChildren,
   AdminEventsNewRoute: AdminEventsNewRoute,
+  AdminOrganizationsIdRoute: AdminOrganizationsIdRoute,
+  AdminOrganizationsNewRoute: AdminOrganizationsNewRoute,
   AdminSuperMobileDrawerRoute: AdminSuperMobileDrawerRoute,
   AdminRevenueJourneysJourneyIdRoute: AdminRevenueJourneysJourneyIdRoute,
 }
@@ -9321,17 +9314,6 @@ const EventsRouteChildren: EventsRouteChildren = {
 const EventsRouteWithChildren =
   EventsRoute._addFileChildren(EventsRouteChildren)
 
-interface NetworkRouteChildren {
-  NetworkMutualUserIdRoute: typeof NetworkMutualUserIdRoute
-}
-
-const NetworkRouteChildren: NetworkRouteChildren = {
-  NetworkMutualUserIdRoute: NetworkMutualUserIdRoute,
-}
-
-const NetworkRouteWithChildren =
-  NetworkRoute._addFileChildren(NetworkRouteChildren)
-
 interface PeopleRouteChildren {
   PeopleSlugRoute: typeof PeopleSlugRoute
   PeopleIndexRoute: typeof PeopleIndexRoute
@@ -9399,16 +9381,6 @@ const ProfileRouteChildren: ProfileRouteChildren = {
 
 const ProfileRouteWithChildren =
   ProfileRoute._addFileChildren(ProfileRouteChildren)
-
-interface QaRouteChildren {
-  QaSlugRoute: typeof QaSlugRoute
-}
-
-const QaRouteChildren: QaRouteChildren = {
-  QaSlugRoute: QaSlugRoute,
-}
-
-const QaRouteWithChildren = QaRoute._addFileChildren(QaRouteChildren)
 
 interface CategorySlugRouteChildren {
   CategorySlugRssDotxmlRoute: typeof CategorySlugRssDotxmlRoute
@@ -9495,7 +9467,7 @@ const rootRouteChildren: RootRouteChildren = {
   MembershipRegistrationRoute: MembershipRegistrationRoute,
   MessagesRoute: MessagesRoute,
   ModeracjaKomentarzyRoute: ModeracjaKomentarzyRoute,
-  NetworkRoute: NetworkRouteWithChildren,
+  NetworkRoute: NetworkRoute,
   NewsSitemapDotxmlRoute: NewsSitemapDotxmlRoute,
   PeopleRoute: PeopleRouteWithChildren,
   PolitykaKorektRoute: PolitykaKorektRoute,
@@ -9507,7 +9479,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrzejrzystoscRoute: PrzejrzystoscRoute,
   PrzejrzystoscAiRoute: PrzejrzystoscAiRoute,
   PublicationsRoute: PublicationsRoute,
-  QaRoute: QaRouteWithChildren,
+  QaRoute: QaRoute,
   QuizRoute: QuizRoute,
   RadaProgramowaRoute: RadaProgramowaRoute,
   RaportRocznyRoute: RaportRocznyRoute,
@@ -9564,6 +9536,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreviewTokenRoute: PreviewTokenRoute,
   ProfilePortalRoute: ProfilePortalRoute,
   ProgramsSlugRoute: ProgramsSlugRouteWithChildren,
+  QaSlugRoute: QaSlugRoute,
   RekrutacjaZgodaRoute: RekrutacjaZgodaRoute,
   SeriesSlugRoute: SeriesSlugRoute,
   SitemapsSectionRoute: SitemapsSectionRoute,
@@ -9599,6 +9572,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicVitalsRoute: ApiPublicVitalsRoute,
   EventsInviteTokenRoute: EventsInviteTokenRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  NetworkMutualUserIdRoute: NetworkMutualUserIdRoute,
   PlatformEmailSuppressionRoute: PlatformEmailSuppressionRoute,
   ApiPublicCareersConsentRoute: ApiPublicCareersConsentRoute,
   ApiPublicHooksRefreshOgImageRoute: ApiPublicHooksRefreshOgImageRoute,

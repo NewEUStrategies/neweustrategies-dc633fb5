@@ -50,6 +50,15 @@ const harness = vi.hoisted(() => ({
   audits: [] as Array<Record<string, unknown>>,
   /** Domeny najemców - lista dozwolonych hostów celu. */
   domains: ["neweuropeanstrategies.com"] as string[],
+  /** Domena INNEGO najemcy tej samej instalacji. */
+  foreignDomain: "drugi.example",
+  /** Włączone reguły, które już są w bazie. */
+  rules: [] as Array<{
+    id: string;
+    source_path: string;
+    target_path: string;
+    status_code: number;
+  }>,
 }));
 
 vi.mock("@/lib/server/rate-limit.server", () => ({
@@ -68,7 +77,12 @@ vi.mock("@/lib/server/audit.server", () => ({
 
 vi.mock("@/lib/server/tenant.server", () => ({
   getTenantDirectory: () =>
-    Promise.resolve({ byDomain: new Map(harness.domains.map((d) => [d, { id: "t1" }])) }),
+    Promise.resolve({
+      byDomain: new Map<string, { id: string }>([
+        ...harness.domains.map((d) => [d, { id: "t1" }] as const),
+        [harness.foreignDomain, { id: "t2" }] as const,
+      ]),
+    }),
 }));
 
 import { normalizeSourcePath, normalizeTargetPath } from "@/lib/seo/redirects";
@@ -91,10 +105,35 @@ function seedHappyPath(): void {
   // i czyta `inserted.id`, a ścieżka aktualizacji czyta DŁUGOŚĆ tablicy
   // z `.select("id")`. Jedna sztywna odpowiedź obsłużyłaby tylko jedną z nich
   // i druga „przechodziłaby" na `undefined`.
-  stub.setResponse("redirects", (chain) =>
-    chain.has("single") ? ok({ id: REDIRECT_ID }) : ok([{ id: REDIRECT_ID }]),
+  // Odczyt reguł do sprawdzenia pętli idzie stronami (`.range`), najwyżej 1000
+  // wierszy na odpowiedź, a wiersze włączane przełącznikiem - po `.in("id")`.
+  stub.setResponse("redirects", (chain) => {
+    const range = chain.argsOf("range") as [number, number] | undefined;
+    if (range) {
+      const data = harness.rules.slice(range[0], Math.min(range[1] + 1, range[0] + 1000));
+      return { ...ok(data), count: harness.rules.length };
+    }
+    if (chain.has("single")) return ok({ id: REDIRECT_ID });
+    const ids = chain.argsOf("in")?.[1];
+    return ok(
+      Array.isArray(ids)
+        ? ids.map((id: string) => ({
+            id,
+            source_path: `/${id}`,
+            target_path: "/x",
+            status_code: 301,
+          }))
+        : [{ id: REDIRECT_ID }],
+    );
+  });
+  stub.setResponse("seo_404_hits", (chain) =>
+    ok((chain.argsOf("in")?.[1] as string[]).map((path) => ({ path }))),
   );
-  stub.setResponse("seo_404_hits", ok(null));
+}
+
+/** Łańcuchy, które ZMIENIAJĄ tabelę - bez odczytów sprawdzających pętle. */
+function writesTo(table: string) {
+  return stub.chainsFor(table).filter((c) => c.has("upsert") || c.has("update") || c.has("delete"));
 }
 
 function fields(over: Record<string, unknown> = {}) {
@@ -118,6 +157,7 @@ beforeEach(() => {
   harness.rateLimitCalls = [];
   harness.audits = [];
   harness.domains = ["neweuropeanstrategies.com"];
+  harness.rules = [];
   seedHappyPath();
 });
 
@@ -457,7 +497,7 @@ describe("reguły domenowe zapisu", () => {
   it("aktualizacja nieistniejącej reguły daje jawny błąd, nie ciche `ok`", async () => {
     // Puste `updated` znaczy „nie ma takiej reguły ALBO nie twój tenant".
     // Ciche powodzenie zostawiłoby operatora z przekonaniem, że zapisał.
-    stub.setResponse("redirects", ok([]));
+    stub.setResponse("redirects", { ...ok([]), count: 0 });
     await expect(
       callServerFn(upsertRedirect, { id: REDIRECT_ID, fields: fields() }, ctx()),
     ).rejects.toThrow(/not found or access denied/);
@@ -532,7 +572,7 @@ describe("import CSV", () => {
     const csv = Array.from({ length: 1_200 }, (_, i) => `/stary-${i},/nowy-${i},301`).join("\n");
     const wynik = await callServerFn<{ imported: number }>(importRedirectsCsv, { csv }, ctx());
     expect(wynik.imported).toBe(1_200);
-    expect(stub.chainsFor("redirects")).toHaveLength(3);
+    expect(writesTo("redirects")).toHaveLength(3);
   });
 
   it("błąd w PIERWSZEJ paczce przerywa import i nie audytuje", async () => {
@@ -560,5 +600,136 @@ describe("import CSV", () => {
     expect(stub.lastChain("redirects")?.argsOf("upsert")?.[1]).toEqual({
       onConflict: "tenant_id,source_path",
     });
+  });
+});
+
+describe("pętle przekierowań", () => {
+  const istniejaca = (source_path: string, target_path: string, id = `id${source_path}`) => ({
+    id,
+    source_path,
+    target_path,
+    status_code: 301,
+  });
+  const zapisz = (over: Record<string, unknown>, id?: string) =>
+    callServerFn(upsertRedirect, { id, fields: fields(over) }, ctx());
+
+  it.each([
+    {
+      nazwa: "para wildcardów",
+      rules: [istniejaca("/b/*", "/a/*")],
+      over: { source_path: "/a/*", target_path: "/b/*" },
+      slad: "/a/* -> /b/* -> /a/*",
+    },
+    {
+      nazwa: "cel wewnątrz własnego źródła",
+      rules: [],
+      over: { source_path: "/x/*", target_path: "/x/archiwum/*" },
+      slad: "/x/* -> /x/archiwum/*",
+    },
+    {
+      nazwa: "para reguł dokładnych",
+      rules: [istniejaca("/b", "/a")],
+      over: { source_path: "/a", target_path: "/b" },
+      slad: "/a -> /b -> /a",
+    },
+    {
+      nazwa: "pełny adres własnej domeny",
+      rules: [],
+      over: { source_path: "/a", target_path: "https://neweuropeanstrategies.com/a" },
+      slad: "/a -> https://neweuropeanstrategies.com/a",
+    },
+  ])("$nazwa: zapis odrzucony ze śladem pętli", async ({ rules, over, slad }) => {
+    harness.rules = rules;
+    await expect(zapisz(over)).rejects.toThrow(`Redirect loop: ${slad}`);
+    expect(writesTo("redirects")).toEqual([]);
+    expect(harness.audits).toEqual([]);
+  });
+
+  it("druga reguła pętli leży za tysięcznym wierszem i też jest widziana", async () => {
+    harness.rules = [
+      ...Array.from({ length: 1500 }, (_, i) => istniejaca(`/w-${i}`, "/c")),
+      istniejaca("/b/*", "/a/*"),
+    ];
+    await expect(zapisz({ source_path: "/a/*", target_path: "/b/*" })).rejects.toThrow(
+      /Redirect loop/,
+    );
+  });
+
+  it("edycja, która rozrywa pętlę, przechodzi - stara wersja reguły się nie liczy", async () => {
+    harness.rules = [istniejaca("/a/*", "/b/*", REDIRECT_ID), istniejaca("/b/*", "/a/*")];
+    await zapisz({ source_path: "/a/*", target_path: "/c/*" }, REDIRECT_ID);
+    expect(writesTo("redirects")).toHaveLength(1);
+  });
+
+  it("cudza pętla w bazie nie blokuje niezwiązanej reguły", async () => {
+    harness.rules = [istniejaca("/p/*", "/q/*"), istniejaca("/q/*", "/p/*")];
+    await zapisz({ source_path: "/a", target_path: "/b" });
+    expect(writesTo("redirects")).toHaveLength(1);
+  });
+
+  it("wyłączona reguła, 410 i cel na domenie innego najemcy nie tworzą pętli", async () => {
+    harness.rules = [istniejaca("/b/*", "/a/*")];
+    await zapisz({ source_path: "/a/*", target_path: "/b/*", is_enabled: false });
+    await zapisz({ source_path: "/a/*", target_path: "/b/*", status_code: 410 });
+    await zapisz({ source_path: "/d", target_path: "https://drugi.example/d" });
+    expect(writesTo("redirects")).toHaveLength(3);
+  });
+
+  it("WŁĄCZENIE reguły zamykającej pętlę jest odrzucone, wyłączenie nie", async () => {
+    harness.rules = [istniejaca("/b/*", "/a/*")];
+    stub.setResponse("redirects", (chain) => {
+      if (chain.has("range")) return { ...ok(harness.rules), count: harness.rules.length };
+      return ok([istniejaca("/a/*", "/b/*", REDIRECT_ID)]);
+    });
+    const przelacz = (is_enabled: boolean) =>
+      callServerFn(toggleRedirects, { ids: [REDIRECT_ID], is_enabled }, ctx());
+    await expect(przelacz(true)).rejects.toThrow("Redirect loop: /a/* -> /b/* -> /a/*");
+    expect(writesTo("redirects")).toEqual([]);
+    await przelacz(false);
+    expect(writesTo("redirects")).toHaveLength(1);
+  });
+
+  it("import pomija wiersz zamykający pętlę z regułą z bazy, resztę zapisuje", async () => {
+    harness.rules = [istniejaca("/b/*", "/a/*")];
+    const wynik = await callServerFn<{ imported: number; issues: unknown[] }>(
+      importRedirectsCsv,
+      { csv: "/ok,/nowy,301\n/a/*,/b/*,301\n" },
+      ctx(),
+    );
+    expect(wynik).toEqual({
+      imported: 1,
+      issues: [{ line: 2, reason: "loop", detail: "/a/* -> /b/* -> /a/*" }],
+    });
+    const wsad = writesTo("redirects")[0].argsOf("upsert")?.[0] as Array<{ source_path: string }>;
+    expect(wsad.map((row) => row.source_path)).toEqual(["/ok"]);
+  });
+
+  it("błąd odczytu reguł przerywa zapis zamiast przepuścić regułę bez sprawdzenia", async () => {
+    stub.setResponse("redirects", (chain) =>
+      chain.has("range")
+        ? { data: null, error: new Error("statement timeout") }
+        : ok([{ id: REDIRECT_ID }]),
+    );
+    await expect(zapisz({})).rejects.toThrow(/statement timeout/);
+    expect(writesTo("redirects")).toEqual([]);
+  });
+});
+
+describe("mutacja, która niczego nie zmieniła, jest błędem", () => {
+  it.each([
+    {
+      nazwa: "toggleRedirects",
+      call: () => callServerFn(toggleRedirects, { ids: [REDIRECT_ID], is_enabled: false }, ctx()),
+    },
+    {
+      nazwa: "deleteRedirects",
+      call: () => callServerFn(deleteRedirects, { ids: [REDIRECT_ID] }, ctx()),
+    },
+    { nazwa: "dismissSeo404", call: () => callServerFn(dismissSeo404, { paths: ["/x"] }, ctx()) },
+  ])("$nazwa: zero wierszy = odmowa bez wpisu w audycie", async ({ call }) => {
+    stub.setResponse("redirects", ok([]));
+    stub.setResponse("seo_404_hits", ok([]));
+    await expect(call()).rejects.toThrow(/not found or access denied/);
+    expect(harness.audits).toEqual([]);
   });
 });

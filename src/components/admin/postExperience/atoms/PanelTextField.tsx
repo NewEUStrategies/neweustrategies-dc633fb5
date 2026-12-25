@@ -25,7 +25,7 @@ export function PanelTextField({
   onChange,
   placeholder,
   className,
-  inputClassName,
+  inputClassName = "h-8",
 }: PanelTextFieldProps) {
   const inputId = useId();
   return (

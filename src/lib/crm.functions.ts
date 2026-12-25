@@ -38,6 +38,9 @@ import {
   type LeadEmailRow,
   type ProfileAvatarRow,
 } from "@/lib/crm/leadAvatars";
+import { whereEmail } from "@/lib/crm/emailMatch";
+import { readAllByKey } from "@/lib/crm/keysetPages";
+import { nullIfBlank } from "@/lib/crm/text";
 import { resolveCallerTenantId } from "@/lib/crm/callerTenant";
 import { resolveLeadAccount, type LeadAccountRow } from "@/lib/crm/leadAccount";
 import { postgrestQuotedList } from "@/lib/supabase/postgrestFilterValue";
@@ -50,6 +53,7 @@ import {
   applyLeadFilterSpec,
   applyLeadSortSpec,
   buildLeadFilterSpec,
+  sortLeadRows,
   type LeadFilterQuery,
 } from "@/lib/crm/leadListSpec";
 
@@ -64,7 +68,6 @@ type AppRole = Database["public"]["Enums"]["app_role"];
 // wcześniej jako druga, niezależna lista pól - obok predykatów klientowych
 // w leadViews.ts; rozjazd między nimi był kwestią czasu, nie ryzykiem.
 const ListInput = LeadListFilterSchema.extend({
-  scope: z.enum(["tenant", "all"]).default("tenant"),
   // Paginacja serwerowa: limit = rozmiar strony, page liczona od 1. Odpowiedź
   // niesie total z count:"exact", więc admin zawsze widzi pełny rozmiar zbioru.
   limit: z.number().int().min(1).max(500).default(200),
@@ -98,9 +101,8 @@ export const listCrmLeads = createServerFn({ method: "POST" })
   .middleware([requireCrmStaff])
   .validator((d) => ListInput.parse(d))
   .handler(async ({ data, context }) => {
-    const view = data.scope === "all" ? "crm_leads_all" : "crm_leads";
     const from = (data.page - 1) * data.limit;
-    let q = looseTable(context, view).select("*", { count: "exact" });
+    let q = looseTable(context, "crm_leads").select("*", { count: "exact" });
     q = applyLeadListFilters(q, data);
     q = applyLeadListSort(q, data).range(from, from + data.limit - 1);
     const { data: leads, error, count } = await q;
@@ -129,33 +131,33 @@ export const getCrmLead = createServerFn({ method: "POST" })
 
     const [messages, subs, consents, notes] = await Promise.all([
       fetchRows(
-        looseTable(context, "contact_messages")
-          .select(
+        whereEmail(
+          looseTable(context, "contact_messages").select(
             // `form_id` + `custom` niosą warstwę rekrutacyjną (rola, dział,
             // poziom, termin, LinkedIn, CV), a osadzone `career_applications`
             // dokłada etap procesu - bez nich moduł „Rekrutacja" na karcie
             // kontaktu nie ma z czego się zrenderować.
             "id, form_type, form_id, form_name, subject, message, lang, source, page_url, referer, ip, consents, newsletter_opt_in, consent, custom, created_at, career_applications(id, stage, stage_changed_at, stage_note, rating, rejection_reason, next_step_at, owner_id)",
-          )
-          .ilike("email", L.email)
+          ),
+          L.email,
+        )
           .eq("tenant_id", L.tenant_id)
           .order("created_at", { ascending: false })
           .limit(100),
       ),
       fetchRows(
-        looseTable(context, "newsletter_subscribers")
-          .select(
+        whereEmail(
+          looseTable(context, "newsletter_subscribers").select(
             "id, status, source, source_form_id, source_form_name, language, ip, consents, confirmed_at, created_at, updated_at",
-          )
-          .ilike("email", L.email)
+          ),
+          L.email,
+        )
           .eq("tenant_id", L.tenant_id)
           .order("created_at", { ascending: false })
           .limit(50),
       ),
       fetchRows(
-        looseTable(context, "crm_consent_log")
-          .select("*")
-          .ilike("email", L.email)
+        whereEmail(looseTable(context, "crm_consent_log").select("*"), L.email)
           .eq("tenant_id", L.tenant_id)
           .order("created_at", { ascending: false })
           .limit(200),
@@ -207,10 +209,29 @@ export const updateCrmLead = createServerFn({ method: "POST" })
     // Tenant isolation: read the lead first, then restrict the update to that
     // tenant. Also validate any company_id change belongs to the same tenant.
     const { data: lead } = (await looseTable(context, "crm_leads")
-      .select("id, tenant_id")
+      .select("id, tenant_id, company, company_id")
       .eq("id", id)
-      .maybeSingle()) as { data: { id: string; tenant_id: string } | null };
+      .maybeSingle()) as {
+      data: {
+        id: string;
+        tenant_id: string;
+        company: string | null;
+        company_id: string | null;
+      } | null;
+    };
     if (!lead) throw new Error("lead_not_found");
+
+    // Inna nazwa to inna firma: stare powiązanie znika, a baza łączy na nowo,
+    // gdy nazwa wskazuje jednoznacznie. Inaczej karta pokazywałaby nową nazwę
+    // z odnośnikiem do poprzedniej firmy.
+    if (
+      lead.company_id &&
+      patch.company !== undefined &&
+      patch.company_id === undefined &&
+      nullIfBlank(patch.company) !== nullIfBlank(lead.company)
+    ) {
+      patch.company_id = null;
+    }
 
     if (patch.company_id) {
       const { data: company } = (await looseTable(context, "crm_companies")
@@ -628,17 +649,23 @@ export const exportCrmLeadsCsv = createServerFn({ method: "POST" })
   .middleware([requireCrmStaff])
   .validator((d) => ListInput.parse(d))
   .handler(async ({ data, context }) => {
-    const view = data.scope === "all" ? "crm_leads_all" : "crm_leads";
-    let q = looseTable(context, view).select("*");
-    // Eksport = dokładnie ten sam zestaw filtrów i porządek co lista (bez
-    // paginacji, z twardym sufitem wierszy).
-    q = applyLeadListFilters(q, data);
-    q = applyLeadListSort(q, data).limit(5000);
-    // Eksport CSV czyta kolumny po nazwie ze `cols`, więc wiersz opisujemy jako
-    // słownik - nie znamy pełnego kształtu widoku, a i tak bierzemy z niego
-    // tylko wymienione niżej pola.
-    const { data: rows, error } = await q.returns<Record<string, unknown>>();
-    if (error) throw new Error(error.message);
+    // Eksport = dokładnie ten sam zestaw filtrów i porządek co lista, ale CAŁY
+    // zbiór: `.limit(5000)` oddawał po cichu 1000 wierszy (sufit PostgREST).
+    // Strony idą po `id`, a porządek listy nakłada wspólny opis sortu - porcje
+    // po `last_activity_at` gubiłyby leady dotknięte w trakcie eksportu.
+    // Wiersz opisujemy jako słownik: nie znamy pełnego kształtu widoku, a i tak
+    // bierzemy z niego tylko kolumny z `cols`.
+    const all = await readAllByKey<Record<string, unknown>>(
+      (row) => String(row.id),
+      (after, limit) => {
+        const page = applyLeadListFilters(looseTable(context, "crm_leads").select("*"), data);
+        return (after === null ? page : page.or(`id.gt.${after}`))
+          .order("id", { ascending: true })
+          .limit(limit)
+          .returns<Record<string, unknown>>();
+      },
+    );
+    const rows = sortLeadRows(all, data.sort, data.sort_dir);
     const cols = [
       "email",
       "first_name",
@@ -663,9 +690,9 @@ export const exportCrmLeadsCsv = createServerFn({ method: "POST" })
     return {
       csv: csvDocument(
         cols,
-        (rows ?? []).map((r) => cols.map((c) => r[c])),
+        rows.map((r) => cols.map((c) => r[c])),
       ),
-      count: rows?.length ?? 0,
+      count: rows.length,
     };
   });
 
@@ -757,9 +784,12 @@ async function buildLeadTimeline(
 
   const [messages, subs, consents, notes, audits, journeys] = await Promise.all([
     fetchRows(
-      looseTable(context, "contact_messages")
-        .select("id, form_name, form_type, subject, message, page_url, lang, created_at")
-        .ilike("email", L.email)
+      whereEmail(
+        looseTable(context, "contact_messages").select(
+          "id, form_name, form_type, subject, message, page_url, lang, created_at",
+        ),
+        L.email,
+      )
         .eq("tenant_id", L.tenant_id)
         .order("created_at", { ascending: false })
         .limit(200)
@@ -775,9 +805,12 @@ async function buildLeadTimeline(
         }>(),
     ),
     fetchRows(
-      looseTable(context, "newsletter_subscribers")
-        .select("id, status, source_form_name, confirmed_at, created_at")
-        .ilike("email", L.email)
+      whereEmail(
+        looseTable(context, "newsletter_subscribers").select(
+          "id, status, source_form_name, confirmed_at, created_at",
+        ),
+        L.email,
+      )
         .eq("tenant_id", L.tenant_id)
         .order("created_at", { ascending: false })
         .limit(50)
@@ -790,9 +823,10 @@ async function buildLeadTimeline(
         }>(),
     ),
     fetchRows(
-      looseTable(context, "crm_consent_log")
-        .select(CONSENT_LOG_TIMELINE_SELECT)
-        .ilike("email", L.email)
+      whereEmail(
+        looseTable(context, "crm_consent_log").select(CONSENT_LOG_TIMELINE_SELECT),
+        L.email,
+      )
         .eq("tenant_id", L.tenant_id)
         .order("created_at", { ascending: false })
         .limit(500)
@@ -1056,17 +1090,15 @@ export const bulkUpdateCrmLeads = createServerFn({ method: "POST" })
 
     const flatPatch: Record<string, unknown> = { ...rest };
     if (typeof ownerId !== "undefined") flatPatch.owner_id = ownerId;
-    if (marketingConsent === true) flatPatch.marketing_consent = true;
     let touched = 0;
 
-    if (marketingConsent === false) {
-      const { error: withdrawError } = await context.supabase.rpc(
-        "crm_leads_marketing_consent_withdraw",
-        { p_lead_ids: ids },
-      );
-      if (withdrawError) {
-        if (!isMigrationPending(withdrawError)) throw new Error(withdrawError.message);
-        flatPatch.marketing_consent = false;
+    if (typeof marketingConsent === "boolean") {
+      const { error: consentError } = marketingConsent
+        ? await looseClient(context).rpc("crm_leads_marketing_consent_grant", { p_lead_ids: ids })
+        : await context.supabase.rpc("crm_leads_marketing_consent_withdraw", { p_lead_ids: ids });
+      if (consentError) {
+        if (!isMigrationPending(consentError)) throw new Error(consentError.message);
+        flatPatch.marketing_consent = marketingConsent;
       } else {
         touched = ids.length;
       }
@@ -1090,9 +1122,7 @@ export const bulkUpdateCrmLeads = createServerFn({ method: "POST" })
         for (const t of addTags ?? []) current.add(t);
         for (const t of removeTags ?? []) current.delete(t);
         const next = Array.from(current);
-        const res = await looseTable(context, "crm_leads")
-          .update({ tags: next.length > 0 ? next : null })
-          .eq("id", row.id);
+        const res = await looseTable(context, "crm_leads").update({ tags: next }).eq("id", row.id);
         if (res.error) throw new Error(res.error.message);
       }
       touched = Math.max(touched, (rows ?? []).length);
@@ -1106,9 +1136,9 @@ export const bulkUpdateCrmLeads = createServerFn({ method: "POST" })
         entity_id: null,
         metadata: {
           count: touched,
-          // Odznaczenie zgody idzie RPC, nie łatką - pole i tak trafia do śladu.
+          // Zgoda idzie RPC, nie łatką - pole i tak trafia do śladu.
           fields:
-            marketingConsent === false && !("marketing_consent" in flatPatch)
+            typeof marketingConsent === "boolean" && !("marketing_consent" in flatPatch)
               ? [...Object.keys(flatPatch), "marketing_consent"]
               : Object.keys(flatPatch),
           add_tags: addTags ?? [],

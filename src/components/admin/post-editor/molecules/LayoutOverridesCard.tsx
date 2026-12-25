@@ -78,7 +78,7 @@ export function LayoutOverridesCard({
           value={postFormat ?? "standard"}
           onValueChange={(v) => onPostFormatChange(v as PostFormat)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label={t("adminPostPanes.layout.format")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -95,7 +95,7 @@ export function LayoutOverridesCard({
           value={ov.layout ?? "__inherit__"}
           onValueChange={(v) => onOverridesChange({ layout: v === "__inherit__" ? undefined : v })}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label={t("adminPostPanes.layout.overrideLabel")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

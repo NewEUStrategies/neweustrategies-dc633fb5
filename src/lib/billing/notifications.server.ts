@@ -1,3 +1,4 @@
+import { whereEmail } from "@/lib/crm/emailMatch";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EmailLang } from "@/lib/email-templates/nes-layout";
@@ -73,10 +74,10 @@ export async function resolveRecipient(
   let lang = asLang(prefs.language) ?? asLang(prefs.lang);
 
   if (!lang) {
-    const { data: sub } = await supabase
-      .from("newsletter_subscribers")
-      .select("language")
-      .ilike("email", email)
+    const { data: sub } = await whereEmail(
+      supabase.from("newsletter_subscribers").select("language"),
+      email,
+    )
       .limit(1)
       .maybeSingle();
     lang = asLang(sub?.language);

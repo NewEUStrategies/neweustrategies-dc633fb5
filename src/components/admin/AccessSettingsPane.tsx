@@ -17,6 +17,8 @@ import {
   invalidateContentAccessQueries,
   useSaveContentAccessRule,
 } from "@/lib/access/contentAccessQueries";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { useCanEditPost, useContentAccess } from "@/lib/content/contentAccess";
 import { isStaleWriteError } from "@/lib/billing/planQueries";
 import { convertToDisplayCurrency } from "@/lib/billing/displayCurrency";
 
@@ -48,6 +50,7 @@ import { toastError } from "@/lib/toastError";
 import { useTranslation } from "react-i18next";
 import { useMembershipTiers, tierName } from "@/lib/billing/tiers";
 import { compareTierRank } from "@/lib/billing/tierRanks";
+import { ensureI18n as ensureContentAccessI18n } from "@/lib/i18n-admin-content-access";
 import "@/lib/i18n-admin-post-panes";
 
 type Props = { entityType: AccessEntityType; entityId: string | null };
@@ -60,6 +63,10 @@ type PasswordState = {
 };
 
 const NO_PASSWORD: PasswordState = { hasPassword: false, newPassword: "", hintPl: "", hintEn: "" };
+
+/** Odmowa RLS: rola albo autorstwo nie pozwalają ustawić tej reguły. */
+const isAccessDenied = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && "code" in error && error.code === "42501";
 
 /** Formularz bytu, który reguły jeszcze NIE MA (świeży obiekt na każde wywołanie). */
 function defaultRule(): Partial<ContentAccessRule> {
@@ -159,6 +166,7 @@ export function AccessSettingsPane(props: Props) {
 }
 
 function AccessSettingsForm({ entityType, entityId }: Props) {
+  ensureContentAccessI18n();
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const lang = i18n.language === "en" ? "en" : "pl";
@@ -182,6 +190,13 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const saveRule = useSaveContentAccessRule();
+  // Lustro `can_set_content_access()`: redakcja ustawia regułę każdej treści,
+  // autor tylko własnego wpisu. `null` (autorstwo nieznane) nie blokuje -
+  // rozstrzyga baza, a jej odmowa ma własny komunikat w `save`.
+  const { canEdit } = useContentAccess();
+  const ownPost = useCanEditPost(entityType === "post" ? entityId : null);
+  const locked = !canEdit && (entityType !== "post" || ownPost === false);
+  const lockReason = entityType === "post" ? "foreignPost" : "pageAccess";
 
   useEffect(() => {
     // Ponowny odczyt („Spróbuj ponownie", reguła zmieniona w międzyczasie)
@@ -242,7 +257,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
     if (!entityId) return toast.error(t("adminPostPanes.access.saveContentFirst"));
     // Formularz istnieje tylko po udanym odczycie - to jest bezpiecznik na
     // wypadek, gdyby ktoś kiedyś wyrenderował przycisk poza tym stanem.
-    if (loadState !== "ready") return;
+    if (loadState !== "ready" || locked) return;
     if (rule.mode === "password" && !pwd.hasPassword && !pwd.newPassword.trim()) {
       return toast.error(t("adminPostPanes.access.setPasswordForMode"));
     }
@@ -292,6 +307,9 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
         savedVersion = written.updated_at ?? null;
       } catch (error) {
         if (isStaleWriteError(error)) return reloadStaleRule();
+        if (!canEdit && isAccessDenied(error)) {
+          return toast.error(t(`adminContentAccess.readOnly.${lockReason}`));
+        }
         return toastError(error, "save");
       }
       if (!savedVersion) return reloadStaleRule();
@@ -371,13 +389,19 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
     );
 
   return (
-    <div className="space-y-4 border border-border rounded-lg p-4 bg-card">
+    <fieldset
+      disabled={locked}
+      className="min-w-0 space-y-4 border border-border rounded-lg p-4 bg-card"
+    >
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-sm">{t("adminPostPanes.access.title")}</h3>
-        <Button size="sm" onClick={save} disabled={saving}>
-          {t("adminPostPanes.access.saveAccess")}
-        </Button>
+        {!locked && (
+          <Button size="sm" onClick={save} disabled={saving}>
+            {t("adminPostPanes.access.saveAccess")}
+          </Button>
+        )}
       </div>
+      {locked && <ContentAccessNotice reason={lockReason} />}
 
       <div>
         <Label className="text-xs">{t("adminPostPanes.access.mode")}</Label>
@@ -385,7 +409,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           value={rule.mode ?? "public"}
           onValueChange={(v) => setRule({ ...rule, mode: v as AccessMode })}
         >
-          <SelectTrigger className="h-9">
+          <SelectTrigger aria-label={t("adminPostPanes.access.mode")} className="h-9">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -432,6 +456,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.hintPl")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.hintPl")}
                 value={pwd.hintPl}
                 onChange={(e) => setPwd({ ...pwd, hintPl: e.target.value })}
               />
@@ -439,6 +464,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.hintEn")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.hintEn")}
                 value={pwd.hintEn}
                 onChange={(e) => setPwd({ ...pwd, hintEn: e.target.value })}
               />
@@ -485,6 +511,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.oneTimePrice")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.oneTimePrice")}
                 type="number"
                 min={0}
                 value={rule.one_time_price_cents ?? 0}
@@ -496,6 +523,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.currency")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.currency")}
                 value={rule.one_time_currency ?? "PLN"}
                 onChange={(e) => setRule({ ...rule, one_time_currency: e.target.value })}
               />
@@ -511,7 +539,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             value={String(rule.min_tier_rank ?? 0)}
             onValueChange={(v) => setRule({ ...rule, min_tier_rank: Number(v) || 0 })}
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label={t("adminPostPanes.access.minTier")} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -536,7 +564,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             value={normalizeMeteringPolicy(rule.metering_policy)}
             onValueChange={(v) => setRule({ ...rule, metering_policy: v as MeteringPolicy })}
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label={t("adminPostPanes.access.metering")} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -559,6 +587,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           <div>
             <Label className="text-xs">{t("adminPostPanes.access.teaserPl")}</Label>
             <Textarea
+              aria-label={t("adminPostPanes.access.teaserPl")}
               rows={3}
               value={rule.teaser_pl ?? ""}
               onChange={(e) => setRule({ ...rule, teaser_pl: e.target.value })}
@@ -567,6 +596,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           <div>
             <Label className="text-xs">{t("adminPostPanes.access.teaserEn")}</Label>
             <Textarea
+              aria-label={t("adminPostPanes.access.teaserEn")}
               rows={3}
               value={rule.teaser_en ?? ""}
               onChange={(e) => setRule({ ...rule, teaser_en: e.target.value })}
@@ -575,6 +605,6 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
         </div>
       )}
       <p className="text-[11px] text-muted-foreground">{t("adminPostPanes.access.teaserHelper")}</p>
-    </div>
+    </fieldset>
   );
 }

@@ -10,6 +10,7 @@
 // kontekstem. Tabele i funkcje pochodzą z migracji 20260725120000 (nowszej niż
 // wygenerowane typy Supabase), więc nazwy są rzutowane przy wywołaniu -
 // precedens: newsletter_campaign_events w getCampaignEngagement.
+import { searchWordPatterns } from "@/lib/crm/textSearch";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdminEditor } from "@/integrations/supabase/require-staff";
@@ -207,11 +208,10 @@ export const listSuppressions = createServerFn({ method: "GET" })
     if (data.reason !== "all") query = query.eq("reason", data.reason);
     if (data.state === "active") query = query.is("released_at", null);
     if (data.state === "released") query = query.not("released_at", "is", null);
-    if (data.search) {
-      // Wyszukiwanie po fragmencie adresu; znaki sterujące PostgREST usuwane,
-      // żeby nie dało się rozszerzyć filtra.
-      const term = data.search.toLowerCase().replace(/[%_,()"\\]/g, "");
-      if (term) query = query.ilike("email", `%${term}%`);
+    // Fragment adresu dosłownie: podkreślnik jest częścią adresu, nie
+    // wieloznacznikiem, a usunięty nie znajdował `jan_nowak@…`.
+    for (const pattern of searchWordPatterns(data.search ?? "")) {
+      query = query.ilike("email", pattern);
     }
 
     const { data: rows, error } = await query;

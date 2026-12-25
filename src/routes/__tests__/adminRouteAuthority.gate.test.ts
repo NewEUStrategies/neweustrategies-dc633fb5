@@ -28,6 +28,7 @@
 // interfejs.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { missingAdminScreenLevel, readOnlyAdminScreenLevel } from "@/lib/admin/adminNavAccess";
 
 const ROUTES_DIR = "src/routes";
 const MIGRATIONS_DIR = "supabase/migrations";
@@ -326,7 +327,7 @@ describe("panel klubów - autorytet dostępu", () => {
 // `admin.community.clubs.*`. Poza jej zasięgiem zostało DWADZIEŚCIA JEDEN tras
 // panelu, przez które przechodzi konfiguracja całego serwisu, nadawanie ról,
 // izolacja najemcy i zgody RODO: `admin.settings.*` (15), `admin.users.*` (4),
-// `admin.organizations.*` (3), `admin.integrations`, `admin.names`,
+// `admin.organizations*` (3), `admin.integrations`, `admin.names`,
 // `admin.greetings`, `admin.popups`, `admin.audience`, `admin.personalized`.
 //
 // Ryzyko jest dokładnie tej samej klasy, co defekt, który ta bramka złapała
@@ -346,9 +347,8 @@ describe("panel klubów - autorytet dostępu", () => {
 //   A. TRASA SUPERADMINA (`admin.names`). Wpis nawigacji zawężony
 //      `isSuperAdmin`, więc trasa MUSI sprawdzać rolę SAMA i PRZEKIEROWAĆ
 //      (adres wpisuje się z ręki).
-//   B. TRASA ADMINA (`admin.greetings`). Wpis nawigacji zawężony `isAdmin` -
-//      i to jest przypadek, którego bramka DO TEJ PORY NIE WIDZIAŁA, bo jej
-//      wzorzec szukał wyłącznie `isSuperAdmin`.
+//   B. TRASA ADMINA (`admin.greetings`). Prawa trzyma mapa `adminNavAccess`,
+//      wspólna dla menu i bramki treści w layoucie `/admin`.
 //   C. TRASA CAŁEGO PERSONELU (pozostałe). Autorytet leży WYŁĄCZNIE w bazie
 //      (RLS + RPC z zakresem najemcy). Tu reguła jest inna: trasa nie może
 //      pisać WPROST do tabel uprzywilejowanych, a pokrycie pgTAP dla jej
@@ -361,8 +361,8 @@ const MODULE19_ROUTES = [
   "admin.users.invitations.tsx",
   "admin.users.tsx",
   "admin.organizations.tsx",
-  "admin.organizations.$id.tsx",
-  "admin.organizations.new.tsx",
+  "admin.organizations_.$id.tsx",
+  "admin.organizations_.new.tsx",
   "admin.integrations.tsx",
   "admin.names.tsx",
   "admin.greetings.tsx",
@@ -377,18 +377,14 @@ function settingsRoutes(): string[] {
 }
 
 /**
- * Wpisy nawigacji zawężone rolą. Zwraca slugi zebrane z JEDNEGO wyrażenia
- * warunkowego `...(isX ? [ … ] : [])` - blok może nieść KILKA wpisów, więc
- * czytamy wszystkie adresy w jego wnętrzu, a nie tylko pierwszy.
- *
- * PO CO OSOBNA FUNKCJA. Dotychczasowy wzorzec bramki dopasowywał
- * `isSuperAdmin ? [{ … to: "/admin/<slug>"` - czyli PIERWSZY adres w bloku
- * i wyłącznie dla `isSuperAdmin`. Wpis zawężony `isAdmin` był dla bramki
- * niewidzialny, a to właśnie tam siedzi defekt zgłoszony niżej.
+ * Wpisy nawigacji tylko dla superadministratora. Zwraca slugi zebrane z wyrażenia
+ * warunkowego `...(isSuperAdmin ? [ … ] : [])` - blok może nieść KILKA wpisów, więc
+ * czytamy wszystkie adresy w jego wnętrzu, a nie tylko pierwszy. Prawa redaktora
+ * i administratora trzyma `adminNavAccess`, nie mapa menu.
  */
-function navGatedSlugs(role: "isAdmin" | "isSuperAdmin"): string[] {
+function navGatedSlugs(): string[] {
   const source = `${read(SHELL)}\n${read(NAV_MAP)}`;
-  const blocks = [...source.matchAll(new RegExp(`\\.\\.\\.\\(${role}\\s*\\?([^]*?)\\)\\s*,`, "g"))];
+  const blocks = [...source.matchAll(/\.\.\.\(isSuperAdmin\s*\?([^]*?)\)\s*,/g)];
   const slugs = new Set<string>();
   for (const block of blocks) {
     for (const hit of block[1].matchAll(/to:\s*"\/admin\/([a-z0-9/-]+)"/g)) {
@@ -423,8 +419,7 @@ describe("moduł 19 - kanarek zasięgu bramki", () => {
   it("wzorzec wpisów nawigacji zawężonych rolą realnie coś znajduje", () => {
     // Kanarek samego czytnika: gdyby wyrażenie przestało pasować (refaktor
     // `adminNav.ts`), wszystkie testy niżej zrobiłyby się puste i zielone.
-    expect(navGatedSlugs("isSuperAdmin").length).toBeGreaterThan(0);
-    expect(navGatedSlugs("isAdmin").length).toBeGreaterThan(0);
+    expect(navGatedSlugs().length).toBeGreaterThan(0);
   });
 });
 
@@ -433,7 +428,7 @@ describe("moduł 19 - wzorzec A: trasa superadmina sprawdza rolę SAMA", () => {
     // Ukrycie linku w nawigacji nie chroni niczego: adres wpisuje się z ręki,
     // a wspólny layout `/admin` przepuszcza każdego `isStaff` (czyli także
     // redaktora i autora).
-    const offenders = navGatedSlugs("isSuperAdmin").filter((slug) => {
+    const offenders = navGatedSlugs().filter((slug) => {
       const file = routeFileForSlug(slug);
       if (!adminRoutes().includes(file)) return false;
       return !/isSuperAdmin/.test(read(`${ROUTES_DIR}/${file}`));
@@ -574,50 +569,21 @@ describe("moduł 19 - panele ustawień nie obchodzą wspólnego silnika", () => 
 // ---------------------------------------------------------------------------
 
 describe("moduł 19 - wzorzec B: trasa admina i defekty zgłoszone", () => {
-  it.fails(
-    "DEFEKT: trasa zawężona `isAdmin` w nawigacji NIE sprawdza roli sama (`admin.greetings`)",
-    () => {
-      // TO JEST TEN SAM DEFEKT, który ta bramka złapała przy wdrożeniu
-      // (droplista zmiany roli oferowana redaktorowi) - tylko wpuszczony
-      // INNĄ ŚCIEŻKĄ, której bramka DO TEJ PORY NIE WIDZIAŁA.
-      //
-      // Dotychczasowy test bramki („trasa ukryta w nawigacji dla super_admina
-      // SAMA sprawdza rolę") dopasowywał wzorzec
-      //   isSuperAdmin ? [{ … to: "/admin/<slug>"
-      // czyli WYŁĄCZNIE wpisy zawężone `isSuperAdmin`, i tylko PIERWSZY adres
-      // w bloku. Wpis zawężony `isAdmin` był dla niej niewidzialny.
-      //
-      // ZMIERZONY STAN. `src/lib/admin/adminNav.ts:207-209`:
-      //   ...(isAdmin
-      //     ? [{ to: "/admin/greetings", icon: MessageCircle, label: … }]
-      //     : []),
-      // a `src/routes/admin.greetings.tsx` (380 linii) NIE ZAWIERA ANI JEDNEGO
-      // wystąpienia `isAdmin`, `isSuperAdmin`, `isStaff` ani `useAuth`.
-      //
-      // KONSEKWENCJA. Nawigacja ukrywa kafel przed redaktorem i autorem, ale
-      // adres `/admin/greetings` wpisuje się z ręki, a wspólny layout `/admin`
-      // przepuszcza każdego `isStaff` - czyli także `editor` i `author`. Panel
-      // powitań zapisuje do `site_settings` (treści widoczne dla KAŻDEGO
-      // odwiedzającego), więc redaktor dostaje w pełni czynny formularz
-      // zmiany treści serwisu. Jeśli RLS na `site_settings` go zatrzyma,
-      // zobaczy surowy błąd bazy bez wyjaśnienia; jeśli nie zatrzyma - zmieni
-      // treść, do której nawigacja mu odmówiła dostępu. Obie odpowiedzi są
-      // złe, a różnica między nimi nie jest widoczna z kodu trasy.
-      //
-      // NAPRAWA to ten sam jeden warunek, co w `admin.names.tsx:385`
-      // (`if (!isSuperAdmin) return <Navigate to="/admin" />`), tylko na
-      // `isAdmin`. Nie robimy jej tutaj, bo zakresem tego zadania są testy.
-      const offenders = navGatedSlugs("isAdmin").filter((slug) => {
-        const file = routeFileForSlug(slug);
-        if (!adminRoutes().includes(file)) return false;
-        return !/isAdmin/.test(read(`${ROUTES_DIR}/${file}`));
-      });
-      expect(
-        offenders,
-        `trasy zawężone w nawigacji, ale bez własnej bramki: ${offenders.join(", ")}`,
-      ).toEqual([]);
-    },
-  );
+  it("ekran tylko dla administratora odmawia TREŚCI, a nie tylko znika z menu", () => {
+    // Adres wpisuje się z ręki, a layout przepuszcza cały personel. Menu i bramka treści
+    // czytają JEDNĄ mapę (`adminNavAccess`), więc nie mogą się rozjechać; tu pilnujemy,
+    // że mapa obejmuje ekrany administratora i że layout naprawdę stoi na tej bramce.
+    // `greetings` zostaje do odczytu, ale z jawną informacją, kto zapisuje.
+    // Zachowanie samej mapy sprawdza `adminNavAccess.test.ts`.
+    const editor = { isAdmin: false, roles: ["editor"] };
+    for (const path of ["/admin/billing", "/admin/members"]) {
+      expect(missingAdminScreenLevel(path, editor), path).toBe("admin");
+    }
+    expect(readOnlyAdminScreenLevel("/admin/greetings", editor)).toBe("admin");
+    expect(read(ADMIN_LAYOUT)).toMatch(/<AdminAccessGate path=\{path\}>\s*<Outlet \/>/);
+    // Drugie źródło prawdy o rolach w samej mapie menu wróciłoby tylnymi drzwiami.
+    expect(read(NAV_MAP)).not.toMatch(/\.\.\.\(isAdmin\s*\?/);
+  });
 
   it.fails(
     "DEFEKT: `admin.users.index` oferuje droplistę zmiany roli KAŻDEMU członkowi personelu",

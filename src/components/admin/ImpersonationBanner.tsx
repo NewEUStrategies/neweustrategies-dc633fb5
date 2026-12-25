@@ -62,19 +62,22 @@ export function ImpersonationBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="sticky top-0 z-[60] flex items-center justify-center gap-3 bg-brand px-4 py-2 text-sm font-medium text-brand-ink shadow-sm"
+      // Para `foreground`/`background`, nie `bg-brand` z `text-brand-ink`: atrament
+      // marki jest odcieniem tej samej barwy i na jej tle ginął w obu motywach,
+      // a ten pasek jako jedyny mówi, że działasz na cudzym koncie.
+      className="sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-foreground px-4 py-2 text-sm font-medium text-background"
     >
       <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="truncate">
+      <span className="min-w-0 truncate">
         {t.viewingAs} <strong className="font-semibold">{state.targetLabel}</strong>
       </span>
       <Button
         size="sm"
         variant="outline"
-        className="h-7 gap-1 border-brand/30 bg-white/80 text-brand-ink hover:bg-white"
+        className="gap-1.5 border-transparent bg-background text-foreground hover:bg-background/90"
         onClick={onExit}
       >
-        <LogOut className="h-3.5 w-3.5" /> {t.exit}
+        <LogOut className="size-3.5 shrink-0" aria-hidden="true" /> {t.exit}
       </Button>
     </div>
   );

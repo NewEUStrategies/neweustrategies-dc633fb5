@@ -614,7 +614,7 @@ describe("onsiteApi - parsery pulpitu", () => {
       arrived_registered: 300,
       walk_in_total: 10,
       no_show_total: 120,
-      attendance_rate: 0.738,
+      attendance_rate: 73.8,
       denied_total: 7,
       denied_by_reason: { denied_registration_status: 5, denied_capacity: "2" },
       repeat_total: 3,
@@ -648,7 +648,7 @@ describe("onsiteApi - parsery pulpitu", () => {
       p_event_id: EVENT_ID,
       p_bucket_minutes: 30,
     });
-    expect(stats.attendanceRate).toBeCloseTo(0.738);
+    expect(stats.attendanceRate).toBeCloseTo(73.8);
     // `"2"` jako napis to nie liczba - licznik odmow ma byc liczba albo zerem,
     // bo ekran robi na nim arytmetyke.
     expect(stats.deniedByReason).toEqual({ denied_registration_status: 5, denied_capacity: 0 });

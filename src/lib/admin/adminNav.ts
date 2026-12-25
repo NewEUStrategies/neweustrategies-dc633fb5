@@ -82,6 +82,7 @@ import {
   MetaBrandIcon,
 } from "@/components/admin/atoms/PixelBrandIcons";
 
+import { isAdminScreenListed } from "@/lib/admin/adminNavAccess";
 import { canSeeTab, hubTabsFor } from "@/lib/admin/revenue/hubTabs";
 import { metricSearchEntries } from "@/lib/admin/revenue/metricSearchIndex";
 import type { RevenueTabId } from "@/lib/revenue/search";
@@ -125,7 +126,13 @@ export type AdminNavItem =
     }
   | { href: string; icon: AdminNavIcon; label: string; keywords?: string[] };
 
-export type AdminNavGroup = { id: string; label?: string; items: AdminNavItem[] };
+export type AdminNavGroup = {
+  id: string;
+  label?: string;
+  /** Ikona grupy - w zwiniętym pasku jest jedynym, co z niej widać. */
+  icon?: AdminNavIcon;
+  items: AdminNavItem[];
+};
 
 export type BuildAdminNavArgs = {
   t: TFunction;
@@ -370,6 +377,7 @@ export function buildAdminNavGroups({
     {
       id: "content",
       label: t("admin.navGroups.content"),
+      icon: Newspaper,
       items: [
         { to: "/admin/posts", icon: Newspaper, label: t("admin.nav.posts") },
         { to: "/admin/pages", icon: File, label: t("admin.nav.pages") },
@@ -398,6 +406,7 @@ export function buildAdminNavGroups({
     {
       id: "taxonomy",
       label: t("admin.navGroups.taxonomy"),
+      icon: FolderTree,
       items: [
         { to: "/admin/categories", icon: FolderTree, label: t("admin.nav.categories") },
         { to: "/admin/category-colors", icon: Palette, label: t("admin.nav.categoryColors") },
@@ -408,6 +417,7 @@ export function buildAdminNavGroups({
     {
       id: "media",
       label: t("admin.navGroups.media"),
+      icon: Film,
       items: [
         { to: "/admin/podcasts", icon: Mic, label: t("admin.nav.podcasts") },
         { to: "/admin/web-stories", icon: Film, label: t("admin.nav.webStories") },
@@ -424,6 +434,7 @@ export function buildAdminNavGroups({
     {
       id: "design",
       label: t("admin.navGroups.design"),
+      icon: Palette,
       items: [
         { to: "/admin/appearance", icon: PanelsTopLeft, label: t("admin.nav.appearance") },
         {
@@ -448,9 +459,7 @@ export function buildAdminNavGroups({
         { to: "/admin/toc", icon: ListChecks, label: t("admin.nav.toc") },
         { to: "/admin/reading-time", icon: Clock, label: t("admin.nav.readingTime") },
         { to: "/admin/icons", icon: Shapes, label: t("admin.nav.icons") },
-        ...(isAdmin
-          ? [{ to: "/admin/greetings", icon: MessageCircle, label: t("admin.nav.greetings") }]
-          : []),
+        { to: "/admin/greetings", icon: MessageCircle, label: t("admin.nav.greetings") },
         ...(isSuperAdmin
           ? [
               { to: "/admin/names", icon: Users, label: t("admin.nav.names") },
@@ -466,6 +475,7 @@ export function buildAdminNavGroups({
     {
       id: "monetization",
       label: t("admin.navGroups.monetization"),
+      icon: TrendingUp,
       items: [
         ...revenueHub,
         { to: "/admin/monetization", icon: TrendingUp, label: t("admin.nav.monetization") },
@@ -488,6 +498,7 @@ export function buildAdminNavGroups({
     {
       id: "billing",
       label: t("admin.navGroups.billing"),
+      icon: CreditCard,
       items: [
         {
           to: "/admin/billing",
@@ -519,6 +530,7 @@ export function buildAdminNavGroups({
     {
       id: "marketing",
       label: t("admin.navGroups.marketing"),
+      icon: Megaphone,
       items: [
         { to: "/admin/newsletter", icon: Mail, label: t("admin.nav.newsletter") },
         { to: "/admin/popups", icon: MousePointerClick, label: t("admin.nav.popups") },
@@ -562,88 +574,60 @@ export function buildAdminNavGroups({
         // Piksele reklamowe i pomiar (tylko administrator) - w grupie Marketing,
         // bo to praca kampanijna (konwersje, zgody), a nie konfiguracja serwisu.
         // Pięć pierwszych pozycji prowadzi do zakładek jednego ekranu Pixels.
-        ...(isAdmin
-          ? [
-              {
-                to: "/admin/settings/marketing",
-                search: { tab: "google" },
-                searchDefault: true,
-                icon: GoogleAdsBrandIcon,
-                label: t("admin.nav.pixelsGoogleAds"),
-                keywords: [
-                  "google ads",
-                  "ads",
-                  "adwords",
-                  "konwersje",
-                  "conversions",
-                  "aw-",
-                  "grants",
-                ],
-              },
-              {
-                to: "/admin/settings/marketing",
-                search: { tab: "meta" },
-                icon: MetaBrandIcon,
-                label: t("admin.nav.pixelsMeta"),
-                keywords: ["pixel", "piksel", "meta", "facebook", "instagram", "capi", "pixels"],
-              },
-              {
-                to: "/admin/settings/marketing",
-                search: { tab: "linkedin" },
-                icon: LinkedInBrandIcon,
-                label: t("admin.nav.pixelsLinkedIn"),
-                keywords: ["linkedin", "insight", "konwersje", "conversions", "lejek", "pixels"],
-              },
-              {
-                to: "/admin/settings/marketing",
-                search: { tab: "x" },
-                icon: XBrandIcon,
-                label: t("admin.nav.pixelsX"),
-                keywords: [
-                  "x",
-                  "twitter",
-                  "x ads",
-                  "twq",
-                  "piksel",
-                  "pixel",
-                  "konwersje",
-                  "pixels",
-                ],
-              },
-              {
-                to: "/admin/settings/marketing",
-                search: { tab: "other" },
-                icon: Code2,
-                label: t("admin.nav.pixelsOther"),
-                keywords: ["tiktok", "html", "head", "body", "tag", "pixels"],
-              },
-              {
-                to: "/admin/settings/analytics",
-                icon: ChartLine,
-                label: t("admin.nav.trackingSettings"),
-                keywords: [
-                  "ga4",
-                  "google",
-                  "analytics",
-                  "clarity",
-                  "gtm",
-                  "tag manager",
-                  "plausible",
-                ],
-              },
-              {
-                to: "/admin/settings/cookie-banner",
-                icon: Cookie,
-                label: t("admin.nav.cookieBanner"),
-                keywords: ["zgody", "consent", "rodo", "gdpr", "cookies"],
-              },
-            ]
-          : []),
+        {
+          to: "/admin/settings/marketing",
+          search: { tab: "google" },
+          searchDefault: true,
+          icon: GoogleAdsBrandIcon,
+          label: t("admin.nav.pixelsGoogleAds"),
+          keywords: ["google ads", "ads", "adwords", "konwersje", "conversions", "aw-", "grants"],
+        },
+        {
+          to: "/admin/settings/marketing",
+          search: { tab: "meta" },
+          icon: MetaBrandIcon,
+          label: t("admin.nav.pixelsMeta"),
+          keywords: ["pixel", "piksel", "meta", "facebook", "instagram", "capi", "pixels"],
+        },
+        {
+          to: "/admin/settings/marketing",
+          search: { tab: "linkedin" },
+          icon: LinkedInBrandIcon,
+          label: t("admin.nav.pixelsLinkedIn"),
+          keywords: ["linkedin", "insight", "konwersje", "conversions", "lejek", "pixels"],
+        },
+        {
+          to: "/admin/settings/marketing",
+          search: { tab: "x" },
+          icon: XBrandIcon,
+          label: t("admin.nav.pixelsX"),
+          keywords: ["x", "twitter", "x ads", "twq", "piksel", "pixel", "konwersje", "pixels"],
+        },
+        {
+          to: "/admin/settings/marketing",
+          search: { tab: "other" },
+          icon: Code2,
+          label: t("admin.nav.pixelsOther"),
+          keywords: ["tiktok", "html", "head", "body", "tag", "pixels"],
+        },
+        {
+          to: "/admin/settings/analytics",
+          icon: ChartLine,
+          label: t("admin.nav.trackingSettings"),
+          keywords: ["ga4", "google", "analytics", "clarity", "gtm", "tag manager", "plausible"],
+        },
+        {
+          to: "/admin/settings/cookie-banner",
+          icon: Cookie,
+          label: t("admin.nav.cookieBanner"),
+          keywords: ["zgody", "consent", "rodo", "gdpr", "cookies"],
+        },
       ],
     },
     {
       id: "crm",
       label: t("admin.navGroups.crm"),
+      icon: Inbox,
       items: [
         { to: "/admin/crm", icon: Users, label: t("admin.nav.crm") },
         { to: "/admin/crm/funnel", icon: Funnel, label: t("admin.nav.crmFunnel") },
@@ -675,6 +659,7 @@ export function buildAdminNavGroups({
     {
       id: "community",
       label: t("admin.navGroups.community"),
+      icon: MessagesSquare,
       items: [
         { to: "/admin/community", icon: Users, label: t("admin.nav.community") },
         {
@@ -720,55 +705,58 @@ export function buildAdminNavGroups({
       // a w samym sidebarze nie ma ani jednej pozycji org-wide.
       id: "events",
       label: t("admin.navGroups.events"),
+      icon: CalendarDays,
       items: [
         { to: "/admin/events", icon: CalendarDays, label: t("admin.nav.events") },
         { to: "/admin/events/types", icon: Shapes, label: t("admin.nav.eventTypes") },
         // Dowiazania kont do kartotek uczestnikow (REG-01, D14): `event_people`
         // nie ma `event_id`, wiec ekran nalezy do panelu. Tylko administrator -
         // RPC stoja za `assert_event_admin_tenant()`.
-        ...(isAdmin
-          ? [
-              {
-                to: "/admin/events/account-bindings",
-                icon: UserCheck,
-                label: t("admin.nav.eventAccountBindings"),
-              },
-            ]
+        {
+          to: "/admin/events/account-bindings",
+          icon: UserCheck,
+          label: t("admin.nav.eventAccountBindings"),
+        },
+      ],
+    },
+    {
+      id: "analytics",
+      label: t("admin.navGroups.analytics"),
+      icon: ChartLine,
+      items: [
+        { to: "/admin/analytics", icon: ChartLine, label: t("admin.nav.analytics") },
+        { to: "/admin/analytics/bi", icon: BarChart3, label: t("admin.nav.analyticsBi") },
+        { to: "/admin/audience", icon: UsersRound, label: t("admin.nav.audience") },
+        { to: "/admin/performance", icon: Gauge, label: t("admin.nav.performance") },
+      ],
+    },
+    {
+      id: "system",
+      label: t("admin.navGroups.system"),
+      icon: Settings,
+      items: [
+        { to: "/admin/users", icon: Users, label: t("admin.nav.users") },
+        { to: "/admin/authors", icon: PenLine, label: t("admin.nav.authors") },
+        { to: "/admin/permissions", icon: ShieldCheck, label: t("admin.nav.permissions") },
+        { to: "/admin/i18n", icon: Languages, label: t("admin.nav.i18nAudit") },
+        ...(isSuperAdmin
+          ? [{ to: "/admin/login-settings", icon: Lock, label: t("admin.nav.loginSettings") }]
           : []),
+        { to: "/admin/settings", icon: Settings, label: t("admin.nav.settings") },
       ],
     },
   ];
 
-  if (isAdmin) {
-    groups.push(
-      {
-        id: "analytics",
-        label: t("admin.navGroups.analytics"),
-        items: [
-          { to: "/admin/analytics", icon: ChartLine, label: t("admin.nav.analytics") },
-          { to: "/admin/analytics/bi", icon: BarChart3, label: t("admin.nav.analyticsBi") },
-          { to: "/admin/audience", icon: UsersRound, label: t("admin.nav.audience") },
-          { to: "/admin/performance", icon: Gauge, label: t("admin.nav.performance") },
-        ],
-      },
-      {
-        id: "system",
-        label: t("admin.navGroups.system"),
-        items: [
-          { to: "/admin/users", icon: Users, label: t("admin.nav.users") },
-          { to: "/admin/authors", icon: PenLine, label: t("admin.nav.authors") },
-          { to: "/admin/permissions", icon: ShieldCheck, label: t("admin.nav.permissions") },
-          { to: "/admin/i18n", icon: Languages, label: t("admin.nav.i18nAudit") },
-          ...(isSuperAdmin
-            ? [{ to: "/admin/login-settings", icon: Lock, label: t("admin.nav.loginSettings") }]
-            : []),
-          { to: "/admin/settings", icon: Settings, label: t("admin.nav.settings") },
-        ],
-      },
-    );
-  }
-
-  return groups;
+  // JEDNA bramka ról dla całego menu - `adminNavAccess`. Pozycja, której rola nie
+  // wykorzysta, znika razem z grupą, jeśli grupa zostaje pusta.
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !("to" in item) || isAdminScreenListed(item.to, { isAdmin, roles }),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 /**
@@ -781,7 +769,7 @@ export function buildAdminNavGroups({
  */
 export function navItemMatchesPath(to: string, path: string): boolean {
   if (path === to) return true;
-  if (to === "/admin" || to === "/admin/appearance") return false;
+  if (to === "/admin") return false;
   // Kontakty CRM podświetlamy tylko na /admin/crm i szczegółach kontaktu,
   // nie w lejku ani firmach.
   if (to === "/admin/crm") return /^\/admin\/crm\/(?!funnel|companies)[^/]+/.test(path);

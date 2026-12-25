@@ -52,6 +52,8 @@ const h = vi.hoisted(() => ({
   db: null as SupabaseFromStub | null,
   /** Wiersze zwracane przez odczyt listy terminów. */
   terms: [] as Record<string, unknown>[],
+  /** Błąd odczytu listy - `null` = sukces. */
+  readError: null as string | null,
   /** Błąd zapisu (insert) - `null` = sukces. */
   insertError: null as string | null,
   /** Czy insert ma WISIEĆ (dowód blokady drugiego kliknięcia). */
@@ -91,7 +93,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   db.setResponse("glossary_terms", (chain) => {
     if (chain.has("insert")) return h.insertError ? fail(h.insertError) : ok(null);
     if (chain.has("delete")) return h.deleteError ? fail(h.deleteError) : ok(null);
-    return ok(h.terms);
+    return h.readError ? fail(h.readError) : ok(h.terms);
   });
   h.db = db;
   /**
@@ -112,7 +114,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   return { supabase: { from } };
 });
 
-import { renderRoute } from "@/test/routeHarness";
+import { renderRoute, routeHead } from "@/test/routeHarness";
 import { Route as GlossaryAdminRoute } from "@/routes/admin.glossary";
 
 const PATH = "/admin/glossary";
@@ -162,8 +164,8 @@ async function mount() {
   return view;
 }
 
-/** Pole formularza po placeholderze - etykiety są KLUCZAMI (stub i18n). */
-const field = (key: string) => screen.getByPlaceholderText(`admin.glossary.${key}`);
+/** Pole formularza po etykiecie - napisy są KLUCZAMI (stub i18n). */
+const field = (key: string) => screen.getByLabelText(`admin.glossary.${key}`);
 const type = (key: string, value: string) => fireEvent.change(field(key), { target: { value } });
 const addButton = () => screen.getByRole("button", { name: "admin.glossary.add" });
 
@@ -172,6 +174,7 @@ beforeEach(() => {
   // Tylko zapis łańcuchów - odpowiedzi tabeli ustawia fabryka atrapy raz.
   db().chains.length = 0;
   h.terms = [term()];
+  h.readError = null;
   h.insertError = null;
   h.hangInsert = false;
   h.deleteError = null;
@@ -226,6 +229,25 @@ describe("admin.glossary - lista terminów", () => {
 
     expect(await screen.findByText("admin.glossary.empty")).toBeInTheDocument();
     expect(addButton()).toBeInTheDocument();
+  });
+});
+
+describe("admin.glossary - błąd odczytu", () => {
+  it("odmowa bazy to komunikat z ponowieniem, a nie pusty słowniczek", async () => {
+    h.readError = "permission denied for table glossary_terms";
+    await mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("permission denied");
+    expect(screen.queryByText("admin.glossary.empty")).toBeNull();
+
+    h.readError = null;
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findByText("Akt delegowany")).toBeInTheDocument();
+  });
+
+  it("karta przeglądarki nazywa ekran", () => {
+    expect(routeHead(GlossaryAdminRoute).meta).toContainEqual({
+      title: "Słowniczek pojęć | New European Strategies",
+    });
   });
 });
 

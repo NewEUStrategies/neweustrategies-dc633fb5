@@ -40,7 +40,6 @@ const h = vi.hoisted(() => ({
   update: null as unknown,
   toast: null as unknown,
   db: null as unknown,
-  navigate: null as unknown,
   onDragEnd: null as ((event: DragLike) => void) | null,
   draggables: [] as Array<{ id: unknown; disabled: boolean }>,
   droppables: [] as unknown[],
@@ -74,14 +73,12 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
   return { ...actual, useServerFn: () => h.update };
 });
 
-// `Link` i `useNavigate` bez pełnego drzewa tras - harness montuje tylko tę
+// `Link` bez pełnego drzewa tras - harness montuje tylko tę
 // jedną trasę, więc `<Link to="/admin/posts/$slug">` nie miałaby celu.
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
   const { RouterLinkStub } = await import("@/test/routerLinkStub");
-  const { vi: v } = await import("vitest");
-  h.navigate = v.fn();
-  return { ...actual, Link: RouterLinkStub, useNavigate: () => h.navigate };
+  return { ...actual, Link: RouterLinkStub };
 });
 
 // Atrapa dnd-kit: kontekst oddaje `onDragEnd` testowi, a `useDraggable` /
@@ -412,8 +409,11 @@ describe("zakres zapytań", () => {
     await renderGrid();
 
     await waitFor(() => expect(db().chainsFor("posts").length).toBeGreaterThan(1));
-    expect(screen.getByText("admin.calendar.title")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("admin.calendar.title");
     expect(h.draggables).toHaveLength(0);
+    // Oba odczyty (miesiąc i szkice) mówią o błędzie, a nie „brak wpisów".
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    expect(screen.queryByText("admin.calendar.backlogEmpty")).toBeNull();
   });
 
   it("pusty backlog mówi to wprost, a nie pustą kolumną", async () => {
@@ -610,10 +610,12 @@ describe("nawigacja kalendarza", () => {
     await waitFor(() => expect(h.droppables).toContain("2026-08-01"));
   });
 
-  it("powrót do listy idzie nawigacją routera, nie przeładowaniem strony", async () => {
+  it("powrót do listy jest odnośnikiem routera do listy wpisów", async () => {
     await renderGrid();
-    fireEvent.click(screen.getByText("admin.calendar.backToList"));
-    expect(h.navigate as Mock).toHaveBeenCalledWith({ to: "/admin/posts" });
+    expect(screen.getByRole("link", { name: "admin.calendar.backToList" })).toHaveAttribute(
+      "href",
+      "/admin/posts",
+    );
   });
 
   it("podpis miesiąca zawiera rok - to jedyny kotwica w czasie na ekranie", async () => {

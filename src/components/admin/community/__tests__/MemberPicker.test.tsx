@@ -365,34 +365,14 @@ describe("MemberPicker - wynik wyszukiwania", () => {
     expect(within(list).getByRole("button", { name: new RegExp(BEZ_NICZEGO) })).toBeInTheDocument();
   });
 
-  it.fails(
-    "ODMOWA ODCZYTU NIE JEST „BRAKIEM WYNIKÓW” - błąd zapytania ma być widoczny",
-    async () => {
-      // ZNALEZISKO. `queryFn` rzuca błędem PostgREST, ale render czyta wyłącznie
-      // `q.data ?? []`: odmowa RLS, wygasła sesja i literówka w kolumnie wyglądają
-      // DOKŁADNIE tak samo jak „w tym tenancie nie ma takiej osoby". Staff, który
-      // realnie nie ma prawa czytać `profiles`, dostaje komunikat sugerujący, że
-      // szukana osoba nie istnieje - i zakłada konto duplikat albo eskaluje nie
-      // tam, gdzie trzeba. Kontrola dodatnia: test „pusty wynik" wyżej dowodzi,
-      // że ta sama ścieżka renderu dla PRAWDZIWIE pustej listy działa.
-      chains.setResponse("profiles", fail("permission denied for table profiles", "42501"));
-      renderPicker();
-      fireEvent.change(openPicker(), { target: { value: "ola" } });
-
-      await waitFor(() => expect(chains.chainsFor("profiles")).toHaveLength(1));
-      await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
-    },
-  );
-
-  it("KONTROLA DODATNIA znaleziska: błędne zapytanie faktycznie dociera do bazy", async () => {
+  it("ODMOWA ODCZYTU NIE JEST „BRAKIEM WYNIKÓW” - błąd zapytania ma być widoczny", async () => {
+    // Odmowa odczytu nie może sugerować, że szukana osoba nie istnieje.
     chains.setResponse("profiles", fail("permission denied for table profiles", "42501"));
     renderPicker();
     fireEvent.change(openPicker(), { target: { value: "ola" } });
 
-    // Zapytanie POSZŁO i wróciło błędem - czyli poprzedni `it.fails` mierzy
-    // brak PREZENTACJI błędu, a nie brak zapytania.
     await waitFor(() => expect(chains.chainsFor("profiles")).toHaveLength(1));
-    await waitFor(() => expect(screen.getByText(LABELS.empty)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
   });
 });
 
@@ -409,10 +389,8 @@ describe("MemberPicker - wybór i czyszczenie", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(JAN);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
-    // Wyzwalacz pokazuje WYBRANĄ osobę. Szukamy jej po tekście, nie po nazwie
-    // dostępnej: `aria-label` wyzwalacza jest przyklejony do `placeholder`
-    // niezależnie od wyboru - opisuje to znalezisko niżej.
-    const trigger = screen.getByRole("button", { name: LABELS.placeholder });
+    // Wyzwalacz pokazuje WYBRANĄ osobę - na ekranie i w nazwie dostępnej.
+    const trigger = screen.getByRole("button", { name: `${LABELS.placeholder}: Jan Zmyślony` });
     expect(within(trigger).getByText("Jan Zmyślony")).toBeInTheDocument();
   });
 
@@ -422,7 +400,7 @@ describe("MemberPicker - wybór i czyszczenie", () => {
     const list = await screen.findByRole("list");
     fireEvent.click(within(list).getByRole("button", { name: /Ola Przykładowa/ }));
 
-    fireEvent.click(screen.getByRole("button", { name: LABELS.placeholder }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${LABELS.placeholder}: `) }));
     expect(screen.getByLabelText(LABELS.search)).toHaveValue("");
     await afterDebounce();
     // Jedno zapytanie z pierwszego szukania - i żadnego nowego.
@@ -445,39 +423,15 @@ describe("MemberPicker - wybór i czyszczenie", () => {
     expect(screen.getByRole("button", { name: LABELS.placeholder })).toBeInTheDocument();
   });
 
-  it("krzyżyk czyszczenia działa z klawiatury (Enter i spacja)", async () => {
-    const { onChange } = renderPicker();
+  it("krzyżyk czyszczenia jest natywnym przyciskiem - Enter i spację daje przeglądarka", async () => {
+    renderPicker();
     fireEvent.change(openPicker(), { target: { value: "ola" } });
     const list = await screen.findByRole("list");
     fireEvent.click(within(list).getByRole("button", { name: /Ola Przykładowa/ }));
-    onChange.mockClear();
 
     const clearControl = screen.getByRole("button", { name: LABELS.clear });
-    fireEvent.keyDown(clearControl, { key: "Enter" });
-    expect(onChange).toHaveBeenCalledWith("");
-
-    // Spacja to drugi klawisz, którego czytniki ekranu używają na roli
-    // `button` - obsłużone są OBA, więc oba są tu mierzone.
-    fireEvent.change(openPicker(), { target: { value: "ola" } });
-    const again = await screen.findByRole("list");
-    fireEvent.click(within(again).getByRole("button", { name: /Ola Przykładowa/ }));
-    onChange.mockClear();
-    fireEvent.keyDown(screen.getByRole("button", { name: LABELS.clear }), { key: " " });
-    expect(onChange).toHaveBeenCalledWith("");
-  });
-
-  it("obojętny klawisz na krzyżyku NIE czyści wyboru", async () => {
-    const { onChange } = renderPicker();
-    fireEvent.change(openPicker(), { target: { value: "ola" } });
-    const list = await screen.findByRole("list");
-    fireEvent.click(within(list).getByRole("button", { name: /Ola Przykładowa/ }));
-    onChange.mockClear();
-
-    // Tabulator przechodzi przez krzyżyk w drodze dalej - nie może po drodze
-    // kasować odbiorcy uprawnienia.
-    fireEvent.keyDown(screen.getByRole("button", { name: LABELS.clear }), { key: "Tab" });
-    expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText("Ola Przykładowa")).toBeInTheDocument();
+    expect(clearControl.tagName).toBe("BUTTON");
+    expect(clearControl.parentElement?.closest("button")).toBeNull();
   });
 
   it("wyzerowanie wartości przez rodzica zdejmuje etykietę wyboru", async () => {
@@ -537,56 +491,20 @@ describe("MemberPicker - dostępność", () => {
     expect(violations, summarize(violations)).toEqual([]);
   });
 
-  it.fails(
-    "KRZYŻYK CZYSZCZENIA TO PRZYCISK W PRZYCISKU - czytnik nie ogłosi go jako akcji",
-    async () => {
-      // ZNALEZISKO (axe `nested-interactive`, WCAG 2.1 4.1.2, waga „serious").
-      // Po wyborze członka wyzwalacz warstwy - natywny `<button>` - dostaje
-      // w środku `<span role="button" tabIndex={0}>` do czyszczenia. Dla
-      // czytnika ekranu wnętrze przycisku nie jest osobną kontrolką: element
-      // ogłosi się jako JEDEN przycisk „Wybierz członka…", a operacja
-      // „wyczyść wybór" znika z drzewa dostępności. Praktyczny skutek:
-      // osoba korzystająca z czytnika nie ma jak cofnąć wyboru odbiorcy
-      // odznaki inaczej niż przeładowaniem formularza. Naprawa (krzyżyk jako
-      // RODZEŃSTWO wyzwalacza, nie jego dziecko) zmienia układ wiersza, więc
-      // nie należy do tego pakietu - zgłoszone, nie łatane po cichu.
-      // KONTROLA DODATNIA: dwa testy niżej/wyżej („zamknięty picker" oraz
-      // „otwarta lista wyników") przechodzą na tym samym `axeViolations`,
-      // czyli harness nie zgłasza szumu - zgłasza dokładnie ten stan.
-      const { container } = renderPicker();
-      fireEvent.change(openPicker(), { target: { value: "ola" } });
-      const list = await screen.findByRole("list");
-      fireEvent.click(within(list).getByRole("button", { name: /Ola Przykładowa/ }));
-
-      const violations = await axeViolations(container);
-      expect(violations, summarize(violations)).toEqual([]);
-    },
-  );
-
-  it("KONTROLA DODATNIA znaleziska: naruszenie dotyczy WYŁĄCZNIE zagnieżdżenia", async () => {
+  it("krzyżyk czyszczenia stoi obok wyzwalacza - brak zagnieżdżonych kontrolek", async () => {
+    // Przycisk w przycisku znika z drzewa dostępności (WCAG 4.1.2), więc czytnik
+    // ekranu nie miałby jak cofnąć wyboru.
     const { container } = renderPicker();
     fireEvent.change(openPicker(), { target: { value: "ola" } });
     const list = await screen.findByRole("list");
     fireEvent.click(within(list).getByRole("button", { name: /Ola Przykładowa/ }));
 
-    // Ten sam stan, ta sama asercja - ale liczona co do reguły. Jeśli ktoś
-    // naprawi zagnieżdżenie, ta lista zejdzie do pustej i test padnie razem
-    // z `it.fails` wyżej, wymuszając sprzątnięcie znaleziska.
     const violations = await axeViolations(container);
-    expect(
-      violations.map((v) => v.id),
-      summarize(violations),
-    ).toEqual(["nested-interactive"]);
+    expect(violations, summarize(violations)).toEqual([]);
   });
 
-  it.fails("NAZWA DOSTĘPNA WYZWALACZA NIE MÓWI, KTO JEST WYBRANY", async () => {
-    // ZNALEZISKO. `aria-label={labels.placeholder}` stoi na wyzwalaczu
-    // BEZWARUNKOWO i wygrywa z treścią, więc po wyborze osoby czytnik nadal
-    // ogłasza „Wybierz członka…". Widzący operator widzi nazwisko, niewidomy
-    // nie ma jak sprawdzić, komu za chwilę przyzna uprawnienie - a to jedyne
-    // potwierdzenie przed zapisem. Poprawka to jedna linia (nazwa wybranej
-    // osoby jako `aria-label`, placeholder tylko przy pustym wyborze), ale
-    // to zmiana zachowania produkcyjnego, więc idzie do raportu.
+  it("nazwa dostępna wyzwalacza mówi, kto jest wybrany", async () => {
+    // Jedyne potwierdzenie przed przyznaniem uprawnienia - musi być słyszalne.
     const { onChange } = renderPicker();
     fireEvent.change(openPicker(), { target: { value: "ola" } });
     const list = await screen.findByRole("list");
@@ -594,18 +512,6 @@ describe("MemberPicker - dostępność", () => {
     expect(onChange).toHaveBeenCalledWith(JAN);
 
     expect(screen.getByRole("button", { name: /Jan Zmyślony/ })).toBeInTheDocument();
-  });
-
-  it("KONTROLA DODATNIA znaleziska: nazwisko JEST na ekranie, tylko nie w nazwie", async () => {
-    renderPicker();
-    fireEvent.change(openPicker(), { target: { value: "ola" } });
-    const list = await screen.findByRole("list");
-    fireEvent.click(within(list).getByRole("button", { name: /Jan Zmyślony/ }));
-
-    // Dowód, że poprzedni `it.fails` mierzy nazwę DOSTĘPNĄ, a nie render:
-    // tekst wybranej osoby stoi w wyzwalaczu, więc wzrokiem wybór widać.
-    const trigger = screen.getByRole("button", { name: LABELS.placeholder });
-    expect(within(trigger).getByText("Jan Zmyślony")).toBeInTheDocument();
   });
 
   it("każdy wynik jest natywnym przyciskiem - osiągalnym Tabem i Enterem", async () => {

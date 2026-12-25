@@ -33,6 +33,7 @@ import { BrandFindingList } from "@/components/admin/seo/BrandFindingList";
 import { LivePreviewLinks } from "@/components/admin/seo/LivePreviewLinks";
 import { useTenantPublicOrigin } from "@/lib/seo/useTenantPublicOrigin";
 import { displayHost } from "@/lib/seo/socialNetworks";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n } from "@/lib/i18n-admin-seo-hub";
 import { auditBrandSeo, type BrandFinding } from "@/lib/seo/brandAudit";
 import {
@@ -57,7 +58,11 @@ export const Route = createFileRoute("/admin/seo/homepage")({
   // Tytuł karty przeglądarki jest literałem, a nie `t()` - `head()` czytające
   // słownik wciąga go do chunku wejściowego KAŻDEJ strony (patrz komentarz
   // w `admin.seo.tsx` i `scripts/check-entry-purity.ts`).
-  head: () => ({ meta: [{ title: "SEO - Strona główna" }] }),
+  head: () =>
+    adminPageHead(
+      "SEO strony głównej",
+      "Nazwa serwisu, tytuł i opis strony głównej z podglądem wyniku wyszukiwania.",
+    ),
 });
 
 /**
@@ -268,17 +273,19 @@ function SeoHomepageTab() {
                 {(overriding || describing) && (
                   <div className="rounded-lg border border-brand/40 bg-card p-3">
                     {overriding && (
-                      <p className="text-xs text-brand">{t("adminSeoHub.staticHomepageNotice")}</p>
+                      <p className="text-xs text-brand-ink dark:text-brand">
+                        {t("adminSeoHub.staticHomepageNotice")}
+                      </p>
                     )}
                     {describing && (
-                      <p className="text-xs text-brand">
+                      <p className="text-xs text-brand-ink dark:text-brand">
                         {t("adminSeoHub.staticHomepageDescriptionNotice")}
                       </p>
                     )}
                     <Link
                       to="/admin/pages/$slug"
                       params={{ slug: (overriding ?? describing)!.slug }}
-                      className="mt-1 inline-block text-xs text-brand hover:underline"
+                      className="mt-1 inline-block text-xs text-brand-ink hover:underline dark:text-brand"
                     >
                       {t("adminSeoHub.staticHomepageOpen")}
                     </Link>

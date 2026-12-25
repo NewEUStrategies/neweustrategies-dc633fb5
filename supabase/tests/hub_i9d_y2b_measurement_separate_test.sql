@@ -329,12 +329,13 @@ SELECT '19db0000-0000-4000-8000-0000000000a0', k || '@i9d-y2b.test', 'pending', 
        jsonb_build_array(pg_temp.nl(l), pg_temp.tick(l)), md5(k)
   FROM (VALUES ('p1', 'pl'), ('p2', 'en')) x(k, l);
 SELECT ok(
-  pg_temp.n_log('p1', 'newsletter') = 1 AND pg_temp.n_log('p1', 'email_measurement') = 0
+  -- Od 20261225104100 zgoda trafia do rejestru przy potwierdzeniu, nie wcześniej.
+  pg_temp.n_log('p1', 'newsletter') = 0 AND pg_temp.n_log('p1', 'email_measurement') = 0
   AND NOT pg_temp.consent('p1')
   AND (SELECT NOT s.measured FROM public.email_measurement_status('19db0000-0000-4000-8000-0000000000a0',
                                                                    ARRAY['p1@i9d-y2b.test']) s)
   AND public.email_measurement_state(pg_temp.sub('p1'), NULL) ->> 'consent' = 'false',
-  'pending z deklaracją: w rejestrze tylko newsletter; czytelnik, porcja i stan - bez pomiaru');
+  'pending z deklaracją: rejestr pusty; czytelnik, porcja i stan - bez pomiaru');
 SELECT is(pg_temp.doi_state('p1'), '{"result": "inactive", "lang": "pl"}'::jsonb,
   'strona DOI przed potwierdzeniem: inactive (+ język subskrybenta)');
 UPDATE public.newsletter_subscribers SET status = 'subscribed', confirmed_at = now(), confirmation_expires_at = NULL
@@ -342,8 +343,9 @@ UPDATE public.newsletter_subscribers SET status = 'subscribed', confirmed_at = n
 SELECT ok(
   pg_temp.doi_state('p1') = '{"result": "offer", "lang": "pl"}'::jsonb
   AND pg_temp.doi_state('p2') = '{"result": "offer", "lang": "en"}'::jsonb
+  AND pg_temp.n_log('p1', 'newsletter') = 1 AND pg_temp.n_log('p1', 'email_measurement') = 0
   AND NOT pg_temp.consent('p1'),
-  'po potwierdzeniu DOI: oferta decyzji, ale bez pomiaru (GET nigdy nie udziela zgody)');
+  'po potwierdzeniu DOI: wpis zgody na newsletter, oferta decyzji, ale bez pomiaru (GET nigdy nie udziela zgody)');
 
 -- ── 7. Decyzja „tak" na stronie DOI ──────────────────────────────────────────
 INSERT INTO r SELECT 'd1', pg_temp.doi_decide('p1', true, ' 198.51.100.7 ', 'Mozilla/5.0 Y2b');

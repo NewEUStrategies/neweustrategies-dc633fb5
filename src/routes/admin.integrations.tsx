@@ -9,7 +9,8 @@
 //
 // Reszta CRUD idzie klientem pod RLS: policy „integration_endpoints_staff_all"
 // wymusza tenant + rolę staff, a triggery bazy pinują tenant_id/created_by.
-import { useMemo, useState } from "react";
+import { confirmDialog } from "@/lib/appDialogs";
+import { useState } from "react";
 import type { Tables } from "@/integrations/supabase/types";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,13 +19,17 @@ import type { TFunction } from "i18next";
 import { ensureI18n as ensureAdminIntegrationsI18n } from "@/lib/i18n-admin-integrations";
 import { toast } from "sonner";
 import {
-  Cable,
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
   KeyRound,
   Loader2,
+  Pencil,
   PlayCircle,
   Plus,
   Trash2,
   Webhook as WebhookIcon,
+  XCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -34,6 +39,10 @@ import {
   normalizeIntegrationKind,
   type IntegrationKind,
 } from "@/lib/integrations/formats";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,12 +67,11 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/admin/integrations")({
-  head: () => ({
-    meta: [
-      { title: "Integracje wychodzące - Admin" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
-  }),
+  head: () =>
+    adminPageHead(
+      "Integracje wychodzące",
+      "Endpointy, do których platforma wysyła zdarzenia, i stan kolejki dostaw.",
+    ),
   component: AdminIntegrationsPage,
 });
 /**
@@ -309,6 +317,11 @@ function AdminIntegrationsPage() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin", "integration-endpoints"] });
     },
+    // Bez komunikatu odmowa wyglądała na wyłączony endpoint, który dalej wysyłał.
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      toast.error(t("adminIntegrations.error", { message: msg }));
+    },
   });
 
   const runDispatch = useMutation({
@@ -332,10 +345,6 @@ function AdminIntegrationsPage() {
   const rows = endpointsQ.data ?? [];
   // Statusy z CHECK-a integration_deliveries: queued/delivering/delivered/failed/dead.
   const counts = deliveriesQ.data;
-  const pending = (counts?.queued ?? 0) + (counts?.delivering ?? 0);
-  const dead = counts?.dead ?? 0;
-  const delivered = counts?.delivered ?? 0;
-  const failed = counts?.failed ?? 0;
 
   const openNew = () => setDraft({ ...EMPTY_DRAFT });
   const openEdit = (r: EndpointRow) =>
@@ -351,173 +360,192 @@ function AdminIntegrationsPage() {
     });
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <Cable className="h-6 w-6" aria-hidden />
-            {t("adminIntegrations.outgoingIntegrations")}
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {t("adminIntegrations.webhookEndpointsReceivingDomainEvents")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => runDispatch.mutate()}
-            disabled={runDispatch.isPending}
-          >
-            {runDispatch.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-            ) : (
-              <PlayCircle className="mr-2 h-4 w-4" aria-hidden />
-            )}
-            {t("adminIntegrations.runDispatcher")}
-          </Button>
-          <Button onClick={openNew}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden />
-            {t("adminIntegrations.newEndpoint")}
-          </Button>
-        </div>
-      </header>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label={t("adminIntegrations.delivered")} value={delivered} tone="ok" />
-        <StatCard label={t("adminIntegrations.pending")} value={pending} tone="wait" />
-        <StatCard label={t("adminIntegrations.failed")} value={failed} tone="warn" />
-        <StatCard label={t("adminIntegrations.dead")} value={dead} tone="err" />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("adminIntegrations.endpoints")}</CardTitle>
-          <CardDescription>{t("adminIntegrations.disabledEndpointSkipped")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {endpointsQ.isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              {t("adminIntegrations.loading")}
-            </div>
-          ) : rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("adminIntegrations.endpointsYetAddOneStart")}
-            </p>
-          ) : (
-            <ul className="divide-y">
-              {rows.map((r) => (
-                <li key={r.id} className="flex flex-col gap-3 py-3 md:flex-row md:items-center">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <WebhookIcon className="h-4 w-4 text-muted-foreground" aria-hidden />
-                      <span className="font-medium">{r.name}</span>
-                      <Badge variant="outline">{r.integration}</Badge>
-                      {r.secret_id ? (
-                        <Badge variant="secondary" className="gap-1">
-                          <KeyRound className="h-3 w-3" aria-hidden />
-                          {t("adminIntegrations.secretSet")}
-                        </Badge>
-                      ) : (
-                        <Badge variant="destructive" className="gap-1">
-                          <KeyRound className="h-3 w-3" aria-hidden />
-                          {t("adminIntegrations.secret")}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="mt-1 truncate text-xs text-muted-foreground">{r.url}</div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {r.event_types.length === 0 ? (
-                        <span className="text-xs italic text-muted-foreground">
-                          {t("adminIntegrations.allEvents")}
-                        </span>
-                      ) : (
-                        r.event_types.map((e) => (
-                          <Badge key={e} variant="outline" className="text-xs">
-                            {e}
-                          </Badge>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2 text-sm">
-                      <Switch
-                        checked={r.enabled}
-                        onCheckedChange={(v) => toggleEnabled.mutate({ id: r.id, enabled: v })}
-                        aria-label={t("adminIntegrations.enabled")}
-                      />
-                      <span className="text-muted-foreground">
-                        {r.enabled
-                          ? t("adminIntegrations.enabled")
-                          : t("adminIntegrations.disabled")}
-                      </span>
-                    </label>
-                    <Button variant="outline" size="sm" onClick={() => openEdit(r)}>
-                      {t("adminIntegrations.edit")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t("adminIntegrations.confirmDeleteEndpoint", { name: r.name }),
-                          )
-                        ) {
-                          remove.mutate(r.id);
-                        }
-                      }}
-                      aria-label={t("adminIntegrations.delete")}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <EndpointDialog
-        draft={draft}
-        setDraft={setDraft}
-        onSave={(d) => upsert.mutate(d)}
-        saving={upsert.isPending}
+    <>
+      <AdminPageHeader
+        title={t("adminIntegrations.outgoingIntegrations")}
+        description={t("adminIntegrations.webhookEndpointsReceivingDomainEvents")}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => runDispatch.mutate()}
+              disabled={runDispatch.isPending}
+            >
+              {runDispatch.isPending ? (
+                <Loader2 className="animate-spin" aria-hidden />
+              ) : (
+                <PlayCircle aria-hidden />
+              )}
+              {t("adminIntegrations.runDispatcher")}
+            </Button>
+            <Button onClick={openNew}>
+              <Plus aria-hidden />
+              {t("adminIntegrations.newEndpoint")}
+            </Button>
+          </>
+        }
       />
-    </div>
-  );
-}
 
-function StatCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "ok" | "wait" | "warn" | "err";
-}) {
-  const toneClass = useMemo(() => {
-    switch (tone) {
-      case "ok":
-        return "text-emerald-600 dark:text-emerald-400";
-      case "wait":
-        return "text-sky-600 dark:text-sky-400";
-      case "warn":
-        return "text-brand-ink dark:text-brand";
-      case "err":
-        return "text-destructive";
-    }
-  }, [tone]);
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className={`text-2xl ${toneClass}`}>{value}</CardTitle>
-      </CardHeader>
-    </Card>
+      <div className="space-y-4">
+        {/* Bez odczytu kafel pokazuje „-": zero po awarii wyglądałoby na zdrową kolejkę. */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <AdminMetricTile
+            icon={CheckCircle2}
+            tone="ok"
+            label={t("adminIntegrations.delivered")}
+            value={counts ? counts.delivered : null}
+          />
+          <AdminMetricTile
+            icon={Clock3}
+            label={t("adminIntegrations.pending")}
+            value={counts ? counts.queued + counts.delivering : null}
+          />
+          <AdminMetricTile
+            icon={AlertTriangle}
+            tone={counts && counts.failed > 0 ? "warn" : "neutral"}
+            label={t("adminIntegrations.failed")}
+            value={counts ? counts.failed : null}
+          />
+          <AdminMetricTile
+            icon={XCircle}
+            tone={counts && counts.dead > 0 ? "danger" : "neutral"}
+            label={t("adminIntegrations.dead")}
+            value={counts ? counts.dead : null}
+          />
+        </div>
+        {deliveriesQ.isError ? (
+          <AdminLoadError
+            className="rounded-lg border border-border bg-card p-4 text-sm"
+            message={t("adminIntegrations.queueLoadError")}
+            retrying={deliveriesQ.isFetching}
+            onRetry={() => void deliveriesQ.refetch()}
+          />
+        ) : null}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("adminIntegrations.endpoints")}</CardTitle>
+            <CardDescription>{t("adminIntegrations.disabledEndpointSkipped")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {endpointsQ.isLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                {t("adminIntegrations.loading")}
+              </div>
+            ) : endpointsQ.isError ? (
+              <AdminLoadError
+                className="p-4 text-sm"
+                message={t("adminIntegrations.endpointsLoadError")}
+                retrying={endpointsQ.isFetching}
+                onRetry={() => void endpointsQ.refetch()}
+              />
+            ) : rows.length === 0 ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                {t("adminIntegrations.endpointsYetAddOneStart")}
+              </p>
+            ) : (
+              <ul className="m-0 list-none divide-y divide-border p-0">
+                {rows.map((r) => (
+                  <li key={r.id} className="flex flex-col gap-3 py-3 md:flex-row md:items-center">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <WebhookIcon
+                          className="h-4 w-4 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                        <span className="font-medium">{r.name}</span>
+                        <Badge variant="outline">
+                          {kindLabel(normalizeIntegrationKind(r.integration), t)}
+                        </Badge>
+                        {r.secret_id ? (
+                          <Badge variant="secondary" className="gap-1">
+                            <KeyRound className="h-3 w-3" aria-hidden />
+                            {t("adminIntegrations.secretSet")}
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-destructive/30 bg-destructive/10 text-destructive"
+                          >
+                            <KeyRound className="h-3 w-3" aria-hidden />
+                            {t("adminIntegrations.secret")}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="mt-1 truncate text-xs text-muted-foreground">{r.url}</div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {r.event_types.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">
+                            {t("adminIntegrations.allEvents")}
+                          </span>
+                        ) : (
+                          r.event_types.map((e) => (
+                            <Badge key={e} variant="outline" className="text-xs">
+                              {e}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <label className="mr-2 flex items-center gap-2 text-sm">
+                        <Switch
+                          checked={r.enabled}
+                          onCheckedChange={(v) => toggleEnabled.mutate({ id: r.id, enabled: v })}
+                          aria-label={t("adminIntegrations.enabledLabel", { name: r.name })}
+                        />
+                        <span className="text-muted-foreground">
+                          {r.enabled
+                            ? t("adminIntegrations.enabled")
+                            : t("adminIntegrations.disabled")}
+                        </span>
+                      </label>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEdit(r)}
+                        aria-label={t("adminIntegrations.edit")}
+                        title={t("adminIntegrations.edit")}
+                      >
+                        <Pencil aria-hidden />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="hover:text-destructive"
+                        onClick={async () => {
+                          if (
+                            await confirmDialog({
+                              title: t("adminIntegrations.confirmDeleteEndpoint", { name: r.name }),
+                              destructive: true,
+                              confirmLabel: t("adminIntegrations.delete"),
+                            })
+                          ) {
+                            remove.mutate(r.id);
+                          }
+                        }}
+                        aria-label={t("adminIntegrations.delete")}
+                        title={t("adminIntegrations.delete")}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <EndpointDialog
+          draft={draft}
+          setDraft={setDraft}
+          onSave={(d) => upsert.mutate(d)}
+          saving={upsert.isPending}
+        />
+      </div>
+    </>
   );
 }
 
@@ -558,7 +586,7 @@ function EndpointDialog({
             />
           </div>
 
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid items-end gap-3 md:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="int-type">{t("adminIntegrations.formatAdapter")}</Label>
               <Select
@@ -577,7 +605,7 @@ function EndpointDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex items-center gap-3 pt-6">
+            <div className="flex min-h-(--form-field-height) items-center gap-3">
               <Switch
                 checked={draft.enabled}
                 onCheckedChange={(v) => set({ enabled: v })}
@@ -617,18 +645,19 @@ function EndpointDialog({
           </div>
 
           <div className="grid gap-2 rounded-md border p-3">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <KeyRound className="h-4 w-4" aria-hidden />
+            <Label htmlFor="int-secret" className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 shrink-0" aria-hidden />
               {normalizeIntegrationKind(draft.integration) === "hubspot"
                 ? t("adminIntegrations.accessTokenBearer")
                 : t("adminIntegrations.hmacSigningSecret")}
-            </div>
+            </Label>
             <p className="text-xs text-muted-foreground">
               {normalizeIntegrationKind(draft.integration) === "hubspot"
                 ? t("adminIntegrations.hubspotPrivateAppTokenLives")
                 : t("adminIntegrations.secretLivesInVault")}
             </p>
             <Input
+              id="int-secret"
               type="password"
               autoComplete="new-password"
               value={draft.new_secret}
@@ -643,7 +672,7 @@ function EndpointDialog({
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"
-                className="h-4 w-4"
+                className="h-4 w-4 shrink-0"
                 checked={draft.clear_secret}
                 onChange={(e) => set({ clear_secret: e.target.checked, new_secret: "" })}
               />
@@ -662,7 +691,7 @@ function EndpointDialog({
             }
             disabled={!canSave}
           >
-            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+            {saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
             {t("adminIntegrations.save")}
           </Button>
         </DialogFooter>

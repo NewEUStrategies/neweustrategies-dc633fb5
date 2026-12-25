@@ -13,7 +13,7 @@
 //     dla ról z prawem publikacji (UI ukrywa, serwer i tak egzekwuje).
 // Czysta matematyka dat (poniedziałek pierwszym dniem tygodnia), bez
 // zależności kalendarzowych.
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -42,10 +42,18 @@ import {
   rescheduleTarget,
   type CalendarEntry,
 } from "@/components/admin/post-editor/lib/editorialCalendar";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ArrowLeft } from "@/lib/lucide-shim";
 import { ChevronLeft, ChevronRight, CalendarDays, GripVertical } from "lucide-react";
 
 export const Route = createFileRoute("/admin/posts/calendar")({
+  head: () =>
+    adminPageHead(
+      "Kalendarz redakcyjny",
+      "Miesięczny widok opublikowanych i zaplanowanych wpisów z przenoszeniem terminów.",
+    ),
   component: EditorialCalendar,
 });
 
@@ -70,6 +78,7 @@ function DraggableEntry({
   lang: string;
   draggable: boolean;
 }) {
+  const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: post.id,
     disabled: !draggable,
@@ -99,10 +108,10 @@ function DraggableEntry({
           type="button"
           {...listeners}
           {...attributes}
-          aria-label="Przeciągnij, aby zmienić termin"
-          className="shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition"
+          aria-label={t("admin.calendar.dragHandle")}
+          className="inline-flex shrink-0 cursor-grab items-center justify-center text-muted-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-100"
         >
-          <GripVertical className="w-3 h-3" aria-hidden="true" />
+          <GripVertical className="size-3" aria-hidden="true" />
         </button>
       )}
       <Link
@@ -111,7 +120,7 @@ function DraggableEntry({
         className="min-w-0 flex-1 truncate hover:underline"
         title={title}
       >
-        {hhmm && <span className="tabular-nums mr-1">{hhmm}</span>}
+        {hhmm && <span className="mr-1 text-[11px] tabular-nums">{hhmm}</span>}
         {title}
       </Link>
     </div>
@@ -168,7 +177,6 @@ function EditorialCalendar() {
   const { tenantId, isAdmin: canPublish } = useAuth();
   const qc = useQueryClient();
   const update$ = useServerFn(updatePost);
-  const navigate = useNavigate();
   const [anchor, setAnchor] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -178,7 +186,12 @@ function EditorialCalendar() {
   const grid = useMemo(() => monthGrid(anchor), [anchor]);
   const { start: rangeStart, end: rangeEnd } = useMemo(() => gridRange(grid), [grid]);
 
-  const { data: monthPosts } = useQuery({
+  const {
+    data: monthPosts,
+    isError: monthFailed,
+    isFetching: monthFetching,
+    refetch: refetchMonth,
+  } = useQuery({
     enabled: !!tenantId,
     queryKey: ["admin", "posts-calendar", tenantId, dayKey(rangeStart)] as const,
     queryFn: async (): Promise<CalendarPost[]> => {
@@ -198,7 +211,12 @@ function EditorialCalendar() {
     },
   });
 
-  const { data: backlog } = useQuery({
+  const {
+    data: backlog,
+    isError: backlogFailed,
+    isFetching: backlogFetching,
+    refetch: refetchBacklog,
+  } = useQuery({
     enabled: !!tenantId && canPublish,
     queryKey: ["admin", "posts-calendar-backlog", tenantId] as const,
     queryFn: async (): Promise<CalendarPost[]> => {
@@ -258,111 +276,136 @@ function EditorialCalendar() {
   const weekdays = WEEKDAYS[lang === "en" ? "en" : "pl"];
 
   return (
-    <div className="p-4 lg:p-6 max-w-[1200px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/admin/posts" })}>
-            <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" />
+    <>
+      <AdminPageHeader
+        icon={CalendarDays}
+        title={t("admin.calendar.title")}
+        description={canPublish ? t("admin.calendar.dragHint") : undefined}
+        back={
+          <Link
+            to="/admin/posts"
+            className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
+          >
+            <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
             {t("admin.calendar.backToList")}
-          </Button>
-          <h1 className="font-display text-xl inline-flex items-center gap-2">
-            <CalendarDays className="w-5 h-5 text-brand" aria-hidden="true" />
-            {t("admin.calendar.title")}
-          </h1>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={t("admin.calendar.prevMonth")}
-            onClick={() => setAnchor((a) => new Date(a.getFullYear(), a.getMonth() - 1, 1))}
-          >
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const now = new Date();
-              setAnchor(new Date(now.getFullYear(), now.getMonth(), 1));
-            }}
-          >
-            {t("admin.calendar.today")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={t("admin.calendar.nextMonth")}
-            onClick={() => setAnchor((a) => new Date(a.getFullYear(), a.getMonth() + 1, 1))}
-          >
-            <ChevronRight className="w-4 h-4" aria-hidden="true" />
-          </Button>
-          <span className="ml-2 text-sm font-medium capitalize">{monthLabel}</span>
-        </div>
-      </div>
+          </Link>
+        }
+      />
 
-      <div className="flex items-center gap-4 mb-3 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm border border-emerald-500/40 bg-emerald-500/20" />
-          {t("admin.status.published")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm border border-brand/40 bg-brand/20" />
-          {t("admin.status.scheduled")}
-        </span>
-        {canPublish && <span>{t("admin.calendar.dragHint")}</span>}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={t("admin.calendar.prevMonth")}
+          title={t("admin.calendar.prevMonth")}
+          onClick={() => setAnchor((a) => new Date(a.getFullYear(), a.getMonth() - 1, 1))}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            const now = new Date();
+            setAnchor(new Date(now.getFullYear(), now.getMonth(), 1));
+          }}
+        >
+          {t("admin.calendar.today")}
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={t("admin.calendar.nextMonth")}
+          title={t("admin.calendar.nextMonth")}
+          onClick={() => setAnchor((a) => new Date(a.getFullYear(), a.getMonth() + 1, 1))}
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+        <h2 className="m-0 ml-1 first-letter:uppercase" aria-live="polite">
+          {monthLabel}
+        </h2>
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 text-[11px] leading-none">
+            <span className="size-2.5 shrink-0 rounded-sm border border-emerald-500/40 bg-emerald-500/20" />
+            {t("admin.status.published")}
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-[11px] leading-none">
+            <span className="size-2.5 shrink-0 rounded-sm border border-brand/40 bg-brand/20" />
+            {t("admin.status.scheduled")}
+          </span>
+        </div>
       </div>
 
       <DndContext sensors={sensors} onDragEnd={(e) => void onDragEnd(e)}>
-        <div className={`grid gap-6 ${canPublish ? "lg:grid-cols-[1fr_240px]" : ""}`}>
-          <div>
-            <div className="grid grid-cols-7 text-center text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
-              {weekdays.map((weekday) => (
-                <span key={weekday}>{weekday}</span>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 rounded-lg overflow-hidden border border-border">
-              {grid.map((day) => {
-                const key = dayKey(day);
-                return (
-                  <DayCell
-                    key={key}
-                    day={day}
-                    inMonth={day.getMonth() === anchor.getMonth()}
-                    today={key === todayKey}
-                    posts={byDay.get(key) ?? []}
-                    lang={lang}
-                    canPublish={canPublish}
-                  />
-                );
-              })}
+        <div
+          className={`grid gap-6 ${canPublish ? "lg:grid-cols-[minmax(0,1fr)_240px]" : "grid-cols-[minmax(0,1fr)]"}`}
+        >
+          <div className="min-w-0">
+            {monthFailed ? (
+              <AdminLoadError
+                className="p-3"
+                onRetry={() => void refetchMonth()}
+                retrying={monthFetching}
+              />
+            ) : null}
+            <div className="overflow-x-auto">
+              <div className="min-w-[640px]">
+                <div className="mb-1 grid grid-cols-7 text-center text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {weekdays.map((weekday) => (
+                    <span key={weekday} className="text-[11px]">
+                      {weekday}
+                    </span>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 overflow-hidden rounded-md border border-border">
+                  {grid.map((day) => {
+                    const key = dayKey(day);
+                    return (
+                      <DayCell
+                        key={key}
+                        day={day}
+                        inMonth={day.getMonth() === anchor.getMonth()}
+                        today={key === todayKey}
+                        posts={byDay.get(key) ?? []}
+                        lang={lang}
+                        canPublish={canPublish}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
           {canPublish && (
             <aside>
-              <h2 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">
-                {t("admin.calendar.backlog")}
-              </h2>
-              <div className="space-y-1.5">
-                {(backlog ?? []).length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("admin.calendar.backlogEmpty")}
-                  </p>
-                )}
-                {(backlog ?? []).map((p) => (
-                  <DraggableEntry
-                    key={p.id}
-                    post={p}
-                    lang={lang}
-                    draggable={canReschedule(p, { canPublish })}
-                  />
-                ))}
-              </div>
+              <h2 className="mb-2">{t("admin.calendar.backlog")}</h2>
+              {backlogFailed ? (
+                <AdminLoadError
+                  className="justify-start p-0"
+                  onRetry={() => void refetchBacklog()}
+                  retrying={backlogFetching}
+                />
+              ) : (
+                <div className="space-y-1.5">
+                  {(backlog ?? []).length === 0 && (
+                    <p className="m-0 text-xs text-muted-foreground">
+                      {t("admin.calendar.backlogEmpty")}
+                    </p>
+                  )}
+                  {(backlog ?? []).map((p) => (
+                    <DraggableEntry
+                      key={p.id}
+                      post={p}
+                      lang={lang}
+                      draggable={canReschedule(p, { canPublish })}
+                    />
+                  ))}
+                </div>
+              )}
             </aside>
           )}
         </div>
       </DndContext>
-    </div>
+    </>
   );
 }

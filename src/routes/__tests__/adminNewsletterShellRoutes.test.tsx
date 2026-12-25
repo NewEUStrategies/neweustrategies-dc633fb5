@@ -41,15 +41,9 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ roles: h.roles }) }));
 vi.mock("@/components/admin/newsletter/OverviewPanel", () => ({
   OverviewPanel: () => <div data-testid="panel-overview" />,
 }));
-vi.mock("@/components/admin/AdminShell", () => ({
-  AdminShell: ({ children, hideSidebar }: { children: React.ReactNode; hideSidebar?: boolean }) => (
-    <div data-testid="admin-shell" data-hide-sidebar={String(Boolean(hideSidebar))}>
-      {children}
-    </div>
-  ),
-}));
 vi.mock("@/components/admin/newsletter/NewsletterSubNav", () => ({
   NewsletterSubNav: () => <nav data-testid="sub-nav" />,
+  NewsletterPageHeader: () => null,
 }));
 // (I9) Sygnał Diagnostyki ma własne testy (`RevenueSignalChip.test.tsx`) - tu
 // sprawdzamy wyłącznie MIEJSCE montażu i ekran (`surface`).
@@ -211,16 +205,16 @@ describe("przegląd newslettera - okazjonalny tick zaległych kampanii", () => {
 });
 
 describe("layout sekcji /admin/newsletter", () => {
-  it("chowa boczne menu panelu - sekcja ma własną podnawigację", async () => {
-    // Dwa menu naraz zabierają szerokość buildera maila do tego stopnia, że
-    // kanwa przestaje się mieścić.
-    const { getByTestId } = await renderRoute({
+  it("NIE montuje własnej powłoki panelu - robi to layout `/admin`", async () => {
+    // Zagnieżdżona powłoka dawała drugi `main#main-content`, podwójne marginesy
+    // i przełącznik języka leżący na przycisku „Utwórz".
+    const { container } = await renderRoute({
       route: LayoutRoute,
       path: "/admin/newsletter",
       initialEntry: "/admin/newsletter",
     });
 
-    expect(getByTestId("admin-shell").getAttribute("data-hide-sidebar")).toBe("true");
+    expect(container.querySelector("[data-admin-shell]")).toBeNull();
   });
 
   it("pokazuje podnawigację sekcji nad treścią podstrony", async () => {

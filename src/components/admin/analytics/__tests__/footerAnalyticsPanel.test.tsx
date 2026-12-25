@@ -391,6 +391,32 @@ describe("FooterAnalyticsPanel - kafelki sumaryczne", () => {
     expect(statValue("Wszystkie zdarzenia")).toBe("200");
   });
 
+  it("rozbicie z próbki jest podpisane w obu językach, a pełne okno nie ma podpisu", async () => {
+    h.fetchFooter.mockResolvedValue({ ...BUSY, sampled: 100, capped: true });
+    panel();
+    await loaded();
+    expect(
+      screen.getByText(
+        "Rozbicie i ranking liczone z najnowszych 100 zdarzeń. Suma obejmuje całe okno: 148.",
+      ),
+    ).toBeInTheDocument();
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+    expect(
+      screen.getByText(
+        "Breakdown and ranking use the newest 100 events. The total covers the whole window: 148.",
+      ),
+    ).toBeInTheDocument();
+
+    cleanup();
+    await i18n.changeLanguage("pl");
+    h.fetchFooter.mockResolvedValue({ ...BUSY, sampled: 148, capped: false });
+    panel();
+    await loaded();
+    expect(screen.queryByText(/liczone z najnowszych/)).toBeNull();
+  });
+
   it("konwersja newslettera liczy się z dwóch liczników, z jednym miejscem po przecinku", async () => {
     h.fetchFooter.mockResolvedValue(
       report({ totals: { total: 33, newsletter_clicks: 80, newsletter_signups: 25 } }),

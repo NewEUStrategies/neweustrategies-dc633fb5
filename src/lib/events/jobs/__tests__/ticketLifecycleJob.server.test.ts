@@ -30,6 +30,8 @@ beforeEach(() => {
   stub = supabaseRpcStub();
   stub.setData("_event_registration_refunds_claim", [job]);
   stub.setData("_event_registration_refunds_settle", true);
+  // Maile o odwołaniu mają własny test (`eventCancelledNotices.server.test.ts`).
+  stub.setData("_event_cancelled_notices_claim", []);
   h.refund.mockReset().mockResolvedValue({ ok: true, adjustmentId: "re_test_refund" });
   h.freeRetries.mockReset().mockResolvedValue({ claimed: 0, settled: 0, failed: 0, deferred: 0 });
 });
@@ -170,6 +172,35 @@ describe("free (100% code) ticket order retries", () => {
       skipped: 0,
       failed: 1,
       note: "registration_refunds,free_ticket_orders:error",
+    });
+    logged.mockRestore();
+  });
+});
+
+describe("event cancellation notices", () => {
+  it("runs after the refunds and joins the job balance", async () => {
+    // Wiersz bez adresu: zamknięty bez wysyłki, więc widać go w bilansie.
+    stub.setData("_event_cancelled_notices_claim", [{ delivery_id: "delivery-1" }]);
+    stub.setData("_event_delivery_confirm_many", 1);
+    expect(await run()).toEqual({
+      claimed: 2,
+      sent: 1,
+      skipped: 1,
+      failed: 0,
+      note: "registration_refunds,event_cancelled_notices",
+    });
+    expect(stub.lastCall("_event_cancelled_notices_claim")?.args).toEqual({ p_limit: 5 });
+  });
+
+  it("a failing lookup keeps the refund balance and is counted as one failure", async () => {
+    stub.setError("_event_cancelled_notices_claim", "timeout");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await run()).toEqual({
+      claimed: 1,
+      sent: 1,
+      skipped: 0,
+      failed: 1,
+      note: "registration_refunds,event_cancelled_notices:error",
     });
     logged.mockRestore();
   });

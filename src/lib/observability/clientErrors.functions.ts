@@ -8,8 +8,9 @@
 // zapytanie jest tu jawnie zawężone do tenanta wołającego.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
+import { readNewestRows } from "@/lib/analytics/windowRows.server";
 import { resolveUserTenantId } from "@/lib/server/userTenant.server";
 import {
   aggregateClientErrors,
@@ -17,13 +18,13 @@ import {
   type ClientErrorsReport,
 } from "./clientErrorsAggregate";
 
-// Ogranicznik agregacji w pamięci: raport liczony z najnowszych wierszy okna;
-// prawdziwa wielkość okna wraca w windowTotal (COUNT), a `capped` mówi UI,
-// że widzi czubek góry lodowej.
+// Ogranicznik agregacji w pamięci: raport liczony z najnowszych wierszy okna
+// (odciski komunikatów powstają w JS, więc nie w SQL). Prawdziwa wielkość okna
+// wraca w windowTotal (COUNT), a `capped` mówi UI, że to nie całe okno.
 const SAMPLE_CAP = 5000;
 
 export const getClientErrorsReport = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) =>
     z
       .object({
@@ -70,22 +71,24 @@ export const getClientErrorsReport = createServerFn({ method: "POST" })
         .lte("created_at", until);
       if (countErr) throw new Error(countErr.message);
 
-      const { data: rows, error } = await supabaseAdmin
-        .from("client_errors")
-        .select("message, stack, source, path, created_at")
-        .eq("tenant_id", tenantId)
-        .gte("created_at", since)
-        .lte("created_at", until)
-        .order("created_at", { ascending: false })
-        .limit(SAMPLE_CAP);
-      if (error) throw new Error(error.message);
-
-      const samples = (rows ?? []) as ClientErrorSample[];
+      const { rows: samples, capped } = await readNewestRows<ClientErrorSample>(
+        (from, to) =>
+          supabaseAdmin
+            .from("client_errors")
+            .select("message, stack, source, path, created_at")
+            .eq("tenant_id", tenantId)
+            .gte("created_at", since)
+            .lte("created_at", until)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        { total: windowCount, cap: SAMPLE_CAP },
+      );
       const windowTotal = windowCount ?? samples.length;
       return aggregateClientErrors(samples, {
         windowDays,
         windowTotal,
-        capped: windowTotal > SAMPLE_CAP,
+        capped,
         nowMs: untilMs,
       });
     } catch (e) {

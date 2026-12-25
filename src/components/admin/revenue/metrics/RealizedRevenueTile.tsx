@@ -151,7 +151,8 @@ function RealizedRevenueSnapshotTile({
   const entry = data.entries.find((e) => e.metricId === METRIC);
   const value = entry?.canonicalValue ?? null;
   const money = data.money[METRIC] ?? null;
-  const currency = money?.[0]?.currency;
+  // Liczba kafla jest w walucie wiodącej migawki - podpis musi być w tej samej.
+  const currency = data.ratioCurrency ?? money?.[0]?.currency;
   const previous = data.deltas.find((d) => d.metricId === METRIC)?.previous ?? null;
   return (
     <div data-tile={METRIC} data-state="ready">
@@ -163,6 +164,7 @@ function RealizedRevenueSnapshotTile({
         current={value ?? undefined}
         previous={previous ?? undefined}
         money={money}
+        preferredCurrency={currency}
         benchmark={evaluateMetricValue(METRIC, value, bench, { currency })}
         drillHref={DRILL_HREF}
       />

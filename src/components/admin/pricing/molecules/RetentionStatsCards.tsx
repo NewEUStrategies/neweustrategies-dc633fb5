@@ -8,53 +8,58 @@
 // „Bez podanego powodu" stoi POD rankingiem, nie w nim (I9, Z-S7-08), a
 // etykiety powodów idą przez wspólny `RetentionReasonText` (`stripe:<kod>`).
 import { useTranslation } from "react-i18next";
+import { HeartHandshake, MessageSquareText } from "lucide-react";
+
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 
 import { RetentionReasonText } from "@/components/admin/pricing/atoms/RetentionReasonText";
 import { Card, CardContent } from "@/components/ui/card";
 import type { RetentionStats } from "@/lib/admin/retentionStats";
 
-export function RetentionStatsCards({ stats }: { stats: RetentionStats }) {
+export function RetentionStatsCards({
+  stats,
+}: {
+  /** `null` = odczyt w drodze. */ stats: RetentionStats | null;
+}) {
   const { t } = useTranslation();
   const ta = (k: string, opts?: Record<string, unknown>) => t(`adminPricing.${k}`, opts);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <AdminMetricTile
+        icon={MessageSquareText}
+        label={ta("retention.stats.total")}
+        value={stats?.total}
+      />
+      <AdminMetricTile
+        icon={HeartHandshake}
+        label={ta("retention.stats.accepted")}
+        value={stats?.accepted}
+        hint={
+          stats === null || stats.acceptRate === null
+            ? undefined
+            : ta("retention.stats.acceptRate", { rate: stats.acceptRate })
+        }
+      />
       <Card>
-        <CardContent className="pb-4 pt-5">
-          <div className="text-xs text-muted-foreground">{ta("retention.stats.total")}</div>
-          <div className="text-2xl font-bold">{stats.total}</div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="pb-4 pt-5">
-          <div className="text-xs text-muted-foreground">{ta("retention.stats.accepted")}</div>
-          <div className="text-2xl font-bold">
-            {stats.accepted}
-            {stats.acceptRate !== null && (
-              <span className="ml-2 text-sm font-medium text-muted-foreground">
-                ({stats.acceptRate}%)
-              </span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="pb-4 pt-5">
+        <CardContent className="p-3">
           <div className="text-xs text-muted-foreground">{ta("retention.stats.topReasons")}</div>
-          {stats.topReasons.length === 0 ? (
+          {stats === null || stats.topReasons.length === 0 ? (
             <div className="text-sm text-muted-foreground">-</div>
           ) : (
-            <ul className="mt-1 space-y-0.5 text-sm">
+            <ul className="m-0 mt-1 list-none space-y-0.5 p-0 text-sm">
               {stats.topReasons.map(([label, count]) => (
                 <li key={label} className="flex items-center justify-between gap-2">
                   <span className="truncate">
                     <RetentionReasonText label={label} />
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{count}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {count}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-          {stats.notGiven > 0 ? (
+          {stats !== null && stats.notGiven > 0 ? (
             <div className="mt-1 text-xs text-muted-foreground">
               {ta("retention.stats.notGiven", { count: stats.notGiven })}
             </div>

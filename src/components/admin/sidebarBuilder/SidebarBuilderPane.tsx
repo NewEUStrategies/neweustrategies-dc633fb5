@@ -327,6 +327,7 @@ export function SidebarBuilderPane() {
               type="text"
               value={draft?.name ?? ""}
               onChange={(e) => patchDraft((d) => ({ ...d, name: e.target.value }))}
+              aria-label={lang === "pl" ? "Nazwa układu" : "Layout name"}
               placeholder={lang === "pl" ? "Nazwa układu" : "Layout name"}
               className="text-sm font-semibold bg-transparent border border-border rounded-[5px] px-2 py-1 min-w-0 flex-1"
             />

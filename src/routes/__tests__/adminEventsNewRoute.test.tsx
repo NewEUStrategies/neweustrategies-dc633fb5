@@ -6,10 +6,10 @@
 // robi, robi RAZ i nieodwracalnie, więc każdy z czterech jej obowiązków psuje
 // się widocznie:
 //
-//   1. BRAMKA ROLI. Autor bez roli redaktora dostaje z bazy `42501`
-//      (`assert_editor_tenant()` przy `admin_event_create`) niezależnie od tego,
-//      co pokaże ekran. Zdanie zamiast formularza istnieje po to, żeby odmowa
-//      nie wyglądała na awarię - a nie po to, żeby cokolwiek zabezpieczać.
+//   1. BRAMKA ROLI. `admin_event_create` przyjmuje wyłącznie administratora
+//      (zakłada opublikowane podstrony, a tego redaktorowi nie wolno) niezależnie
+//      od tego, co pokaże ekran. Zdanie zamiast formularza istnieje po to, żeby
+//      odmowa nie wyglądała na awarię - a nie po to, żeby cokolwiek zabezpieczać.
 //      Zdjęte zdanie znaczy formularz, który wypełnia się do końca i dopiero
 //      wtedy odmawia.
 //
@@ -244,8 +244,8 @@ async function zamontuj() {
 }
 
 /** Montaż + czekanie na katalog rodzajów, czyli na stan gotowy do zapisu. */
-async function zamontujJakoRedaktor() {
-  h.roles = ["editor"];
+async function zamontujJakoAdministrator() {
+  h.isAdmin = true;
   stub().setResponse("event_types_active", ok([eventTypeOption()]));
   stub().setResponse("admin_event_create", ok(NEW_EVENT_ID));
   const utils = await zamontuj();
@@ -283,13 +283,19 @@ describe("nagłówek dokumentu kreatora", () => {
 });
 
 describe("bramka roli - odmowa ma wyglądać na decyzję, nie na awarię", () => {
-  it("czytelnik bez roli redaktora dostaje ZDANIE, a nie formularz", async () => {
-    await zamontuj();
+  // Redaktor czyta listę wydarzeń, ale ich nie zakłada - formularz odmówiłby mu
+  // dopiero przy zapisie, surowym komunikatem z bazy.
+  it.each([[[]], [["editor"]]])(
+    "role %j: ZDANIE o administratorze, a nie formularz",
+    async (roles) => {
+      h.roles = roles;
+      await zamontuj();
 
-    expect(screen.getByText("adminEvents.list.adminOnly")).toBeTruthy();
-    expect(screen.queryByTestId("formularz")).toBeNull();
-    expect(screen.queryByTestId("rama-kreatora")).toBeNull();
-  });
+      expect(screen.getByText("adminEvents.studio.errors.forbidden")).toBeTruthy();
+      expect(screen.queryByTestId("formularz")).toBeNull();
+      expect(screen.queryByTestId("rama-kreatora")).toBeNull();
+    },
+  );
 
   it("czytelnik bez roli NIE MA jak zawołać `admin_event_create`", async () => {
     // Bramka ekranu nie zastępuje bramki bazy, ale ma jej nie zapraszać:
@@ -301,23 +307,14 @@ describe("bramka roli - odmowa ma wyglądać na decyzję, nie na awarię", () =>
     expect(stub().callsFor("admin_event_create")).toEqual([]);
   });
 
-  it("rola `editor` otwiera kreator", async () => {
-    await zamontujJakoRedaktor();
-
-    expect(screen.getByTestId("rama-kreatora")).toBeTruthy();
-    expect(screen.queryByText("adminEvents.list.adminOnly")).toBeNull();
-  });
-
-  it("administrator BEZ jawnej roli redaktora też otwiera kreator", async () => {
+  it("administrator BEZ jawnej roli redaktora otwiera kreator", async () => {
     // `isAdmin` pochodzi z `admin`/`super_admin`, a te role nie zawierają
     // `editor` w tablicy. Warunek liczący samą tablicę zamknąłby kreator przed
     // administratorem serwisu.
-    h.isAdmin = true;
-    stub().setResponse("event_types_active", ok([eventTypeOption()]));
-
-    await zamontuj();
+    await zamontujJakoAdministrator();
 
     expect(screen.getByTestId("rama-kreatora")).toBeTruthy();
+    expect(screen.queryByText("adminEvents.studio.errors.forbidden")).toBeNull();
   });
 });
 
@@ -325,7 +322,7 @@ describe("katalog rodzajów - selekt kreatora", () => {
   it("rodzaje jadą do formularza z RPC `event_types_active`", async () => {
     // Rodzaje są per najemca i redakcyjne, więc żadna stała w kodzie nie jest
     // dla nich poprawna - pusta lista jest tu stanem NORMALNYM, nie awarią.
-    h.roles = ["editor"];
+    h.isAdmin = true;
     stub().setResponse(
       "event_types_active",
       ok([eventTypeOption(), eventTypeOption({ id: "7b3e1d40-0000-4000-8000-000000000002" })]),
@@ -338,7 +335,7 @@ describe("katalog rodzajów - selekt kreatora", () => {
   });
 
   it("pusty katalog rodzajów NIE jest awarią - kreator stoi i czeka", async () => {
-    h.roles = ["editor"];
+    h.isAdmin = true;
     stub().setResponse("event_types_active", ok([]));
 
     await zamontuj();
@@ -350,7 +347,7 @@ describe("katalog rodzajów - selekt kreatora", () => {
 
 describe("nagłówek railu - sidebar czyta stan TRASY, nie formularza", () => {
   it("tytuł wpisywany w formularzu dojeżdża do ramy studia", async () => {
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "raportuj-szkic" }));
@@ -369,7 +366,7 @@ describe("nagłówek railu - sidebar czyta stan TRASY, nie formularza", () => {
     // „Nowe wydarzenie" nad polem, w którym tytuł już stoi.
     h.lang = "en";
     h.draft = pelnySzkic({ titleEn: "" });
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "raportuj-szkic" }));
@@ -386,7 +383,7 @@ describe("nagłówek railu - sidebar czyta stan TRASY, nie formularza", () => {
     // Pole formularza oddaje `2027-03-11T09:00`. Rail ma pokazać to samo, co
     // redaktor zobaczy potem w studiu - inaczej przejście z kreatora do studia
     // podmienia napis pod nosem.
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "raportuj-szkic" }));
@@ -405,7 +402,7 @@ describe("nagłówek railu - sidebar czyta stan TRASY, nie formularza", () => {
     // Trasa nie zgaduje daty i nie wstawia „dziś": brak terminu jest stanem
     // szkicu, a zdanie o nim należy do ramy, nie do dwóch miejsc naraz.
     h.draft = pelnySzkic({ startsAt: "" });
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "raportuj-szkic" }));
@@ -419,7 +416,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
   it("tytuły idą PRZYCIĘTE, a chwila rozpoczęcia w ISO", async () => {
     // Redaktor wkleja tytuł ze spacją na końcu; taki napis wchodzi potem do
     // sluga, do karty społecznościowej i do wyszukiwania w panelu.
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -441,7 +438,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
       endsAt: "2027-03-15T17:00",
       timezone: "America/New_York",
     });
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -455,7 +452,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
   });
 
   it("pola WYPEŁNIONE jadą w ładunku - baza nie ma ich skąd zgadnąć", async () => {
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -483,7 +480,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
       country: "  ",
       externalRegistrationUrl: "  ",
     });
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -496,7 +493,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
 
   it("adres rejestracji zewnętrznej jedzie PRZYCIĘTY, gdy redaktor go podał", async () => {
     h.draft = pelnySzkic({ externalRegistrationUrl: "  https://example.org/zapisy  " });
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -511,7 +508,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
     // więc zapis tabelaryczny obszedłby jedno i drugie. Pilnuje tego także
     // bramka `check:sql-tenant-scope` nad migracją; tutaj utrwalamy, że front
     // nie ma drugiej ścieżki zapisu.
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -529,7 +526,7 @@ describe("zapis - ładunek RPC `admin_event_create`", () => {
     // każdym z nich liczbę wydarzeń. Bez unieważnienia redaktor wraca na listę
     // rodzajów i widzi licznik sprzed swojego zapisu - czyli dane, o których
     // wie, że są nieprawdziwe.
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
     const przedZapisem = stub().callsFor("event_types_active").length;
 
     await act(async () => {
@@ -546,7 +543,7 @@ describe("po zapisie - dokąd wraca redaktor", () => {
   it("udany zapis prowadzi NA PULPIT nowego wydarzenia, nie na listę", async () => {
     // To jest cała decyzja tej trasy o ciągu dalszym. Powrót na listę kazałby
     // odszukać świeży wiersz wśród kilkudziesięciu i wejść w niego ręcznie.
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "zapisz" }));
@@ -563,7 +560,7 @@ describe("po zapisie - dokąd wraca redaktor", () => {
   it("odmowa bazy pokazuje JEJ komunikat i ZOSTAWIA redaktora na kreatorze", async () => {
     // Redaktor ma zobaczyć, co odmówiło, i mieć pod ręką wpisane pola.
     // Nawigacja przy błędzie skasowałaby całą sesję wypełniania.
-    h.roles = ["editor"];
+    h.isAdmin = true;
     stub().setResponse("event_types_active", ok([eventTypeOption()]));
     stub().setError("admin_event_create", "brak uprawnień redaktora", "42501");
     await zamontuj();
@@ -579,7 +576,7 @@ describe("po zapisie - dokąd wraca redaktor", () => {
   });
 
   it("„Anuluj” wraca NA LISTĘ - kreator nie ma czego zapisywać", async () => {
-    await zamontujJakoRedaktor();
+    await zamontujJakoAdministrator();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "anuluj" }));

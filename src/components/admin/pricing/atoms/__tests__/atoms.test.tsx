@@ -8,11 +8,9 @@
 // ma dać się odczytać bez patrzenia na ikonę.
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { Users } from "lucide-react";
 
 import { EmptyHint } from "@/components/admin/pricing/atoms/EmptyHint";
 import { FieldGroup } from "@/components/admin/pricing/atoms/FieldGroup";
-import { PricingKpi } from "@/components/admin/pricing/atoms/PricingKpi";
 import { RowOrderControls } from "@/components/admin/pricing/atoms/RowOrderControls";
 
 const LABELS = { moveUp: "W górę", moveDown: "W dół", delete: "Usuń" };
@@ -137,38 +135,10 @@ describe("EmptyHint - pusta lista jest OGŁOSZONA, nie milczy", () => {
   });
 });
 
-describe("PricingKpi - licznik czytelny bez patrzenia na ikonę", () => {
-  it("etykieta i wartość tworzą parę opis-wartość", () => {
-    render(<PricingKpi icon={Users} label="Segmenty" value={4} tone="sky" />);
-
-    expect(screen.getByText("Segmenty").tagName).toBe("DT");
-    expect(screen.getByText("4").tagName).toBe("DD");
-  });
-
-  it("ikona jest dekoracją, nie treścią", () => {
-    const { container } = render(
-      <PricingKpi icon={Users} label="Warstwy" value="3/6" tone="primary" />,
-    );
-
-    expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
-    expect(screen.getByText("3/6")).toBeInTheDocument();
-  });
-
-  it("każda tonacja daje własny pierścień, więc kafelki są rozróżnialne", () => {
-    const { container: sky } = render(<PricingKpi icon={Users} label="a" value={1} tone="sky" />);
-    const { container: amber } = render(
-      <PricingKpi icon={Users} label="b" value={2} tone="amber" />,
-    );
-
-    expect(sky.querySelector("dl")!.className).toContain("ring-sky-500/20");
-    expect(amber.querySelector("dl")!.className).toContain("ring-brand/20");
-  });
-});
-
 describe("FieldGroup - grupa pól ma nazwę grupy", () => {
   it("nagłówek grupy to legenda zbioru pól, nie luźny akapit", () => {
     render(
-      <FieldGroup icon={Users} title="Segment" accent="bg-primary">
+      <FieldGroup title="Segment">
         <input aria-label="Nazwa" />
       </FieldGroup>,
     );
@@ -176,16 +146,5 @@ describe("FieldGroup - grupa pól ma nazwę grupy", () => {
     const group = screen.getByRole("group", { name: /Segment/ });
     expect(group.tagName).toBe("FIELDSET");
     expect(screen.getByLabelText("Nazwa")).toBeInTheDocument();
-  });
-
-  it("znacznik i ikona są ukryte dla czytnika", () => {
-    const { container } = render(
-      <FieldGroup icon={Users} title="Cena" accent="bg-brand">
-        <span>pole</span>
-      </FieldGroup>,
-    );
-
-    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
-    expect(screen.getByRole("group", { name: /Cena/ })).toBeInTheDocument();
   });
 });

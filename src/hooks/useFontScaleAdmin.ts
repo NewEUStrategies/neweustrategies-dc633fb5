@@ -8,9 +8,12 @@
 // także reeksportem.
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { toJson } from "@/lib/builder/types";
+import { settingsSaveDenied } from "@/lib/admin/conditionalWrite";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { refreshServerSettings } from "@/lib/admin/siteSettingsCache.functions";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { normalizeFontScale, type FontScaleValue } from "@/lib/theme/fontScale";
+import { mergeColumn, updateDesignTokensRow } from "./useDesignTokensAdmin";
 import { QUERY_KEY } from "./useFontScale";
 
 /**
@@ -21,7 +24,7 @@ import { QUERY_KEY } from "./useFontScale";
  * (`fetchSiteDesignTokensRow` łapie błąd i oddaje `null`) w pustą tabelę ze
  * świeżym znacznikiem czasu - dla arkusza CSS to właściwa degradacja, dla
  * edytora utrata danych: redaktor widzi same rozmiary domyślne, poprawia jeden
- * wiersz, a zapis (`font_scale` idzie W CAŁOŚCI) kasuje pozostałe nadpisania
+ * wiersz, a zapis kasuje pozostałe nadpisania
  * najemcy. Tu błąd RZUCA, a pusta tabela znaczy wyłącznie „brak wiersza".
  *
  * Klucz pod prefiksem odczytu prezentacyjnego, poza zasięgiem rozgrzewki
@@ -45,20 +48,26 @@ export function useAdminFontScale() {
   return useQuery(adminFontScaleQueryOptions);
 }
 
-export function useSaveFontScale() {
+/**
+ * Zapis samych zmian względem `base` (wartości, od której wyszedł szkic), na
+ * świeżym wierszu - rozmiar zapisany w tym czasie w innej karcie zostaje.
+ */
+export function useSaveFontScale(base: FontScaleValue) {
   const qc = useQueryClient();
+  const canSave = useCanSaveSettings("editor");
   return useMutation({
-    mutationFn: async (next: FontScaleValue) => {
+    mutationFn: async (next: FontScaleValue): Promise<FontScaleValue> => {
+      if (!canSave) throw settingsSaveDenied();
       const clean = normalizeFontScale(next);
-      const { error } = await supabase
-        .from("site_design_tokens")
-        .upsert({ font_scale: toJson(clean) }, { onConflict: "tenant_id" });
-      if (error) throw error;
-      return clean;
+      const saved = await updateDesignTokensRow((row) => ({
+        font_scale: mergeColumn(normalizeFontScale(row?.font_scale), base, clean),
+      }));
+      return normalizeFontScale(saved.font_scale);
     },
-    onSuccess: (next) => {
-      qc.setQueryData(QUERY_KEY, next);
-      qc.setQueryData(adminFontScaleQueryOptions.queryKey, next);
+    onSuccess: (saved) => {
+      qc.setQueryData(QUERY_KEY, saved);
+      qc.setQueryData(adminFontScaleQueryOptions.queryKey, saved);
+      refreshServerSettings();
       notifySuccess("Zapisano rozmiary czcionek");
     },
     onError: (e: Error) => notifyError(e.message || "Błąd zapisu rozmiarów czcionek"),

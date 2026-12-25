@@ -12,7 +12,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { SaveBar } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
 import { SeoTextField } from "@/components/admin/seo/SeoTextField";
 import { SeoEcosystemPanel } from "@/components/admin/seo/SeoEcosystemPanel";
 import { ensureI18n } from "@/lib/i18n-admin-site-identity";
@@ -32,7 +33,7 @@ function SiteIdentityTab() {
   const { query, save } = useSettings<SeoSettings>(SEO_SETTINGS_KEY, DEFAULT_SEO_SETTINGS);
   const [draft, setDraft] = useDraft<SeoSettings>(query.data);
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
   const set = <K extends keyof SeoSettings>(k: K, v: SeoSettings[K]) =>
     setDraft({ ...draft, [k]: v });
 
@@ -83,7 +84,7 @@ function SiteIdentityTab() {
         host="site-identity"
       />
 
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
     </div>
   );
 }

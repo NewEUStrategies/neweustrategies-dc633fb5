@@ -268,12 +268,39 @@ afterEach(cleanup);
 // ---------------------------------------------------------------------------
 
 describe("lista reguł", () => {
-  it("czyta reguły od najnowszej, z limitem partii", async () => {
+  it("czyta WSZYSTKIE strony od najnowszej: licznik i tabela widzą 1 500 reguł", async () => {
+    // API oddaje najwyżej 1000 wierszy. Dawny `.limit(2000)` wracał ucięty, a
+    // licznik i eksport CSV pokazywały tysiąc jako komplet.
+    const all = Array.from({ length: 1500 }, (_, i) =>
+      redirect({ id: `r-${i}`, source_path: `/stary-${i}` }),
+    );
+    db().setResponse("redirects", (chain) => {
+      const [from] = chain.argsOf("range") as [number, number];
+      return { ...ok(all.slice(from, from + 1000)), count: all.length };
+    });
     await renderList();
 
-    const chain = db().lastChain("redirects");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([2000]);
+    await waitFor(() => expect(screen.getByText("1500 / 1500")).toBeInTheDocument());
+    expect(db().chainsFor("redirects")).toHaveLength(2);
+    expect(db().lastChain("redirects")?.argsOf("order")).toEqual([
+      "created_at",
+      { ascending: false },
+    ]);
+    // Tabela rysuje porcję, resztę odsłania przycisk - filtr i tak zna wszystkie.
+    expect(screen.queryByText("/stary-200")).toBeNull();
+    fireEvent.click(screen.getByText("Pokaż więcej (zostało 1300)"));
+    expect(screen.getByText("/stary-200")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("admin.redirects.searchPlaceholder"), {
+      target: { value: "/stary-1499" },
+    });
+    expect(screen.getByText("/stary-1499")).toBeInTheDocument();
+  });
+
+  it("licznik 404 liczy wszystkie adresy, a tabela mówi, że pokazuje najczęstsze", async () => {
+    db().setResponse("seo_404_hits", () => ({ ...ok([hit404()]), count: 1234 }));
+    await renderList();
+    await waitFor(() => expect(screen.getByText("(1234)")).toBeInTheDocument());
+    expect(screen.getByText("Pokazano 1 najczęstszych z 1234 adresów.")).toBeInTheDocument();
   });
 
   it("monitor 404 sortuje po LICZBIE trafień - najboleśniejsze najpierw", async () => {
@@ -300,7 +327,15 @@ describe("lista reguł", () => {
     await renderList();
 
     expect(screen.getByText("admin.new")).toBeInTheDocument();
-    expect(screen.getByText("admin.redirects.empty")).toBeInTheDocument();
+    // „Brak przekierowań" po błędzie zachęca do importu mapy od nowa.
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    expect(screen.getAllByRole("alert")[0]).toHaveTextContent("statement timeout");
+    expect(screen.queryByText("admin.redirects.empty")).toBeNull();
+    expect(screen.queryByText("admin.redirects.empty404")).toBeNull();
+
+    db().setResponse("redirects", () => ok([redirect()]));
+    fireEvent.click(within(screen.getAllByRole("alert")[0]).getByRole("button"));
+    await waitFor(() => expect(screen.getByText("/2023/05/stary-wpis/")).toBeInTheDocument());
   });
 
   it("wiersz pokazuje ścieżki, licznik trafień i SKRÓCONĄ datę", async () => {
@@ -613,6 +648,22 @@ describe("edytor reguły", () => {
     expect(screen.getByText("admin.redirects.newTitle")).toBeInTheDocument();
   });
 
+  it("odmowa zapisu z powodu pętli mówi, które reguły krążą", async () => {
+    upsert().mockRejectedValue(new Error("Redirect loop: /a/* -> /b/* -> /a/*"));
+    await renderList();
+    fireEvent.click(screen.getByText("admin.new"));
+    const [source, target] = within(dialog()).getAllByRole("textbox");
+    fireEvent.change(source, { target: { value: "/a/*" } });
+    fireEvent.change(target, { target: { value: "/b/*" } });
+    fireEvent.click(within(dialog()).getByText("admin.save"));
+    await waitFor(() =>
+      expect(toast().error).toHaveBeenCalledWith(
+        expect.stringContaining("tworzy pętlę: /a/* -> /b/* -> /a/*"),
+      ),
+    );
+    expect(dialog()).toBeInTheDocument();
+  });
+
   it("rzut NIE będący instancją Error też ma czytelny komunikat", async () => {
     upsert().mockRejectedValue("brak sieci");
     await openNew();
@@ -846,7 +897,13 @@ describe("import i eksport CSV", () => {
   it("pominięte wiersze są DOPISANE do komunikatu - w języku panelu", async () => {
     // Import, który cicho zjada 40 wierszy, jest groźniejszy niż import, który
     // się nie udał.
-    importCsv().mockResolvedValue({ imported: 2, issues: ["wiersz 3", "wiersz 7"] });
+    importCsv().mockResolvedValue({
+      imported: 2,
+      issues: [
+        { line: 3, reason: "invalid_status" },
+        { line: 7, reason: "loop", detail: "/a/* -> /b/* -> /a/*" },
+      ],
+    });
     await renderList();
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
 
@@ -859,6 +916,12 @@ describe("import i eksport CSV", () => {
         'admin.redirects.imported {"count":2} (2 pominiętych wierszy)',
       ),
     );
+    // Liczba nie wystarcza do poprawienia pliku - lista mówi, który i dlaczego.
+    const report = screen.getByRole("status");
+    expect(report).toHaveTextContent("Wiersz 3: nieobsługiwany kod");
+    expect(report).toHaveTextContent("Wiersz 7: reguła zamyka pętlę przekierowań (/a/* -> /b/*");
+    fireEvent.click(within(report).getByText("Zamknij"));
+    expect(screen.queryByRole("status")).toBeNull();
 
     cleanup();
     h.language = "en";
@@ -873,6 +936,21 @@ describe("import i eksport CSV", () => {
         'admin.redirects.imported {"count":2} (2 rows skipped)',
       ),
     );
+  });
+
+  it("import bez ani jednej przyjętej reguły jest błędem, nie sukcesem", async () => {
+    importCsv().mockResolvedValue({ imported: 0, issues: [{ line: 1, reason: "invalid_target" }] });
+    await renderList();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(["x"], "mapa.csv", { type: "text/csv" })] },
+    });
+    await waitFor(() =>
+      expect(toast().error).toHaveBeenCalledWith(
+        "Nie zaimportowano żadnego przekierowania (1 pominiętych wierszy)",
+      ),
+    );
+    expect(toast().success).not.toHaveBeenCalled();
   });
 
   it("nieudany import pokazuje komunikat i ZWALNIA pole pliku", async () => {

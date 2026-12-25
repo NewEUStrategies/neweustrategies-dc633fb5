@@ -39,6 +39,7 @@ vi.mock("@tanstack/react-start", async () =>
   (await import("@/test/serverFn")).serverFnModuleMock(),
 );
 vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { __mw: "requireStepUp" },
   requireCrmStaff: { __mw: "requireCrmStaff" },
   requireAdmin: { __mw: "requireAdmin" },
 }));

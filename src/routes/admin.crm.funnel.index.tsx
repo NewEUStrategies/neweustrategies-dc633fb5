@@ -6,8 +6,10 @@
 // Kontakt CRM. Widok respektuje RLS (security_invoker + staff-only).
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useTranslation } from "react-i18next";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Users,
   Filter,
@@ -137,6 +139,9 @@ const T = {
       newSubscriber: "Nowy subskrybent",
     },
     empty: "Brak subskrybentów dla wybranych filtrów.",
+    loading: "Wczytuję subskrybentów...",
+    loadError: "Nie udało się wczytać listy. Kliknij „Odśwież”.",
+    statsError: "Nie udało się policzyć lejka.",
     bulk: {
       unsubscribe: "Wypisz",
       convert: "Utwórz Kontakty",
@@ -145,7 +150,7 @@ const T = {
         'Zmieni status na "wypisany" i zablokuje kolejne wysyłki. Możesz cofnąć ręcznie.',
       confirmConvert: "Utworzyć Kontakty CRM?",
       confirmConvertDesc:
-        'Zaznaczeni subskrybenci pojawią się w CRM jako Kontakty ze źródłem "newsletter". Istniejące Kontakty zostaną zaktualizowane.',
+        'Zaznaczeni subskrybenci pojawią się w CRM jako Kontakty ze źródłem "newsletter". W istniejących Kontaktach uzupełnimy tylko puste imię i nazwisko.',
       cancel: "Anuluj",
       confirm: "Potwierdź",
       toastUnsub: "Wypisano subskrybentów",
@@ -199,6 +204,9 @@ const T = {
       newSubscriber: "New subscriber",
     },
     empty: "No subscribers for the selected filters.",
+    loading: "Loading subscribers...",
+    loadError: "Could not load the list. Click “Refresh”.",
+    statsError: "Could not count the funnel.",
     bulk: {
       unsubscribe: "Unsubscribe",
       convert: "Create Contacts",
@@ -207,7 +215,7 @@ const T = {
         'Sets status to "unsubscribed" and blocks further sends. You can revert manually.',
       confirmConvert: "Create CRM Contacts?",
       confirmConvertDesc:
-        'Selected subscribers will appear in CRM as Contacts with source "newsletter". Existing Contacts are updated in place.',
+        'Selected subscribers will appear in CRM as Contacts with source "newsletter". In existing Contacts we only fill in a missing first and last name.',
       cancel: "Cancel",
       confirm: "Confirm",
       toastUnsub: "Subscribers unsubscribed",
@@ -257,20 +265,32 @@ function FunnelPage() {
   const [audience, setAudience] = useState<Audience>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const phrase = useDebouncedValue(search.trim(), 250);
+
+  // Zaznaczenie dotyczy tego, co widać: „Wypisz" po zmianie strony lub filtra
+  // objęłoby osoby, których nie ma już na ekranie.
+  const goTo = (next: number) => {
+    setPage(next);
+    setSelected(new Set());
+  };
 
   const listQ = useQuery({
-    queryKey: crmKeys.funnel({ search, audience, status }),
+    queryKey: crmKeys.funnel({ search: phrase, audience, status, page, pageSize }),
     queryFn: async () => {
       const r = await listFunnelSubscribers({
         data: {
-          search: search || undefined,
+          search: phrase || undefined,
           audience,
           status: status === "all" ? undefined : status,
-          limit: 300,
+          page,
+          limit: pageSize,
         },
       });
-      return JSON.parse(r.json) as FunnelRow[];
+      return { rows: JSON.parse(r.json) as FunnelRow[], total: r.total, page: r.page };
     },
+    placeholderData: keepPreviousData,
   });
 
   const statsQ = useQuery({
@@ -279,7 +299,7 @@ function FunnelPage() {
     staleTime: 30_000,
   });
 
-  const rows = useMemo(() => listQ.data ?? [], [listQ.data]);
+  const rows = useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -355,12 +375,12 @@ function FunnelPage() {
       {/* Stats cards */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {[
-          { key: "total", value: stats?.total ?? 0, icon: Users },
-          { key: "subscribed", value: stats?.subscribed ?? 0, icon: Mail },
-          { key: "pending", value: stats?.pending ?? 0, icon: Mail },
-          { key: "unsubscribed", value: stats?.unsubscribed ?? 0, icon: MailX },
-          { key: "registered", value: stats?.registered ?? 0, icon: BadgeCheck },
-          { key: "contacts", value: stats?.contacts ?? 0, icon: UserCheck },
+          { key: "total", value: stats?.total, icon: Users },
+          { key: "subscribed", value: stats?.subscribed, icon: Mail },
+          { key: "pending", value: stats?.pending, icon: Mail },
+          { key: "unsubscribed", value: stats?.unsubscribed, icon: MailX },
+          { key: "registered", value: stats?.registered, icon: BadgeCheck },
+          { key: "contacts", value: stats?.contacts, icon: UserCheck },
         ].map((s) => {
           const Icon = s.icon;
           return (
@@ -369,22 +389,36 @@ function FunnelPage() {
                 <Icon className="h-3.5 w-3.5" aria-hidden />
                 {L.stats[s.key as keyof typeof L.stats]}
               </div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums">{s.value}</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums">{s.value ?? "-"}</div>
             </div>
           );
         })}
       </div>
+      {statsQ.isError ? (
+        <p role="alert" className="text-[12px] text-destructive">
+          {L.statsError}
+        </p>
+      ) : null}
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-border/60 bg-card p-2">
         <Input
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            goTo(1);
+          }}
           placeholder={L.search}
           className="max-w-xs"
           aria-label={L.search}
         />
-        <Select value={audience} onValueChange={(v) => setAudience(v as Audience)}>
+        <Select
+          value={audience}
+          onValueChange={(v) => {
+            setAudience(v as Audience);
+            goTo(1);
+          }}
+        >
           <SelectTrigger className="h-9 w-[200px]">
             <Filter className="mr-1.5 h-3.5 w-3.5" />
             <SelectValue />
@@ -397,7 +431,13 @@ function FunnelPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={status} onValueChange={(v) => setStatus(v as StatusFilter)}>
+        <Select
+          value={status}
+          onValueChange={(v) => {
+            setStatus(v as StatusFilter);
+            goTo(1);
+          }}
+        >
           <SelectTrigger className="h-9 w-[180px]">
             <SelectValue />
           </SelectTrigger>
@@ -444,10 +484,16 @@ function FunnelPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && !listQ.isLoading ? (
+              {listQ.isError ? (
+                <tr>
+                  <td colSpan={8} role="alert" className="px-4 py-8 text-center text-destructive">
+                    {L.loadError}
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
-                    {L.empty}
+                    {listQ.isPending ? L.loading : L.empty}
                   </td>
                 </tr>
               ) : null}
@@ -550,6 +596,16 @@ function FunnelPage() {
             </tbody>
           </table>
         </ScrollArea>
+        <AdminPagination
+          page={listQ.data?.page ?? page}
+          pageSize={pageSize}
+          total={listQ.data?.total ?? 0}
+          onPageChange={goTo}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            goTo(1);
+          }}
+        />
       </div>
 
       {/* Bulk actions */}

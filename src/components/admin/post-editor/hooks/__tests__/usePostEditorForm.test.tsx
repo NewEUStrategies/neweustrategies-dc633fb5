@@ -277,6 +277,7 @@ const SEO_WIDE_DESCRIPTION = "Wwwww ".repeat(40).trim();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   h.auth.isAdmin = true;
   h.auth.user = { id: "user-1" };
   // Serwer domyślnie zapisuje slug tak, jak przyszedł, i odsyła nowy
@@ -622,8 +623,11 @@ describe("zapis jawny (save)", () => {
     });
 
     // Stały `id` toasta: seria nieudanych autozapisów ma dać JEDEN komunikat,
-    // a nie stos identycznych.
-    expect(h.toastError).toHaveBeenCalledWith("admin.editConflict", { id: "edit-conflict" });
+    // a nie stos identycznych - i bez surowego kodu z serwera obok.
+    expect(h.toastError).toHaveBeenCalledTimes(1);
+    expect(h.toastError).toHaveBeenCalledWith("adminPostPanes.conflict.blockedKept", {
+      id: "edit-conflict",
+    });
   });
 
   it("wymienia BRAKUJĄCE pola ujawnienia komercyjnego, gdy serwer odrzuca publikację", async () => {
@@ -916,33 +920,26 @@ describe("odrzucenie zmian (discardToSaved)", () => {
     expect(result.current.selectedCats).toEqual([]);
   });
 
-  it("po odrzuceniu zmian autozapis nadal uważa formularz za brudny i zapisuje go raz jeszcze", async () => {
-    // ZACHOWANIE ISTNIEJĄCE, przypięte świadomie (zgłoszone w raporcie, kodu
-    // nie ruszam). `useAutosave` porównuje wartości przez `Object.is`, a
-    // `discardToSaved` odtwarza krotkę [formularz, taksonomie] jako NOWY
-    // obiekt - identyczny treścią, inny tożsamością. Skutek dla redaktora:
-    // po kliknięciu „odrzuć zmiany" strażnik wyjścia dalej ostrzega o
-    // niezapisanych zmianach, a sekundę później leci zapis tej samej treści
-    // (podbity `updated_at` i dodatkowy wpis w historii wersji). Naprawa
-    // wymaga porównania po treści - to decyzja produktowa, nie literówka.
+  it("REGRESJA: odrzucenie zmian nie zapisuje drugi raz tej samej treści", async () => {
     vi.useFakeTimers();
-    const { result } = mount();
+    const { result } = mount({ postCats: [{ category_id: "c-1" }] });
     act(() => result.current.set("title_pl", "Wersja zapisana"));
     await act(async () => {
       await result.current.save();
     });
     expect(result.current.autosave.isDirty).toBe(false);
     act(() => result.current.set("title_pl", "Wersja porzucona"));
+    act(() => result.current.setSelectedCats(["c-9"]));
 
     act(() => result.current.discardToSaved());
     expect(result.current.form?.title_pl).toBe("Wersja zapisana");
-    expect(result.current.autosave.isDirty).toBe(true);
+    expect(result.current.autosave.isDirty).toBe(false);
 
+    // Dodatkowy zapis podbijał `updated_at` i dokładał wpis do historii wersji.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1600);
     });
-    expect(h.updatePost).toHaveBeenCalledTimes(2);
-    expect(lastPayload().fields.title_pl).toBe("Wersja zapisana");
+    expect(h.updatePost).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1284,6 +1281,208 @@ describe("autozapis w tle", () => {
     // Zapis „z powietrza" przy otwarciu wpisu podbijałby `updated_at` i
     // fałszował historię wersji dla wpisów, których nikt nie edytował.
     expect(h.updatePost).not.toHaveBeenCalled();
+  });
+});
+
+describe("otwarcie wpisu nie jest edycją", () => {
+  it("REGRESJA: dociągnięcie relacji po wczytaniu wpisu nie wywołuje zapisu", async () => {
+    vi.useFakeTimers();
+    const { result, rerender } = mount();
+    // Relacje przychodzą osobnymi zapytaniami, już po wierszu wpisu.
+    rerender({
+      data: makeData({
+        postCats: [{ category_id: "c-1" }],
+        postTags: [{ tag_id: "t-1" }],
+        postPrograms: [],
+        postRegions: [{ region_id: "r-1" }],
+      }),
+      routeSlug: ROUTE_SLUG,
+    });
+    expect(result.current.autosave.isDirty).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    // Zapis „z powietrza" podbijał `updated_at`: samo zajrzenie do wpisu
+    // blokowało konfliktem osobę, która właśnie go pisała.
+    expect(h.updatePost).not.toHaveBeenCalled();
+  });
+
+  it("relacja dociągnięta w trakcie pisania nie gubi zaległego zapisu treści", async () => {
+    vi.useFakeTimers();
+    const { result, rerender } = mount();
+    act(() => result.current.set("title_pl", "Pisane od razu"));
+    rerender({ data: makeData({ postCats: [{ category_id: "c-1" }] }), routeSlug: ROUTE_SLUG });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+    expect(h.updatePost).toHaveBeenCalledTimes(1);
+    expect(lastPayload().fields.title_pl).toBe("Pisane od razu");
+    expect(lastPayload().categories).toEqual(["c-1"]);
+  });
+
+  it("powrót zaznaczenia do stanu z bazy przestaje być niezapisaną zmianą", () => {
+    const { result } = mount({ postCats: [{ category_id: "c-1" }] });
+    act(() => result.current.setSelectedCats(["c-1", "c-2"]));
+    expect(result.current.autosave.isDirty).toBe(true);
+    act(() => result.current.setSelectedCats(["c-1"]));
+    expect(result.current.autosave.isDirty).toBe(false);
+  });
+});
+
+describe("świeższy wiersz tego samego wpisu", () => {
+  const FRESH_AT = "2026-08-03T09:00:00.000Z";
+
+  it("bez niezapisanych zmian wchodzi do formularza i nie wraca zapisem", async () => {
+    vi.useFakeTimers();
+    const { result, rerender } = mount();
+    // Przywrócenie wersji / migracja do bloków: nowa treść i nowe `updated_at`.
+    rerender({
+      data: makeData({ post: postForm({ title_pl: "Przywrócona wersja", updated_at: FRESH_AT }) }),
+      routeSlug: ROUTE_SLUG,
+    });
+    expect(result.current.form?.title_pl).toBe("Przywrócona wersja");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(h.updatePost).not.toHaveBeenCalled();
+
+    act(() => result.current.set("title_pl", "Dalsza edycja"));
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(lastPayload().baseUpdatedAt).toBe(FRESH_AT);
+  });
+
+  it("zapis listy autorów przesuwa blokadę, ale nie rusza niezapisanego tekstu", async () => {
+    const { result, rerender } = mount();
+    act(() => result.current.set("title_pl", "Piszę dalej"));
+    rerender({
+      data: makeData({ post: postForm({ author_id: "author-2", updated_at: FRESH_AT }) }),
+      routeSlug: ROUTE_SLUG,
+    });
+    expect(result.current.form?.title_pl).toBe("Piszę dalej");
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(lastPayload().baseUpdatedAt).toBe(FRESH_AT);
+  });
+
+  it("cudza treść przy niezapisanych zmianach nie przesuwa blokady", async () => {
+    const { result, rerender } = mount();
+    act(() => result.current.set("title_pl", "Moja wersja"));
+    rerender({
+      data: makeData({ post: postForm({ content_pl: "<p>Cudza</p>", updated_at: FRESH_AT }) }),
+      routeSlug: ROUTE_SLUG,
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+    // Stara baza = serwer odrzuci zapis zamiast nadpisać cudzą treść.
+    expect(lastPayload().baseUpdatedAt).toBe(LOADED_UPDATED_AT);
+    expect(lastPayload().fields.title_pl).toBe("Moja wersja");
+  });
+});
+
+describe("konflikt edycji nie gubi tekstu", () => {
+  const OTHER_AT = "2026-08-04T12:00:00.000Z";
+  const conflictOnce = () =>
+    h.updatePost.mockRejectedValueOnce(new Error(`${EDIT_CONFLICT_CODE}: ktoś inny zapisał`));
+
+  /** Edycja, konflikt i zamknięcie edytora - jak przy odświeżeniu strony. */
+  async function conflictAndLeave() {
+    const first = mount({ postCats: [{ category_id: "c-1" }] });
+    act(() => first.result.current.set("title_pl", "Mój tytuł"));
+    act(() => first.result.current.setSelectedCats(["c-1", "c-2"]));
+    conflictOnce();
+    await act(async () => {
+      await first.result.current.applyStatus("pending_review");
+    });
+    return first;
+  }
+
+  it("odkłada zmiany do szkicu i pozwala wyjść bez ostrzeżenia", async () => {
+    const { result } = await conflictAndLeave();
+    expect(result.current.conflict).toMatchObject({ phase: "blocked", stored: true });
+    expect(result.current.conflict?.draft.fields).toEqual({ title_pl: "Mój tytuł" });
+    expect(h.blocker.mock.calls.at(-1)?.[0]).toMatchObject({ disabled: true });
+
+    // Dalsze pisanie jest znów niezapisane - strażnik wraca.
+    act(() => result.current.set("title_pl", "Mój tytuł, dalej"));
+    expect(h.blocker.mock.calls.at(-1)?.[0]).toMatchObject({ disabled: false });
+  });
+
+  it("po ponownym otwarciu nakłada TYLKO zmienione pola na cudzą wersję, bez statusu", async () => {
+    const { unmount } = await conflictAndLeave();
+    unmount();
+
+    const { result } = mount({
+      post: postForm({ content_pl: "<p>Cudza treść</p>", updated_at: OTHER_AT }),
+      postCats: [{ category_id: "c-1" }],
+    });
+    expect(result.current.conflict?.phase).toBe("found");
+    // Samo otwarcie niczego nie nakłada.
+    expect(result.current.form?.title_pl).toBe("Tytuł z bazy");
+
+    act(() => result.current.applyDraft());
+    await act(async () => {
+      await result.current.save();
+    });
+    const payload = lastPayload();
+    expect(payload.baseUpdatedAt).toBe(OTHER_AT);
+    expect(payload.fields).toMatchObject({
+      title_pl: "Mój tytuł",
+      content_pl: "<p>Cudza treść</p>",
+      status: "draft",
+    });
+    expect(payload.categories).toEqual(["c-1", "c-2"]);
+    expect(result.current.conflict).toBeNull();
+
+    // Szkic zapisany w bazie nie wraca przy następnym otwarciu.
+    expect(mount().result.current.conflict).toBeNull();
+  });
+
+  it("czeka z nałożeniem, aż relacje wpisu się wczytają", async () => {
+    (await conflictAndLeave()).unmount();
+    const { result } = mount();
+    expect(result.current.canApplyDraft).toBe(false);
+    act(() => result.current.applyDraft());
+    expect(result.current.form?.title_pl).toBe("Tytuł z bazy");
+  });
+
+  it("odrzucenie szkicu pyta i kasuje go na stałe", async () => {
+    (await conflictAndLeave()).unmount();
+    const { result } = mount();
+    await act(async () => {
+      await result.current.discardDraft();
+    });
+    expect(h.confirmDialog).toHaveBeenCalledTimes(1);
+    expect(result.current.conflict).toBeNull();
+    expect(mount().result.current.conflict).toBeNull();
+  });
+
+  it("nie pokazuje szkicu innej osobie na tym samym komputerze", async () => {
+    (await conflictAndLeave()).unmount();
+    h.auth.user = { id: "user-2" };
+    expect(mount().result.current.conflict).toBeNull();
+  });
+
+  it("mówi wprost, gdy przeglądarka nie przyjęła kopii", async () => {
+    const setItem = vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    const { result } = mount();
+    act(() => result.current.set("title_pl", "Zmiana"));
+    conflictOnce();
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(result.current.conflict).toMatchObject({ phase: "blocked", stored: false });
+    expect(h.toastError).toHaveBeenCalledWith("admin.editConflict", { id: "edit-conflict" });
+    expect(h.blocker.mock.calls.at(-1)?.[0]).toMatchObject({ disabled: false });
+    setItem.mockRestore();
   });
 });
 

@@ -46,6 +46,7 @@ const stubs = vi.hoisted(() => ({
   supabase: null as unknown,
   toasts: null as unknown,
   language: "pl",
+  isAdmin: true,
   /** Funkcja podana do `useServerFn` - dowód, że to TA server fn. */
   serverFnArg: null as unknown,
   apply: null as unknown,
@@ -54,6 +55,10 @@ const stubs = vi.hoisted(() => ({
 vi.mock("react-i18next", async () =>
   (await import("@/test/i18nStub")).reactI18nextStub(() => stubs.language),
 );
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: stubs.isAdmin, isSuperAdmin: false, roles: [] }),
+}));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { settingsPaneSupabase: make } = await import("@/test/admin/settingsPaneHarness");
@@ -171,6 +176,7 @@ beforeEach(() => {
   sb().reset();
   toasts().reset();
   stubs.language = "pl";
+  stubs.isAdmin = true;
   stubs.serverFnArg = null;
   stubs.apply = vi.fn(async (_input: ApplyInput) => scanResult());
 });
@@ -371,9 +377,42 @@ describe("ThemeFontSizesPane - edycja i zapis", () => {
     fireEvent.click(screen.getByRole("button", { name: /Zapisz/ }));
 
     await waitFor(() => expect(toasts().notifyError).toHaveBeenCalledTimes(1));
-    expect(toasts().notifyError.mock.calls[0][0]).toContain("site_settings");
+    // Odmowa RLS (42501) jest zdaniem dla człowieka, nie tekstem Postgresa.
+    expect(toasts().notifyError.mock.calls[0][0]).toContain("Twoja rola");
     expect(toasts().notifySuccess).not.toHaveBeenCalled();
     expect(numField(container, "Desktop").value).toBe("55");
+  });
+});
+
+describe("ThemeFontSizesPane - odczyt i uprawnienia", () => {
+  it("nieudany odczyt KTÓREGOKOLWIEK źródła daje komunikat, a nie formularz z domyślnymi", async () => {
+    sb().failRead("post_layout_settings", "permission denied");
+    mountSettingsPane(<ThemeFontSizesPane />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(screen.queryByRole("button", { name: /Zapisz/ })).toBeNull();
+  });
+
+  it("nietknięta interlinia nie wraca do wartości sprzed zmiany w drugiej karcie", async () => {
+    const { container } = await mountPane({ fontSizes: { headings: { h1: { desktop: 60 } } } });
+    await waitFor(() => expect(numField(container, "Desktop").value).toBe("60"));
+    sb().setSetting("font_sizes", { headings: { h1: { desktop: 60, lineHeight: 1.9 } } });
+
+    fireEvent.change(numField(container, "Mobile"), { target: { value: "31" } });
+    fireEvent.click(screen.getByRole("button", { name: /Zapisz/ }));
+
+    await waitFor(() => expect(toasts().notifySuccess).toHaveBeenCalledTimes(1));
+    expect(sb().lastWrite("site_settings")).toMatchObject({
+      value: { headings: { h1: { desktop: 60, mobile: 31, lineHeight: 1.9 } } },
+    });
+  });
+
+  it("rola bez prawa zapisu ma nieczynne „Zapisz”", async () => {
+    stubs.isAdmin = false;
+    const { container } = await mountPane({});
+    await waitFor(() => expect(numField(container, "Desktop").value).toBe("44"));
+
+    expect(screen.getByRole("button", { name: /Zapisz/ })).toBeDisabled();
   });
 });
 

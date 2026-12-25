@@ -333,6 +333,7 @@ export interface OnsiteStats {
   arrivedRegistered: number;
   walkInTotal: number;
   noShowTotal: number;
+  /** Procent 0-100 z jednym miejscem po przecinku (tak liczy baza); `null` = brak mianownika. */
   attendanceRate: number | null;
   deniedTotal: number;
   deniedByReason: Record<string, number>;

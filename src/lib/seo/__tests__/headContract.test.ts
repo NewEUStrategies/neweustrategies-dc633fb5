@@ -108,7 +108,7 @@ describe("public routes declare their own head()", () => {
   const REQUIRED = [
     "index.tsx",
     "qa.tsx",
-    "qa.$slug.tsx",
+    "qa_.$slug.tsx",
     "blog.index.tsx",
     "category.$slug.tsx",
     "tag.$slug.tsx",

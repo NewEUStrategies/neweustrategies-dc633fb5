@@ -6,12 +6,17 @@
 // dokumentację, której nie widziała ani bramka parytetu PL/EN, ani tłumacz.
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, BookOpen, CheckCircle2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, BookOpen } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n as ensureAdminTrackerGuideI18n } from "@/lib/i18n-admin-tracker-guide";
 
 export const Route = createFileRoute("/admin/tracker-guide")({
+  head: () =>
+    adminPageHead(
+      "Tracker UE - jak to działa",
+      "Dodawanie dossier, aktualizacje, stanowiska państw i powiadomienia dla obserwujących.",
+    ),
   component: TrackerGuidePage,
 });
 
@@ -35,51 +40,44 @@ function TrackerGuidePage() {
   const steps = t("adminTrackerGuide.steps", { returnObjects: true });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <BookOpen className="h-6 w-6" aria-hidden="true" />
-            {t("adminTrackerGuide.title")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("adminTrackerGuide.subtitle")}</p>
-        </div>
-        <Button variant="outline" asChild>
-          <Link to="/admin/tracker">
-            <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
+    <div className="max-w-4xl space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        icon={BookOpen}
+        title={t("adminTrackerGuide.title")}
+        description={t("adminTrackerGuide.subtitle")}
+        back={
+          <Link
+            to="/admin/tracker"
+            className="inline-flex items-center gap-1 hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
             {t("adminTrackerGuide.backToPanel")}
           </Link>
-        </Button>
-      </header>
+        }
+      />
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("adminTrackerGuide.stepsTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section className="rounded-lg border border-border bg-card">
+        <h2 className="mb-3 mt-0">{t("adminTrackerGuide.stepsTitle")}</h2>
+        <div className="space-y-4">
           {(Array.isArray(steps) ? steps : []).filter(isStep).map((s) => (
-            <div key={s.title} className="flex gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-              <div>
-                <div className="font-medium">{s.title}</div>
-                <p className="mt-0.5 text-sm text-muted-foreground">{s.body}</p>
-              </div>
+            <div key={s.title}>
+              <h3 className="m-0">{s.title}</h3>
+              <p className="m-0 mt-0.5 max-w-[72ch] text-muted-foreground">{s.body}</p>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("adminTrackerGuide.behaviorTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
-          <p>{t("adminTrackerGuide.behavior.statuses")}</p>
-          <p>{t("adminTrackerGuide.behavior.trigger")}</p>
-          <p>{t("adminTrackerGuide.behavior.tick")}</p>
-          <p>{t("adminTrackerGuide.behavior.stats")}</p>
-        </CardContent>
-      </Card>
+      <section className="rounded-lg border border-border bg-card">
+        <h2 className="mb-3 mt-0">{t("adminTrackerGuide.behaviorTitle")}</h2>
+        <ul className="m-0 max-w-[72ch] list-disc space-y-1.5 pl-5 text-muted-foreground">
+          <li>{t("adminTrackerGuide.behavior.statuses")}</li>
+          <li>{t("adminTrackerGuide.behavior.trigger")}</li>
+          <li>{t("adminTrackerGuide.behavior.tick")}</li>
+          <li>{t("adminTrackerGuide.behavior.stats")}</li>
+        </ul>
+      </section>
     </div>
   );
 }

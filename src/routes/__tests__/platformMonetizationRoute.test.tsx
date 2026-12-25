@@ -10,7 +10,11 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: h.lang } }),
+  useTranslation: () => ({
+    t: (key: string, vars?: Record<string, unknown>) =>
+      vars ? `${key} ${Object.values(vars).join(" | ")}` : key,
+    i18n: { language: h.lang },
+  }),
   initReactI18next: { type: "3rdParty", init() {} },
 }));
 vi.mock("@/components/ui/select", async () => await import("@/test/platform/nativeControls"));
@@ -115,11 +119,55 @@ describe("monetization read contract and truthful status", () => {
     expect(h.rpc).toHaveBeenCalledWith("monetization_dashboard", {
       _from: "2026-08-07T00:00:00.000Z",
       _to: "2026-09-06T23:59:59.999Z",
-      _plan_id: "00000000-0000-0000-0000-000000000000",
-      _organization_id: "00000000-0000-0000-0000-000000000000",
     });
   });
-  it("applies the inclusive UTC date range and selected plan and organisation", async () => {
+  it("kwoty: waluty osobno, w kolejności bazy, rezerwacje obok użyć", async () => {
+    h.rpc.mockResolvedValue(
+      ok({
+        ...dashboard,
+        orders: {
+          total: 9,
+          paid: 7,
+          revenue_cents: 4100000,
+          revenue: [
+            { currency: "PLN", cents: 4100000, orders: 5 },
+            { currency: "EUR", cents: 200000, orders: 2 },
+          ],
+        },
+        redemptions: {
+          in_range: 4,
+          reserved: 3,
+          discount_cents: 3000,
+          discounts: [
+            { currency: "PLN", cents: 3000 },
+            { currency: "EUR", cents: 1500 },
+          ],
+        },
+      }),
+    );
+    mount();
+    const pln = await screen.findByText(/^41\s?000,00\szł$/);
+    const eur = screen.getByText(/^2000,00\s€$/);
+    expect(pln.compareDocumentPosition(eur) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/dashboard\.ordersHint 7 \| 9$/)).toBeTruthy();
+    expect(screen.getByText(/dashboard\.couponHint 30,00\szł \+ 15,00\s€ \| 3$/)).toBeTruthy();
+  });
+  it("stara baza bez `revenue`: jedna kwota w złotówkach", async () => {
+    mount();
+    expect(await screen.findByText(/^1234,00\szł$/)).toBeTruthy();
+  });
+  it("zakres to lokalna doba operatora, nie doba UTC", async () => {
+    vi.stubEnv("TZ", "Europe/Warsaw");
+    vi.setSystemTime(new Date("2026-09-06T22:30:00Z")); // 7 września 00:30 w Warszawie
+    mount();
+    await screen.findByText("123");
+    expect(h.rpc).toHaveBeenCalledWith("monetization_dashboard", {
+      _from: "2026-08-07T22:00:00.000Z",
+      _to: "2026-09-07T21:59:59.999Z",
+    });
+    vi.unstubAllEnvs();
+  });
+  it("applies the inclusive local date range and selected plan and organisation", async () => {
     mount();
     await screen.findByText("123");
     fireEvent.change(screen.getByLabelText("Od"), { target: { value: "2026-09-01" } });
@@ -159,7 +207,8 @@ describe("monetization read contract and truthful status", () => {
     else db.setResponse(source, fail("permission denied"));
     mount();
     expect(await screen.findByRole("alert")).toHaveTextContent(/adminMonetization\..*Error/);
-    if (source.includes("dashboard")) expect(screen.queryByText("Przychód (opłacone)")).toBeNull();
+    if (source.includes("dashboard"))
+      expect(screen.queryByText("adminMonetization.dashboard.revenue")).toBeNull();
   });
   it("accepts empty filter data and hides metrics until the RPC resolves", async () => {
     db.setResponse("access_plans", ok(null));
@@ -174,7 +223,7 @@ describe("monetization read contract and truthful status", () => {
     );
     mount();
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Przychód (opłacone)")).toBeNull();
+    expect(screen.queryByText("adminMonetization.dashboard.revenue")).toBeNull();
     await act(async () => {
       resolve(ok(dashboard));
     });

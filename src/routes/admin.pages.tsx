@@ -1,7 +1,7 @@
 import { adminPageHead } from "@/lib/adminPageHead";
 import { DateInput } from "@/components/ui/date-input";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Pencil, Trash2, Home, Undo2, X, Download } from "@/lib/lucide-shim";
 import { Code2 } from "lucide-react";
 import { WordPressImportDialog } from "@/components/admin/WordPressImportDialog";
-import { TopicTabs } from "@/components/admin/molecules/TopicTabs";
+import { TopicFilter } from "@/components/admin/molecules/TopicFilter";
 import {
   deletePage,
   bulkDeletePages,
@@ -36,6 +36,9 @@ import { LangCoverageBadges } from "@/components/admin/atoms/LangCoverageBadges"
 import { StatusBadge } from "@/components/admin/atoms/StatusBadge";
 import { useTenantAuthors, authorLabel } from "@/components/admin/hooks/useTenantAuthors";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
 import { escapeLike } from "@/lib/admin/listFilters";
 import { toastError } from "@/lib/toastError";
 import { isCodePage } from "@/lib/admin/codePages";
@@ -63,8 +66,8 @@ const READING_DEFAULTS: Reading = {
 export const Route = createFileRoute("/admin/pages")({
   head: () =>
     adminPageHead(
-      "Pages",
-      "Manage pages and publication schedules. New European Strategies administration.",
+      "Strony",
+      "Strony serwisu: tematy, statusy, wersje językowe, strona główna i kosz.",
     ),
   component: PagesLayout,
 });
@@ -97,6 +100,8 @@ function PagesList() {
   const [topicFilter, setTopicFilter] = useState<PageTopicKey>("all");
   const [trashFrom, setTrashFrom] = useState("");
   const [trashTo, setTrashTo] = useState("");
+  const trashFromId = useId();
+  const trashToId = useId();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [searchDebounced, setSearchDebounced] = useState("");
@@ -114,6 +119,8 @@ function PagesList() {
   const {
     data: pagesResult,
     isLoading,
+    isFetching,
+    refetch,
     error: listError,
   } = useQuery({
     enabled: !!tenantId,
@@ -248,7 +255,7 @@ function PagesList() {
     };
     try {
       await reading.save.mutateAsync(next);
-      toast.success(`Ustawiono "${title || slug}" jako stronę główną`);
+      toast.success(t("admin.list.homeSet", { title: title || slug }));
     } catch (e) {
       toastError(e, "save");
     }
@@ -315,7 +322,7 @@ function PagesList() {
     qc.invalidateQueries({ queryKey: ["admin-pages"] });
     qc.invalidateQueries({ queryKey: ["admin-pages-trash-count"] });
     qc.invalidateQueries({ queryKey: ["admin-pages-view-count"] });
-    // Liczniki zakładek tematów (TopicTabs) to osobny klucz - bez niego
+    // Liczniki zakładek tematów (TopicFilter) to osobny klucz - bez niego
     // „Wszystkie (10)” zostawało po przeniesieniu strony do kosza.
     qc.invalidateQueries({ queryKey: ["admin-pages-topic-slugs"] });
   };
@@ -462,31 +469,38 @@ function PagesList() {
   const titleOf = (p: { title_pl: string | null; title_en: string | null; slug: string }) =>
     (viewLang === "en" ? p.title_en : p.title_pl) || p.slug;
 
+  const homeActionLabel = (p: { status: string; slug: string }) =>
+    p.status !== "published"
+      ? t("admin.list.homeNeedsPublish")
+      : currentHome === p.slug
+        ? t("admin.list.alreadyHome")
+        : t("admin.list.setHome");
+  const listFailed = Boolean(listError) && !pagesResult;
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{t("admin.pages.title")}</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {total} {t("admin.pages.count")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <WordPressImportDialog
-            trigger={
-              <Button size="sm" variant="outline">
-                <Download className="w-4 h-4 mr-1.5" />
-                {t("admin.pages.importWp")}
-              </Button>
-            }
-          />
-          <Link to="/admin/pages/new">
-            <Button size="sm">
-              <Plus className="w-4 h-4 mr-1.5" /> {t("admin.pages.new")}
+    <>
+      <AdminPageHeader
+        title={t("admin.pages.title")}
+        description={listFailed ? undefined : t("admin.pages.total", { count: total })}
+        actions={
+          <>
+            <WordPressImportDialog
+              trigger={
+                <Button variant="outline">
+                  <Download aria-hidden="true" />
+                  {t("admin.pages.importWp")}
+                </Button>
+              }
+            />
+            <Button asChild>
+              <Link to="/admin/pages/new">
+                <Plus aria-hidden="true" />
+                {t("admin.pages.new")}
+              </Link>
             </Button>
-          </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <Tabs
         value={view}
@@ -496,27 +510,14 @@ function PagesList() {
         }}
         className="mb-3"
       >
-        <TabsList className="h-8">
-          <TabsTrigger value="active" className="text-xs h-7">
-            {t("admin.list.tabs.all")}
-          </TabsTrigger>
-          <TabsTrigger value="trash" className="text-xs h-7">
+        <TabsList className="w-auto">
+          <TabsTrigger value="active">{t("admin.list.tabs.all")}</TabsTrigger>
+          <TabsTrigger value="trash">
             {t("admin.list.tabs.trash")}
             {typeof trashCount === "number" && trashCount > 0 ? ` (${trashCount})` : ""}
           </TabsTrigger>
         </TabsList>
       </Tabs>
-
-      <TopicTabs
-        tenantId={tenantId}
-        view={view}
-        value={topicFilter}
-        onChange={(next) => {
-          setTopicFilter(next);
-          clear();
-        }}
-        lang={lang}
-      />
 
       <AdminListToolbar
         search={search}
@@ -532,50 +533,68 @@ function PagesList() {
         authors={authorsQ.data ?? []}
         resultsCount={total}
         totalCount={viewCount}
+        extraRight={
+          <div className="flex flex-wrap items-center gap-2">
+            {isTrash ? (
+              <>
+                <label htmlFor={trashFromId} className="text-muted-foreground">
+                  {t("admin.list.deletedFrom")}
+                </label>
+                <DateInput
+                  id={trashFromId}
+                  type="date"
+                  value={trashFrom}
+                  onChange={(e) => setTrashFrom(e.target.value)}
+                  className="w-36"
+                />
+                <label htmlFor={trashToId} className="text-muted-foreground">
+                  {t("admin.list.deletedTo")}
+                </label>
+                <DateInput
+                  id={trashToId}
+                  type="date"
+                  value={trashTo}
+                  onChange={(e) => setTrashTo(e.target.value)}
+                  className="w-36"
+                />
+              </>
+            ) : null}
+            <TopicFilter
+              tenantId={tenantId}
+              view={view}
+              value={topicFilter}
+              onChange={(next) => {
+                setTopicFilter(next);
+                clear();
+              }}
+              lang={lang}
+            />
+          </div>
+        }
       />
 
-      {isTrash && (
-        <div className="flex flex-wrap items-end gap-2 mb-3">
-          <div className="flex flex-col">
-            <label className="text-[10px] uppercase text-muted-foreground mb-1">
-              {t("admin.list.deletedFrom")}
-            </label>
-            <DateInput
-              type="date"
-              value={trashFrom}
-              onChange={(e) => setTrashFrom(e.target.value)}
-              className="text-xs"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-[10px] uppercase text-muted-foreground mb-1">
-              {t("admin.list.deletedTo")}
-            </label>
-            <DateInput
-              type="date"
-              value={trashTo}
-              onChange={(e) => setTrashTo(e.target.value)}
-              className="text-xs"
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
         {isTrash ? (
           selected.size > 0 ? (
-            <div className="flex items-center gap-2 p-2 border-b border-border bg-muted/30 text-xs">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 p-2 text-xs">
               <span className="px-2">
                 {t("admin.list.selected")}: {selected.size}
               </span>
-              <Button size="sm" variant="outline" onClick={onBulkRestore} className="h-7 text-xs">
-                <Undo2 className="w-3.5 h-3.5 mr-1.5" /> {t("admin.list.restore")}
+              <Button variant="outline" onClick={onBulkRestore}>
+                <Undo2 aria-hidden="true" /> {t("admin.list.restore")}
               </Button>
-              <Button size="sm" variant="destructive" onClick={onBulkPurge} className="h-7 text-xs">
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" /> {t("admin.list.purge")}
+              <Button variant="destructive" onClick={onBulkPurge}>
+                <Trash2 aria-hidden="true" /> {t("admin.list.purge")}
               </Button>
-              <Button size="sm" variant="ghost" onClick={clear} className="ml-auto h-7">
-                <X className="w-3.5 h-3.5" />
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={clear}
+                className="ml-auto"
+                aria-label={t("admin.list.clear")}
+                title={t("admin.list.clear")}
+              >
+                <X aria-hidden="true" />
               </Button>
             </div>
           ) : null
@@ -588,27 +607,38 @@ function PagesList() {
           />
         )}
         {isLoading ? (
-          <div className="p-8 text-center text-muted-foreground text-xs">…</div>
-        ) : listError && !pagesResult ? (
+          <div role="status" aria-label={t("admin.loading")} className="space-y-2 p-2">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <Skeleton key={row} className="h-9 w-full" />
+            ))}
+          </div>
+        ) : listFailed ? (
           // Błąd odczytu to nie pustka: „Brak stron” / „Brak wyników dla
           // filtrów” mówiły redakcji, że stron nie ma albo filtr je wyciął.
-          <div role="alert" className="p-10 text-center text-destructive text-sm">
-            {listError.message}
-          </div>
+          <AdminLoadError
+            message={listError?.message}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
         ) : !total ? (
-          <div className="p-10 text-center text-muted-foreground text-sm">
-            {isTrash
-              ? viewCount
+          <div className="flex flex-col items-center gap-3 p-10 text-center text-muted-foreground">
+            <p className="m-0">
+              {viewCount
                 ? t("admin.list.noResults")
-                : t("admin.list.trashEmpty")
-              : viewCount
-                ? t("admin.list.noResults")
-                : t("admin.pages.empty")}
+                : isTrash
+                  ? t("admin.list.trashEmpty")
+                  : t("admin.pages.empty")}
+            </p>
+            {!viewCount && !isTrash ? (
+              <Button asChild variant="outline">
+                <Link to="/admin/pages/new">{t("admin.pages.new")}</Link>
+              </Button>
+            ) : null}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground tracking-wide">
+              <thead>
                 <tr>
                   <th className="p-2 w-8">
                     <Checkbox
@@ -627,7 +657,9 @@ function PagesList() {
                   <th className="text-left p-2 w-[150px] hidden md:table-cell">
                     {isTrash ? t("admin.list.deletedAt") : t("admin.posts.updated")}
                   </th>
-                  <th className="p-2 w-[110px]" />
+                  <th className="w-[110px] p-2">
+                    <span className="sr-only">{t("admin.list.actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -662,7 +694,7 @@ function PagesList() {
                               to="/admin/pages/$slug"
                               params={{ slug: p.slug }}
                               search={{ lang: viewLang }}
-                              className="font-medium text-[13px] truncate max-w-[360px] text-[#231f20] dark:text-[#F8F6F4] hover:text-[#FA9346] hover:underline"
+                              className="max-w-[360px] truncate text-[13px] font-medium text-foreground underline-offset-2 hover:text-brand-ink hover:underline dark:hover:text-brand"
                             >
                               {(viewLang === "en" ? p.title_en : p.title_pl) ||
                                 (viewLang === "en" ? p.title_pl : p.title_en) || (
@@ -675,21 +707,25 @@ function PagesList() {
                           {!isTrash && isCodePage(p.slug) && (
                             <Badge
                               variant="secondary"
-                              className="gap-1 text-[10px] py-0 px-1.5"
+                              className="shrink-0 gap-1 px-1.5 text-[10px] leading-none"
                               title={t("admin.pages.codePage.hint")}
                             >
-                              <Code2 className="w-3 h-3" />
+                              <Code2 className="size-3 shrink-0" aria-hidden="true" />
                               {t("admin.pages.codePage.badge")}
                             </Badge>
                           )}
                           {!isTrash && currentHome === p.slug && (
-                            <Badge variant="outline" className="gap-1 text-[10px] py-0 px-1.5">
-                              <Home className="w-3 h-3" /> {t("admin.list.home")}
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 gap-1 px-1.5 text-[10px] leading-none"
+                            >
+                              <Home className="size-3 shrink-0" aria-hidden="true" />{" "}
+                              {t("admin.list.home")}
                             </Badge>
                           )}
                         </div>
                         {isTrash ? (
-                          <div className="text-[10px] text-muted-foreground truncate max-w-[360px]">
+                          <div className="max-w-[360px] truncate text-[11px] text-muted-foreground">
                             /{p.slug}
                           </div>
                         ) : (
@@ -697,14 +733,17 @@ function PagesList() {
                             to="/admin/pages/$slug"
                             params={{ slug: p.slug }}
                             search={{ lang: viewLang }}
-                            className="block text-[10px] text-[#231f20] dark:text-[#F8F6F4] truncate max-w-[360px] hover:text-[#FA9346] hover:underline"
+                            className="block max-w-[360px] truncate text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                           >
                             /{p.slug}
                           </Link>
                         )}
                       </td>
                       <td className="p-2 hidden lg:table-cell">
-                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal">
+                        <Badge
+                          variant="outline"
+                          className="px-1.5 text-[10px] font-normal leading-none"
+                        >
                           {topicLabel(topicForSlug(p.slug), lang)}
                         </Badge>
                       </td>
@@ -735,43 +774,39 @@ function PagesList() {
                           {isTrash ? (
                             <>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
                                 title={t("admin.list.restore")}
+                                aria-label={t("admin.list.restore")}
                                 onClick={() => restoreOne(p.id, titleOf(p))}
                               >
-                                <Undo2 className="w-3.5 h-3.5" />
+                                <Undo2 aria-hidden="true" />
                               </Button>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
+                                className="text-destructive"
                                 title={t("admin.list.purge")}
+                                aria-label={t("admin.list.purge")}
                                 onClick={() => purgeOne(p.id, titleOf(p))}
                               >
-                                <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                <Trash2 aria-hidden="true" />
                               </Button>
                             </>
                           ) : (
                             <>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
+                                className={currentHome === p.slug ? "text-primary" : undefined}
                                 disabled={
                                   !readingData ||
                                   currentHome === p.slug ||
                                   reading.save.isPending ||
                                   p.status !== "published"
                                 }
-                                title={
-                                  p.status !== "published"
-                                    ? t("admin.list.homeNeedsPublish")
-                                    : currentHome === p.slug
-                                      ? t("admin.list.alreadyHome")
-                                      : t("admin.list.setHome")
-                                }
+                                title={homeActionLabel(p)}
+                                aria-label={homeActionLabel(p)}
                                 onClick={() =>
                                   readingData &&
                                   setAsHome(
@@ -781,27 +816,28 @@ function PagesList() {
                                   )
                                 }
                               >
-                                <Home
-                                  className={`w-3.5 h-3.5 ${currentHome === p.slug ? "text-primary" : ""}`}
-                                />
+                                <Home aria-hidden="true" />
                               </Button>
-                              <Link
-                                to="/admin/pages/$slug"
-                                params={{ slug: p.slug }}
-                                search={{ lang: viewLang }}
-                              >
-                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0">
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </Button>
-                              </Link>
+                              <Button asChild size="icon" variant="ghost">
+                                <Link
+                                  to="/admin/pages/$slug"
+                                  params={{ slug: p.slug }}
+                                  search={{ lang: viewLang }}
+                                  title={t("admin.list.edit")}
+                                  aria-label={t("admin.list.edit")}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                </Link>
+                              </Button>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
+                                className="text-destructive"
                                 title={t("admin.list.toTrash")}
+                                aria-label={t("admin.list.toTrash")}
                                 onClick={() => del(p.id, titleOf(p))}
                               >
-                                <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                <Trash2 aria-hidden="true" />
                               </Button>
                             </>
                           )}
@@ -812,15 +848,17 @@ function PagesList() {
                 })}
               </tbody>
             </table>
-            <AdminPagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
           </div>
         )}
+        {!isLoading && !listFailed && total > 0 ? (
+          <AdminPagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        ) : null}
       </div>
 
       <ConfirmDialog
@@ -829,6 +867,6 @@ function PagesList() {
           if (!o) setConfirmState(null);
         }}
       />
-    </div>
+    </>
   );
 }

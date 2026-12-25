@@ -226,13 +226,8 @@ describe("ClubGeneralTab - slug", () => {
     expect(document.querySelector(".text-brand-ink")).toBeNull();
   });
 
-  it.fails("ostrzeżenie POWINNO mówić coś więcej niż podpowiedź pod polem", () => {
-    // PRAWDZIWY DEFEKT TREŚCIOWY, nie brak testu: ostrzeżenie renderuje ten
-    // sam klucz `adminClubs.fields.slugHint`, który stoi szarą czcionką dwa
-    // wiersze wyżej. Użytkownik dostaje więc to samo zdanie dwa razy i ani
-    // razu nie dowiaduje się, że zmiana dotyczy JUŻ ISTNIEJĄCYCH linków.
-    // Naprawa wymaga NOWEGO klucza i18n w PL i EN, czyli zmiany treści -
-    // dlatego test jest zgłoszeniem, a nie poprawką.
+  it("ostrzeżenie mówi coś więcej niż podpowiedź pod polem", () => {
+    // Ostrzeżenie dotyczy JUŻ ISTNIEJĄCYCH linków, podpowiedź - samego formatu.
     panel({ slug: "nowy-adres" }, { persistedSlug: "klub-energetyczny" });
     const warning = document.querySelector(".text-brand-ink");
     expect(warning?.textContent).not.toBe("adminClubs.fields.slugHint");

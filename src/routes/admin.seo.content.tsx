@@ -42,6 +42,7 @@ import {
   PartialTag,
 } from "@/components/admin/seo/ContentCoverageNotice";
 import { Check, File, Newspaper, X } from "@/lib/lucide-shim";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n } from "@/lib/i18n-admin-seo-hub";
 import {
   findDuplicateDescriptions,
@@ -57,7 +58,11 @@ import {
 
 export const Route = createFileRoute("/admin/seo/content")({
   component: SeoContentOverview,
-  head: () => ({ meta: [{ title: "SEO - Przegląd treści" }] }),
+  head: () =>
+    adminPageHead(
+      "SEO treści",
+      "Opisy, karty społecznościowe i widoczność wszystkich wpisów i stron.",
+    ),
 });
 
 interface OverviewRow {
@@ -114,6 +119,8 @@ function SeoContentOverview() {
   const readFailed = postsQuery.isError || pagesQuery.isError;
   const loading = !readFailed && (postsQuery.isPending || pagesQuery.isPending);
   const coverage = useMemo(() => seoContentCoverage([posts, pages]), [posts, pages]);
+  // Zera z odczytu w drodze albo nieudanego nie są stanem serwisu.
+  const known = !loading && !readFailed;
   // Dopisek „częściowe" przy kafelkach tylko po udanym odczycie OBU tabel -
   // w trakcie ładowania „nieznane" byłoby fałszywym alarmem, a awarię
   // komunikuje osobny stan błędu.
@@ -195,21 +202,21 @@ function SeoContentOverview() {
       key: "missing",
       label: t("admin.seoOverview.tileMissingDesc"),
       value: summary.missingDescription,
-      tone: summary.missingDescription ? "text-destructive" : "text-emerald-500",
+      tone: summary.missingDescription ? "text-destructive" : "text-foreground",
       filter: "missing_description" as const,
     },
     {
       key: "duplicate",
       label: t("admin.seoOverview.tileDuplicateDesc"),
       value: duplicates.size,
-      tone: duplicates.size ? "text-destructive" : "text-emerald-500",
+      tone: duplicates.size ? "text-destructive" : "text-foreground",
       filter: "duplicate_description" as const,
     },
     {
       key: "image",
       label: t("admin.seoOverview.tileDefaultImage"),
       value: summary.defaultImage,
-      tone: summary.defaultImage ? "text-brand" : "text-emerald-500",
+      tone: summary.defaultImage ? "text-brand-ink dark:text-brand" : "text-foreground",
       filter: "default_image" as const,
     },
     {
@@ -239,11 +246,12 @@ function SeoContentOverview() {
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">{t("admin.seoOverview.subtitle")}</p>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {tiles.map((tile) => (
           <button
             key={tile.key}
             type="button"
+            aria-pressed={tile.filter ? seoFilter === tile.filter : undefined}
             onClick={() =>
               tile.filter && setSeoFilter(seoFilter === tile.filter ? "all" : tile.filter)
             }
@@ -253,8 +261,10 @@ function SeoContentOverview() {
                 : "border-border hover:bg-muted/30"
             } ${tile.filter ? "cursor-pointer" : "cursor-default"}`}
           >
-            <div className={`text-2xl font-bold tabular-nums ${tile.tone}`}>{tile.value}</div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">
+            <div className={`text-2xl font-semibold tabular-nums ${known ? tile.tone : ""}`}>
+              {known ? tile.value : "-"}
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5">
               {tile.label}
               {partial ? <PartialTag /> : null}
             </div>
@@ -273,7 +283,8 @@ function SeoContentOverview() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("admin.seoOverview.searchPlaceholder")}
-          className="max-w-xs text-xs"
+          aria-label={t("admin.seoOverview.searchPlaceholder")}
+          className="w-full sm:w-72"
         />
         <Select
           value={kindFilter}
@@ -281,7 +292,7 @@ function SeoContentOverview() {
             setKindFilter(v === "post" ? "post" : v === "page" ? "page" : "all")
           }
         >
-          <SelectTrigger className="w-[130px] h-8 text-xs">
+          <SelectTrigger className="w-40" aria-label={t("admin.seoOverview.colKind")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -295,9 +306,9 @@ function SeoContentOverview() {
         </span>
       </div>
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden overflow-x-auto">
+      <div className="overflow-x-auto rounded-md border border-border bg-card">
         <table className="w-full text-xs">
-          <thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground tracking-wide">
+          <thead className="bg-muted/30 text-xs text-muted-foreground">
             <tr>
               <th className="p-2 text-left">{t("admin.seoOverview.colTitle")}</th>
               <th className="p-2 text-left w-16">{t("admin.seoOverview.colKind")}</th>
@@ -322,7 +333,7 @@ function SeoContentOverview() {
                   </Link>
                   <span className="text-[10px] text-muted-foreground font-mono">/{row.slug}</span>
                   {duplicates.has(`${kind}-${row.id}`) && (
-                    <span className="ml-2 text-[10px] font-medium text-destructive border border-destructive/40 rounded-[6px] px-2 py-0.5">
+                    <span className="ml-2 inline-flex h-5 items-center rounded-md border border-destructive/40 px-1.5 text-[11px] font-medium leading-none text-destructive">
                       {t("admin.seoOverview.duplicateBadge", {
                         count: duplicates.get(`${kind}-${row.id}`)?.length ?? 1,
                       })}
@@ -361,7 +372,7 @@ function SeoContentOverview() {
                 </td>
                 <td className="p-2 text-center">
                   {status.noindex ? (
-                    <span className="text-[10px] font-medium text-destructive border border-destructive/40 rounded-[6px] px-2 py-0.5">
+                    <span className="inline-flex h-5 items-center rounded-md border border-destructive/40 px-1.5 text-[11px] font-medium leading-none text-destructive">
                       {t("adminSeoHub.noindexLabel")}
                     </span>
                   ) : (
@@ -389,7 +400,7 @@ function SeoContentOverview() {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-muted-foreground">{t("admin.seoOverview.scoreHint")}</p>
+      <p className="text-xs text-muted-foreground">{t("admin.seoOverview.scoreHint")}</p>
     </div>
   );
 }

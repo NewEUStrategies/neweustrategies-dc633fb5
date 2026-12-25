@@ -128,6 +128,33 @@ const refreshing = new Set<string>();
 // przestałby być prawdą. Wpis znika, gdy świeży fetch nadpisze L1 (i L2).
 const l2Bypass = new Set<string>();
 
+/**
+ * Odczyty zależne od TREŚCI (rezolucja adresu, listy, archiwa, widgety, kanały).
+ * Czyści je każdy purge dokumentów: bez tego dokument usuniętego wpisu odbudowywał
+ * się z ciepłego `public:resolved:*` i wpis z kosza był dalej publiczny.
+ * Ustawienia, menu i tokeny motywu mają własne unieważnienia i zostają ciepłe.
+ */
+export const EDGE_TTL_CONTENT_KEY_PREFIXES: readonly string[] = [
+  "public:",
+  "builder:",
+  "trending_posts:",
+  "ticker_posts:",
+  "seo:",
+];
+
+const isContentKey = (key: string): boolean =>
+  EDGE_TTL_CONTENT_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+// Moment ostatniego purge'a treści: per host i (`allHosts`) dla całego izolatu.
+// Migawka L2 sprzed tej chwili nie może zasilić L1 - także pod kluczem, którego
+// ten izolat w chwili purge'a nie miał, więc nie dało się go wpisać do `l2Bypass`.
+const contentPurgedAt = new Map<string, number>();
+let allHostsPurgedAt = 0;
+
+function predatesContentPurge(scope: string, key: string, at: number): boolean {
+  return isContentKey(key) && at <= Math.max(contentPurgedAt.get(scope) ?? 0, allHostsPurgedAt);
+}
+
 // Strażnik generacji: invalidateEdgeTtlCache podbija generację, więc fetch
 // rozpoczęty PRZED unieważnieniem nie może zapisać sprzed-operatorskich danych
 // ze świeżym znacznikiem czasu (kontrakt "akcja operatora widoczna od razu").
@@ -390,7 +417,11 @@ export async function edgeTtlCache<T>(
     const l2 = adapter?.enabled() ? adapter : null;
     if (l2 && !l2Bypass.has(scopedKey)) {
       const snapshot = await readL2WithTimeout<T>(l2, scope, key, ttlMs);
-      if (snapshot && (serveStale || !snapshot.stale)) {
+      if (
+        snapshot &&
+        !predatesContentPurge(scope, key, snapshot.at) &&
+        (serveStale || !snapshot.stale)
+      ) {
         storeEntry(scopedKey, snapshot.value, genAtFetchStart, snapshot.at);
         // Nieświeża migawka: serwuj od ręki, odświeżenie (L1 + L2) w tle -
         // ta sama decyzja, którą L1 podejmuje dla własnego wpisu po TTL.
@@ -453,9 +484,32 @@ export async function invalidateEdgeTtlCache(key: string): Promise<void> {
   l2Bypass.add(scopedKey);
 }
 
+/**
+ * Purge treści jednego hosta (`null` = wszystkich, gdy żądanie nie ma hosta):
+ * wpisy L1 z `EDGE_TTL_CONTENT_KEY_PREFIXES` znikają, fetche w locie tracą
+ * prawo zapisu, a migawki L2 sprzed tej chwili przestają się liczyć. Wołane
+ * z purge'a dokumentów, więc obie warstwy starzeją się razem. Jak każde
+ * unieważnienie tutaj działa w TYM izolacie; pozostałe ogranicza TTL.
+ */
+export function invalidateEdgeTtlContent(host: string | null): void {
+  if (IN_BROWSER_BUNDLE || typeof window !== "undefined") return;
+  generation++;
+  const now = Date.now();
+  if (host === null) allHostsPurgedAt = now;
+  else contentPurgedAt.set(host, now);
+  for (const scopedKey of store.keys()) {
+    const ofHost = host === null || scopedKey.startsWith(`${host}::`);
+    if (ofHost && EDGE_TTL_CONTENT_KEY_PREFIXES.some((p) => scopedKey.includes(`::${p}`))) {
+      store.delete(scopedKey);
+    }
+  }
+}
+
 /** Test hook: drop every cached entry (all host scopes). */
 export function clearEdgeTtlCache(): void {
   generation++;
+  contentPurgedAt.clear();
+  allHostsPurgedAt = 0;
   store.clear();
   inFlight.clear();
   refreshing.clear();

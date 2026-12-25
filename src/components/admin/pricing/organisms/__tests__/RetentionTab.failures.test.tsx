@@ -41,6 +41,7 @@ let chain: SupabaseFromStub;
 
 let tenant: string | null = "tenant-1";
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", () => reactI18nextStub());
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -163,7 +164,7 @@ describe("RetentionTab - nieznane ustawienia nie dają się nadpisać domyślnym
 
     // Ponowienie wczytuje PRAWDZIWY rabat - dopiero wtedy da się go edytować.
     chain.setResponse("retention_settings", ok(retentionSettings({ discount_pct: 15 })));
-    fireEvent.click(screen.getByRole("button", { name: "adminPricing.retention.retryLoad" }));
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
 
     await waitFor(() => expect(screen.getAllByRole("spinbutton")[0]).toHaveValue(15));
     expect(screen.queryByText("adminPricing.retention.settingsLoadError")).toBeNull();
@@ -192,7 +193,7 @@ describe("RetentionTab - nieznane ustawienia nie dają się nadpisać domyślnym
       "retention_feedback",
       ok([retentionFeedback({ comment: "Za mało analiz o Bałtyku" })]),
     );
-    fireEvent.click(screen.getByRole("button", { name: "adminPricing.retention.retryLoad" }));
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
 
     expect(await screen.findByText("Za mało analiz o Bałtyku")).toBeInTheDocument();
     expect(screen.getByText("adminPricing.retention.stats.total")).toBeInTheDocument();

@@ -4,10 +4,12 @@
 //
 // PRZEŁĄCZNIK ŚRODOWISKA jest tu bramką liczb, nie ozdobą: tabela zamówień
 // trzyma piaskownicę i produkcję razem, więc bez zawężenia liczniki
-// podsumowania sumowały zakupy testowe z prawdziwymi, a limit 200 wierszy
-// potrafiła zapełnić seria zamówień testowych. Domyślna wartość idzie
+// podsumowania sumowały zakupy testowe z prawdziwymi. Domyślna wartość idzie
 // z konfiguracji klienta (`getStripeEnvironmentSafe`) - tak samo jak
 // w panelu diagnostyki płatności.
+//
+// STRONY I LICZNIKI Z BAZY: lista ucięta na 200 wierszach nie mówiła, że
+// zamówień jest więcej.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,6 +21,10 @@ import { listPaymentOrders } from "@/lib/billing/paymentOrders.functions";
 import { billingKeys } from "@/lib/billing/keys";
 import { getStripeEnvironmentSafe, type StripeEnv } from "@/lib/stripe";
 import { planName } from "@/lib/billing/types";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { AdminOnlyNotice } from "./AdminOnlyNotice";
+import { OrderEnvironmentSwitch } from "./OrderEnvironmentSwitch";
+import { useAdminOnly } from "./useAdminOnly";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,9 +41,6 @@ const STATUS_TONE: Record<string, string> = {
 
 const FILTERS = ["all", "pending", "processing", "paid", "failed", "refunded", "canceled"] as const;
 type Filter = (typeof FILTERS)[number];
-
-/** Oba środowiska operatora - lista jest zamknięta po stronie bazy (NOT NULL). */
-const ENVIRONMENTS = ["sandbox", "live"] as const;
 
 function money(cents: number, currency: string, lang: "pl" | "en"): string {
   return new Intl.NumberFormat(uiLocale(lang), {
@@ -62,6 +65,7 @@ export function AdminPaymentOrdersPanel({
 }: { status?: string; onStatusChange?: (status: Filter) => void } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "pl";
+  const allowed = useAdminOnly();
 
   const [localStatus, setLocalStatus] = useState<Filter>("all");
   const status: Filter = onStatusChange
@@ -73,18 +77,26 @@ export function AdminPaymentOrdersPanel({
     if (onStatusChange) onStatusChange(next);
     else setLocalStatus(next);
   };
+  // Strona należy do konkretnego filtra: status może zmienić adres (deep link,
+  // „wstecz"), a dalsza strona innego filtra bywa pusta albo poza zakresem.
+  const [paging, setPaging] = useState({ status, page: 1 });
+  const page = paging.status === status ? paging.page : 1;
+  const setPage = (next: number) => setPaging({ status, page: next });
+  const [pageSize, setPageSize] = useState(50);
   const [environment, setEnvironment] = useState<StripeEnv>(getStripeEnvironmentSafe);
   const load = useServerFn(listPaymentOrders);
   const q = useQuery({
     // Klucz z fabryki (bramka literałów): prefiks `paymentOrders()` trafia
     // regułą szyny w każdą kombinację statusu i środowiska.
-    queryKey: billingKeys.admin.paymentOrdersList(status, environment),
-    queryFn: () => load({ data: { status, limit: 200, environment } }),
+    queryKey: [...billingKeys.admin.paymentOrdersList(status, environment), { page, pageSize }],
+    queryFn: () =>
+      load({ data: { status, environment, limit: pageSize, offset: (page - 1) * pageSize } }),
     staleTime: 15_000,
+    enabled: allowed,
   });
 
   const rows = q.data?.rows ?? [];
-  const summary = q.data?.summary;
+  const summary = q.isError ? undefined : q.data?.summary;
 
   const filterLabel = (value: Filter): string =>
     value === "all"
@@ -100,6 +112,8 @@ export function AdminPaymentOrdersPanel({
               : value === "refunded"
                 ? t("adminBilling.refunded")
                 : t("adminBilling.canceled");
+
+  if (!allowed) return <AdminOnlyNotice />;
 
   return (
     <Card>
@@ -125,29 +139,13 @@ export function AdminPaymentOrdersPanel({
       <CardContent className="space-y-4">
         {/* Przełącznik środowiska świadomie POZA listą filtrów statusu: to dwa
             niezależne zawężenia tego samego zapytania, a nie jedna lista. */}
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={t("adminBilling.environment")}
-        >
-          {ENVIRONMENTS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setEnvironment(value)}
-              aria-pressed={environment === value}
-              className={`rounded-[6px] border px-3 py-1.5 text-[0.8125rem] transition-colors ${
-                environment === value
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {value === "sandbox"
-                ? t("adminBilling.testEnvironment")
-                : t("adminBilling.liveEnvironment")}
-            </button>
-          ))}
-        </div>
+        <OrderEnvironmentSwitch
+          value={environment}
+          onChange={(next) => {
+            setEnvironment(next);
+            setPage(1);
+          }}
+        />
 
         <nav className="tabs-scroller -mx-1 px-1" aria-label={t("adminBilling.statusFilter")}>
           <ul className="flex w-max min-w-full gap-2">
@@ -195,6 +193,7 @@ export function AdminPaymentOrdersPanel({
                   <th className="py-2 pr-3 font-medium">{t("adminBilling.item")}</th>
                   <th className="py-2 pr-3 font-medium">{t("adminBilling.buyer")}</th>
                   <th className="py-2 pr-3 font-medium">{t("adminBilling.amount")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("adminBilling.refund")}</th>
                   <th className="py-2 pr-3 font-medium">{t("adminBilling.status")}</th>
                   <th className="py-2 pr-3 font-medium">{t("adminBilling.session")}</th>
                 </tr>
@@ -229,6 +228,9 @@ export function AdminPaymentOrdersPanel({
                     <td className="py-2 pr-3 whitespace-nowrap">
                       {money(row.amountCents, row.currency, lang)}
                     </td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">
+                      {row.refundedCents > 0 ? money(row.refundedCents, row.currency, lang) : "-"}
+                    </td>
                     <td className="py-2 pr-3">
                       <Badge
                         variant="outline"
@@ -252,6 +254,18 @@ export function AdminPaymentOrdersPanel({
             </table>
           </div>
         )}
+        {summary ? (
+          <AdminPagination
+            page={page}
+            pageSize={pageSize}
+            total={summary.total}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        ) : null}
       </CardContent>
     </Card>
   );

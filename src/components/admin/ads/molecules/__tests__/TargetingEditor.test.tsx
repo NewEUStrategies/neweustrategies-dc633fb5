@@ -236,8 +236,9 @@ describe("TargetingEditor - stan wizualny", () => {
     renderWithQueryClient(<TargetingEditor value={{ languages: ["pl"] }} onChange={vi.fn()} />);
     const pl = await screen.findByRole("button", { name: "PL" });
     const en = screen.getByRole("button", { name: "EN" });
-    expect(pl.className).toContain("bg-primary");
-    expect(en.className).not.toContain("bg-primary");
+    expect(pl).toHaveAttribute("aria-pressed", "true");
+    expect(pl.className).toContain("bg-brand");
+    expect(en.className).not.toContain("bg-brand");
   });
 
   it("wszystkie chipy sa `type=button` - nie moga wysylac formularza slotu", async () => {

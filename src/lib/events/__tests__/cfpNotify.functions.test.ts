@@ -24,6 +24,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 vi.mock("@/lib/email/transactional.server", () => ({ sendTxEmail }));
 
 const { notifyCfpDecision, confirmCfpSubmissionEmail } =
@@ -70,7 +73,7 @@ beforeEach(() => {
 
 describe("kontrakt wejścia", () => {
   it("obie funkcje wymagają sesji i identyfikatora w kształcie UUID", () => {
-    expect(serverFnMiddlewareNames(notifyCfpDecision)).toEqual(["requireSupabaseAuth"]);
+    expect(serverFnMiddlewareNames(notifyCfpDecision)).toEqual(["requireStepUp"]);
     expect(serverFnMiddlewareNames(confirmCfpSubmissionEmail)).toEqual(["requireSupabaseAuth"]);
     expect(validateServerFnInput(notifyCfpDecision, { submissionId: ID })).toEqual({
       submissionId: ID,

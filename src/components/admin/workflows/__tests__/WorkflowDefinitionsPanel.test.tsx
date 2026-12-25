@@ -174,19 +174,16 @@ describe("WorkflowDefinitionsPanel - akcje", () => {
     expect(h.onToggle).toHaveBeenCalledWith(row, true);
   });
 
-  it("etykieta przełącznika opisuje STAN OBECNY", () => {
-    renderPanel({ definitions: [workflowDefinition({ enabled: true })] });
-    expect(screen.getByRole("switch")).toHaveAttribute(
-      "aria-label",
-      "adminWorkflows.common.enabled",
-    );
+  it("przełącznik nazywa SWÓJ przepis, a stan niesie aria-checked i podpowiedź", () => {
+    renderPanel({ definitions: [workflowDefinition({ enabled: true, name: "Lead" })] });
+    const name = /^adminWorkflows\.definitions\.enabledLabel.*Lead/;
+    expect(screen.getByRole("switch", { name })).toBeChecked();
+    expect(screen.getByRole("switch")).toHaveAttribute("title", "adminWorkflows.common.enabled");
     cleanup();
 
-    renderPanel({ definitions: [workflowDefinition({ enabled: false })] });
-    expect(screen.getByRole("switch")).toHaveAttribute(
-      "aria-label",
-      "adminWorkflows.common.disabled",
-    );
+    renderPanel({ definitions: [workflowDefinition({ enabled: false, name: "Lead" })] });
+    expect(screen.getByRole("switch", { name })).not.toBeChecked();
+    expect(screen.getByRole("switch")).toHaveAttribute("title", "adminWorkflows.common.disabled");
   });
 
   it("edycja i historia przebiegów przekazują CAŁY wiersz", () => {

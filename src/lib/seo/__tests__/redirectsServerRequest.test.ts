@@ -28,7 +28,7 @@
 //      trafiają wyłącznie reguły tenanta hosta, a wynik na limicie albo błąd
 //      schodzi do odczytu per tenant. Ciepły izolat tego odczytu nie robi.
 //
-// ATRAPA PostgREST stosuje filtr `tenant_id` i `limit` tak jak baza - inaczej
+// ATRAPA PostgREST stosuje filtr `tenant_id` i stronę 1000 wierszy tak jak API - inaczej
 // odczyt per tenant i odczyt wszystkich reguł byłyby nieodróżnialne, a test
 // izolacji tenantów niczego by nie dowodził.
 //
@@ -77,6 +77,7 @@ interface RedirectRow {
 interface Reply {
   data: unknown;
   error: Error | null;
+  count?: number;
 }
 
 /**
@@ -90,12 +91,15 @@ interface RecordedOp {
   payload: Record<string, unknown> | null;
   options: Record<string, unknown> | null;
   filters: Record<string, unknown>;
-  limit: number | null;
+  /** Kolumna `.order()` i zakres `.range(od, do)` odczytu stronicowanego. */
+  order: string | null;
+  range: [number, number] | null;
 }
 
 interface SelectBuilder {
   eq(column: string, value: unknown): SelectBuilder;
-  limit(count: number): Promise<Reply>;
+  order(column: string): SelectBuilder;
+  range(from: number, to: number): Promise<Reply>;
   maybeSingle(): Promise<Reply>;
 }
 
@@ -160,11 +164,13 @@ const mockState = vi.hoisted(() => {
       return Promise.resolve({ data: null, error: null });
     if (state.redirectError) return Promise.resolve({ data: null, error: state.redirectError });
     if (state.redirectRows === null) return Promise.resolve({ data: null, error: null });
-    // Filtr tenanta i limit wierszy - jak w bazie.
-    const rows = state.redirectRows
-      .filter((row) => !scoped || row.tenant_id === op.filters.tenant_id)
-      .slice(0, op.limit ?? undefined);
-    return Promise.resolve({ data: rows, error: null });
+    // Filtr tenanta jak w bazie, a strona najwyżej 1000 wierszy jak w PostgREST.
+    const rows = state.redirectRows.filter(
+      (row) => !scoped || row.tenant_id === op.filters.tenant_id,
+    );
+    const [from, to] = op.range ?? [0, rows.length];
+    const data = rows.slice(from, Math.min(to + 1, from + 1000));
+    return Promise.resolve({ data, error: null, count: rows.length });
   }
 
   function rpcReply(fn: string): Promise<Reply> {
@@ -203,15 +209,20 @@ const mockState = vi.hoisted(() => {
             payload: null,
             options: null,
             filters: {},
-            limit: null,
+            order: null,
+            range: null,
           });
           const builder: SelectBuilder = {
             eq(column, value) {
               op.filters[column] = value;
               return builder;
             },
-            limit(count) {
-              op.limit = count;
+            order(column) {
+              op.order = column;
+              return builder;
+            },
+            range(from, to) {
+              op.range = [from, to];
               return redirectsReply(op);
             },
             maybeSingle() {
@@ -228,7 +239,8 @@ const mockState = vi.hoisted(() => {
             payload,
             options: null,
             filters: {},
-            limit: null,
+            order: null,
+            range: null,
           });
           const builder: UpdateBuilder = {
             eq(column, value) {
@@ -249,7 +261,8 @@ const mockState = vi.hoisted(() => {
             payload,
             options,
             filters: {},
-            limit: null,
+            order: null,
+            range: null,
           });
           return legacyReply();
         },
@@ -264,7 +277,8 @@ const mockState = vi.hoisted(() => {
         payload: args,
         options: null,
         filters: {},
-        limit: null,
+        order: null,
+        range: null,
       });
       if (state.rpcFailure === "throw") throw new Error(`${fn}: klient wybuchł na rpc`);
       return rpcReply(fn);
@@ -563,7 +577,7 @@ describe("resolveRedirectForRequest - bramki wejściowe", () => {
     expect(opsFor("redirects")).toHaveLength(1);
   });
 
-  it("odczyt zimnego izolatu: wszystkie WŁĄCZONE reguły, z kolumną tenant_id, z limitem", async () => {
+  it("odczyt zimnego izolatu: wszystkie WŁĄCZONE reguły, z kolumną tenant_id, strona w stałej kolejności", async () => {
     mockState.redirectRows = [rule("/stary", "/nowy")];
 
     await resolveRedirectForRequest(request("/stary"));
@@ -572,7 +586,8 @@ describe("resolveRedirectForRequest - bramki wejściowe", () => {
     expect(reads).toHaveLength(1);
     expect(reads[0].columns).toBe(COLD_READ_COLUMNS);
     expect(reads[0].filters).toEqual({ is_enabled: true });
-    expect(reads[0].limit).toBe(5000);
+    expect(reads[0].order).toBe("id");
+    expect(reads[0].range).toEqual([0, 999]);
   });
 
   it("odczyt per tenant (odświeżenie, getRedirectIndexForTenant) jest filtrowany tenantem i włączonymi regułami", async () => {
@@ -583,7 +598,8 @@ describe("resolveRedirectForRequest - bramki wejściowe", () => {
     const read = opsFor("redirects")[0];
     expect(read.columns).toBe("id, source_path, target_path, status_code");
     expect(read.filters).toEqual({ tenant_id: TENANT_ID, is_enabled: true });
-    expect(read.limit).toBe(5000);
+    expect(read.order).toBe("id");
+    expect(read.range).toEqual([0, 999]);
   });
 });
 
@@ -865,6 +881,36 @@ describe("resolveRedirectForRequest - odczyt zimnego izolatu (reguły równolegl
     expect(drugi).toEqual({ target: "/cel-drugiego", status: 301 });
     expect(cudzaSciezka).toBeNull();
     expect(opsFor("redirects")).toHaveLength(1);
+  });
+
+  it("reguła 1 500. z odczytu zimnego izolatu przekierowuje (druga strona odczytu)", async () => {
+    mockState.redirectRows = [
+      ...Array.from({ length: 1499 }, (_, i) => rule(`/wypelniacz-${i}`, "/x")),
+      rule("/stary", "/nowy"),
+    ];
+
+    await expect(resolveRedirectForRequest(request("/stary"))).resolves.toEqual({
+      target: "/nowy",
+      status: 301,
+    });
+    const { unscoped, scoped } = redirectReads();
+    expect(unscoped.map((op) => op.range)).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
+    expect(scoped).toHaveLength(0);
+  });
+
+  it("pętla przez PEŁNY adres własnego hosta nie wychodzi jako przekierowanie", async () => {
+    mockState.redirectRows = [
+      rule("/stary", `https://www.${HOST}/stary`),
+      rule("/inny", `https://${HOST}/nowy`),
+    ];
+    await expect(resolveRedirectForRequest(request("/stary"))).resolves.toBeNull();
+    await expect(resolveRedirectForRequest(request("/inny"))).resolves.toEqual({
+      target: `https://${HOST}/nowy`,
+      status: 301,
+    });
   });
 
   it("wynik NA LIMICIE (mógł uciąć reguły dowolnego tenanta) schodzi do odczytu per tenant", async () => {

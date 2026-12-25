@@ -231,6 +231,10 @@ describe("SlotsPanel - lista", () => {
         "forbidden: ad slots are managed by admins and editors",
       ),
     );
+    // Komunikat zostaje na ekranie razem z ponowieniem, a tabela nie udaje pustki.
+    expect(screen.getByRole("alert")).toHaveTextContent("adsAdmin.slots.loadError");
+    expect(screen.getByRole("button", { name: "common.retry" })).toBeInTheDocument();
+    expect(screen.queryByText("adsAdmin.slots.empty")).toBeNull();
     // Odmowa uprawnien to NIE okno wdrozenia - bez cichego powrotu do tabeli.
     expect(db().chainsFor("ad_slots").length).toBe(0);
   });
@@ -305,6 +309,7 @@ describe("SlotsPanel - zapis", () => {
   it("ODMOWA bazy zostawia wpisane dane i pokazuje komunikat", async () => {
     // Gdyby formularz sie wyczyscil, redaktor stracilby tresc kreacji RAZEM
     // z informacja, ze zapis sie nie udal.
+    rpc().setData(LIST_RPC, []);
     db().setResponse("ad_slots", (chain) =>
       chain.has("insert")
         ? fail("duplicate key value violates unique constraint", "23505")
@@ -327,6 +332,7 @@ describe("SlotsPanel - zapis", () => {
     // Blokada „w locie" chroni przed dubletem, ale musi sie zdejmowac takze na
     // sciezce bledu. Zostawiona wlaczona zamienia jedna odmowe bazy w trwale
     // zablokowany formularz - redaktor moze juz tylko przeladowac strone.
+    rpc().setData(LIST_RPC, []);
     db().setResponse("ad_slots", (chain) =>
       chain.has("insert") ? fail("nie udalo sie zapisac", "XX000") : ok([]),
     );

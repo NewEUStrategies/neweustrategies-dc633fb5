@@ -606,33 +606,15 @@ describe("dostępność formularza zapisu", () => {
       ]),
     ]);
 
-  it.fails("pełny formularz zgody NIE MA naruszeń dostępności", async () => {
-    // DEFEKT, NIE BRAK TESTU. `FieldWrap` renderuje `<label>` bez `htmlFor`,
-    // a pole bez `id` - etykieta jest więc wyłącznie graficzna, a podpowiedź
-    // nadpisana spacją nie daje nazwy dostępnej (axe: `label`, `select-name`).
-    // KONSEKWENCJA: użytkownik czytnika ekranu słyszy przy polach „edit blank"
-    // i nie wie, gdzie wpisać adres ani czego dotyczy lista wyboru - a to jest
-    // formularz zbierania ZGODY, więc świadomość treści jest tu wymogiem, nie
-    // wygodą. Naprawa to powiązanie etykiety z polem w kodzie produkcyjnym.
+  it("pełny formularz zgody NIE MA naruszeń dostępności", async () => {
+    // Podpis stoi obok pola, a podpowiedź jest spacją: bez powiązania
+    // czytnik ekranu ogłasza puste pole w formularzu zbierania ZGODY.
     const { container } = mount(pelnyDokument(), {
       settings: makeSettings({ popup_mailing_lists: [makeMailingList("brief")] }),
     });
     await act(async () => {});
 
     expect(await axeViolations(container).then(summarize)).toBe("");
-  });
-
-  it("naruszenia dostępności ograniczają się do niepowiązanych etykiet - nic więcej nie doszło", async () => {
-    // Kontrapunkt dla zgłoszenia wyżej: pilnuje, żeby lista defektów nie rosła.
-    // Nowe naruszenie (brak nazwy przycisku, zły kontrast ARIA, zła kolejność
-    // nagłówków) zapali ten test, mimo że zgłoszenie obok nadal jest czerwone.
-    const { container } = mount(pelnyDokument(), {
-      settings: makeSettings({ popup_mailing_lists: [makeMailingList("brief")] }),
-    });
-    await act(async () => {});
-
-    const naruszenia = await axeViolations(container);
-    expect(naruszenia.map((v) => v.id).sort()).toEqual(["label", "select-name"]);
   });
 
   it("potwierdzenie zapisu jest dostępne bez naruszeń - to ostatni ekran, jaki widzi zapisany", async () => {

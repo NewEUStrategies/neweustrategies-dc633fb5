@@ -34,20 +34,29 @@ export function MediaBreadcrumbs({
     >
       {crumbs.map((c, i) => (
         <span key={c.path} className="flex items-center gap-1">
-          {i === 0 ? <Home className="w-3.5 h-3.5" /> : null}
           <button
             type="button"
             onClick={() => onNavigate(c.path)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={onFolderDrop(c.path)}
+            aria-current={c.path === currentPath ? "location" : undefined}
             className={cn(
-              "px-1 rounded-[6px] hover:bg-muted",
+              "inline-flex items-center gap-1.5 rounded px-1 py-0.5 leading-none hover:bg-muted",
               c.path === currentPath && "font-semibold",
             )}
           >
-            {c.label}
+            {i === 0 ? (
+              <>
+                <Home className="size-3.5 shrink-0" aria-hidden="true" />
+                {t("admin.media.root")}
+              </>
+            ) : (
+              c.label
+            )}
           </button>
-          {i < crumbs.length - 1 && <ChevronRight className="w-3 h-3 text-muted-foreground" />}
+          {i < crumbs.length - 1 && (
+            <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+          )}
         </span>
       ))}
       <span className="ml-auto text-muted-foreground">
@@ -55,7 +64,7 @@ export function MediaBreadcrumbs({
           ? t("admin.media.selectedCount", {
               count: selectedCount,
             })
-          : `${itemCount} ${t("admin.media.items")}`}
+          : t("admin.media.itemCount", { count: itemCount })}
       </span>
     </div>
   );

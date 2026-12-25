@@ -71,6 +71,7 @@ export function EventStudioSidebar({
   activeSection,
   hiddenSections,
   publicHref,
+  drawer = false,
 }: {
   eventId: string;
   /** Nazwa wydarzenia w jezyku interfejsu - gotowy napis, sidebar nie wybiera. */
@@ -86,6 +87,11 @@ export function EventStudioSidebar({
   hiddenSections: ReadonlySet<EventStudioSection>;
   /** Adres strony publicznej albo `null` dla szkicu - nie ma czego otwierac. */
   publicHref: string | null;
+  /**
+   * Ten sam pas w wysuwanej szufladzie. Kolumna o szerokosci 256 px zostawiala
+   * na telefonie okolo 110 px na tresc, wiec ponizej `lg` jej nie ma.
+   */
+  drawer?: boolean;
 }) {
   // ETYKIETY PODPOZYCJI POCHODZA ZE SLOWNIKOW MODULOW („Sesje", „Stoliki",
   // „Odprawa"), wiec sidebar musi je zarejestrowac sam. Bez tego pierwsze
@@ -139,7 +145,12 @@ export function EventStudioSidebar({
     <aside
       data-sidebar="sidebar"
       aria-label={t("adminEvents.studio.nav.label")}
-      className="sticky top-[3.25rem] flex h-[calc(100vh-3.25rem)] w-64 shrink-0 flex-col self-start overflow-y-auto border-r border-border bg-card"
+      className={cn(
+        "flex-col overflow-y-auto bg-card",
+        drawer
+          ? "flex h-full w-full"
+          : "sticky top-[3.25rem] hidden h-[calc(100vh-3.25rem)] w-64 shrink-0 self-start border-r border-border lg:flex",
+      )}
     >
       <div className="space-y-2 border-b border-border p-3">
         <Link

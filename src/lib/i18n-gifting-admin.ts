@@ -5,7 +5,7 @@ const pl = {
   giftingAdmin: {
     title: "Udostępnij pełny artykuł",
     subtitle:
-      "Ustawienia funkcji „Udostępnij pełny artykuł” (linki otwierające treść zza paywalla) oraz audyt zdarzeń w tym tenancie.",
+      "Ustawienia funkcji „Udostępnij pełny artykuł” (linki otwierające treść zza paywalla) i rejestr zdarzeń.",
     tabs: {
       settings: "Ustawienia",
       links: "Linki",
@@ -13,9 +13,8 @@ const pl = {
     },
     settings: {
       enabled: "Funkcja włączona",
-      enabledHint:
-        "Wyłącz, aby ukryć przycisk „Udostępnij pełny artykuł” we wszystkich wpisach tego tenanta.",
-      monthlyLimit: "Miesięczny limit linków (per subskrybent)",
+      enabledHint: "Wyłącz, aby ukryć przycisk „Udostępnij pełny artykuł” we wszystkich wpisach.",
+      monthlyLimit: "Miesięczny limit linków na osobę",
       monthlyLimitHint: "0 = bez limitu (jak NYT All Access).",
       ttl: "Ważność linku (dni)",
       ttlHint: "0 = link bezterminowy. Wygasłe linki są automatycznie rotowane.",
@@ -38,13 +37,14 @@ const pl = {
       capZeroWarning:
         "0 = bez limitu kliknięć - jeden upubliczniony link odblokuje artykuł nieograniczonej liczbie osób.",
       defaultsNotice:
-        "Ten tenant nie ma jeszcze zapisanych ustawień - poniżej efektywne wartości domyślne. Zapis utrwali je w bazie.",
+        "Nikt jeszcze nie zapisał tych ustawień - poniżej obowiązujące wartości domyślne.",
       errors: {
         required: "Podaj wartość.",
         range: "Wartość musi być z zakresu {{min}}-{{max}}.",
       },
       save: "Zapisz ustawienia",
-      saved: "Ustawienia zapisane.",
+      saved: "Zapisano ustawienia.",
+      loadError: "Nie udało się wczytać ustawień.",
       updatedAt: "Ostatnia zmiana: {{when}}",
     },
     stats: {
@@ -58,6 +58,7 @@ const pl = {
       gifters: "Unikalni darczyńcy",
       recipients: "Unikalni odbiorcy",
       exhausted: "Wyczerpane budżety",
+      loadError: "Nie udało się wczytać liczb o linkach.",
     },
     links: {
       filterAll: "Wszystkie",
@@ -75,14 +76,17 @@ const pl = {
       },
       neverExpires: "bez wygaśnięcia",
       status: {
-        active: "aktywny",
-        revoked: "cofnięty",
-        expired: "wygasł",
+        active: "Aktywny",
+        revoked: "Cofnięty",
+        expired: "Wygasł",
       },
       revoke: "Cofnij link",
       confirmRevoke: "Cofnąć ten link podarunkowy? Odbiorcy stracą dostęp.",
       revoked: "Link został cofnięty.",
       copyCode: "Skopiuj kod",
+      codeCopied: "Skopiowano kod.",
+      loadError: "Nie udało się wczytać linków.",
+      shown: "Pokazano {{shown}} z {{total}}",
       capReached: "Budżet kliknięć wyczerpany - kod nie odblokuje treści kolejnym odbiorcom.",
       capNote_one:
         "Nowe linki dostają budżet {{count}} kliknięcia. Kolumna „Otwarcia” pokazuje budżet zamrożony na danym linku, więc starsze linki mogą mieć inną wartość.",
@@ -98,7 +102,7 @@ const pl = {
       recipients_few: "{{count}} odbiorców",
       recipients_many: "{{count}} odbiorców",
       recipients_other: "{{count}} odbiorcy",
-      empty: "Brak linków spełniających kryteria.",
+      empty: "Nie ma linków o tym statusie.",
     },
     audit: {
       filterAll: "Wszystkie",
@@ -114,14 +118,15 @@ const pl = {
         code: "Kod",
       },
       type: {
-        created: "utworzony",
-        redeemed: "otwarty",
-        revoked: "cofnięty",
-        expired: "wygasł",
-        exhausted: "odbicie (budżet wyczerpany)",
+        created: "Utworzony",
+        redeemed: "Otwarty",
+        revoked: "Cofnięty",
+        expired: "Wygasł",
+        exhausted: "Odbicie (budżet wyczerpany)",
       },
       anonymous: "anonimowy odbiorca",
-      empty: "Brak zdarzeń.",
+      empty: "Nie ma jeszcze takich zdarzeń.",
+      loadError: "Nie udało się wczytać rejestru zdarzeń.",
     },
     common: {
       loading: "Ładowanie...",
@@ -135,7 +140,7 @@ const en: typeof pl = {
   giftingAdmin: {
     title: "Share full article",
     subtitle:
-      "Manage the „Share full article” feature (links that open paywalled content) and audit sharing events in this tenant.",
+      "Manage the „Share full article” feature (links that open paywalled content) and review the sharing log.",
     tabs: {
       settings: "Settings",
       links: "Links",
@@ -143,9 +148,8 @@ const en: typeof pl = {
     },
     settings: {
       enabled: "Feature enabled",
-      enabledHint:
-        "Disable to hide the „Share full article” button across every post in this tenant.",
-      monthlyLimit: "Monthly link limit (per subscriber)",
+      enabledHint: "Disable to hide the „Share full article” button across every post.",
+      monthlyLimit: "Monthly link limit per person",
       monthlyLimitHint: "0 = unlimited (like NYT All Access).",
       ttl: "Link validity (days)",
       ttlHint: "0 = never expires. Expired links are rotated automatically.",
@@ -168,13 +172,14 @@ const en: typeof pl = {
       capZeroWarning:
         "0 = no click budget - one publicly shared link unlocks the article for an unlimited audience.",
       defaultsNotice:
-        "This tenant has no saved settings yet - the values below are the effective defaults. Saving will persist them.",
+        "Nobody has saved these settings yet - the values below are the defaults in effect.",
       errors: {
         required: "Enter a value.",
         range: "Value must be between {{min}} and {{max}}.",
       },
       save: "Save settings",
       saved: "Settings saved.",
+      loadError: "Could not load the settings.",
       updatedAt: "Last change: {{when}}",
     },
     stats: {
@@ -188,6 +193,7 @@ const en: typeof pl = {
       gifters: "Unique gifters",
       recipients: "Unique recipients",
       exhausted: "Spent budgets",
+      loadError: "Could not load the link figures.",
     },
     links: {
       filterAll: "All",
@@ -205,14 +211,17 @@ const en: typeof pl = {
       },
       neverExpires: "never expires",
       status: {
-        active: "active",
-        revoked: "revoked",
-        expired: "expired",
+        active: "Active",
+        revoked: "Revoked",
+        expired: "Expired",
       },
       revoke: "Revoke link",
       confirmRevoke: "Revoke this gift link? Recipients will lose access.",
       revoked: "Link revoked.",
       copyCode: "Copy code",
+      codeCopied: "Code copied.",
+      loadError: "Could not load the links.",
+      shown: "Showing {{shown}} of {{total}}",
       capReached: "Click budget spent - the code no longer unlocks content for new recipients.",
       capNote_one:
         "New links get a budget of {{count}} click. The „Opens” column shows the budget frozen on each link, so older links may differ.",
@@ -228,7 +237,7 @@ const en: typeof pl = {
       recipients_few: "{{count}} recipients",
       recipients_many: "{{count}} recipients",
       recipients_other: "{{count}} recipients",
-      empty: "No links match the filters.",
+      empty: "There are no links with this status.",
     },
     audit: {
       filterAll: "All",
@@ -244,14 +253,15 @@ const en: typeof pl = {
         code: "Code",
       },
       type: {
-        created: "created",
-        redeemed: "opened",
-        revoked: "revoked",
-        expired: "expired",
-        exhausted: "bounced (budget spent)",
+        created: "Created",
+        redeemed: "Opened",
+        revoked: "Revoked",
+        expired: "Expired",
+        exhausted: "Bounced (budget spent)",
       },
       anonymous: "anonymous recipient",
-      empty: "No events.",
+      empty: "There are no such events yet.",
+      loadError: "Could not load the event log.",
     },
     common: {
       loading: "Loading...",

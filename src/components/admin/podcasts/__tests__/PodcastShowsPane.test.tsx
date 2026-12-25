@@ -79,6 +79,11 @@ vi.mock("@/components/ui/alert-dialog", () => {
     ),
   };
 });
+// Zmiana adresu idzie przez funkcję serwerową (przekierowanie ze starego sluga);
+// ma własne testy, tu liczy się reszta zapisu.
+vi.mock("@/lib/content/slugRename.functions", () => ({
+  renameContentSlug: vi.fn(async () => ({ slug: "ok" })),
+}));
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const from = supabaseFromStub();
@@ -122,7 +127,7 @@ function callsOf(table: string, method: string): unknown[][] {
 
 function mount(rows: unknown[]) {
   db().setResponse("podcast_shows", (chain) =>
-    chain.has("update") || chain.has("insert") ? ok(null) : ok(rows),
+    chain.has("update") || chain.has("insert") ? ok([{ id: "s1" }]) : ok(rows),
   );
   const onClose = vi.fn();
   return { onClose, ...renderWithQueryClient(<PodcastShowsPane onClose={onClose} />) };

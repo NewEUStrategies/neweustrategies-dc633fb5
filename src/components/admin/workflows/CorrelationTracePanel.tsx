@@ -15,6 +15,7 @@ import {
   Webhook,
   Workflow as WorkflowIcon,
 } from "lucide-react";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -76,11 +77,13 @@ export function CorrelationTracePanel({
 
   return (
     <div className="space-y-4">
-      <p className="max-w-3xl text-sm text-muted-foreground">{t("adminWorkflows.trace.intro")}</p>
+      <p className="m-0 max-w-3xl text-sm text-muted-foreground">
+        {t("adminWorkflows.trace.intro")}
+      </p>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="flex-1 space-y-1.5">
-          <Label htmlFor="trace-correlation">{t("adminWorkflows.trace.inputLabel")}</Label>
+      <div className="max-w-3xl space-y-1.5">
+        <Label htmlFor="trace-correlation">{t("adminWorkflows.trace.inputLabel")}</Label>
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             id="trace-correlation"
             value={input}
@@ -93,26 +96,27 @@ export function CorrelationTracePanel({
             className="font-mono text-xs"
             aria-invalid={invalid}
           />
-          {invalid && (
-            <p className="text-xs text-destructive">{t("adminWorkflows.trace.invalidUuid")}</p>
-          )}
+          <Button variant="outline" onClick={submit} disabled={traceQuery.isFetching}>
+            {traceQuery.isFetching ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : (
+              <SearchCode aria-hidden />
+            )}
+            {t("adminWorkflows.trace.load")}
+          </Button>
         </div>
-        <Button onClick={submit} disabled={traceQuery.isFetching}>
-          {traceQuery.isFetching ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <SearchCode className="mr-2 h-4 w-4" aria-hidden />
-          )}
-          {t("adminWorkflows.trace.load")}
-        </Button>
+        {invalid && (
+          <p className="m-0 text-xs text-destructive">{t("adminWorkflows.trace.invalidUuid")}</p>
+        )}
       </div>
 
       {traceQuery.isError && (
-        <Card>
-          <CardContent className="py-6 text-sm text-destructive">
-            {t("adminWorkflows.common.loadError")}
-          </CardContent>
-        </Card>
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={t("adminWorkflows.common.loadError")}
+          retrying={traceQuery.isFetching}
+          onRetry={() => void traceQuery.refetch()}
+        />
       )}
 
       {trace && trace.events.length === 0 && !traceQuery.isFetching && (
@@ -155,15 +159,15 @@ function TraceTimeline({ trace }: { trace: CorrelationTrace }) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <Activity className="h-3.5 w-3.5" aria-hidden />
+          <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden />
           {t("adminWorkflows.trace.eventsTitle", { count: trace.events.length })}
         </span>
         <span className="inline-flex items-center gap-1">
-          <WorkflowIcon className="h-3.5 w-3.5" aria-hidden />
+          <WorkflowIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           {t("adminWorkflows.trace.runsTitle", { count: trace.runs.length })}
         </span>
         <span className="inline-flex items-center gap-1">
-          <Webhook className="h-3.5 w-3.5" aria-hidden />
+          <Webhook className="h-3.5 w-3.5 shrink-0" aria-hidden />
           {t("adminWorkflows.trace.deliveriesTitle", { count: trace.deliveries.length })}
         </span>
       </div>
@@ -220,7 +224,10 @@ function TraceTimeline({ trace }: { trace: CorrelationTrace }) {
                     <div className="space-y-1.5 border-t border-border/60 pt-2">
                       {runs.map((run) => (
                         <div key={run.id} className="flex flex-wrap items-center gap-2 text-xs">
-                          <WorkflowIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                          <WorkflowIcon
+                            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden
+                          />
                           <span className="font-medium">
                             {run.workflow_definitions?.name ??
                               t("adminWorkflows.runs.deletedWorkflow")}
@@ -248,7 +255,10 @@ function TraceTimeline({ trace }: { trace: CorrelationTrace }) {
                           key={delivery.id}
                           className="flex flex-wrap items-center gap-2 text-xs"
                         >
-                          <Webhook className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                          <Webhook
+                            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden
+                          />
                           <span className="font-medium">
                             {delivery.integration_endpoints?.name ?? delivery.event_type}
                           </span>
@@ -286,7 +296,7 @@ function TraceTimeline({ trace }: { trace: CorrelationTrace }) {
           <CardContent className="space-y-1.5 p-4">
             {orphanRuns.map((run) => (
               <div key={run.id} className="flex flex-wrap items-center gap-2 text-xs">
-                <RouteIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <RouteIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="font-medium">
                   {run.workflow_definitions?.name ?? t("adminWorkflows.runs.deletedWorkflow")}
                 </span>

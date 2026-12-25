@@ -5,6 +5,7 @@
 // Stringi UI podajemy propsem `labels`, żeby rodzic panował nad i18n spójnie z
 // resztą ekranu (tu: dwujęzyczne etykiety inline w /admin/community/badges).
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChatAvatar } from "@/components/chat/ChatAvatar";
 import { cn } from "@/lib/utils";
+import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
+import { likeLiteral } from "@/lib/supabase/postgrestFilterValue";
 import {
   isUuid,
   mapMemberRow,
@@ -37,6 +40,8 @@ interface MemberPickerProps {
 }
 
 export function MemberPicker({ value, onChange, labels, disabled }: MemberPickerProps) {
+  ensureAdminCommunityI18n();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [term, setTerm] = useState("");
@@ -64,7 +69,9 @@ export function MemberPicker({ value, onChange, labels, disabled }: MemberPicker
         .select("id, display_name, avatar_url, slug, verified_at");
       const query = isUuid(term)
         ? base.eq("id", term)
-        : base.ilike("display_name", `%${term}%`).order("display_name", { ascending: true });
+        : base
+            .ilike("display_name", `%${likeLiteral(term)}%`)
+            .order("display_name", { ascending: true });
       const { data, error } = await query.limit(10);
       if (error) throw error;
       return (data ?? []).map(mapMemberRow);
@@ -88,46 +95,44 @@ export function MemberPicker({ value, onChange, labels, disabled }: MemberPicker
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={disabled}
-          className="flex h-(--form-field-height) w-full items-center justify-between gap-2 rounded-[6px] border border-border bg-background px-3 text-sm shadow-sm transition-colors hover:border-brand/60 data-[state=open]:border-brand disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-          aria-label={labels.placeholder}
-        >
-          {selected ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <ChatAvatar name={selected.displayName} avatarUrl={selected.avatarUrl} size="xs" />
-              <span className="truncate">{selected.displayName}</span>
-            </span>
-          ) : (
-            <span className="truncate text-muted-foreground">{labels.placeholder}</span>
-          )}
-          {selected ? (
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={labels.clear}
-              className="shrink-0 rounded-[6px] p-0.5 text-muted-foreground hover:text-destructive"
-              onClick={(e) => {
-                e.stopPropagation();
-                clear();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  clear();
-                }
-              }}
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </span>
-          ) : (
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          )}
-        </button>
-      </PopoverTrigger>
+      {/* Krzyżyk stoi OBOK wyzwalacza: przycisk w przycisku znika czytnikowi. */}
+      <div className="relative">
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            disabled={disabled}
+            className={cn(
+              "flex h-8 pointer-coarse:min-h-11 w-full items-center justify-between gap-2 rounded-[6px] border border-border bg-background px-3 text-sm shadow-sm transition-colors hover:border-brand/60 data-[state=open]:border-brand disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+              selected && "pr-10",
+            )}
+            aria-label={
+              selected ? `${labels.placeholder}: ${selected.displayName}` : labels.placeholder
+            }
+          >
+            {selected ? (
+              <span className="flex min-w-0 items-center gap-2">
+                <ChatAvatar name={selected.displayName} avatarUrl={selected.avatarUrl} size="xs" />
+                <span className="truncate">{selected.displayName}</span>
+              </span>
+            ) : (
+              <>
+                <span className="truncate text-muted-foreground">{labels.placeholder}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              </>
+            )}
+          </button>
+        </PopoverTrigger>
+        {selected && !disabled ? (
+          <button
+            type="button"
+            aria-label={labels.clear}
+            onClick={clear}
+            className="absolute right-1.5 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
+      </div>
       <PopoverContent className="w-[min(24rem,90vw)] rounded-[6px] p-2" align="start">
         <Input
           autoFocus
@@ -142,6 +147,10 @@ export function MemberPicker({ value, onChange, labels, disabled }: MemberPicker
             <p className="p-2 text-xs text-muted-foreground">{labels.hint}</p>
           ) : q.isLoading ? (
             <p className="p-2 text-xs text-muted-foreground">{labels.loading}</p>
+          ) : q.isError ? (
+            <p role="alert" className="p-2 text-xs text-destructive">
+              {t("adminCommunity.memberPicker.loadFailed")}
+            </p>
           ) : results.length === 0 ? (
             <p className="p-2 text-xs text-muted-foreground">{labels.empty}</p>
           ) : (

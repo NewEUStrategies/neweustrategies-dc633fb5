@@ -1,9 +1,7 @@
 // Hook + helpery dla "Global Colors" - strukturalnej palety zapisywanej w
 // `site_design_tokens.global_colors`. Współistnieje z dowolnymi `colors` marki.
-import { toJson } from "@/lib/builder/types";
-import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { notifyError, notifySuccess } from "@/lib/notify";
+// Formularze panelu czytają i zapisują przez `useDesignTokensAdmin.ts`.
+import { useQuery, queryOptions } from "@tanstack/react-query";
 // Lekki moduł z kształtem wartości, NIE `globalColors.ts`: ten hook jest na
 // ścieżce bootowania (loader korzenia), a tamten moduł to 44 kB katalogu slotów
 // i generatora CSS, który ma dojeżdżać do przeglądarki wyłącznie leniwie.
@@ -30,22 +28,4 @@ export const globalColorsQueryOptions = queryOptions({
 
 export function useGlobalColors() {
   return useQuery(globalColorsQueryOptions);
-}
-
-export function useSaveGlobalColors() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (next: GlobalColorsValue) => {
-      const { error } = await supabase
-        .from("site_design_tokens")
-        .upsert({ global_colors: toJson(next) }, { onConflict: "tenant_id" });
-      if (error) throw error;
-      return next;
-    },
-    onSuccess: (next) => {
-      qc.setQueryData(QUERY_KEY, next);
-      notifySuccess("Zapisano kolory globalne");
-    },
-    onError: (e: Error) => notifyError(e.message || "Błąd zapisu kolorów"),
-  });
 }

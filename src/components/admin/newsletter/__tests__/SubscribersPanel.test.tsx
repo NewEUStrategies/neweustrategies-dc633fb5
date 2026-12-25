@@ -11,18 +11,21 @@
 //      w klikalnym wierszu, więc bez zatrzymania propagacji każde wypisanie
 //      otwierałoby jeszcze okno).
 //
-// Reguły filtrowania i eksportu mają własny test obok - tutaj sprawdzamy, że
-// panel ich UŻYWA i pokazuje ich wynik.
+// Odczyt stron i eksport mają własny test obok (`subscriberQueries.test.ts`) -
+// tutaj sprawdzamy, że panel ich UŻYWA i pokazuje ich wynik.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
-  select: vi.fn(),
+  from: (_table: string): unknown => ({}),
   update: vi.fn(),
   del: vi.fn(),
+  rpc: vi.fn(),
   confirmDialog: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  toastWarning: vi.fn(),
+  roles: ["admin"] as string[],
 }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -33,15 +36,21 @@ vi.mock("react-i18next", async (importOriginal) => ({
     i18n: { language: "pl" },
   }),
 }));
-vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ roles: h.roles, isAdmin: h.roles.includes("admin") }),
+}));
+vi.mock("sonner", () => ({
+  toast: { success: h.toastSuccess, error: h.toastError, warning: h.toastWarning },
+}));
 vi.mock("@/lib/appDialogs", () => ({ confirmDialog: h.confirmDialog }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => ({
-      select: h.select,
+    from: (table: string) => ({
+      ...(h.from(table) as object),
       update: h.update,
       delete: h.del,
     }),
+    rpc: h.rpc,
   },
 }));
 // Dialogi potomne mają własne testy - tu tylko sondy, żeby zobaczyć, KIEDY są
@@ -58,6 +67,8 @@ vi.mock("@/components/admin/newsletter/subscribers/SubscriberDetailDialog", () =
 }));
 
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
+import { fail, ok, supabaseFromStub } from "@/test/supabaseChain";
+import { pagedTableResult } from "@/test/pagedTable";
 import { SubscribersPanel } from "@/components/admin/newsletter/SubscribersPanel";
 
 interface Row {
@@ -103,17 +114,30 @@ const ROWS: Row[] = [
   }),
 ];
 
-/** Łańcuch odczytu listy: select().order().limit() -> wynik. */
+const db = supabaseFromStub();
+
+/** Tabela, na której baza liczy filtry, strony i licznik (`pagedTableResult`). */
 function planSelect(rows: Row[] | null, error: { message: string } | null = null): void {
-  h.select.mockReturnValue({
-    order: () => ({ limit: () => Promise.resolve({ data: rows, error }) }),
-  });
+  db.setResponse("newsletter_subscribers", (chain) =>
+    error
+      ? fail(error.message)
+      : rows
+        ? pagedTableResult(chain, rows as unknown as Record<string, unknown>[])
+        : ok(null),
+  );
 }
 
-/** Łańcuch zapisu: update().eq() / delete().eq(). */
-function planMutations(updateError: unknown = null, deleteError: unknown = null): void {
-  h.update.mockReturnValue({ eq: () => Promise.resolve({ error: updateError }) });
-  h.del.mockReturnValue({ eq: () => Promise.resolve({ error: deleteError }) });
+/** Łańcuch zapisu: update().eq().select() / delete().eq().select(). */
+function planMutations(
+  updateError: unknown = null,
+  deleteError: unknown = null,
+  changed: { id: string }[] = [{ id: "a" }],
+): void {
+  const chain = (error: unknown) => ({
+    eq: () => ({ select: () => Promise.resolve({ data: error ? null : changed, error }) }),
+  });
+  h.update.mockReturnValue(chain(updateError));
+  h.del.mockReturnValue(chain(deleteError));
 }
 
 function mount() {
@@ -130,9 +154,13 @@ async function mountWithRows(rows: Row[] = ROWS) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.reset();
+  h.from = db.from;
+  h.rpc.mockResolvedValue({ data: { restored: true, suppressed: false }, error: null });
   planSelect(ROWS);
   planMutations();
   h.confirmDialog.mockResolvedValue(true);
+  h.roles = ["admin"];
 });
 
 afterEach(() => {
@@ -141,7 +169,7 @@ afterEach(() => {
 
 describe("stany listy", () => {
   it("na starcie pokazuje stan ładowania", () => {
-    h.select.mockReturnValue({ order: () => ({ limit: () => new Promise(() => {}) }) });
+    db.setResponse("newsletter_subscribers", (() => new Promise(() => {})) as never);
     mount();
 
     expect(screen.getByText("adminNewsletter.subscribers.loading")).toBeTruthy();
@@ -162,7 +190,27 @@ describe("stany listy", () => {
 
     // `null` z PostgREST nie może wywrócić `.map()` w tabeli.
     expect(await screen.findByText("adminNewsletter.subscribers.emptyFiltered")).toBeTruthy();
-    expect(screen.queryByText(/capWarning/)).toBeNull();
+    expect(screen.queryAllByRole("row")).toHaveLength(2);
+  });
+
+  it("błąd odczytu mówi o błędzie, a nie „brak subskrybentów”", async () => {
+    planSelect(null, { message: "timeout" });
+    mount();
+
+    expect(await screen.findByText("adminNewsletter.subscribers.loadError")).toBeTruthy();
+    expect(screen.queryByText("adminNewsletter.subscribers.emptyFiltered")).toBeNull();
+    // Nagłówek bez liczby: „(0)" byłoby nieprawdą.
+    expect(screen.getByText("adminNewsletter.subscribers.headingPlain")).toBeTruthy();
+  });
+
+  it("autor widzi, że nie ma dostępu, a nie pustą listę", async () => {
+    // RLS oddaje autorowi zero wierszy bez błędu.
+    h.roles = ["author"];
+    planSelect([]);
+    mount();
+
+    expect(await screen.findByText("adminNewsletter.subscribers.noAccess")).toBeTruthy();
+    expect(screen.queryByText("adminNewsletter.subscribers.emptyFiltered")).toBeNull();
   });
 
   it("wiersze pokazują adres, nazwę, język, status i źródło", async () => {
@@ -183,28 +231,25 @@ describe("stany listy", () => {
     expect(screen.queryByText("null")).toBeNull();
   });
 
-  it("nagłówek liczy WIDOCZNE wiersze", async () => {
+  it("nagłówek liczy WSZYSTKICH pasujących, a strony prowadzą do reszty", async () => {
+    const many = Array.from({ length: 1300 }, (_, i) =>
+      row({ id: `s-${String(i).padStart(5, "0")}`, email: `osoba${i}@example.test` }),
+    );
+    await mountWithRows(many);
+
+    expect(screen.getByText("adminNewsletter.subscribers.heading:1300")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    expect(await screen.findByText("osoba50@example.test")).toBeTruthy();
+    expect(screen.queryByText("osoba0@example.test")).toBeNull();
+  });
+
+  it("nagłówek liczy wiersze krótkiej listy", async () => {
     await mountWithRows();
 
     expect(screen.getByText("adminNewsletter.subscribers.heading:3")).toBeTruthy();
     // Liczba idzie z danych, nie ze stałej - zero byłoby innym podpisem.
     expect(screen.queryByText("adminNewsletter.subscribers.heading:0")).toBeNull();
   });
-});
-
-describe("ostrzeżenie o limicie odczytu", () => {
-  it("poniżej limitu nie ostrzega", async () => {
-    await mountWithRows();
-
-    expect(screen.queryByText(/capWarning/)).toBeNull();
-    // Tabela jednak się wyrenderowała - brak ostrzeżenia to nie brak danych.
-    expect(screen.getByText("adminNewsletter.subscribers.heading:3")).toBeTruthy();
-  });
-
-  // Ścieżka Z ostrzeżeniem nie jest tu renderowana świadomie: warunek to
-  // czysta reguła `isFetchCapped`, przybita na granicach w subscriberRules,
-  // a wyrenderowanie 5000 wierszy tabeli kosztowało w pomiarze ponad minutę
-  // CI za jedną asercję.
 });
 
 describe("filtry", () => {
@@ -226,8 +271,8 @@ describe("filtry", () => {
       target: { value: "Kowal" },
     });
 
-    await waitFor(() => expect(screen.getByText("borys@example.test")).toBeTruthy());
-    expect(screen.queryByText("anna@example.test")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("anna@example.test")).toBeNull());
+    expect(screen.getByText("borys@example.test")).toBeTruthy();
   });
 
   it("filtr statusu zostawia tylko pasujące wiersze", async () => {
@@ -250,8 +295,8 @@ describe("filtry", () => {
     fireEvent.keyDown(trigger, { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "EN" }));
 
-    await waitFor(() => expect(screen.getByText("borys@example.test")).toBeTruthy());
-    expect(screen.queryByText("anna@example.test")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("anna@example.test")).toBeNull());
+    expect(screen.getByText("borys@example.test")).toBeTruthy();
   });
 
   it("fraza bez trafień pokazuje stan pusty", async () => {
@@ -278,7 +323,21 @@ describe("eksport CSV", () => {
     expect(button.textContent).toBeTruthy();
   });
 
-  it("eksportuje WIDOCZNE wiersze i nazywa plik datą", async () => {
+  it("nieudany odczyt nie zapisuje niepełnego pliku", async () => {
+    await mountWithRows();
+    planSelect(null, { message: "timeout" });
+    const createUrl = vi.fn();
+    vi.stubGlobal("URL", { ...URL, createObjectURL: createUrl });
+    fireEvent.click(screen.getByRole("button", { name: /exportCsv/ }));
+
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("adminNewsletter.subscribers.exportError"),
+    );
+    expect(createUrl).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("eksportuje pasujące wiersze i nazywa plik datą", async () => {
     const createUrl = vi.fn().mockReturnValue("blob:csv");
     const revokeUrl = vi.fn();
     vi.stubGlobal("URL", { ...URL, createObjectURL: createUrl, revokeObjectURL: revokeUrl });
@@ -296,7 +355,7 @@ describe("eksport CSV", () => {
     await mountWithRows();
     fireEvent.click(screen.getByRole("button", { name: /exportCsv/ }));
 
-    expect(createUrl).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1));
     expect(clicks[0]?.download).toMatch(/^newsletter-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(revokeUrl).toHaveBeenCalledWith("blob:csv");
     vi.restoreAllMocks();
@@ -312,6 +371,19 @@ describe("otwieranie okien", () => {
     fireEvent.click(screen.getByRole("button", { name: /Import CSV/ }));
 
     expect(screen.getByTestId("import-dialog").textContent).toBe("otwarty");
+  });
+
+  it("autor nie importuje: przycisk wyłączony, a powód da się przeczytać", async () => {
+    // Serwer i tak odmówi (`requireAdminEditor`); bez tego autor wgrywał plik,
+    // mapował kolumny i dopiero na końcu dostawał surowe „Forbidden".
+    h.roles = ["author"];
+    await mountWithRows();
+
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: /Import CSV/ });
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText("adminNewsletter.subscribers.importRoleRequired")).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.getByTestId("import-dialog").textContent).toBe("zamkniety");
   });
 
   it("klik w WIERSZ otwiera szczegóły tego subskrybenta", async () => {
@@ -337,13 +409,71 @@ describe("ręczna zmiana zgody", () => {
     expect(h.del).not.toHaveBeenCalled();
   });
 
-  it("przywrócenie czyści znacznik wypisania", async () => {
+  it("wypisanie, które nie zmieniło żadnego wiersza, nie udaje sukcesu", async () => {
+    planMutations(null, null, []);
+    await mountWithRows();
+
+    fireEvent.click(screen.getAllByLabelText("adminNewsletter.subscribers.unsubscribeAction")[0]!);
+
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("adminNewsletter.subscribers.actionError"),
+    );
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("przywrócenie pyta o potwierdzenie i idzie RPC z wpisem w rejestrze zgód", async () => {
+    // Jedno kliknięcie przywracało zgodę osobie, która sama się wypisała -
+    // zwykłym UPDATE, bez śladu w `crm_consent_log`.
     await mountWithRows();
 
     fireEvent.click(screen.getByLabelText("adminNewsletter.subscribers.resubscribeAction"));
 
-    await waitFor(() => expect(h.update).toHaveBeenCalled());
-    expect(h.update.mock.calls[0]?.[0]).toEqual({ status: "subscribed", unsubscribed_at: null });
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
+    expect(h.confirmDialog.mock.calls[0]?.[0]).toMatchObject({
+      description: "adminNewsletter.subscribers.resubscribeWarning",
+    });
+    expect(h.rpc).toHaveBeenCalledWith("newsletter_subscriber_staff_restore", {
+      p_subscriber_id: "c",
+    });
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it("ODRZUCONE potwierdzenie zostawia osobę wypisaną", async () => {
+    h.confirmDialog.mockResolvedValue(false);
+    await mountWithRows();
+
+    fireEvent.click(screen.getByLabelText("adminNewsletter.subscribers.resubscribeAction"));
+
+    await waitFor(() => expect(h.confirmDialog).toHaveBeenCalled());
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("przywrócony adres z listy wykluczeń: ostrzeżenie zamiast czystego sukcesu", async () => {
+    h.rpc.mockResolvedValue({ data: { restored: true, suppressed: true }, error: null });
+    await mountWithRows();
+
+    fireEvent.click(screen.getByLabelText("adminNewsletter.subscribers.resubscribeAction"));
+
+    await waitFor(() =>
+      expect(h.toastWarning).toHaveBeenCalledWith(
+        "adminNewsletter.subscribers.resubscribedSuppressed",
+      ),
+    );
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("baza bez RPC: odmowa z wyjaśnieniem, bez cichego UPDATE", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { message: "brak", code: "PGRST202" } });
+    await mountWithRows();
+
+    fireEvent.click(screen.getByLabelText("adminNewsletter.subscribers.resubscribeAction"));
+
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith(
+        "adminNewsletter.subscribers.resubscribeUnavailable",
+      ),
+    );
+    expect(h.update).not.toHaveBeenCalled();
   });
 
   it("wiersz WYPISANY ma przycisk przywrócenia, a nie wypisania", async () => {
@@ -396,6 +526,28 @@ describe("ręczna zmiana zgody", () => {
 });
 
 describe("usuwanie subskrybenta", () => {
+  it("redaktor nie widzi akcji - baza i tak by jej odmówiła", async () => {
+    h.roles = ["editor"];
+    await mountWithRows();
+
+    expect(screen.queryByLabelText("adminNewsletter.subscribers.deleteAria")).toBeNull();
+    expect(
+      screen.getAllByLabelText("adminNewsletter.subscribers.unsubscribeAction").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("zero usuniętych wierszy to odmowa, nie „usunięto”", async () => {
+    planMutations(null, null, []);
+    await mountWithRows();
+
+    fireEvent.click(screen.getAllByLabelText("adminNewsletter.subscribers.deleteAria")[0]!);
+
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("adminNewsletter.subscribers.deleteDenied"),
+    );
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
   it("wymaga POTWIERDZENIA i dopiero wtedy usuwa", async () => {
     await mountWithRows();
 

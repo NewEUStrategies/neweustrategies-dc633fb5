@@ -61,21 +61,3 @@ export function LinkedSourceHeader({
     </div>
   );
 }
-
-export function LinkedImagePreview({ src }: { src?: string | null }) {
-  if (!src) {
-    return (
-      <div className="w-10 h-10 rounded border border-border bg-background flex items-center justify-center text-[10px] text-muted-foreground">
-        —
-      </div>
-    );
-  }
-  return (
-    <img
-      src={src}
-      alt=""
-      className="w-10 h-10 rounded border border-border bg-background object-contain"
-      loading="lazy"
-    />
-  );
-}

@@ -213,6 +213,7 @@ function ShowEditor({
         <div>
           <Label>{t("adminPodcasts.fieldSlug")}</Label>
           <Input
+            aria-label={t("adminPodcasts.fieldSlug")}
             value={d.slug}
             onChange={(e) => upd({ slug: e.target.value })}
             placeholder={t("adminPodcasts.showEditor.slugPlaceholder")}
@@ -221,6 +222,7 @@ function ShowEditor({
         <div>
           <Label>{t("adminPodcasts.fieldStatus")}</Label>
           <AdminSelect
+            aria-label={t("adminPodcasts.fieldStatus")}
             className="w-full px-3 py-2 rounded border border-input bg-background text-sm"
             value={d.status}
             onChange={(e) => upd({ status: e.target.value as PodcastStatus })}
@@ -277,6 +279,7 @@ function ShowEditor({
         <div>
           <Label>{t("adminPodcasts.showEditor.order")}</Label>
           <Input
+            aria-label={t("adminPodcasts.showEditor.order")}
             type="number"
             value={d.sort_order}
             onChange={(e) => upd({ sort_order: Number(e.target.value) || 0 })}

@@ -551,7 +551,12 @@ function EventCodeDialog({
             <div className="space-y-1">
               <Label>{t("eventCodes.form.registrationUrl")}</Label>
               <div className="flex gap-2">
-                <Input readOnly value={url} className="font-mono text-xs" />
+                <Input
+                  aria-label={t("eventCodes.form.registrationUrl")}
+                  readOnly
+                  value={url}
+                  className="font-mono text-xs"
+                />
                 <Button
                   type="button"
                   variant="outline"

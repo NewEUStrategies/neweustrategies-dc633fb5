@@ -288,13 +288,16 @@ describe("route contract (SPEC §2.6, AGENTS adminPageHead)", () => {
     expect(screen.queryByLabelText("adminPaywall.editor.namePl")).toBeNull();
   });
 
-  it("I9 (SPEC §2.7): the hub diagnostics bar for paywall areas sits in the header under the KPI strip", async () => {
+  it("I9 (SPEC §2.7): the hub diagnostics bar for paywall areas sits between the KPI strip and the plan list", async () => {
     await mount();
     await screen.findByText("Plan Polski");
     const mount_ = screen.getByTestId("revenue-signal-mount");
     expect(mount_).toHaveAttribute("data-surface", "paywall");
     expect(mount_).toHaveAttribute("data-variant", "bar");
-    expect(mount_.closest("header")).not.toBeNull();
+    const follows = (a: Element, b: Element) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(screen.getByText("adminPaywall.kpi.plans"), mount_)).toBe(true);
+    expect(follows(mount_, screen.getByText("Plan Polski"))).toBe(true);
   });
 
   it("ZMIANA ZAMIERZONA (DIAGNOZA #9): no second admin shell inside the /admin layout", async () => {
@@ -673,7 +676,8 @@ describe("plan deletion (S1 def. 4, D-S1-05)", () => {
 
 describe("KPI strip reads the server state (DIAGNOZA #5)", () => {
   function tile(label: string) {
-    return screen.getByText(`adminPaywall.kpi.${label}`).parentElement!.textContent;
+    // Kafelek: podpis z ikoną w pierwszym wierszu, wartość pod nim.
+    return screen.getByText(`adminPaywall.kpi.${label}`).parentElement!.parentElement!.textContent;
   }
 
   it("counts plans, active plans, plans on sale and currencies", async () => {

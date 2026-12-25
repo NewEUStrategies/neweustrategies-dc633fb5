@@ -8,10 +8,8 @@
 // Tokens are rendered as CSS variables prefixed with `--brand-…`, so authored
 // custom CSS / inline style values (e.g. `var(--brand-primary)`) work in the
 // builder canvas, the published site, and the public renderer alike.
-import { toJson } from "@/lib/builder/types";
-import { useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
+import { useQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { notifyError, notifySuccess } from "@/lib/notify";
 import { customFontsCss, type CustomFont } from "@/lib/theme/customFonts";
 import { edgeTtlCache } from "@/lib/ssrCache";
 import { transliterateAtomicLetters } from "@/lib/content/anchorSlug";
@@ -104,6 +102,22 @@ export async function fetchSiteDesignTokensRow(): Promise<SiteDesignTokensRow | 
   }
 }
 
+/** Wiersz z bazy -> kształt używany w kodzie (wspólny dla strony i panelu). */
+export function parseDesignTokens(
+  row: { colors?: unknown; fonts?: unknown; scale?: unknown } | null | undefined,
+): DesignTokens {
+  if (!row) return EMPTY_TOKENS;
+  return {
+    colors: Array.isArray(row.colors)
+      ? (row.colors as unknown as BrandColor[]).filter(
+          (c) => c && typeof c.name === "string" && typeof c.value === "string",
+        )
+      : [],
+    fonts: (row.fonts as BrandFonts | null | undefined) ?? {},
+    scale: (row.scale as BrandScale | null | undefined) ?? {},
+  };
+}
+
 export const designTokensQueryOptions = queryOptions({
   queryKey: QUERY_KEY,
   queryFn: async (): Promise<DesignTokens> => {
@@ -113,16 +127,7 @@ export const designTokensQueryOptions = queryOptions({
     // single transient error here takes the whole site down. The client re-query
     // (react-query) picks up the real tokens on the next successful fetch.
     const data = await fetchSiteDesignTokensRow();
-    if (!data) return EMPTY_TOKENS;
-    return {
-      colors: Array.isArray(data.colors)
-        ? (data.colors as unknown as BrandColor[]).filter(
-            (c) => c && typeof c.name === "string" && typeof c.value === "string",
-          )
-        : [],
-      fonts: (data.fonts as unknown as BrandFonts) ?? {},
-      scale: (data.scale as unknown as BrandScale) ?? {},
-    };
+    return parseDesignTokens(data);
   },
   staleTime: 5 * 60_000,
 });
@@ -130,32 +135,6 @@ export const designTokensQueryOptions = queryOptions({
 /** Read the current tenant's design tokens. Returns EMPTY_TOKENS when no row exists. */
 export function useDesignTokens() {
   return useQuery(designTokensQueryOptions);
-}
-
-/** Upsert the current tenant's design tokens (RLS scopes to the caller's tenant). */
-export function useSaveDesignTokens() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (next: DesignTokens) => {
-      // `tenant_id` is omitted: the DB default `current_tenant_id()` fills
-      // it on insert; on update RLS already scopes to the caller's tenant.
-      const { error } = await supabase.from("site_design_tokens").upsert(
-        {
-          colors: toJson(next.colors),
-          fonts: toJson(next.fonts),
-          scale: toJson(next.scale),
-        },
-        { onConflict: "tenant_id" },
-      );
-      if (error) throw error;
-      return next;
-    },
-    onSuccess: (next) => {
-      qc.setQueryData(QUERY_KEY, next);
-      notifySuccess("Zapisano tokeny marki");
-    },
-    onError: (e: Error) => notifyError(e.message || "Błąd zapisu tokenów"),
-  });
 }
 
 const TOKEN_SLUG_MAX_LENGTH = 32;

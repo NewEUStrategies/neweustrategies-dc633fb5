@@ -248,7 +248,7 @@ export function WorkflowEditorDialog({
                   onClick={() => patch({ conditionPairs: removeAt(draft.conditionPairs, index) })}
                   aria-label={t("adminWorkflows.editor.removeCondition")}
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden />
+                  <Trash2 aria-hidden />
                 </Button>
               </div>
             ))}
@@ -265,7 +265,7 @@ export function WorkflowEditorDialog({
                 patch({ conditionPairs: [...draft.conditionPairs, emptyConditionPair()] })
               }
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+              <Plus aria-hidden />
               {t("adminWorkflows.editor.addCondition")}
             </Button>
           </fieldset>
@@ -303,7 +303,7 @@ export function WorkflowEditorDialog({
               size="sm"
               onClick={() => patch({ steps: [...draft.steps, defaultStep()] })}
             >
-              <ListPlus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+              <ListPlus aria-hidden />
               {t("adminWorkflows.editor.addStep")}
             </Button>
           </fieldset>
@@ -314,7 +314,7 @@ export function WorkflowEditorDialog({
             {t("adminWorkflows.editor.cancel")}
           </Button>
           <Button type="button" onClick={submit} disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+            {saving && <Loader2 className="animate-spin" aria-hidden />}
             {t("adminWorkflows.editor.save")}
           </Button>
         </DialogFooter>
@@ -356,33 +356,33 @@ function StepEditor({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+
             disabled={index === 0}
             onClick={() => onMove(-1)}
             aria-label={t("adminWorkflows.editor.moveUp")}
           >
-            <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+            <ArrowUp aria-hidden />
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+
             disabled={index === total - 1}
             onClick={() => onMove(1)}
             aria-label={t("adminWorkflows.editor.moveDown")}
           >
-            <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+            <ArrowDown aria-hidden />
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+            className="text-muted-foreground hover:text-destructive"
             onClick={onRemove}
             aria-label={t("adminWorkflows.editor.removeStep")}
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <Trash2 aria-hidden />
           </Button>
         </div>
       </div>
@@ -525,7 +525,7 @@ function OptionParamSelect({
     <Select value={value || undefined} onValueChange={onChange}>
       <SelectTrigger
         id={id}
-        className="h-8 text-sm"
+        className="text-sm"
         aria-invalid={invalid}
         aria-required={spec.required || undefined}
         aria-describedby={describedBy}
@@ -573,7 +573,7 @@ function StaffParamSelect({
     >
       <SelectTrigger
         id={id}
-        className="h-8 text-sm"
+        className="text-sm"
         aria-invalid={invalid}
         aria-required={required || undefined}
         aria-describedby={describedBy}

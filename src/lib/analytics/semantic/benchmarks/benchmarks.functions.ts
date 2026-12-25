@@ -17,7 +17,7 @@
 // panelu przychodu (admin/editor), a nie treścią publiczną.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { buildGroupPayload, type BenchmarkGroupPayload, type GeneratedBenchmark } from "./adapter";
 import type { BenchGroup } from "./types";
 
@@ -36,7 +36,7 @@ const inputSchema = z.object({
 });
 
 export const getBenchmarkGroup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => inputSchema.parse(i))
   .handler(async ({ data, context }): Promise<BenchmarkGroupPayload> => {
     // Rola z SESJI (`has_role` czyta `auth.uid()` i obszar z profilu), nigdy

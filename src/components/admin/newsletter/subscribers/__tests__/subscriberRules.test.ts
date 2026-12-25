@@ -1,24 +1,17 @@
 // Reguły listy subskrybentów i odczytu ich szczegółów - warstwa czysta.
 //
-// Dwie z tych reguł dotykają zgody marketingowej, więc pomyłka nie jest
-// kosmetyczna:
-//   * FILTR decyduje, kogo operator widzi na liście - a od tego zależy, komu
-//     potem ręcznie zmienia zgodę. Filtr gubiący wiersz prowadzi do decyzji
-//     podjętej na niepełnej liście.
-//   * ODCZYT ZGÓD odpowiada na pytanie „czy ta osoba zgodziła się na
-//     marketing". Ładunek `jsonb` wpisują integracje, nie tylko nasz kod, więc
-//     zgoda musi być UDZIELONA wyłącznie przy jawnym `true`.
-// Trzecia - eksport CSV - wynosi dane osobowe do pliku: błąd w cytowaniu
+// ODCZYT ZGÓD odpowiada na pytanie „czy ta osoba zgodziła się na marketing".
+// Ładunek `jsonb` wpisują integracje, nie tylko nasz kod, więc zgoda musi być
+// UDZIELONA wyłącznie przy jawnym `true`. Filtry i stronicowanie liczy baza -
+// ich test stoi obok (`subscriberQueries.test.ts`).
+// Druga reguła - eksport CSV - wynosi dane osobowe do pliku: błąd w cytowaniu
 // rozjeżdża kolumny u odbiorcy i przypisuje komuś cudzą zgodę.
 import { describe, it, expect } from "vitest";
 import {
   csvCell,
   csvFileName,
-  filterSubscribers,
-  isFetchCapped,
   subscribersToCsv,
   CSV_COLUMNS,
-  SUBSCRIBER_FETCH_CAP,
   type SubscriberRow,
 } from "@/components/admin/newsletter/subscribers/subscriberTable";
 import {
@@ -42,127 +35,6 @@ function row(overrides: Partial<SubscriberRow> = {}): SubscriberRow {
     ...overrides,
   };
 }
-
-const LIST: SubscriberRow[] = [
-  row({
-    id: "a",
-    email: "anna@example.test",
-    display_name: "Anna Nowak",
-    status: "subscribed",
-    language: "pl",
-  }),
-  row({
-    id: "b",
-    email: "borys@example.test",
-    display_name: "Borys Kowal",
-    status: "pending",
-    language: "en",
-  }),
-  row({
-    id: "c",
-    email: "cezary@example.test",
-    display_name: null,
-    status: "unsubscribed",
-    language: "pl",
-  }),
-];
-
-const ALL = { q: "", status: "all", lang: "all" } as const;
-
-describe("filterSubscribers - status", () => {
-  it("bez filtra pokazuje wszystkich", () => {
-    expect(filterSubscribers(LIST, ALL)).toHaveLength(3);
-  });
-
-  it.each(["subscribed", "pending", "unsubscribed"] as const)(
-    "filtruje po statusie %s",
-    (status) => {
-      const result = filterSubscribers(LIST, { ...ALL, status });
-
-      expect(result).toHaveLength(1);
-      expect(result[0]?.status).toBe(status);
-    },
-  );
-});
-
-describe("filterSubscribers - język", () => {
-  it("filtruje po języku", () => {
-    expect(filterSubscribers(LIST, { ...ALL, lang: "en" }).map((r) => r.id)).toEqual(["b"]);
-    expect(filterSubscribers(LIST, { ...ALL, lang: "pl" }).map((r) => r.id)).toEqual(["a", "c"]);
-  });
-});
-
-describe("filterSubscribers - szukanie", () => {
-  it("szuka po adresie, bez wielkości liter", () => {
-    expect(filterSubscribers(LIST, { ...ALL, q: "BORYS" }).map((r) => r.id)).toEqual(["b"]);
-    expect(filterSubscribers(LIST, { ...ALL, q: "borys" }).map((r) => r.id)).toEqual(["b"]);
-  });
-
-  it("szuka też po nazwie wyświetlanej - operator wpisuje jedno albo drugie", () => {
-    expect(filterSubscribers(LIST, { ...ALL, q: "Kowal" }).map((r) => r.id)).toEqual(["b"]);
-    // Nazwa działa niezależnie od wielkości liter, tak jak adres.
-    expect(filterSubscribers(LIST, { ...ALL, q: "kowal" }).map((r) => r.id)).toEqual(["b"]);
-  });
-
-  it("wiersz BEZ nazwy nie wywraca szukania", () => {
-    const result = filterSubscribers(LIST, { ...ALL, q: "cezary" });
-
-    expect(result.map((r) => r.id)).toEqual(["c"]);
-    expect(result[0]?.display_name).toBeNull();
-  });
-
-  it("białe znaki wokół frazy są ignorowane", () => {
-    expect(filterSubscribers(LIST, { ...ALL, q: "   anna   " }).map((r) => r.id)).toEqual(["a"]);
-    // Ten sam wynik co bez spacji - inaczej operator kopiujący adres z maila
-    // dostawałby pustą listę.
-    expect(filterSubscribers(LIST, { ...ALL, q: "anna" }).map((r) => r.id)).toEqual(["a"]);
-  });
-
-  it("fraza złożona z samych białych znaków nie filtruje", () => {
-    expect(filterSubscribers(LIST, { ...ALL, q: "    " })).toHaveLength(3);
-    expect(filterSubscribers(LIST, { ...ALL, q: "" })).toHaveLength(3);
-  });
-
-  it("fraza bez trafień daje pustą listę, nie całą", () => {
-    expect(filterSubscribers(LIST, { ...ALL, q: "nie-ma-takiego" })).toEqual([]);
-    // Lista wejściowa zostaje nietknięta.
-    expect(LIST).toHaveLength(3);
-  });
-
-  it("dopasowanie jest po FRAGMENCIE, nie po całości", () => {
-    expect(filterSubscribers(LIST, { ...ALL, q: "example.test" })).toHaveLength(3);
-    // Fragment ze środka adresu, nie tylko z początku.
-    expect(filterSubscribers(LIST, { ...ALL, q: "@example" })).toHaveLength(3);
-  });
-});
-
-describe("filterSubscribers - filtry składane", () => {
-  it("wszystkie trzy warunki muszą być spełnione naraz", () => {
-    expect(
-      filterSubscribers(LIST, { q: "anna", status: "subscribed", lang: "pl" }).map((r) => r.id),
-    ).toEqual(["a"]);
-    // Ten sam adres, ale niepasujący status -> zero trafień.
-    expect(filterSubscribers(LIST, { q: "anna", status: "pending", lang: "pl" })).toEqual([]);
-  });
-
-  it("pusta lista wejściowa daje pustą wyjściową", () => {
-    expect(filterSubscribers([], { q: "anna", status: "subscribed", lang: "pl" })).toEqual([]);
-    // Także bez żadnych filtrów - nie ma z czego zrobić wiersza.
-    expect(filterSubscribers([], ALL)).toEqual([]);
-  });
-});
-
-describe("isFetchCapped - kiedy lista MOŻE być niepełna", () => {
-  it("poniżej limitu odczyt jest pełny", () => {
-    expect(isFetchCapped(0)).toBe(false);
-    expect(isFetchCapped(SUBSCRIBER_FETCH_CAP - 1)).toBe(false);
-  });
-
-  it("DOKŁADNIE na limicie już ostrzegamy - nie wiemy, czy nie ucięło", () => {
-    expect(isFetchCapped(SUBSCRIBER_FETCH_CAP)).toBe(true);
-    expect(isFetchCapped(SUBSCRIBER_FETCH_CAP + 1)).toBe(true);
-  });
-});
 
 describe("csvCell - cytowanie RFC 4180", () => {
   it("zwykła wartość idzie bez cytowania", () => {
@@ -259,7 +131,11 @@ describe("subscribersToCsv", () => {
   });
 
   it("każdy subskrybent to jeden wiersz", () => {
-    const csv = subscribersToCsv(LIST);
+    const csv = subscribersToCsv([
+      row({ id: "a" }),
+      row({ id: "b", email: "borys@example.test" }),
+      row({ id: "c" }),
+    ]);
 
     expect(csv.split("\n")).toHaveLength(4);
     expect(csv).toContain("borys@example.test");

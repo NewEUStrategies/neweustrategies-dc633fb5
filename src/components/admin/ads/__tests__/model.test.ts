@@ -110,11 +110,10 @@ describe("emptyPlacement", () => {
 });
 
 describe("chipClass", () => {
-  it("chip WYBRANY dostaje wypelnienie akcentem", () => {
+  it("chip WYBRANY dostaje akcent marki w ramce i tle", () => {
     const cls = chipClass(true);
-    expect(cls).toContain("border-primary");
-    expect(cls).toContain("bg-primary");
-    expect(cls).toContain("text-primary-foreground");
+    expect(cls).toContain("border-brand");
+    expect(cls).toContain("bg-brand");
   });
 
   it("chip NIEWYBRANY dostaje neutralne tlo i podswietlenie na hover", () => {
@@ -127,9 +126,12 @@ describe("chipClass", () => {
   it("obie galezie dziela ten sam ksztalt bazowy", () => {
     // Rozjazd ksztaltu miedzy stanami znaczylby, ze chipy „skacza" przy
     // klikaniu - lista kategorii przestaje sie ukladac w stabilna siatke.
-    for (const active of [true, false]) {
-      expect(chipClass(active)).toContain("rounded-[6px] border px-2.5 py-1 text-xs transition ");
-    }
+    const shape = (active: boolean) =>
+      chipClass(active)
+        .split(" ")
+        .filter((name) => /^(min-h|px|py|text-xs|border$|rounded|leading)/.test(name));
+    expect(shape(true).length).toBeGreaterThan(3);
+    expect(shape(true)).toEqual(shape(false));
   });
 
   it("stany sa ROZROZNIALNE - wybrany nie moze wygladac jak niewybrany", () => {

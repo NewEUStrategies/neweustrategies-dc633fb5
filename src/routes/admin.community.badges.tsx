@@ -1,4 +1,5 @@
 // /admin/community/badges - katalog odznak + ręczne przyznawanie/odbieranie.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,6 +42,8 @@ function BadgesAdmin() {
   ensureAdminCommunityI18n();
   const { t, i18n } = useTranslation();
   const language = badgeLocale(i18n.language ?? "pl");
+  // Cały moduł odznak jest w bazie tylko dla administratora - ekran zamyka
+  // przed redaktorem reguła `/admin/community/badges` w `adminNavAccess.ts`.
   const { tenantId } = useAuth();
   const qc = useQueryClient();
   const [userId, setUserId] = useState("");
@@ -94,10 +97,7 @@ function BadgesAdmin() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Award className="w-4 h-4" />
-        <h2 className="text-lg font-semibold">{t("adminCommunity.badges.badges")}</h2>
-      </div>
+      <AdminPageHeader icon={Award} title={t("adminCommunity.badges.badges")} />
 
       <Card>
         <CardHeader>
@@ -190,7 +190,11 @@ function BadgesAdmin() {
           <CardTitle className="text-base">{t("adminCommunity.badges.recentlyGranted")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {(q.data ?? []).length === 0 ? (
+          {q.isError ? (
+            <div role="alert" className="p-6 text-sm text-destructive text-center">
+              {t("adminCommunity.badges.loadFailed")}
+            </div>
+          ) : (q.data ?? []).length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground text-center">
               {t("adminCommunity.badges.noBadges")}
             </div>

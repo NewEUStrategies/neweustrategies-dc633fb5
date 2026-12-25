@@ -1,8 +1,8 @@
 // /admin/i18n - audyt tłumaczeń treści widgetów (PL -> EN).
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Languages } from "lucide-react";
 
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { WidgetI18nAuditPane } from "@/components/admin/i18n/WidgetI18nAuditPane";
 import { ensureI18n as ensureWidgetAuditI18n } from "@/lib/i18n-admin-widget-audit";
 import { activeLang } from "@/lib/seo/head";
@@ -55,15 +55,11 @@ function AdminI18nAuditPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-[6px] bg-primary/10 text-primary">
-          <Languages className="h-5 w-5" />
-        </span>
-        <div>
-          <h1 className="text-lg font-semibold">{t("adminWidgetI18nAudit.title")}</h1>
-          <p className="text-[0.8125rem] text-muted-foreground">{t("adminWidgetI18nAudit.lead")}</p>
-        </div>
-      </header>
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminWidgetI18nAudit.title")}
+        description={t("adminWidgetI18nAudit.lead")}
+      />
 
       <WidgetI18nAuditPane />
     </div>

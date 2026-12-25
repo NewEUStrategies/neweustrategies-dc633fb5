@@ -29,6 +29,7 @@ import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 import { broadcastWidgetTypography } from "@/lib/builder/liveTypographyBroadcast";
 import { Undo as RotateCcw, Globe, Link2Off } from "@/lib/lucide-shim";
 import { useGlobalWidgetMeta } from "@/lib/builder/globalWidgetsAdmin";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { needsSharedAuthorControl, widgetAuthorDisplayDefaults } from "@/lib/builder/authorDisplay";
 
 import {
@@ -1281,6 +1282,7 @@ function AdSlotEditor({
 function GlobalWidgetBanner({ globalId, onUnlink }: { globalId: string; onUnlink: () => void }) {
   const { t } = useTranslation();
   const meta = useGlobalWidgetMeta(globalId);
+  const { canEdit } = useContentAccess();
   return (
     <div className="space-y-1 rounded-md border border-brand/50 bg-brand/10 px-2.5 py-2">
       <div className="flex items-center gap-1.5 text-[11px] font-medium text-brand-ink dark:text-brand">
@@ -1288,7 +1290,9 @@ function GlobalWidgetBanner({ globalId, onUnlink }: { globalId: string; onUnlink
         <span className="truncate">{meta?.name ?? t("builder.widgetProps.globalWidget")}</span>
       </div>
       <p className="text-[10px] leading-snug text-muted-foreground">
-        {t("builder.widgetProps.globalWidgetHint")}
+        {canEdit
+          ? t("builder.widgetProps.globalWidgetHint")
+          : t("builder.widgetProps.globalReadOnlyHint")}
       </p>
       <button
         type="button"

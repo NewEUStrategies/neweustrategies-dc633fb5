@@ -38,7 +38,9 @@ import {
   ADMIN_SHELL_ROOT_CLASS,
   ADMIN_SIDEBAR_FRAME_CLASS,
   ADMIN_SIDEBAR_WIDTH_CLASS,
+  ADMIN_CONTEXT_BAR_CLASS,
   adminContentPaddingClass,
+  adminContextBarVisibilityClass,
   adminSidebarWidthClass,
   isAdminSidebarCompact,
 } from "../adminShellGeometry";
@@ -296,6 +298,20 @@ describe("parytet wysokości - kontener nie kurczy się przy podmianie", () => {
     expect(SHELL_SOURCE).toContain("adminContentColumnClass");
   });
 
+  it("nad treścią stoi pasek kontekstu tej samej wysokości co w powłoce", () => {
+    // Bez odpowiednika paska w szkielecie treść każdego ekranu zjeżdżałaby
+    // o jego wysokość w chwili podmiany.
+    const { container } = render(<AdminShellSkeleton path="/admin" />);
+    const bar = container.querySelector("main > div:first-child > div");
+    expect(bar?.getAttribute("class")).toBe(ADMIN_CONTEXT_BAR_CLASS);
+
+    cleanup();
+    const edit = render(<AdminShellSkeleton path="/admin/posts/abc" />).container;
+    expect(edit.querySelector("main > div:first-child")?.getAttribute("class")).toBe(
+      adminContextBarVisibilityClass(true),
+    );
+  });
+
   it("treść ma rezerwę pionową, a nie wysokość własnej zawartości", () => {
     // `h-[70vh]` nie jest zgadywaniem układu konkretnego ekranu (patrz komentarz
     // w komponencie) - jest REZERWĄ, dzięki której dokument ma pełną wysokość,
@@ -315,11 +331,8 @@ describe("parytet wysokości - kontener nie kurczy się przy podmianie", () => {
     { path: "/admin/theme-options", label: "opcje motywu" },
   ])("padding treści zgadza się z powłoką ($label)", ({ path }) => {
     const { container } = render(<AdminShellSkeleton path={path} />);
-    const expected = adminContentPaddingClass({
-      isEditRoute: isCompactSidebarRoute(path),
-      isThemeOptions: path.startsWith("/admin/theme-options"),
-    });
-    const inner = container.querySelector("main > div")?.getAttribute("class") ?? "";
+    const expected = adminContentPaddingClass({ isEditRoute: isCompactSidebarRoute(path) });
+    const inner = container.querySelector("main > div:last-child")?.getAttribute("class") ?? "";
     for (const token of expected.split(" ")) expect(inner).toContain(token);
     expect(SHELL_SOURCE).toContain("adminContentPaddingClass");
   });

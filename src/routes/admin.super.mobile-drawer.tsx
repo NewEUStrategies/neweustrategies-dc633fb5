@@ -1,4 +1,5 @@
 import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Edytor konfiguracji mobilnego drawera - tylko dla super_admina.
 // Poziom trasy pod `/admin/*`, więc AdminShell + gate `useAuth` już działa;
@@ -8,7 +9,7 @@ import { uiLang } from "@/lib/i18n/format";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureMobileDrawerI18n } from "@/lib/i18n-admin-mobile-drawer";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   DndContext,
@@ -37,8 +38,12 @@ import {
   type NavIcon,
   type NavItem,
 } from "@/lib/mobileDrawer";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useDraft } from "@/lib/admin/useSettings";
 import { mobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawer";
+import { adminMobileDrawerConfigQueryOptions } from "@/lib/mobileDrawerAdmin";
 import { upsertMobileDrawerConfig } from "@/lib/mobileDrawer.functions";
+import { Button } from "@/components/ui/button";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
 
 export const Route = createFileRoute("/admin/super/mobile-drawer")({
@@ -92,8 +97,8 @@ function MobileDrawerEditor() {
     if (!loading && !isSuperAdmin) navigate({ to: "/admin" });
   }, [loading, isSuperAdmin, navigate]);
 
-  const { data: initial } = useSuspenseQuery(mobileDrawerConfigQueryOptions);
-  const [config, setConfig] = useState<DrawerConfig>(initial);
+  const query = useQuery({ ...adminMobileDrawerConfigQueryOptions, enabled: isSuperAdmin });
+  const [config, setDraft] = useDraft(query.data);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -103,6 +108,11 @@ function MobileDrawerEditor() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   if (!isSuperAdmin) return null;
+  // Bez odczytu z bazy nie ma edytora: zapis domyślnych skasowałby menu.
+  if (!config) return <SettingsLoadState reads={[query]} />;
+
+  const setConfig = (change: (current: DrawerConfig) => DrawerConfig) =>
+    setDraft((current) => current && change(current));
 
   const onSectionDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -154,7 +164,7 @@ function MobileDrawerEditor() {
     setConfig((cfg) => ({ ...cfg, nav_items: cfg.nav_items.filter((i) => i.id !== id) }));
   };
 
-  const resetDefaults = () => setConfig(DEFAULT_DRAWER_CONFIG);
+  const resetDefaults = () => setDraft(DEFAULT_DRAWER_CONFIG);
 
   const handleSave = async () => {
     setMessage(null);
@@ -166,7 +176,8 @@ function MobileDrawerEditor() {
     setSaving(true);
     try {
       const saved = await upsert({ data: parsed.data });
-      setConfig(saved);
+      setDraft(saved);
+      queryClient.setQueryData(adminMobileDrawerConfigQueryOptions.queryKey, saved);
       queryClient.setQueryData(mobileDrawerConfigQueryOptions.queryKey, saved);
       setMessage({ kind: "ok", text: t("mobileDrawer.admin.saved") });
     } catch (e) {
@@ -181,13 +192,15 @@ function MobileDrawerEditor() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
-          {t("mobileDrawer.admin.badge")}
-        </p>
-        <h1 className="text-2xl font-bold">{t("mobileDrawer.admin.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("mobileDrawer.admin.subtitle")}</p>
-      </header>
+      <AdminPageHeader
+        title={t("mobileDrawer.admin.title")}
+        description={t("mobileDrawer.admin.subtitle")}
+        meta={
+          <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium leading-none text-muted-foreground">
+            {t("mobileDrawer.admin.badge")}
+          </span>
+        }
+      />
 
       {/* Section order */}
       <section className="rounded-lg border border-border bg-card">
@@ -304,19 +317,14 @@ function MobileDrawerEditor() {
 
       {/* Actions */}
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-[6px] bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+        <Button type="button" size="sm" className="h-8" onClick={handleSave} disabled={saving}>
+          {saving ? <Loader2 className="animate-spin" /> : <Save />}
           {t("mobileDrawer.admin.save")}
-        </button>
+        </Button>
         <RestoreDefaultsButton
           onRestore={resetDefaults}
           label={t("mobileDrawer.admin.resetDefaults")}
-          className="h-10 px-4"
+          className="h-8"
         />
         {message && (
           <span

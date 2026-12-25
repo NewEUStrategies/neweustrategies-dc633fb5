@@ -189,8 +189,10 @@ describe("WorkflowRunsPanel - przejście do śladu", () => {
     fetchRuns().mockResolvedValue([run]);
     const { onShowTrace } = renderPanel();
 
-    await waitFor(() => expect(screen.getByText("adminWorkflows.runs.trace")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("adminWorkflows.runs.trace"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "adminWorkflows.runs.trace" })).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "adminWorkflows.runs.trace" }));
 
     expect(onShowTrace).toHaveBeenCalledWith("corr-abc");
   });
@@ -202,7 +204,7 @@ describe("WorkflowRunsPanel - przejście do śladu", () => {
     renderPanel();
 
     await waitFor(() => expect(screen.getByText("post.published.v1")).toBeInTheDocument());
-    expect(screen.queryByText("adminWorkflows.runs.trace")).toBeNull();
+    expect(screen.queryByRole("button", { name: "adminWorkflows.runs.trace" })).toBeNull();
   });
 
   it("każdy wiersz prowadzi do WŁASNEGO śladu", async () => {
@@ -212,8 +214,10 @@ describe("WorkflowRunsPanel - przejście do śladu", () => {
     ]);
     const { onShowTrace } = renderPanel();
 
-    await waitFor(() => expect(screen.getAllByText("adminWorkflows.runs.trace")).toHaveLength(2));
-    fireEvent.click(screen.getAllByText("adminWorkflows.runs.trace")[1]);
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "adminWorkflows.runs.trace" })).toHaveLength(2),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "adminWorkflows.runs.trace" })[1]);
 
     expect(onShowTrace).toHaveBeenCalledWith("corr-2");
   });

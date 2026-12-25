@@ -221,7 +221,7 @@ function AuditCoverageNotice({ coverage }: { coverage: SeoContentCoverage }) {
   return (
     <p
       data-widget-i18n-coverage={coverage.state}
-      className="rounded-lg border border-brand/40 bg-brand/5 px-3 py-2 text-xs text-brand-ink dark:text-brand"
+      className="rounded-md border border-brand/40 bg-brand/5 px-3 py-2 text-xs text-brand-ink dark:text-brand"
     >
       {coverage.state === "truncated"
         ? t("adminWidgetI18nAudit.coverageTruncated", {
@@ -240,16 +240,12 @@ function AuditReadError({ onRetry }: { onRetry: () => void }) {
     <div
       role="alert"
       data-widget-i18n-read-error
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+      className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
     >
       <span>{t("adminWidgetI18nAudit.readError")}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded-[6px] border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/10"
-      >
+      <Button type="button" variant="outline" onClick={onRetry}>
         {t("adminWidgetI18nAudit.retry")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -298,12 +294,7 @@ export function WidgetI18nAuditPane() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void refetch()}
-          disabled={isFetching || !tenantId}
-        >
+        <Button variant="outline" onClick={() => void refetch()} disabled={isFetching || !tenantId}>
           {isFetching ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
@@ -313,7 +304,6 @@ export function WidgetI18nAuditPane() {
         </Button>
         <Button
           variant={errorsOnly ? "default" : "outline"}
-          size="sm"
           onClick={() => setErrorsOnly((v) => !v)}
         >
           {errorsOnly ? t("adminWidgetI18nAudit.errorsOnly") : t("adminWidgetI18nAudit.allIssues")}
@@ -357,7 +347,7 @@ export function WidgetI18nAuditPane() {
                 <Badge variant={entity.status === "published" ? "default" : "secondary"}>
                   {entity.status}
                 </Badge>
-                <Button asChild size="sm" variant="outline">
+                <Button asChild variant="outline">
                   <Link
                     to={entity.kind === "page" ? "/admin/pages/$slug" : "/admin/posts/$slug"}
                     params={{ slug: entity.slug }}

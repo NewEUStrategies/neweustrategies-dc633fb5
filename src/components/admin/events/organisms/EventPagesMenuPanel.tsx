@@ -585,7 +585,7 @@ function MenuEntryRow({
   const label = eventPageLabel(entry, lang);
   const isModule = isModuleEventPage(entry);
   return (
-    <li className="group/row flex items-center gap-3 px-3 py-2.5">
+    <li className="group/row relative flex flex-wrap items-center gap-3 px-3 py-2.5 sm:flex-nowrap">
       <EntryIcon icon={entry.icon} color={entry.color} />
       {/* TYTUL JEST PRZYCISKIEM PODGLADU, bo „co ta strona zawiera" jest
           pierwszym pytaniem redaktora o wiersz - a klik w nazwe jest jedynym
@@ -623,7 +623,7 @@ function MenuEntryRow({
           wolno dolozyc obok nich, nie zamiast. */}
       <span
         className={
-          "flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity " +
+          "flex w-full shrink-0 items-center justify-end gap-0.5 opacity-0 sm:w-auto transition-opacity " +
           "group-hover/row:opacity-100 group-focus-within/row:opacity-100 " +
           "[@media(hover:none)]:opacity-100"
         }
@@ -733,7 +733,7 @@ function OtherPageRow({
   const isModule = isModuleEventPage(page);
   const label = eventPageLabel(page, lang);
   return (
-    <li className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+    <li className="relative flex flex-wrap items-center gap-3 px-3 py-2.5">
       {attached === null ? null : <EntryIcon icon={attached.icon} color={attached.color} />}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
@@ -752,7 +752,7 @@ function OtherPageRow({
         </span>
         <PageMeta page={page} />
       </span>
-      <span className="flex shrink-0 items-center gap-1.5">
+      <span className="flex max-w-full flex-wrap items-center gap-1.5 sm:shrink-0">
         <Button variant="outline" size="sm" disabled={busy} onClick={() => onAddToMenu(attached)}>
           {t("adminEvents.studio.pages.rowActions.addToMenu")}
         </Button>

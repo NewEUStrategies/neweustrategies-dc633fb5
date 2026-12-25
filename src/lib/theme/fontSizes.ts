@@ -2,13 +2,10 @@
 // Stored in site_settings under key `font_sizes` (JSONB). Emitted as :root
 // CSS custom properties by <ThemeFontSizesStyle /> and consumed globally by
 // h1..h6 / body / .cms-post-* selectors in styles.css.
-import { toJson } from "@/lib/builder/types";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { notifyError, notifySuccess } from "@/lib/notify";
+//
+// Odczyt i zapis formularza panelu: `fontSizesAdmin.ts`.
 import { z } from "zod";
 import { deepMerge } from "@/lib/deepMerge";
-import { commitSiteSettingWrite, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 // Klucz wiersza żyje w lekkim module (czyta go `<ThemeFontSizesStyle/>` bez
 // importu schematu i generatora); re-eksport trzyma dotychczasowy kontrakt.
 import { FONT_SIZES_KEY } from "./fontSizesKey";
@@ -138,53 +135,24 @@ export const HEADING_LEVELS: readonly HeadingLevel[] = [
   "h6",
 ] as const;
 
+const parseRow = (raw: unknown) =>
+  FontSizesSchema.safeParse(deepMerge(FONT_SIZES_DEFAULTS, (raw ?? {}) as Record<string, unknown>));
+
+/** Czy strona przeczyta ten wiersz, czy spadnie na komplet domyślnych. */
+export const isFontSizesReadable = (raw: unknown): boolean => parseRow(raw).success;
+
+/** Szkic formularza przed zapisem; rozmiar spoza zakresu RZUCA. */
+export const validateFontSizes = (draft: FontSizesSettings): FontSizesSettings =>
+  FontSizesSchema.parse(draft);
+
 /**
  * Surowy wiersz `font_sizes` (albo jego brak) -> zwalidowane ustawienia.
- * Ta sama ścieżka co w `useFontSizes`; eksportowana dla generatora
- * `<ThemeFontSizesStyle/>`, który dostaje surowy wiersz z mapy ustawień.
+ * Wspólne dla formularza panelu i generatora `<ThemeFontSizesStyle/>`, który
+ * dostaje surowy wiersz z mapy ustawień.
  */
 export function fontSizesFromRaw(raw: unknown): FontSizesSettings {
-  const merged = deepMerge(FONT_SIZES_DEFAULTS, (raw ?? {}) as Record<string, unknown>);
-  const parsed = FontSizesSchema.safeParse(merged);
+  const parsed = parseRow(raw);
   return parsed.success ? parsed.data : FONT_SIZES_DEFAULTS;
-}
-
-function loadFromMap(map: Record<string, unknown>): FontSizesSettings {
-  return fontSizesFromRaw(map[FONT_SIZES_KEY]);
-}
-
-/**
- * Rozmiary czcionek motywu = projekcja wspólnego bulk-query `site_settings`.
- * Jedno źródło prawdy: ten sam cache karmi header, footer i front, więc zapis
- * w panelu natychmiast przelicza tokeny `--fs-*` na stronie publicznej.
- */
-export function useFontSizes() {
-  return useQuery({
-    ...siteSettingsQueryOptions,
-    select: (map: unknown): FontSizesSettings => loadFromMap(map as Record<string, unknown>),
-  });
-}
-
-export function useSaveFontSizes() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (next: FontSizesSettings) => {
-      const validated = FontSizesSchema.parse(next);
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key: FONT_SIZES_KEY, value: toJson(validated) }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-      return validated;
-    },
-    onSuccess: async (next) => {
-      // Zapis z kontrolą wersji: optymistyczna podmiana + refetch, przy czym
-      // niepotwierdzona wartość nadpisuje ewentualną starą odpowiedź serwera,
-      // więc podgląd i strona publiczna nigdy nie migają starymi tokenami.
-      await commitSiteSettingWrite(qc, FONT_SIZES_KEY, next);
-      notifySuccess("Zapisano rozmiary czcionek");
-    },
-    onError: (e: Error) => notifyError(e.message || "Błąd zapisu"),
-  });
 }
 
 /** Build :root CSS with responsive H1-H6 (media query at mobileBreakpoint). */

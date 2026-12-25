@@ -10,6 +10,7 @@
 // wartości domyślne i te same wartości brzegowe (`|| null` kontra `?? ""`)
 // co w trasie przed wyciągnięciem. Zmiana zachowania „przy okazji" nie miałaby
 // tu żadnego testu, który by ją złapał - dlatego jej nie ma.
+import { replaceStrokeLetters } from "@/lib/text/strokeLetters";
 import type {
   Podcast,
   PodcastChapter,
@@ -101,9 +102,11 @@ export interface PodcastAdminStats {
  * wiersza bez adresu.
  */
 export function slugifyPodcast(slug: string, fallbackTitle: string): string {
-  return (slug || fallbackTitle)
-    .toLowerCase()
-    .trim()
+  // Transliteracja tylko przy zapisie NOWEGO tekstu: zapisane slugi są już w ASCII,
+  // więc przechodzą bez zmian i opublikowane adresy zostają.
+  return replaceStrokeLetters((slug || fallbackTitle).toLowerCase().trim())
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }

@@ -225,6 +225,19 @@ async function sitemapsAreServed(host: string, tenantId: string | null): Promise
   }
 }
 
+/** Wyłączone „Pozwól na indeksowanie"; awaria odczytu nie chowa serwisu. */
+async function tenantBlocksIndexing(tenantId: string | null): Promise<boolean> {
+  if (!tenantId) return false;
+  try {
+    const { fetchReadingSettingsValue } = await import("@/lib/server/publishedContent.server");
+    const { isSearchIndexingBlocked } = await import("@/lib/seo/brandDefaults");
+    return isSearchIndexingBlocked(await fetchReadingSettingsValue(tenantId));
+  } catch (e) {
+    console.warn("[seo] robots.txt reading settings unavailable:", e);
+    return false;
+  }
+}
+
 /** Pełny plan odpowiedzi /robots.txt dla żądania. Nigdy nie rzuca. */
 export async function planRobotsTxt(request: Request): Promise<RobotsPlan> {
   const proto = request.headers.get("x-forwarded-proto") ?? "https";
@@ -232,7 +245,9 @@ export async function planRobotsTxt(request: Request): Promise<RobotsPlan> {
   const classified = await classifyRequestHost(host);
   const { hostClass, tenantId } = classified;
   let volatile = classified.volatile;
-  const indexable = crawlHostIsIndexable(hostClass);
+  const hostIndexable = crawlHostIsIndexable(hostClass);
+  const hidden = hostIndexable && (await tenantBlocksIndexing(tenantId));
+  const indexable = hostIndexable && !hidden;
   const origin = crawlHostOrigin(hostClass, host, proto);
 
   let sitemapPaths: readonly string[] = [];
@@ -258,7 +273,13 @@ export async function planRobotsTxt(request: Request): Promise<RobotsPlan> {
   }
 
   const body = buildRobotsTxt({
-    mode: indexable ? "canonical" : hostClass === "unknown" ? "unknown" : "legacy",
+    mode: hidden
+      ? "hidden"
+      : indexable
+        ? "canonical"
+        : hostClass === "unknown"
+          ? "unknown"
+          : "legacy",
     origin,
     sitemapPaths,
     groups,

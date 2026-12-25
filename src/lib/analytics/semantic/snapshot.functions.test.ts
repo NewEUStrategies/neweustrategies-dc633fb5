@@ -104,6 +104,11 @@ const H = vi.hoisted(() => {
   // a nie jakiekolwiek. Atrapa go nie wykonuje - patrz nagłówek.
   return {
     middleware: { nazwa: "requireSupabaseAuth" },
+    adminMiddleware: { nazwa: "requireAdmin" },
+    ga4PropertyRefusal:
+      vi.fn<
+        (propertyId: string, scope: { tenantId: string }, token: string) => Promise<string | null>
+      >(),
     resolveGa4AccessToken,
     runGa4DataApiReport,
   };
@@ -118,12 +123,20 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: H.middleware,
 }));
 
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireAdmin: H.adminMiddleware,
+  requireStepUp: H.middleware,
+}));
+
 vi.mock("@/lib/analytics/ga4.server", async () => {
   const actual = await vi.importActual<typeof import("../ga4.server")>(
     "@/lib/analytics/ga4.server",
   );
   return {
     ...actual,
+    // Własność usługi rozstrzyga `ga4PropertyRefusal` (dowodzona w
+    // `ga4Functions.test.ts`); tu liczy się, że migawka o nią PYTA i słucha.
+    ga4PropertyRefusal: H.ga4PropertyRefusal,
     resolveGa4AccessToken: H.resolveGa4AccessToken,
     runGa4DataApiReport: H.runGa4DataApiReport,
   };
@@ -188,6 +201,9 @@ interface OpcjeNajemcy {
   readonly settings?: unknown;
   readonly settingsError?: string;
   readonly snapshot?: MigawkaResponder;
+  /** `tenants.is_default` najemcy wołającego; domyślnie właściciel instalacji. */
+  readonly domyslny?: boolean;
+  readonly tenantError?: string;
 }
 
 interface Najemca {
@@ -218,6 +234,17 @@ function najemca(opcje: OpcjeNajemcy = {}): Najemca {
     from: (table: string) => ({
       select: (columns: string) => ({
         eq: (column: string, value: string) => {
+          if (table === "profiles") {
+            return { maybeSingle: async () => ok({ tenant_id: `najemca-${value}` }) };
+          }
+          if (table === "tenants") {
+            return {
+              maybeSingle: async () =>
+                opcje.tenantError
+                  ? blad(opcje.tenantError)
+                  : ok({ is_default: opcje.domyslny ?? true }),
+            };
+          }
           odczyty.push({ table, columns, filtr: [column, value] });
           if (opcje.settingsError) return Promise.resolve(blad(opcje.settingsError));
           return Promise.resolve(ok([{ value: opcje.settings ?? {} }]));
@@ -386,6 +413,8 @@ beforeEach(() => {
   H.resolveGa4AccessToken.mockReset();
   H.resolveGa4AccessToken.mockResolvedValue(null);
   H.runGa4DataApiReport.mockReset();
+  H.ga4PropertyRefusal.mockReset();
+  H.ga4PropertyRefusal.mockResolvedValue(null);
   ostrzezenia = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -398,11 +427,11 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("obudowa serwerowej funkcji", () => {
-  it("jest POST-em za `requireSupabaseAuth` i ma walidator wejścia", () => {
+  it("jest POST-em za `requireAdmin` (rola + drugi składnik) i ma walidator wejścia", () => {
     const spec = asServerFn(getSemanticSnapshot);
     expect(spec.method).toBe("POST");
     // Tożsamość, nie liczność: dowolne inne middleware nie przeszłoby tej asercji.
-    expect(spec.middleware).toEqual([H.middleware]);
+    expect(spec.middleware).toEqual([H.adminMiddleware]);
     expect(typeof spec.validator).toBe("function");
   });
 
@@ -529,6 +558,58 @@ describe("bramka admina i izolacja najemców", () => {
 
     expect(poA).toEqual([PROPERTY_A, PROPERTY_A]);
     expect(poB).toEqual([PROPERTY_B, PROPERTY_B]);
+  });
+});
+
+describe("GA4: usługa bez potwierdzonej własności", () => {
+  it("odmowa zabiera TYLKO GA4: brak zapytania o raport, powód w `ga4Error`, reszta zostaje", async () => {
+    ga4Dziala();
+    H.ga4PropertyRefusal.mockResolvedValue("GA4: nie potwierdzono");
+    const n = najemca({
+      userId: USER_B,
+      domyslny: false,
+      settings: ustawieniaGa4(PROPERTY_A),
+      snapshot: migawkaPoOknie(),
+    });
+
+    const res = await wywolaj(n);
+
+    expect(H.ga4PropertyRefusal).toHaveBeenCalledWith(
+      PROPERTY_A,
+      { tenantId: `najemca-${USER_B}`, installationTenant: false },
+      TOKEN,
+    );
+    expect(H.runGa4DataApiReport).not.toHaveBeenCalled();
+    expect(res.ga4Configured).toBe(false);
+    expect(res.ga4Error).toBe("GA4: nie potwierdzono");
+    expect(zdrowie(res, "ga4")).toMatchObject({ available: false, reason: "read_failed" });
+    expect(wpis(res, "content_views").canonicalValue).toBe(3100);
+  });
+
+  it("sekret instalacji nie wchodzi do migawki innego najemcy", async () => {
+    vi.stubEnv("GA4_PROPERTY_ID", PROPERTY_A);
+    ga4Dziala();
+    const n = najemca({ domyslny: false, settings: ustawieniaGa4(""), snapshot: migawkaPoOknie() });
+
+    const res = await wywolaj(n);
+
+    expect(H.runGa4DataApiReport).not.toHaveBeenCalled();
+    expect(res.ga4Configured).toBe(false);
+  });
+
+  it("awaria ustalenia najemcy nie wywraca migawki i nie udaje braku konfiguracji", async () => {
+    ga4Dziala();
+    const n = najemca({
+      settings: ustawieniaGa4(PROPERTY_A),
+      snapshot: migawkaPoOknie(),
+      tenantError: "connection reset",
+    });
+
+    const res = await wywolaj(n);
+
+    expect(H.runGa4DataApiReport).not.toHaveBeenCalled();
+    expect(res.ga4Error).toContain("nie udało się sprawdzić");
+    expect(wpis(res, "content_views").canonicalValue).toBe(3100);
   });
 });
 

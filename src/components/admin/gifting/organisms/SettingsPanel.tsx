@@ -6,6 +6,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { Button } from "@/components/ui/button";
 import { updateGiftAdminSettings } from "@/lib/gifting-admin.functions";
 import {
   GIFT_ELIGIBILITY_OPTIONS,
@@ -24,7 +26,7 @@ export function SettingsPanel() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const updateSettings = useServerFn(updateGiftAdminSettings);
-  const { data, isLoading } = useGiftAdminSettingsQuery();
+  const { data, isLoading, isError, isFetching, refetch } = useGiftAdminSettingsQuery();
 
   const [draft, setDraft] = useState<GiftAdminSettingsDraft | null>(null);
 
@@ -50,6 +52,17 @@ export function SettingsPanel() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  if (isError && !data) {
+    return (
+      <AdminLoadError
+        className="rounded-lg border border-border bg-card p-4 text-sm"
+        message={t("giftingAdmin.settings.loadError")}
+        retrying={isFetching}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
   if (isLoading || !effective || !persistedSettings || !data) {
     return <p className="text-sm text-muted-foreground">{t("giftingAdmin.common.loading")}</p>;
   }
@@ -74,7 +87,7 @@ export function SettingsPanel() {
       : null;
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-4xl space-y-5">
       {!data.persisted && (
         <p className="rounded-[6px] border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
           {t("giftingAdmin.settings.defaultsNotice")}
@@ -84,7 +97,7 @@ export function SettingsPanel() {
       <label className="flex items-start gap-3 p-4 rounded-[6px] border border-border bg-card cursor-pointer">
         <input
           type="checkbox"
-          className="mt-1 h-4 w-4 rounded-[3px] border-border accent-brand"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded-[3px] border-border accent-brand"
           checked={effective.enabled}
           onChange={(e) => setDraft({ ...effective, enabled: e.target.checked })}
         />
@@ -121,7 +134,7 @@ export function SettingsPanel() {
               <input
                 type="radio"
                 name="gift-admin-eligibility"
-                className="mt-1 h-4 w-4 border-border accent-brand"
+                className="mt-0.5 h-4 w-4 shrink-0 border-border accent-brand"
                 value={option}
                 checked={effective.eligibility === option}
                 onChange={() => setDraft({ ...effective, eligibility: option })}
@@ -139,7 +152,7 @@ export function SettingsPanel() {
         </div>
       </fieldset>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-x-5 gap-y-1 sm:grid-cols-3">
         <LimitField
           field="monthly_limit"
           label={t("giftingAdmin.settings.monthlyLimit")}
@@ -167,16 +180,11 @@ export function SettingsPanel() {
         />
       </div>
 
-      <div className="flex items-center gap-3 pt-2">
-        <button
-          type="button"
-          disabled={!canSave}
-          onClick={() => payload && save.mutate(payload)}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          {save.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" disabled={!canSave} onClick={() => payload && save.mutate(payload)}>
+          {save.isPending && <Loader2 className="animate-spin" />}
           {t("giftingAdmin.settings.save")}
-        </button>
+        </Button>
         {updatedAt && (
           <span className="text-xs text-muted-foreground">
             {t("giftingAdmin.settings.updatedAt", { when: updatedAt })}

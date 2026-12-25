@@ -192,6 +192,7 @@ export function EpisodeEditorPane({
             <div>
               <Label>{t("adminPodcasts.fieldSlug")}</Label>
               <Input
+                aria-label={t("adminPodcasts.fieldSlug")}
                 value={d.slug}
                 onChange={(e) => upd({ slug: e.target.value })}
                 placeholder={t("adminPodcasts.editor.slugPlaceholder")}
@@ -200,6 +201,7 @@ export function EpisodeEditorPane({
             <div>
               <Label>{t("adminPodcasts.fieldStatus")}</Label>
               <AdminSelect
+                aria-label={t("adminPodcasts.fieldStatus")}
                 className="w-full px-3 py-2 rounded border border-input bg-background text-sm"
                 value={d.status}
                 onChange={(e) => upd({ status: e.target.value as PodcastStatus })}
@@ -339,6 +341,7 @@ export function EpisodeEditorPane({
             <div>
               <Label>{t("adminPodcasts.editor.season")}</Label>
               <Input
+                aria-label={t("adminPodcasts.editor.season")}
                 type="number"
                 value={d.season ?? ""}
                 onChange={(e) => upd({ season: e.target.value ? Number(e.target.value) : null })}
@@ -347,6 +350,7 @@ export function EpisodeEditorPane({
             <div>
               <Label>{t("adminPodcasts.editor.episodeNumber")}</Label>
               <Input
+                aria-label={t("adminPodcasts.editor.episodeNumber")}
                 type="number"
                 value={d.episode_number ?? ""}
                 onChange={(e) =>
@@ -358,6 +362,7 @@ export function EpisodeEditorPane({
               <Label>{t("adminPodcasts.editor.cover")}</Label>
               <div className="flex gap-2">
                 <Input
+                  aria-label={t("adminPodcasts.editor.cover")}
                   value={d.cover_image_url ?? ""}
                   onChange={(e) => upd({ cover_image_url: e.target.value || null })}
                   placeholder={t("adminPodcasts.editor.coverPlaceholder")}

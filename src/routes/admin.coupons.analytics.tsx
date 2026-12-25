@@ -15,10 +15,10 @@
 // P10 (S1, D-S1-08). Kafle sumowały przychód PLN i EUR w jedną liczbę,
 // a „konwersja" liczyła kupony z jakimkolwiek wykorzystaniem - także
 // REZERWACJĄ, za którą nikt nie zapłacił. Teraz podsumowanie liczy
-// `couponAnalyticsSummaryQueryOptions`: konwersja = kohorta wydanych z ≥ 1
-// OPŁACONYM wykorzystaniem (definicja przy kaflu), przychód netto i rabat
-// osobno dla każdej waluty, rezerwacje osobno, a obcięta próbka jest
-// podpisana. Kwoty czyta wyłącznie administrator (RLS zamówień) - redaktor
+// `couponMoneyQueryOptions` (to samo źródło, co Realizacje): konwersja =
+// kohorta wydanych z ≥ 1 OPŁACONYM wykorzystaniem (definicja przy kaflu),
+// przychód netto PO ZWROTACH i rabat osobno dla każdej waluty, rezerwacje
+// osobno. Kwoty czyta wyłącznie administrator - redaktor
 // dostałby zera albo własne zamówienia udające wynik, więc widzi adnotację.
 // Granice zakresu = pełne doby lokalne (`dayRange.ts`).
 import { Fragment, useId, useMemo, useState } from "react";
@@ -34,6 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePickerField } from "@/components/admin/coupons/DatePickerField";
 import { Stat } from "@/components/admin/coupons/atoms/Stat";
+import { couponMoneyQueryOptions } from "@/components/admin/coupons/couponMoneyQueries";
 import {
   localDayEndIso,
   localDayStartIso,
@@ -42,12 +43,10 @@ import {
 import { HintTooltip } from "@/components/admin/pricing/atoms/HintTooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { adminPageHead } from "@/lib/adminPageHead";
-import { COUPON_READ_LIMIT, couponAnalyticsSummaryQueryOptions } from "@/lib/admin/couponQueries";
 import { formatMoney } from "@/lib/billing/types";
 import { ensureI18n as ensureAdminCouponsI18n } from "@/lib/i18n-admin-coupons";
 import { slotForSeries } from "@/lib/charts/palette";
 import { analyticsCouponsKey } from "@/lib/analytics/queryKeys";
-import type { MoneyByCurrency } from "@/lib/revenue/money";
 import { useCurrentTenantId } from "@/lib/tenant";
 
 export const Route = createFileRoute("/admin/coupons/analytics")({
@@ -74,15 +73,6 @@ interface AnalyticsRow {
   redemptions: number;
   revenue_cents: number;
   discount_cents_total: number;
-}
-
-/** Waluty obecne w przychodzie lub rabacie - w stałej kolejności. */
-function currenciesOf(...groups: MoneyByCurrency[][]): string[] {
-  return [...new Set(groups.flat().map((m) => m.currency))].sort();
-}
-
-function amountIn(money: MoneyByCurrency[], currency: string): number {
-  return money.find((m) => m.currency === currency)?.amountMinor ?? 0;
 }
 
 function AnalyticsPage() {
@@ -119,7 +109,7 @@ function AnalyticsPage() {
       return (data ?? []) as AnalyticsRow[];
     },
   });
-  const summaryOptions = couponAnalyticsSummaryQueryOptions(tenantId, fromIso, toIso);
+  const summaryOptions = couponMoneyQueryOptions(tenantId, fromIso, toIso);
   const summaryQ = useQuery({
     ...summaryOptions,
     enabled: Boolean(summaryOptions.enabled) && canSeeMoney,
@@ -144,7 +134,8 @@ function AnalyticsPage() {
   // czytać - kafel bez wyniku nie może pokazywać zera.
   const stat = (value: string | null) => (failed || value === null ? "-" : value);
   const money = (amountMinor: number, currency: string) => formatMoney(amountMinor, currency, lang);
-  const currencies = summary ? currenciesOf(summary.revenueNet, summary.discount) : [];
+  const currencies = summary?.currencies ?? [];
+  const refunded = currencies.filter((c) => c.refunds_minor > 0);
   const top10 = rows.slice(0, 10).map((r) => ({
     code: r.code,
     redemptions: Number(r.redemptions),
@@ -218,10 +209,9 @@ function AnalyticsPage() {
         <Stat
           label={t("adminCoupons.analytics.conversion")}
           value={stat(
-            summary
-              ? summary.conversion === null
-                ? "-"
-                : `${(summary.conversion * 100).toFixed(1)}%`
+            // Brak wydanych kuponów to brak próby, nie 0%.
+            summary && summary.issued > 0
+              ? `${((summary.issued_converted / summary.issued) * 100).toFixed(1)}%`
               : null,
           )}
           help={
@@ -234,11 +224,11 @@ function AnalyticsPage() {
         />
         <Stat
           label={t("adminCoupons.analytics.paid")}
-          value={stat(summary ? String(summary.paidRedemptions) : null)}
+          value={stat(summary ? String(summary.paid) : null)}
         />
         <Stat
           label={t("adminCoupons.analytics.reserved")}
-          value={stat(summary ? String(summary.reservedRedemptions) : null)}
+          value={stat(summary ? String(summary.reserved) : null)}
         />
       </div>
 
@@ -256,23 +246,31 @@ function AnalyticsPage() {
             />
           </>
         ) : (
-          currencies.map((currency) => (
+          currencies.map(({ currency, net_minor, discount_minor }) => (
             <Fragment key={currency}>
               <Stat
                 label={t("adminCoupons.analytics.revenueNet", { currency })}
-                value={stat(money(amountIn(summary!.revenueNet, currency), currency))}
+                value={stat(money(net_minor, currency))}
               />
               <Stat
                 label={t("adminCoupons.analytics.discount", { currency })}
-                value={stat(money(amountIn(summary!.discount, currency), currency))}
+                value={stat(money(discount_minor, currency))}
               />
             </Fragment>
           ))
         )}
       </div>
-      {summary?.truncated && !failed && (
-        <p className="text-xs text-muted-foreground" role="note">
-          {t("adminCoupons.analytics.truncated", { limit: COUPON_READ_LIMIT })}
+      {canSeeMoney && (
+        <p className="text-xs text-muted-foreground">
+          {t("adminCoupons.money.definition")}
+          {refunded.length > 0 && !failed && (
+            <>
+              {" "}
+              {t("adminCoupons.money.refunds", {
+                amounts: refunded.map((c) => money(c.refunds_minor, c.currency)).join(" + "),
+              })}
+            </>
+          )}
         </p>
       )}
 

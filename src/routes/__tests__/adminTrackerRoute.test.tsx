@@ -81,6 +81,8 @@ const h = vi.hoisted(() => ({
   db: null as SupabaseFromStub | null,
   /** Wynik funkcji serwerowej ticka; `null` = ma odrzucić. */
   tickResult: { push: { sent: 0 } } as { push: { sent: number } } | null,
+  canEdit: true,
+  platformAdmin: true as boolean | null,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -88,6 +90,8 @@ const h = vi.hoisted(() => ({
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("@/lib/i18n-admin-tracker", () => ({ ensureI18n: () => undefined }));
 vi.mock("@/lib/i18n-admin-tracker-guide", () => ({ ensureI18n: () => undefined }));
+vi.mock("@/lib/admin/settingsAccess", () => ({ useCanSaveSettings: () => h.canEdit }));
+vi.mock("@/lib/admin/platformAdmin", () => ({ usePlatformAdmin: () => h.platformAdmin }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
@@ -97,7 +101,8 @@ vi.mock("@/integrations/supabase/client", async () => {
 });
 // Funkcja serwerowa ticka: `useServerFn` opakowuje ją transportem RPC, którego
 // w teście jednostkowym nie ma. Atrapa oddaje sam kontrakt wartości zwrotnej.
-vi.mock("@tanstack/react-start", () => ({
+vi.mock("@tanstack/react-start", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-start")>()),
   useServerFn: () => async () => {
     if (h.tickResult === null) throw new Error("test: tick padł");
     return h.tickResult;
@@ -228,6 +233,8 @@ function invalidated(client: QueryClient, key: readonly unknown[]): boolean | un
 beforeEach(() => {
   vi.clearAllMocks();
   h.tickResult = { push: { sent: 0 } };
+  h.canEdit = true;
+  h.platformAdmin = true;
   db().reset();
   db().setResponse("eu_policy_items", (chain) => (chain.has("select") ? ok([item()]) : ok([])));
   db().setResponse("eu_policy_positions", () => ok([]));
@@ -280,6 +287,7 @@ describe("admin.tracker - sklejenie trasy i lista dossier", () => {
 
     expect(await screen.findByText("adminTracker.euLegislativeTracker")).toBeInTheDocument();
     expect(button("adminTracker.newDossier")).toBeInTheDocument();
+    expect(await screen.findByText("adminTracker.empty")).toBeInTheDocument();
   });
 
   it("awaria odczytu listy nie wywala panelu - nagłówek i akcje zostają", async () => {
@@ -291,6 +299,30 @@ describe("admin.tracker - sklejenie trasy i lista dossier", () => {
 
     expect(await screen.findByText("adminTracker.euLegislativeTracker")).toBeInTheDocument();
     expect(button("adminTracker.runTickNow")).toBeInTheDocument();
+    // Awaria to nie „nie ma jeszcze żadnego dossier”.
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminTracker.loadFailed");
+    expect(screen.queryByText("adminTracker.empty")).toBeNull();
+
+    db().setResponse("eu_policy_items", () => ok([item()]));
+    fireEvent.click(button("common.retry"));
+    expect(await screen.findByText("Akt o odporności cyfrowej")).toBeInTheDocument();
+  });
+
+  it("autor widzi listę bez akcji zapisu, a ręczna wysyłka jest tylko dla platformy", async () => {
+    // Zapis dossier ma w bazie administrator lub redaktor, a tick
+    // (`requirePlatformAdmin`) - tylko administrator platformy.
+    h.canEdit = false;
+    h.platformAdmin = false;
+    await mount();
+
+    expect(await screen.findByText("Akt o odporności cyfrowej")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("status dossier jest nazwany, a nie pokazany surową wartością kolumny", async () => {
+    await mount();
+    expect(await screen.findByText("adminTracker.status.draft")).toBeInTheDocument();
   });
 
   it("prowadzi do własnej dokumentacji panelu", async () => {
@@ -304,11 +336,9 @@ describe("admin.tracker - sklejenie trasy i lista dossier", () => {
     );
   });
 
-  it("panel nie zostawia w nagłówku pustego tytułu", async () => {
+  it("panel ma sekcyjny tytuł karty", async () => {
     const meta = await routeMeta(TrackerRoute);
-    for (const entry of meta) {
-      if ("title" in entry) expect(entry.title).not.toBe("");
-    }
+    expect(meta).toContainEqual({ title: "Tracker UE | New European Strategies" });
   });
 });
 
@@ -340,7 +370,7 @@ describe("admin.tracker - zapis dossier", () => {
     await mount();
     await screen.findByText(/Akt o odporności cyfrowej/);
     fireEvent.click(button("adminTracker.newDossier"));
-    return screen.findByText("adminTracker.newDossier", { selector: "div" });
+    return screen.findByText("adminTracker.newDossier", { selector: "h2" });
   }
 
   it("nowe dossier jedzie INSERTEM, a puste pola tekstowe jako `null`, nie pusty ciąg", async () => {
@@ -406,9 +436,13 @@ describe("admin.tracker - zapis dossier", () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ["tracker"] });
   });
 
-  it("błąd zapisu pokazuje komunikat i NIE chwali", async () => {
+  it.each([
+    ["odmowa bazy", () => fail("test: odmowa polityki RLS", "42501")],
+    // RLS na UPDATE nie zwraca błędu, tylko zero zmienionych wierszy.
+    ["zero zmienionych wierszy", () => ok([])],
+  ])("nieudany zapis (%s) pokazuje komunikat i NIE chwali", async (_case, refusal) => {
     db().setResponse("eu_policy_items", (chain) =>
-      chain.has("select") ? ok([item()]) : fail("test: odmowa polityki RLS", "42501"),
+      chain.has("update") ? refusal() : ok([item()]),
     );
     await mount();
     await screen.findByText(/Akt o odporności cyfrowej/);
@@ -425,12 +459,12 @@ describe("admin.tracker - pola edytora dossier", () => {
     await mount();
     await screen.findByText(/Akt o odporności cyfrowej/);
     fireEvent.click(button("adminTracker.newDossier"));
-    await screen.findByLabelText("Slug");
+    await screen.findByLabelText("adminTracker.slug");
   }
 
   /** [etykieta pola, wpisana wartość] - wartości RÓŻNE, żeby zamiana kluczy była widoczna. */
   const TEXT_FIELDS = [
-    ["Slug", "  akt-o-danych  "],
+    ["adminTracker.slug", "  akt-o-danych  "],
     ["adminTracker.reference", " COM(2026) 7 "],
     ["adminTracker.titlePl", " Akt o danych "],
     ["adminTracker.titleEn", " Data Act "],
@@ -450,7 +484,7 @@ describe("admin.tracker - pola edytora dossier", () => {
     change(screen.getByLabelText("adminTracker.area"), "digital");
     change(screen.getByLabelText("adminTracker.stage"), "trilogue");
     change(screen.getByLabelText("adminTracker.importance"), "3");
-    change(screen.getByLabelText("Status"), "published");
+    change(screen.getByLabelText("adminTracker.statusLabel"), "published");
     change(screen.getByLabelText("milestone-date"), "2026-11-05");
     fireEvent.click(button("adminTracker.save"));
 
@@ -515,10 +549,10 @@ describe("admin.tracker - pola edytora dossier", () => {
 
   it("anulowanie zamyka edytor BEZ zapisu", async () => {
     await openNew();
-    change(screen.getByLabelText("Slug"), "porzucony-szkic");
+    change(screen.getByLabelText("adminTracker.slug"), "porzucony-szkic");
     fireEvent.click(button("adminTracker.cancel"));
 
-    expect(screen.queryByLabelText("Slug")).toBeNull();
+    expect(screen.queryByLabelText("adminTracker.slug")).toBeNull();
     expect(chainsFor("eu_policy_items").some((c) => c.has("insert") || c.has("update"))).toBe(
       false,
     );
@@ -777,7 +811,9 @@ describe("admin.tracker - powiązania aktów", () => {
     expect(offered).toEqual([THIRD_ID]);
     // Istniejąca krawędź jest pokazana TYTUŁEM drugiej strony, z typem relacji.
     expect(within(dialog).getByText("Akt o danych")).toBeInTheDocument();
-    expect(within(dialog).getByText("amends", { selector: "span" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("adminTracker.relations.amends", { selector: "span" }),
+    ).toBeInTheDocument();
   });
 
   it("dodanie powiązania niesie OBA końce, relację i zerowy tenant; sukces czyści wybór", async () => {
@@ -1054,10 +1090,8 @@ describe("admin.tracker-guide - dokumentacja panelu", () => {
     expect(screen.getByRole("link", { name: /adminTrackerGuide/ })).toHaveAttribute("href", PATH);
   });
 
-  it("dokumentacja nie zostawia w nagłówku pustego tytułu", async () => {
+  it("dokumentacja ma sekcyjny tytuł karty", async () => {
     const meta = await routeMeta(TrackerGuideRoute);
-    for (const entry of meta) {
-      if ("title" in entry) expect(entry.title).not.toBe("");
-    }
+    expect(meta).toContainEqual({ title: "Tracker UE - jak to działa | New European Strategies" });
   });
 });

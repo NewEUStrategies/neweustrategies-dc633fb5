@@ -54,7 +54,7 @@ function dictionarySteps(lang: "pl" | "en"): GuideStep[] {
 
 /** Tytuły kroków w kolejności renderu (kroki są jedynymi `div.font-medium` w karcie). */
 function renderedStepTitles(container: HTMLElement): string[] {
-  return Array.from(container.querySelectorAll(".font-medium")).map((el) => el.textContent ?? "");
+  return Array.from(container.querySelectorAll("h3")).map((el) => el.textContent ?? "");
 }
 
 async function mount() {

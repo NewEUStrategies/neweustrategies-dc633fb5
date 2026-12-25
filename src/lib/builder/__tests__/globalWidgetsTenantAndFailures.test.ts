@@ -70,7 +70,7 @@ function db(): SupabaseFromStub {
 function respond(parts: { list?: SupabaseResult; row?: SupabaseResult; write?: SupabaseResult }) {
   db().setResponse(TABLE, (chain: RecordedChain) => {
     if (chain.has("insert")) return parts.write ?? ok({ id: "g-new" });
-    if (chain.has("update") || chain.has("delete")) return parts.write ?? ok(null);
+    if (chain.has("update") || chain.has("delete")) return parts.write ?? ok([{ id: GID }]);
     if (chain.has("maybeSingle")) return parts.row ?? ok(null);
     return parts.list ?? ok([]);
   });
@@ -97,7 +97,7 @@ afterEach(() => {
 
 describe("useGlobalWidgets - wynik mutacji", () => {
   it("udana zmiana nazwy i usunięcie oddają true i odświeżają widoki", async () => {
-    respond({ list: ok([]), write: ok(null) });
+    respond({ list: ok([]), write: ok([{ id: GID }]) });
     const { wrapper, invalidateSpy } = harness();
     const view = renderHook(() => useGlobalWidgets(), { wrapper });
     await waitFor(() => expect(view.result.current.loading).toBe(false));
@@ -115,9 +115,26 @@ describe("useGlobalWidgets - wynik mutacji", () => {
     expect(h.emitInvalidate).toHaveBeenCalledTimes(2);
   });
 
+  it("zmiana nazwy i usunięcie bez zmienionego wiersza oddają false i niczego nie odświeżają", async () => {
+    respond({ list: ok([]), write: ok([]) });
+    const { wrapper, invalidateSpy } = harness();
+    const view = renderHook(() => useGlobalWidgets(), { wrapper });
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    invalidateSpy.mockClear();
+
+    const wyniki: boolean[] = [];
+    await act(async () => {
+      wyniki.push(await view.result.current.rename(GID, "Nowa"));
+      wyniki.push(await view.result.current.remove(GID));
+    });
+
+    expect(wyniki).toEqual([false, false]);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+
   it("bez znanego najemcy zapis, zmiana nazwy i usunięcie odmawiają bez zapytania", async () => {
     h.tenantId = null;
-    respond({ list: ok([]), write: ok(null) });
+    respond({ list: ok([]), write: ok([{ id: GID }]) });
     const { wrapper, invalidateSpy } = harness();
     const view = renderHook(() => useGlobalWidgets(), { wrapper });
     await waitFor(() => expect(view.result.current.loading).toBe(false));

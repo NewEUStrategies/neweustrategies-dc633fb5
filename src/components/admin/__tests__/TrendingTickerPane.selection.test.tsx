@@ -105,7 +105,7 @@ import { TrendingTickerPane } from "@/components/admin/TrendingTickerPane";
 const db = supabaseFromStub();
 h.from = db.from;
 
-const HEADER_KEY = ["site_settings", "header"];
+const HEADER_KEY = ["site_settings", "header", "admin"];
 const POSTS_KEY = ["ticker_post_options"];
 
 /**

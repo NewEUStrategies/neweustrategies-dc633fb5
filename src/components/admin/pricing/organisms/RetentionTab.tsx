@@ -28,7 +28,6 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { HeartHandshake } from "lucide-react";
 
 import { RetentionFeedbackList } from "@/components/admin/pricing/molecules/RetentionFeedbackList";
 import { RetentionReasonsEditor } from "@/components/admin/pricing/molecules/RetentionReasonsEditor";
@@ -39,6 +38,7 @@ import {
   retentionFeedbackWindowQueryOptions,
 } from "@/components/admin/pricing/retentionFeedbackWindow";
 import { showSaveError } from "@/components/admin/pricing/saveErrorToast";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -185,12 +185,11 @@ export function RetentionTab() {
       ) : settingsRow === null ? (
         <Card>
           <CardContent className="space-y-2 pt-5">
-            <p className="flex items-center gap-2 text-sm font-semibold">
-              <HeartHandshake className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              {ta("retention.missingTitle")}
+            <h2 className="m-0 text-sm font-semibold">{ta("retention.missingTitle")}</h2>
+            <p className="m-0 text-sm text-muted-foreground">
+              {ta("retention.missingDescription")}
             </p>
-            <p className="text-xs text-muted-foreground">{ta("retention.missingDescription")}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="m-0 text-sm text-muted-foreground">
               {ta("retention.defaultsPreview", {
                 pct: draft.discount_pct,
                 periods: draft.discount_periods,
@@ -203,66 +202,55 @@ export function RetentionTab() {
           </CardContent>
         </Card>
       ) : settingsQ.isError ? (
-        <LoadFailedCard
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
           message={ta("retention.settingsLoadError")}
-          retryLabel={ta("retention.retryLoad")}
+          retrying={settingsQ.isFetching}
           onRetry={() => void settingsQ.refetch()}
         />
       ) : (
         <div className="h-40 animate-pulse rounded-md bg-muted/50" aria-hidden="true" />
       )}
       {feedbackFailed ? (
-        <LoadFailedCard
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
           message={ta("retention.feedbackLoadError")}
-          retryLabel={ta("retention.retryLoad")}
+          retrying={feedbackQ.isFetching}
           onRetry={() => void feedbackQ.refetch()}
         />
       ) : (
         <>
-          <RetentionStatsCards stats={stats} />
+          <RetentionStatsCards stats={feedbackQ.data === undefined ? null : stats} />
           {feedbackQ.data?.truncated && (
-            <p className="text-xs text-muted-foreground">
+            <p className="m-0 text-sm text-muted-foreground">
               {ta("retention.truncated", { limit: RETENTION_FEEDBACK_LIMIT })}
             </p>
           )}
         </>
       )}
-      <RetentionReasonsEditor
-        reasons={reasons}
-        addPending={saveReasonM.isPending}
-        savePending={saveReasonM.isPending}
-        deletePending={deleteReasonM.isPending}
-        reorderPending={reorderM.isPending}
-        onAdd={addReason}
-        onSave={(id, value) => void saveReason(id, value)}
-        onDelete={(id) => void deleteReason(id)}
-        onReorder={(moved) => void reorderReasons(moved)}
-      />
-      {!feedbackFailed && <RetentionFeedbackList feedback={feedback} />}
+      {reasonsQ.isError && reasonsQ.data === undefined ? (
+        // Pusta lista powodów po nieudanym odczycie zachęcałaby do wpisania
+        // ich od nowa - i zdublowania ankiety.
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={ta("retention.reasonsLoadError")}
+          retrying={reasonsQ.isFetching}
+          onRetry={() => void reasonsQ.refetch()}
+        />
+      ) : (
+        <RetentionReasonsEditor
+          reasons={reasons}
+          addPending={saveReasonM.isPending}
+          savePending={saveReasonM.isPending}
+          deletePending={deleteReasonM.isPending}
+          reorderPending={reorderM.isPending}
+          onAdd={addReason}
+          onSave={(id, value) => void saveReason(id, value)}
+          onDelete={(id) => void deleteReason(id)}
+          onReorder={(moved) => void reorderReasons(moved)}
+        />
+      )}
+      {feedbackQ.data !== undefined && <RetentionFeedbackList feedback={feedback} />}
     </div>
-  );
-}
-
-/** Nieudany odczyt sekcji: komunikat zamiast udawanych wartości i ponowienie. */
-function LoadFailedCard({
-  message,
-  retryLabel,
-  onRetry,
-}: {
-  message: string;
-  retryLabel: string;
-  onRetry: () => void;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-5">
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
-        <Button size="sm" variant="outline" onClick={onRetry}>
-          {retryLabel}
-        </Button>
-      </CardContent>
-    </Card>
   );
 }

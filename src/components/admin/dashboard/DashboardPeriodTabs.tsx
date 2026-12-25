@@ -68,7 +68,7 @@ function PeriodTabsGroup<P extends string>({
   const comparison = comparisonKey?.(value) ?? null;
 
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5", className)}>
       {/* `role="tablist"` bez paneli sterowanych `aria-controls` byłoby
           obietnicą nawigacji strzałkami, której ten pasek nie spełnia.
           To jest GRUPA PRZEŁĄCZNIKÓW - każdy z `aria-pressed` - więc czytnik
@@ -77,7 +77,7 @@ function PeriodTabsGroup<P extends string>({
       <div
         role="group"
         aria-label={t("adminDashboard.period.label")}
-        className="inline-flex flex-wrap gap-0.5 rounded-[6px] border border-border bg-background p-0.5"
+        className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-border bg-background p-0.5"
       >
         {periods.map((period) => (
           <button
@@ -86,7 +86,7 @@ function PeriodTabsGroup<P extends string>({
             onClick={() => onChange(period)}
             aria-pressed={value === period}
             className={cn(
-              "px-2.5 h-7 text-xs font-medium rounded-md transition-colors whitespace-nowrap",
+              "inline-flex h-7 items-center justify-center rounded-sm px-2.5 text-xs font-medium leading-none whitespace-nowrap transition-colors pointer-coarse:h-10",
               value === period
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted",
@@ -96,7 +96,7 @@ function PeriodTabsGroup<P extends string>({
           </button>
         ))}
       </div>
-      {comparison ? <p className="text-[11px] text-muted-foreground">{t(comparison)}</p> : null}
+      {comparison ? <p className="m-0 text-xs text-muted-foreground">{t(comparison)}</p> : null}
     </div>
   );
 }

@@ -117,7 +117,8 @@ export function VitalsBiDashboard() {
   // POMIAR W TOKU to także nierozwiązany najemca: zapytanie jest wtedy
   // wstrzymane, więc `isLoading` z react-query jest fałszywe, a panel nadal
   // nie ma CZEGO pokazać.
-  const isMeasuring = !tenantId || curQ.isLoading;
+  // `isPending`, nie `isLoading`: odczyt wstrzymany brakiem sieci też nic nie zmierzył.
+  const isMeasuring = !tenantId || curQ.isPending;
   const readError = curQ.error;
   const readReason =
     readError instanceof Error && readError.message

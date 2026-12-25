@@ -27,6 +27,11 @@ import {
   type CommunityModulesSettings,
 } from "@/lib/community/modulesSettings";
 
+/** RLS nie zgłasza odmowy zapisu - oddaje zero wierszy. To błąd, nie sukces. */
+function requireChangedRow(rows: readonly { id: string }[] | null): void {
+  if (!rows || rows.length === 0) throw new Error("no_rows_changed");
+}
+
 export interface CommunityStats {
   conversations_total: number;
   messages_last_24h: number;
@@ -213,21 +218,28 @@ export async function fetchAdminEvent(id: string): Promise<EventRow | null> {
 }
 
 export async function updateEventStatus(id: string, status: EventStatus): Promise<void> {
-  const { error } = await supabase.from("events").update({ status }).eq("id", id);
+  const { data, error } = await supabase
+    .from("events")
+    .update({ status })
+    .eq("id", id)
+    .select("id");
   if (error) throw error;
+  requireChangedRow(data);
 }
 
 export async function updateEvent(
   id: string,
   patch: Partial<Database["public"]["Tables"]["events"]["Update"]>,
 ): Promise<void> {
-  const { error } = await supabase.from("events").update(patch).eq("id", id);
+  const { data, error } = await supabase.from("events").update(patch).eq("id", id).select("id");
   if (error) throw error;
+  requireChangedRow(data);
 }
 
 export async function deleteEvent(id: string): Promise<void> {
-  const { error } = await supabase.from("events").delete().eq("id", id);
+  const { data, error } = await supabase.from("events").delete().eq("id", id).select("id");
   if (error) throw error;
+  requireChangedRow(data);
 }
 
 export async function createEvent(input: {
@@ -866,13 +878,15 @@ export async function fetchAdminPolls(status?: PollStatus | "all"): Promise<Poll
 }
 
 export async function updatePollStatus(id: string, status: PollStatus): Promise<void> {
-  const { error } = await supabase.from("polls").update({ status }).eq("id", id);
+  const { data, error } = await supabase.from("polls").update({ status }).eq("id", id).select("id");
   if (error) throw error;
+  requireChangedRow(data);
 }
 
 export async function deletePoll(id: string): Promise<void> {
-  const { error } = await supabase.from("polls").delete().eq("id", id);
+  const { data, error } = await supabase.from("polls").delete().eq("id", id).select("id");
   if (error) throw error;
+  requireChangedRow(data);
 }
 
 export interface CreatePollInput {
@@ -900,18 +914,23 @@ export async function createPoll(input: CreatePollInput): Promise<PollRow> {
   return data;
 }
 
+/**
+ * Rozkład głosów z RPC, tej samej co na stronie publicznej: `poll_votes` oddaje
+ * przez RLS wyłącznie własny głos. Szkic nie ma wyników (RPC go pomija).
+ */
 export async function fetchPollResults(pollId: string): Promise<Record<string, number>> {
-  const { data, error } = await supabase
-    .from("poll_votes")
-    .select("option_idx")
-    .eq("poll_id", pollId);
+  const { data, error } = await supabase.rpc("get_poll_results_bulk", { p_poll_ids: [pollId] });
   if (error) throw error;
-  const map: Record<string, number> = {};
-  for (const row of data ?? []) {
-    const key = String(row.option_idx);
-    map[key] = (map[key] ?? 0) + 1;
+  const raw: unknown = (data ?? []).find((row) => row.poll_id === pollId)?.result;
+  const result = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  if (result.visible !== true) throw new Error("poll_results_unavailable");
+  const counts = result.counts;
+  if (counts === null || typeof counts !== "object" || Array.isArray(counts)) {
+    throw new Error("poll_results_invalid");
   }
-  return map;
+  return Object.fromEntries(
+    Object.entries(counts).map(([option, votes]) => [option, numOrZero(votes)]),
+  );
 }
 
 // ------- Contributors --------
@@ -994,49 +1013,35 @@ export interface NotificationStats {
   digest_weekly_users: number;
 }
 
+/**
+ * Liczby całego najemcy z RPC administratora. RLS tych tabel oddaje tylko własne
+ * wiersze, więc zapytania z przeglądarki liczyłyby subskrypcje samego admina.
+ */
 export async function fetchNotificationStats(): Promise<NotificationStats> {
-  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const [subs, subsFailed, last24, unread, digDaily, digWeekly] = await Promise.all([
-    supabase
-      .from("push_subscriptions")
-      .select("id", { count: "exact", head: true })
-      .is("failed_at", null),
-    supabase
-      .from("push_subscriptions")
-      .select("id", { count: "exact", head: true })
-      .not("failed_at", "is", null),
-    supabase
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", since),
-    supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
-    supabase
-      .from("notification_preferences")
-      .select("user_id", { count: "exact", head: true })
-      .eq("email_digest", "daily"),
-    supabase
-      .from("notification_preferences")
-      .select("user_id", { count: "exact", head: true })
-      .eq("email_digest", "weekly"),
-  ]);
+  const { data, error } = await rpcUntyped("admin_notification_stats", {});
+  if (error) throw error;
+  const obj = (data ?? {}) as Record<string, unknown>;
+  const read = (key: keyof NotificationStats): number => {
+    const value = obj[key];
+    if (typeof value !== "number") throw new Error(`invalid_notification_stats: ${key}`);
+    return value;
+  };
   return {
-    push_subscriptions_active: subs.count ?? 0,
-    push_subscriptions_failed: subsFailed.count ?? 0,
-    notifications_last_24h: last24.count ?? 0,
-    notifications_unread: unread.count ?? 0,
-    digest_daily_users: digDaily.count ?? 0,
-    digest_weekly_users: digWeekly.count ?? 0,
+    push_subscriptions_active: read("push_subscriptions_active"),
+    push_subscriptions_failed: read("push_subscriptions_failed"),
+    notifications_last_24h: read("notifications_last_24h"),
+    notifications_unread: read("notifications_unread"),
+    digest_daily_users: read("digest_daily_users"),
+    digest_weekly_users: read("digest_weekly_users"),
   };
 }
 
+/** Usuwa nieudane subskrypcje push całego najemcy; oddaje ich liczbę. */
 export async function cleanupFailedPushSubscriptions(): Promise<number> {
-  const { data, error } = await supabase
-    .from("push_subscriptions")
-    .delete()
-    .not("failed_at", "is", null)
-    .select("id");
+  const { data, error } = await rpcUntyped("admin_cleanup_failed_push_subscriptions", {});
   if (error) throw error;
-  return data?.length ?? 0;
+  if (typeof data !== "number") throw new Error("invalid_cleanup_result");
+  return data;
 }
 
 // ------- Engagement overview --------

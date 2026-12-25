@@ -453,6 +453,20 @@ describe("brama wczytywania statusu", () => {
     await waitFor(() => expect(screen.getByTestId("pulpit-vitals")).toBeTruthy());
   });
 
+  it("awaria odczytu statusu jest nazwana i da się ją ponowić", async () => {
+    h.statusError = new Error("Forbidden");
+    await mount();
+    const alert = await screen.findByRole("alert");
+    expect(screen.queryByText("admin.analyticsPanel.loadingStatus")).toBeNull();
+
+    h.statusError = null;
+    await act(async () => {
+      fireEvent.click(within(alert).getByRole("button"));
+    });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByText("admin.analyticsPanel.overviewHeading")).toBeTruthy();
+  });
+
   it("przycisk odświeżania pyta serwer PONOWNIE", async () => {
     await mount();
     expect(h.statusCalls).toBe(1);

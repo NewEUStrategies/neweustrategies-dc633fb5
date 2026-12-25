@@ -330,6 +330,8 @@ export async function fetchEventWaitlistPosition(eventId: string): Promise<numbe
   return typeof data === "number" ? data : null;
 }
 
+export type { PollOption };
+
 export interface PublicPoll {
   id: string;
   question_pl: string;

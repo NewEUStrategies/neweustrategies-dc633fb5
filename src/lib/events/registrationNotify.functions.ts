@@ -36,7 +36,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { TxEmailType } from "@/lib/email-templates/tx-copy";
 
 /** Momenty cyklu życia zgłoszenia, o których piszemy do uczestnika. */
@@ -79,7 +79,7 @@ const Input = z.object({
 });
 
 export const notifyEventRegistrationDecision = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }): Promise<RegistrationNotifyResult> => {
     const { data: payload, error } = await context.supabase.rpc(

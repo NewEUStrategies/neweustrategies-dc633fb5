@@ -37,12 +37,11 @@
 // - SERWEROWYCH GWARANCJI RPC (rate limit, kolejność priorytet Pro > głosy >
 //   starszeństwo, sanityzacja `author_display`): to asercje pgTAP. Tutaj
 //   dowodzimy WYŁĄCZNIE tego, co trasa wysyła i co robi z odpowiedzią.
-// - BRAKU `<Outlet/>` W `/qa`: ten dług jest ZAMROŻONY jawnie w
-//   `src/routes/__tests__/parentRoutesRenderOutlet.gate.test.ts`
-//   (`KNOWN_BROKEN` zawiera `src/routes/qa`). Nie dublujemy tamtej bramki -
-//   ten plik montuje `/qa/$slug` jako trasę samodzielną, czyli sprawdza jej
-//   WŁASNY kontrakt (loader, `head()`, 404, mutacje), który wykonuje się
-//   niezależnie od tego, czy rodzic renderuje dziecko.
+// - RELACJI RODZIC-DZIECKO: sesja (`qa_.$slug.tsx`) NIE jest dzieckiem listy
+//   `/qa`, bo lista nie ma `<Outlet/>`. Pilnuje tego bramka
+//   `src/routes/__tests__/parentRoutesRenderOutlet.gate.test.ts`; ten plik
+//   montuje trasę samodzielnie i sprawdza jej WŁASNY kontrakt (loader,
+//   `head()`, 404, mutacje).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
@@ -213,7 +212,7 @@ import { COMMUNITY_MODULES_KEY } from "@/lib/community/modulesSettings";
 import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { publicQaSessionQueryOptions } from "@/lib/community/publicQueries";
 import { Route as QaListRoute } from "@/routes/qa";
-import { Route as QaSessionRoute } from "@/routes/qa.$slug";
+import { Route as QaSessionRoute } from "@/routes/qa_.$slug";
 
 const LIST_PATH = "/qa";
 const DETAIL_PATH = "/qa/$slug";
@@ -1284,10 +1283,8 @@ describe("trasa /qa/$slug - nagłówek i dane strukturalne sesji", () => {
 //
 // BUDŻETY PLATFORMY: ROOT_WARM_BUDGET_MS 2500, SSR_DB_DEADLINE_MS 8000, limit
 // 6 równoległych subrequestów na żądanie na Workers. Root loader zużywa część
-// tego limitu na rozgrzewkę chrome; do tego `/qa/$slug` ma RODZICA z własnym
-// loaderem (`/qa` czyta pełną listę 100 sesji), więc wejście na sesję płaci
-// najpierw za listę, której ta strona nie pokazuje. Tym bardziej nie ma tu
-// miejsca na round-tripy, które da się usunąć zasiewem.
+// tego limitu na rozgrzewkę chrome, więc nie ma tu miejsca na round-tripy,
+// które da się usunąć zasiewem.
 //
 // ZMIERZONE PRZED ZMIANĄ: loader 2 odczyty (`qa_sessions:slug`,
 // `rpc:list_qa_questions`), klient 2 odczyty (TE SAME dwa jeszcze raz).

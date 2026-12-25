@@ -23,6 +23,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 
 const h = vi.hoisted(() => ({
   emails: [] as Array<{ to: string; subject: string }>,
@@ -697,13 +700,18 @@ describe("akcje awaryjne karencji", () => {
 });
 
 describe("bramka uwierzytelnienia - test strukturalny", () => {
-  it("każda funkcja organizacji deklaruje requireSupabaseAuth", () => {
-    const fns = [...Object.entries(selfservice), ...Object.entries(seats)].filter(
-      ([, value]) => typeof value === "object" && value !== null && "handler" in (value as object),
-    );
-    expect(fns.length).toBeGreaterThan(6);
-    for (const [name, value] of fns) {
-      expect(serverFnMiddlewareNames(value), `${name} bez bramki`).toContain("requireSupabaseAuth");
+  it("każda funkcja organizacji stoi za sesją, a zarządzanie miejscami także za drugim składnikiem", () => {
+    const serverFns = (module: object) =>
+      Object.entries(module).filter(
+        ([, value]) => typeof value === "object" && value !== null && "handler" in value,
+      );
+    const gates: Array<[string, unknown, string]> = [
+      ...serverFns(selfservice).map(([n, v]) => [n, v, "requireSupabaseAuth"] as const),
+      ...serverFns(seats).map(([n, v]) => [n, v, "requireStepUp"] as const),
+    ].map(([n, v, gate]) => [n, v, gate]);
+    expect(gates.length).toBeGreaterThan(6);
+    for (const [name, value, gate] of gates) {
+      expect(serverFnMiddlewareNames(value), `${name} bez bramki`).toContain(gate);
     }
   });
 });

@@ -171,6 +171,7 @@ const OTHER_ROW_ID = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
 const t = realT("pl");
 const KEY = (suffix: string): string => `adminCommunity.verificationDomains.${suffix}`;
 const S = {
+  loading: t(KEY("loading")),
   emailDomain: t(KEY("emailDomain")),
   domainNote: t(KEY("domainNote")),
   grantedMembershipPlan: t(KEY("grantedMembershipPlan")),
@@ -459,16 +460,9 @@ describe("VerificationDomainsCard - publiczne domeny pocztowe (ryzyko zastane)",
     await waitFor(() => expect(lastArgs(UPSERT_FN)?.p_domain).toBe("gmail.com"));
   });
 
-  it.fails("PREFIKS www NIE JEST OBCINANY - wpis nigdy nie trafi w adres", async () => {
-    // ZNALEZISKO. `normalizeDomainInput` obcina protokół i ścieżkę (czyli
-    // wklejenie URL-a jest ŚWIADOMIE obsługiwaną drogą wejścia), ale zostawia
-    // `www.`. Wpis `www.example.com` przechodzi walidację i ląduje w katalogu,
-    // tylko że żaden adres e-mail nie kończy się na `@www.example.com` - reguła
-    // jest martwa. Administrator widzi domenę na liście i uznaje partnera za
-    // zaufanego, a konta z tej firmy nie dostają ani odznaki, ani planu: awaria
-    // CICHA, bez błędu i bez toastu. Lekarstwo to jedna linia w
-    // `@/lib/admin/verificationDomains` (`value.replace(/^www\./, "")`), ale to
-    // zmiana zachowania produkcyjnego, więc idzie do raportu, nie do kodu.
+  it("prefiks www jest obcinany - nikt nie ma skrzynki @www", async () => {
+    // Reguła dla `www.example.com` byłaby martwa: żaden adres e-mail nie kończy
+    // się na `@www.example.com`, a panel pokazywałby partnera jako zaufanego.
     await renderReady();
     typeDomain("https://www.Example.com/o-nas");
     fireEvent.click(addButton());
@@ -477,13 +471,11 @@ describe("VerificationDomainsCard - publiczne domeny pocztowe (ryzyko zastane)",
     expect(lastArgs(UPSERT_FN)?.p_domain).toBe("example.com");
   });
 
-  it("KONTROLA DODATNIA znaleziska: bez www ten sam URL normalizuje się poprawnie", async () => {
+  it("bez www ten sam URL normalizuje się poprawnie", async () => {
     await renderReady();
     typeDomain("https://Example.com/o-nas");
     fireEvent.click(addButton());
 
-    // Ten sam wklejony URL bez `www` daje czysty host, więc `it.fails` wyżej
-    // mierzy WYŁĄCZNIE brak obcięcia prefiksu, a nie zepsuty tor wklejania.
     await waitFor(() => expect(lastArgs(UPSERT_FN)?.p_domain).toBe("example.com"));
     expect(callsOf(UPSERT_FN)).toHaveLength(1);
   });
@@ -842,17 +834,12 @@ describe("VerificationDomainsCard - lista, stan pusty i stan ładowania", () => 
     // dobija się do RPC ani do `membership_tiers`.
     expect(callsOf(LIST_FN)).toHaveLength(0);
     expect(chains.chainsFor("membership_tiers")).toHaveLength(0);
-    expect(screen.getByText(S.noTrustedDomains)).toBeInTheDocument();
+    // Nic nie odczytano, więc panel nie twierdzi, że katalog jest pusty.
+    expect(screen.queryByText(S.noTrustedDomains)).toBeNull();
   });
 
-  it.fails("STAN ŁADOWANIA UDAJE PUSTY KATALOG", async () => {
-    // ZNALEZISKO. Render czyta wyłącznie `q.data ?? []`, więc dopóki odczyt
-    // trwa, panel pokazuje zdanie „Brak zaufanych domen” - identycznie jak przy
-    // katalogu naprawdę pustym. Operator, który wejdzie na wolnym łączu, widzi
-    // „nie ma nic” i albo dopisze domenę już istniejącą, albo (gorzej) uzna, że
-    // ktoś skasował katalog i zacznie odtwarzać wpisy z pamięci. Lekarstwo:
-    // gałąź na `q.isPending` ze szkieletem lub jednym zdaniem o ładowaniu
-    // (słownik ma już wzorce takich napisów w innych sekcjach panelu).
+  it("ładowanie nie udaje pustego katalogu", async () => {
+    // Na wolnym łączu „nie ma nic" skłania do odtwarzania reguł, które istnieją.
     setRpc(LIST_FN, () => new Promise<SupabaseResult>(() => undefined));
     renderCard();
 
@@ -860,13 +847,8 @@ describe("VerificationDomainsCard - lista, stan pusty i stan ładowania", () => 
     expect(screen.queryByText(S.noTrustedDomains)).not.toBeInTheDocument();
   });
 
-  it.fails("BŁĄD ODCZYTU KATALOGU UDAJE PUSTY KATALOG", async () => {
-    // ZNALEZISKO (ten sam mechanizm, cięższy skutek). Odmowa RLS, wygasła sesja
-    // i literówka w nazwie RPC też schodzą do `q.data ?? []`, więc katalog reguł
-    // wstępu wygląda na pusty i NIE MA ani alertu, ani toastu. Administrator nie
-    // dowiaduje się, że nie widzi listy - dowiaduje się, że lista jest pusta.
-    // Przy panelu, którego jedyną treścią są uprawnienia, to najgorszy możliwy
-    // wariant cichej awarii.
+  it("błąd odczytu nie udaje pustego katalogu", async () => {
+    // Odmowa albo wygasła sesja to nie to samo co katalog bez wpisów.
     setRpc(LIST_FN, fail("permission denied for function", "42501"));
     renderCard();
 
@@ -874,18 +856,16 @@ describe("VerificationDomainsCard - lista, stan pusty i stan ładowania", () => 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
   });
 
-  it("KONTROLA DODATNIA obu znalezisk: rozwiązany odczyt renderuje wiersze", async () => {
+  it("rozwiązany odczyt renderuje wiersze", async () => {
     let release: (result: SupabaseResult) => void = () => undefined;
     setRpc(LIST_FN, () => new Promise<SupabaseResult>((resolve) => (release = resolve)));
     renderCard();
 
     await waitFor(() => expect(callsOf(LIST_FN)).toHaveLength(1));
-    expect(screen.getByText(S.noTrustedDomains)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(S.loading);
 
     release(ok([domainRow()]));
 
-    // Ta sama ścieżka renderu POKAZUJE dane, gdy je ma - czyli oba `it.fails`
-    // wyżej mierzą brak ROZRÓŻNIENIA stanów, a nie zepsuty odczyt.
     expect(await screen.findByText("example.com")).toBeInTheDocument();
     expect(screen.queryByText(S.noTrustedDomains)).not.toBeInTheDocument();
   });

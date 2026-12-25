@@ -34,7 +34,7 @@ export function TenantScopeBadge({ tenantRef, className }: TenantScopeBadgeProps
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1 rounded-[6px] border px-1.5 text-[10px] font-medium",
+        "inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium leading-none",
         STYLE[tenantRef],
         className,
       )}

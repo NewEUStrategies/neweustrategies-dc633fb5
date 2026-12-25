@@ -127,8 +127,6 @@ describe("hub „Przychód i lejek” - pozycje paska bocznego", () => {
       const groups = build(SESSIONS[session]);
       expect(routeItem(groups, "/admin/revenue")).toBeUndefined();
       expect(routeItem(groups, "/admin/revenue/journeys")).toBeUndefined();
-      // Reszta monetyzacji zostaje - zmienia się wyłącznie hub.
-      expect(routeItem(groups, "/admin/paywall")).toBeDefined();
     },
   );
 

@@ -8,6 +8,7 @@
 // rysował z cache'u właściwości i frazy POPRZEDNIEGO najemcy, bez jednego
 // zapytania. Do czasu ustalenia najemcy nic się nie pobiera, a ekran mówi
 // „ładowanie" - nie „brak właściwości".
+import { adminPageHead } from "@/lib/adminPageHead";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +16,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listGscSites, queryGscAnalytics, type GscRow } from "@/lib/analytics/gsc.functions";
 import { analyticsGscReportKey, analyticsGscSitesKey } from "@/lib/analytics/queryKeys";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 import { GscSitemapsCard } from "@/components/admin/seo/GscSitemapsCard";
 import { useCurrentTenantId } from "@/lib/tenant";
 import {
@@ -24,18 +27,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Search,
-  ExternalLink,
-  TrendingUp,
-  MousePointerClick,
-  Eye,
-  Target,
-} from "@/lib/lucide-shim";
+import { ExternalLink, TrendingUp, MousePointerClick, Eye, Target } from "@/lib/lucide-shim";
 
 export const Route = createFileRoute("/admin/seo/search-console")({
   component: SearchConsolePanel,
-  head: () => ({ meta: [{ title: "Search Console - SEO" }] }),
+  head: () =>
+    adminPageHead("Search Console", "Zapytania, strony i mapy witryn widziane przez Google."),
 });
 
 type RangeKey = "7d" | "28d" | "90d";
@@ -58,28 +55,6 @@ function formatPercent(v: number): string {
 
 function formatPosition(v: number): string {
   return v.toFixed(1);
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  tone = "text-foreground",
-}: {
-  icon: typeof Search;
-  label: string;
-  value: string;
-  tone?: string;
-}) {
-  return (
-    <div className="bg-card border border-border rounded-[6px] p-4">
-      <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground">
-        <Icon className="w-3.5 h-3.5" />
-        {label}
-      </div>
-      <div className={`mt-2 text-2xl font-bold tabular-nums ${tone}`}>{value}</div>
-    </div>
-  );
 }
 
 function SearchConsolePanel() {
@@ -152,6 +127,8 @@ function SearchConsolePanel() {
       }),
   });
 
+  // Bez wierszy z serwera sumy są nieznane - „-", a nie zmyślone zera.
+  const totalsKnown = queriesQuery.data !== undefined;
   const totals = useMemo(() => {
     const rows: GscRow[] = queriesQuery.data?.rows ?? [];
     if (!rows.length) return { clicks: 0, impressions: 0, ctr: 0, position: 0 };
@@ -174,29 +151,29 @@ function SearchConsolePanel() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
-          <Search className="w-6 h-6" />
-          {t("admin.gsc.title")}
-        </h1>
+        <h2 className="m-0 text-base font-semibold">{t("admin.gsc.title")}</h2>
         <p className="text-sm text-muted-foreground mt-1">{t("admin.gsc.subtitle")}</p>
       </div>
 
       {sitesLoading && <div className="text-sm text-muted-foreground">{t("admin.loading")}</div>}
 
       {sitesQuery.error && (
-        <div className="bg-destructive/10 border border-destructive/40 text-destructive rounded-[6px] p-4 text-sm">
-          {(sitesQuery.error as Error).message}
-        </div>
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={(sitesQuery.error as Error).message}
+          retrying={sitesQuery.isFetching}
+          onRetry={() => void sitesQuery.refetch()}
+        />
       )}
 
       {notConfigured && (
-        <div className="bg-brand/10 border border-brand/40 rounded-[6px] p-4 text-sm">
+        <div className="bg-brand/10 border border-brand/40 rounded-md p-4 text-sm">
           {t("admin.gsc.notConfigured")}
         </div>
       )}
 
       {noSites && (
-        <div className="bg-brand/10 border border-brand/40 rounded-[6px] p-4 text-sm">
+        <div className="bg-brand/10 border border-brand/40 rounded-md p-4 text-sm">
           {t("admin.gsc.noSites")}
         </div>
       )}
@@ -204,7 +181,7 @@ function SearchConsolePanel() {
       {!!sitesQuery.data?.sites?.length && (
         <div className="flex flex-wrap items-center gap-2">
           <Select value={effectiveSite} onValueChange={setSiteUrl}>
-            <SelectTrigger className="w-[320px] h-9 text-xs">
+            <SelectTrigger className="w-full sm:w-80" aria-label={t("adminSeoHub.gscSite")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -216,7 +193,7 @@ function SearchConsolePanel() {
             </SelectContent>
           </Select>
           <Select value={range} onValueChange={(v) => setRange(v as RangeKey)}>
-            <SelectTrigger className="w-[140px] h-9 text-xs">
+            <SelectTrigger className="w-40" aria-label={t("adminSeoHub.gscRange")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -225,8 +202,8 @@ function SearchConsolePanel() {
               <SelectItem value="90d">{t("admin.gsc.range90d")}</SelectItem>
             </SelectContent>
           </Select>
-          <span className="text-[11px] text-muted-foreground">
-            {startDate} → {endDate}
+          <span className="text-xs text-muted-foreground">
+            {startDate} - {endDate}
           </span>
         </div>
       )}
@@ -238,26 +215,25 @@ function SearchConsolePanel() {
           <GscSitemapsCard siteUrl={effectiveSite} />
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatCard
+            <AdminMetricTile
               icon={MousePointerClick}
               label={t("admin.gsc.clicks")}
-              value={totals.clicks.toLocaleString()}
-              tone="text-brand"
+              value={totalsKnown ? totals.clicks.toLocaleString() : null}
             />
-            <StatCard
+            <AdminMetricTile
               icon={Eye}
               label={t("admin.gsc.impressions")}
-              value={totals.impressions.toLocaleString()}
+              value={totalsKnown ? totals.impressions.toLocaleString() : null}
             />
-            <StatCard
+            <AdminMetricTile
               icon={TrendingUp}
               label={t("admin.gsc.ctr")}
-              value={formatPercent(totals.ctr)}
+              value={totalsKnown ? formatPercent(totals.ctr) : null}
             />
-            <StatCard
+            <AdminMetricTile
               icon={Target}
               label={t("admin.gsc.position")}
-              value={formatPosition(totals.position)}
+              value={totalsKnown ? formatPosition(totals.position) : null}
             />
           </div>
 
@@ -291,7 +267,7 @@ function SearchConsolePanel() {
         </>
       )}
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         <Link to="/admin/seo" className="hover:text-brand hover:underline">
           ← {t("admin.gsc.backToSeo")}
         </Link>
@@ -319,11 +295,11 @@ function GscTable({
   return (
     <div className="bg-card border border-border rounded-[6px] overflow-hidden">
       <div className="px-4 py-3 border-b border-border">
-        <h2 className="font-display font-semibold text-sm">{title}</h2>
+        <h3 className="m-0 text-sm font-semibold">{title}</h3>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground tracking-wide">
+          <thead className="bg-muted/30 text-xs text-muted-foreground">
             <tr>
               <th className="p-2 text-left">{keyLabel}</th>
               <th className="p-2 text-right w-20">{t("admin.gsc.clicks")}</th>

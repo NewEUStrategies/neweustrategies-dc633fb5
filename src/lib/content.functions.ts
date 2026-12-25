@@ -19,7 +19,8 @@ import { rateLimit } from "./server/rate-limit.server";
 import { POST_STATUSES, evaluateTransition, isFirstPublish } from "./content/workflow";
 import { editConflictError } from "./content/saveConflict";
 import { DISCLOSURE_ERROR_PREFIX, SPONSORED_KINDS, disclosureGaps } from "./content/sponsored";
-import { normalizeSourcePath, normalizeTargetPath } from "./seo/redirects";
+import { captureAutoRedirect } from "./content/autoRedirect.server";
+import { replaceStrokeLetters } from "./text/strokeLetters";
 import { isAllowedTtsVoiceId } from "./audio/ttsCanonical";
 import {
   REVISION_KEEP_LIMIT,
@@ -48,8 +49,9 @@ const TakeawaysField = z
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,118}[a-z0-9])?$/;
 
 function slugify(input: string): string {
-  return input
-    .toLowerCase()
+  // „ł", „ø", „ß" nie mają rozkładu NFD, więc bez podmiany stawały się dywizem
+  // („Złota łódź" -> `z-ota-odz`).
+  return replaceStrokeLetters(input.toLowerCase())
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
@@ -213,64 +215,6 @@ function bulkResult(affected: readonly string[], requested: readonly string[]): 
 async function pageFullPath(supabase: SupabaseClient, pageId: string): Promise<string | null> {
   const { data } = await supabase.rpc("page_full_path", { _page_id: pageId });
   return typeof data === "string" && data ? data : null;
-}
-
-/**
- * When a PUBLISHED entity changes its URL (slug or parent), persist a 301 so
- * the old permalink keeps resolving - the WP-migration safety net. Also keeps
- * the rule set chain-free: rules that pointed at the old URL are retargeted,
- * and a stale rule shadowing the new (now live) URL is removed. `wildcard`
- * additionally maps the whole old subtree (moved page: children + posts).
- * Best-effort by design - a redirect bookkeeping failure must never fail the
- * content save itself.
- */
-async function captureAutoRedirect(
-  supabase: SupabaseClient,
-  userId: string,
-  tenantId: string,
-  input: { oldPath: string | null; newPath: string | null; wildcard?: boolean },
-): Promise<void> {
-  try {
-    const source = input.oldPath ? normalizeSourcePath(input.oldPath) : null;
-    // Internal path targets only - no allowlist needed here.
-    const target = input.newPath ? normalizeTargetPath(input.newPath) : null;
-    if (!source || !target || source === target) return;
-    const base = {
-      tenant_id: tenantId,
-      status_code: 301,
-      source: "slug_change",
-      created_by: userId,
-      is_enabled: true,
-    };
-    const rows = [
-      { ...base, source_path: source, target_path: target },
-      ...(input.wildcard
-        ? [{ ...base, source_path: `${source}/*`, target_path: `${target}/*` }]
-        : []),
-    ];
-    // A stale rule whose source equals the NEW path would hijack the live URL.
-    await supabase
-      .from("redirects")
-      .delete()
-      .eq("tenant_id", tenantId)
-      .in(
-        "source_path",
-        rows.map((r) => r.target_path),
-      );
-    const { error } = await supabase
-      .from("redirects")
-      .upsert(rows, { onConflict: "tenant_id,source_path" });
-    if (error) throw new Error(error.message);
-    // Chain-flattening: anything that redirected TO the old URL now goes
-    // straight to the new one (one visible hop for visitors and crawlers).
-    await supabase
-      .from("redirects")
-      .update({ target_path: target })
-      .eq("tenant_id", tenantId)
-      .eq("target_path", source);
-  } catch (e) {
-    console.warn("[redirects] auto-capture failed:", e);
-  }
 }
 
 // ---------- shared schemas ----------
@@ -519,6 +463,23 @@ async function resolveCanPublish(supabase: SupabaseClient<Database>): Promise<bo
 }
 
 /**
+ * Zmiana terminu wpisu albo strony, które ZOSTAJĄ zaplanowane. To też jest
+ * decyzja o publikacji: przesunięcie `publish_at` na wczoraj publikuje od razu,
+ * a `evaluateTransition` pyta o prawo publikacji tylko przy zmianie statusu.
+ * Porównujemy chwile, nie napisy - edytor odsyła tę samą datę w innym zapisie
+ * przy każdym autozapisie, a autor ma móc poprawiać treść bez tego prawa.
+ */
+function reschedules(
+  existing: { status: string; publish_at: string | null },
+  nextStatus: string,
+  nextPublishAt: string | null,
+): boolean {
+  if (existing.status !== "scheduled" || nextStatus !== "scheduled") return false;
+  const instant = (iso: string | null) => (iso ? Date.parse(iso) : null);
+  return instant(existing.publish_at) !== instant(nextPublishAt);
+}
+
+/**
  * Best-effort revision snapshot of the pre-update row. Autosaves are
  * throttled (one snapshot per REVISION_MIN_INTERVAL_MS); status transitions
  * and restores always snapshot. History is pruned to REVISION_KEEP_LIMIT for
@@ -731,6 +692,11 @@ export const updatePost = createServerFn({ method: "POST" })
               : "Workflow: a scheduled post needs a publish date",
           );
         }
+      } else if (
+        reschedules(existing, nextStatus, nextPublishAt) &&
+        !(await resolveCanPublish(supabase))
+      ) {
+        throw new Error("Workflow: only an administrator can change the publish date");
       }
       // `published_at` is stamped exactly once - on the first transition into
       // `published` (see isFirstPublish). The editor re-sends
@@ -794,7 +760,9 @@ export const updatePost = createServerFn({ method: "POST" })
         const newParentId = updates.parent_page_id ?? existing.parent_page_id;
         const newBase = parentChanged ? await pageFullPath(supabase, newParentId) : oldBase;
         const newSlug = updates.slug ?? existing.slug;
-        await captureAutoRedirect(supabase, userId, tenantId, {
+        await captureAutoRedirect({
+          userId,
+          tenantId,
           oldPath: oldBase ? `/${oldBase}/${existing.slug}` : null,
           newPath: newBase ? `/${newBase}/${newSlug}` : null,
         });
@@ -900,7 +868,11 @@ export const updatePost = createServerFn({ method: "POST" })
           ...(statusChanges ? { from: existing.status, to: nextStatus } : {}),
           ...(nextStatus === "scheduled" && nextPublishAt ? { publish_at: nextPublishAt } : {}),
         },
-        postDocumentPaths(purgeTargets),
+        // Wpis zdjęty z publikacji ma zniknąć WSZĘDZIE od razu, a selektywny
+        // purge nie zna archiwów i migawek kolonii - tu wchodzi pełny.
+        statusChanges && existing.status === "published"
+          ? undefined
+          : postDocumentPaths(purgeTargets),
       );
       // Kanoniczny slug wraca do klienta: uniqueSlug mógł dopisać sufiks
       // (kolizja), a edytor musi nawigować na slug faktycznie zapisany,
@@ -1388,6 +1360,11 @@ export const updatePage = createServerFn({ method: "POST" })
               : "Workflow: a scheduled page needs a publish date",
           );
         }
+      } else if (
+        reschedules(existing, nextStatus, nextPublishAt) &&
+        !(await resolveCanPublish(supabase))
+      ) {
+        throw new Error("Workflow: only an administrator can change the publish date");
       }
       if (isFirstPublish(existing.status, nextStatus, existing.published_at)) {
         updates.published_at = new Date().toISOString();
@@ -1459,7 +1436,9 @@ export const updatePage = createServerFn({ method: "POST" })
         const newPath = await pageFullPath(supabase, data.id);
         // Wildcard covers the whole moved subtree: child pages and posts under
         // this page redirect via "/old-base/* -> /new-base/*".
-        await captureAutoRedirect(supabase, userId, tenantId, {
+        await captureAutoRedirect({
+          userId,
+          tenantId,
           oldPath: `/${oldPath}`,
           newPath: newPath ? `/${newPath}` : null,
           wildcard: true,
@@ -1723,19 +1702,31 @@ export const upsertCategory = createServerFn({ method: "POST" })
           .eq("id", data.id)
           .eq("tenant_id", tenantId)
           .maybeSingle();
-        const { error } = await supabase.from("categories").update(payload).eq("id", data.id);
+        const { data: updated, error } = await supabase
+          .from("categories")
+          .update(payload)
+          .eq("id", data.id)
+          .select("id");
         if (error) throw new Error(error.message);
+        // 0 wierszy bez błędu = odmowa RLS (jak w `updatePost`).
+        if (!updated?.length) {
+          throw new Error("Save rejected - you do not have permission to edit this category");
+        }
         const previousSlug = typeof before?.slug === "string" ? before.slug : null;
         const slugChanged = previousSlug !== null && previousSlug !== slug;
         if (slugChanged) {
-          await captureAutoRedirect(supabase, userId, tenantId, {
+          await captureAutoRedirect({
+            userId,
+            tenantId,
             oldPath: `/category/${previousSlug}`,
             newPath: `/category/${slug}`,
           });
           // Organizacja ma kanoniczny profil pod własnym prefiksem - stary
           // adres profilu też musi prowadzić dalej.
           if (before?.kind === "organization" || data.fields.kind === "organization") {
-            await captureAutoRedirect(supabase, userId, tenantId, {
+            await captureAutoRedirect({
+              userId,
+              tenantId,
               oldPath: `/organization/${previousSlug}`,
               newPath: `/organization/${slug}`,
             });
@@ -1771,11 +1762,15 @@ export const updateCategoryColor = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     return guard("category.color", userId, 120, async () => {
       const tenantId = await resolveTenant(supabase, userId);
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from("categories")
         .update({ color: data.color })
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select("id");
       if (error) throw new Error(error.message);
+      if (!updated?.length) {
+        throw new Error("Save rejected - you do not have permission to edit this category");
+      }
       await audit(supabase, tenantId, "category.update", "category", data.id, {
         color: data.color,
       });
@@ -1793,8 +1788,15 @@ export const deleteCategory = createServerFn({ method: "POST" })
     // `/category/<slug>`) usuwa - albo, gdy mają dzieci, zamienia w nagłówek bez
     // linku - wyzwalacz `categories_sync_menu_items` w tej samej transakcji,
     // wyłącznie w menu najemcy kategorii (migracja 20261011090000).
-    const { error } = await supabase.from("categories").delete().eq("id", data.id);
+    const { data: deleted, error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", data.id)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!deleted?.length) {
+      throw new Error("Delete rejected - you do not have permission to delete this category");
+    }
     await audit(supabase, tenantId, "category.delete", "category", data.id);
     return { ok: true as const };
   });
@@ -1826,8 +1828,15 @@ export const deleteTag = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const tenantId = await resolveTenant(supabase, userId);
-    const { error } = await supabase.from("tags").delete().eq("id", data.id);
+    const { data: deleted, error } = await supabase
+      .from("tags")
+      .delete()
+      .eq("id", data.id)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!deleted?.length) {
+      throw new Error("Delete rejected - you do not have permission to delete this tag");
+    }
     await audit(supabase, tenantId, "tag.delete", "tag", data.id);
     return { ok: true as const };
   });

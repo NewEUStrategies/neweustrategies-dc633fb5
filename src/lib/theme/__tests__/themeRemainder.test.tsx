@@ -8,18 +8,12 @@
 // czy font własny w ogóle się załaduje i czy nagłówki mają skalę.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { renderHook, waitFor, act } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const h = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
-  upsertError: null as { message: string } | null,
-  upserts: [] as Array<Record<string, unknown>>,
-  toastSuccess: vi.fn(),
-  toastFail: vi.fn(),
-  notifySuccess: vi.fn(),
   notifyError: vi.fn(),
-  commits: [] as Array<{ key: string; value: unknown }>,
   storage: {
     uploads: [] as Array<{ path: string; contentType?: string }>,
     uploadError: null as { message: string } | null,
@@ -28,12 +22,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => ({
-      upsert: async (payload: Record<string, unknown>) => {
-        h.upserts.push(payload);
-        return { error: h.upsertError };
-      },
-    }),
     storage: {
       from: () => ({
         upload: async (path: string, _file: File, opts?: { contentType?: string }) => {
@@ -45,20 +33,11 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastFail } }));
-vi.mock("@/lib/notify", () => ({
-  notifySuccess: h.notifySuccess,
-  notifyError: h.notifyError,
-}));
+vi.mock("@/lib/notify", () => ({ notifySuccess: vi.fn(), notifyError: h.notifyError }));
 vi.mock("@/lib/useSiteSetting", () => ({
   siteSettingsQueryOptions: {
     queryKey: ["site_settings_public", "all"],
     queryFn: async () => h.settings,
-  },
-  // Zapis rozmiarów czcionek idzie przez wspólną procedurę podmiany
-  // optymistycznej z refetchem; tutaj zapisujemy tylko fakt jej wywołania.
-  commitSiteSettingWrite: async (_qc: unknown, key: string, value: unknown) => {
-    h.commits.push({ key, value });
   },
 }));
 
@@ -66,7 +45,6 @@ import {
   CAROUSEL_DEFAULTS,
   resolveCarouselSettings,
   useCarouselDefaults,
-  useSaveCarouselDefaults,
 } from "@/lib/theme/carouselDefaults";
 import { customFontsCss, fontFaceCss, type CustomFont } from "@/lib/theme/customFonts";
 import { slugifyFontName, uploadCustomFont } from "@/lib/theme/customFontUpload";
@@ -74,8 +52,9 @@ import {
   FONT_SIZES_DEFAULTS,
   HEADING_LEVELS,
   fontSizesToCss,
-  useFontSizes,
-  useSaveFontSizes,
+  fontSizesFromRaw,
+  isFontSizesReadable,
+  validateFontSizes,
 } from "@/lib/theme/fontSizes";
 import { buildTypographyPatch, type TypographyPostInput } from "@/lib/theme/typographyApply";
 
@@ -87,12 +66,9 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   h.settings = {};
-  h.upsertError = null;
-  h.upserts.length = 0;
-  h.commits.length = 0;
+  h.notifyError.mockReset();
   h.storage.uploads.length = 0;
   h.storage.uploadError = null;
-  for (const fn of [h.toastSuccess, h.toastFail, h.notifySuccess, h.notifyError]) fn.mockReset();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
@@ -157,37 +133,6 @@ describe("useCarouselDefaults", () => {
     h.settings = { carousel_defaults: { intervalMs: 50 } };
     const { result } = renderHook(() => useCarouselDefaults(), { wrapper });
     await waitFor(() => expect(result.current.data).toEqual(CAROUSEL_DEFAULTS));
-  });
-});
-
-describe("useSaveCarouselDefaults", () => {
-  it("zapisuje, odświeża cache publiczny i potwierdza", async () => {
-    const spy = vi.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useSaveCarouselDefaults(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ ...CAROUSEL_DEFAULTS, intervalMs: 8000 });
-    });
-
-    expect(h.upserts[0]).toMatchObject({ key: "carousel_defaults" });
-    expect(queryClient.getQueryData(["site_settings", "carousel_defaults"])).toMatchObject({
-      intervalMs: 8000,
-    });
-    expect(spy).toHaveBeenCalledWith({ queryKey: ["site_settings_public", "all"] });
-    // Przez leniwy most, nie sonnera wprost - moduł bywa wklejany do wejścia.
-    expect(h.notifySuccess).toHaveBeenCalledWith("Zapisano domyślne ustawienia karuzeli");
-    expect(h.toastSuccess).not.toHaveBeenCalled();
-  });
-
-  it("błąd zapisu daje komunikat i nie podmienia cache", async () => {
-    h.upsertError = { message: "brak uprawnień" };
-    const { result } = renderHook(() => useSaveCarouselDefaults(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync(CAROUSEL_DEFAULTS).catch(() => undefined);
-    });
-
-    expect(h.notifyError).toHaveBeenCalledWith("brak uprawnień");
-    expect(h.toastFail).not.toHaveBeenCalled();
-    expect(queryClient.getQueryData(["site_settings", "carousel_defaults"])).toBeUndefined();
   });
 });
 
@@ -384,47 +329,26 @@ describe("fontSizesToCss", () => {
   });
 });
 
-describe("useFontSizes / useSaveFontSizes", () => {
-  it("brak ustawienia daje wartości domyślne", async () => {
-    const { result } = renderHook(() => useFontSizes(), { wrapper });
-    await waitFor(() => expect(result.current.data).toEqual(FONT_SIZES_DEFAULTS));
+describe("fontSizesFromRaw / validateFontSizes", () => {
+  it("brak ustawienia daje wartości domyślne", () => {
+    expect(fontSizesFromRaw(undefined)).toEqual(FONT_SIZES_DEFAULTS);
   });
 
-  it("zapis WALIDUJE wartości schematem przed wysłaniem do bazy", async () => {
-    // Zapis idzie przez `commitSiteSettingWrite` (podmiana optymistyczna +
-    // refetch), ale najpierw przez schemat - rozmiar spoza zakresu nie może
-    // trafić do tokenów serwowanych na każdej stronie.
-    const { result } = renderHook(() => useSaveFontSizes(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync(FONT_SIZES_DEFAULTS);
-    });
-
-    expect(h.upserts[0]).toMatchObject({ key: "font_sizes" });
-    expect(h.commits[0]).toMatchObject({ key: "font_sizes" });
-    expect(h.notifySuccess).toHaveBeenCalledWith("Zapisano rozmiary czcionek");
+  it("wiersz spoza zakresu spada na domyślne i jest rozpoznawany jako nieczytelny", () => {
+    const broken = { body: { size: 999 } };
+    expect(fontSizesFromRaw(broken)).toEqual(FONT_SIZES_DEFAULTS);
+    expect(isFontSizesReadable(broken)).toBe(false);
+    expect(isFontSizesReadable({ body: { size: 17 } })).toBe(true);
   });
 
-  it("ODRZUCA rozmiar spoza dozwolonego zakresu", async () => {
-    const { result } = renderHook(() => useSaveFontSizes(), { wrapper });
-    const broken = {
-      ...FONT_SIZES_DEFAULTS,
-      body: { ...FONT_SIZES_DEFAULTS.body, size: 999 },
-    };
-    await act(async () => {
-      await result.current.mutateAsync(broken).catch(() => undefined);
-    });
-
-    expect(h.upserts).toHaveLength(0);
-    expect(h.notifyError).toHaveBeenCalled();
-  });
-
-  it("błąd zapisu daje komunikat zamiast cichej porażki", async () => {
-    h.upsertError = { message: "odmowa" };
-    const { result } = renderHook(() => useSaveFontSizes(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync(FONT_SIZES_DEFAULTS).catch(() => undefined);
-    });
-    expect(h.notifyError).toHaveBeenCalledWith("odmowa");
+  it("szkic z rozmiarem spoza zakresu nie przechodzi walidacji zapisu", () => {
+    expect(() =>
+      validateFontSizes({
+        ...FONT_SIZES_DEFAULTS,
+        body: { ...FONT_SIZES_DEFAULTS.body, size: 999 },
+      }),
+    ).toThrow();
+    expect(validateFontSizes(FONT_SIZES_DEFAULTS)).toEqual(FONT_SIZES_DEFAULTS);
   });
 });
 

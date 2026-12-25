@@ -5,6 +5,7 @@
 // best-effort po sukcesie), usuwanie (metadane + obiekt storage). Publiczne
 // pobranie idzie osobno przez server fn z podpisanym URL-em; tutaj tylko
 // zarządzanie (staff, RLS).
+import { confirmDialog } from "@/lib/appDialogs";
 import { useMemo, useState, type ChangeEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -249,9 +250,15 @@ function AdminLibraryPage() {
                     className="h-8 w-8 text-muted-foreground hover:text-destructive"
                     aria-label={t("adminLibrary.deleteResource")}
                     disabled={removeResource.isPending}
-                    onClick={() => {
+                    onClick={async () => {
                       const title = lang === "pl" ? r.title_pl : r.title_en;
-                      if (confirm(t("adminLibrary.confirmDeleteResource", { title }))) {
+                      if (
+                        await confirmDialog({
+                          title: t("adminLibrary.confirmDeleteResource", { title }),
+                          destructive: true,
+                          confirmLabel: t("admin.delete"),
+                        })
+                      ) {
                         removeResource.mutate({ id: r.id, filePath: r.file_path });
                       }
                     }}
@@ -266,6 +273,19 @@ function AdminLibraryPage() {
       )}
     </div>
   );
+}
+
+/**
+ * Jedna pozycja na RANGĘ, nie na warstwę: zapisywana jest sama ranga, więc
+ * warstwy o tej samej randze (Członek, Student) to jeden wybór. Osobne pozycje
+ * o wspólnej wartości Radix sklejał w polu w jeden napis bez odstępu.
+ */
+function rankOptions(tiers: MembershipTierRow[], lang: Lang): { rank: number; names: string }[] {
+  const byRank = new Map<number, string[]>();
+  for (const tier of tiers) {
+    byRank.set(tier.rank, [...(byRank.get(tier.rank) ?? []), tierName(tier, lang)]);
+  }
+  return [...byRank].map(([rank, names]) => ({ rank, names: names.join(" / ") }));
 }
 
 // ---------------------------------------------------------------------------
@@ -305,6 +325,7 @@ function ResourceFields({
         <div>
           <Label className="text-xs">{t("adminLibrary.descriptionPl")}</Label>
           <Textarea
+            aria-label={t("adminLibrary.descriptionPl")}
             rows={2}
             value={value.description_pl}
             onChange={(e) => onChange({ description_pl: e.target.value })}
@@ -313,6 +334,7 @@ function ResourceFields({
         <div>
           <Label className="text-xs">{t("adminLibrary.descriptionEn")}</Label>
           <Textarea
+            aria-label={t("adminLibrary.descriptionEn")}
             rows={2}
             value={value.description_en}
             onChange={(e) => onChange({ description_en: e.target.value })}
@@ -326,7 +348,7 @@ function ResourceFields({
             value={value.category}
             onValueChange={(v) => onChange({ category: v as ResourceCategory })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("adminLibrary.category")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -344,13 +366,13 @@ function ResourceFields({
             value={String(value.min_tier_rank)}
             onValueChange={(v) => onChange({ min_tier_rank: Number(v) })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("adminLibrary.requiredTier")}>
               <SelectValue placeholder={t("adminLibrary.selectTier")} />
             </SelectTrigger>
             <SelectContent>
-              {tierOptions.map((t) => (
-                <SelectItem key={t.id} value={String(t.rank)}>
-                  {t.rank} · {tierName(t, lang)}
+              {rankOptions(tierOptions, lang).map((option) => (
+                <SelectItem key={option.rank} value={String(option.rank)}>
+                  {option.rank} · {option.names}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -364,6 +386,7 @@ function ResourceFields({
         <div>
           <Label className="text-xs">{t("adminLibrary.sortOrder")}</Label>
           <Input
+            aria-label={t("adminLibrary.sortOrder")}
             type="number"
             value={value.sort_order}
             onChange={(e) => onChange({ sort_order: Number(e.target.value) || 0 })}

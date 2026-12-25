@@ -84,10 +84,13 @@ function fakeSupabase(row: CategoryRow) {
           update(patch: Record<string, unknown>) {
             patches.push(patch);
             return {
-              eq: async (_column: string, id: string) => {
-                if (id === row.id) Object.assign(row, patch);
-                return { error: null };
-              },
+              eq: (_column: string, id: string) => ({
+                select: async () => {
+                  if (id !== row.id) return { data: [], error: null };
+                  Object.assign(row, patch);
+                  return { data: [{ id }], error: null };
+                },
+              }),
             };
           },
         };

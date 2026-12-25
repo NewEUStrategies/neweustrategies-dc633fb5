@@ -197,6 +197,15 @@ export function FooterAnalyticsPanel() {
             />
           </div>
 
+          {q.data?.capped ? (
+            <p className="text-xs text-muted-foreground">
+              {t("adminAnalytics.footer.cappedNote", {
+                sampled: (q.data.sampled ?? 0).toLocaleString(locale),
+                total: q.data.totals.total.toLocaleString(locale),
+              })}
+            </p>
+          ) : null}
+
           <Card className="p-3">
             <div className="flex items-center justify-between gap-3 mb-3">
               <div className="text-sm font-semibold">{t("adminAnalytics.footer.topLinks")}</div>

@@ -21,7 +21,10 @@ const h = vi.hoisted(() => ({
   current: null as unknown,
   toast: null as unknown,
   upsertArgs: [] as unknown[],
+  serverRows: [] as { key: string; value: unknown }[],
   upsertError: null as unknown,
+  isAdmin: true,
+  refreshServer: vi.fn(),
 }));
 
 vi.mock("sonner", async () => {
@@ -38,8 +41,22 @@ vi.mock("@/integrations/supabase/client", () => ({
         h.upsertArgs.push(args);
         return { error: h.upsertError };
       },
+      // Odczyt zbiorczej mapy ustawień: serwer oddaje jeszcze STARĄ wartość.
+      select: async () => ({ data: h.serverRows, error: null }),
     }),
   },
+}));
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({
+    loading: false,
+    isAdmin: h.isAdmin,
+    isSuperAdmin: false,
+    roles: [h.isAdmin ? "admin" : "editor"],
+  }),
+}));
+vi.mock("@/lib/admin/siteSettingsCache.functions", () => ({
+  refreshServerSettings: h.refreshServer,
 }));
 
 vi.mock("@/lib/admin/useSiteSettingsRevisions", () => ({
@@ -48,11 +65,19 @@ vi.mock("@/lib/admin/useSiteSettingsRevisions", () => ({
 
 vi.mock("@/lib/cookieBanner/config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cookieBanner/config")>();
-  return { ...actual, useCookieBannerConfig: () => h.current ?? actual.COOKIE_BANNER_DEFAULTS };
+  return {
+    ...actual,
+    useCookieBannerConfig: () => {
+      // Test ustawia wartość wprost albo zostawia PRAWDZIWY odczyt mapy ustawień.
+      const live = actual.useCookieBannerConfig();
+      return h.current ?? live;
+    },
+  };
 });
 
 import { CookieVersionsPane } from "@/components/admin/versions/organisms/CookieVersionsPane";
 import { COOKIE_BANNER_DEFAULTS, COOKIE_BANNER_SETTINGS_KEY } from "@/lib/cookieBanner/config";
+import { resetPendingWrites, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 
 type Mock = ReturnType<typeof vi.fn>;
 const toast = () => h.toast as Record<string, Mock>;
@@ -71,7 +96,11 @@ beforeEach(() => {
   h.revisions = [];
   h.current = null;
   h.upsertArgs = [];
+  h.serverRows = [];
   h.upsertError = null;
+  h.isAdmin = true;
+  h.refreshServer.mockReset();
+  resetPendingWrites();
   for (const fn of Object.values(toast())) fn.mockReset();
 });
 
@@ -233,22 +262,43 @@ describe("CookieVersionsPane - przywracanie", () => {
     expect(options).toMatchObject({ onConflict: "tenant_id,key" });
   });
 
-  it("po przywróceniu odświeża USTAWIENIA i HISTORIĘ", async () => {
-    // Sam zapis bez inwalidacji zostawiłby panel pokazujący stare wartości
-    // jako „wersję aktywną".
-    h.revisions = [revision()];
+  it("po przywróceniu „Wersja aktywna” pokazuje PRZYWRÓCONĄ konfigurację", async () => {
+    // Unieważniany był klucz, którego nikt nie czyta, więc panel zostawał przy
+    // konfiguracji sprzed przywrócenia - także gdy serwer oddaje ją z cache.
+    const withTitle = (title: string) => ({
+      ...COOKIE_BANNER_DEFAULTS,
+      copy: { ...COOKIE_BANNER_DEFAULTS.copy, pl: { ...COOKIE_BANNER_DEFAULTS.copy.pl, title } },
+    });
+    const live = { key: COOKIE_BANNER_SETTINGS_KEY, value: withTitle("Tytuł obecny") };
+    h.serverRows = [live];
+    h.revisions = [revision({ value: withTitle("Tytuł z historii") })];
     const { queryClient } = renderWithQueryClient(<CookieVersionsPane lang="pl" />);
+    await screen.findByText("Tytuł obecny");
     const spy = vi.spyOn(queryClient, "invalidateQueries");
-    fireEvent.click(screen.getByText("Anna Kowalska"));
 
+    fireEvent.click(screen.getByText("Anna Kowalska"));
     fireEvent.click(screen.getByText("Przywróć tę wersję"));
 
     await waitFor(() => expect(toast().success).toHaveBeenCalledWith("Przywrócono wersję bannera"));
-    const keys = spy.mock.calls.map((c) =>
-      JSON.stringify((c[0] as { queryKey: unknown }).queryKey),
-    );
-    expect(keys).toContain(JSON.stringify(["site-setting", COOKIE_BANNER_SETTINGS_KEY]));
-    expect(keys).toContain(JSON.stringify(["site_settings_revisions"]));
+    // Panel wraca na „Wersję aktywną", która niesie już przywróconą treść.
+    expect(screen.queryByText("Przywróć tę wersję")).toBeNull();
+    expect(screen.getByText("Tytuł z historii")).toBeInTheDocument();
+    expect(screen.queryByText("Tytuł obecny")).toBeNull();
+    expect(queryClient.getQueryData(siteSettingsQueryOptions.queryKey)).toMatchObject({
+      [COOKIE_BANNER_SETTINGS_KEY]: { copy: { pl: { title: "Tytuł z historii" } } },
+    });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["site_settings_revisions"] });
+    expect(h.refreshServer).toHaveBeenCalledTimes(1);
+  });
+
+  it("rola bez prawa zapisu ogląda wersje, ale nie przywraca - i widzi powód", () => {
+    h.isAdmin = false;
+    h.revisions = [revision()];
+    renderWithQueryClient(<CookieVersionsPane lang="pl" />);
+    fireEvent.click(screen.getByText("Anna Kowalska"));
+
+    expect(screen.getByRole("button", { name: "Przywróć tę wersję" })).toBeDisabled();
+    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
   it("nieudane przywrócenie pokazuje BŁĄD i nie melduje sukcesu", async () => {

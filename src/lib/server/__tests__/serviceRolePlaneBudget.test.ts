@@ -44,10 +44,16 @@ const state = vi.hoisted(() => ({
   }>,
 }));
 
-function respond(rows: unknown[]): Promise<{ data: unknown[]; error: null }> {
+function respond(
+  rows: unknown[],
+  from = 0,
+  to = rows.length,
+): Promise<{ data: unknown[]; error: null; count: number }> {
   if (state.mode === "hang") return new Promise(() => {});
   if (state.mode === "error") return Promise.reject(new Error("PostgREST unreachable"));
-  return Promise.resolve({ data: rows, error: null });
+  // Najwyżej 1000 wierszy na odpowiedź - jak PostgREST na produkcji.
+  const data = rows.slice(from, Math.min(to + 1, from + 1000));
+  return Promise.resolve({ data, error: null, count: rows.length });
 }
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -58,7 +64,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           ? { limit: () => respond(state.tenants) }
           : {
               eq: () => ({
-                eq: () => ({ limit: () => respond(state.redirects) }),
+                eq: () => ({
+                  order: () => ({
+                    range: (from: number, to: number) => respond(state.redirects, from, to),
+                  }),
+                }),
               }),
             },
     }),

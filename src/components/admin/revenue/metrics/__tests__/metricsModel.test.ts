@@ -103,6 +103,17 @@ describe("powody braków", () => {
     });
   });
 
+  it("początek księgi z RPC to pełny znacznik czasu - ten sam powód, w lokalnym dniu", () => {
+    // `admin_revenue_snapshot.data_since` jest `timestamptz`; arytmetyka na
+    // „01T10:15:00+00:00" dawała NaN i `RangeError: Invalid time value`.
+    const m = model(metricsSnapshot("admin", { dataSince: "2026-03-01T10:15:00.123456+00:00" }));
+    expect(m.missing.get("net_revenue_retention")).toEqual({
+      kind: "history",
+      since: "2026-03-01",
+      full: "2027-03-01",
+    });
+  });
+
   it("churn roczny poza oknem 12 miesięcy - powód „wybierz 12 miesięcy”", () => {
     const m = model(metricsSnapshot("admin"));
     expect(m.missing.get("logo_churn_annual")).toEqual({ kind: "full_year" });

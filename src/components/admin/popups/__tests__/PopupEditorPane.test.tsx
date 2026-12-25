@@ -10,7 +10,7 @@
 //   * przełączenie statusu na „aktywny" bez zapisu -> popup, o którym operator
 //     myśli, że działa.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 interface PopupRecord {
   id: string;
@@ -26,6 +26,13 @@ const env = vi.hoisted(() => ({
   saveOk: true,
   saved: [] as Record<string, unknown>[],
   guardWith: [] as boolean[],
+  failed: false,
+  retry: vi.fn(),
+  canEdit: true,
+}));
+vi.mock("@/lib/admin/settingsAccess", () => ({ useCanSaveSettings: () => env.canEdit }));
+vi.mock("@/components/builder/organisms/BuilderRenderer", () => ({
+  BuilderRenderer: () => <div data-testid="podglad-popupu" />,
 }));
 
 vi.mock("@/lib/builder/popups", async (importOriginal) => {
@@ -35,6 +42,9 @@ vi.mock("@/lib/builder/popups", async (importOriginal) => {
     usePopupEditor: () => ({
       popup: env.popup,
       loading: env.loading,
+      failed: env.failed,
+      retrying: false,
+      retry: env.retry,
       save: async (patch: Record<string, unknown>) => {
         env.saved.push(patch);
         return env.saveOk;
@@ -128,6 +138,8 @@ beforeAll(async () => {
 beforeEach(() => {
   env.popup = popupRecord();
   env.loading = false;
+  env.failed = false;
+  env.canEdit = true;
   env.saveOk = true;
   env.saved = [];
   env.guardWith = [];
@@ -161,6 +173,29 @@ describe("stany wczytywania", () => {
     expect(screen.getByText(P("backToList")).closest("a")?.getAttribute("href")).toBe(
       "/admin/popups",
     );
+  });
+
+  it("AWARIA odczytu to nie „nie znaleziono” - daje ponowienie", () => {
+    env.popup = null;
+    env.failed = true;
+    render(<PopupEditorPane popupId="popup-1" />);
+    expect(screen.queryByText(P("notFound"))).toBeNull();
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
+    expect(env.retry).toHaveBeenCalled();
+  });
+
+  it("AUTOR widzi popup tylko do odczytu: bez zapisu, buildera i czynnych pól", () => {
+    env.canEdit = false;
+    render(<PopupEditorPane popupId="popup-1" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Powitalny");
+    expect(screen.getByRole("status").textContent).not.toBe("");
+    expect(screen.getByTestId("podglad-popupu")).toBeTruthy();
+    expect(screen.queryByTestId("builder")).toBeNull();
+    expect(screen.queryByText(P("save"))).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: P("tabSettings") }));
+    for (const field of screen.getAllByRole("switch")) expect(field).toBeDisabled();
+    for (const field of screen.getAllByRole("combobox")) expect(field).toBeDisabled();
+    expect(guardActive()).toBe(false);
   });
 
   it("„ładowanie” pokazuje się TYLKO w trakcie wczytywania", () => {
@@ -376,7 +411,7 @@ describe("zakładki i builder", () => {
   it("nagłówek daje powrót do listy popupów", async () => {
     await mount();
 
-    const back = screen.getByText(P("title")).closest("a");
+    const back = screen.getByText(P("backToList")).closest("a");
     expect(back?.getAttribute("href")).toBe("/admin/popups");
     // To link, nie przycisk - operator może otworzyć listę w nowej karcie.
     expect(back?.tagName).toBe("A");

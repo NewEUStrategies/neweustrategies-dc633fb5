@@ -29,6 +29,11 @@ const h = vi.hoisted(() => {
   const state = {
     configured: { current: true },
     hasRole: { current: true as unknown },
+    /** Czy konto MA zweryfikowany drugi składnik (`has_verified_mfa`). */
+    hasMfa: { current: false as unknown },
+    mfaError: { current: null as { message: string } | null },
+    /** `aal` w tokenie bieżącego żądania; `null` = żądanie bez tokenu. */
+    aal: { current: null as string | null },
     // Najemca wołającego czytany z `profiles` - ta sama płaszczyzna, po której
     // autoryzuje `has_role` (`current_tenant_id()` czyta to samo pole).
     tenant: { current: "tenant-alfa" as unknown },
@@ -126,11 +131,13 @@ const h = vi.hoisted(() => {
     },
     rpc: (fn: string, args?: Record<string, unknown>) => {
       state.rpc(fn, args);
-      return Promise.resolve(
-        fn === "current_tenant_id"
-          ? { data: state.tenant.current, error: null }
-          : { data: state.hasRole.current, error: null },
-      );
+      if (fn === "current_tenant_id") {
+        return Promise.resolve({ data: state.tenant.current, error: null });
+      }
+      if (fn === "has_verified_mfa") {
+        return Promise.resolve({ data: state.hasMfa.current, error: state.mfaError.current });
+      }
+      return Promise.resolve({ data: state.hasRole.current, error: null });
     },
   };
 
@@ -224,6 +231,17 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => h.supabaseAdmin })
 // zakres bierze się z profilu. Atrapa oddaje samo wiązanie domeny, bez
 // fallbacku na najemcę domyślnego (to rozróżnienie trzyma przy życiu dev
 // i podgląd - patrz `src/lib/server/callerTenant.server.ts`).
+// Żądanie, z którego bramka czyta `aal`. Podmieniamy GRANICĘ frameworka, nie
+// `requestAal.server` - dekodowanie tokenu jest częścią dowodu.
+vi.mock("@tanstack/react-start/server", () => ({
+  getRequest: () => {
+    if (h.aal.current === null) return undefined;
+    const payload = Buffer.from(JSON.stringify({ aal: h.aal.current })).toString("base64url");
+    return new Request("https://panel.example.test/_serverFn/x", {
+      headers: { authorization: `Bearer naglowek.${payload}.podpis` },
+    });
+  },
+}));
 vi.mock("@/lib/http/requestHost", () => ({
   currentTenantHost: async () => "panel.example.test",
 }));
@@ -290,6 +308,9 @@ beforeEach(() => {
   vi.stubEnv("LOVABLE_API_KEY", "platforma-syntetyczna");
   h.configured.current = true;
   h.hasRole.current = true;
+  h.hasMfa.current = false;
+  h.mfaError.current = null;
+  h.aal.current = null;
   h.tenant.current = TENANT;
   h.binding.current = null;
   h.rpc.mockReset();
@@ -388,6 +409,48 @@ describe("assertSuperAdmin - bramka uzgadniania i ponowienia z dziennika", () =>
   });
 });
 
+describe("drugi składnik w bramkach rozliczeń", () => {
+  // CO BYŁO ZŁE. Funkcje rozliczeń stoją na samym `requireSupabaseAuth`, więc
+  // sesja `aal1` (samo hasło) administratora z włączonym MFA czytała wpłaty
+  // i ponawiała zdarzenia operatora, podczas gdy reszta panelu odmawiała.
+  const GATES = [
+    { name: "assertAdmin", gate: assertAdmin, label: "billing admin" },
+    { name: "assertSuperAdmin", gate: assertSuperAdmin, label: "billing super admin" },
+  ] as const;
+
+  it.each(GATES)("$name: konto z MFA na sesji aal1 dostaje `mfa_required`", async (row) => {
+    h.hasMfa.current = true;
+
+    for (const aal of ["aal1", null]) {
+      h.aal.current = aal;
+      h.chains.length = 0;
+      await expect(row.gate(adminClient(), "user-admin")).rejects.toThrow(
+        `Forbidden: mfa_required - verify your second factor (aal2) to perform ${row.label} actions`,
+      );
+      // Odmowa PRZED odczytem najemcy.
+      expect(h.chains).toHaveLength(0);
+    }
+  });
+
+  it.each(GATES)("$name: sesja aal2 przechodzi bez pytania o MFA", async ({ gate }) => {
+    h.hasMfa.current = true;
+    h.aal.current = "aal2";
+
+    await expect(gate(adminClient(), "user-admin")).resolves.toEqual({ tenantId: TENANT });
+    expect(h.rpc.mock.calls.map((call) => call[0])).toEqual(["has_role"]);
+  });
+
+  it.each(GATES)("$name: brak odpowiedzi o MFA to odmowa", async ({ gate }) => {
+    h.mfaError.current = { message: "timeout" };
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(gate(adminClient(), "user-admin")).rejects.toThrow(
+      "Forbidden: could not verify MFA status (timeout)",
+    );
+    log.mockRestore();
+  });
+});
+
 describe("assertAdminWithTenant - bramka, która ODDAJE najemcę", () => {
   // CO BYŁO ZŁE. Bramka zwracała `void`, więc handler musiał pamiętać
   // o zakresie najemcy z własnej głowy - i nie pamiętał: kondycja dziennika
@@ -407,8 +470,9 @@ describe("assertAdminWithTenant - bramka, która ODDAJE najemcę", () => {
       tenantId: TENANT,
     });
 
-    // Jedno RPC: rola. Najemca czytany jest z `profiles`, a nie osobną funkcją.
-    expect(h.rpc.mock.calls.map((call) => call[0])).toEqual(["has_role"]);
+    // Rola, potem drugi składnik. Najemca czytany jest z `profiles`, a nie
+    // osobną funkcją.
+    expect(h.rpc.mock.calls.map((call) => call[0])).toEqual(["has_role", "has_verified_mfa"]);
     expect(h.chains.map((chain) => chain.table)).toEqual(["profiles"]);
     expect(h.chains[0]?.filters).toEqual([["id", "user-admin"]]);
   });

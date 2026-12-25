@@ -24,6 +24,8 @@ import {
   normalizeSourcePath,
   normalizeTargetPath,
   serializeRedirectsCsv,
+  type RedirectCsvIssueReason,
+  type RedirectCsvResult,
   type RedirectStatusCode,
 } from "@/lib/seo/redirects";
 
@@ -75,12 +77,15 @@ export const REDIRECTS_LIST_COLUMNS =
   "id, source_path, target_path, status_code, is_enabled, source, note, hit_count, last_hit_at, created_at";
 
 /**
- * Sufit listy reguł. Panel NIE stronicuje, więc ta liczba jest jedyną
- * granicą: instalacja po migracji z WordPressa potrafi mieć kilka tysięcy
- * przekierowań, a wiersze ponad limitem po prostu nie istnieją dla filtra,
- * eksportu CSV i licznika „X / Y” w nagłówku.
+ * Strona odczytu listy reguł. API oddaje najwyżej 1000 wierszy na zapytanie,
+ * więc dawny sufit 2000 był w praktyce tysiącem: reguły ponad nim nie istniały
+ * dla filtra, licznika „X / Y” i eksportu CSV - czyli kopia zapasowa mapy
+ * przekierowań milcząco gubiła resztę. Lista czyta wszystkie strony.
  */
-export const REDIRECTS_LIST_LIMIT = 2000;
+export const REDIRECTS_PAGE_SIZE = 1000;
+
+/** Tyle wierszy tabela pokazuje naraz; resztę odsłania „Pokaż więcej”. */
+export const REDIRECTS_VISIBLE_STEP = 200;
 
 /** Kolumny monitora 404. */
 export const HITS_404_COLUMNS = "path, hits, first_seen, last_seen, last_referrer";
@@ -97,17 +102,45 @@ export const HITS_404_LIMIT = 300;
 export interface RedirectsQueryBuilder<Self> {
   order(column: string, options: { ascending: boolean }): Self;
   limit(count: number): Self;
+  range(from: number, to: number): Self;
 }
 
 /**
- * Porządek i sufit listy reguł: NAJNOWSZE NA GÓRZE.
+ * Jedna strona listy reguł: NAJNOWSZE NA GÓRZE.
  *
  * Sortowanie po `created_at` malejąco, a nie po `source_path`, bo panel jest
  * używany zaraz po dodaniu reguły („czy się zapisała?”) - przy porządku
  * alfabetycznym świeży wpis lądowałby w losowym miejscu tysiąca wierszy.
+ * Drugi klucz `id`, bo import CSV zapisuje setki reguł z jedną datą, a bez
+ * porządku unikalnego strony gubią i powtarzają takie wiersze.
  */
-export function applyRedirectsListQuery<B extends RedirectsQueryBuilder<B>>(q: B): B {
-  return q.order("created_at", { ascending: false }).limit(REDIRECTS_LIST_LIMIT);
+export function applyRedirectsListQuery<B extends RedirectsQueryBuilder<B>>(q: B, from = 0): B {
+  return q
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, from + REDIRECTS_PAGE_SIZE - 1);
+}
+
+/**
+ * Wszystkie reguły, strona po stronie. Następna strona zaczyna się od liczby
+ * wierszy już ODDANYCH, więc niższy limit API nie zrobi dziury. Błąd strony
+ * przerywa odczyt: lista bez części reguł wyglądałaby jak komplet.
+ */
+export async function readAllRedirects(
+  readPage: (from: number) => PromiseLike<{
+    data: RedirectRow[] | null;
+    error: unknown;
+    count?: number | null;
+  }>,
+): Promise<RedirectRow[]> {
+  const rows: RedirectRow[] = [];
+  for (;;) {
+    const page = await readPage(rows.length);
+    if (page.error) throw page.error;
+    const received = page.data ?? [];
+    rows.push(...received);
+    if (received.length === 0 || rows.length >= (page.count ?? rows.length)) return rows;
+  }
 }
 
 /**
@@ -446,3 +479,115 @@ export function importSkippedSuffix(issueCount: number, language: string | undef
   if (issueCount <= 0) return "";
   return ` (${issueCount} ${SKIPPED_ROWS_LABELS[uiLang(language)]})`;
 }
+
+/** Powody pominięcia wiersza CSV - po jednym zdaniu, bo mówią, co poprawić w pliku. */
+const CSV_ISSUE_LABELS: Readonly<Record<UiLang, Readonly<Record<RedirectCsvIssueReason, string>>>> =
+  {
+    pl: {
+      invalid_source: "nieprawidłowy stary adres",
+      invalid_target: "nieprawidłowy cel albo cel na obcej domenie",
+      invalid_status: "nieobsługiwany kod (dozwolone: 301, 302, 307, 308, 410)",
+      self_redirect: "cel jest taki sam jak stary adres",
+      loop: "reguła zamyka pętlę przekierowań",
+    },
+    en: {
+      invalid_source: "invalid old address",
+      invalid_target: "invalid target or a target on a foreign domain",
+      invalid_status: "unsupported code (allowed: 301, 302, 307, 308, 410)",
+      self_redirect: "the target is the same as the old address",
+      loop: "the rule closes a redirect loop",
+    },
+  };
+
+const CSV_LINE_LABEL: Readonly<Record<UiLang, string>> = { pl: "Wiersz", en: "Line" };
+
+/** „Wiersz 12: reguła zamyka pętlę przekierowań (/a/* -> /b/* -> /a/*)”. */
+export function csvIssueText(
+  issue: RedirectCsvResult["issues"][number],
+  language: string | undefined,
+): string {
+  const lang = uiLang(language);
+  const detail = issue.detail ? ` (${issue.detail})` : "";
+  return `${CSV_LINE_LABEL[lang]} ${issue.line}: ${CSV_ISSUE_LABELS[lang][issue.reason]}${detail}`;
+}
+
+/** Odmowy serwera, które redaktor ma zrozumieć bez znajomości kodu. */
+const SERVER_ERROR_LABELS: Readonly<Record<string, Readonly<Record<UiLang, string>>>> = {
+  "Invalid source path": {
+    pl: "Nieprawidłowy stary adres.",
+    en: "The old address is invalid.",
+  },
+  "Invalid target path": {
+    pl: "Nieprawidłowy cel albo cel na obcej domenie.",
+    en: "The target is invalid or points at a foreign domain.",
+  },
+  "Redirect cannot point at itself": {
+    pl: "Cel jest taki sam jak stary adres.",
+    en: "The target is the same as the old address.",
+  },
+  "Redirect not found or access denied": {
+    pl: "Nic nie zmieniono: tej reguły już nie ma albo nie masz do niej dostępu. Odśwież listę.",
+    en: "Nothing changed: this rule is gone or you have no access to it. Refresh the list.",
+  },
+  "404 entry not found or access denied": {
+    pl: "Nic nie usunięto: tego wpisu już nie ma albo nie masz do niego dostępu.",
+    en: "Nothing was removed: this entry is gone or you have no access to it.",
+  },
+};
+
+const LOOP_ERROR_PREFIX = "Redirect loop: ";
+
+const LOOP_ERROR_LABELS: Readonly<Record<UiLang, (trace: string) => string>> = {
+  pl: (trace) =>
+    `Ta reguła tworzy pętlę: ${trace}. Zmień cel albo wyłącz jedną z reguł pętli - nic nie zapisano.`,
+  en: (trace) =>
+    `This rule creates a loop: ${trace}. Change the target or turn off one of the looping rules - nothing was saved.`,
+};
+
+/** Komunikat błędu mutacji w języku panelu; nieznany błąd wraca surowy. */
+export function redirectErrorText(error: unknown, language: string | undefined): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const lang = uiLang(language);
+  if (message.startsWith(LOOP_ERROR_PREFIX)) {
+    return LOOP_ERROR_LABELS[lang](message.slice(LOOP_ERROR_PREFIX.length));
+  }
+  return SERVER_ERROR_LABELS[message]?.[lang] ?? message;
+}
+
+/** Napisy stanów listy, których słownik panelu jeszcze nie ma. */
+export const REDIRECTS_SCREEN_COPY: Readonly<
+  Record<
+    UiLang,
+    Readonly<{
+      loading: string;
+      loadFailed: string;
+      retry: string;
+      nothingImported: string;
+      skippedTitle: string;
+      close: string;
+      showMore: (left: number) => string;
+      top404: (shown: number, total: number) => string;
+    }>
+  >
+> = {
+  pl: {
+    loading: "Ładowanie…",
+    loadFailed: "Nie udało się wczytać danych.",
+    retry: "Spróbuj ponownie",
+    nothingImported: "Nie zaimportowano żadnego przekierowania",
+    skippedTitle: "Wiersze pominięte przy imporcie",
+    close: "Zamknij",
+    showMore: (left) => `Pokaż więcej (zostało ${left})`,
+    top404: (shown, total) => `Pokazano ${shown} najczęstszych z ${total} adresów.`,
+  },
+  en: {
+    loading: "Loading…",
+    loadFailed: "Could not load the data.",
+    retry: "Try again",
+    nothingImported: "No redirects were imported",
+    skippedTitle: "Lines skipped during the import",
+    close: "Close",
+    showMore: (left) => `Show more (${left} left)`,
+    top404: (shown, total) => `Showing the ${shown} most frequent of ${total} addresses.`,
+  },
+};

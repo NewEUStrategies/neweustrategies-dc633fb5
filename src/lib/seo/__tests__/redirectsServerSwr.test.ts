@@ -22,7 +22,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       select: () => ({
         eq: () => ({
           eq: () => ({
-            limit: () => Promise.resolve({ data: state.rows, error: null }),
+            order: () => ({
+              range: (from: number, to: number) =>
+                Promise.resolve({
+                  data: state.rows.slice(from, to + 1),
+                  error: null,
+                  count: state.rows.length,
+                }),
+            }),
           }),
         }),
       }),

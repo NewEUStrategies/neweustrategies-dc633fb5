@@ -7,7 +7,7 @@
 // warstwa wskazująca nieistniejący segment nie pokaże się klientowi w żadnej
 // zakładce cennika, więc panel musi ją wyświetlić osobno.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 
 import {
   membershipTier,
@@ -436,13 +436,11 @@ describe("TiersTab - ZAPIS marketingu warstwy", () => {
     renderTab(tiers);
 
     fireEvent.change(screen.getByDisplayValue("A"), { target: { value: "Zmienione" } });
-    const firstCard = screen.getByText("Pierwsza").closest("div.overflow-hidden")!;
-    const secondCard = screen.getByText("Druga").closest("div.overflow-hidden")!;
+    // Karty stoją w kolejności katalogu - po jednym „Zapisz" na warstwę.
+    const [saveFirst, saveSecond] = screen.getAllByRole("button", { name: /tiers\.save/ });
     // Szkic drugiej karty jest nietknięty - nie ma czego zapisać.
-    expect(
-      within(secondCard as HTMLElement).getByRole("button", { name: /tiers\.save/ }),
-    ).toBeDisabled();
-    fireEvent.click(within(firstCard as HTMLElement).getByRole("button", { name: /tiers\.save/ }));
+    expect(saveSecond).toBeDisabled();
+    fireEvent.click(saveFirst);
 
     await waitFor(() => expect(tierWrites()).toHaveLength(1));
     expect(lastTierFilter("id")).toBe("t1");

@@ -47,6 +47,7 @@ type OrderRecord = Pick<
   | "provider"
   | "provider_intent_id"
   | "amount_cents"
+  | "refunded_amount_cents"
   | "currency"
   | "paid_at"
   | "created_at"
@@ -94,6 +95,7 @@ function ticketOrder(overrides: Partial<OrderRecord> = {}): OrderRecord {
     provider: "stripe",
     provider_intent_id: "pi_syntetyczne_1",
     amount_cents: 12000,
+    refunded_amount_cents: 0,
     currency: "pln",
     paid_at: "2026-08-18T10:01:00.000Z",
     created_at: "2026-08-18T10:00:00.000Z",
@@ -173,13 +175,34 @@ describe("loadTicketOrders - kontrakt zapytania", () => {
   it("pyta WYŁĄCZNIE o zamówienia jednorazowe z metadanymi biletu, najnowsze pierwsze", async () => {
     // Gdyby zniknął filtr `kind`, panel biletowy pokazałby faktury
     // subskrypcyjne; gdyby zniknął filtr metadanych - każde zamówienie sklepu.
-    await loadTicketOrders(client(), 25);
+    await loadTicketOrders(client(), { environment: "live", limit: 25 });
 
     const query = chain.lastChain("payment_orders")!;
     expect(query.argsOf("eq")).toEqual(["kind", "one_time"]);
     expect(query.argsOf("not")).toEqual(["metadata->>event_id", "is", null]);
     expect(query.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(query.argsOf("limit")).toEqual([25]);
+    expect(query.argsOf("range")).toEqual([0, 24]);
+  });
+
+  it("strona jest z JEDNEGO środowiska i w kolejności bez remisów", async () => {
+    // Bez środowiska zakupy testowe stały obok prawdziwych; bez drugiego klucza
+    // strony gubiły i powtarzały zamówienia z tej samej chwili.
+    await loadTicketOrders(client(), { environment: "sandbox", limit: 50, offset: 100 });
+
+    const query = chain.lastChain("payment_orders")!;
+    const args = (method: string) =>
+      query.calls.filter((call) => call.method === method).map((call) => call.args);
+    expect(args("eq")).toContainEqual(["environment", "sandbox"]);
+    expect(args("order")).toEqual([["created_at", { ascending: false }], ["id"]]);
+    expect(args("range")).toEqual([[100, 149]]);
+  });
+
+  it("częściowy zwrot jest widoczny przy statusie `paid`", async () => {
+    chain.setResponse("payment_orders", ok([ticketOrder({ refunded_amount_cents: 6000 })]));
+
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
+
+    expect(rows[0]).toMatchObject({ status: "paid", amountCents: 12000, refundedCents: 6000 });
   });
 
   it("ODMOWA ODCZYTU jest zgłaszana, nie zamieniana na pustą listę", async () => {
@@ -187,13 +210,13 @@ describe("loadTicketOrders - kontrakt zapytania", () => {
     // sprzedaży" - administrator zamknąłby reklamację na podstawie pustki.
     chain.setResponse("payment_orders", fail("permission denied for table payment_orders"));
 
-    await expect(loadTicketOrders(client(), 50)).rejects.toThrow(
+    await expect(loadTicketOrders(client(), { environment: "live", limit: 50 })).rejects.toThrow(
       "permission denied for table payment_orders",
     );
   });
 
   it("adres kupującego jedzie z ZAMÓWIENIA (`receipt_email`) - jedno zapytanie, bez profilu", async () => {
-    await loadTicketOrders(client(), 25);
+    await loadTicketOrders(client(), { environment: "live", limit: 25 });
 
     const kolumny = String(chain.lastChain("payment_orders")!.argsOf("select")?.[0]).split(",");
     expect(kolumny).toContain("receipt_email");
@@ -204,7 +227,7 @@ describe("loadTicketOrders - kontrakt zapytania", () => {
     // 20260724090100, pgTAP `profiles_pii_grant_test`). Jedna taka kolumna
     // w `select` wywraca CAŁE zapytanie kodem 42501 - do 17.11.2026 panel
     // pokazywał przez to puste nazwisko i adres przy KAŻDYM zamówieniu.
-    await loadTicketOrders(client(), 25);
+    await loadTicketOrders(client(), { environment: "live", limit: 25 });
 
     expect(chain.lastChain("profiles")!.argsOf("select")).toEqual([
       "id,display_name,first_name,last_name",
@@ -216,7 +239,9 @@ describe("loadTicketOrders - kontrakt zapytania", () => {
     // sam stan „nie ma czego pokazać", a nie powód do wyjątku.
     for (const empty of [ok([]), ok(null)]) {
       chain.setResponse("payment_orders", empty);
-      await expect(loadTicketOrders(client(), 50)).resolves.toEqual([]);
+      await expect(loadTicketOrders(client(), { environment: "live", limit: 50 })).resolves.toEqual(
+        [],
+      );
     }
     expect(chain.chainsFor("events")).toHaveLength(0);
     expect(chain.chainsFor("profiles")).toHaveLength(0);
@@ -232,7 +257,7 @@ describe("loadTicketOrders - kontrakt zapytania", () => {
       ]),
     );
 
-    await loadTicketOrders(client(), 50);
+    await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(chain.chainsFor("events")).toHaveLength(1);
     expect(chain.chainsFor("profiles")).toHaveLength(1);
@@ -250,7 +275,7 @@ describe("loadTicketOrders - kontrakt zapytania", () => {
 
 describe("loadTicketOrders - odwzorowanie wiersza", () => {
   it("przepisuje zamówienie na kształt czytelny dla panelu", async () => {
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -279,7 +304,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
   it("pusta waluta schodzi na PLN zamiast zostawiać pustą kolumnę kwoty", async () => {
     chain.setResponse("payment_orders", ok([ticketOrder({ currency: "" })]));
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0].currency).toBe("PLN");
   });
@@ -300,7 +325,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
 
     for (const [metadata, expected] of cases) {
       chain.setResponse("payment_orders", ok([ticketOrder({ metadata: metadata as never })]));
-      const rows = await loadTicketOrders(client(), 50);
+      const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
       expect(rows[0].tickets, JSON.stringify(metadata)).toBe(expected);
     }
   });
@@ -311,7 +336,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
       ok([ticketOrder({ metadata: { event_id: EVENT_ID, coupon_code: "   " } })]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0].couponCode).toBeNull();
   });
@@ -326,7 +351,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
 
     for (const [overrides, expected] of cases) {
       chain.setResponse("profiles", ok([profileRecord(overrides)]));
-      const rows = await loadTicketOrders(client(), 50);
+      const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
       expect(rows[0].buyerName, JSON.stringify(overrides)).toBe(expected);
     }
   });
@@ -339,7 +364,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
       ok([ticketOrder({ user_id: null, anonymized_at: "2026-08-20T00:00:00.000Z" })]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0]).toMatchObject({
       buyerId: null,
@@ -355,7 +380,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
     // wydarzenie, wąska polityka) nie może wymazać dowodu zapłaty.
     chain.setResponse("events", ok([]));
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -370,7 +395,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
   it("awaria słownika kupujących degraduje NAZWĘ, a nie listę - i zostawia ślad w logu", async () => {
     chain.setResponse("profiles", fail("permission denied for table profiles", "42501"));
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows).toHaveLength(1);
     expect(rows[0].buyerName).toBeNull();
@@ -387,7 +412,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
   it("awaria słownika wydarzeń też degraduje etykiety, a nie dowód zapłaty - z wpisem w logu", async () => {
     chain.setResponse("events", fail("permission denied for table events", "42501"));
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ eventId: EVENT_ID, eventTitlePl: null, eventSlug: null });
@@ -399,14 +424,14 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
   });
 
   it("udany odczyt słowników nie pisze niczego do logu błędów", async () => {
-    await loadTicketOrders(client(), 50);
+    await loadTicketOrders(client(), { environment: "live", limit: 50 });
     expect(logBledow).not.toHaveBeenCalled();
   });
 
   it("adres: spacje i brak `receipt_email` dają brak adresu, a nie pustą komórkę", async () => {
     for (const receipt_email of [null, "", "   "]) {
       chain.setResponse("payment_orders", ok([ticketOrder({ receipt_email })]));
-      const rows = await loadTicketOrders(client(), 50);
+      const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
       expect(rows[0].buyerEmail, JSON.stringify(receipt_email)).toBeNull();
     }
   });
@@ -425,7 +450,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
       ]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0].buyerEmail).toBeNull();
     expect(rows[0].buyerAnonymized).toBe(true);
@@ -439,7 +464,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
       ok([profileRecord({ id: BILLING_IDS.other, display_name: "Ktoś Inny" })]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0].buyerName).toBeNull();
     // Adres pochodzi z TEGO zamówienia, więc cudzy profil nie ma go jak podmienić.
@@ -452,7 +477,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
       ok([eventRecord({ id: FOREIGN_EVENT_ID, title_pl: "Cudza konferencja" })]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0].eventTitlePl).toBeNull();
     expect(rows[0].eventId).toBe(EVENT_ID);
@@ -477,7 +502,9 @@ describe("loadTicketOrders - metadane spoza kontraktu", () => {
       ]),
     );
 
-    await expect(loadTicketOrders(client(), 50)).resolves.toEqual([]);
+    await expect(loadTicketOrders(client(), { environment: "live", limit: 50 })).resolves.toEqual(
+      [],
+    );
   });
 
   it("bilet z LICZBOWYM `event_id` zostaje na liście, a nie znika bez śladu", async () => {
@@ -510,7 +537,7 @@ describe("loadTicketOrders - metadane spoza kontraktu", () => {
       ok([ticketOrder({ id: "order-liczbowy", metadata: { event_id: 42, quantity: 1 } })]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe("order-liczbowy");
@@ -522,7 +549,7 @@ describe("loadTicketOrders - metadane spoza kontraktu", () => {
       ok([ticketOrder({ id: "order-liczbowy", metadata: { event_id: 42, quantity: 1 } })]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows[0].eventId).toBe("42");
     // Nazwa wydarzenia zostaje pusta - nic w bazie nie ma takiego klucza.
@@ -559,7 +586,7 @@ describe("loadTicketOrders - metadane spoza kontraktu", () => {
       ]),
     );
 
-    const rows = await loadTicketOrders(client(), 50);
+    const rows = await loadTicketOrders(client(), { environment: "live", limit: 50 });
 
     expect(rows.map((row) => [row.id, row.eventId, row.eventTitlePl])).toEqual([
       ["order-zwykle", EVENT_ID, "Decision Lab 2026"],
@@ -583,7 +610,9 @@ describe("loadTicketOrders - metadane spoza kontraktu", () => {
       ]),
     );
 
-    await expect(loadTicketOrders(client(), 50)).resolves.toEqual([]);
+    await expect(loadTicketOrders(client(), { environment: "live", limit: 50 })).resolves.toEqual(
+      [],
+    );
   });
 });
 

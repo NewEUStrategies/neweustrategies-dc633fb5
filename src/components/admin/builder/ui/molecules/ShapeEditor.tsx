@@ -30,7 +30,7 @@ export function ShapeEditor({ value, onChange }: Props) {
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={t("builder.shape.style")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -72,6 +72,7 @@ export function ShapeEditor({ value, onChange }: Props) {
           </Row>
           <Row label={t("builder.shape.height")}>
             <NumberInput
+              aria-label={t("builder.shape.height")}
               value={s.height}
               onChange={(n) =>
                 onChange((x) => {
@@ -85,6 +86,7 @@ export function ShapeEditor({ value, onChange }: Props) {
           </Row>
           <Row label={t("builder.shape.width")}>
             <NumberInput
+              aria-label={t("builder.shape.width")}
               value={s.width}
               onChange={(n) =>
                 onChange((x) => {

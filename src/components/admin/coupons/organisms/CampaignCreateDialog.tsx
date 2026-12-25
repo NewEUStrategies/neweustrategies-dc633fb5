@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePickerField } from "@/components/admin/coupons/DatePickerField";
+import { localDayEndIso } from "@/components/admin/coupons/dayRange";
 import { WHOLE_LIST_SEGMENT, mailingListOptions } from "../mailingLists";
 
 export function CampaignCreateDialog({
@@ -82,7 +83,8 @@ export function CampaignCreateDialog({
       discount_percent: kind === "percent" ? percent : null,
       discount_cents: kind === "fixed" ? cents : null,
       currency: kind === "fixed" ? currency.toUpperCase() : null,
-      valid_until: validUntil ? validUntil.toISOString() : null,
+      // Kalendarz oddaje PÓŁNOC wybranego dnia, a „ważne do" obejmuje cały dzień.
+      valid_until: localDayEndIso(validUntil),
       grants_tier_key: tierKey || null,
       grants_duration_days: durationDays && tierKey ? Number(durationDays) : null,
       newsletter_segment: segment === WHOLE_LIST_SEGMENT ? null : segment,
@@ -105,6 +107,7 @@ export function CampaignCreateDialog({
         <div>
           <Label>{t("adminCoupons.name")}</Label>
           <Input
+            aria-label={t("adminCoupons.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="rounded-[6px]"
@@ -113,12 +116,18 @@ export function CampaignCreateDialog({
         </div>
         <div>
           <Label>{t("adminCoupons.descriptionOptional")}</Label>
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+          <Textarea
+            aria-label={t("adminCoupons.descriptionOptional")}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={2}
+          />
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <Label>{t("adminCoupons.prefix")}</Label>
             <Input
+              aria-label={t("adminCoupons.prefix")}
               value={prefix}
               onChange={(e) => setPrefix(e.target.value.toUpperCase())}
               placeholder="NES-"
@@ -128,6 +137,7 @@ export function CampaignCreateDialog({
           <div>
             <Label>{t("adminCoupons.codeLength")}</Label>
             <Input
+              aria-label={t("adminCoupons.codeLength")}
               type="number"
               min={4}
               max={24}
@@ -139,6 +149,7 @@ export function CampaignCreateDialog({
           <div>
             <Label>{t("adminCoupons.codeCount")}</Label>
             <Input
+              aria-label={t("adminCoupons.codeCount")}
               type="number"
               min={1}
               max={10000}
@@ -153,7 +164,10 @@ export function CampaignCreateDialog({
           <div>
             <Label>{t("adminCoupons.discountType")}</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as "percent" | "fixed")}>
-              <SelectTrigger className="h-10 rounded-[6px]">
+              <SelectTrigger
+                aria-label={t("adminCoupons.discountType")}
+                className="h-10 rounded-[6px]"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -166,6 +180,7 @@ export function CampaignCreateDialog({
             <div>
               <Label>{t("adminCoupons.percent")}</Label>
               <Input
+                aria-label={t("adminCoupons.percent")}
                 type="number"
                 min={1}
                 max={100}
@@ -179,6 +194,7 @@ export function CampaignCreateDialog({
               <div>
                 <Label>{t("adminCoupons.amountCents2")}</Label>
                 <Input
+                  aria-label={t("adminCoupons.amountCents2")}
                   type="number"
                   min={1}
                   value={cents}
@@ -189,6 +205,7 @@ export function CampaignCreateDialog({
               <div>
                 <Label>{t("adminCoupons.currency")}</Label>
                 <Input
+                  aria-label={t("adminCoupons.currency")}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
                   maxLength={4}
@@ -212,7 +229,10 @@ export function CampaignCreateDialog({
               value={tierKey || "none"}
               onValueChange={(v) => setTierKey(v === "none" ? "" : v)}
             >
-              <SelectTrigger className="h-10 rounded-[6px]">
+              <SelectTrigger
+                aria-label={t("adminCoupons.grantsSubscription")}
+                className="h-10 rounded-[6px]"
+              >
                 <SelectValue placeholder={t("adminCoupons.none")} />
               </SelectTrigger>
               <SelectContent>
@@ -228,6 +248,7 @@ export function CampaignCreateDialog({
           <div>
             <Label>{t("adminCoupons.durationDays")}</Label>
             <Input
+              aria-label={t("adminCoupons.durationDays")}
               type="number"
               min={1}
               value={durationDays}

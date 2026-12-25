@@ -5,7 +5,9 @@
  *
  * 1) Service Account
  *    - GA4_SERVICE_ACCOUNT_JSON (cała treść pliku)
- *    - GA4_PROPERTY_ID
+ *    - GA4_PROPERTY_ID (tylko dla najemcy domyślnego instalacji; pozostali
+ *      wpisują numer w ustawieniach, a odczyt wymaga potwierdzenia domeny
+ *      strumieni - patrz `ga4PropertyRefusal` w `ga4.server.ts`)
  *
  * 2) OAuth 2.0 z refresh tokenem (Google Cloud "Desktop app" client)
  *    - GA4_OAUTH_CLIENT_ID
@@ -27,7 +29,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/integrations/supabase/require-staff";
 import type { Ga4Report, Ga4Row } from "./ga4.server";
 
 // Kształt DTO raportu jest współdzielony z warstwą serwerową; re-eksport trzyma
@@ -48,7 +50,7 @@ const reportInput = z.object({
 });
 
 export const runGa4Report = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((i: unknown) => reportInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<Ga4Report> => {
     const { requireAnalyticsAdmin, readStoredAnalyticsSettings, toAnalyticsGatewayCtx } =
@@ -56,16 +58,25 @@ export const runGa4Report = createServerFn({ method: "POST" })
     await requireAnalyticsAdmin(context);
 
     const stored = await readStoredAnalyticsSettings(toAnalyticsGatewayCtx(context));
-    const { EMPTY_GA4_REPORT, resolveGa4AccessToken, resolveGa4PropertyId, runGa4DataApiReport } =
-      await import("./ga4.server");
+    const {
+      EMPTY_GA4_REPORT,
+      ga4PropertyRefusal,
+      readGa4TenantScope,
+      resolveGa4AccessToken,
+      resolveGa4PropertyId,
+      runGa4DataApiReport,
+    } = await import("./ga4.server");
 
-    const propertyId = resolveGa4PropertyId(stored.ga4_property_id);
     if (stored.ga4_enabled === false) {
       return { ...EMPTY_GA4_REPORT, error: "GA4 wyłączone przez administratora" };
     }
+    const scope = await readGa4TenantScope(context.supabase, context.userId);
+    const propertyId = resolveGa4PropertyId(stored.ga4_property_id, scope);
     if (!propertyId) return EMPTY_GA4_REPORT;
     const auth = await resolveGa4AccessToken();
     if (!auth) return EMPTY_GA4_REPORT;
+    const refusal = await ga4PropertyRefusal(propertyId, scope, auth.token);
+    if (refusal) return { ...EMPTY_GA4_REPORT, error: refusal };
 
     return runGa4DataApiReport(
       {
@@ -113,7 +124,7 @@ function debugValidationProblems(body: string): string[] {
  * Przy debug=true używa endpointu /debug/mp/collect i zwraca walidację od Google.
  */
 export const sendGa4Event = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((i: unknown) => mpInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<Ga4MpResult> => {
     const { requireAnalyticsAdmin, readStoredAnalyticsSettings, toAnalyticsGatewayCtx } =
@@ -121,6 +132,19 @@ export const sendGa4Event = createServerFn({ method: "POST" })
     await requireAnalyticsAdmin(context);
 
     const stored = await readStoredAnalyticsSettings(toAnalyticsGatewayCtx(context));
+    // `GA4_API_SECRET` należy do strumienia właściciela instalacji. Innemu
+    // najemcy pozwalałby dopisywać zdarzenia do cudzej usługi, bo `G-…` jest
+    // jawny w kodzie strony.
+    const { readGa4TenantScope } = await import("./ga4.server");
+    const scope = await readGa4TenantScope(context.supabase, context.userId);
+    if (!scope.installationTenant) {
+      return {
+        ok: false,
+        configured: false,
+        error:
+          "Wysyłka testowa używa klucza GA4 właściciela instalacji i nie jest dostępna dla tej organizacji",
+      };
+    }
     const { resolveGa4MeasurementId } = await import("./measurementId");
     const measurementId = resolveGa4MeasurementId(stored.ga4_measurement_id).measurementId ?? "";
     const apiSecret = process.env.GA4_API_SECRET;

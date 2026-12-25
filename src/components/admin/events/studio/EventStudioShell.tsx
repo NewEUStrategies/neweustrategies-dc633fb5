@@ -5,10 +5,10 @@
 // ekranow - a te po zapisie rozjezdzaja sie w czasie: nazwa w naglowku sidebara
 // musialaby odswiezac sie inaczej niz to samo pole w formularzu.
 //
-// BRAMKA ROLI JEST W BAZIE, TU STOI TYLKO ZDANIE. Kazde RPC studia ma asercje
-// roli w tenancie, wiec autor bez uprawnien dostanie odmowe niezaleznie od
-// tego, co pokaze ekran; komunikat istnieje po to, zeby odmowa nie wygladala
-// jak awaria.
+// BRAMKA ROLI JEST W BAZIE, TU STOI TYLKO ZDANIE. Kazde RPC studia stoi na
+// `assert_event_admin_tenant()` (administrator, NIGDY redaktor), wiec osoba bez
+// tej roli dostanie odmowe niezaleznie od tego, co pokaze ekran; komunikat
+// istnieje po to, zeby odmowa nie wygladala jak awaria ani jak brak wydarzenia.
 //
 // STUDIO NIE UZYWA `AdminShell`. To jest cala idea: na czas pracy nad jednym
 // wydarzeniem lewy pas nalezy do wydarzenia, a nie do panelu.
@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Loader2 } from "@/lib/lucide-shim";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { eventStudioSectionFromPath } from "@/lib/events/eventStudioNav";
@@ -32,7 +33,10 @@ import {
   hiddenStudioSections,
 } from "@/lib/events/eventFeatures";
 import { asEventFormat } from "@/lib/events/eventTypes";
-import { adminEventStudioErrorMessage } from "@/lib/events/adminEventStudioErrors";
+import {
+  adminEventStudioErrorMessage,
+  isAdminEventForbidden,
+} from "@/lib/events/adminEventStudioErrors";
 import { useAdminEventDetail, useSetEventStatus } from "@/lib/events/useAdminEventDetail";
 import { usePublishReadiness } from "@/lib/events/usePublishReadiness";
 import { useAdminEventPages } from "@/lib/events/useAdminEventPages";
@@ -40,7 +44,9 @@ import { eventPreviewMenu } from "@/lib/events/eventPagesApi";
 import type { EventStatus } from "@/lib/events/eventDetailApi";
 import { ensureI18n as ensureAdminEventsI18n } from "@/lib/i18n-admin-events";
 import { uiLang } from "@/lib/i18n/format";
+import { EventCancelDialog } from "@/components/admin/events/studio/EventCancelDialog";
 import { EventStudioDisabledSection } from "@/components/admin/events/studio/EventStudioDisabledSection";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EventStudioSidebar } from "@/components/admin/events/studio/EventStudioSidebar";
 import { EventStudioTopBar } from "@/components/admin/events/studio/EventStudioTopBar";
 import { EventStudioPreview } from "@/components/admin/events/studio/EventStudioPreview";
@@ -52,6 +58,20 @@ import {
 
 function asStatus(value: string): EventStatus {
   return value === "published" || value === "cancelled" ? value : "draft";
+}
+
+/** Ekran zamiast studia: jedno zdanie i ewentualnie wyjscie z sytuacji. */
+function StudioNotice({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl p-6">
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-3 p-6 text-sm text-muted-foreground">
+          <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+          {children}
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 export function EventStudioShell({
@@ -66,10 +86,10 @@ export function EventStudioShell({
   ensureAdminEventsI18n();
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
-  const { isAdmin, roles } = useAuth();
-  const canWrite = isAdmin || roles.includes("editor");
+  const { isAdmin } = useAuth();
 
-  const detailQ = useAdminEventDetail(canWrite ? eventId : "");
+  // Pytanie, na ktore z gory znamy odpowiedz „forbidden", nie leci.
+  const detailQ = useAdminEventDetail(isAdmin ? eventId : "");
   // PODSTRONY CZYTA RAMA, A NIE TYLKO EKRAN „STRONY I MENU” - i to jest naprawa
   // konkretnego zgloszenia. Podglad wydarzenia bierze pozycje paska zakladek
   // i spis sekcji strony glownej z `model.menu`, a ten do tej pory wypelnial
@@ -83,11 +103,6 @@ export function EventStudioShell({
   // dosiew odpalal sie tylko na jednym ekranie, wydarzenie mialo piec sekcji
   // dopiero po tym, jak ktos tam wszedl. Zasiew jest idempotentny (wyjscie na
   // skroty jednym `count(*)`), wiec wejscie do studia nie kosztuje zapisu.
-  //
-  // BRAMKA ROLI JEST WEZSZA NIZ BRAMKA STUDIA, i dlatego stoi tu `isAdmin`,
-  // a nie `canWrite`: RPC listy stoi na `assert_event_admin_tenant()` (admin
-  // albo super_admin, NIGDY editor - `20260824090000`), wiec redaktor dostalby
-  // odmowe. Pytanie, na ktore z gory znamy odpowiedz „forbidden", nie leci.
   const pagesQ = useAdminEventPages(isAdmin ? eventId : "");
   const setStatus = useSetEventStatus(eventId);
   const publicationQ = usePublishReadiness(isAdmin ? eventId : "");
@@ -97,7 +112,9 @@ export function EventStudioShell({
   // podgląd strony publicznej otwarty domyślnie zasłaniał cały panel (sidebar
   // sekcji, pulpit, formularze) i po utworzeniu szkicu wyglądał jak jedyny
   // dostępny ekran. Redaktor włącza go przyciskiem „Podgląd wydarzenia".
+  const [navOpen, setNavOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   const row = detailQ.data ?? null;
   const pages = pagesQ.data ?? null;
@@ -156,17 +173,8 @@ export function EventStudioShell({
     };
   }, [row, pages, lang]);
 
-  if (!canWrite) {
-    return (
-      <div className="mx-auto w-full max-w-3xl p-6">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
-            <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {t("adminEvents.list.adminOnly")}
-          </CardContent>
-        </Card>
-      </div>
-    );
+  if (!isAdmin) {
+    return <StudioNotice>{t("adminEvents.studio.errors.forbidden")}</StudioNotice>;
   }
 
   if (detailQ.isPending) {
@@ -177,17 +185,29 @@ export function EventStudioShell({
     );
   }
 
+  // TRZY POWODY BRAKU WIERSZA, TRZY ZDANIA. Odmowa roli (odebrana w trakcie sesji)
+  // i zerwane polaczenie podpisane jako „nie ma takiego wydarzenia" kaza szukac
+  // wiersza, ktory istnieje.
   if (row === null) {
-    return (
-      <div className="mx-auto w-full max-w-3xl p-6">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
-            <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {t("adminEvents.studio.errors.notFound")}
-          </CardContent>
-        </Card>
-      </div>
-    );
+    if (isAdminEventForbidden(detailQ.error)) {
+      return <StudioNotice>{t("adminEvents.studio.errors.forbidden")}</StudioNotice>;
+    }
+    if (detailQ.isError) {
+      return (
+        <StudioNotice>
+          <span role="alert">{t("adminEvents.studio.errors.loadFailed")}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={detailQ.isFetching}
+            onClick={() => void detailQ.refetch()}
+          >
+            {t("adminEvents.studio.errors.loadRetry")}
+          </Button>
+        </StudioNotice>
+      );
+    }
+    return <StudioNotice>{t("adminEvents.studio.errors.notFound")}</StudioNotice>;
   }
 
   const status = asStatus(row.status ?? "draft");
@@ -209,12 +229,18 @@ export function EventStudioShell({
   const hiddenFeature =
     activeSection === null ? null : eventFeatureHidingSection(features, activeSection);
 
-  const changeStatus = (next: EventStatus) => {
-    if (next === "published" && !canPublish) return;
+  const saveStatus = (next: EventStatus) => {
     setStatus.mutate(next, {
       onSuccess: () => toast.success(t(`adminEvents.studio.toasts.status.${next}`)),
       onError: (error) => toast.error(adminEventStudioErrorMessage(error)),
     });
+  };
+
+  const changeStatus = (next: EventStatus) => {
+    if (next === "published" && !canPublish) return;
+    // Odwolanie zamyka oplacone zgloszenia i zleca zwroty - najpierw okno z kwotami.
+    if (next === "cancelled") setCancelOpen(true);
+    else saveStatus(next);
   };
 
   return (
@@ -247,6 +273,15 @@ export function EventStudioShell({
         onTogglePreview={() => setPreviewOpen((value) => !value)}
         onStatusChange={changeStatus}
         section={activeSection}
+        navOpen={navOpen}
+        onOpenNav={() => setNavOpen(true)}
+      />
+      <EventCancelDialog
+        eventId={eventId}
+        open={cancelOpen}
+        published={status === "published"}
+        onOpenChange={setCancelOpen}
+        onConfirm={() => saveStatus("cancelled")}
       />
       <EventStudioPreviewProvider base={base}>
         <div className="flex min-h-0 flex-1">
@@ -258,6 +293,28 @@ export function EventStudioShell({
             hiddenSections={hiddenSections}
             publicHref={publicHref}
           />
+          <Sheet open={navOpen} onOpenChange={setNavOpen}>
+            <SheetContent
+              side="left"
+              aria-describedby={undefined}
+              className="admin-compact w-72 max-w-[85vw] p-0 lg:hidden"
+              // Wybor ekranu zamyka szuflade - takze ekranu, na ktorym juz stoimy.
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest("a")) setNavOpen(false);
+              }}
+            >
+              <SheetTitle className="sr-only">{t("adminEvents.studio.nav.label")}</SheetTitle>
+              <EventStudioSidebar
+                drawer
+                eventId={eventId}
+                eventTitle={title}
+                startsAtLabel={startsAtLabel}
+                activeSection={activeSection}
+                hiddenSections={hiddenSections}
+                publicHref={publicHref}
+              />
+            </SheetContent>
+          </Sheet>
           <main className="min-w-0 flex-1 pb-80">
             {hiddenFeature === null ? (
               children

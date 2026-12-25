@@ -11,7 +11,7 @@
 //   - klucz nowej warstwy wchodzi do `access_plans.tier_key`, więc zły format
 //     albo kolizja blokują utworzenie.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import {
   membershipTier,
@@ -25,6 +25,7 @@ import { RouterLinkStub } from "@/test/routerLinkStub";
 
 let lang: "pl" | "en" = "pl";
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", () => reactI18nextStub(() => lang));
 vi.mock("@/components/ui/select", async () => radixSelectStub(await import("react")));
 vi.mock("@/components/ui/switch", async () => radixSwitchStub(await import("react")));
@@ -91,7 +92,7 @@ describe("TierEditorCard - nagłówek warstwy", () => {
     expect(screen.queryByText("adminMembership.defaultBadge")).not.toBeInTheDocument();
   });
 
-  it("kosz zwykłej warstwy pyta o potwierdzenie przed usunięciem", () => {
+  it("kosz zwykłej warstwy pyta o potwierdzenie przed usunięciem", async () => {
     const confirmStub = vi.fn(() => true);
     vi.stubGlobal("confirm", confirmStub);
     const { onDelete } = renderCard(membershipTier({ key: "member" }));
@@ -99,17 +100,19 @@ describe("TierEditorCard - nagłówek warstwy", () => {
     fireEvent.click(screen.getByRole("button", { name: /deleteTitle/ }));
 
     expect(confirmStub).toHaveBeenCalled();
-    expect(onDelete).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
   });
 
-  it("ODWOŁANE potwierdzenie nie usuwa warstwy", () => {
+  it("ODWOŁANE potwierdzenie nie usuwa warstwy", async () => {
     vi.stubGlobal(
       "confirm",
       vi.fn(() => false),
     );
     const { onDelete } = renderCard();
 
-    fireEvent.click(screen.getByRole("button", { name: /deleteTitle/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /deleteTitle/ }));
+    });
 
     expect(onDelete).not.toHaveBeenCalled();
   });

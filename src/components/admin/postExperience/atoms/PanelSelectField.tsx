@@ -49,7 +49,7 @@ export function PanelSelectField({
         {label}
       </Label>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger id={triggerId} aria-label={label} className="h-9">
+        <SelectTrigger id={triggerId} aria-label={label} className="h-8">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

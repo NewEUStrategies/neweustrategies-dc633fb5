@@ -1,6 +1,17 @@
-// Admin settings layout with subtabs.
+// Układ /admin/settings: jeden nagłówek, lista sekcji i treść wybranej sekcji.
+//
+// Czternaście sekcji nie mieści się w jednym rzędzie zakładek, więc od `md` stoją
+// w kolumnie obok treści. Na telefonie kolumna spychała formularz o cały ekran
+// w dół - tam ta sama lista jest przewijanym paskiem zakładek.
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import {
+  AdminSectionNav,
+  isSectionTabActive,
+  type AdminSectionTab,
+} from "@/components/admin/shell/AdminSectionNav";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/settings")({
   component: SettingsLayout,
@@ -9,7 +20,7 @@ export const Route = createFileRoute("/admin/settings")({
 function SettingsLayout() {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const tabs = [
+  const tabs: AdminSectionTab[] = [
     { to: "/admin/settings/general", label: t("admin.settingsNav.general") },
     { to: "/admin/settings/design", label: t("admin.settingsNav.design") },
     { to: "/admin/settings/reading", label: t("admin.settingsNav.reading") },
@@ -51,33 +62,40 @@ function SettingsLayout() {
     },
   ];
   return (
-    <div>
-      <h1 className="font-display text-3xl font-bold mb-2">{t("admin.settingsNav.title")}</h1>
-      <p className="text-muted-foreground mb-6">{t("admin.settingsNav.subtitle")}</p>
-
-      <div className="flex flex-col md:flex-row gap-6">
-        <aside className="md:w-56 shrink-0">
-          <nav className="bg-card border border-border rounded-lg p-2 space-y-1">
+    <>
+      <AdminSectionNav label={t("admin.settingsNav.title")} tabs={tabs} className="md:hidden" />
+      <AdminPageHeader
+        title={t("admin.settingsNav.title")}
+        description={t("admin.settingsNav.subtitle")}
+      />
+      <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav aria-label={t("admin.settingsNav.title")} className="max-md:hidden">
+          <ul className="m-0 list-none border-l border-border p-0">
             {tabs.map((tab) => {
-              const active = path === tab.to || path.startsWith(tab.to + "/");
+              const active = isSectionTabActive(tab, path);
               return (
-                <Link
-                  key={tab.to}
-                  to={tab.to}
-                  className={`block px-3 py-2 rounded-[6px] text-sm transition ${
-                    active ? "bg-brand text-brand-foreground" : "text-foreground hover:bg-muted"
-                  }`}
-                >
-                  {tab.label}
-                </Link>
+                <li key={tab.to}>
+                  <Link
+                    to={tab.to}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "-ml-px flex min-h-8 items-center border-l-2 px-3 py-1.5 text-[13px] leading-snug transition-colors pointer-coarse:min-h-11",
+                      active
+                        ? "border-brand font-medium text-foreground"
+                        : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
+                    )}
+                  >
+                    {tab.label}
+                  </Link>
+                </li>
               );
             })}
-          </nav>
-        </aside>
-        <section className="flex-1 min-w-0 bg-card border border-border rounded-lg p-6">
+          </ul>
+        </nav>
+        <section className="min-w-0 rounded-lg border border-border bg-card p-4 lg:p-5">
           <Outlet />
         </section>
       </div>
-    </div>
+    </>
   );
 }

@@ -2,7 +2,7 @@
 // Per tenant; warianty light/dark; wybór domyślnego wariantu; hurtowy import.
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Upload, Trash2, Search, Plus, Tags, LayoutGrid, Shapes } from "@/lib/lucide-shim";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { Upload, Trash2, Search, Plus, Tags, LayoutGrid, Shapes, X } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth, useRequiredTenant } from "@/hooks/useAuth";
@@ -53,7 +57,13 @@ function IconsAdmin() {
   // Biblioteka bywa duża (1000+ ikon): trzymamy dane w cache między zakładkami
   // (placeholderData), a wyszukiwarka filtruje na odroczonej wartości, więc
   // wpisywanie nie blokuje wątku renderu.
-  const { data: rows = [], isLoading } = useQuery({
+  const {
+    data: rows = [],
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["icon-library", kind],
     queryFn: () => listIcons(kind),
     staleTime: 5 * 60_000,
@@ -99,51 +109,48 @@ function IconsAdmin() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["icon-library", kind] });
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{t("admin.icons.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("admin.icons.subtitle")}</p>
-      </header>
+    <>
+      <AdminPageHeader title={t("admin.icons.title")} description={t("admin.icons.subtitle")} />
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-border">
-        {KIND_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = kind === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setKind(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px transition ${
-                active
-                  ? "border-brand text-brand font-medium"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {t(tab.labelKey)}
-            </button>
-          );
-        })}
+      <Tabs value={kind} onValueChange={(v) => setKind(v as IconKind)} className="mb-4">
+        <TabsList className="w-auto">
+          {KIND_TABS.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5">
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                {t(tab.labelKey)}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
+
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
+        <NewIconForm kind={kind} tenantId={tenantId} onCreated={refresh} />
+        <BulkUpload kind={kind} onDone={refresh} />
       </div>
 
-      <NewIconForm kind={kind} tenantId={tenantId} onCreated={refresh} />
-      <BulkUpload kind={kind} onDone={refresh} />
-
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-80">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("admin.icons.searchPlaceholder")}
-              className="pl-8"
+              aria-label={t("admin.icons.searchPlaceholder")}
+              className="w-full pl-8"
             />
           </div>
-          <div className="text-xs text-muted-foreground">
-            {filtered.length} / {rows.length}
-          </div>
+          {error ? null : (
+            <div className="text-xs tabular-nums text-muted-foreground">
+              {filtered.length} / {rows.length}
+            </div>
+          )}
         </div>
 
         {isLoading ? (
@@ -156,10 +163,17 @@ function IconsAdmin() {
               />
             ))}
           </div>
+        ) : error ? (
+          // Odmowa odczytu to nie „brak ikon”: ktoś zaimportowałby komplet drugi raz.
+          <AdminLoadError
+            message={error.message}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
         ) : filtered.length === 0 ? (
-          <div className="text-sm text-muted-foreground py-12 text-center border border-dashed border-border rounded-md">
-            {t("admin.icons.empty")}
-          </div>
+          <p className="rounded-md border border-border bg-card py-10 text-center text-muted-foreground">
+            {rows.length === 0 ? t("admin.icons.empty") : t("admin.icons.noMatches")}
+          </p>
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -169,7 +183,7 @@ function IconsAdmin() {
             </div>
             {visible < filtered.length && (
               <div ref={sentinelRef} className="py-6 flex justify-center">
-                <Button variant="outline" className="h-9" onClick={() => setVisible((v) => v + 60)}>
+                <Button variant="outline" onClick={() => setVisible((v) => v + 60)}>
                   {t("admin.icons.loadMore")} ({filtered.length - visible})
                 </Button>
               </div>
@@ -177,7 +191,7 @@ function IconsAdmin() {
           </>
         )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -194,6 +208,8 @@ function NewIconForm({
   const [name, setName] = useState("");
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
+  const nameId = useId();
+  const labelId = useId();
 
   const submit = async () => {
     const slug = slugifyIconName(name);
@@ -209,46 +225,46 @@ function NewIconForm({
       setLabel("");
       onCreated();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(e instanceof Error ? e.message : t("admin.saveFailed"));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="rounded-lg border border-border p-4 space-y-3 bg-card">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <Plus className="w-4 h-4" />
-        {t("admin.icons.newTitle")}
+    <form
+      className="flex flex-col gap-3 rounded-lg border border-border bg-card"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <h2 className="m-0">{t("admin.icons.newTitle")}</h2>
+      <div className="space-y-1">
+        <Label htmlFor={nameId}>{t("admin.icons.fields.name")}</Label>
+        <Input
+          id={nameId}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("admin.icons.fields.namePh")}
+        />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
-        <div>
-          <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {t("admin.icons.fields.name")}
-          </Label>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="np. nes_logo"
-          />
-        </div>
-        <div>
-          <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {t("admin.icons.fields.label")}
-          </Label>
-          <Input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder={t("admin.icons.fields.labelPh")}
-          />
-        </div>
-        <div className="flex items-end">
-          <Button onClick={submit} disabled={busy}>
-            {busy ? "…" : t("admin.icons.add")}
-          </Button>
-        </div>
+      <div className="space-y-1">
+        <Label htmlFor={labelId}>{t("admin.icons.fields.label")}</Label>
+        <Input
+          id={labelId}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder={t("admin.icons.fields.labelPh")}
+        />
       </div>
-    </div>
+      <div>
+        <Button type="submit" disabled={busy}>
+          <Plus aria-hidden="true" />
+          {t("admin.icons.add")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -312,14 +328,14 @@ function BulkUpload({ kind, onDone }: { kind: IconKind; onDone: () => void }) {
       });
       toast.success(
         t("admin.icons.bulk.done", { created: res.created, updated: res.updated }) +
-          (res.skipped ? ` · pominięto: ${res.skipped}` : ""),
+          (res.skipped ? ` ${t("admin.icons.bulk.skipped", { count: res.skipped })}` : ""),
       );
       if (res.errors.length) {
         toast.error(t("admin.icons.bulk.errors", { count: res.errors.length }));
       }
       onDone();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(e instanceof Error ? e.message : t("admin.saveFailed"));
     } finally {
       setBusy(false);
       setProgress(null);
@@ -404,6 +420,8 @@ const IconCard = memo(function IconCard({
   const [label, setLabel] = useState(row.label ?? "");
   const [variant, setVariant] = useState<IconVariant>(row.default_variant);
   const [saving, setSaving] = useState(false);
+  const labelId = useId();
+  const variantId = useId();
 
   /** `true`, gdy wiersz ikony zapisał się - VariantSlot sprząta plik po porażce. */
   const save = async (overrides: Partial<IconRow> = {}): Promise<boolean> => {
@@ -423,7 +441,7 @@ const IconCard = memo(function IconCard({
       onChanged();
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(e instanceof Error ? e.message : t("admin.saveFailed"));
       return false;
     } finally {
       setSaving(false);
@@ -444,25 +462,28 @@ const IconCard = memo(function IconCard({
       toast.success(t("admin.icons.deleted"));
       onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(e instanceof Error ? e.message : t("admin.saveFailed"));
     }
   };
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3 space-y-3">
+    <div className="space-y-3 rounded-lg border border-border bg-card">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-sm font-medium font-mono truncate">:{row.name}:</div>
           <div className="text-[11px] text-muted-foreground truncate">{row.label || row.name}</div>
         </div>
-        <button
+        <Button
           type="button"
+          size="icon"
+          variant="ghost"
           onClick={onRemove}
-          className="text-muted-foreground hover:text-destructive shrink-0"
+          className="shrink-0 text-destructive"
           title={t("admin.icons.delete")}
+          aria-label={t("admin.icons.delete")}
         >
-          <Trash2 className="w-4 h-4" />
-        </button>
+          <Trash2 aria-hidden="true" />
+        </Button>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -492,22 +513,18 @@ const IconCard = memo(function IconCard({
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 items-end">
+      <div className="grid grid-cols-1 items-end gap-2 md:grid-cols-[1fr_auto]">
         <div>
-          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            {t("admin.icons.fields.label")}
-          </Label>
+          <Label htmlFor={labelId}>{t("admin.icons.fields.label")}</Label>
           <Input
+            id={labelId}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             onBlur={() => label !== (row.label ?? "") && save({ label })}
-            className="text-xs"
           />
         </div>
         <div>
-          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            {t("admin.icons.fields.defaultVariant")}
-          </Label>
+          <Label htmlFor={variantId}>{t("admin.icons.fields.defaultVariant")}</Label>
           <Select
             value={variant}
             onValueChange={(v) => {
@@ -517,7 +534,7 @@ const IconCard = memo(function IconCard({
             }}
             disabled={saving}
           >
-            <SelectTrigger className="h-8 text-xs w-full md:w-44">
+            <SelectTrigger id={variantId} className="w-full md:w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -574,7 +591,7 @@ function VariantSlot({
       // Wariant, którego wiersz ikony nie przyjął, byłby sierotą w bibliotece.
       if (!saved) await discardIconAssets(uploadCtx, [uploaded.mediaId]);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(e instanceof Error ? e.message : t("admin.saveFailed"));
     } finally {
       setBusy(false);
       if (ref.current) ref.current.value = "";
@@ -584,25 +601,27 @@ function VariantSlot({
   const bg = mode === "dark" ? "#141414" : mode === "light" ? "#f8f6f4" : undefined;
 
   return (
-    <div className="space-y-1">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+    <div className="relative space-y-1">
+      <div className="text-[11px] text-muted-foreground">{label}</div>
       <button
         type="button"
         onClick={() => ref.current?.click()}
-        className="w-full h-20 rounded-md border border-border flex items-center justify-center overflow-hidden hover:border-brand transition"
+        disabled={busy}
+        className="flex h-20 w-full items-center justify-center overflow-hidden rounded-md border border-border transition hover:border-brand"
         style={{ background: bg ?? "transparent" }}
-        title={value ? value : "Wgraj"}
+        title={t("admin.icons.upload", { variant: label })}
+        aria-label={t("admin.icons.upload", { variant: label })}
       >
         {value ? (
           <img
             src={value}
-            alt={label}
+            alt=""
             loading="lazy"
             decoding="async"
-            className="max-w-[80%] max-h-[80%] object-contain"
+            className="max-h-[80%] max-w-[80%] object-contain"
           />
         ) : (
-          <Upload className="w-4 h-4 text-muted-foreground" />
+          <Upload className="size-4 text-muted-foreground" aria-hidden="true" />
         )}
       </button>
       <input
@@ -616,10 +635,12 @@ function VariantSlot({
         <button
           type="button"
           onClick={onClear}
-          className="text-[10px] text-muted-foreground hover:text-destructive w-full text-center"
           disabled={busy}
+          title={t("admin.icons.clearVariant", { variant: label })}
+          aria-label={t("admin.icons.clearVariant", { variant: label })}
+          className="absolute bottom-1 right-1 inline-flex size-5 items-center justify-center rounded border border-border bg-background text-muted-foreground hover:text-destructive"
         >
-          {busy ? "…" : "✕"}
+          <X className="size-3 shrink-0" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -627,5 +648,7 @@ function VariantSlot({
 }
 
 export const Route = createFileRoute("/admin/icons")({
+  head: () =>
+    adminPageHead("Ikony", "Biblioteka ikon: własne ikony, flagi i logotypy marek z wariantami."),
   component: IconsAdmin,
 });

@@ -16,6 +16,9 @@ import type { ReactNode } from "react";
 const h = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
 const stubs = vi.hoisted(() => ({ from: null as unknown }));
 
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: true, isSuperAdmin: false, roles: ["admin"] }),
+}));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -67,12 +70,8 @@ import {
   type KeyTakeawaysSettings,
 } from "@/lib/keyTakeaways/settings";
 import { KEY_TAKEAWAYS_ICON_CHOICES } from "@/lib/keyTakeaways/panelRules";
-import {
-  SITE_SETTINGS_QUERY_KEY,
-  fail,
-  ok,
-  type SupabaseFromStub,
-} from "@/test/postExperience/fixtures";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
+import { SITE_SETTINGS_QUERY_KEY, type SupabaseFromStub } from "@/test/postExperience/fixtures";
 import { resetPendingWrites } from "@/lib/useSiteSetting";
 
 const from = () => stubs.from as SupabaseFromStub;
@@ -82,25 +81,26 @@ const settings = (over: Partial<KeyTakeawaysSettings> = {}): KeyTakeawaysSetting
   ...over,
 });
 
+/** Wiersze `site_settings` w bazie; panel czyta je i zapisuje warunkowo. */
+let table: SiteSettingsTable;
+
+/** Wiersz stoi też w cache odczytu, żeby testy pól nie czekały na sieć. */
 function renderPanel(persisted?: Partial<KeyTakeawaysSettings>) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(SITE_SETTINGS_QUERY_KEY, {
-    [KEY_TAKEAWAYS_SETTING_KEY]: settings(persisted),
-  });
+  const row = settings(persisted);
+  table.put(KEY_TAKEAWAYS_SETTING_KEY, row);
+  queryClient.setQueryData(["site_settings", KEY_TAKEAWAYS_SETTING_KEY], row);
+  return { queryClient, ...mountPanel(queryClient) };
+}
+
+function mountPanel(queryClient: QueryClient) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return { queryClient, ...render(<KeyTakeawaysSettingsPanel />, { wrapper }) };
+  return render(<KeyTakeawaysSettingsPanel />, { wrapper });
 }
 
-/** Łańcuch ZAPISU, odsiany od odświeżenia mapy ustawień (patrz panel ToC). */
-const writeChains = () =>
-  from()
-    .chainsFor("site_settings")
-    .filter((chain) => chain.calls.some((call) => call.method === "upsert"));
-
-const savedValue = () =>
-  (writeChains()[0]?.calls[0]?.args[0] as { key: string; value: KeyTakeawaysSettings }).value;
+const savedValue = () => table.writes[0]?.value as KeyTakeawaysSettings;
 
 const saveButton = () => screen.getByRole("button", { name: /keyTakeaways\.(save|saving)/ });
 const resetButton = () => screen.getByRole("button", { name: /keyTakeaways\.reset/ });
@@ -109,7 +109,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   from().reset();
   resetPendingWrites();
-  from().setResponse("site_settings", ok(null));
+  table = siteSettingsTable();
+  from().setResponse("site_settings", table.respond);
 });
 
 describe("KeyTakeawaysSettingsPanel - co widać", () => {
@@ -239,7 +240,7 @@ describe("KeyTakeawaysSettingsPanel - chipy podświetlenia słów", () => {
     fireEvent.click(screen.getByRole("button", { name: "dwa" }));
     fireEvent.click(screen.getByRole("button", { name: "Zero" }));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().highlight.indicesPl).toEqual([0, 2]);
     expect(savedValue().highlight.indicesEn).toEqual([]);
   });
@@ -248,7 +249,7 @@ describe("KeyTakeawaysSettingsPanel - chipy podświetlenia słów", () => {
     renderPanel({ labelPl: "Z tego", labelEn: "From this" });
     fireEvent.click(screen.getByRole("button", { name: "tego" }));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().highlight.indicesPl).toEqual([1]);
     expect(savedValue().highlight.indicesEn).toEqual([]);
   });
@@ -265,7 +266,7 @@ describe("KeyTakeawaysSettingsPanel - chipy podświetlenia słów", () => {
       screen.getByRole("button", { name: "adminPostPanes.keyTakeaways.highlightOffsetReset" }),
     );
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().highlight.offsetY).toBe(0);
     expect(savedValue().highlight.sizeScale).toBe(2);
   });
@@ -284,7 +285,7 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
       target: { value: "What you get" },
     });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().labelEn).toBe("What you get");
     expect(savedValue().labelPl).toBe("Dowiesz sie");
   });
@@ -298,21 +299,19 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
     expect(saveButton()).toBeDisabled();
   });
 
-  it("zapis to UPSERT z jawnym konfliktem `tenant_id,key` pod kluczem sekcji", async () => {
+  it("zapis trafia w istniejący wiersz pod kluczem sekcji", async () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "star" }));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const chain = writeChains()[0];
-    expect(chain?.calls[0]?.args[1]).toEqual({ onConflict: "tenant_id,key" });
-    expect((chain?.calls[0]?.args[0] as { key: string }).key).toBe(KEY_TAKEAWAYS_SETTING_KEY);
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    expect(table.writes[0]).toMatchObject({ key: KEY_TAKEAWAYS_SETTING_KEY, kind: "update" });
   });
 
   it("do bazy idzie CAŁY szkic, także pola nietknięte w tej sesji", async () => {
     renderPanel({ labelPl: "Dowiesz się", icon: "search" });
     fireEvent.click(screen.getByRole("button", { name: "flag" }));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue()).toMatchObject({ icon: "flag", labelPl: "Dowiesz się", enabled: true });
     expect(savedValue().colors.bg).toBe(KEY_TAKEAWAYS_DEFAULTS.colors.bg);
   });
@@ -323,7 +322,7 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
       screen.getByRole("button", { name: "adminPostPanes.keyTakeaways.colorField.iconBg" }),
     );
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().colors.iconBg).toBe("#101010");
     expect(savedValue().colors.icon).toBe(KEY_TAKEAWAYS_DEFAULTS.colors.icon);
   });
@@ -335,7 +334,7 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
       { target: { value: "4" } },
     );
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().colors.borderWidth).toBe(4);
     expect(typeof savedValue().colors.borderWidth).toBe("number");
   });
@@ -347,7 +346,7 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
       { target: { value: "1.35" } },
     );
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().highlight.sizeScale).toBe(1.35);
     expect(Number.isInteger(savedValue().highlight.sizeScale)).toBe(false);
   });
@@ -359,7 +358,7 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
       { target: { value: "-120" } },
     );
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().highlight.offsetY).toBe(-120);
     expect(savedValue().highlight.sizeScale).toBe(1);
   });
@@ -371,23 +370,24 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
       { target: { value: "rocket" } },
     );
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().icon).toBe("rocket");
     expect(screen.getByRole("button", { name: "search" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("UDANY zapis melduje sukces i unieważnia mapę ustawień", async () => {
+  it("UDANY zapis melduje sukces i publikuje wartość w mapie ustawień", async () => {
     const { queryClient } = renderPanel();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     fireEvent.click(screen.getByRole("button", { name: "info" }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledTimes(1));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: SITE_SETTINGS_QUERY_KEY });
+    expect(queryClient.getQueryData(SITE_SETTINGS_QUERY_KEY)).toMatchObject({
+      [KEY_TAKEAWAYS_SETTING_KEY]: { icon: "info" },
+    });
   });
 
   it("NIEUDANY zapis melduje błąd i NIE gubi szkicu", async () => {
-    from().setResponse("site_settings", fail("permission denied", "42501"));
     renderPanel();
+    table.writeError = "permission denied";
     fireEvent.click(screen.getByRole("button", { name: "target" }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -400,14 +400,14 @@ describe("KeyTakeawaysSettingsPanel - co jest wyłączone i co idzie do bazy", (
     fireEvent.click(screen.getByRole("button", { name: "star" }));
     fireEvent.click(resetButton());
     expect(screen.getByRole("button", { name: "search" })).toHaveAttribute("aria-pressed", "true");
-    expect(writeChains()).toHaveLength(0);
+    expect(table.writes).toHaveLength(0);
   });
 
   it("wyłączenie widoczności globalnej trafia do szkicu", async () => {
     renderPanel({ enabled: true });
     fireEvent.click(screen.getByRole("switch", { name: /adminPostPanes\.keyTakeaways\.enabled/ }));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
     expect(savedValue().enabled).toBe(false);
     expect(savedValue().variant).toBe(KEY_TAKEAWAYS_DEFAULTS.variant);
   });
@@ -504,5 +504,39 @@ describe("KeyTakeawaysSettingsPanel - podgląd na żywo", () => {
       expect(screen.getByText(new RegExp(key))).toBeInTheDocument();
     }
     expect(screen.getByText("adminPostPanes.keyTakeaways.previewNote")).toBeInTheDocument();
+  });
+});
+
+describe("KeyTakeawaysSettingsPanel - źródłem jest wiersz z bazy", () => {
+  const staleClient = () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Mapa z SSR sprzed ostatniego zapisu - tak wygląda F5 zaraz po „Zapisz".
+    queryClient.setQueryData(SITE_SETTINGS_QUERY_KEY, {
+      [KEY_TAKEAWAYS_SETTING_KEY]: settings({ variant: "card", icon: "search" }),
+    });
+    return queryClient;
+  };
+
+  it("po odświeżeniu pokazuje ostatni zapis, a kolejny zapis go nie cofa", async () => {
+    table.put(KEY_TAKEAWAYS_SETTING_KEY, settings({ variant: "ghost", icon: "flag" }));
+    mountPanel(staleClient());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "flag" })).toHaveAttribute("aria-pressed", "true"),
+    );
+    // Podgląd idzie za zapisanym wariantem, choć w chwili montażu go nie znał.
+    expect(screen.getByRole("tab", { name: "C" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "star" }));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    expect(savedValue()).toMatchObject({ icon: "star", variant: "ghost" });
+  });
+
+  it("nieudany odczyt pokazuje błąd, a nie formularz z wartościami domyślnymi", async () => {
+    table.readError = "statement timeout";
+    mountPanel(staleClient());
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(saveButton()).toBeDisabled();
   });
 });

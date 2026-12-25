@@ -2,7 +2,7 @@
 // Stores config in site_settings.header.value.trending as { activeVariantId, variants }.
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,10 @@ import { TrendingTicker } from "@/components/header/TrendingTicker";
 import type { TickerConfig } from "@/lib/views/headerTickerQuery";
 import { publishTickerDraft, clearTickerDraft } from "@/lib/views/tickerDraftBridge";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { isPlainObject, sameJson } from "@/lib/admin/settingsMerge";
+import { settingRowObject, useAdminSettingRow } from "@/lib/admin/useAdminSettingRow";
 import {
   DEFAULT_LIGHT_COLORS,
   DEFAULT_DARK_COLORS,
@@ -39,7 +43,6 @@ import {
   isMarqueeLayout,
 } from "@/lib/views/tickerVariants";
 
-type Json = Record<string, unknown>;
 type Source = "trending" | "latest" | "pinned" | "selected" | "mixed";
 type Mode = "scroll" | "fade" | "slide" | "flip" | "typewriter";
 
@@ -243,23 +246,54 @@ const COLOR_KEYS: readonly (keyof TickerColors)[] = [
 const BADGE_COLOR_KEYS: readonly (keyof TickerColors)[] = ["labelBg", "labelFg", "dot"];
 
 export function TrendingTickerPane() {
-  const qc = useQueryClient();
   const { i18n } = useTranslation();
   const lang: "pl" | "en" = i18n.language?.startsWith("en") ? "en" : "pl";
   const t = COPY[lang];
-
-  const { data } = useQuery({
-    queryKey: ["site_settings", "header"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", "header")
-        .maybeSingle();
-      if (error) throw error;
-      return (data?.value ?? {}) as Json;
-    },
+  const { query, save } = useAdminSettingRow("header", settingRowObject, {
+    onSaved: () => toast.success(t.saved),
+    onError: (e) => toastError(e, "save"),
   });
+  // Zależy od samej gałęzi, nie od wiersza: zapis układu nagłówka (ten sam
+  // wiersz) nie może zresetować wariantów w edycji.
+  const stored = query.data?.trending;
+  const isLoaded = query.data !== undefined;
+  const loaded = useMemo(
+    () => (isLoaded ? normalizeTickerSettings(stored) : null),
+    [isLoaded, stored],
+  );
+
+  if (!loaded) return <SettingsLoadState reads={[query]} />;
+  return (
+    <TickerForm
+      loaded={loaded}
+      saving={save.isPending}
+      onSave={(next, onSaved) =>
+        save.mutate(
+          (current) =>
+            // Pasek otwarty bez zmian nie cofa wariantów z drugiej karty.
+            isPlainObject(current.trending) && sameJson(loaded, next)
+              ? current
+              : { ...current, trending: next },
+          { onSuccess: onSaved },
+        )
+      }
+    />
+  );
+}
+
+function TickerForm({
+  loaded,
+  saving,
+  onSave,
+}: {
+  loaded: TickerSettings;
+  saving: boolean;
+  onSave: (next: TickerSettings, onSaved: () => void) => void;
+}) {
+  const { i18n } = useTranslation();
+  const lang: "pl" | "en" = i18n.language?.startsWith("en") ? "en" : "pl";
+  const t = COPY[lang];
+  const canSave = useCanSaveSettings("admin");
 
   const { data: posts } = useQuery({
     queryKey: ["ticker_post_options"],
@@ -279,23 +313,20 @@ export function TrendingTickerPane() {
     },
   });
 
-  const [settings, setSettings] = useState<TickerSettings>(() => ({
-    activeVariantId: "",
-    variants: [makeDefaultVariant()],
-  }));
+  const [settings, setSettings] = useState<TickerSettings>(loaded);
 
   // Undo/redo history + baseline snapshot for the "cancel" action.
   const [past, setPast] = useState<TickerSettings[]>([]);
   const [future, setFuture] = useState<TickerSettings[]>([]);
-  const baselineRef = useRef<TickerSettings | null>(null);
+  const baselineRef = useRef<TickerSettings>(loaded);
 
+  // Nowszy odczyt wchodzi do formularza tylko, gdy nic w nim nie zmieniono.
   useEffect(() => {
-    const next = normalizeTickerSettings(data?.trending);
-    setSettings(next);
-    baselineRef.current = next;
-    setPast([]);
-    setFuture([]);
-  }, [data]);
+    const previous = baselineRef.current;
+    if (previous === loaded) return;
+    baselineRef.current = loaded;
+    setSettings((current) => (sameJson(current, previous) ? loaded : current));
+  }, [loaded]);
 
   // commit() pushes the current state onto the past stack, drops any redo
   // future, then applies the updater. All mutations funnel through here so
@@ -338,13 +369,11 @@ export function TrendingTickerPane() {
   }, []);
 
   const cancelChanges = useCallback((): void => {
-    const base = baselineRef.current;
-    if (!base) return;
     if (past.length === 0 && future.length === 0) {
       toast.info(t.noChanges);
       return;
     }
-    setSettings(base);
+    setSettings(baselineRef.current);
     setPast([]);
     setFuture([]);
     toast.success(t.reverted);
@@ -361,25 +390,11 @@ export function TrendingTickerPane() {
     return () => clearTickerDraft();
   }, [cfg]);
 
-  const save = useMutation({
-    mutationFn: async (next: TickerSettings) => {
-      const merged = { ...(data ?? {}), trending: next };
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key: "header", value: merged as never }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-    },
-    onSuccess: (_r, next) => {
-      baselineRef.current = next;
+  const persist = (): void =>
+    onSave(settings, () => {
       setPast([]);
       setFuture([]);
-      qc.invalidateQueries({ queryKey: ["site_settings", "header"] });
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "header"] });
-      toast.success(t.saved);
-    },
-    onError: (e: Error) => toastError(e, "save"),
-  });
+    });
 
   const patchActive = (patch: Partial<TickerConfig>): void => {
     commit((s) => ({
@@ -1041,8 +1056,8 @@ export function TrendingTickerPane() {
           >
             <X className="w-4 h-4 mr-1" /> {t.cancel}
           </Button>
-          <Button onClick={() => save.mutate(settings)} disabled={save.isPending}>
-            {save.isPending ? (
+          <Button onClick={persist} disabled={saving || !canSave}>
+            {saving ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t.saving}
               </>

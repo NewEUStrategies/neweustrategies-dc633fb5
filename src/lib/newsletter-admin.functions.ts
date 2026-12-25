@@ -1,7 +1,9 @@
 // Admin-only newsletter server functions. Uzywane wylacznie z /admin/newsletter.
 //
 // TRZY ROZNE BRAMKI, bo to sa trzy rozne zasoby. Import listy stoi na
-// `requireStaff` - to dane najemcy, zakresowane `tenant_id` z `profiles`.
+// `requireAdminEditor`: dopisuje adresy jako POTWIERDZONE, ze zgoda
+// marketingowa, spod service_role - a RLS `newsletter_subscribers` autora
+// tresci do tej tabeli nie wpuszcza (`requireStaff` go wpuszczal).
 // Stan zgody na pomiar subskrybenta (okno szczegolow) stoi na
 // `requireAdminEditor` - ta sama rola co RLS odczytu `newsletter_subscribers`.
 // Odczyt stanu runnera stoi na `requireAdminEditor` - ta sama rola co RPC
@@ -19,7 +21,6 @@ import {
   requireAdminEditor,
   requireInstallationAdminEditor,
   requirePlatformAdmin,
-  requireStaff,
 } from "@/integrations/supabase/require-staff";
 import type { RunnerTickStatus } from "@/lib/email/runnerHealth";
 import {
@@ -51,7 +52,7 @@ export interface ImportSummary {
 }
 
 export const importNewsletterSubscribers = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((data: unknown) => ImportInput.parse(data))
   .handler(async ({ data, context }): Promise<ImportSummary> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

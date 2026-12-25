@@ -87,6 +87,7 @@ export function AdminListToolbar({
         <Input
           value={search}
           onChange={(e) => onSearch(e.target.value)}
+          aria-label={searchPlaceholder ?? t("admin.list.search")}
           placeholder={searchPlaceholder ?? t("admin.list.search")}
           className="text-xs"
           style={{ paddingLeft: "2.75rem" }}

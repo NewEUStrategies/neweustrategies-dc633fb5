@@ -203,28 +203,19 @@ describe("CoverImagePicker - upload z dysku", () => {
     expect(fileInput(view.container).value).toBe("");
   });
 
-  // DEFEKT PRODUKCYJNY (rejestr): `file.name.split(".").pop()` na nazwie BEZ
-  // kropki oddaje CAŁĄ nazwę, więc `|| "png"` nigdy się nie odpala i klucz
-  // dostaje rozszerzenie „.zrzut". Zabezpieczenie działa wyłącznie dla nazwy
-  // z kropką na końcu (`"zrzut."` -> pusty string -> `png`), czyli dla
-  // przypadku, którego nikt nie tworzy. IDENTYCZNY kształt ma
-  // `AudioPicker.tsx:154` (`|| "mp3"`). Poprawka: `split(".")` daje jeden
-  // element -> brak rozszerzenia.
-  it.fails(
-    "DEFEKT: plik bez rozszerzenia zamiast `.png` dostaje `.<nazwa>` w kluczu bucketa",
-    async () => {
-      const { view } = mountPicker();
+  // Nazwa bez kropki nie ma rozszerzenia - klucz dostaje zapasowe.
+  it("plik bez rozszerzenia dostaje `.png` w kluczu bucketa", async () => {
+    const { view } = mountPicker();
 
-      fireEvent.change(fileInput(view.container), {
-        target: { files: [new File(["dane"], "zrzut", { type: "image/png" })] },
-      });
+    fireEvent.change(fileInput(view.container), {
+      target: { files: [new File(["dane"], "zrzut", { type: "image/png" })] },
+    });
 
-      await waitFor(() => expect(sb().storage.upload).toHaveBeenCalledTimes(1));
-      expect(String(sb().storage.upload.mock.calls[0][0])).toMatch(/\.png$/);
-    },
-  );
+    await waitFor(() => expect(sb().storage.upload).toHaveBeenCalledTimes(1));
+    expect(String(sb().storage.upload.mock.calls[0][0])).toMatch(/\.png$/);
+  });
 
-  it("nazwa z kropką na końcu jest JEDYNĄ, dla której odpala się `png`", async () => {
+  it("nazwa z kropką na końcu też dostaje `png`", async () => {
     const { view } = mountPicker();
 
     fireEvent.change(fileInput(view.container), {

@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { errorMessageOf } from "@/lib/errors/errorMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +29,8 @@ import {
 
 export const Route = createFileRoute("/admin/import-wordpress")({
   component: ImportWordpressPage,
-  head: () => ({ meta: [{ title: "Import z WordPress.com" }] }),
+  head: () =>
+    adminPageHead("Import z WordPress.com", "Pobieranie wpisów i mediów z WordPress.com."),
 });
 
 interface SiteOption {
@@ -95,6 +99,24 @@ interface ImportInput extends PreviewInput {
   only_ids: number[] | undefined;
   sync_existing: boolean;
   import_media: boolean;
+}
+
+/** Status wpisu z WordPressa słowem; nieznany zostaje, jak przyszedł. */
+function postStatusLabel(status: string, isPL: boolean): string {
+  switch (status) {
+    case "publish":
+      return isPL ? "Opublikowany" : "Published";
+    case "draft":
+      return isPL ? "Szkic" : "Draft";
+    case "pending":
+      return isPL ? "Oczekuje na przegląd" : "Pending review";
+    case "future":
+      return isPL ? "Zaplanowany" : "Scheduled";
+    case "private":
+      return isPL ? "Prywatny" : "Private";
+    default:
+      return status;
+  }
 }
 
 function ImportWordpressPage() {
@@ -233,49 +255,45 @@ function ImportWordpressPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-            <Link
-              to="/admin/posts"
-              className="inline-flex items-center gap-1 hover:text-foreground"
-            >
-              <ArrowLeft className="w-3 h-3" /> {isPL ? "Wpisy" : "Posts"}
-            </Link>
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {isPL ? "Import z WordPress.com" : "Import from WordPress.com"}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {isPL
-              ? "Import przez REST API WordPress.com (bez pliku eksportu WXR/XML) - podaj domenę witryny. Pobiera wpisy w tle przez bezpieczny connector; treść Gutenberga jest mapowana na bloki, nieznane elementy zachowywane bez utraty."
-              : "Imports via the WordPress.com REST API (no WXR/XML export file) - enter your site domain. Fetches posts in the background via the secure connector; Gutenberg content is mapped to blocks, unknown elements preserved losslessly."}
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        className="mb-0"
+        back={
+          <Link to="/admin/posts" className="inline-flex items-center gap-1 hover:text-foreground">
+            <ArrowLeft className="size-3" aria-hidden="true" /> {isPL ? "Wpisy" : "Posts"}
+          </Link>
+        }
+        title={isPL ? "Import z WordPress.com" : "Import from WordPress.com"}
+        description={
+          isPL
+            ? "Podaj adres witryny, sprawdź listę i zaimportuj wpisy. Plik eksportu nie jest potrzebny."
+            : "Enter the site address, check the list and import the posts. No export file is needed."
+        }
+      />
 
-      <div className="rounded-md border border-border bg-card p-3 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
-          <div className="md:col-span-5">
-            <Label className="text-[11px] text-muted-foreground">
+      <div className="space-y-3 rounded-md border border-border bg-card p-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <div className="col-span-2 md:col-span-5">
+            <Label htmlFor="wp-import-site">
               {isPL ? "Witryna (domena lub ID)" : "Site (domain or ID)"}
             </Label>
             <div className="flex gap-2">
               <Input
+                id="wp-import-site"
                 value={site}
                 onChange={(e) => setSite(e.target.value)}
                 placeholder="example.wordpress.com"
-                className="text-xs"
               />
               <Button
                 type="button"
                 variant="outline"
-                className="text-xs whitespace-nowrap"
                 onClick={() => sites.mutate()}
                 disabled={sites.isPending}
               >
                 {sites.isPending ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <Loader2
+                    className="animate-spin"
+                    aria-label={isPL ? "Wczytywanie witryn" : "Loading sites"}
+                  />
                 ) : isPL ? (
                   "Moje witryny"
                 ) : (
@@ -290,8 +308,6 @@ function ImportWordpressPage() {
                     key={s.id}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-6 px-2 text-[11px]"
                     onClick={() => setSite(new URL(s.url).host)}
                   >
                     {s.name || new URL(s.url).host}
@@ -300,36 +316,34 @@ function ImportWordpressPage() {
               </div>
             )}
             {sites.error && (
-              <p className="mt-1 text-[11px] text-destructive">{String(sites.error)}</p>
+              <p className="mt-1 text-xs text-destructive">{errorMessageOf(sites.error)}</p>
             )}
           </div>
-          <div className="md:col-span-2">
-            <Label className="text-[11px] text-muted-foreground">{isPL ? "Ilość" : "Count"}</Label>
+          <div>
+            <Label htmlFor="wp-import-number">{isPL ? "Ilość" : "Count"}</Label>
             <Input
+              id="wp-import-number"
               type="number"
               min={1}
               max={100}
               value={number}
               onChange={(e) => setNumber(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-              className="text-xs"
             />
           </div>
-          <div className="md:col-span-2">
-            <Label className="text-[11px] text-muted-foreground">{isPL ? "Pomiń" : "Offset"}</Label>
+          <div>
+            <Label htmlFor="wp-import-offset">{isPL ? "Pomiń" : "Offset"}</Label>
             <Input
+              id="wp-import-offset"
               type="number"
               min={0}
               value={offset}
               onChange={(e) => setOffset(Math.max(0, Number(e.target.value) || 0))}
-              className="text-xs"
             />
           </div>
-          <div className="md:col-span-1.5">
-            <Label className="text-[11px] text-muted-foreground">
-              {isPL ? "Typ treści" : "Content type"}
-            </Label>
+          <div>
+            <Label htmlFor="wp-import-type">{isPL ? "Typ treści" : "Content type"}</Label>
             <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger id="wp-import-type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -341,10 +355,10 @@ function ImportWordpressPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="md:col-span-1.5">
-            <Label className="text-[11px] text-muted-foreground">Status</Label>
+          <div>
+            <Label htmlFor="wp-import-status">Status</Label>
             <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger id="wp-import-status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -354,12 +368,10 @@ function ImportWordpressPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="md:col-span-1.5">
-            <Label className="text-[11px] text-muted-foreground">
-              {isPL ? "Język" : "Language"}
-            </Label>
+          <div>
+            <Label htmlFor="wp-import-language">{isPL ? "Język" : "Language"}</Label>
             <Select value={language} onValueChange={(v) => setLanguage(v as "pl" | "en")}>
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger id="wp-import-language">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -371,7 +383,7 @@ function ImportWordpressPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={syncExisting}
@@ -379,7 +391,7 @@ function ImportWordpressPage() {
             />
             <span>{isPL ? "Synchronizuj istniejące (po slug)" : "Sync existing (by slug)"}</span>
           </label>
-          <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={importMedia}
@@ -392,19 +404,15 @@ function ImportWordpressPage() {
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            size="sm"
             variant="outline"
-            className="h-8 text-xs"
             onClick={() => preview.mutate({ site: site.trim(), number, offset, status, type })}
             disabled={preview.isPending || !site.trim()}
           >
-            {preview.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+            {preview.isPending ? <Loader2 className="animate-spin" /> : null}
             {isPL ? "Podgląd" : "Preview"}
           </Button>
           <Button
             type="button"
-            size="sm"
-            className="h-8 text-xs"
             onClick={() =>
               importer.mutate({
                 site: site.trim(),
@@ -421,9 +429,9 @@ function ImportWordpressPage() {
             disabled={importer.isPending || isRunning || !preview.data}
           >
             {importer.isPending || isRunning ? (
-              <Loader2 className="w-3 h-3 animate-spin mr-1" />
+              <Loader2 className="animate-spin" />
             ) : (
-              <Download className="w-3 h-3 mr-1" />
+              <Download aria-hidden="true" />
             )}
             {isPL
               ? selected.size > 0
@@ -433,9 +441,11 @@ function ImportWordpressPage() {
                 ? `Import selected (${selected.size})`
                 : "Import all"}
           </Button>
-          {preview.error && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-destructive">
-              <AlertTriangle className="w-3 h-3" /> {String(preview.error)}
+          {/* Bez błędu importu klik „Importuj” po odmowie wyglądał jak brak reakcji. */}
+          {(preview.error || importer.error) && (
+            <span role="alert" className="inline-flex items-center gap-1 text-sm text-destructive">
+              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+              {errorMessageOf(preview.error ?? importer.error)}
             </span>
           )}
         </div>
@@ -458,16 +468,16 @@ function ImportWordpressPage() {
       )}
 
       {posts.length > 0 && (
-        <div className="rounded-md border border-border bg-card overflow-hidden">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/40 text-muted-foreground">
+        <div className="overflow-x-auto rounded-md border border-border bg-card">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="border-b border-border text-xs text-muted-foreground">
               <tr>
                 <th className="w-8 p-2 text-left">
                   <input
                     type="checkbox"
                     checked={allSelected}
                     onChange={toggleAll}
-                    aria-label="Select all"
+                    aria-label={isPL ? "Zaznacz wszystkie" : "Select all"}
                   />
                 </th>
                 <th className="p-2 text-left">{isPL ? "Tytuł" : "Title"}</th>
@@ -484,6 +494,7 @@ function ImportWordpressPage() {
                       type="checkbox"
                       checked={selected.has(p.id)}
                       onChange={() => toggleOne(p.id)}
+                      aria-label={`${isPL ? "Zaznacz" : "Select"}: ${p.title || `#${p.id}`}`}
                     />
                   </td>
                   <td className="p-2">
@@ -496,20 +507,20 @@ function ImportWordpressPage() {
                       {p.title || `#${p.id}`}
                     </a>
                     {p.excerpt && (
-                      <div className="text-[11px] text-muted-foreground truncate max-w-xl">
+                      <div className="text-xs text-muted-foreground truncate max-w-xl">
                         {p.excerpt}
                       </div>
                     )}
                   </td>
                   <td className="p-2 text-muted-foreground">{p.date?.slice(0, 10)}</td>
-                  <td className="p-2 text-muted-foreground">{p.status}</td>
+                  <td className="p-2 text-muted-foreground">{postStatusLabel(p.status, isPL)}</td>
                   <td className="p-2 text-muted-foreground truncate max-w-[200px]">{p.slug}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           {preview.data?.found ? (
-            <div className="p-2 text-[11px] text-muted-foreground border-t border-border">
+            <div className="p-2 text-xs text-muted-foreground border-t border-border">
               {isPL ? "Znaleziono" : "Found"}: {preview.data.found}
             </div>
           ) : null}
@@ -559,7 +570,7 @@ function JobPanel({
   const canceled = data.status === "canceled";
 
   return (
-    <div className="rounded-md border border-border bg-card p-3 text-xs space-y-2">
+    <div className="space-y-2 rounded-md border border-border bg-card p-4 text-sm">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {done && <Check className="w-4 h-4 text-emerald-600" />}
@@ -591,26 +602,22 @@ function JobPanel({
             {data.processed}/{data.total} ({pct}%)
           </span>
           {canCancel && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 text-[11px]"
-              onClick={onCancel}
-              disabled={cancelPending}
-            >
-              {cancelPending ? (
-                <Loader2 className="w-3 h-3 animate-spin mr-1" />
-              ) : (
-                <X className="w-3 h-3 mr-1" />
-              )}
+            <Button type="button" variant="outline" onClick={onCancel} disabled={cancelPending}>
+              {cancelPending ? <Loader2 className="animate-spin" /> : <X aria-hidden="true" />}
               {isPL ? "Anuluj" : "Cancel"}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="h-1.5 w-full rounded bg-muted overflow-hidden">
+      <div
+        role="progressbar"
+        aria-label={isPL ? "Postęp importu" : "Import progress"}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        className="h-1.5 w-full overflow-hidden rounded bg-muted"
+      >
         <div
           className={`h-full transition-all ${failed ? "bg-destructive" : "bg-primary"}`}
           style={{ width: `${pct}%` }}
@@ -644,7 +651,7 @@ function JobPanel({
 
       <div
         ref={logRef}
-        className="mt-2 max-h-56 overflow-y-auto rounded bg-muted/30 border border-border font-mono text-[11px] leading-snug p-2 space-y-0.5"
+        className="mt-2 max-h-56 overflow-y-auto rounded bg-muted/30 border border-border font-mono text-xs leading-snug p-2 space-y-0.5"
       >
         {log.length === 0 && (
           <div className="text-muted-foreground">{isPL ? "Brak zdarzeń" : "No events yet"}</div>

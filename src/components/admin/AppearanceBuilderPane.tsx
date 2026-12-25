@@ -1,8 +1,7 @@
 // Reuses the page Builder to edit Header / Footer / Menu as builder documents
 // stored under site_settings. Same widget UX as posts/pages.
-import { useCallback, useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useCallback, useMemo, useState } from "react";
 import { Builder } from "@/components/admin/builder/Builder";
 import { emptyDocument, type BuilderDocument } from "@/lib/builder/types";
 import { defaultDocFor } from "@/lib/builder/chromeDefaults";
@@ -28,6 +27,11 @@ import { FooterChromePane } from "@/components/admin/FooterChromePane";
 import { TrendingTickerPane } from "@/components/admin/TrendingTickerPane";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useAdminLang } from "@/lib/builder/labelsEn";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { sameJson } from "@/lib/admin/settingsMerge";
+import { settingRowObject, useAdminSettingRow } from "@/lib/admin/useAdminSettingRow";
+import { useDraft } from "@/lib/admin/useSettings";
 
 interface Props {
   settingsKey: string;
@@ -35,117 +39,92 @@ interface Props {
   scope?: "header" | "footer" | "menu";
 }
 
-type Json = Record<string, unknown>;
-
 export function AppearanceBuilderPane({ settingsKey, title, scope }: Props) {
   const { t } = useTranslation();
-  const qc = useQueryClient();
+  const canSave = useCanSaveSettings("admin");
   // Seed the canvas language from the admin UI language so an English admin
   // does not land on the Polish content tab (and Polish editor chrome).
   const adminLang = useAdminLang();
   const [lang, setLang] = useState<"pl" | "en">(adminLang);
-  const [doc, setDoc] = useState<BuilderDocument | null>(null);
 
-  const { data } = useQuery({
-    queryKey: ["site_settings", settingsKey],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", settingsKey)
-        .maybeSingle();
-      if (error) throw error;
-      return (data?.value ?? {}) as Json;
-    },
+  const { query, save } = useAdminSettingRow(settingsKey, settingRowObject, {
+    onSaved: () => toast.success(t("adminPanesMisc.savedToast")),
+    onError: (e) => toastError(e, "save"),
   });
+  // Zależy od samej gałęzi, nie od wiersza: zapis innej zakładki (`trending`)
+  // nie może zasiać dokumentu od nowa.
+  const stored = query.data?.builder_data as BuilderDocument | null | undefined;
+  const isLoaded = query.data !== undefined;
+  const loadedDoc = useMemo<BuilderDocument | undefined>(() => {
+    if (!isLoaded) return undefined;
+    if (stored?.sections?.length) return stored;
+    // Seed with the live default chrome so every part is editable.
+    return scope ? defaultDocFor(scope) : emptyDocument();
+  }, [isLoaded, stored, scope]);
+  const [doc, setDoc] = useDraft(loadedDoc);
 
-  useEffect(() => {
-    if (!data || doc) return;
-    const existing = (data.builder_data ?? null) as BuilderDocument | null;
-    if (existing && existing.sections?.length) {
-      setDoc(existing);
-    } else if (scope) {
-      // Seed with the live default chrome so every part is editable.
-      setDoc(defaultDocFor(scope));
-    } else {
-      setDoc(emptyDocument());
-    }
-  }, [data, doc, scope]);
+  // Wiersz niesie też gałęzie innych ekranów (`trending`, `chrome`), a dokument
+  // otwarty bez zmian nie cofa układu zapisanego w tym czasie gdzie indziej.
+  const persist = (next: BuilderDocument) =>
+    save.mutate((current, loaded) =>
+      sameJson(loaded.builder_data, next) ? current : { ...current, builder_data: next },
+    );
 
-  const save = useMutation({
-    mutationFn: async (next: BuilderDocument) => {
-      const merged = { ...(data ?? {}), builder_data: next };
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key: settingsKey, value: merged as never }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-      return next;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["site_settings", settingsKey] });
-      // Frontend reads ALL site_settings via one bulk query keyed
-      // ["site_settings_public", "all"] (see useSiteSetting). Invalidate that
-      // exact key so Header/Footer/Menu refresh immediately after save.
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      qc.invalidateQueries({ queryKey: ["site_settings_public", settingsKey] });
-      toast.success(t("adminPanesMisc.savedToast"));
-    },
-    onError: (e: Error) => toastError(e, "save"),
-  });
+  const onChange = useCallback((v: BuilderDocument) => setDoc(v), [setDoc]);
 
-  const onChange = useCallback((v: BuilderDocument) => setDoc(v), []);
-
-  if (!doc) return <p className="text-sm text-muted-foreground">{t("adminPanesMisc.loading")}</p>;
+  if (!doc) return <SettingsLoadState reads={[query]} loadingLabel={t("adminPanesMisc.loading")} />;
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl">{title}</h2>
-        <div className="flex items-center gap-2">
-          {scope ? (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline">
-                  <RotateCcw className="w-4 h-4 mr-2" />{" "}
-                  {t("adminPanesMisc.appearance.resetLayout")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    {t("adminPanesMisc.appearance.resetLayoutTitle")}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t("adminPanesMisc.appearance.resetLayoutDesc")}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => {
-                      setDoc(defaultDocFor(scope));
-                      toast.info(t("adminPanesMisc.appearance.resetLayoutToast"));
-                    }}
-                  >
-                    {t("adminPanesMisc.appearance.restore")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          ) : null}
-          <Button onClick={() => save.mutate(doc)} disabled={save.isPending}>
-            {save.isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t("adminPanesMisc.saving")}
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 mr-2" /> {t("common.save")}
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={title}
+        actions={
+          <>
+            {scope ? (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <RotateCcw className="w-4 h-4 mr-2" />{" "}
+                    {t("adminPanesMisc.appearance.resetLayout")}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {t("adminPanesMisc.appearance.resetLayoutTitle")}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t("adminPanesMisc.appearance.resetLayoutDesc")}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        setDoc(defaultDocFor(scope));
+                        toast.info(t("adminPanesMisc.appearance.resetLayoutToast"));
+                      }}
+                    >
+                      {t("adminPanesMisc.appearance.restore")}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : null}
+            <Button onClick={() => persist(doc)} disabled={save.isPending || !canSave}>
+              {save.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t("adminPanesMisc.saving")}
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" /> {t("common.save")}
+                </>
+              )}
+            </Button>
+          </>
+        }
+      />
       {scope === "header" ? (
         <Tabs defaultValue="builder">
           <TabsList>

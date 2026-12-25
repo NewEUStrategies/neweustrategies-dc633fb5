@@ -49,20 +49,11 @@ import {
   revenueMrrBridgeQueryOptions,
 } from "@/lib/revenue/finance/queries";
 import { ensureI18n as ensureFinanceI18n } from "@/lib/i18n-admin-revenue-finance";
+import { historyDayOf } from "@/components/admin/revenue/atoms/historyDay";
 import { ProvenanceNote } from "@/components/admin/revenue/atoms/ProvenanceNote";
 
 /** Limit listy subskrypcji w tabeli - liczba wierszy, nie podstawa KPI. */
 const SUBSCRIPTION_LIST_LIMIT = 500;
-
-/** Chwila ISO -> lokalny dzień `YYYY-MM-DD` (ProvenanceNote czyta dzień, nie chwilę). */
-function localDayOf(iso: string | null): string | null {
-  if (!iso) return null;
-  const at = new Date(iso);
-  if (!Number.isFinite(at.getTime())) return null;
-  const mm = String(at.getMonth() + 1).padStart(2, "0");
-  const dd = String(at.getDate()).padStart(2, "0");
-  return `${at.getFullYear()}-${mm}-${dd}`;
-}
 
 interface SubscriptionRow {
   id: string;
@@ -358,7 +349,7 @@ export function AdminBillingPanel({
             <>
               <span>{t("adminRevenue.finance.billingPanel.sameAsHub")}</span>
               <ProvenanceNote
-                dataSince={localDayOf(bridge?.dataSince ?? null)}
+                dataSince={historyDayOf(bridge?.dataSince)}
                 basisMix={bridge?.basisMix ?? null}
                 environment="live"
               />

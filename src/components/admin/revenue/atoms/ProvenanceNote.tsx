@@ -8,11 +8,11 @@
 // i wyciągnął fałszywy wniosek. Stąd zdanie „Historia od X - wynik pełny od
 // X + 12 mies." zamiast milczenia.
 //
-// DATA `data_since` TO DZIEŃ KALENDARZOWY, NIE CHWILA. Serwer podaje
-// `YYYY-MM-DD`; `new Date("2026-03-01")` czyta taki napis jako PÓŁNOC UTC,
-// czyli w Warszawie 1 marca 01:00, ale w strefach na zachód od Greenwich
-// 28 lutego - data przeskoczyłaby o dzień. Rozbijamy napis i składamy datę
-// LOKALNĄ konstruktorem `new Date(r, m, d)` (AGENTS: daty lokalne).
+// `data_since` POKAZUJEMY JAKO LOKALNY DZIEŃ. Serwer oddaje chwilę
+// (`timestamptz`), część wołających już dzień - `historyDayOf` sprowadza oba
+// do `YYYY-MM-DD`. Sam dzień składamy konstruktorem `new Date(r, m, d)`, bo
+// `new Date("2026-03-01")` to PÓŁNOC UTC, czyli w strefach na zachód od
+// Greenwich 28 lutego (AGENTS: daty lokalne).
 //
 // `basisMix` TO UDZIAŁ KWOT PO CENIE KATALOGOWEJ. Do backfillu cen z operatora
 // część MRR liczy się po cenniku; procent mówi, ile liczb może się jeszcze
@@ -21,7 +21,8 @@ import { useTranslation } from "react-i18next";
 
 import { chartLangFrom, type ChartLang } from "@/lib/charts/format";
 import { ensureI18n } from "@/lib/i18n-admin-revenue-shell";
-import { isLocalIsoDay } from "@/lib/revenue/search";
+
+import { historyDayOf } from "./historyDay";
 
 const LOCALE: Readonly<Record<ChartLang, string>> = { pl: "pl-PL", en: "en-GB" };
 
@@ -29,7 +30,7 @@ const LOCALE: Readonly<Record<ChartLang, string>> = { pl: "pl-PL", en: "en-GB" }
 export const FULL_HISTORY_MONTHS = 12;
 
 export interface ProvenanceNoteProps {
-  /** `YYYY-MM-DD` - pierwszy dzień historii księgi (data LOKALNA, nie chwila). */
+  /** Początek historii księgi: chwila ISO z serwera albo lokalny dzień `YYYY-MM-DD`. */
   dataSince?: string | null;
   /** Liczba pozycji wycenionych ceną operatora i ceną katalogową. */
   basisMix?: { provider: number; catalog: number } | null;
@@ -39,9 +40,10 @@ export interface ProvenanceNoteProps {
   environment?: "live";
 }
 
-/** Dzień kalendarzowy `YYYY-MM-DD` jako lokalna północ; napis spoza kalendarza → `null`. */
-function localDayOf(day: string | null | undefined): Date | null {
-  if (!isLocalIsoDay(day)) return null;
+/** Początek historii jako lokalna północ; napis spoza kalendarza → `null`. */
+function localDayOf(value: string | null | undefined): Date | null {
+  const day = historyDayOf(value);
+  if (day === null) return null;
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d);
 }

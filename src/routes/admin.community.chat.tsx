@@ -6,6 +6,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,19 +50,21 @@ function AdminCommunityChat() {
 
   return (
     <div className="space-y-4">
-      <header className="max-w-3xl space-y-1">
-        <h2 className="text-xl font-semibold">{t("adminCommunity.chat.title")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("adminCommunity.chat.privacyNote")}{" "}
-          <Link
-            to="/admin/community"
-            hash={USER_REPORTS_ANCHOR}
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            {t("adminCommunity.chat.reportsLink")}
-          </Link>
-        </p>
-      </header>
+      <AdminPageHeader
+        title={t("adminCommunity.chat.title")}
+        description={
+          <>
+            {t("adminCommunity.chat.privacyNote")}{" "}
+            <Link
+              to="/admin/community"
+              hash={USER_REPORTS_ANCHOR}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {t("adminCommunity.chat.reportsLink")}
+            </Link>
+          </>
+        }
+      />
 
       <Card>
         <CardContent className="p-0">

@@ -1,6 +1,5 @@
 // Theme Options - sekcja "Tła motywu" i "Kolory pól tekstowych".
 // Edytuje globalne kolory (light + dark) z wybranej grupy w Global Colors.
-import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Sun, Moon, Save, Undo } from "@/lib/lucide-shim";
@@ -17,7 +16,11 @@ import {
   type GlobalColorsValue,
   type GlobalColorSlot,
 } from "@/lib/builder/globalColors";
-import { useGlobalColors, useSaveGlobalColors } from "@/hooks/useGlobalColors";
+import { useAdminGlobalColors } from "@/hooks/useDesignTokensAdmin";
+import { useDraft } from "@/lib/admin/useSettings";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { sameJson } from "@/lib/admin/settingsMerge";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 
 function ColorField({
   label,
@@ -169,22 +172,18 @@ export function ThemeBackgroundsPane({
   const { t } = useTranslation();
   const titleText = title ?? t("adminPanesMisc.themeBg.title");
   const descriptionText = description ?? t("adminPanesMisc.themeBg.description");
-  const { data, isLoading } = useGlobalColors();
-  const save = useSaveGlobalColors();
-  const [draft, setDraft] = useState<GlobalColorsValue | null>(null);
+  const { query, save } = useAdminGlobalColors();
+  const canSave = useCanSaveSettings("editor");
+  const [draft, setDraft] = useDraft<GlobalColorsValue>(query.data, { dropMissing: true });
 
-  useEffect(() => {
-    if (data && draft === null) setDraft({ ...EMPTY_GLOBAL_COLORS, ...data });
-  }, [data, draft]);
-
-  if (isLoading || !draft) {
-    return <p className="text-sm text-muted-foreground">{t("adminPanesMisc.loading")}</p>;
+  if (!draft) {
+    return <SettingsLoadState reads={[query]} loadingLabel={t("adminPanesMisc.loading")} />;
   }
 
   const group = GLOBAL_COLOR_GROUPS.find((g) => g.id === groupId);
   const slots: GlobalColorSlot[] = group?.slots ?? [];
-  const baseline = { ...EMPTY_GLOBAL_COLORS, ...(data ?? {}) };
-  const isDirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const baseline = query.data ?? EMPTY_GLOBAL_COLORS;
+  const isDirty = !sameJson(draft, baseline);
 
   const setSlot = (key: string, mode: "light" | "dark", v: string) => {
     setDraft({ ...draft, [key]: { ...(draft[key] ?? {}), [mode]: v } });
@@ -227,8 +226,8 @@ export function ThemeBackgroundsPane({
           </Button>
           <Button
             size="sm"
-            onClick={() => draft && save.mutate(draft)}
-            disabled={!isDirty || save.isPending}
+            onClick={() => save.mutate(draft)}
+            disabled={!isDirty || save.isPending || !canSave}
           >
             <Save className="w-4 h-4 mr-2" />
             {save.isPending ? t("adminPanesMisc.saving") : t("common.save")}

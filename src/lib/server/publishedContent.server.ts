@@ -429,15 +429,24 @@ export async function fetchPodcastChannelMeta(
 }
 
 /** Site-wide SEO settings read server-side (service role, no RLS surprises). */
-export async function fetchSeoSettingsValue(tenantId: string): Promise<unknown> {
-  return edgeTtlCache(`seo:settings:${tenantId}`, CACHE_TTL_MS, () =>
+export function fetchSeoSettingsValue(tenantId: string): Promise<unknown> {
+  return fetchSettingValue(tenantId, "seo", `seo:settings:${tenantId}`);
+}
+
+/** Wiersz „Czytanie" - robots.txt bierze z niego zgodę na indeksowanie. */
+export function fetchReadingSettingsValue(tenantId: string): Promise<unknown> {
+  return fetchSettingValue(tenantId, "reading", `seo:reading:${tenantId}`);
+}
+
+function fetchSettingValue(tenantId: string, key: string, cacheKey: string): Promise<unknown> {
+  return edgeTtlCache(cacheKey, CACHE_TTL_MS, () =>
     resilient("settings", null, async () => {
       const supabaseAdmin = await getSupabaseAdmin();
       const { data, error: dataError } = await supabaseAdmin
         .from("site_settings")
         .select("value")
         .eq("tenant_id", tenantId)
-        .eq("key", "seo")
+        .eq("key", key)
         .maybeSingle();
       if (dataError) throw dataError;
       return data?.value ?? null;

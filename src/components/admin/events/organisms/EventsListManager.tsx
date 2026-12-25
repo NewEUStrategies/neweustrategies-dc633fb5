@@ -39,6 +39,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableHeader } from "@/components/ui/table";
 import { AdminCatalogListState } from "@/components/admin/molecules/AdminCatalogListState";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { EventSalesSettingsDialog } from "@/components/admin/events/organisms/EventSalesSettingsDialog";
 import { EventListFilters } from "@/components/admin/events/molecules/EventListFilters";
 import {
   EventListHeaderRow,
@@ -139,18 +141,18 @@ function byIso(a: string, b: string, factor: number): number {
 export function EventsListManager({
   params,
   now,
-  canClone = false,
+  canManage = false,
 }: {
   params: EventListParams;
   /** Zegar podany z zewnątrz - granica „przyszłe/przeszłe” musi być testowalna. */
   now: Date;
   /**
-   * Czy pokazać „Nowa edycja (kopia)" przy zaznaczeniu JEDNEGO wiersza. Klon
-   * jest operacją administratora (`assert_event_admin_tenant()`), a lista
-   * wpuszcza też redaktora - przycisk, który zawsze kończy się odmową, jest
-   * kontrolką kłamiącą o skutku.
+   * Czy pokazać tworzenie, kopię i usuwanie. To operacje administratora
+   * (`assert_event_admin_tenant()`, usunięcie: `events_00_admin_only_lifecycle`),
+   * a listę czyta też redaktor - przycisk, który zawsze kończy się odmową,
+   * jest kontrolką kłamiącą o skutku.
    */
-  canClone?: boolean;
+  canManage?: boolean;
 }) {
   ensureAdminEventsI18n();
   ensureCloneI18n();
@@ -300,6 +302,9 @@ export function EventsListManager({
   // adres otwierajacy komus zaznaczenie przed operacja masowa to pulapka.
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
 
+  /** Wydarzenie otwarte w oknie redaktora „Cena i zapisy”. */
+  const [salesEvent, setSalesEvent] = useState<{ id: string; title: string } | null>(null);
+
   const rowIds = useMemo(() => rows.map((row) => row.id), [rows]);
 
   /**
@@ -440,17 +445,10 @@ export function EventsListManager({
 
   return (
     <div className="space-y-4">
-      {/* NAGLOWEK EKRANU JEST H1, nie H2. To jedyny naglowek tego ekranu i nazwa
-          sekcji - wariant A wzorca (zrzuty 04 i 08). H2 bez zadnego H1 nad soba
-          zostawia drzewo naglowkow bez korzenia, a siostrzany ekran tworzenia
-          (`EventCreateForm`) juz jest H1: przejscie miedzy nimi zmienialo poziom
-          tego samego miejsca w hierarchii. Rozmiar zostaje przy `text-lg`, bo
-          `EventStudioPage` (`font-display text-2xl`) jest naglowkiem RAMY STUDIA,
-          a ta lista stoi poza ta rama. */}
-      <div>
-        <h1 className="text-lg font-semibold">{t("adminEvents.list.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("adminEvents.list.subtitle")}</p>
-      </div>
+      <AdminPageHeader
+        title={t("adminEvents.list.title")}
+        description={t("adminEvents.list.subtitle")}
+      />
 
       <EventListFilters
         tabs={tabs}
@@ -495,13 +493,17 @@ export function EventsListManager({
                 pending: exporting,
               }
         }
-        // Tworzenie ma WLASNY ADRES (`/admin/events/new`), wiec redaktor moze
+        // Tworzenie ma WLASNY ADRES (`/admin/events/new`), wiec organizator moze
         // wrocic „wstecz”, odswiezyc i przeslac link - okno modalne odcinalo
         // formularz od historii przegladarki.
-        primaryAction={{
-          label: t("adminEvents.list.createAction"),
-          onSelect: () => void navigate({ to: "/admin/events/new" }),
-        }}
+        primaryAction={
+          canManage
+            ? {
+                label: t("adminEvents.list.createAction"),
+                onSelect: () => void navigate({ to: "/admin/events/new" }),
+              }
+            : undefined
+        }
       />
 
       {/* PASEK OPERACJI MASOWYCH POJAWIA SIE PO ZAZNACZENIU i nie zajmuje
@@ -518,7 +520,7 @@ export function EventsListManager({
             </Button>
             {/* Kopia ma JEDNO źródło - przy kilku zaznaczonych wierszach
                 przycisk znika, zamiast zgadywać, którą edycję skopiować. */}
-            {canClone && selected.length === 1 ? (
+            {canManage && selected.length === 1 ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -529,14 +531,16 @@ export function EventsListManager({
                 {t("adminEventClone.entry.listAction")}
               </Button>
             ) : null}
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              {t("adminCommunityEvents.actions.deleteEvent")}
-            </Button>
+            {canManage ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setConfirmDelete(true)}
+              >
+                {t("adminCommunityEvents.actions.deleteEvent")}
+              </Button>
+            ) : null}
           </div>
         </div>
       )}
@@ -602,19 +606,31 @@ export function EventsListManager({
                     registrationsCount={row.going_count}
                     registrationNotes={registrationNotesFor(row)}
                     speakersCount={row.speakers_count}
-                    editLabel={t("adminEvents.list.row.editAction", { title })}
+                    editLabel={t(
+                      canManage
+                        ? "adminEvents.list.row.editAction"
+                        : "adminEvents.list.row.salesAction",
+                      { title },
+                    )}
+                    editButtonText={canManage ? null : t("adminEvents.list.salesSettings.title")}
                     // EDYCJA PROWADZI DO STUDIA, nie do starej listy w sekcji
                     // społeczności z wydarzeniem wyszukanym po slugu. Tamten
                     // adres dawał wynik wyszukiwania, a nie wydarzenie: jeden
                     // formularz z częścią pól i zero dojścia do stron, brandingu
                     // czy zapisów. Studio otwiera to samo wydarzenie ze wszystkimi
                     // sekcjami i bez pośrednika w postaci frazy szukania.
-                    onEdit={() =>
+                    // REDAKTOR nie ma studia (odmowa roli), więc dostaje okno
+                    // z tym, co wolno mu zmienić: ceną, linkiem i trybem zapisów.
+                    onEdit={() => {
+                      if (!canManage) {
+                        setSalesEvent({ id: row.id, title });
+                        return;
+                      }
                       void navigate({
                         to: "/admin/events/$eventId/general",
                         params: { eventId: row.id },
-                      })
-                    }
+                      });
+                    }}
                     publicHref={row.status === "published" ? `/events/${row.slug}` : null}
                     publicLabel={t("adminEvents.list.row.openPublicAction", { title })}
                     hasStream={row.has_stream}
@@ -653,6 +669,8 @@ export function EventsListManager({
           }
         />
       </AdminCatalogListState>
+
+      <EventSalesSettingsDialog event={salesEvent} onClose={() => setSalesEvent(null)} />
 
       <Dialog open={confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(false)}>
         <DialogContent className="event-dialog-compact">

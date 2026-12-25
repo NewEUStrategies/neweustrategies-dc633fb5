@@ -92,12 +92,13 @@ beforeEach(() => {
   userRpc = supabaseRpcStub();
   // Rola JEST - i to jest sedno: bramka roli przechodzi w obszarze wołającego.
   userRpc.setData("has_role", true);
+  userRpc.setData("has_verified_mfa", false);
   userDb = supabaseFromStub();
   userDb.setResponse("profiles", ok({ tenant_id: TENANT_WOLAJACEGO }));
   h.binding = { id: TENANT_HOSTA };
   h.buildAuditReport.mockResolvedValue({ orders: [], webhooks: [] });
   h.buildAuditExport.mockResolvedValue({ fileName: "x.csv", mimeType: "text/csv", body: "" });
-  h.loadMonetizationLedger.mockResolvedValue({ donations: [], grants: [], giftLinks: [] });
+  h.loadMonetizationLedger.mockResolvedValue({ section: "donations", rows: [], total: 0 });
   h.listAdminDonations.mockResolvedValue([]);
 });
 
@@ -110,7 +111,7 @@ const przypadki: Array<[string, () => Promise<unknown>]> = [
     "listMonetizationLedger",
     () =>
       callServerFn(listMonetizationLedger, {
-        data: { environment: "all", limit: 50 },
+        data: { environment: "all" },
         context: kontekst(),
       }),
   ],
@@ -169,19 +170,16 @@ describe("rola w obszarze wołającego kontra dane z obszaru hosta", () => {
     h.binding = null;
 
     await callServerFn(listDonationRecords, { data: { limit: 7 }, context: kontekst() });
-    await callServerFn(listMonetizationLedger, {
-      data: { environment: "all", limit: 50 },
-      context: kontekst(),
-    });
+    const sesja = kontekst();
+    await callServerFn(listMonetizationLedger, { data: { environment: "all" }, context: sesja });
     await callServerFn(getBillingAudit, {
       data: { environment: "live", sinceHours: 24 },
       context: kontekst(),
     });
 
     expect(h.listAdminDonations).toHaveBeenCalledWith(7, TENANT_WOLAJACEGO);
-    expect(h.loadMonetizationLedger).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: TENANT_WOLAJACEGO }),
-    );
+    // Rejestr nie dostaje najemcy wcale: RPC bierze go z sesji TEGO klienta.
+    expect(h.loadMonetizationLedger.mock.calls[0]?.[0].client).toBe(sesja.supabase);
     expect(h.buildAuditReport).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: TENANT_WOLAJACEGO }),
     );

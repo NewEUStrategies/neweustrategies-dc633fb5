@@ -120,22 +120,41 @@ function pgCompare(a: Cell, b: Cell): number {
 /** `ilike` jako wzorzec LIKE bez względu na wielkość liter; NULL nie pasuje. */
 function pgIlike(value: Cell, pattern: string): boolean {
   if (isNullish(value)) return false;
-  const rx = new RegExp(
-    `^${pattern
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      .replace(/%/g, ".*")
-      .replace(/_/g, ".")}$`,
-    "i",
-  );
-  return rx.test(String(value));
+  let source = "";
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i]!;
+    // `\x` w LIKE to dosłowne `x` - także dla `%` i `_`.
+    if (ch === "\\") {
+      i += 1;
+      source += (pattern[i] ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    } else if (ch === "%") source += ".*";
+    else if (ch === "_") source += ".";
+    else source += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${source}$`, "i").test(String(value));
 }
 
-/** Rozbija `.or()` na człony, respektując nawiasy (`in.(a,b)`). */
+/** Zdejmuje cytowanie PostgREST: `"..."`, w środku `\x` znaczy `x`. */
+function unquoted(raw: string): string {
+  return raw.startsWith('"') ? raw.slice(1, -1).replace(/\\([\s\S])/g, "$1") : raw;
+}
+
+/** Rozbija `.or()` na człony, respektując nawiasy (`in.(a,b)`) i cytowanie. */
 function splitOrTerms(expr: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let current = "";
+  let quoted = false;
+  let escaped = false;
   for (const ch of expr) {
+    if (quoted) {
+      current += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === '"') quoted = true;
     if (ch === "(") depth += 1;
     if (ch === ")") depth -= 1;
     if (ch === "," && depth === 0) {
@@ -161,10 +180,10 @@ function orTermMatches(row: object, term: string): boolean {
     const values = inList[1].split(",").filter(Boolean);
     return !isNullish(value) && values.some((v) => pgCompare(value, v) === 0);
   }
-  const m = rest.match(/^(ilike|eq|gte|lte)\.(.*)$/);
+  const m = rest.match(/^(ilike|eq|gte|lte)\.(.*)$/s);
   if (!m) throw new Error(`Nieznany człon .or(): ${term}`);
   const [, op, raw] = m;
-  if (op === "ilike") return pgIlike(value, raw);
+  if (op === "ilike") return pgIlike(value, unquoted(raw));
   const literal: Cell = /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
   if (isNullish(value)) return false;
   if (op === "eq") return pgCompare(value, literal) === 0;
@@ -386,13 +405,12 @@ function serverParams(
   sort: LeadSortKey,
   dir: LeadSortDir,
 ): LeadListFilterParams & {
-  scope: "tenant";
   limit: number;
   page: number;
   sort: LeadSortKey;
   sort_dir: LeadSortDir;
 } {
-  return { ...filter, scope: "tenant", limit: 200, page: 1, sort, sort_dir: dir };
+  return { ...filter, limit: 200, page: 1, sort, sort_dir: dir };
 }
 
 function sqlSide(filter: LeadListFilterParams, sort: LeadSortKey, dir: LeadSortDir): string[] {
@@ -430,6 +448,8 @@ const FILTERS: Array<[string, LeadListFilterParams]> = [
   ],
   ["fraza", { search: "anna" }],
   ["fraza po firmie", { search: "acme" }],
+  ["imię i nazwisko - dwie kolumny", { search: "Kowalska  anna" }],
+  ["znaki LIKE i metaznaki dosłownie", { search: "example.te" }],
   ["fraza bez trafień", { search: "nieistniejacy" }],
   ["kombinacja", { stage: "new", band: "hot", consent_only: true, tags: ["eu"] }],
 ];
@@ -499,11 +519,10 @@ describe("parytet: widok panelu (LeadFilter) vs parametry serwera", () => {
       const query = applyLeadListSort(
         applyLeadListFilters(new PostgrestEmulator(), {
           ...params,
-          scope: "tenant",
           limit: 200,
           page: 1,
         }),
-        { ...params, scope: "tenant", limit: 200, page: 1 },
+        { ...params, limit: 200, page: 1 },
       );
       const fromSql = query.run(ROWS).map((r) => r.id);
       const fromPanel = ids(applyLeadSort(applyLeadFilter(ROWS, filter, NOW), sort));
@@ -514,7 +533,7 @@ describe("parytet: widok panelu (LeadFilter) vs parametry serwera", () => {
   it("wbudowane widoki też trzymają parytet", () => {
     for (const view of BUILTIN_LEAD_VIEWS) {
       const params = leadViewToServerParams(view.config, NOW);
-      const full = { ...params, scope: "tenant" as const, limit: 200, page: 1 };
+      const full = { ...params, limit: 200, page: 1 };
       const fromSql = applyLeadListSort(applyLeadListFilters(new PostgrestEmulator(), full), full)
         .run(ROWS)
         .map((r) => r.id);

@@ -38,7 +38,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { Database } from "@/integrations/supabase/types";
 import { revenueKeys } from "@/lib/revenue/keys";
 import type { MoneyByCurrency } from "@/lib/revenue/money";
@@ -452,7 +452,7 @@ function deltaPct(current: number | null, previous: number | null): number | nul
 // Serwerowa funkcja
 // ---------------------------------------------------------------------------
 
-/** Kontekst handlera po `requireSupabaseAuth`: klient z JWT wołającego i jego id. */
+/** Kontekst handlera po `requireStepUp`: klient z JWT wołającego i jego id. */
 export interface RevenueSnapshotContext {
   readonly supabase: SupabaseClient<Database>;
   readonly userId: string;
@@ -616,7 +616,7 @@ export async function revenueSnapshotHandler(
 }
 
 export const getRevenueSnapshot = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => inputSchema.parse(i))
   .handler((ctx) => revenueSnapshotHandler(ctx, REVENUE_DOMAIN_READS));
 

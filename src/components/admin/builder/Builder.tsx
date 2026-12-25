@@ -48,6 +48,7 @@ import {
 import { canvasNodeAt } from "./ui/organisms/builder/canvasNode";
 import { ElementOptions } from "./ui/organisms/ElementOptions";
 import { elementActions } from "./ui/organisms/elementActions";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { nodeActions } from "./ui/organisms/nodeActions";
 import { useNodeText } from "./ui/organisms/useNodeText";
 import { useBuilderOperations } from "./ui/hooks/useBuilderOperations";
@@ -252,6 +253,7 @@ export function Builder({
     setPendingDelete(null);
   };
 
+  const { canEdit: canEditGlobals } = useContentAccess();
   const actions: BuilderContextMenuActions = element
     ? nodeActions(element, {
         doc,
@@ -264,6 +266,7 @@ export function Builder({
           hasClipboard,
         },
         openProperties: panel.openOptions,
+        canEditGlobals,
         remove: askRemoveSelected,
       })
     : {};

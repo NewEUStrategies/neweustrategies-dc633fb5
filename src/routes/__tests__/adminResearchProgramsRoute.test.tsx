@@ -75,6 +75,7 @@ const h = vi.hoisted(() => ({
   confirmAnswer: true,
   confirmCalls: [] as Record<string, unknown>[],
   toastSuccess: vi.fn(),
+  rename: vi.fn(async (_input: { data: unknown }) => ({ slug: "", changed: true })),
   toastError: vi.fn(),
   /** Język interfejsu widziany przez `useTranslation().i18n.language`. */
   lang: "pl",
@@ -84,6 +85,7 @@ vi.mock("react-i18next", async () =>
   (await import("@/test/i18nStub")).reactI18nextStub(() => h.lang),
 );
 vi.mock("@/lib/i18n-programs", () => ({ ensureI18n: () => undefined }));
+vi.mock("@/lib/content/slugRename.functions", () => ({ renameContentSlug: h.rename }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 vi.mock("@/lib/appDialogs", () => ({
   confirmDialog: (request: Record<string, unknown>) => {
@@ -111,9 +113,9 @@ vi.mock("@/integrations/supabase/client", async () => {
   return {
     supabase: {
       from: db.from,
-      rpc: async (name: string) => {
+      rpc: (name: string) => {
         h.rpcNames.push(name);
-        return { data: h.users, error: null };
+        return rpcRows({ data: h.users, error: null });
       },
     },
   };
@@ -176,6 +178,7 @@ vi.mock("@/components/ui/dialog", async () => {
   };
 });
 
+import { rpcRows } from "@/test/rpcRows";
 import { ok, fail } from "@/test/supabaseChain";
 import { renderRoute, routeMeta } from "@/test/routeHarness";
 import { PROGRAM_ROW_READERS } from "@/lib/programs/adminForm";
@@ -270,6 +273,12 @@ async function payloadOf(table: string, method: "insert" | "update") {
   return chainWith(table, method).argsOf(method)?.[0];
 }
 
+/** Zapis kończy się `.select(...)`, więc odczyt poznajemy po braku mutacji. */
+const isWrite = (chain: { has(method: string): boolean }): boolean =>
+  ["insert", "update", "upsert", "delete"].some((method) => chain.has(method));
+/** Potwierdzony zapis: baza oddaje zmieniony wiersz. */
+const WRITTEN = [{ id: "row-1" }];
+
 beforeEach(() => {
   vi.clearAllMocks();
   h.lang = "pl";
@@ -281,10 +290,10 @@ beforeEach(() => {
   db().reset();
   db().setResponse("research_programs", () => ok([program()]));
   db().setResponse("categories", () => ok([]));
-  db().setResponse("research_program_members", () => ok([]));
-  db().setResponse("research_program_projects", () => ok([]));
-  db().setResponse("research_program_partners", () => ok([]));
-  db().setResponse("research_program_items", () => ok([]));
+  db().setResponse("research_program_members", (chain) => (isWrite(chain) ? ok(WRITTEN) : ok([])));
+  db().setResponse("research_program_projects", (chain) => (isWrite(chain) ? ok(WRITTEN) : ok([])));
+  db().setResponse("research_program_partners", (chain) => (isWrite(chain) ? ok(WRITTEN) : ok([])));
+  db().setResponse("research_program_items", (chain) => (isWrite(chain) ? ok(WRITTEN) : ok([])));
   db().setResponse("profiles", () => ok([]));
 });
 

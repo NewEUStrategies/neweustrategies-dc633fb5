@@ -27,6 +27,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminToast } from "@/lib/adminToasts";
+import { assertWritten } from "@/lib/content/confirmedWrite";
+import { renameContentSlug } from "@/lib/content/slugRename.functions";
 import { PODCAST_SHOW_FIELDS } from "@/lib/queries/podcasts";
 import { PODCAST_FIELDS } from "@/lib/queries/podcastsLatest";
 import { summarizeEpisodes, type PodcastEpisodesSummary } from "@/lib/seo/podcastFeedReadiness";
@@ -226,20 +228,28 @@ export async function fetchAdminPodcast(id: string): Promise<Podcast> {
 /**
  * Zapis odcinka razem z uczestnikami. Kolejność operacji jest kontraktem:
  *   1. odmowa PRZED bazą (slug, audio, tenant),
- *   2. UPDATE albo INSERT wiersza `podcasts` (tenant tylko przy INSERT),
- *   3. DELETE wszystkich uczestników odcinka,
- *   4. INSERT bieżącej listy uczestników (gdy niepusta).
+ *   2. adres istniejącego odcinka przez `renameContentSlug` - serwer zna stary
+ *      slug i zostawia 301 (ten sam slug = nic nie robi),
+ *   3. UPDATE albo INSERT wiersza `podcasts` (tenant tylko przy INSERT),
+ *      potwierdzony zwróconym wierszem,
+ *   4. DELETE wszystkich uczestników odcinka,
+ *   5. INSERT bieżącej listy uczestników (gdy niepusta).
  *
  * Strategia „zastąp wszystko" przy uczestnikach jest prosta i deterministyczna
- * dla edytora panelu; kolejność 3-4 nie może się odwrócić, bo DELETE zmiótłby
+ * dla edytora panelu; kolejność 4-5 nie może się odwrócić, bo DELETE zmiótłby
  * dopiero co wstawione wiersze.
+ *
+ * `ownerId`: autor (rola bez praw redakcji) edytuje wyłącznie odcinki ze swoim
+ * `author_id`. Nowy odcinek bez niego byłby dla autora od razu zamknięty -
+ * nawet obsada z kroku 5 dostawałaby odmowę.
  */
 export async function saveAdminEpisode(input: {
   bundle: EpisodeBundle;
   tenantId: string | null;
   messages: PodcastAdminMessages;
+  ownerId?: string | null;
 }): Promise<void> {
-  const { bundle, tenantId, messages } = input;
+  const { bundle, tenantId, messages, ownerId } = input;
   const { episode: p, people } = bundle;
   const payload = buildEpisodePayload(bundle);
   if (!payload.slug) throw new Error(messages.slug);
@@ -248,17 +258,24 @@ export async function saveAdminEpisode(input: {
   if (!tenantId) throw new Error(messages.tenant);
   let episodeId = p.id;
   if (episodeId) {
+    await renameContentSlug({ data: { kind: "podcast", id: episodeId, slug: payload.slug } });
     // `as never`: explicit / episode_type z migracji 20260725090500 nie są
     // jeszcze w wygenerowanych typach - do usunięcia przy regeneracji.
-    const { error } = await supabase
-      .from("podcasts")
-      .update(payload as never)
-      .eq("id", episodeId);
-    if (error) throw error;
+    assertWritten(
+      await supabase
+        .from("podcasts")
+        .update(payload as never)
+        .eq("id", episodeId)
+        .select("id"),
+    );
   } else {
     const { data, error } = await supabase
       .from("podcasts")
-      .insert({ ...payload, tenant_id: tenantId } as never)
+      .insert({
+        ...payload,
+        tenant_id: tenantId,
+        ...(ownerId ? { author_id: ownerId } : {}),
+      } as never)
       .select("id")
       .single();
     if (error) throw error;
@@ -283,8 +300,9 @@ export async function softDeleteAdminEpisode(
   id: string,
   now: string = new Date().toISOString(),
 ): Promise<void> {
-  const { error } = await supabase.from("podcasts").update({ deleted_at: now }).eq("id", id);
-  if (error) throw error;
+  assertWritten(
+    await supabase.from("podcasts").update({ deleted_at: now }).eq("id", id).select("id"),
+  );
 }
 
 /**
@@ -301,8 +319,8 @@ export async function saveAdminShow(input: {
   const payload = buildShowPayload(s);
   if (!payload.slug) throw new Error(messages.slug);
   if (s.id) {
-    const { error } = await supabase.from("podcast_shows").update(payload).eq("id", s.id);
-    if (error) throw error;
+    await renameContentSlug({ data: { kind: "podcast_show", id: s.id, slug: payload.slug } });
+    assertWritten(await supabase.from("podcast_shows").update(payload).eq("id", s.id).select("id"));
   } else {
     if (!tenantId) throw new Error(messages.tenant);
     const { error } = await supabase
@@ -317,8 +335,9 @@ export async function softDeleteAdminShow(
   id: string,
   now: string = new Date().toISOString(),
 ): Promise<void> {
-  const { error } = await supabase.from("podcast_shows").update({ deleted_at: now }).eq("id", id);
-  if (error) throw error;
+  assertWritten(
+    await supabase.from("podcast_shows").update({ deleted_at: now }).eq("id", id).select("id"),
+  );
 }
 
 /**
@@ -429,12 +448,19 @@ export function useLoadAdminPodcast(options: { onLoaded: (episode: Podcast) => v
 export function useSaveAdminEpisode(options: {
   tenantId: string | null;
   messages: PodcastAdminMessages;
+  /** Autor nowego odcinka - podawany, gdy zapisuje rola „autor". */
+  ownerId?: string | null;
   onSaved: () => void;
 }) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (bundle: EpisodeBundle) =>
-      saveAdminEpisode({ bundle, tenantId: options.tenantId, messages: options.messages }),
+      saveAdminEpisode({
+        bundle,
+        tenantId: options.tenantId,
+        messages: options.messages,
+        ownerId: options.ownerId,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: adminPodcastKeys.episodes() });
       qc.invalidateQueries({ queryKey: publicPodcastKeys.episodes() });
@@ -455,6 +481,7 @@ export function useSoftDeleteAdminEpisode() {
       qc.invalidateQueries({ queryKey: adminPodcastKeys.episodes() });
       toast.success(adminToast.deleted());
     },
+    onError: (e: Error) => toast.error(e.message),
   });
 }
 
@@ -486,6 +513,7 @@ export function useSoftDeleteAdminShow() {
       qc.invalidateQueries({ queryKey: publicPodcastKeys.shows() });
       toast.success(adminToast.deleted());
     },
+    onError: (e: Error) => toast.error(e.message),
   });
 }
 

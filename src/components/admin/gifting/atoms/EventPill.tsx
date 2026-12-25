@@ -6,7 +6,7 @@ export function EventPill({ type, label }: { type: string; label: string }) {
   const cls = isKnownEventType(type) ? EVENT_PILL_CLS[type] : EVENT_PILL_CLS.expired;
   return (
     <span
-      className={`inline-flex items-center h-6 px-2 rounded-[6px] border text-[11px] font-semibold uppercase tracking-wide ${cls}`}
+      className={`inline-flex h-6 items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-[11px] font-semibold leading-none ${cls}`}
     >
       {label}
     </span>

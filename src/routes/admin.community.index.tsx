@@ -6,6 +6,7 @@ import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-communi
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Calendar, HelpCircle, MessageCircle, Users, UsersRound } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminBiStrip } from "@/components/admin/analytics/AdminBiStrip";
 import { CommunityMaintenanceCard } from "@/components/admin/community/CommunityMaintenanceCard";
 import { CommunityModulesCard } from "@/components/admin/community/CommunityModulesCard";
@@ -37,12 +38,10 @@ function CommunityOverview() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">{t("adminCommunity.overview.communityPanel")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("adminCommunity.overview.moderationConfigurationChatEvents")}
-        </p>
-      </header>
+      <AdminPageHeader
+        title={t("adminCommunity.overview.communityPanel")}
+        description={t("adminCommunity.overview.moderationConfigurationChatEvents")}
+      />
 
       {/* Analityka modułu 17 - te same funkcje serwerowe co /admin/analytics */}
       <AdminBiStrip days={14} />

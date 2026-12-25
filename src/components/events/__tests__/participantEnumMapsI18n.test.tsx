@@ -102,7 +102,7 @@ describe.each(JEZYKI)("mapy etykiet F1-F5 w języku %s", (lang) => {
         timezone="Europe/Warsaw"
       />,
     );
-    expect(container.querySelectorAll("tbody tr")).toHaveLength(33);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(rows.length);
     bezSurowychKluczy(container, "adminEventParticipant.");
   });
 

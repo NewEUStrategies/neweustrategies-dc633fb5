@@ -197,7 +197,7 @@ export function AuthEmailLogsPanel() {
             resetPage();
           }}
           className={cn(
-            "h-(--form-field-height) px-3 rounded-[6px] border text-xs font-medium transition-colors",
+            "inline-flex h-8 items-center justify-center px-3 rounded-md border text-xs font-medium transition-colors",
             fallbackOnly
               ? "bg-primary/10 border-primary/30 text-primary"
               : "border-border text-muted-foreground hover:text-foreground",
@@ -214,6 +214,7 @@ export function AuthEmailLogsPanel() {
               setSearch(e.target.value);
               resetPage();
             }}
+            aria-label={t("authEmailLogs.filters.search")}
             placeholder={t("authEmailLogs.filters.search")}
             className="pl-9 text-xs"
           />

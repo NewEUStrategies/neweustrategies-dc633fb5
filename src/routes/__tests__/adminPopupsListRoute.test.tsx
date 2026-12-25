@@ -11,13 +11,16 @@
 //     (AGENTS: sekcyjne `adminPageHead` na prywatnych ekranach, D14).
 // Lista popupów buildera i edytor popupu rejestracji mają własne testy.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { supabaseFromStub, ok } from "@/test/supabaseChain";
 
 const h = vi.hoisted(() => ({
   from: (_t: string): unknown => ({}),
   rpc: vi.fn(),
+  canEdit: true,
+  popups: [] as unknown[],
 }));
+vi.mock("@/lib/admin/settingsAccess", () => ({ useCanSaveSettings: () => h.canEdit }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -28,8 +31,9 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/builder/popups", () => ({
   usePopupsAdmin: () => ({
-    items: [],
+    items: h.popups,
     loading: false,
+    failed: false,
     create: vi.fn(),
     duplicate: vi.fn(),
     remove: vi.fn(),
@@ -37,7 +41,9 @@ vi.mock("@/lib/builder/popups", () => ({
   }),
 }));
 vi.mock("@/components/admin/popups/SignupPopupContentSection", () => ({
-  SignupPopupContentSection: () => <div data-testid="edytor-popupu-rejestracji" />,
+  SignupPopupContentSection: ({ readOnly }: { readOnly?: boolean }) => (
+    <div data-testid="edytor-popupu-rejestracji" data-read-only={String(readOnly)} />
+  ),
 }));
 
 import i18n from "@/lib/i18n";
@@ -78,6 +84,8 @@ function signupToggle(container: HTMLElement): HTMLElement {
 beforeEach(() => {
   stub = supabaseFromStub();
   h.from = stub.from;
+  h.canEdit = true;
+  h.popups = [];
   clearEdgeTtlCache();
   vi.clearAllMocks();
   row = {
@@ -159,5 +167,42 @@ describe("przełącznik popupu rejestracji (def. 9)", () => {
       ),
     );
     expect(patchCalls()).toHaveLength(1);
+  });
+});
+
+describe("autor - tylko przegląda (RLS: zapis ma administrator lub redaktor)", () => {
+  it("nie widzi tworzenia, kopii ani usuwania, a przełączniki są nieczynne", async () => {
+    h.canEdit = false;
+    h.popups = [
+      {
+        id: "p1",
+        name: "Raport",
+        status: "active",
+        builder_data: { version: 1, sections: [] },
+        settings: { trigger: "immediate" },
+        created_at: T0,
+        updated_at: T0,
+      },
+    ];
+    const { container } = await renderList();
+
+    expect(screen.getByRole("status").textContent).not.toBe("");
+    const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    const actions = ["new", "list.duplicate", "list.delete", "list.edit"].map((key) =>
+      i18n.t(`admin.popups.${key}`),
+    );
+    for (const action of actions) {
+      expect(screen.queryByText(action)).toBeNull();
+      expect(names.some((name) => name?.startsWith(action))).toBe(false);
+    }
+    for (const toggle of screen.getAllByRole("switch")) expect(toggle).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Raport" })).toHaveAttribute(
+      "href",
+      "/admin/popups/p1",
+    );
+    expect(container.querySelector("[data-testid='edytor-popupu-rejestracji']")).toHaveAttribute(
+      "data-read-only",
+      "true",
+    );
   });
 });

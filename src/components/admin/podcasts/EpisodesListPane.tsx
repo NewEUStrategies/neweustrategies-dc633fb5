@@ -104,17 +104,18 @@ export function EpisodesListPane({
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
+            aria-label={t("adminPodcasts.searchPlaceholder")}
             placeholder={t("adminPodcasts.searchPlaceholder")}
             className="pl-9"
           />
         </div>
-        <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
+        <div className="flex h-8 items-stretch gap-1 rounded-md border border-border bg-muted/60 p-0.5">
           {PODCAST_STATUS_FILTERS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => onStatusFilterChange(s)}
-              className={`rounded px-3 text-xs font-medium ${statusFilter === s ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              className={`inline-flex items-center justify-center px-3 text-xs leading-none rounded font-medium ${statusFilter === s ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
               {s === "all"
                 ? t("adminPodcasts.filterAll")

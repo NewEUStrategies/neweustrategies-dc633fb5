@@ -19,7 +19,7 @@
 //   1. `publicQueries.ts` nie przekazuje `tenant_id` w ŻADNYM z siedmiu zapytań
 //      tabelarycznych ani w żadnym z dziewięciu wywołań RPC. Nie importuje też
 //      `community/tenant.ts` - jedynym importerem tego modułu w całym repo jest
-//      `src/routes/qa.$slug.tsx` (`grep -rn "community/tenant" src`), i to na
+//      `src/routes/qa_.$slug.tsx` (`grep -rn "community/tenant" src`), i to na
 //      ścieżce ZAPISU (INSERT głosu do `qa_question_votes`), nie odczytu.
 //   2. Dla WSZYSTKICH pięciu czytanych tabel granicę stawia wyłącznie RLS przez
 //      `public_tenant_id()`, czyli funkcję, która wyprowadza najemcę z hosta
@@ -769,6 +769,19 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
       counts: { 0: 4, 2: 5 },
     });
     expect(results.get("p2")).toEqual({ visible: false, my_vote: null, total: 0, counts: {} });
+  });
+
+  it("liczby głosów z bazy (`{ indeks: liczba }`) trafiają pod swoje opcje", async () => {
+    // Kształt z `jsonb_object_agg` w `get_poll_results`: opcja 1 nie ma głosu, więc
+    // nie ma jej w obiekcie. Zero dopisuje karta ankiety (`PollCard`).
+    rpc().setData("get_poll_results_bulk", [
+      {
+        poll_id: "p1",
+        result: { visible: true, my_vote: 2, total: 7, counts: { "0": 3, "2": 4 } },
+      },
+    ]);
+
+    expect((await fetchPollResults(["p1"])).get("p1")?.counts).toEqual({ 0: 3, 2: 4 });
   });
 
   it("visible zapala się TYLKO na literalnym true - nic prawdziwościowego", async () => {

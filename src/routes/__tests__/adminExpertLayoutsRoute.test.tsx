@@ -277,14 +277,12 @@ describe("admin.expert-layouts - sklejenie trasy i stan pusty", () => {
     expect(screen.queryByTestId("admin-shell")).toBeNull();
   });
 
-  it("panel nie zostawia w nagłówku pustego tytułu", async () => {
+  it("panel ma sekcyjny tytuł karty", async () => {
     // Panel jest `noindex` z definicji (layout `/admin`), więc sprawdzamy
     // tylko kontrakt: albo nagłówek niesie tytuł, albo go nie ma - nigdy
     // pusty wpis udający tytuł.
     const meta = await routeMeta(ExpertLayoutsRoute);
-    for (const entry of meta) {
-      if ("title" in entry) expect(entry.title).not.toBe("");
-    }
+    expect(meta).toContainEqual({ title: "Layouty stron ekspertów | New European Strategies" });
   });
 });
 
@@ -302,7 +300,7 @@ describe("admin.expert-layouts - wersja robocza kontra odczyt z bazy", () => {
     h.settings = settings({ default_preset: "magazine" });
     // Dowolna zmiana stanu przerenderowuje trasę, więc efekt zasiewu biegnie
     // ponownie z nowym `data`.
-    fireEvent.click(within(sectionRow("cv"), 'button[aria-pressed="true"]'));
+    fireEvent.click(within(sectionRow("cv"), 'button[role="switch"]'));
 
     await waitFor(() => expect(lastPreview().settings.show_cv).toBe(false));
     expect(lastPreview().settings.default_preset).toBe("centered");
@@ -364,7 +362,7 @@ describe("admin.expert-layouts - zapis: ładunek, nie DOM", () => {
     // w niej ukrywa INNĄ sekcję niż wskazana - i to na stronach wszystkich
     // ekspertów naraz.
     await mount();
-    fireEvent.click(within(sectionRow("cv"), 'button[aria-pressed="true"]'));
+    fireEvent.click(within(sectionRow("cv"), 'button[role="switch"]'));
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(h.savePayloads).toHaveLength(1));
@@ -530,11 +528,11 @@ describe("admin.expert-layouts - zapis: ładunek, nie DOM", () => {
 });
 
 describe("admin.expert-layouts - wycentrowanie i typografia", () => {
-  /** Przełącznik z etykietą - przycisk `aria-pressed` w `<label>` z tym tekstem. */
+  /** Przełącznik z etykietą - `role=switch` w `<label>` z tym tekstem. */
   function labelledToggle(labelKey: string): HTMLElement {
     const label = screen.getByText(labelKey).closest("label");
     if (!(label instanceof HTMLElement)) throw new Error(`test: brak przełącznika "${labelKey}"`);
-    return within(label, "button[aria-pressed]");
+    return within(label, "button[role=switch]");
   }
 
   it("każdy przełącznik wycentrowania pisze do SWOJEJ kolumny", async () => {

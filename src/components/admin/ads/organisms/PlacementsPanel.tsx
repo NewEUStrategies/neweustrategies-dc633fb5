@@ -1,11 +1,12 @@
 // Organizm: zakladka POZYCJE panelu reklam - przypiecia slotow do miejsc na
 // stronie plus formularz dodawania/edycji.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-ads-admin";
 import { toast } from "sonner";
-import { Plus, Trash2 as Trash } from "@/lib/lucide-shim";
+import { Pencil, Plus, Trash2 as Trash } from "@/lib/lucide-shim";
 import { supabase } from "@/integrations/supabase/client";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FloatingInput } from "@/components/ui/floating-input";
@@ -35,8 +36,13 @@ export function PlacementsPanel() {
   const [placements, setPlacements] = useState<AdPlacement[]>([]);
   const [draft, setDraft] = useState<Partial<AdPlacement>>(emptyPlacement());
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const formRef = useRef<HTMLElement>(null);
+  const ids = useId();
 
   const load = async () => {
+    setLoading(true);
     const [slotsRes, placementsRes] = await Promise.all([
       supabase.from("ad_slots").select(AD_SLOT_PICKER_COLUMNS).order("name"),
       supabase.from("ad_placements").select("*").order("sort_order"),
@@ -47,6 +53,8 @@ export function PlacementsPanel() {
     // zawsze; ten robi to teraz tak samo.
     const error = slotsRes.error ?? placementsRes.error;
     if (error) toast.error(error.message);
+    setLoading(false);
+    setLoadError(error?.message ?? null);
     setSlots((slotsRes.data as AdSlotPickerRow[] | null) ?? []);
     setPlacements((placementsRes.data as AdPlacement[]) ?? []);
   };
@@ -96,9 +104,24 @@ export function PlacementsPanel() {
   const setCfg = (key: string, val: unknown) =>
     setDraft({ ...draft, config: { ...cfg, [key]: val } });
 
+  // Formularz stoi POD listą - bez przewinięcia „Edytuj" wypełnia pola poza ekranem.
+  const edit = (placement: AdPlacement) => {
+    setDraft(placement);
+    formRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    formRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <div className="space-y-6">
-      <section className="border border-border rounded-lg bg-card overflow-hidden">
+    <div className="space-y-5">
+      {loadError ? (
+        <AdminLoadError
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          message={`${t("adsAdmin.placements.loadError")} ${loadError}`}
+          retrying={loading}
+          onRetry={() => void load()}
+        />
+      ) : null}
+      <section className="border border-border rounded-lg bg-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-muted-foreground border-b border-border">
             <tr>
@@ -118,25 +141,34 @@ export function PlacementsPanel() {
                 <td className="p-3">{t(AD_POSITION_LABEL_KEYS[p.position])}</td>
                 <td className="p-3">{t(AD_PAGE_TYPE_LABEL_KEYS[p.page_type])}</td>
                 <td className="p-3">{p.active ? "✓" : "-"}</td>
-                <td className="p-3 text-right space-x-2">
-                  <Button size="sm" variant="outline" onClick={() => setDraft(p)}>
-                    {t("adsAdmin.edit")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={t("adsAdmin.placements.deleteAction")}
-                    onClick={() => remove(p.id)}
-                  >
-                    <Trash className="w-4 h-4" />
-                  </Button>
+                <td className="p-3">
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("adsAdmin.edit")}
+                      title={t("adsAdmin.edit")}
+                      onClick={() => edit(p)}
+                    >
+                      <Pencil />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("adsAdmin.placements.deleteAction")}
+                      title={t("adsAdmin.placements.deleteAction")}
+                      onClick={() => remove(p.id)}
+                    >
+                      <Trash />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
-            {placements.length === 0 && (
+            {placements.length === 0 && !loadError && (
               <tr>
                 <td colSpan={5} className="p-6 text-center text-muted-foreground text-sm">
-                  {t("adsAdmin.placements.empty")}
+                  {loading ? t("adsAdmin.stats.loading") : t("adsAdmin.placements.empty")}
                 </td>
               </tr>
             )}
@@ -144,18 +176,22 @@ export function PlacementsPanel() {
         </table>
       </section>
 
-      <section className="border border-border rounded-lg bg-card p-5">
+      <section
+        ref={formRef}
+        tabIndex={-1}
+        className="max-w-4xl scroll-mt-4 rounded-lg border border-border bg-card p-5 outline-none"
+      >
         <h2 className="font-semibold mb-4">
           {draft.id ? t("adsAdmin.placements.editTitle") : t("adsAdmin.placements.addTitle")}
         </h2>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <div>
-            <Label>{t("adsAdmin.placements.columnSlot")}</Label>
+            <Label id={`${ids}-slot`}>{t("adsAdmin.placements.columnSlot")}</Label>
             <Select
               value={draft.slot_id ?? ""}
               onValueChange={(v) => setDraft({ ...draft, slot_id: v })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-labelledby={`${ids}-slot`}>
                 <SelectValue placeholder={t("adsAdmin.placements.selectSlotPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -168,12 +204,12 @@ export function PlacementsPanel() {
             </Select>
           </div>
           <div>
-            <Label>{t("adsAdmin.placements.fieldPosition")}</Label>
+            <Label id={`${ids}-position`}>{t("adsAdmin.placements.fieldPosition")}</Label>
             <Select
               value={draft.position ?? "top_of_post"}
               onValueChange={(v) => setDraft({ ...draft, position: v as AdPosition })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-labelledby={`${ids}-position`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -186,12 +222,12 @@ export function PlacementsPanel() {
             </Select>
           </div>
           <div>
-            <Label>{t("adsAdmin.placements.fieldPageType")}</Label>
+            <Label id={`${ids}-page-type`}>{t("adsAdmin.placements.fieldPageType")}</Label>
             <Select
               value={draft.page_type ?? "all"}
               onValueChange={(v) => setDraft({ ...draft, page_type: v as AdPageType })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-labelledby={`${ids}-page-type`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -236,12 +272,15 @@ export function PlacementsPanel() {
                 value={(cfg.delay_ms as number) ?? 3000}
                 onChange={(e) => setCfg("delay_ms", Number(e.target.value))}
               />
-              <div className="flex items-center gap-2 mt-6">
+              <div className="flex min-h-(--form-field-height) items-center gap-2">
                 <Switch
+                  id={`${ids}-dismissible`}
                   checked={(cfg.dismissible as boolean) ?? true}
                   onCheckedChange={(v) => setCfg("dismissible", v)}
                 />
-                <Label className="m-0">{t("adsAdmin.placements.fieldDismissible")}</Label>
+                <Label htmlFor={`${ids}-dismissible`} className="m-0">
+                  {t("adsAdmin.placements.fieldDismissible")}
+                </Label>
               </div>
             </>
           )}
@@ -266,16 +305,19 @@ export function PlacementsPanel() {
 
           <div className="flex items-center gap-2">
             <Switch
+              id={`${ids}-active`}
               checked={!!draft.active}
               onCheckedChange={(v) => setDraft({ ...draft, active: v })}
             />
-            <Label className="m-0">{t("adsAdmin.placements.fieldActive")}</Label>
+            <Label htmlFor={`${ids}-active`} className="m-0">
+              {t("adsAdmin.placements.fieldActive")}
+            </Label>
           </div>
         </div>
 
-        <div className="flex gap-2 mt-5">
+        <div className="mt-5 flex flex-wrap items-center gap-2">
           <Button onClick={save} disabled={busy}>
-            <Plus className="w-4 h-4 mr-2" />
+            {draft.id ? null : <Plus />}
             {draft.id ? t("adsAdmin.save") : t("adsAdmin.placements.addAction")}
           </Button>
           {draft.id && (

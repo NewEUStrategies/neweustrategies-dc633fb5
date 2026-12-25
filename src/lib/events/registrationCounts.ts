@@ -68,6 +68,16 @@ export function parseRegistrationCounts(input: Json | null | undefined): Registr
 }
 
 /**
+ * Zapisani = osoby, ktore trzymaja miejsce: potwierdzone, obecne i nieobecne.
+ * Te same statusy licza `_event_seats_left` i `registered_total` statystyk na
+ * miejscu, wiec zapisani plus wolne miejsca daja limit. `all` obejmuje takze
+ * zgloszenia anulowane, odrzucone i oczekujace.
+ */
+export function registeredTotal(counts: RegistrationCounts): number {
+  return counts.byStatus.approved + counts.byStatus.attended + counts.byStatus.no_show;
+}
+
+/**
  * Wypelnienie sali w procentach albo `null`, gdy nie ma limitu miejsc.
  * Zajete = potwierdzone + obecne, bo to te wiersze trzymaja krzeslo.
  */

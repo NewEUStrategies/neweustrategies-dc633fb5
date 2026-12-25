@@ -26,7 +26,7 @@
 //      tam, gdzie odczyt padł. Błędy autoryzacji nadal rzucają PRZED
 //      jakimkolwiek odczytem.
 //
-// CZEGO TEN PLIK NIE DOWODZI: middleware. `requireSupabaseAuth` jest atrapą
+// CZEGO TEN PLIK NIE DOWODZI: middleware. `requireStepUp` jest atrapą
 // (patrz `src/test/serverFnHarness.ts`), a kompletu bramek pilnuje osobna
 // bramka statyczna. Tu odpowiadamy na pytanie „czy handler porządkuje dane
 // poprawnie", nie „czy ktoś obcy w ogóle wejdzie".
@@ -64,6 +64,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (table: string) => h.adminFrom?.(table),
@@ -85,6 +88,7 @@ vi.mock("@/lib/server/userTenant.server", () => ({
 // którym rozwiązywany jest tenant (patrz test niżej).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getVitalsSummary, type VitalsSummaryResult } from "@/lib/observability/vitals.functions";
+import { VITAL_THRESHOLDS } from "@/lib/observability/vitalsThresholds";
 
 const TENANT_A = "11111111-1111-4111-8111-111111111111";
 const TENANT_B = "22222222-2222-4222-8222-222222222222";
@@ -159,7 +163,11 @@ function planVitals(plan: VitalsPlan = {}): void {
         count: plan.count === undefined ? (rows?.length ?? 0) : plan.count,
       };
     }
-    return plan.rowsError ? fail(plan.rowsError) : ok(rows);
+    if (plan.rowsError) return fail(plan.rowsError);
+    // Jak PostgREST: strona według `range`, nigdy więcej niż 1000 wierszy.
+    const range = chain.argsOf("range");
+    const [start, end] = [Number(range?.[0] ?? 0), Number(range?.[1] ?? 999)];
+    return ok(rows && rows.slice(start, Math.min(end + 1, start + 1000)));
   });
 }
 
@@ -187,8 +195,10 @@ beforeEach(() => {
   h.tenantOf = { [ADMIN_A]: TENANT_A, [ADMIN_B]: TENANT_B };
   h.tenantCalls.length = 0;
   userRpc.setData("has_role", true);
-  // Domyślnie baza jest „starsza" i nie zna funkcji trendu - handler ma wtedy
-  // zostać przy trendzie liczonym w pamięci. Testy trendu nadpisują to jawnie.
+  // Domyślnie baza jest „starsza": nie zna ani raportu liczonego w SQL, ani
+  // funkcji trendu, więc handler liczy w pamięci. Testy obu dróg nadpisują to
+  // jawnie.
+  adminRpc.setError("web_vitals_report", "Could not find the function", "PGRST202");
   adminRpc.setError("web_vitals_daily_p75", "function web_vitals_daily_p75 does not exist");
   planVitals({ rows: ROWS });
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -400,14 +410,24 @@ describe("getVitalsSummary - granice walidatora", () => {
 // ---------------------------------------------------------------------------
 
 describe("getVitalsSummary - cap i windowTotal", () => {
-  it("cap jest egzekwowany po stronie BAZY, a wiersze idą od najnowszych", async () => {
-    await summary();
+  it("wiersze schodzą stronami po 1000, od najnowszych, z kluczem unikalnym na końcu", async () => {
+    planVitals({ rows: Array.from({ length: 2300 }, () => ROWS[0]) });
 
-    const rowsChain = admin.chainsFor("web_vitals").find((c) => !isCountQuery(c))!;
-    expect(rowsChain.argsOf("limit")).toEqual([SAMPLE_CAP]);
+    const report = await summary();
+
+    const pages = admin.chainsFor("web_vitals").filter((c) => !isCountQuery(c));
+    expect(pages.map((c) => c.argsOf("range"))).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2299],
+    ]);
     // Przycięcie musi zostawiać NAJNOWSZE próbki - inaczej „ostatnie 24 h"
     // na dashboardzie pokazywałoby najstarsze wiersze okna.
-    expect(rowsChain.argsOf("order")).toEqual(["created_at", { ascending: false }]);
+    expect(pages[0].calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(report).toMatchObject({ total: 2300, windowTotal: 2300, capped: false });
   });
 
   it("windowTotal to COUNT z bazy, nawet gdy próbka jest przycięta", async () => {
@@ -422,7 +442,7 @@ describe("getVitalsSummary - cap i windowTotal", () => {
   });
 
   it("`capped` zapala się DOPIERO powyżej capa - równo na capie nic nie ucięto", async () => {
-    planVitals({ rows: ROWS, count: SAMPLE_CAP });
+    planVitals({ rows: Array.from({ length: SAMPLE_CAP }, () => ROWS[0]) });
 
     const report = await summary();
 
@@ -485,7 +505,7 @@ describe("getVitalsSummary - awaria odczytu leci w górę", () => {
     planVitals({ countError: "boom" });
 
     await expect(summary()).rejects.toThrow("boom");
-    expect(adminRpc.calls).toHaveLength(0);
+    expect(adminRpc.names()).toEqual(["web_vitals_report"]);
   });
 
   it("rzut, który NIE jest `Error`, leci w górę bez podmiany - log nie wysypuje handlera", async () => {
@@ -571,8 +591,9 @@ describe("getVitalsSummary - trend dzienny p75", () => {
 
   it("RZUT z RPC też zostawia trend z pamięci, zamiast wywalać raport", async () => {
     h.adminRpc = async (name: string, args?: Record<string, unknown>) => {
-      await adminRpc.rpc(name, args);
-      throw new Error("connection reset");
+      const answer = await adminRpc.rpc(name, args);
+      if (name === "web_vitals_daily_p75") throw new Error("connection reset");
+      return answer;
     };
 
     const report = await summary();
@@ -674,5 +695,138 @@ describe("getVitalsSummary - trend dzienny p75", () => {
     expect(adminRpc.callsFor("web_vitals_daily_p75")).toHaveLength(1);
     expect(report.trends.map((t) => t.day)).toEqual(["2026-08-30", "2026-08-31"]);
     expect(report.total).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Raport liczony w bazie
+// ---------------------------------------------------------------------------
+
+describe("getVitalsSummary - raport liczony w bazie", () => {
+  const AGGREGATE = {
+    window_total: 3010,
+    metrics: [
+      {
+        metric: "CLS",
+        samples: 4,
+        p75: 0.20049,
+        p50: 0.1,
+        min: 0.05,
+        max: 0.3,
+        good: 3,
+        needs_improvement: 1,
+        poor: 0,
+      },
+      {
+        metric: "LCP",
+        samples: 3000,
+        p75: 6000.4,
+        p50: 6000,
+        min: 1000,
+        max: 6000.4,
+        good: 1000,
+        needs_improvement: 0,
+        poor: 2000,
+      },
+    ],
+    paths: [
+      {
+        path: "/wolna",
+        total: 2004,
+        metrics: [
+          { metric: "CLS", samples: 4, p75: 0.2 },
+          { metric: "LCP", samples: 2000, p75: 6000 },
+        ],
+      },
+    ],
+    days: [
+      { day: "2026-08-30", metric: "LCP", p75: 6000 },
+      { day: "2026-08-31", metric: "LCP", p75: 1000 },
+    ],
+  };
+
+  it("percentyle całego okna z SQL: zaokrąglone, ocenione i w kolejności Core Web Vitals", async () => {
+    adminRpc.setData("web_vitals_report", AGGREGATE);
+
+    const report = await summary({ days: 7 });
+
+    expect(report).toEqual({
+      windowDays: 7,
+      total: 3004,
+      windowTotal: 3010,
+      capped: false,
+      metrics: [
+        {
+          metric: "LCP",
+          count: 3000,
+          p75: 6000,
+          p50: 6000,
+          min: 1000,
+          max: 6000,
+          good: 1000,
+          needsImprovement: 0,
+          poor: 2000,
+          rating: "poor",
+        },
+        {
+          metric: "CLS",
+          count: 4,
+          p75: 0.2,
+          p50: 0.1,
+          min: 0.05,
+          max: 0.3,
+          good: 3,
+          needsImprovement: 1,
+          poor: 0,
+          rating: "needs-improvement",
+        },
+      ],
+      paths: [
+        {
+          path: "/wolna",
+          total: 2004,
+          metrics: [
+            { metric: "LCP", count: 2000, p75: 6000, rating: "poor" },
+            { metric: "CLS", count: 4, p75: 0.2, rating: "needs-improvement" },
+          ],
+        },
+      ],
+      trends: [
+        { day: "2026-08-30", p75: { LCP: 6000 } },
+        { day: "2026-08-31", p75: { LCP: 1000 } },
+      ],
+    });
+    // Ani jedna próbka nie jest pobierana, a trend nie ma osobnego zapytania.
+    expect(admin.chainsFor("web_vitals")).toHaveLength(0);
+    expect(adminRpc.names()).toEqual(["web_vitals_report"]);
+  });
+
+  it("okno i najemca wołającego idą do funkcji razem z progami z vitalsThresholds", async () => {
+    adminRpc.setData("web_vitals_report", AGGREGATE);
+
+    await summary(
+      { sinceIso: "2026-08-20T00:00:00.000Z", untilIso: "2026-08-25T00:00:00.000Z" },
+      ADMIN_B,
+    );
+
+    expect(adminRpc.lastCall("web_vitals_report")?.args).toEqual({
+      p_tenant: TENANT_B,
+      p_since: "2026-08-20T00:00:00.000Z",
+      p_until: "2026-08-25T00:00:00.000Z",
+      p_thresholds: VITAL_THRESHOLDS,
+    });
+  });
+
+  it("awaria funkcji odrzuca wywołanie, zamiast po cichu liczyć z próbki", async () => {
+    adminRpc.setError("web_vitals_report", "canceling statement", "57014");
+
+    await expect(summary()).rejects.toThrow("canceling statement");
+    expect(admin.chainsFor("web_vitals")).toHaveLength(0);
+  });
+
+  it("wynik o nieznanym kształcie jest błędem, a nie raportem zerowym", async () => {
+    adminRpc.setData("web_vitals_report", null);
+
+    await expect(summary()).rejects.toThrow();
   });
 });

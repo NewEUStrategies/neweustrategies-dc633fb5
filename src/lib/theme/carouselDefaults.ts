@@ -1,17 +1,9 @@
 // Global slider / carousel animation defaults - used as fallback for every
 // slider/carousel widget that doesn't define its own value. Editors override
 // per-widget; otherwise these globals win.
-import { toJson } from "@/lib/builder/types";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-// Toasty przez leniwy most `@/lib/notify`, nie `import { toast } from "sonner"`:
-// na Rollupie moduł był mniejszy niż `experimentalMinChunkSize`, więc łączenie
-// małych chunków wkleiło go do chunku wejściowego (P3.8, Prove 2026-10-08) -
-// a wtedy statyczny import sonnera wciągał `vendor-sonner` do bootu każdej
-// strony. Rolldown małych chunków nie scala (scripts/lib/clientChunkGroups.ts),
-// ale most zostaje: trzyma sonnera poza bootem niezależnie od tego, gdzie
-// bundler położy ten moduł.
-import { notifyError, notifySuccess } from "@/lib/notify";
+//
+// Odczyt i zapis formularza panelu: `carouselDefaultsAdmin.ts`.
+import { useQuery } from "@tanstack/react-query";
 import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 
 const CAROUSEL_TRANSITIONS = ["slide", "fade", "zoom"] as const;
@@ -79,36 +71,17 @@ export function normalizeCarouselDefaults(raw: unknown): CarouselDefaults {
   };
 }
 
-const KEY = "carousel_defaults";
-const QUERY_KEY = ["site_settings", KEY] as const;
+export const CAROUSEL_DEFAULTS_KEY = "carousel_defaults";
+export const CAROUSEL_DEFAULTS_QUERY_KEY = ["site_settings", CAROUSEL_DEFAULTS_KEY] as const;
 
 export function useCarouselDefaults() {
   return useQuery({
-    queryKey: QUERY_KEY,
+    queryKey: CAROUSEL_DEFAULTS_QUERY_KEY,
     queryFn: async ({ client }): Promise<CarouselDefaults> => {
       const settings = await client.ensureQueryData(siteSettingsQueryOptions);
-      return normalizeCarouselDefaults(settings[KEY]);
+      return normalizeCarouselDefaults(settings[CAROUSEL_DEFAULTS_KEY]);
     },
     staleTime: 5 * 60_000,
-  });
-}
-
-export function useSaveCarouselDefaults() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (next: CarouselDefaults) => {
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key: KEY, value: toJson(next) }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-      return next;
-    },
-    onSuccess: (next) => {
-      qc.setQueryData(QUERY_KEY, next);
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      notifySuccess("Zapisano domyślne ustawienia karuzeli");
-    },
-    onError: (e: Error) => notifyError(e.message || "Błąd zapisu"),
   });
 }
 

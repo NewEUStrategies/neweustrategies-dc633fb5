@@ -36,10 +36,10 @@
 // `b2b_coupons_analytics`, która NIE zna waluty ani płatności: przychód
 // sumował grosze PLN z centami EUR, a „konwersja" liczyła kupony z jakimkolwiek
 // wykorzystaniem - także rezerwacją bez płatności. Teraz:
-//   * kafle idą z podsumowania `couponAnalyticsSummaryQueryOptions` (atrapa
-//     na granicy modułu danych - jego zapytania mają własne testy w
-//     `couponQueries.test.ts`): wydane, konwersja opłacona z definicją,
-//     wykorzystania opłacone, rezerwacje, przychód i rabat PER WALUTA;
+//   * kafle idą z podsumowania bazy `admin_coupon_money` (to samo źródło, co
+//     zakładka Realizacje; sumy dowodzi `coupon_money_one_definition_test.sql`):
+//     wydane, konwersja opłacona z definicją, wykorzystania opłacone,
+//     rezerwacje, przychód PO ZWROTACH i rabat PER WALUTA;
 //   * funkcja agregująca zostaje źródłem RANKINGU (wykres, tabela liczby
 //     wykorzystań) - bez kwot, które mieszały waluty;
 //   * kwoty czyta wyłącznie administrator (RLS zamówień), stąd atrapa ról;
@@ -55,30 +55,11 @@ const h = vi.hoisted(() => ({
   lang: "pl",
   tenantId: null as string | null,
   roles: ["admin"] as string[],
-  /** Podsumowanie P10 (`fetchCouponAnalyticsSummary`) - atrapa granicy danych. */
+  /** Odpowiedź `admin_coupon_money` (osobno od funkcji rankingu). */
   summary: vi.fn(),
 }));
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ roles: h.roles }) }));
-vi.mock("@/lib/admin/couponQueries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/admin/couponQueries")>();
-  const { queryOptions } = await import("@tanstack/react-query");
-  const { analyticsCouponsPrefixKey } = await import("@/lib/analytics/queryKeys");
-  return {
-    ...actual,
-    couponAnalyticsSummaryQueryOptions: (
-      tenantId: string | null,
-      fromIso: string | null,
-      toIso: string | null,
-    ) =>
-      queryOptions({
-        queryKey: [...analyticsCouponsPrefixKey(tenantId ?? ""), "summary", fromIso, toIso],
-        enabled: Boolean(tenantId),
-        retry: false,
-        queryFn: () => h.summary(tenantId, fromIso, toIso),
-      }),
-  };
-});
 
 // Najemca jako ATRAPA (wzór: `vitalsBiDashboard.test.tsx`): klucz zapytania
 // niesie najemcę, a odczyt rusza dopiero przy ustalonym najemcy.
@@ -91,7 +72,10 @@ vi.mock("react-i18next", async () =>
 );
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: (name: string, args: unknown) => h.rpc(name, args) },
+  supabase: {
+    rpc: (name: string, args: unknown) =>
+      name === "admin_coupon_money" ? h.summary(args) : h.rpc(name, args),
+  },
 }));
 
 // GRANICA WYKRESU. Trasa rysuje naszym silnikiem, ale przedmiotem TEGO testu
@@ -152,29 +136,29 @@ function zBazy(rows: WierszAnalityki[]): void {
   h.rpc.mockResolvedValue({ data: rows, error: null });
 }
 
-interface Podsumowanie {
-  issued: number;
-  issuedConverted: number;
-  conversion: number | null;
-  paidRedemptions: number;
-  reservedRedemptions: number;
-  revenueNet: { currency: string; amountMinor: number }[];
-  discount: { currency: string; amountMinor: number }[];
-  truncated: boolean;
+/** Kwoty jednej waluty w kształcie `admin_coupon_money`. */
+function waluta(currency: string, net_minor: number, discount_minor: number, refunds_minor = 0) {
+  return {
+    currency,
+    paid: 1,
+    net_minor,
+    discount_minor,
+    refunds_minor,
+    reserved: 0,
+    reserved_minor: 0,
+  };
 }
 
-function podsumowanie(over: Partial<Podsumowanie> = {}): Podsumowanie {
-  return {
-    issued: 4,
-    issuedConverted: 1,
-    conversion: 0.25,
-    paidRedemptions: 3,
-    reservedRedemptions: 2,
-    revenueNet: [{ currency: "PLN", amountMinor: 40_000 }],
-    discount: [{ currency: "PLN", amountMinor: 10_000 }],
-    truncated: false,
-    ...over,
-  };
+const PODSUMOWANIE = {
+  issued: 4,
+  issued_converted: 1,
+  paid: 3,
+  reserved: 2,
+  currencies: [waluta("PLN", 40_000, 10_000)],
+};
+
+function podsumowanie(over: Partial<typeof PODSUMOWANIE> = {}) {
+  return { data: { ...PODSUMOWANIE, ...over }, error: null };
 }
 
 async function zamontuj() {
@@ -310,7 +294,10 @@ describe("trasa /admin/coupons/analytics - sklejenie i zakres", () => {
     expect(Date.parse(_to)).toBe(koniec.getTime());
     // To samo okno dostaje podsumowanie kafli - jeden zakres na ekranie.
     await waitFor(() =>
-      expect(h.summary).toHaveBeenCalledWith(TENANT, start.toISOString(), koniec.toISOString()),
+      expect(h.summary).toHaveBeenCalledWith({
+        p_from: start.toISOString(),
+        p_to: koniec.toISOString(),
+      }),
     );
     cleanup();
   });
@@ -446,14 +433,7 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
   it("DWIE WALUTY = DWA kafle przychodu i DWA kafle rabatu - nigdy jedna suma", async () => {
     h.summary.mockResolvedValue(
       podsumowanie({
-        revenueNet: [
-          { currency: "PLN", amountMinor: 40_000 },
-          { currency: "EUR", amountMinor: 5_000 },
-        ],
-        discount: [
-          { currency: "PLN", amountMinor: 10_000 },
-          { currency: "EUR", amountMinor: 1_000 },
-        ],
+        currencies: [waluta("PLN", 40_000, 10_000), waluta("EUR", 5_000, 1_000)],
       }),
     );
     const view = await zamontuj();
@@ -478,7 +458,7 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
     // 1 z 4 wydanych ma opłacone wykorzystanie = 25%, choć funkcja agregująca
     // (rezerwacje też) widzi wykorzystanie przy WSZYSTKICH czterech.
     zBazy([wiersz(), wiersz({ coupon_id: "c-2", code: "NES-BBB222", redemptions: 1 })]);
-    h.summary.mockResolvedValue(podsumowanie({ issued: 4, issuedConverted: 1, conversion: 0.25 }));
+    h.summary.mockResolvedValue(podsumowanie({ issued: 4, issued_converted: 1 }));
     await zamontuj();
     await waitFor(() =>
       expect(within(kafel("adminCoupons.analytics.conversion")).getByText("25.0%")).toBeTruthy(),
@@ -493,7 +473,7 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
   });
 
   it("brak wydanych kuponów to KRESKA konwersji, a nie 0%", async () => {
-    h.summary.mockResolvedValue(podsumowanie({ issued: 0, issuedConverted: 0, conversion: null }));
+    h.summary.mockResolvedValue(podsumowanie({ issued: 0, issued_converted: 0 }));
     await zamontuj();
     await waitFor(() =>
       expect(within(kafel("adminCoupons.analytics.issued")).getByText("0")).toBeTruthy(),
@@ -503,7 +483,7 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
   });
 
   it("rezerwacje bez płatności stoją OSOBNO od wykorzystań opłaconych", async () => {
-    h.summary.mockResolvedValue(podsumowanie({ paidRedemptions: 3, reservedRedemptions: 2 }));
+    h.summary.mockResolvedValue(podsumowanie({ paid: 3, reserved: 2 }));
     await zamontuj();
     await waitFor(() =>
       expect(within(kafel("adminCoupons.analytics.paid")).getByText("3")).toBeTruthy(),
@@ -513,7 +493,7 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
   });
 
   it("okres bez opłaconych wykorzystań pokazuje zero przychodu - bez waluty", async () => {
-    h.summary.mockResolvedValue(podsumowanie({ revenueNet: [], discount: [] }));
+    h.summary.mockResolvedValue(podsumowanie({ currencies: [] }));
     await zamontuj();
     await waitFor(() =>
       expect(within(kafel("adminCoupons.analytics.revenueNone")).getByText("0")).toBeTruthy(),
@@ -522,12 +502,17 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
     cleanup();
   });
 
-  it("obcięta próbka (`truncated`) jest PODPISANA - kafle nie udają pełnych sum", async () => {
-    h.summary.mockResolvedValue(podsumowanie({ truncated: true }));
+  it("zwroty są nazwane obok przychodu, osobno dla każdej waluty", async () => {
+    h.summary.mockResolvedValue(
+      podsumowanie({
+        currencies: [waluta("PLN", 40_000, 10_000, 3_000), waluta("EUR", 5_000, 1_000)],
+      }),
+    );
     await zamontuj();
     expect(
-      await screen.findByText("adminCoupons.analytics.truncated(limit=5000)"),
+      await screen.findByText(/adminCoupons\.money\.refunds\(amounts=30,00/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/amounts=.*€/)).toBeNull();
     cleanup();
   });
 
@@ -546,7 +531,7 @@ describe("trasa /admin/coupons/analytics - P10: kafle per waluta i konwersja op�
   });
 
   it("AWARIA podsumowania melduje się alertem i kreskami - ranking dalej działa", async () => {
-    h.summary.mockRejectedValue(new Error("permission denied"));
+    h.summary.mockResolvedValue({ data: null, error: new Error("permission denied") });
     zBazy([wiersz()]);
     await zamontuj();
     expect(await screen.findByRole("alert")).toBeInTheDocument();

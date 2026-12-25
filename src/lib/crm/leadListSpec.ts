@@ -37,6 +37,8 @@
 // należy do bazy i sprawdza je pgTAP / pg-harness, nie vitest.
 import { z } from "zod";
 import { BILLING_OWNED_LIFECYCLE_STAGES, CRM_TAG_MAX, LIFECYCLE_STAGES } from "@/lib/crm/lifecycle";
+import { searchWordPatterns } from "@/lib/crm/textSearch";
+import { postgrestQuoted } from "@/lib/supabase/postgrestFilterValue";
 
 /* ---------- Słownik kolumn: co znaczy wartość w danej kolumnie ---------- */
 
@@ -208,16 +210,9 @@ export interface LeadAnyOfPredicate {
 export type LeadPredicate = LeadLeafPredicate | LeadAnyOfPredicate;
 
 /**
- * Wzorzec wyszukiwania. Usuwamy wieloznaczniki LIKE i metaznaki `.or()`, żeby
- * fraza nie mogła DOPISAĆ warunku do zapytania (RLS nadal zawęża wiersze, ale
- * fraza nie ma prawa zmieniać logiki filtra). Jedna funkcja, bo ta sama reguła
- * obowiązuje po obu stronach.
+ * Kolumny przeszukiwane frazą - kolejność ma znaczenie dla łańcucha `.or()`.
+ * Podział na słowa i ucieczka znaków: `lib/crm/textSearch`.
  */
-export function leadSearchPattern(term: string): string {
-  return `%${term.toLowerCase().replace(/[%_,()"\\]/g, "")}%`;
-}
-
-/** Kolumny przeszukiwane frazą - kolejność ma znaczenie dla łańcucha `.or()`. */
 export const LEAD_SEARCH_COLUMNS = ["email", "first_name", "last_name", "company"] as const;
 
 /**
@@ -279,11 +274,12 @@ export function buildLeadFilterSpec(params: LeadListFilterParams): LeadPredicate
   }
   if (params.created_to) out.push({ op: "lte", column: "created_at", value: params.created_to });
   if (params.search) {
-    const pattern = leadSearchPattern(params.search);
-    out.push({
-      op: "anyOf",
-      of: LEAD_SEARCH_COLUMNS.map((column) => ({ op: "ilike" as const, column, pattern })),
-    });
+    for (const pattern of searchWordPatterns(params.search)) {
+      out.push({
+        op: "anyOf",
+        of: LEAD_SEARCH_COLUMNS.map((column) => ({ op: "ilike" as const, column, pattern })),
+      });
+    }
   }
   return out;
 }
@@ -379,17 +375,18 @@ function comparable(column: string, value: unknown): number | string | boolean |
   return String(value);
 }
 
-/** `%` i `_` jak w SQL LIKE; NULL nie pasuje do niczego (semantyka SQL). */
+/** `%`, `_` i `\x` jak w SQL LIKE; NULL nie pasuje do niczego (semantyka SQL). */
 function ilikeMatches(value: unknown, pattern: string): boolean {
   if (value === null || value === undefined) return false;
-  const rx = new RegExp(
-    `^${pattern
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      .replace(/%/g, ".*")
-      .replace(/_/g, ".")}$`,
-    "is",
+  const source = pattern.replace(
+    /\\([\s\S])|([\s\S])/g,
+    (_all, escaped?: string, plain?: string) => {
+      if (plain === "%") return ".*";
+      if (plain === "_") return ".";
+      return (escaped ?? plain ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    },
   );
-  return rx.test(String(value));
+  return new RegExp(`^${source}$`, "is").test(String(value));
 }
 
 function leafMatches(row: object, p: LeadLeafPredicate): boolean {
@@ -498,7 +495,7 @@ export function leafToOrTerm(leaf: LeadLeafPredicate): string {
     case "notNull":
       return `${leaf.column}.not.is.null`;
     case "ilike":
-      return `${leaf.column}.ilike.${leaf.pattern}`;
+      return `${leaf.column}.ilike.${postgrestQuoted(leaf.pattern)}`;
     case "eq":
       return `${leaf.column}.eq.${String(leaf.value)}`;
     case "gte":

@@ -96,6 +96,7 @@ const h = vi.hoisted(() => ({
 // niesie najemcę (`@/lib/analytics/queryKeys`), a prawdziwy hook ciągnąłby
 // sesję `useAuth`, której harness tras nie ma - bez atrapy najemca byłby
 // `null` na zawsze i diagnostyka nigdy by nie ruszyła.
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/lib/tenant", () => ({
   useCurrentTenantId: () => h.tenantId,
 }));
@@ -209,9 +210,9 @@ let active: Workspace = "alfa";
 /** Zawartość `site_settings` per warsztat, per klucz sekcji. */
 let rows: Record<Workspace, Record<string, unknown>> = { alfa: {}, beta: {} };
 /** Zapisy, które przeszły przez atrapę - z warsztatem, w którym wylądowały. */
-let upserts: { workspace: Workspace; key: string; value: unknown; options: unknown }[] = [];
+let writes: { workspace: Workspace; key: string; value: unknown; filters: string[] }[] = [];
 /**
- * Gdy nie jest `null`, UPSERT pada tym komunikatem. Pusty łańcuch jest osobnym,
+ * Gdy nie jest `null`, zapis pada tym komunikatem. Pusty łańcuch jest osobnym,
  * sensownym przypadkiem (błąd bez treści), więc rozróżnienie idzie przez
  * `!== null`, a nie przez prawdziwość.
  */
@@ -223,34 +224,28 @@ let writeError: string | null = null;
  */
 let writeRawThrow: unknown = null;
 
-/** STRAŻNIK, nie rzutowanie: ładunek upsertu musi mieć kształt wiersza. */
-function isSettingsRow(value: unknown): value is { key: string; value: unknown } {
-  return typeof value === "object" && value !== null && "key" in value && "value" in value;
-}
-
 function wireDb(): void {
   h.db?.setResponse("site_settings", (chain: RecordedChain) => {
-    if (chain.has("upsert")) {
+    const payload = chain.argsOf("update")?.[0] as { value: unknown } | undefined;
+    if (payload) {
       if (writeRawThrow !== null) throw writeRawThrow;
       if (writeError !== null) return fail(writeError, "42501");
-      const payload = chain.argsOf("upsert")?.[0];
-      const options = chain.argsOf("upsert")?.[1];
-      if (isSettingsRow(payload)) {
-        upserts.push({
-          workspace: active,
-          key: payload.key,
-          value: payload.value,
-          options,
-        });
-        rows[active][payload.key] = payload.value;
-      }
-      return ok(null);
+      const filters = chain.calls.filter((call) => call.method === "eq").map((call) => call.args);
+      const key = String(filters.find(([column]) => column === "key")?.[1]);
+      writes.push({
+        workspace: active,
+        key,
+        value: payload.value,
+        filters: filters.map(([column]) => String(column)),
+      });
+      rows[active][key] = payload.value;
+      return ok([{ key }]);
     }
     // Odczyt widzi WYŁĄCZNIE wiersze bieżącego warsztatu - dokładnie to robi
     // `current_tenant_id()` w polityce RLS.
     const key = String(chain.argsOf("eq")?.[1] ?? "");
     const row = rows[active];
-    return ok(key in row ? { value: row[key] } : null);
+    return ok(key in row ? { value: row[key], updated_at: "2026-01-15T10:00:00Z" } : null);
   });
 }
 
@@ -377,7 +372,7 @@ function buttonWithText(text: string): HTMLButtonElement {
 
 /** Ostatni zapis sekcji `analytics` - przedmiot dowodu zamiast DOM. */
 function lastSaved(): Record<string, unknown> | undefined {
-  const entry = upserts.filter((save) => save.key === "analytics").at(-1);
+  const entry = writes.filter((save) => save.key === "analytics").at(-1);
   return entry && typeof entry.value === "object" && entry.value !== null
     ? (entry.value as Record<string, unknown>)
     : undefined;
@@ -395,7 +390,7 @@ beforeEach(async () => {
   h.toastError.mockReset();
   active = "alfa";
   rows = { alfa: { analytics: { ...ALFA } }, beta: { analytics: { ...BETA } } };
-  upserts = [];
+  writes = [];
   writeError = null;
   writeRawThrow = null;
   wireDb();
@@ -497,8 +492,8 @@ describe("izolacja warsztatu - konfiguracja pomiaru", () => {
   });
 
   it("zapis z panelu ląduje WYŁĄCZNIE w wierszu bieżącego warsztatu", async () => {
-    // Kluczem konfliktu jest para `(tenant_id, key)`, a nie sam `key` - bez
-    // tego jeden upsert nadpisywałby konfigurację pomiaru CAŁEJ instancji.
+    // Warsztat dobiera RLS (`current_tenant_id()`); klient filtruje po kluczu
+    // sekcji i po znaczniku czasu wiersza, który sam przed chwilą przeczytał.
     const betaBefore = JSON.stringify(rows.beta.analytics);
     await mountPanel();
 
@@ -506,10 +501,10 @@ describe("izolacja warsztatu - konfiguracja pomiaru", () => {
     fireEvent.click(saveBar() as HTMLButtonElement);
 
     await waitFor(() => expect(lastSaved()).toBeTruthy());
-    expect(upserts.every((save) => save.workspace === "alfa")).toBe(true);
+    expect(writes.every((save) => save.workspace === "alfa")).toBe(true);
     expect(lastSaved()?.ga4_property_id).toBe("222222222");
     expect(JSON.stringify(rows.beta.analytics)).toBe(betaBefore);
-    expect(upserts.at(-1)?.options).toMatchObject({ onConflict: "tenant_id,key" });
+    expect(writes.at(-1)?.filters).toEqual(["key", "updated_at"]);
   });
 });
 
@@ -685,7 +680,7 @@ describe("wersja robocza i cykl zapisu", () => {
 
     fireEvent.change(inputByPlaceholder("G-XXXXXXXXXX"), { target: { value: "G-NOWE1234" } });
     expect(inputByPlaceholder("G-XXXXXXXXXX").value).toBe("G-NOWE1234");
-    expect(upserts).toEqual([]);
+    expect(writes).toEqual([]);
     expect(rows.alfa.analytics).toMatchObject({ ga4_measurement_id: ALFA.ga4_measurement_id });
   });
 
@@ -858,7 +853,7 @@ describe("wyłącznik pomiaru GA4", () => {
       ga4_measurement_id: "G-NOWE6666",
       ga4_enabled: true,
     });
-    expect(upserts.every((save) => save.workspace === "alfa")).toBe(true);
+    expect(writes.every((save) => save.workspace === "alfa")).toBe(true);
     expect(rows.beta.analytics).toMatchObject({ ga4_property_id: BETA.ga4_property_id });
     // Okno się zamyka, a stan idzie do ponownego sprawdzenia.
     await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
@@ -882,7 +877,7 @@ describe("wyłącznik pomiaru GA4", () => {
 
     await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
     expect(inputByPlaceholder("123456789").value).toBe(ALFA.ga4_property_id);
-    expect(upserts).toEqual([]);
+    expect(writes).toEqual([]);
   });
 
   it("ODŁĄCZENIE utrwala `ga4_enabled: false`, zachowując identyfikatory", async () => {

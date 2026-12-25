@@ -12,7 +12,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Text, Checkbox, SaveBar } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Checkbox } from "@/components/admin/settings/fields";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import {
   COOKIE_BANNER_DEFAULTS,
@@ -106,6 +108,7 @@ function CopyEditor({
       </Field>
       <Field label={field("intro")}>
         <textarea
+          aria-label={field("intro")}
           lang={lang}
           value={copy.intro}
           onChange={(e) => set("intro", e.target.value)}
@@ -212,6 +215,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descNecessary")}>
         <textarea
+          aria-label={field("descNecessary")}
           lang={lang}
           value={copy.descNecessary}
           onChange={(e) => set("descNecessary", e.target.value)}
@@ -222,6 +226,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descFunctional")}>
         <textarea
+          aria-label={field("descFunctional")}
           lang={lang}
           value={copy.descFunctional}
           onChange={(e) => set("descFunctional", e.target.value)}
@@ -232,6 +237,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descAnalytics")}>
         <textarea
+          aria-label={field("descAnalytics")}
           lang={lang}
           value={copy.descAnalytics}
           onChange={(e) => set("descAnalytics", e.target.value)}
@@ -242,6 +248,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descMarketing")}>
         <textarea
+          aria-label={field("descMarketing")}
           lang={lang}
           value={copy.descMarketing}
           onChange={(e) => set("descMarketing", e.target.value)}
@@ -267,9 +274,7 @@ function CookieBannerSettings() {
   const [copyLang, setCopyLang] = useState<Lang>("pl");
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  if (!draft) {
-    return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
-  }
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const setColor = <K extends keyof CookieBannerColors>(k: K, v: CookieBannerColors[K]) =>
     setDraft({ ...draft, colors: { ...draft.colors, [k]: v } });
@@ -409,7 +414,7 @@ function CookieBannerSettings() {
         />
       </section>
 
-      <SaveBar
+      <SettingsSaveBar
         saving={save.isPending}
         onSave={() => save.mutate(draft)}
         onRestoreDefaults={() => setDraft(COOKIE_BANNER_DEFAULTS)}

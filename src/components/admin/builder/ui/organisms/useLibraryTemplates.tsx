@@ -15,6 +15,7 @@ import {
   type LibraryTemplates,
 } from "@/components/admin/editor-panel";
 import { confirmDialog } from "@/lib/appDialogs";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { searchElements } from "@/lib/content-model/elementSearch";
 import type { GlobalWidget } from "@/lib/builder/globalWidgets";
 import { useGlobalWidgets } from "@/lib/builder/globalWidgetsAdmin";
@@ -58,6 +59,7 @@ export function useLibraryTemplates({ onPickTemplate, onPickStarter, onPickGloba
   const bl = useBuilderLabel();
   const saved = useSectionTemplates();
   const globals = useGlobalWidgets();
+  const { canEdit: canEditGlobals } = useContentAccess();
   const { isOpen, toggle } = useCollapsedSections("builder.library.templates.collapsed");
   const [historyOf, setHistoryOf] = useState<SectionTemplate | null>(null);
 
@@ -216,13 +218,15 @@ export function useLibraryTemplates({ onPickTemplate, onPickStarter, onPickGloba
                           data.setData("application/x-widget-type", global.data.type);
                         }}
                       />
-                      <RowButton
-                        icon={Trash2}
-                        label={wl("deleteGlobal")}
-                        name={global.name}
-                        danger
-                        onClick={() => void removeGlobal(global)}
-                      />
+                      {canEditGlobals && (
+                        <RowButton
+                          icon={Trash2}
+                          label={wl("deleteGlobal")}
+                          name={global.name}
+                          danger
+                          onClick={() => void removeGlobal(global)}
+                        />
+                      )}
                     </li>
                   );
                 })}

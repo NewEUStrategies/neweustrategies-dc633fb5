@@ -658,35 +658,29 @@ describe("kolumna mega-menu: co pokazuje rozwijane menu nawigacji", () => {
 // ==========================================================================
 
 describe("mobilny drawer: konfiguracja z serwera i domyślna z kodu", () => {
-  it("do pierwszego odczytu drawer działa na konfiguracji domyślnej", () => {
-    // `initialData` jest tu warunkiem sensu: bez niej pierwszy render mobilny
-    // nie miałby czym narysować menu i drawer byłby pusty.
-    expect(mobileDrawerConfigQueryOptions.initialData).toBe(DEFAULT_DRAWER_CONFIG);
-    expect(mobileDrawerConfigQueryOptions.queryKey).toEqual(["mobile-drawer-config"]);
-    expect(mobileDrawerConfigQueryOptions.staleTime).toBe(5 * 60_000);
-  });
-
-  it("odświeżenie bierze konfigurację z server fn-a, bez własnego przetwarzania", async () => {
+  it("świeżo zapisana konfiguracja DOCIERA na stronę - opcje nie udają świeżych domyślnych", async () => {
+    // `initialData` w parze ze `staleTime` sprawiało, że zapytanie nie ruszało
+    // nigdy i szuflada zostawała na układzie domyślnym. Dlatego pobranie idzie
+    // tu na opcjach PRODUKCYJNYCH, bez wymuszania `staleTime: 0`.
     const konfiguracja: DrawerConfig = {
       ...DEFAULT_DRAWER_CONFIG,
       top_tools: { search: false, theme: true, language: true },
     };
     h.drawer.mockResolvedValue(konfiguracja);
-    // `staleTime: 0` wymusza pobranie - z domyślnym oknem `fetchQuery` oddałby
-    // `initialData` i `queryFn` nigdy by nie pobiegło.
-    const wynik = await klient().fetchQuery({ ...mobileDrawerConfigQueryOptions, staleTime: 0 });
+    const wynik = await klient().fetchQuery(mobileDrawerConfigQueryOptions);
     expect(wynik).toBe(konfiguracja);
     expect(h.drawer).toHaveBeenCalledTimes(1);
+    expect(mobileDrawerConfigQueryOptions.queryKey).toEqual(["mobile-drawer-config"]);
+    expect(mobileDrawerConfigQueryOptions.staleTime).toBe(5 * 60_000);
   });
 
-  it("ODMOWA server fn-a rzuca - warstwa zapytań nie dokłada cichego fallbacku", async () => {
-    // Fallback na konfigurację domyślną należy do `parseDrawerConfig` PO
-    // stronie serwera; gdyby połknięcie było i tutaj, awaria zapisu operatora
-    // byłaby nie do odróżnienia od świeżej instalacji.
+  it("zerwane łącze daje układ domyślny - szuflada to jedyna nawigacja telefonu", async () => {
+    // Wyjątek trafiłby w granicę błędu zamiast w menu. Awarię od świeżej
+    // instalacji odróżnia edytor (`mobileDrawerAdmin.ts`), który czyta z bazy.
     h.drawer.mockRejectedValue(new Error("odmowa drawera"));
-    await expect(
-      klient().fetchQuery({ ...mobileDrawerConfigQueryOptions, staleTime: 0 }),
-    ).rejects.toThrow("odmowa drawera");
+    expect(await klient().fetchQuery(mobileDrawerConfigQueryOptions)).toEqual(
+      DEFAULT_DRAWER_CONFIG,
+    );
   });
 });
 

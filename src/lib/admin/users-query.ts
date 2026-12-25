@@ -1,9 +1,9 @@
-// Wspólne queryOptions dla list użytkowników w panelu administracyjnym.
-// Ten sam klucz cache używany przez /admin/users i /admin/authors gwarantuje,
-// że oba widoki pozostają zsynchronizowane (import zespołu, zaproszenia,
-// zmiany ról odświeżają obie strony jednocześnie).
+// Pełna lista użytkowników najemcy (np. /admin/authors). /admin/users czyta
+// strony i liczniki z bazy (`usersDirectory.ts`); po zmianie roli, zaproszeniu
+// czy imporcie oba widoki odświeża `invalidateAdminUsers`.
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllAdminUsers } from "./allUsers";
 
 export type AdminRole = "super_admin" | "admin" | "editor" | "author" | "user";
 
@@ -31,9 +31,8 @@ export const adminUsersQueryOptions = (tenantId: string) =>
   queryOptions({
     queryKey: adminUsersQueryKey(tenantId),
     queryFn: async (): Promise<AdminUserRow[]> => {
-      const { data, error } = await supabase.rpc("admin_list_users");
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
+      const users = await readAllAdminUsers(supabase);
+      return users.map((r) => ({
         ...r,
         roles: (r.roles ?? []) as AdminRole[],
       }));

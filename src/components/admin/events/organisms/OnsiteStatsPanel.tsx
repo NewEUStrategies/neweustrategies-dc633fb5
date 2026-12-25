@@ -36,8 +36,9 @@ export function OnsiteStatsPanel({ eventId }: { eventId: string }) {
   const statsQ = useOnsiteStats(eventId);
   const stats = statsQ.data ?? null;
 
+  // `attendance_rate` z `admin_event_onsite_stats` jest już procentem 0-100, nie ułamkiem.
   const percent = (value: number | null): string =>
-    value === null ? "-" : `${Math.round(value * 1000) / 10}%`;
+    value === null ? "-" : `${Math.round(value * 10) / 10}%`;
 
   const peak =
     stats === null

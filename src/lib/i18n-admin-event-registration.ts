@@ -89,6 +89,9 @@ export const adminEventRegistrationPl = {
       empty: "Brak zleceń zwrotu.",
       unnamed: "Uczestnik",
       order: "Zamówienie: {{id}}",
+      package: "Pakiet grupowy: {{name}} (miejsca: {{seats}})",
+      packageSeatsSettled:
+        "Miejsca z tego pakietu rozliczane osobno: {{seats}}. Odejmij ich kwotę od zwrotu za pakiet.",
       manualOrder: "Wpłata poza operatorem płatności (bez zamówienia)",
       amount: "Kwota: {{amount}}",
       attempts: "Próby: {{count}}",
@@ -1674,6 +1677,9 @@ export const adminEventRegistrationEn = {
       empty: "No refund requests.",
       unnamed: "Attendee",
       order: "Order: {{id}}",
+      package: "Group package: {{name}} (seats: {{seats}})",
+      packageSeatsSettled:
+        "Seats from this package settled separately: {{seats}}. Subtract their amount from the package refund.",
       manualOrder: "Paid outside the payment provider (no order)",
       amount: "Amount: {{amount}}",
       attempts: "Attempts: {{count}}",

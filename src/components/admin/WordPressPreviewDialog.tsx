@@ -114,6 +114,8 @@ export function WordPressPreviewDialog({ open, onOpenChange, siteDomain, wpId, w
                 <Button
                   size="sm"
                   variant={device === "desktop" ? "default" : "outline"}
+                  aria-label={lang === "pl" ? "Widok komputera" : "Desktop view"}
+                  title={lang === "pl" ? "Widok komputera" : "Desktop view"}
                   onClick={() => setDevice("desktop")}
                 >
                   <Monitor className="h-4 w-4" />
@@ -121,6 +123,8 @@ export function WordPressPreviewDialog({ open, onOpenChange, siteDomain, wpId, w
                 <Button
                   size="sm"
                   variant={device === "mobile" ? "default" : "outline"}
+                  aria-label={lang === "pl" ? "Widok telefonu" : "Mobile view"}
+                  title={lang === "pl" ? "Widok telefonu" : "Mobile view"}
                   onClick={() => setDevice("mobile")}
                 >
                   <Smartphone className="h-4 w-4" />

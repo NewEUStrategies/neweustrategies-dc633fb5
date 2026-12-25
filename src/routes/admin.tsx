@@ -9,6 +9,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminAccessGate } from "@/components/admin/shell/AdminAccessGate";
+import { AdminDocumentTitle } from "@/components/admin/shell/AdminDocumentTitle";
+import { AdminStepUpGate } from "@/components/admin/shell/AdminStepUpGate";
 import { AdminShellSkeleton } from "@/components/admin/AdminShellSkeleton";
 import { sidebarStyleFromSettings } from "@/components/admin/adminShellGeometry";
 import { readRememberedSidebarStyle, readSidebarMode } from "@/lib/admin/sidebarStylePreference";
@@ -269,11 +272,24 @@ function AdminSession({
   // którego nigdy nie zobaczy.
   if (!session || !isStaff) return null;
 
-  if (isEventStudio) return <Outlet />;
+  if (isEventStudio)
+    return (
+      <AdminDocumentTitle>
+        <AdminStepUpGate>
+          <Outlet />
+        </AdminStepUpGate>
+      </AdminDocumentTitle>
+    );
 
   return (
     <AdminShell>
-      <Outlet />
+      <AdminDocumentTitle>
+        <AdminStepUpGate>
+          <AdminAccessGate path={path}>
+            <Outlet />
+          </AdminAccessGate>
+        </AdminStepUpGate>
+      </AdminDocumentTitle>
     </AdminShell>
   );
 }

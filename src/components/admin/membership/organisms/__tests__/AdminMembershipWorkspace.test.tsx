@@ -38,13 +38,16 @@ type PlanRow = ReturnType<typeof accessPlan> & { updated_at: string };
 
 const h = {
   plans: [] as PlanRow[],
-  grants: [] as { id: string; revoked_at: string | null }[],
+  /** Liczniki stanów z bazy (`admin_membership_grants_page`); `null` = odmowa. */
+  grantCounts: { active: 0, scheduled: 0, expired: 0, revoked: 0 } as Record<string, number> | null,
+  roles: ["admin"] as string[],
 };
 
 function planRow(overrides: Partial<PlanRow> = {}): PlanRow {
   return { ...accessPlan(), updated_at: TOKEN, ...overrides };
 }
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", () => reactI18nextStub());
 vi.mock("@tanstack/react-router", () => ({ Link: RouterLinkStub }));
 // (I9) Sygnał Diagnostyki ma własne testy (`RevenueSignalChip.test.tsx`) - tu
@@ -59,13 +62,19 @@ vi.mock("@/components/admin/revenue/molecules/RevenueSignalChip", () => ({
   ),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (table: string) => chain.from(table) },
+  supabase: {
+    from: (table: string) => chain.from(table),
+    rpc: async () =>
+      h.grantCounts
+        ? { data: { counts: h.grantCounts, total: h.grantCounts.active, rows: [] }, error: null }
+        : { data: null, error: { message: "forbidden", code: "42501" } },
+  },
 }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ loading: false, roles: h.roles }) }));
 vi.mock("@/components/ui/select", async () => radixSelectStub(await import("react")));
 vi.mock("@/components/ui/switch", async () => radixSwitchStub(await import("react")));
 vi.mock("@/components/ui/tabs", async () => radixTabsStub(await import("react")));
 vi.mock("@/lib/admin/membership-admin", () => ({
-  fetchMembershipGrants: () => Promise.resolve(h.grants),
   findTenantMemberByEmail: vi.fn(),
   setMembershipGrant: vi.fn(),
   revokeMembershipGrant: vi.fn(),
@@ -146,7 +155,8 @@ beforeEach(() => {
   chain = supabaseFromStub();
   chain.setResponse("membership_tiers", ok([membershipTier()]));
   h.plans = [];
-  h.grants = [];
+  h.grantCounts = { active: 0, scheduled: 0, expired: 0, revoked: 0 };
+  h.roles = ["admin"];
   versionedTable(
     "access_plans",
     () => h.plans,
@@ -220,14 +230,30 @@ describe("AdminMembershipWorkspace - liczniki nagłówka", () => {
     await waitFor(() => expect(screen.getByText("1 / 3")).toBeInTheDocument());
   });
 
-  it("liczy WYŁĄCZNIE nadania nieodwołane", async () => {
-    h.grants = [
-      { id: "g1", revoked_at: null },
-      { id: "g2", revoked_at: "2026-06-01" },
-    ];
+  it("„Aktywne nadania” to stan aktywny z bazy - bez wygasłych i zaplanowanych", async () => {
+    h.grantCounts = { active: 158, scheduled: 7, expired: 100, revoked: 3 };
     renderWithQueryClient(<AdminMembershipWorkspace />);
 
-    await waitFor(() => expect(screen.getAllByText("1").length).toBeGreaterThan(0));
+    const kafel = await screen.findByText("adminMembership.kpi.activeGrants");
+    await waitFor(() => expect(kafel.closest("div")!.parentElement).toHaveTextContent("158"));
+  });
+
+  it("nieudany odczyt nadań to „-”, nie zero", async () => {
+    h.grantCounts = null;
+    renderWithQueryClient(<AdminMembershipWorkspace />);
+
+    await waitFor(() => expect(screen.getByText("1 / 1")).toBeInTheDocument());
+    const kafel = screen.getByText("adminMembership.kpi.activeGrants");
+    expect(kafel.closest("div")!.parentElement).toHaveTextContent(/activeGrants-$/);
+  });
+
+  it("REDAKTOR widzi „brak uprawnień”, a nie „0 nadań” i puste warstwy", async () => {
+    h.roles = ["editor"];
+    renderWithQueryClient(<AdminMembershipWorkspace />);
+
+    expect(screen.getByTestId("admin-only-notice")).toHaveTextContent("adminOnly.title");
+    expect(screen.queryByText("adminMembership.kpi.activeGrants")).toBeNull();
+    expect(chain.lastChain("membership_tiers")).toBeFalsy();
   });
 });
 

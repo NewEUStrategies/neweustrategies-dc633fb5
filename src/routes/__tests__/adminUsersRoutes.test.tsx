@@ -48,13 +48,14 @@
 //   organizm z własnym testem; tu jest atrapą zapisującą propsy, bo
 //   przedmiotem dowodu jest przekazany `mode="admin"` i najemca.
 //
-// DEFEKTY ZNALEZIONE I ZGŁOSZONE `it.fails` (produkcja bez zmian - konwencja
-// repo): trzy sztuki, każdy z opisem przy swoim teście na końcu pliku.
+// DEFEKTY ZGŁOSZONE `it.fails` (produkcja bez zmian - konwencja repo): dwa,
+// każdy z opisem przy swoim teście na końcu pliku.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { SupabaseFromStub, SupabaseResult } from "@/test/supabaseChain";
 import type { AdminUserRow } from "@/lib/admin/users-query";
+import { rpcRows } from "@/test/rpcRows";
 
 /** Ustalona data bazowa - żadnego `Date.now()` w asercjach. */
 const BASE_ISO = "2026-01-15T10:00:00.000Z";
@@ -83,6 +84,7 @@ const h = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
+  toastWarning: vi.fn(),
   /** Wywołania `impersonateUser` - akcja dostępna tylko super adminowi. */
   impersonations: [] as { id: string; label: string }[],
   /** Ładunek zbiorczego ponowienia zaproszeń. */
@@ -102,6 +104,10 @@ const h = vi.hoisted(() => ({
   badgeThrows: false,
   /** Wiersze `user_invitations` widziane przez trasę zaproszeń. */
   invitations: [] as Record<string, unknown>[],
+  listInvitationsThrows: null as Error | null,
+  /** Wynik i awaria wycofania zaproszenia. */
+  revokeResult: {} as Record<string, unknown>,
+  revokeThrows: null as Error | null,
   sendCalls: [] as string[],
   revokeCalls: [] as string[],
   sendResult: { ok: true } as { ok: boolean; error?: string; tempPassword?: string },
@@ -121,7 +127,12 @@ vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18n
 vi.mock("@/lib/i18n-admin-users", () => ({ ensureI18n: () => undefined }));
 vi.mock("@/lib/i18n/useLang", () => ({ useLang: () => "pl" }));
 vi.mock("sonner", () => ({
-  toast: { success: h.toastSuccess, error: h.toastError, info: h.toastInfo },
+  toast: {
+    success: h.toastSuccess,
+    error: h.toastError,
+    info: h.toastInfo,
+    warning: h.toastWarning,
+  },
 }));
 
 vi.mock("@/hooks/useAuth", () => {
@@ -166,7 +177,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       const result: SupabaseResult = responder
         ? responder()
         : { data: null, error: Object.assign(new Error(`test: brak odpowiedzi RPC ${name}`), {}) };
-      return Promise.resolve(result);
+      return rpcRows(result);
     },
     storage: {
       from: () => ({
@@ -223,7 +234,10 @@ vi.mock("@/lib/admin/invitations.functions", () => ({
     if (h.resendThrows) throw h.resendThrows;
     return h.resendResult;
   },
-  listInvitations: async () => ({ invitations: h.invitations }),
+  listInvitations: async () => {
+    if (h.listInvitationsThrows) throw h.listInvitationsThrows;
+    return { invitations: h.invitations };
+  },
   sendInvitation: async ({ data }: { data: { id: string } }) => {
     h.sendCalls.push(data.id);
     return h.sendResult;
@@ -234,7 +248,8 @@ vi.mock("@/lib/admin/invitations.functions", () => ({
   },
   revokeInvitation: async ({ data }: { data: { id: string } }) => {
     h.revokeCalls.push(data.id);
-    return { ok: true };
+    if (h.revokeThrows) throw h.revokeThrows;
+    return h.revokeResult;
   },
 }));
 
@@ -559,6 +574,9 @@ beforeEach(() => {
   h.badgeRevokes = [];
   h.badgeThrows = false;
   h.invitations = [];
+  h.listInvitationsThrows = null;
+  h.revokeThrows = null;
+  h.revokeResult = { ok: true, role: "author", roleOutcome: "removed", linkOutcome: "disabled" };
   h.sendCalls = [];
   h.revokeCalls = [];
   h.sendResult = { ok: true };
@@ -589,7 +607,11 @@ beforeEach(() => {
   });
   h.deleteAccount.mockReset().mockResolvedValue({ ok: true });
   h.toastInfo.mockReset();
+  h.toastWarning.mockReset();
   // Domyślne, „szczęśliwe" odpowiedzi - każdy test nadpisuje to, co bada.
+  // Baza sprzed migracji 20261225101000: ekran liczy ten sam wynik z pełnej
+  // listy. Ścieżkę z bazy (strony, liczniki, odmowa) bada sekcja „katalog z bazy".
+  setRpc("admin_users_directory", fail("could not find the function", "PGRST202"));
   setRpc("admin_list_users", ok([userRow()]));
   setRpc("admin_get_user", ok([detailRow()]));
   setRpc("change_user_role", ok(null));
@@ -808,10 +830,13 @@ describe("admin.users - odmowa z bazy przy zmianie roli", () => {
     // unieważnienia administrator wraca na listę i widzi starą rolę.
     const spy = vi.spyOn(rendered.queryClient, "invalidateQueries");
     fireEvent.change(roleSelects()[0], { target: { value: "editor" } });
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    // Dwie listy: strona z bazy (`/admin/users`, klucz subskrypcji) i pełna
+    // lista (`/admin/authors`).
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
     const keys = spy.mock.calls.map((call) => JSON.stringify(call[0]));
     expect(keys.some((key) => key.includes("admin-user"))).toBe(true);
     expect(keys.some((key) => key.includes("all-users"))).toBe(true);
+    expect(keys.some((key) => key.includes("all-user-subscriptions"))).toBe(true);
   });
 
   it("karta: odmowa `not_authorized` NIE unieważnia cache i NIE mówi o sukcesie", async () => {
@@ -916,8 +941,10 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
       ["cezary", "Cezary"],
     ] as const) {
       fireEvent.change(input, { target: { value: needle } });
-      await waitFor(() => expect(dataRows()).toHaveLength(1));
-      expect(textOf()).toContain(expected);
+      await waitFor(() => {
+        expect(dataRows()).toHaveLength(1);
+        expect(textOf()).toContain(expected);
+      });
     }
   });
 
@@ -947,8 +974,10 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
     expect(textOf()).toContain("Beata");
 
     fireEvent.change(roleFilter, { target: { value: "none" } });
-    await waitFor(() => expect(dataRows()).toHaveLength(1));
-    expect(textOf()).toContain("Adam");
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(1);
+      expect(textOf()).toContain("Adam");
+    });
 
     fireEvent.change(roleFilter, { target: { value: "all" } });
     await waitFor(() => expect(dataRows()).toHaveLength(3));
@@ -1061,10 +1090,10 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
     );
     if (!emailHeader) throw new Error("test: brak nagłówka e-mail");
     fireEvent.click(emailHeader);
-    await waitFor(() => expect(dataRows()).toHaveLength(4));
     // Pusty adres sortuje się jako "" - na początek przy `asc`, i wiersz
     // ZOSTAJE na liście. Zgubienie go byłoby cichą utratą użytkownika.
-    expect(dataRows()[0].textContent).toContain("Bez adresu");
+    await waitFor(() => expect(dataRows()[0].textContent).toContain("Bez adresu"));
+    expect(dataRows()).toHaveLength(4);
   });
 
   it("wiersz bez nazwy pokazuje `-`, a nie puste miejsce", async () => {
@@ -1093,6 +1122,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan Srebrny",
           access_plans: { name_pl: "Plan Srebrny", name_en: "Silver Plan" },
         },
       ]),
@@ -1139,6 +1169,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status: "pending",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan Oczekujący",
           access_plans: { name_pl: "Plan Oczekujący", name_en: "Pending Plan" },
         },
         {
@@ -1146,6 +1177,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan Aktywny",
           access_plans: { name_pl: "Plan Aktywny", name_en: "Active Plan" },
         },
       ]),
@@ -1167,6 +1199,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status,
           current_period_end: null,
           canceled_at: null,
+          plan_id: `Plan ${status}`,
           access_plans: { name_pl: `Plan ${status}`, name_en: `Plan ${status}` },
         })),
       ),
@@ -1197,6 +1230,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan A",
           access_plans: { name_pl: "Plan A", name_en: "Plan A" },
         },
         {
@@ -1204,6 +1238,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status: "canceled",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan B",
           access_plans: { name_pl: "Plan B", name_en: "Plan B" },
         },
       ]),
@@ -1235,12 +1270,13 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
     await waitFor(() => expect(dataRows()).toHaveLength(0));
   });
 
-  it("awaria odczytu subskrypcji NIE BLOKUJE listy użytkowników", async () => {
+  it("awaria odczytu subskrypcji NIE BLOKUJE listy użytkowników, ale ekran o niej mówi", async () => {
     // Świadoma degradacja opisana w kodzie: brak dostępu do widoku subskrypcji
     // nie może zabrać administratorowi listy użytkowników.
     h.db?.setResponse("user_subscriptions", fail("permission denied", "42501"));
     await mountList();
     await waitFor(() => expect(dataRows()).toHaveLength(3));
+    expect(screen.getByRole("alert").textContent).toBe("adminUsers.subscriptionsFailed");
   });
 
   it("plan bez nazwy w OBU językach degraduje do `-`, nie do pustej plakietki", async () => {
@@ -1252,6 +1288,7 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "plan-bez-nazwy",
           access_plans: { name_pl: null, name_en: null },
         },
       ]),
@@ -1260,6 +1297,155 @@ describe("admin.users - filtrowanie i sortowanie listy", () => {
     await waitFor(() => expect(dataRows()).toHaveLength(3));
     const row = dataRows().find((entry) => entry.textContent?.includes("Beata"));
     expect(row?.textContent).toContain("-");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 4b. KATALOG Z BAZY - strony, szukanie i liczniki poza pierwszym tysiącem.
+// ---------------------------------------------------------------------------
+
+describe("admin.users - katalog z bazy", () => {
+  const PLAN = "99999999-9999-4999-8999-999999999999";
+
+  function directoryRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      id: IDS.other,
+      display_name: "Beata Przykład",
+      email: "beata@example.org",
+      avatar_url: null,
+      slug: "beata",
+      created_at: BASE_ISO,
+      roles: ["editor"],
+      group_key: "editor",
+      subscription: null,
+      ...overrides,
+    };
+  }
+
+  /** Najemca z 1218 kontami; druga strona oddaje inną osobę niż pierwsza. */
+  function serveDirectory(): void {
+    setRpc("admin_users_directory", () => {
+      const args = h.rpcCalls.at(-1)?.args ?? {};
+      const second = Number(args.p_offset) > 0;
+      const narrowed = args.p_search !== null || args.p_role !== null;
+      return ok({
+        total: narrowed ? 1 : 1218,
+        all_total: 1218,
+        groups: [
+          { key: "editor", count: 1 },
+          { key: "user", count: 1217 },
+        ],
+        plans: [{ id: PLAN, name_pl: "Plan Srebrny", name_en: "Silver Plan" }],
+        rows: second
+          ? [
+              directoryRow({
+                id: IDS.third,
+                display_name: "Osoba z drugiej strony",
+                email: "druga@example.org",
+                roles: ["user"],
+                group_key: "user",
+              }),
+            ]
+          : [directoryRow()],
+      });
+    });
+  }
+
+  function directoryArgs(): Record<string, unknown> | undefined {
+    return h.rpcCalls.filter((call) => call.name === "admin_users_directory").at(-1)?.args;
+  }
+
+  beforeEach(serveDirectory);
+
+  it("licznik i liczniki grup są z bazy, a nie z wczytanych wierszy", async () => {
+    await mountList();
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    const groupBar = Array.from(document.querySelectorAll("tbody tr")).find(
+      (row) => row.querySelectorAll("td").length === 1,
+    );
+    expect(groupBar?.textContent).toBe("admin.users.roles.editor1");
+    expect(document.body.textContent).toContain("1218");
+    // Pełna lista (1000 wierszy bez porządku) nie jest już źródłem ekranu.
+    expect(h.rpcCalls.map((call) => call.name)).not.toContain("admin_list_users");
+    expect(directoryArgs()).toMatchObject({
+      p_search: null,
+      p_role: null,
+      p_group_by: "role",
+      p_sort: "created_at",
+      p_descending: true,
+      p_limit: 50,
+      p_offset: 0,
+    });
+  });
+
+  it("następna strona pyta bazę o kolejne wiersze, a szukanie wraca na pierwszą", async () => {
+    await mountList();
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    await waitFor(() => expect(document.body.textContent).toContain("Osoba z drugiej strony"));
+    expect(directoryArgs()).toMatchObject({ p_offset: 50 });
+
+    fireEvent.change(screen.getByLabelText("adminUsers.searchNameEmailSlug"), {
+      target: { value: "  beata " },
+    });
+    await waitFor(() => expect(directoryArgs()).toMatchObject({ p_search: "beata", p_offset: 0 }));
+    await waitFor(() => expect(document.body.textContent).toContain("1 / 1218"));
+    expect(document.body.textContent).toContain("Beata Przykład");
+  });
+
+  it("filtr roli i planu idą do bazy, plan jako identyfikator", async () => {
+    await mountList();
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    const withOption = (value: string) =>
+      Array.from(document.querySelectorAll<HTMLSelectElement>("select")).find((element) => {
+        const values = Array.from(element.options).map((option) => option.value);
+        return values.includes("all") && values.includes(value);
+      });
+    fireEvent.change(withOption("editor") as HTMLSelectElement, { target: { value: "editor" } });
+    await waitFor(() => expect(directoryArgs()).toMatchObject({ p_role: "editor" }));
+    fireEvent.change(withOption(PLAN) as HTMLSelectElement, { target: { value: PLAN } });
+    await waitFor(() =>
+      expect(directoryArgs()).toMatchObject({ p_role: "editor", p_plan: PLAN, p_offset: 0 }),
+    );
+  });
+
+  it("zaznaczenie przechodzi między stronami i niesie adres osoby spoza widoku", async () => {
+    await mountList();
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    fireEvent.click(document.querySelector("tbody [role=button]") as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    await waitFor(() => expect(document.body.textContent).toContain("Osoba z drugiej strony"));
+    fireEvent.click(document.querySelector("tbody [role=button]") as HTMLElement);
+
+    const resend = Array.from(document.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("adminUsers.resendInvitations"),
+    );
+    fireEvent.click(resend as HTMLButtonElement);
+    await waitFor(() =>
+      expect(h.resendCalls).toEqual([["beata@example.org", "druga@example.org"]]),
+    );
+  });
+
+  it("odmowa bazy pokazuje błąd z ponowieniem i NIE schodzi do starej listy", async () => {
+    setRpc("admin_users_directory", fail("forbidden", "42501"));
+    await mountList();
+    expect((await screen.findByRole("alert")).textContent).toContain("adminUsers.listFailed");
+    expect(document.body.textContent).not.toContain("adminUsers.results");
+    expect(h.rpcCalls.map((call) => call.name)).not.toContain("admin_list_users");
+
+    serveDirectory();
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+  });
+
+  it("redaktor dostaje zdanie o braku uprawnień, a baza nie dostaje pytania", async () => {
+    h.roles = ["editor"];
+    await mountList();
+    await waitFor(() =>
+      expect(document.body.textContent).toContain("adminUsers.adminRoleRequired"),
+    );
+    expect(h.rpcCalls).toHaveLength(0);
+    expect(document.querySelector("table")).toBeNull();
   });
 });
 
@@ -1574,8 +1760,9 @@ describe("admin.users - nawigacja i sklejenie modalek", () => {
     const onDone = h.props.InviteUserDialog.onDone;
     expect(typeof onDone).toBe("function");
     if (typeof onDone === "function") onDone();
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(spy.mock.calls[0][0])).toContain("all-users");
+    const keys = JSON.stringify(spy.mock.calls.map((call) => call[0]));
+    expect(keys).toContain("all-users");
+    expect(keys).toContain("all-user-subscriptions");
   });
 
   it("klik w wiersz przenosi na kartę użytkownika, a klik w komórkę roli NIE", async () => {
@@ -2087,29 +2274,16 @@ describe("admin.users - defekty zgłoszone, nie naprawione", () => {
     expect(message.startsWith("adminUsers.") || message.startsWith("admin.")).toBe(true);
   });
 
-  it.fails("DEFEKT: awaria listy użytkowników wygląda jak lista pusta", async () => {
-    // `admin.users.index.tsx` czyta z zapytania TYLKO `data`
-    // (`const { data } = useQuery(adminUsersQueryOptions(tenantId))`), więc
-    // `error` i `isPending` nie mają żadnego wyjścia na ekran. Przy odmowie
-    // RPC `admin_list_users` tabela renderuje komunikat pustki
-    // (`adminUsers.results`) - identycznie jak dla najemcy, który realnie nie
-    // ma użytkowników.
-    //
-    // KONSEKWENCJA: to jest klasa defektu, która w tym repo wystąpiła już
-    // trzy razy. Administrator widzi „brak wyników" i wyciąga wniosek, że
-    // baza jest pusta, kiedy jest niedostępna - a lista użytkowników jest
-    // ekranem, z którego odtwarza się dostęp po awarii.
+  it("awaria listy użytkowników nie wygląda jak lista pusta", async () => {
+    // „Brak wyników" przy niedostępnej bazie mówiłoby administratorowi, że
+    // kont nie ma - a z tego ekranu odtwarza się dostęp po awarii.
     setRpc("admin_list_users", fail("permission denied", "42501"));
     await mountList();
-    await waitFor(() => expect(dataRows()).toHaveLength(0));
+    expect((await screen.findByRole("alert")).textContent).toContain("adminUsers.listFailed");
     expect(document.body.textContent).not.toContain("adminUsers.results");
   });
 
-  it.fails("DEFEKT: pustka po filtrach mówi to samo, co pustka bez filtrów", async () => {
-    // Jeden komunikat `adminUsers.results` obsługuje dwa różne stany: „nie ma
-    // jeszcze użytkowników" i „nic nie pasuje do filtrów". Trasy klubów mają
-    // na to dwa osobne komunikaty i to jest wzorzec w repo
-    // (`adminClubRoutes.test.tsx`, punkt 5 nagłówka).
+  it("pustka po filtrach mówi co innego niż pustka bez filtrów", async () => {
     setRpc("admin_list_users", ok([userRow()]));
     await mountList();
     await waitFor(() => expect(dataRows()).toHaveLength(1));
@@ -2614,18 +2788,85 @@ describe("admin.users.invitations - lista zaproszeń", () => {
     );
   });
 
-  it("wycofanie zaproszenia woła serwer i unieważnia listę", async () => {
-    h.invitations = [invitation()];
-    const rendered = await mountInvitations();
+  async function clickRevoke(): Promise<void> {
     await waitFor(() => expect(document.body.textContent).toContain("trzecia@example.org"));
-    const spy = vi.spyOn(rendered.queryClient, "invalidateQueries");
-    const revoke = Array.from(document.querySelectorAll("tbody button")).find((button) =>
-      button.textContent?.includes("adminMiscRoutes.invitations.revoke"),
-    );
-    if (!revoke) throw new Error("test: brak przycisku wycofania");
-    fireEvent.click(revoke);
+    fireEvent.click(screen.getByRole("button", { name: "adminMiscRoutes.invitations.revoke" }));
     await waitFor(() => expect(h.revokeCalls).toEqual(["inv-1"]));
-    expect(spy).toHaveBeenCalled();
+  }
+
+  it("wycofanie mówi, co się stało z rolą i linkiem, i odświeża zaproszenia oraz konta", async () => {
+    h.invitations = [invitation({ status: "sent" })];
+    const rendered = await mountInvitations();
+    const spy = vi.spyOn(rendered.queryClient, "invalidateQueries");
+    await clickRevoke();
+    await waitFor(() =>
+      expect(h.toastSuccess).toHaveBeenCalledWith("adminMiscRoutes.invitations.revokeDone", {
+        description: expect.stringMatching(/revokeRoleRemoved.*revokeLinkDisabled/),
+        duration: expect.any(Number),
+      }),
+    );
+    const keys = JSON.stringify(spy.mock.calls.map((call) => call[0]));
+    expect(keys).toContain("user-invitations");
+    expect(keys).toContain("all-user-subscriptions");
+  });
+
+  it("rola, której pochodzenia nie znamy, jest ostrzeżeniem, a nie sukcesem", async () => {
+    h.invitations = [invitation({ status: "sent" })];
+    h.revokeResult = { ok: true, role: "editor", roleOutcome: "unknown", linkOutcome: "disabled" };
+    await mountInvitations();
+    await clickRevoke();
+    await waitFor(() =>
+      expect(h.toastWarning).toHaveBeenCalledWith(
+        "adminMiscRoutes.invitations.revokeDone",
+        expect.objectContaining({ description: expect.stringContaining("revokeRoleUnknown") }),
+      ),
+    );
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Forbidden: mfa_required - verify your second factor", "adminUsers.mfaRequired"],
+    ["invitation_withdrawal_incomplete", "adminUsers.invitationErrWithdrawalIncomplete"],
+    ["statement timeout", "adminMiscRoutes.invitations.revokeFailed"],
+  ])("nieudane wycofanie (%s) mówi zdaniem, co zrobić", async (message, key) => {
+    h.invitations = [invitation({ status: "sent" })];
+    h.revokeThrows = new Error(message);
+    await mountInvitations();
+    await clickRevoke();
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(key));
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("wyczerpany limit wysyłek zabiera ponowienie, ale nie wycofanie", async () => {
+    h.invitations = [invitation({ status: "sent", send_count: 5 })];
+    await mountInvitations();
+    await waitFor(() => expect(document.body.textContent).toContain("trzecia@example.org"));
+    expect(
+      Array.from(document.querySelectorAll("tbody button")).map((button) => button.textContent),
+    ).toEqual(["adminMiscRoutes.invitations.revoke"]);
+  });
+
+  it.each([
+    ["statement timeout", "adminMiscRoutes.invitations.listFailed"],
+    ["Forbidden: mfa_required - verify your second factor", "adminUsers.mfaRequired"],
+  ])("awaria odczytu (%s) nie wygląda jak brak zaproszeń ani jak zero", async (message, key) => {
+    h.listInvitationsThrows = new Error(message);
+    await mountInvitations();
+    expect((await screen.findByRole("alert")).textContent).toContain(key);
+    const text = document.body.textContent ?? "";
+    expect(text).not.toContain("adminMiscRoutes.invitations.empty");
+    expect(text).toContain("-adminMiscRoutes.invitations.summaryAll");
+  });
+
+  it("lista dłuższa niż strona ma stronicowanie, a karty liczą całość", async () => {
+    h.invitations = Array.from({ length: 60 }, (_, i) =>
+      invitation({ id: `inv-${i}`, email: `osoba-${i}@example.org` }),
+    );
+    await mountInvitations();
+    await waitFor(() => expect(document.querySelectorAll("tbody tr")).toHaveLength(50));
+    expect(document.body.textContent).toContain("60adminMiscRoutes.invitations.summaryAll");
+    fireEvent.click(screen.getByRole("button", { name: "admin.pagination.next" }));
+    await waitFor(() => expect(document.querySelectorAll("tbody tr")).toHaveLength(10));
   });
 
   it("trasa zaproszeń ma własne kompletne nagłówki", async () => {
@@ -2652,8 +2893,8 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
     // `setof` - `?? []` jest tu regułą, nie ozdobą.
     setRpc("admin_list_users", ok(null));
     await mountList();
-    await waitFor(() => expect(dataRows()).toHaveLength(0));
-    expect(document.body.textContent).toContain("adminUsers.results");
+    await waitFor(() => expect(document.body.textContent).toContain("adminUsers.results"));
+    expect(dataRows()).toHaveLength(0);
   });
 
   it("`admin_list_users` bez tablicy ról daje rolę zastępczą `user`", async () => {
@@ -2768,6 +3009,7 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Zeta",
           access_plans: { name_pl: "Zeta", name_en: "Zeta" },
         },
         {
@@ -2775,6 +3017,7 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Alfa",
           access_plans: { name_pl: "Alfa", name_en: "Alfa" },
         },
       ]),
@@ -2810,6 +3053,7 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
           status: "active",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan Aktywny",
           access_plans: { name_pl: "Plan Aktywny", name_en: "Active" },
         },
         {
@@ -2817,6 +3061,7 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
           status: "refunded",
           current_period_end: null,
           canceled_at: null,
+          plan_id: "Plan Zwrócony",
           access_plans: { name_pl: "Plan Zwrócony", name_en: "Refunded" },
         },
       ]),
@@ -3076,7 +3321,7 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
     );
   });
 
-  it("wyjątek NIE-`Error` z impersonacji na karcie degraduje do zastępczego napisu", async () => {
+  it("wyjątek NIE-`Error` z impersonacji na karcie pokazuje swoją treść", async () => {
     h.roles = ["super_admin"];
     const impersonationModule = await import("@/lib/admin/impersonationStart");
     const spy = vi.spyOn(impersonationModule, "impersonateUser").mockRejectedValueOnce("string");
@@ -3088,7 +3333,7 @@ describe("admin.users - ramiona warunków odczytu i wyliczeń", () => {
       );
       if (!button) throw new Error("test: brak przycisku impersonacji");
       fireEvent.click(button);
-      await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("Error"));
+      await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("string"));
     } finally {
       spy.mockRestore();
     }

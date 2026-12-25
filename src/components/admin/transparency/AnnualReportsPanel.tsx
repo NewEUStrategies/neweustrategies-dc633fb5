@@ -24,6 +24,8 @@ import {
 } from "@/lib/transparency/forms";
 import { AreaField, CheckField, DateField, TextField } from "./fields";
 import { FormCard, RowActions, StatusBadge } from "./shared";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { assertWritten } from "@/lib/content/confirmedWrite";
 import { errorMessage } from "./errorMessage";
 
 interface Editing {
@@ -40,7 +42,7 @@ export function AnnualReportsPanel({ defaultYear }: { defaultYear: number }) {
   const lang = uiLang(i18n.language);
   const qc = useQueryClient();
   const adminQuery = adminAnnualReportsQueryOptions();
-  const { data: rows, isPending } = useQuery(adminQuery);
+  const { data: rows, isPending, isError, isFetching, refetch } = useQuery(adminQuery);
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const invalidate = () => {
@@ -52,14 +54,17 @@ export function AnnualReportsPanel({ defaultYear }: { defaultYear: number }) {
     mutationFn: async (current: Editing) => {
       const result = toReportPayload(current.draft);
       if (!result.ok) throw new Error(t(`adminTransparency.errors.${result.error}`));
-      const { error } = current.id
+      const written = current.id
         ? await supabase
             .from("transparency_annual_reports")
             .update(result.payload)
             .eq("id", current.id)
-        : await supabase.from("transparency_annual_reports").insert(result.payload);
-      if (isUniqueViolation(error)) throw new Error(t("adminTransparency.reports.duplicateYear"));
-      if (error) throw error;
+            .select("id")
+        : await supabase.from("transparency_annual_reports").insert(result.payload).select("id");
+      if (isUniqueViolation(written.error)) {
+        throw new Error(t("adminTransparency.reports.duplicateYear"));
+      }
+      assertWritten(written);
     },
     onSuccess: () => {
       setEditing(null);
@@ -71,11 +76,13 @@ export function AnnualReportsPanel({ defaultYear }: { defaultYear: number }) {
 
   const publishM = useMutation({
     mutationFn: async (row: AnnualReport) => {
-      const { error } = await supabase
-        .from("transparency_annual_reports")
-        .update({ is_published: !row.is_published })
-        .eq("id", row.id);
-      if (error) throw error;
+      assertWritten(
+        await supabase
+          .from("transparency_annual_reports")
+          .update({ is_published: !row.is_published })
+          .eq("id", row.id)
+          .select("id"),
+      );
     },
     onSuccess: invalidate,
     onError: (error) => toast.error(errorMessage(error)),
@@ -83,8 +90,9 @@ export function AnnualReportsPanel({ defaultYear }: { defaultYear: number }) {
 
   const deleteM = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("transparency_annual_reports").delete().eq("id", id);
-      if (error) throw error;
+      assertWritten(
+        await supabase.from("transparency_annual_reports").delete().eq("id", id).select("id"),
+      );
     },
     onSuccess: () => {
       invalidate();
@@ -181,20 +189,21 @@ export function AnnualReportsPanel({ defaultYear }: { defaultYear: number }) {
       ) : (
         <Button
           type="button"
-          size="sm"
           onClick={() => setEditing({ id: null, draft: emptyReportDraft(defaultYear) })}
         >
-          <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+          <Plus aria-hidden="true" />
           {t("adminTransparency.common.add")}
         </Button>
       )}
 
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("adminTransparency.common.loading")}</p>
+      ) : isError && !rows ? (
+        <AdminLoadError retrying={isFetching} onRetry={() => void refetch()} />
       ) : reports.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("adminTransparency.common.empty")}</p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="divide-y divide-border rounded-md border border-border bg-card">
           {reports.map((row) => (
             <li key={row.id} className="flex items-start justify-between gap-3 p-3">
               <div className="min-w-0 space-y-0.5">

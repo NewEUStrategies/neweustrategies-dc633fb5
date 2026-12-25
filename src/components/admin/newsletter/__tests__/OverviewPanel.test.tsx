@@ -19,7 +19,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { supabaseFromStub, ok } from "@/test/supabaseChain";
+import { supabaseFromStub, ok, fail } from "@/test/supabaseChain";
+import { pagedTableResult } from "@/test/pagedTable";
 
 const h = vi.hoisted(() => ({
   from: (_t: string): unknown => ({}),
@@ -106,7 +107,9 @@ function subscriber(status: string, createdDaysAgo: number, unsubDaysAgo: number
   };
 }
 
-function mount(args: { settings?: Partial<NewsletterSettings>; subscribers?: unknown[] } = {}) {
+function mount(
+  args: { settings?: Partial<NewsletterSettings>; subscribers?: Record<string, unknown>[] } = {},
+) {
   server.row = {
     ...defaultNewsletterSettings(),
     tenant_id: "tenant-1",
@@ -114,7 +117,9 @@ function mount(args: { settings?: Partial<NewsletterSettings>; subscribers?: unk
     ...args.settings,
   };
   stub.setResponse("newsletter_settings", () => ok(server.row));
-  stub.setResponse("newsletter_subscribers", () => ok(args.subscribers ?? []));
+  stub.setResponse("newsletter_subscribers", (chain) =>
+    pagedTableResult(chain, args.subscribers ?? []),
+  );
   return renderWithQueryClient(<OverviewPanel />);
 }
 
@@ -176,6 +181,27 @@ describe("wskaźniki listy", () => {
 
     await waitFor(() => expect(kpi("Subskrybenci")).toBe("2"));
     expect(kpi("Opt-in rate")).toBe("67%");
+  });
+
+  it("liczy całą listę, a nie pierwsze 1000 wierszy z API", async () => {
+    await mounted({
+      subscribers: Array.from({ length: 1300 }, () => subscriber("subscribed", 5)),
+    });
+
+    await waitFor(() => expect(kpi("Subskrybenci")).toBe("1300"));
+    expect(screen.getByText("+1300 w 30 dni")).toBeTruthy();
+  });
+
+  it("błąd liczenia nie udaje zera", async () => {
+    const utils = mount();
+    stub.setResponse("newsletter_subscribers", fail("odmowa", "42501"));
+    await waitFor(() =>
+      expect(utils.queryClient.getQueryState(["newsletter-kpis"])?.status).toBe("error"),
+    );
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(kpi("Subskrybenci")).toBe("-");
+    expect(kpi("Opt-in rate")).toBe("-");
   });
 
   it("PUSTA lista pokazuje 100% potwierdzeń, nie 0% ani NaN", async () => {
@@ -385,7 +411,7 @@ describe("reguły wyświetlania popupu", () => {
   it("zmiana triggera patchuje ustawienia", async () => {
     await mounted({ settings: { popup_trigger: "delay" } });
 
-    fireEvent.keyDown(screen.getByText("Po opoznieniu").closest("button")!, { key: "Enter" });
+    fireEvent.keyDown(screen.getByText("Po opóźnieniu").closest("button")!, { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Exit-intent" }));
 
     expect(saveButton()).toHaveProperty("disabled", false);

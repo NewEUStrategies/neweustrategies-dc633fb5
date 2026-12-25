@@ -223,6 +223,7 @@ export function AdminWebhookLogPanel() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("adminBilling.searchTypeIdUser")}
             placeholder={t("adminBilling.searchTypeIdUser")}
             className="max-w-xs rounded-[6px] text-[0.8125rem]"
           />

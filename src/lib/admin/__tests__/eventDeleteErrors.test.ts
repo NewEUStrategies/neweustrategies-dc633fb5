@@ -16,15 +16,30 @@ describe("eventDeleteFailureKey", () => {
     );
   });
 
+  it("odmowa roli (42501) mówi o administratorze, a zero usuniętych wierszy nie jest sukcesem", () => {
+    expect(
+      eventDeleteFailureKey({
+        message: "forbidden: deleting an event requires an admin role",
+        code: "42501",
+      }),
+    ).toBe("adminCommunityEvents.toasts.deleteForbidden");
+    expect(eventDeleteFailureKey(new Error("no_rows_changed"))).toBe(
+      "adminCommunityEvents.toasts.deleteNothing",
+    );
+  });
+
   it("każda inna odmowa zostaje komunikatem bazy (bez zgadywania)", () => {
     expect(eventDeleteFailureKey(new Error("permission denied for table events"))).toBeNull();
     expect(eventDeleteFailureKey({ message: "event_has_payments_extra: x" })).toBeNull();
     expect(eventDeleteFailureKey(null)).toBeNull();
   });
 
-  it("zdanie stoi w nakładce po polsku i po angielsku", () => {
-    const key = "adminCommunityEvents.toasts.deleteHasPayments";
-    expect(typeof readKey(adminCommunityEventsPl, key)).toBe("string");
-    expect(typeof readKey(adminCommunityEventsEn, key)).toBe("string");
-  });
+  it.each(["deleteHasPayments", "deleteForbidden", "deleteNothing"])(
+    "%s: zdanie PL i EN",
+    (name) => {
+      const key = `adminCommunityEvents.toasts.${name}`;
+      expect(typeof readKey(adminCommunityEventsPl, key)).toBe("string");
+      expect(typeof readKey(adminCommunityEventsEn, key)).toBe("string");
+    },
+  );
 });

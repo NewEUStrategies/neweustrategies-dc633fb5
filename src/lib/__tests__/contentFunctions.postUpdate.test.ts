@@ -136,7 +136,7 @@ function scene(
   admin.setResponse("crm_companies", ok({ id: ORG_ID }));
   client.db.setResponse("posts", entityTable(opts.posts));
   client.db.setResponse("content_revisions", revisionsTable(opts.revisions));
-  client.db.setResponse("redirects", ok(null));
+  admin.setResponse("redirects", ok(null));
   taxonomyTables(client.db);
   return { client, existing };
 }
@@ -536,6 +536,55 @@ describe("bramka workflow", () => {
     expect(client.rpcCalls.filter((c) => c.fn === "can_publish_content")).toHaveLength(0);
   });
 
+  it("bez prawa publikacji nie przesuwa terminu wpisu, który ZOSTAJE zaplanowany", async () => {
+    // Termin w przeszłości publikuje wpis od razu (planista: publish_at <= now()),
+    // więc zmiana samej daty była obejściem prawa publikacji.
+    const at = "2026-09-01T10:00:00.000Z";
+    for (const fields of [
+      { publish_at: "2020-01-01T00:00:00.000Z" },
+      { status: "scheduled", publish_at: "2020-01-01T00:00:00.000Z" },
+      { status: "scheduled", publish_at: null },
+    ]) {
+      const { client } = scene({
+        existing: { status: "scheduled", publish_at: at },
+        canPublish: false,
+      });
+      await expect(run({ fields }, client), JSON.stringify(fields)).rejects.toThrow(
+        "only an administrator can change the publish date",
+      );
+      expect(client.db.chainsFor("posts").filter((c) => c.has("update"))).toHaveLength(0);
+    }
+  });
+
+  it("autor zapisuje treść zaplanowanego wpisu: ta sama chwila w innym zapisie to nie zmiana", async () => {
+    const { client } = scene({
+      existing: { status: "scheduled", publish_at: "2026-09-01T10:00:00+00:00" },
+      canPublish: false,
+    });
+    await expect(
+      run(
+        {
+          fields: {
+            status: "scheduled",
+            publish_at: "2026-09-01T10:00:00.000Z",
+            title_pl: "Poprawka",
+          },
+        },
+        client,
+      ),
+    ).resolves.toMatchObject({ ok: true });
+    expect(client.rpcCalls.filter((c) => c.fn === "can_publish_content")).toHaveLength(0);
+  });
+
+  it("publikujący przesuwa termin zaplanowanego wpisu", async () => {
+    const { client } = scene({
+      existing: { status: "scheduled", publish_at: "2026-09-01T10:00:00.000Z" },
+      canPublish: true,
+    });
+    await run({ fields: { publish_at: "2026-09-05T10:00:00.000Z" } }, client);
+    expect(savedPatch(client.db).publish_at).toBe("2026-09-05T10:00:00.000Z");
+  });
+
   it("błąd RPC uprawnień NIE jest interpretowany jako brak uprawnień", async () => {
     const { client } = scene();
     client.setRpc("can_publish_content", fail("rpc down"));
@@ -676,7 +725,7 @@ describe("automatyczne 301 po zmianie permalinku", () => {
     const { client } = scene({ existing: { status: "published", published_at: BASE_TS } });
     withPaths(client, { [PARENT_PAGE_ID]: "blog" });
     await run({ fields: { slug: "nowy-slug" } }, client);
-    const upsert = client.db.chainsFor("redirects").find((c) => c.has("upsert"));
+    const upsert = admin.chainsFor("redirects").find((c) => c.has("upsert"));
     const rows = upsert?.argsOf("upsert")?.[0] as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -689,25 +738,37 @@ describe("automatyczne 301 po zmianie permalinku", () => {
       target_path: "/blog/nowy-slug",
     });
     // Reguła, która przechwytywała NOWY (już żywy) adres, jest usuwana...
-    const del = client.db.chainsFor("redirects").find((c) => c.has("delete"));
+    const del = admin.chainsFor("redirects").find((c) => c.has("delete"));
     expect(del?.argsOf("in")).toEqual(["source_path", ["/blog/nowy-slug"]]);
     // ...a łańcuchy są spłaszczane do jednego skoku.
-    const flat = client.db.chainsFor("redirects").find((c) => c.has("update"));
+    const flat = admin.chainsFor("redirects").find((c) => c.has("update"));
     expect(flat?.argsOf("update")).toEqual([{ target_path: "/blog/nowy-slug" }]);
+  });
+
+  it("autor bez prawa do `redirects` też zostawia 301: regułę pisze klient serwisowy", async () => {
+    const { client } = scene({
+      existing: { status: "published", published_at: BASE_TS },
+      canPublish: false,
+    });
+    withPaths(client, { [PARENT_PAGE_ID]: "blog" });
+    client.db.setResponse("redirects", fail("new row violates row-level security policy"));
+    await run({ fields: { slug: "nowy-slug" } }, client);
+    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(1);
   });
 
   it("SZKIC ze zmienionym slugiem nie tworzy przekierowania (stary adres nigdy nie żył)", async () => {
     const { client } = scene();
     withPaths(client, { [PARENT_PAGE_ID]: "blog" });
     await run({ fields: { slug: "nowy-slug" } }, client);
-    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
   });
 
   it("zmiana RODZICA liczy nową ścieżkę z NOWEGO rodzica", async () => {
     const { client } = scene({ existing: { status: "published", published_at: BASE_TS } });
     withPaths(client, { [PARENT_PAGE_ID]: "blog", [OTHER_PARENT_ID]: "analizy/2026" });
     await run({ fields: { parent_page_id: OTHER_PARENT_ID } }, client);
-    const rows = client.db
+    const rows = admin
       .chainsFor("redirects")
       .find((c) => c.has("upsert"))
       ?.argsOf("upsert")?.[0] as Array<Record<string, unknown>>;
@@ -721,7 +782,7 @@ describe("automatyczne 301 po zmianie permalinku", () => {
     const { client } = scene({ existing: { status: "published", published_at: BASE_TS } });
     withPaths(client, {});
     await run({ fields: { slug: "nowy-slug" } }, client);
-    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
   });
 
   it("źródło identyczne z celem nie produkuje reguły w kółko", async () => {
@@ -730,14 +791,14 @@ describe("automatyczne 301 po zmianie permalinku", () => {
     });
     withPaths(client, { [PARENT_PAGE_ID]: "blog", [OTHER_PARENT_ID]: "blog" });
     await run({ fields: { parent_page_id: OTHER_PARENT_ID } }, client);
-    expect(client.db.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(0);
+    expect(admin.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(0);
   });
 
   it("BŁĄD zapisu przekierowania NIE psuje zapisu treści", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { client } = scene({ existing: { status: "published", published_at: BASE_TS } });
     withPaths(client, { [PARENT_PAGE_ID]: "blog" });
-    client.db.setResponse("redirects", (chain) =>
+    admin.setResponse("redirects", (chain) =>
       chain.has("upsert") ? fail("redirects upsert denied") : ok(null),
     );
     await expect(run({ fields: { slug: "nowy-slug" } }, client)).resolves.toMatchObject({
@@ -884,6 +945,19 @@ describe("akcja audytu (czteropozycyjny wybór)", () => {
       entityId: POST_ID,
       metadata: { from: "draft", to: "scheduled", publish_at: "2026-09-01T10:00:00.000Z" },
     });
+  });
+
+  it("zdjęcie z publikacji czyści WSZYSTKIE dokumenty hosta, poprawka - tylko adresy wpisu", async () => {
+    // Selektywny purge nie zna archiwów, stron autora ani migawek kolonii, więc
+    // wycofany wpis dalej by w nich wisiał. Poprawka treści zostaje selektywna.
+    const live = { status: "published", published_at: BASE_TS } as const;
+    const { client } = scene({ existing: live });
+    await run({ fields: { status: "draft" } }, client);
+    expect(auditParams().documentPaths).toBeUndefined();
+
+    const { client: second } = scene({ existing: live });
+    await run({ fields: { title_pl: "Poprawka" } }, second);
+    expect(auditParams().documentPaths).toEqual(expect.arrayContaining(["/post/stary-slug"]));
   });
 
   it("audyt niesie LISTĘ zapisanych kolumn (a nie ich wartości)", async () => {

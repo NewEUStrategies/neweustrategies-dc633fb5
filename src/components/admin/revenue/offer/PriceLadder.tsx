@@ -116,7 +116,7 @@ export function PriceLadder({ tenantId }: PriceLadderProps) {
             </p>
           ) : null}
           {groups.map(([currency, list]) => (
-            <div key={currency} data-currency={currency} className="overflow-x-auto">
+            <div key={currency} data-currency={currency} className="relative overflow-x-auto">
               <table className="w-full text-sm">
                 <caption className="pb-1 text-left text-xs font-medium text-foreground">
                   {t("adminRevenue.offer.ladder.caption", { currency })}

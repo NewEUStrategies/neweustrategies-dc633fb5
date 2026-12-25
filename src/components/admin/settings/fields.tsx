@@ -4,8 +4,10 @@
 // better. To stay aligned with the platform-wide input system we render the
 // `<input>` with the shared `.input` class (same border/radius/ring tokens as
 // FloatingInput), and swap the raw checkbox for the animated `Checkbox`.
-import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { FieldLabelContext, useFieldLabel } from "@/components/ui/fieldLabel";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { Checkbox as AnimatedCheckbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -41,14 +43,15 @@ export function Field({
    * TO SAMO id, czyli duplikat identyfikatora w DOM i etykieta wskazujaca
    * przypadkowa z nich. Kto uklada pole, ten wie, ktora kontrolka jest ta
    * glowna - dlatego id podaje sie tutaj wprost, a panele, ktore go nie podaja,
-   * zachowuja sie dokladnie jak dotad (etykieta bez powiazania).
+   * daja kontrolkom nazwe z podpisu ramki przez `aria-labelledby`.
    */
   htmlFor?: string;
   children: ReactNode;
 }) {
+  const labelId = useId();
   return (
     <div className="grid md:grid-cols-[200px_1fr] gap-3 md:gap-6 py-4 border-b border-border last:border-0">
-      <label htmlFor={htmlFor} className="text-sm font-medium pt-2">
+      <label id={labelId} htmlFor={htmlFor} className="text-sm font-medium pt-2">
         {label}
         {labelSuffix ? (
           <>
@@ -58,7 +61,7 @@ export function Field({
         ) : null}
       </label>
       <div className="min-w-0">
-        {children}
+        <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
         {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
       </div>
     </div>
@@ -67,12 +70,28 @@ export function Field({
 
 export function Text(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, type = "text", ...rest } = props;
-  return <input type={type} {...rest} className={cn("input w-full", className)} />;
+  const labelledBy = useFieldLabel(rest);
+  return (
+    <input
+      type={type}
+      aria-labelledby={labelledBy}
+      {...rest}
+      className={cn("input w-full", className)}
+    />
+  );
 }
 
 export function NumberInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, ...rest } = props;
-  return <input type="number" {...rest} className={cn("input w-32", className)} />;
+  const labelledBy = useFieldLabel(rest);
+  return (
+    <input
+      type="number"
+      aria-labelledby={labelledBy}
+      {...rest}
+      className={cn("input w-32", className)}
+    />
+  );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
@@ -80,7 +99,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   // the rest of the admin UI (bg-popover, border, ring, dark mode) instead of
   // the browser's native gray dropdown.
   const { value, defaultValue, onChange, disabled, className, title, children } = props;
-  const ariaLabel = props["aria-label"];
+  const labelledBy = useFieldLabel(props);
   return (
     <AdminSelect
       value={value as string | number | undefined}
@@ -93,7 +112,8 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
       }}
       disabled={disabled}
       className={`h-10 text-sm w-full ${className ?? ""}`}
-      aria-label={ariaLabel}
+      aria-label={props["aria-label"]}
+      aria-labelledby={props["aria-labelledby"] ?? labelledBy}
       title={title}
     >
       {children}
@@ -156,21 +176,16 @@ export function SaveBar({
   const { t } = useTranslation();
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={saving || disabled}
-        className="h-(--form-field-height) bg-brand text-brand-foreground px-4 rounded-[6px] text-sm font-medium disabled:opacity-50"
-      >
+      <Button type="button" onClick={onSave} disabled={saving || disabled}>
         {saving ? t("admin.saving") : t("admin.saveSettings")}
-      </button>
+      </Button>
       {onRestoreDefaults && (
         <RestoreDefaultsButton
           onRestore={onRestoreDefaults}
           {...(restoreLabel ? { label: restoreLabel } : {})}
           confirm={restoreConfirm ?? false}
           disabled={saving}
-          className="h-9"
+          className="h-8"
         />
       )}
     </div>

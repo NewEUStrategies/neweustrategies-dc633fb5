@@ -53,6 +53,7 @@ function order(overrides: Partial<PaymentOrderRow> = {}): PaymentOrderRow {
     environment: "sandbox",
     sessionId: "cs_test_syntetyczna",
     amountCents: 4900,
+    refundedCents: 0,
     currency: "PLN",
     planId: null,
     planNamePl: "Członek miesięcznie",
@@ -64,15 +65,7 @@ function order(overrides: Partial<PaymentOrderRow> = {}): PaymentOrderRow {
 }
 
 function page(rows: PaymentOrderRow[]): { rows: PaymentOrderRow[]; summary: PaymentOrdersSummary } {
-  return {
-    rows,
-    summary: {
-      total: rows.length,
-      stuck: 0,
-      paid: rows.filter((r) => r.status === "paid").length,
-      failed: rows.filter((r) => r.status === "failed").length,
-    },
-  };
+  return { rows, summary: { total: rows.length, stuck: 0 } };
 }
 
 /** Wiersz tabeli po identyfikatorze sesji operatora (unikalny w fixture). */
@@ -108,7 +101,7 @@ describe("AdminPaymentOrdersPanel - odświeżenie", () => {
     expect(h.list).toHaveBeenCalledTimes(2);
     // Ten sam zakres zapytania - odświeżenie nie gubi filtra ani środowiska.
     expect(h.list).toHaveBeenLastCalledWith({
-      data: { status: "all", limit: 200, environment: "sandbox" },
+      data: { status: "all", environment: "sandbox", limit: 50, offset: 0 },
     });
   });
 
@@ -195,7 +188,7 @@ describe("AdminPaymentOrdersPanel - filtr statusu z adresu (S2)", () => {
     );
     await waitFor(() =>
       expect(h.list).toHaveBeenCalledWith({
-        data: { status: "paid", limit: 200, environment: "sandbox" },
+        data: { status: "paid", environment: "sandbox", limit: 50, offset: 0 },
       }),
     );
     const pending = screen
@@ -212,7 +205,7 @@ describe("AdminPaymentOrdersPanel - filtr statusu z adresu (S2)", () => {
     renderWithQueryClient(<AdminPaymentOrdersPanel status="past_due" onStatusChange={() => {}} />);
     await waitFor(() =>
       expect(h.list).toHaveBeenCalledWith({
-        data: { status: "all", limit: 200, environment: "sandbox" },
+        data: { status: "all", environment: "sandbox", limit: 50, offset: 0 },
       }),
     );
   });

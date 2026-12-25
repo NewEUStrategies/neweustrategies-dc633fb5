@@ -10,16 +10,27 @@ import i18n from "./i18n";
 
 export const adminTrackerPl = {
   adminTracker: {
-    tickComplete_one: "Tick uruchomiony. Wysłano {{count}} powiadomienie.",
-    tickComplete_few: "Tick uruchomiony. Wysłano {{count}} powiadomienia.",
-    tickComplete_many: "Tick uruchomiony. Wysłano {{count}} powiadomień.",
-    tickComplete_other: "Tick uruchomiony. Wysłano {{count}} powiadomień.",
+    tickComplete_one: "Wysłano {{count}} powiadomienie.",
+    tickComplete_few: "Wysłano {{count}} powiadomienia.",
+    tickComplete_many: "Wysłano {{count}} powiadomień.",
+    tickComplete_other: "Wysłano {{count}} powiadomień.",
     dossierSaved: "Zapisano dossier",
     euLegislativeTracker: "Tracker legislacyjny UE",
     dossiersTheirStagesUpdateTimeline:
       "Dossier, ich etapy i oś czasu aktualizacji. Aktualizacja z etapem powiadamia obserwujących.",
-    howWorks: "Jak to działa?",
-    runTickNow: "Uruchom tick teraz",
+    howWorks: "Jak to działa",
+    runTickNow: "Wyślij powiadomienia teraz",
+    loadFailed: "Nie udało się wczytać listy dossier.",
+    empty: "Nie ma jeszcze żadnego dossier.",
+    slug: "Adres (slug)",
+    statusLabel: "Status",
+    status: { draft: "Szkic", published: "Opublikowane", archived: "Zarchiwizowane" },
+    relations: {
+      related: "Powiązane",
+      amends: "Nowelizuje",
+      implements: "Wdraża",
+      supersedes: "Zastępuje",
+    },
     newDossier: "Nowe dossier",
     editDossier: "Edycja dossier",
     titlePl: "Tytuł PL",
@@ -53,7 +64,12 @@ export const adminTrackerPl = {
     memberStatePositions: "Stanowiska państw członkowskich",
     rowWithoutStancePublishedNote:
       "Wiersz bez stanowiska nie jest publikowany. Nota jest opcjonalna (max 500 znaków).",
-    loading: "Wczytywanie...",
+    loading: "Wczytywanie…",
+    positionsLoadFailed: "Nie udało się wczytać stanowisk. Zapis jest zablokowany.",
+    linksLoadFailed: "Nie udało się wczytać powiązań.",
+    relatedFilesHint: "Inne dossier pokazywane na stronie tego aktu.",
+    addUpdateHint:
+      "Wpis pojawi się na osi czasu dossier, a obserwujący dostaną powiadomienie. Zmiana etapu przestawi też etap dossier.",
     stance: "stanowisko",
     none: "- brak -",
     notePl: "Nota PL",
@@ -77,14 +93,25 @@ export const adminTrackerPl = {
 
 export const adminTrackerEn = {
   adminTracker: {
-    tickComplete_one: "Tick complete. {{count}} notification sent.",
-    tickComplete_other: "Tick complete. {{count}} notifications sent.",
+    tickComplete_one: "{{count}} notification sent.",
+    tickComplete_other: "{{count}} notifications sent.",
     dossierSaved: "Dossier saved",
     euLegislativeTracker: "EU legislative tracker",
     dossiersTheirStagesUpdateTimeline:
       "Dossiers, their stages and update timeline. A staged update notifies followers.",
-    howWorks: "How it works?",
-    runTickNow: "Run tick now",
+    howWorks: "How it works",
+    runTickNow: "Send notifications now",
+    loadFailed: "The dossier list could not be loaded.",
+    empty: "There are no dossiers yet.",
+    slug: "Address (slug)",
+    statusLabel: "Status",
+    status: { draft: "Draft", published: "Published", archived: "Archived" },
+    relations: {
+      related: "Related",
+      amends: "Amends",
+      implements: "Implements",
+      supersedes: "Supersedes",
+    },
     newDossier: "New dossier",
     editDossier: "Edit dossier",
     titlePl: "Title PL",
@@ -118,7 +145,12 @@ export const adminTrackerEn = {
     memberStatePositions: "Member state positions",
     rowWithoutStancePublishedNote:
       "A row without a stance is not published. The note is optional (max 500 chars).",
-    loading: "Loading...",
+    loading: "Loading…",
+    positionsLoadFailed: "The positions could not be loaded. Saving is blocked.",
+    linksLoadFailed: "The links could not be loaded.",
+    relatedFilesHint: "Other dossiers shown on the page of this file.",
+    addUpdateHint:
+      "The entry appears on the dossier timeline and followers are notified. A stage change also moves the dossier stage.",
     stance: "stance",
     none: "- none -",
     notePl: "Note PL",

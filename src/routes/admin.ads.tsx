@@ -4,5 +4,13 @@
 // montowanie 800 linii naraz.
 import { createFileRoute } from "@tanstack/react-router";
 import { AdsAdmin } from "@/components/admin/ads/organisms/AdsAdmin";
+import { adminPageHead } from "@/lib/adminPageHead";
 
-export const Route = createFileRoute("/admin/ads")({ component: AdsAdmin });
+export const Route = createFileRoute("/admin/ads")({
+  component: AdsAdmin,
+  head: () =>
+    adminPageHead(
+      "Reklamy",
+      "Sloty reklamowe, ich rozmieszczenie na stronach i statystyki emisji.",
+    ),
+});

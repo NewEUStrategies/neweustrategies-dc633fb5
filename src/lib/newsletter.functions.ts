@@ -10,6 +10,8 @@
 // when Resend / LOVABLE_API_KEY are missing, but the pending row is still
 // written so the address can be confirmed once mail is configured.
 import { createServerFn } from "@tanstack/react-start";
+import { whereEmail } from "@/lib/crm/emailMatch";
+import { publicLeadEmailNorm } from "@/lib/crm/publicFormLead";
 import { getRequest } from "@tanstack/react-start/server";
 import { rateLimitIpSubject } from "@/lib/http/rateLimit";
 import { newsletterUnsubscribeUrl } from "@/lib/newsletter/unsubscribeUrl";
@@ -418,14 +420,16 @@ export const subscribeToNewsletter = createServerFn({ method: "POST" })
     // tego tenanta, subskrypcja jest widoczna w jego profilu (user_id).
     let userId: string | null = existing?.user_id ?? null;
     if (!userId) {
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("tenant_id", tenantId)
-        .ilike("email", email)
-        .maybeSingle();
+      const { data: profile } = await whereEmail(
+        supabaseAdmin.from("profiles").select("id").eq("tenant_id", tenantId),
+        email,
+      ).maybeSingle();
       userId = profile?.id ?? null;
     }
+
+    // Czy karta CRM istniała PRZED tym zapisem - wyzwalacz subskrybenta zakłada
+    // ją w tej samej transakcji, więc później odpowiedź zawsze brzmi „tak".
+    const cardExisted = await crmCardExists(tenantId, email);
 
     const base = {
       tenant_id: tenantId,
@@ -470,7 +474,7 @@ export const subscribeToNewsletter = createServerFn({ method: "POST" })
           await import("@/lib/newsletter/measurementSignup.server");
         await requestMeasurementAfterSignup(supabaseAdmin, saved?.id, "newsletter");
       }
-      await syncToCrm(tenantId, email, data, mergedMeta, crmCustom, prefs);
+      await syncToCrm(tenantId, email, cardExisted, data, mergedMeta, crmCustom, prefs);
       // Potwierdzenie zapisu w standardzie NES (kolejka transakcyjna).
       const { sendTxEmail } = await import("@/lib/email/transactional.server");
       await sendTxEmail({
@@ -544,19 +548,38 @@ export const subscribeToNewsletter = createServerFn({ method: "POST" })
       ? `${settings.sender_name?.trim() || "New European Strategies"} <${senderEmail}>`
       : undefined;
     const send = await sendEmail({ to: email, subject: mail.subject, html: mail.html, from });
-    await syncToCrm(tenantId, email, data, mergedMeta, crmCustom, prefs);
+    await syncToCrm(tenantId, email, cardExisted, data, mergedMeta, crmCustom, prefs);
     return { ok: true, status: "pending", emailSent: send.ok };
   });
 
 // --- CRM sync -------------------------------------------------------------
 // Creates or updates the CRM contact + company for every successful signup.
-// Existing contacts are never overwritten - new alt emails/phones/companies/
-// positions/linkedins/countries and the submission source are appended to the
-// `aliases` history via the crm_upsert_from_form() DB helper. Custom hybrid
-// fields (widget-defined) land under aliases.custom.<id>.
+// A contact that existed before this signup keeps its card untouched: anybody
+// can type somebody else's address into a public form, so only history (source,
+// counter, aliases.custom.<id>) is appended. Rule: `crm/publicFormLead.ts`.
+
+/** Read failure counts as "exists" - the public form then fills nothing in. */
+async function crmCardExists(tenantId: string, email: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("crm_leads")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .eq("email_norm", publicLeadEmailNorm(email))
+      .limit(1)
+      .maybeSingle();
+    return Boolean(error) || Boolean(data);
+  } catch (err) {
+    console.error("[newsletter] crm lookup threw", err);
+    return true;
+  }
+}
+
 async function syncToCrm(
   tenantId: string,
   email: string,
+  cardExisted: boolean,
   data: {
     firstName?: string;
     lastName?: string;
@@ -568,16 +591,17 @@ async function syncToCrm(
 ): Promise<void> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const fromForm = (value: string | undefined) => (cardExisted ? "" : (value?.trim() ?? ""));
     const { error } = await supabaseAdmin.rpc("crm_upsert_from_form", {
       _tenant: tenantId,
       _email: email,
-      _first_name: data.firstName?.trim() ?? "",
-      _last_name: data.lastName?.trim() ?? "",
-      _phone: meta?.phone?.trim() ?? "",
-      _company: meta?.company?.trim() ?? "",
-      _position: meta?.position?.trim() ?? "",
-      _linkedin: meta?.linkedin?.trim() ?? "",
-      _country: meta?.country?.trim() ?? "",
+      _first_name: fromForm(data.firstName),
+      _last_name: fromForm(data.lastName),
+      _phone: fromForm(meta?.phone),
+      _company: fromForm(meta?.company),
+      _position: fromForm(meta?.position),
+      _linkedin: fromForm(meta?.linkedin),
+      _country: fromForm(meta?.country),
       _source: data.source?.trim() ?? "newsletter",
       _custom: custom && Object.keys(custom).length ? custom : {},
     });
@@ -607,7 +631,7 @@ async function tagCrmLead(
       .from("crm_leads")
       .select("id, tags")
       .eq("tenant_id", tenantId)
-      .ilike("email", email)
+      .eq("email_norm", publicLeadEmailNorm(email))
       .maybeSingle();
     if (!lead) return;
     const current = Array.isArray(lead.tags)

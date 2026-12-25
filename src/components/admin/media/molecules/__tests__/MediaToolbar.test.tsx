@@ -6,6 +6,9 @@
 // obiektu: wklejanie przy pustym schowku, kasowanie bez zaznaczenia w korzeniu,
 // cofanie przy pustej historii. Dialogi niosą drugą regułę: potwierdzenie
 // kasowania musi mówić, CZEGO dotyczy (plików czy folderu).
+import "@/test/i18nReal";
+import "@/lib/i18n-admin-core";
+import "@/lib/i18n-admin-media";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MediaToolbar } from "../MediaToolbar";
@@ -117,14 +120,32 @@ describe("MediaToolbar - dostępność akcji", () => {
   });
 });
 
+describe("MediaToolbar - nazwy dostępne", () => {
+  it("każdy przycisk-ikona ma nazwę, nie sam skrót klawiszowy", () => {
+    setupToolbar({ canUndo: true, hasSelection: true });
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveAccessibleName();
+      expect(button).not.toHaveAccessibleName(/^Ctrl\+/);
+    }
+  });
+
+  it("ekran ma jeden nagłówek poziomu 1", () => {
+    setupToolbar();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+});
+
 describe("MediaToolbar - przełączniki i wyszukiwanie", () => {
   it("aktywny widok jest wyróżniony", () => {
     setupToolbar({ viewMode: "list" });
-    const buttons = screen.getAllByRole("button");
-    // Wyróżnienie idzie przez wariant przycisku - sprawdzamy, że DOKŁADNIE
-    // jeden z pary siatka/lista go ma.
-    const highlighted = buttons.filter((b) => b.className.includes("bg-primary"));
-    expect(highlighted.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: /^(Lista|List)$/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /^(Siatka|Grid)$/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   it("przełączenie widoku zgłasza wybrany tryb", () => {

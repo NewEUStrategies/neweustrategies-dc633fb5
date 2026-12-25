@@ -29,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +38,12 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { usePlatformAdmin } from "@/lib/admin/platformAdmin";
+import { assertWritten, writeRejectedMessage } from "@/lib/content/confirmedWrite";
 import {
   Trash2,
   Plus,
@@ -66,6 +71,11 @@ import {
 } from "@/lib/admin/namesCsv";
 
 export const Route = createFileRoute("/admin/names")({
+  head: () =>
+    adminPageHead(
+      "Słownik imion",
+      "Imiona z formami gramatycznymi, płcią i pochodzeniem do powitań i maili.",
+    ),
   component: AdminNamesPage,
 });
 /**
@@ -102,14 +112,29 @@ type RowPatch = Partial<Omit<NameRow, "id">>;
 const SELECT_COLS =
   "id, name, name_normalized, key, display_name, gender, origin_country, origin, vocative_pl, instrumental_pl, genitive_pl, dative_pl, vocative_en, english_form, is_compound, notes";
 
+/** Pola tekstowe wiersza w kolejności kolumn tabeli. */
+const CASE_FIELDS = [
+  "vocative_pl",
+  "instrumental_pl",
+  "genitive_pl",
+  "dative_pl",
+  "english_form",
+] as const;
+
 function AdminNamesPage() {
   const { isSuperAdmin, loading } = useAuth();
-  const { i18n, t } = useTranslation();
+  const { i18n } = useTranslation();
   const lang: "pl" | "en" = (i18n.language ?? "pl").startsWith("en") ? "en" : "pl";
   const L = lang === "pl";
+  // Słownik jest wspólny dla całej instalacji: super administrator innego
+  // najemcy go czyta, ale zapis ma tylko administrator platformy.
+  const platformAdmin = usePlatformAdmin();
+  const canEdit = platformAdmin === true;
 
   const [rows, setRows] = useState<NameRow[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<NameRow | null>(null);
   const [query, setQuery] = useState("");
   const [filterGender, setFilterGender] = useState<"all" | Gender>("all");
   const [filterCountry, setFilterCountry] = useState<string>("all");
@@ -121,6 +146,7 @@ function AdminNamesPage() {
     added: number;
     merged: number;
     skipped: number;
+    failed: number;
   } | null>(null);
   const [preview, setPreview] = useState<{
     rows: readonly ParsedNameCsvRow[];
@@ -182,8 +208,17 @@ function AdminNamesPage() {
     };
   }, [isSuperAdmin]);
 
+  /** Odmowa i duplikat dostają zdanie, resztę mówi baza. */
+  const writeErrorText = (error: { message: string; code?: string }): string => {
+    if (error.code === "42501") return writeRejectedMessage();
+    if (error.code === "23505")
+      return L ? "To imię jest już w słowniku." : "This name is already in the dictionary.";
+    return error.message;
+  };
+
   const load = async () => {
     setBusy(true);
+    setLoadFailed(false);
     const pageSize = 1000;
     const all: NameRow[] = [];
     for (let from = 0; ; from += pageSize) {
@@ -194,7 +229,7 @@ function AdminNamesPage() {
         .range(from, from + pageSize - 1);
       if (error) {
         setBusy(false);
-        toast.error(error.message);
+        setLoadFailed(true);
         return;
       }
       const chunk = (data ?? []) as NameRow[];
@@ -278,7 +313,7 @@ function AdminNamesPage() {
     const { error } = await supabase.from("name_dictionary").insert(payload as never);
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(writeErrorText(error));
       return;
     }
     setDraft({
@@ -289,31 +324,42 @@ function AdminNamesPage() {
       english_form: "",
     });
     toast.success(L ? "Dodano" : "Added");
+    // Nowy wiersz dokłada nasłuch; bez niego trzeba go doczytać.
+    if (!liveOn) void load();
   };
 
-  const updateRow = async (id: string, patch: RowPatch) => {
-    const { error } = await supabase
+  /** `false`, gdy baza nie zmieniła wiersza - wołający cofa wpisaną wartość. */
+  const updateRow = async (id: string, patch: RowPatch): Promise<boolean> => {
+    const result = await supabase
       .from("name_dictionary")
       .update(patch as never)
-      .eq("id", id);
-    if (error) {
-      toast.error(error.message);
-      return;
+      .eq("id", id)
+      .select("id");
+    try {
+      assertWritten(result);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+      return false;
     }
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    return true;
   };
 
   const deleteRow = async (id: string) => {
-    const { error } = await supabase.from("name_dictionary").delete().eq("id", id);
-    if (error) {
-      toast.error(error.message);
+    const result = await supabase.from("name_dictionary").delete().eq("id", id).select("id");
+    try {
+      assertWritten(result);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
       return;
     }
+    setRows((rs) => rs.filter((r) => r.id !== id));
+    toast.success(L ? "Usunięto" : "Deleted");
   };
 
   // Export current (filtered) view as CSV so the user can backup or share.
   const exportCsv = () => {
-    const csv = serializeNamesCsv(filtered.length ? filtered : rows);
+    const csv = serializeNamesCsv(filtered);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -350,7 +396,7 @@ function AdminNamesPage() {
     if (!preview) return;
     const { rows: dataRows } = preview;
     const byKey = indexNamesByKey(rows);
-    const prog = { total: dataRows.length, done: 0, added: 0, merged: 0, skipped: 0 };
+    const prog = { total: dataRows.length, done: 0, added: 0, merged: 0, skipped: 0, failed: 0 };
     setPreview(null);
     setImportProgress({ ...prog });
 
@@ -360,95 +406,156 @@ function AdminNamesPage() {
         const { error } = await supabase
           .from("name_dictionary")
           .insert(buildNameInsertPayload(row) as never);
-        if (error) prog.skipped += 1;
+        if (error) prog.failed += 1;
         else prog.added += 1;
       } else {
         const patch = buildNameMergePatch(existing, row);
         if (Object.keys(patch).length === 0) {
           prog.skipped += 1;
         } else {
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from("name_dictionary")
             .update(patch as never)
-            .eq("id", existing.id);
-          if (error) prog.skipped += 1;
+            .eq("id", existing.id)
+            .select("id");
+          if (error || !data?.length) prog.failed += 1;
           else prog.merged += 1;
         }
       }
       prog.done += 1;
       setImportProgress({ ...prog });
     }
-    toast.success(
-      L
-        ? `Import: dodano ${prog.added}, uzupełniono ${prog.merged}, pominięto ${prog.skipped}`
-        : `Import: added ${prog.added}, merged ${prog.merged}, skipped ${prog.skipped}`,
-    );
+    const summary = L
+      ? `Import: dodano ${prog.added}, uzupełniono ${prog.merged}, pominięto ${prog.skipped}`
+      : `Import: added ${prog.added}, merged ${prog.merged}, skipped ${prog.skipped}`;
+    // Odrzucenie przez bazę to nie „pominięto, bo nic nowego" - osobna liczba i błąd.
+    if (prog.failed > 0) {
+      toast.error(`${summary}, ${L ? "odrzucono" : "rejected"} ${prog.failed}`);
+    } else {
+      toast.success(summary);
+    }
+    if (!liveOn && prog.added + prog.merged > 0) void load();
     if (importProgressTimer.current) clearTimeout(importProgressTimer.current);
     importProgressTimer.current = setTimeout(() => setImportProgress(null), 4000);
+  };
+
+  const genderLabels: Record<Gender, string> = {
+    male: L ? "Męskie" : "Male",
+    female: L ? "Żeńskie" : "Female",
+    neutral: L ? "Neutralne" : "Neutral",
+  };
+  const genderOptions = (["male", "female", "neutral"] as const).map((g) => (
+    <SelectItem key={g} value={g}>
+      {genderLabels[g]}
+    </SelectItem>
+  ));
+  const countryOptions = NAME_ORIGIN_COUNTRIES.map((c) => (
+    <SelectItem key={c.code} value={c.code}>
+      {L ? c.pl : c.en}
+    </SelectItem>
+  ));
+  const countryLabel = (code: string): string => {
+    const country = NAME_ORIGIN_COUNTRIES.find((c) => c.code === code);
+    return country ? (L ? country.pl : country.en) : code;
+  };
+  const caseLabels: Record<(typeof CASE_FIELDS)[number], string> = {
+    vocative_pl: L ? "Wołacz" : "Vocative",
+    instrumental_pl: L ? "Narzędnik" : "Instrumental",
+    genitive_pl: L ? "Dopełniacz" : "Genitive",
+    dative_pl: L ? "Celownik" : "Dative",
+    english_form: L ? "Forma EN" : "English",
   };
 
   if (loading) return null;
   if (!isSuperAdmin) return <Navigate to="/admin" />;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold">{L ? "Słownik imion" : "Name dictionary"}</h1>
-          <p className="text-sm text-muted-foreground">
-            {L
-              ? "Imiona z formami gramatycznymi (wołacz, narzędnik, dopełniacz, celownik), płeć, pochodzenie. Używane do personalizacji."
-              : "Names with grammatical cases (vocative, instrumental, genitive, dative), gender and origin. Powers personalization."}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={liveOn ? "default" : "secondary"} className="gap-1">
-            <Radio className={`w-3 h-3 ${liveOn ? "animate-pulse" : ""}`} />
-            {liveOn ? (L ? "Live" : "Live") : L ? "Offline" : "Offline"}
-          </Badge>
-          <Badge variant="secondary">{rows.length}</Badge>
-          <Button variant="outline" size="sm" onClick={exportCsv}>
-            <Download className="w-4 h-4 mr-2" />
-            {L ? "Eksport CSV" : "Export CSV"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-            <Upload className="w-4 h-4 mr-2" />
-            {L ? "Import CSV" : "Import CSV"}
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void onImportFile(f);
-              e.target.value = "";
-            }}
-          />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <AdminPageHeader
+        className="mb-0"
+        title={L ? "Słownik imion" : "Name dictionary"}
+        description={
+          L
+            ? "Imiona z formami gramatycznymi (wołacz, narzędnik, dopełniacz, celownik), płeć i pochodzenie. Z niego korzystają powitania na stronie i w mailach."
+            : "Names with grammatical cases (vocative, instrumental, genitive, dative), gender and origin. Greetings on the site and in emails use it."
+        }
+        meta={
+          <>
+            <Badge variant="secondary">{rows.length}</Badge>
+            <Badge
+              variant="outline"
+              className="gap-1"
+              title={
+                liveOn
+                  ? L
+                    ? "Zmiany innych administratorów pojawiają się same."
+                    : "Changes made by other administrators appear on their own."
+                  : L
+                    ? "Bez odświeżania na żywo - zmiany innych zobaczysz po ponownym wejściu."
+                    : "No live updates - you will see changes by others after reopening."
+              }
+            >
+              <Radio className={`size-3 ${liveOn ? "text-success" : ""}`} />
+              {liveOn ? "Live" : "Offline"}
+            </Badge>
+          </>
+        }
+        actions={
+          <>
+            <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
+              <Download />
+              {L ? "Eksport CSV" : "Export CSV"}
+            </Button>
+            {canEdit ? (
+              <>
+                <Button variant="outline" onClick={() => fileRef.current?.click()}>
+                  <Upload />
+                  Import CSV
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  aria-label={L ? "Plik CSV z imionami" : "CSV file with names"}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void onImportFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </>
+            ) : null}
+          </>
+        }
+      />
+
+      {platformAdmin === false ? (
+        <p role="note" className="text-muted-foreground">
+          {L
+            ? "Ten słownik jest wspólny dla wszystkich organizacji na platformie, więc zmienia go tylko administrator platformy. Możesz go przeglądać i wyeksportować."
+            : "This dictionary is shared by every organization on the platform, so only the platform administrator can change it. You can view and export it."}
+        </p>
+      ) : null}
 
       {importProgress && (
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center justify-between text-sm mb-2">
-              <span>{L ? "Import w toku" : "Import in progress"}</span>
-              <span className="tabular-nums text-muted-foreground">
-                {importProgress.done}/{importProgress.total} · +{importProgress.added} · ~
-                {importProgress.merged} · ×{importProgress.skipped}
-              </span>
-            </div>
-            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-              <div
-                className="h-full bg-primary transition-[width] duration-200"
-                style={{
-                  width: `${Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100)}%`,
-                }}
-              />
-            </div>
-          </CardContent>
-        </Card>
+        <div className="rounded-lg border border-border bg-card">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span>{L ? "Import w toku" : "Import in progress"}</span>
+            <span className="tabular-nums text-muted-foreground">
+              {importProgress.done}/{importProgress.total} · +{importProgress.added} · ~
+              {importProgress.merged} · ×{importProgress.skipped + importProgress.failed}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-primary transition-[width] duration-200"
+              style={{
+                width: `${Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
       )}
 
       {/* Preview before commit */}
@@ -486,7 +593,7 @@ function AdminNamesPage() {
               <div className="text-xs text-muted-foreground">
                 {L ? "Wykryte nagłówki" : "Detected headers"}: {preview.headers.join(", ")}
               </div>
-              <div className="max-h-[55vh] overflow-auto border rounded-md">
+              <div className="max-h-[55vh] overflow-auto rounded-md border border-border">
                 <table className="w-full text-xs">
                   <thead className="bg-muted sticky top-0">
                     <tr className="text-left">
@@ -525,14 +632,14 @@ function AdminNamesPage() {
                       return (
                         <tr key={i} className="border-t">
                           <td className="p-2 font-medium">{r.display_name}</td>
-                          <td className="p-2">{r.gender}</td>
+                          <td className="p-2">{genderLabels[r.gender]}</td>
                           <td className="p-2">{label}</td>
                           <td className="p-2">{r.vocative_pl ?? "-"}</td>
                           <td className="p-2">{r.instrumental_pl ?? "-"}</td>
                           <td className="p-2">{r.genitive_pl ?? "-"}</td>
                           <td className="p-2">{r.dative_pl ?? "-"}</td>
                           <td className="p-2">{r.english_form ?? "-"}</td>
-                          <td className="p-2">{r.is_compound ? "✓" : "-"}</td>
+                          <td className="p-2">{r.is_compound ? (L ? "tak" : "yes") : "-"}</td>
                           <td className="p-2">
                             <Badge
                               variant={
@@ -572,300 +679,346 @@ function AdminNamesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Add */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{L ? "Dodaj imię" : "Add a name"}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
-            <div className="md:col-span-2">
-              <Label>{L ? "Imię" : "Name"}</Label>
+      {canEdit ? (
+        <form
+          className="rounded-lg border border-border bg-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addOne();
+          }}
+        >
+          <h2 className="mb-3 mt-0">{L ? "Dodaj imię" : "Add a name"}</h2>
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
+            <div className="space-y-1.5">
+              <Label htmlFor="name-new">{L ? "Imię" : "Name"}</Label>
               <Input
+                id="name-new"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder={L ? "np. Aleksander" : "e.g. Alexander"}
               />
             </div>
-            <div>
-              <Label>{L ? "Płeć" : "Gender"}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="name-new-gender">{L ? "Płeć" : "Gender"}</Label>
               <Select
                 value={draft.gender}
                 onValueChange={(v) => setDraft({ ...draft, gender: v as Gender })}
               >
-                <SelectTrigger>
+                <SelectTrigger id="name-new-gender">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="male">{L ? "Męskie" : "Male"}</SelectItem>
-                  <SelectItem value="female">{L ? "Żeńskie" : "Female"}</SelectItem>
-                  <SelectItem value="neutral">{L ? "Neutralne" : "Neutral"}</SelectItem>
-                </SelectContent>
+                <SelectContent>{genderOptions}</SelectContent>
               </Select>
             </div>
-            <div>
-              <Label>{L ? "Kraj" : "Country"}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="name-new-country">{L ? "Kraj" : "Country"}</Label>
               <Select
                 value={draft.origin_country}
                 onValueChange={(v) => setDraft({ ...draft, origin_country: v })}
               >
-                <SelectTrigger>
+                <SelectTrigger id="name-new-country">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  {NAME_ORIGIN_COUNTRIES.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {L ? c.pl : c.en}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
+                <SelectContent>{countryOptions}</SelectContent>
               </Select>
             </div>
-            <div>
-              <Label>{L ? "Wołacz PL" : "Vocative PL"}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="name-new-vocative">{L ? "Wołacz PL" : "Vocative PL"}</Label>
               <Input
+                id="name-new-vocative"
                 value={draft.vocative_pl}
                 onChange={(e) => setDraft({ ...draft, vocative_pl: e.target.value })}
                 placeholder={L ? "Aleksandrze" : "-"}
               />
             </div>
-            <div>
-              <Label>{L ? "Forma EN" : "English form"}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="name-new-english">{L ? "Forma EN" : "English form"}</Label>
               <Input
+                id="name-new-english"
                 value={draft.english_form}
                 onChange={(e) => setDraft({ ...draft, english_form: e.target.value })}
                 placeholder="Alexander"
               />
             </div>
-            <div className="md:col-span-6 flex justify-end">
-              <Button onClick={addOne} disabled={busy}>
-                <Plus className="w-4 h-4 mr-2" />
-                {L ? "Dodaj" : "Add"}
-              </Button>
-            </div>
+            <Button type="submit" disabled={busy}>
+              <Plus />
+              {L ? "Dodaj" : "Add"}
+            </Button>
           </div>
-        </CardContent>
-      </Card>
+        </form>
+      ) : null}
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-            <div className="relative md:col-span-2">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={L ? "Szukaj imienia" : "Search names"}
-                className="icon-input"
-              />
-            </div>
-            <Select
-              value={filterGender}
-              onValueChange={(v) => setFilterGender(v as "all" | Gender)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{L ? "Wszystkie płcie" : "All genders"}</SelectItem>
-                <SelectItem value="male">{L ? "Męskie" : "Male"}</SelectItem>
-                <SelectItem value="female">{L ? "Żeńskie" : "Female"}</SelectItem>
-                <SelectItem value="neutral">{L ? "Neutralne" : "Neutral"}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={filterCountry} onValueChange={setFilterCountry}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{L ? "Wszystkie kraje" : "All countries"}</SelectItem>
-                {NAME_ORIGIN_COUNTRIES.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>
-                    {L ? c.pl : c.en}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={filterCompound}
-              onValueChange={(v) => setFilterCompound(v as "all" | "yes" | "no")}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{L ? "Wszystkie (złożone)" : "All (compound)"}</SelectItem>
-                <SelectItem value="yes">{L ? "Złożone" : "Compound"}</SelectItem>
-                <SelectItem value="no">{L ? "Pojedyncze" : "Single"}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="text-xs text-muted-foreground mt-3">
-            {L ? "Wyświetlono" : "Showing"}:{" "}
-            <strong>
-              {filtered.length === 0 ? 0 : pageStart + 1}-
-              {Math.min(pageStart + PAGE_SIZE, filtered.length)}
-            </strong>{" "}
-            {L ? "z" : "of"} <strong>{filtered.length}</strong>
-            {filtered.length !== rows.length && (
-              <>
-                {" "}
-                ({L ? "łącznie" : "total"} {rows.length})
-              </>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Table */}
-      <Card>
-        <CardContent className="p-0 overflow-x-auto relative">
-          {pageChanging && (
-            <div
-              className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px] transition-opacity"
-              role="status"
-              aria-live="polite"
-            >
-              <div className="flex items-center gap-2 rounded-md border bg-background/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                {L ? "Ładowanie strony…" : "Loading page…"}
-              </div>
-            </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={L ? "Szukaj imienia" : "Search names"}
+            aria-label={L ? "Szukaj imienia" : "Search names"}
+            className="icon-input"
+          />
+        </div>
+        <Select value={filterGender} onValueChange={(v) => setFilterGender(v as "all" | Gender)}>
+          <SelectTrigger className="w-full sm:w-44" aria-label={L ? "Płeć" : "Gender"}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{L ? "Wszystkie płcie" : "All genders"}</SelectItem>
+            {genderOptions}
+          </SelectContent>
+        </Select>
+        <Select value={filterCountry} onValueChange={setFilterCountry}>
+          <SelectTrigger className="w-full sm:w-44" aria-label={L ? "Kraj" : "Country"}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{L ? "Wszystkie kraje" : "All countries"}</SelectItem>
+            {countryOptions}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filterCompound}
+          onValueChange={(v) => setFilterCompound(v as "all" | "yes" | "no")}
+        >
+          <SelectTrigger className="w-full sm:w-44" aria-label={L ? "Złożone" : "Compound"}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{L ? "Wszystkie (złożone)" : "All (compound)"}</SelectItem>
+            <SelectItem value="yes">{L ? "Złożone" : "Compound"}</SelectItem>
+            <SelectItem value="no">{L ? "Pojedyncze" : "Single"}</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground sm:ml-auto">
+          {L ? "Wyświetlono" : "Showing"}:{" "}
+          <strong>
+            {filtered.length === 0 ? 0 : pageStart + 1}-
+            {Math.min(pageStart + PAGE_SIZE, filtered.length)}
+          </strong>{" "}
+          {L ? "z" : "of"} <strong>{filtered.length}</strong>
+          {filtered.length !== rows.length && (
+            <>
+              {" "}
+              ({L ? "łącznie" : "total"} {rows.length})
+            </>
           )}
-          <table
-            className={`w-full text-sm transition-opacity ${pageChanging ? "opacity-60" : "opacity-100"}`}
+        </span>
+      </div>
+
+      <div className="relative overflow-x-auto rounded-md border border-border bg-card">
+        {pageChanging && (
+          <div
+            className="absolute inset-0 z-10 flex items-center justify-center bg-background/60"
+            role="status"
+            aria-live="polite"
           >
-            <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="text-left p-3">{L ? "Imię" : "Name"}</th>
-                <th className="text-left p-3">{L ? "Płeć" : "Gender"}</th>
-                <th className="text-left p-3">{L ? "Kraj" : "Country"}</th>
-                <th className="text-left p-3">{L ? "Wołacz" : "Vocative"}</th>
-                <th className="text-left p-3">{L ? "Narzędnik" : "Instrumental"}</th>
-                <th className="text-left p-3">{L ? "Dopełniacz" : "Genitive"}</th>
-                <th className="text-left p-3">{L ? "Celownik" : "Dative"}</th>
-                <th className="text-left p-3">{L ? "Forma EN" : "English"}</th>
-                <th className="text-left p-3">{L ? "Złożone" : "Compound"}</th>
-                <th className="p-3 w-12"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((r) => (
-                <tr key={r.id} className="border-t hover:bg-muted/20 align-top">
-                  <td className="p-2 font-medium whitespace-nowrap">
-                    <div>{r.display_name ?? r.name}</div>
-                    <div className="text-[10px] text-muted-foreground font-mono">
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin" />
+              {L ? "Ładowanie strony…" : "Loading page…"}
+            </span>
+          </div>
+        )}
+        <table className="w-full">
+          <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <tr>
+              <th className="px-2 py-2 text-left font-medium">{L ? "Imię" : "Name"}</th>
+              <th className="px-2 py-2 text-left font-medium">{L ? "Płeć" : "Gender"}</th>
+              <th className="px-2 py-2 text-left font-medium">{L ? "Kraj" : "Country"}</th>
+              {CASE_FIELDS.map((field) => (
+                <th key={field} className="px-2 py-2 text-left font-medium">
+                  {caseLabels[field]}
+                </th>
+              ))}
+              <th className="px-2 py-2 text-center font-medium">{L ? "Złożone" : "Compound"}</th>
+              {canEdit ? (
+                <th className="w-12 px-2 py-2">
+                  <span className="sr-only">{L ? "Usuń" : "Delete"}</span>
+                </th>
+              ) : null}
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.map((r) => {
+              const shownName = r.display_name ?? r.name;
+              const country = r.origin_country ?? r.origin ?? "OTHER";
+              return (
+                <tr key={r.id} className="border-t border-border hover:bg-muted/20">
+                  <td className="whitespace-nowrap px-2 py-1.5 font-medium">
+                    <div>{shownName}</div>
+                    <div className="font-mono text-[11px] font-normal text-muted-foreground">
                       {r.key ?? r.name_normalized}
                     </div>
                   </td>
-                  <td className="p-2">
-                    <Select
-                      value={r.gender}
-                      onValueChange={(v) => void updateRow(r.id, { gender: v as Gender })}
-                    >
-                      <SelectTrigger className="h-8 w-[120px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="male">{L ? "Męskie" : "Male"}</SelectItem>
-                        <SelectItem value="female">{L ? "Żeńskie" : "Female"}</SelectItem>
-                        <SelectItem value="neutral">{L ? "Neutralne" : "Neutral"}</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <td className="px-2 py-1.5">
+                    {canEdit ? (
+                      <Select
+                        value={r.gender}
+                        onValueChange={(v) => void updateRow(r.id, { gender: v as Gender })}
+                      >
+                        <SelectTrigger
+                          className="w-[120px]"
+                          aria-label={`${L ? "Płeć" : "Gender"}: ${shownName}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>{genderOptions}</SelectContent>
+                      </Select>
+                    ) : (
+                      genderLabels[r.gender as Gender]
+                    )}
                   </td>
-                  <td className="p-2">
-                    <Select
-                      value={r.origin_country ?? r.origin ?? "OTHER"}
-                      onValueChange={(v) => void updateRow(r.id, { origin_country: v, origin: v })}
-                    >
-                      <SelectTrigger className="h-8 w-[140px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {NAME_ORIGIN_COUNTRIES.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>
-                            {L ? c.pl : c.en}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <td className="px-2 py-1.5">
+                    {canEdit ? (
+                      <Select
+                        value={country}
+                        onValueChange={(v) =>
+                          void updateRow(r.id, { origin_country: v, origin: v })
+                        }
+                      >
+                        <SelectTrigger
+                          className="w-[140px]"
+                          aria-label={`${L ? "Kraj" : "Country"}: ${shownName}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>{countryOptions}</SelectContent>
+                      </Select>
+                    ) : (
+                      countryLabel(country)
+                    )}
                   </td>
-                  {(
-                    [
-                      "vocative_pl",
-                      "instrumental_pl",
-                      "genitive_pl",
-                      "dative_pl",
-                      "english_form",
-                    ] as const
-                  ).map((field) => (
-                    <td key={field} className="p-2">
-                      <Input
-                        defaultValue={r[field] ?? ""}
-                        className="min-w-[120px]"
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v !== (r[field] ?? "")) {
+                  {CASE_FIELDS.map((field) => (
+                    <td key={field} className="px-2 py-1.5">
+                      {" "}
+                      {canEdit ? (
+                        <Input
+                          defaultValue={r[field] ?? ""}
+                          className="min-w-[120px]"
+                          aria-label={`${caseLabels[field]}: ${shownName}`}
+                          onBlur={(e) => {
+                            const input = e.target;
+                            const v = input.value.trim();
+                            if (v === (r[field] ?? "")) return;
                             const patch: RowPatch = { [field]: v || null } as RowPatch;
                             if (field === "english_form") patch.vocative_en = v || null;
-                            void updateRow(r.id, patch);
-                          }
-                        }}
-                      />
+                            void updateRow(r.id, patch).then((saved) => {
+                              // Pole nie może pokazywać wartości, której nie ma w bazie.
+                              if (!saved) input.value = r[field] ?? "";
+                            });
+                          }}
+                        />
+                      ) : (
+                        (r[field] ?? "-")
+                      )}
                     </td>
                   ))}
-                  <td className="p-2 text-center">
-                    <input
-                      type="checkbox"
-                      checked={!!r.is_compound}
-                      onChange={(e) => void updateRow(r.id, { is_compound: e.target.checked })}
-                      className="h-4 w-4 accent-primary"
-                      aria-label={L ? "Imię złożone" : "Compound name"}
-                    />
+                  <td className="px-2 py-1.5 text-center">
+                    {canEdit ? (
+                      <input
+                        type="checkbox"
+                        checked={!!r.is_compound}
+                        onChange={(e) => void updateRow(r.id, { is_compound: e.target.checked })}
+                        className="size-4 accent-primary"
+                        aria-label={`${L ? "Imię złożone" : "Compound name"}: ${shownName}`}
+                      />
+                    ) : r.is_compound ? (
+                      L ? (
+                        "tak"
+                      ) : (
+                        "yes"
+                      )
+                    ) : (
+                      "-"
+                    )}
                   </td>
-                  <td className="p-2 text-right">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => void deleteRow(r.id)}
-                      aria-label={t("admin.users.delete") || "Delete"}
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  </td>
+                  {canEdit ? (
+                    <td className="px-2 py-1.5 text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="hover:text-destructive"
+                        onClick={() => setPendingDelete(r)}
+                        title={L ? "Usuń" : "Delete"}
+                        aria-label={`${L ? "Usuń" : "Delete"}: ${shownName}`}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </td>
+                  ) : null}
                 </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={10} className="p-8 text-center text-muted-foreground">
-                    {L ? "Brak wyników" : "No results"}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+              );
+            })}
+            {!loadFailed && filtered.length === 0 && (
+              <tr>
+                <td colSpan={10} className="p-8 text-center text-muted-foreground">
+                  {busy
+                    ? L
+                      ? "Wczytywanie…"
+                      : "Loading…"
+                    : rows.length === 0
+                      ? L
+                        ? "Słownik jest pusty."
+                        : "The dictionary is empty."
+                      : L
+                        ? "Brak wyników"
+                        : "No results"}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        {loadFailed ? (
+          <AdminLoadError
+            className="border-t border-border"
+            message={
+              L
+                ? "Nie udało się wczytać słownika imion."
+                : "The name dictionary could not be loaded."
+            }
+            retrying={busy}
+            onRetry={() => void load()}
+          />
+        ) : null}
+      </div>
+
+      <ConfirmDialog
+        state={
+          pendingDelete
+            ? {
+                title: L ? "Usunąć imię?" : "Delete this name?",
+                description: L
+                  ? `Imię „${pendingDelete.display_name ?? pendingDelete.name}” zniknie ze słownika wszystkich organizacji. Tego nie da się cofnąć.`
+                  : `The name "${pendingDelete.display_name ?? pendingDelete.name}" will disappear from the dictionary of every organization. This cannot be undone.`,
+                confirmLabel: L ? "Usuń" : "Delete",
+                cancelLabel: L ? "Zostaw" : "Keep",
+                destructive: true,
+                onConfirm: () => deleteRow(pendingDelete.id),
+              }
+            : null
+        }
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      />
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="text-xs text-muted-foreground flex items-center gap-2">
             {L ? "Strona" : "Page"} <strong>{page}</strong> {L ? "z" : "of"}{" "}
             <strong>{totalPages}</strong>
-            {pageChanging && <Loader2 className="w-3 h-3 animate-spin" aria-hidden />}
+            {pageChanging && <Loader2 className="size-3 animate-spin" aria-hidden />}
           </div>
           <div className="flex items-center gap-1">
             <Button
-              size="sm"
               variant="outline"
               onClick={() => goToPage(1)}
               disabled={page === 1 || pageChanging}
             >
-              «
+              <span aria-hidden="true">«</span>
+              <span className="sr-only">{L ? "Pierwsza" : "First"}</span>
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => goToPage((p) => p - 1)}
               disabled={page === 1 || pageChanging}
@@ -873,7 +1026,6 @@ function AdminNamesPage() {
               {L ? "Poprzednia" : "Previous"}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => goToPage((p) => p + 1)}
               disabled={page === totalPages || pageChanging}
@@ -881,12 +1033,12 @@ function AdminNamesPage() {
               {L ? "Następna" : "Next"}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => goToPage(totalPages)}
               disabled={page === totalPages || pageChanging}
             >
-              »
+              <span aria-hidden="true">»</span>
+              <span className="sr-only">{L ? "Ostatnia" : "Last"}</span>
             </Button>
           </div>
         </div>

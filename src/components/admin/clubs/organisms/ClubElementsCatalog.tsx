@@ -74,6 +74,7 @@ import {
   CATALOG_INITIAL_TALLIES,
   CATALOG_SECTION_SIZE,
   CATALOG_VOCAB_CARDS,
+  catalogAxisValues,
   catalogBadgesVisible,
   catalogCodeRows,
   catalogGroupSections,
@@ -83,6 +84,7 @@ import {
   catalogSectionHidden,
   filterCapabilityKeys,
   toggleReactionTally,
+  type CatalogVocabAxis,
   type CatalogGroupId,
   type CatalogSectionId,
 } from "@/lib/clubs/adminElementsCatalog";
@@ -155,11 +157,20 @@ export function ClubElementsCatalog() {
   const capabilityKeys = filterCapabilityKeys(query);
 
   const badgesVisible = catalogBadgesVisible(t("clubElements.section.badges"), query);
+  /** Osie karty, w których filtr coś zostawił - reszta nie ma czego pokazać. */
+  const visibleAxes = (axes: readonly CatalogVocabAxis[]) =>
+    axes.filter((axis) => catalogAxisValues(axis, translate, query).length > 0);
+  const vocabMatches = VOCAB_SECTIONS.flatMap((id) => CATALOG_VOCAB_CARDS[id]).reduce(
+    (sum, axes) => sum + visibleAxes(axes).length,
+    0,
+  );
   const nothingFound = catalogNothingFound(query, [
     reasons.length,
     inviteErrors.length,
     saveErrors.length,
     capabilityKeys.length,
+    badgesVisible ? 1 : 0,
+    vocabMatches,
   ]);
 
   return (
@@ -284,7 +295,7 @@ export function ClubElementsCatalog() {
                   jadą KARTAMI, a nie jedną listą. */}
               {CATALOG_VOCAB_CARDS[id].map((axes) => (
                 <ClubInboxCatalogVocabCard key={axes[0].labelKey}>
-                  {axes.map((axis) => (
+                  {visibleAxes(axes).map((axis) => (
                     <ClubInboxCatalogVocabRow
                       key={axis.labelKey}
                       label={t(axis.labelKey)}

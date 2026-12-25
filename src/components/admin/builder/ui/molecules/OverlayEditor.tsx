@@ -27,6 +27,7 @@ export function OverlayEditor({ value, onChange }: Props) {
         <>
           <Row label={t("builder.overlay.opacity")}>
             <NumberInput
+              aria-label={t("builder.overlay.opacity")}
               value={o.opacity}
               step={0.05}
               min={0}
@@ -47,7 +48,7 @@ export function OverlayEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={t("builder.overlay.blendMode")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

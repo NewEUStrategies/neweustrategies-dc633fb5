@@ -56,6 +56,7 @@ import { eventActivitySummary } from "@/lib/crm/eventActivity";
 import { CrmEventActivityLink } from "@/components/admin/crm/CrmEventActivityLink";
 import { CrmJourneyActivityLink } from "@/components/admin/crm/CrmJourneyActivityLink";
 import { nullIfBlank } from "@/lib/crm/text";
+import { LeadCompanyPicker } from "@/components/admin/crm/LeadCompanyPicker";
 import { LeadScoreBadge } from "@/components/admin/crm/LeadScoreBadge";
 import { ScoreBreakdownCard } from "@/components/admin/crm/ScoreBreakdownCard";
 import { LeadTasksPanel } from "@/components/admin/crm/LeadTasksPanel";
@@ -225,8 +226,12 @@ function AdminCrmDetailPage() {
   const updateMut = useMutation({
     mutationFn: async (patch: Record<string, unknown>) =>
       updateCrmLead({ data: { id, ...patch } as { id: string; stage?: Stage } }),
-    onSuccess: () => {
+    onSuccess: (_result, patch) => {
       toast.success(t("Zapisano", "Saved"));
+      // Ekran firm liczy kontakty po powiązaniu.
+      if ("company" in patch || "company_id" in patch) {
+        qc.invalidateQueries({ queryKey: crmKeys.companies() });
+      }
       qc.invalidateQueries({ queryKey: crmKeys.lead(id) });
       qc.invalidateQueries({ queryKey: crmKeys.leadsAll() });
       // Zmiana etapu sprzedaży zostawia wpis historii (wyzwalacz S4).
@@ -344,9 +349,9 @@ function AdminCrmDetailPage() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> {t("Wróć do listy", "Back to list")}
         </Button>
-        <div className="rounded-md border p-4 text-[13px]">
+        <h1 className="m-0 rounded-md border p-4 text-[13px] font-normal">
           {t("Nie znaleziono kontaktu.", "Contact not found.")}
-        </div>
+        </h1>
       </div>
     );
   }
@@ -364,7 +369,7 @@ function AdminCrmDetailPage() {
           <ArrowLeft className="h-3.5 w-3.5" /> {t("Kontakty", "Contacts")}
         </Button>
         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="text-[13px] font-medium">{displayName}</span>
+        <h1 className="m-0 min-w-0 break-words text-[13px] font-medium">{displayName}</h1>
         <div className="ml-auto flex items-center gap-2">
           <span
             className={`inline-flex h-6 items-center rounded-[6px] px-2 text-[11px] font-medium ${STAGE_STYLE[lead.stage]}`}
@@ -638,6 +643,7 @@ function AdminCrmDetailPage() {
                   {t("Notatka wewnętrzna", "Internal note")}
                 </div>
                 <Textarea
+                  aria-label={t("Notatka wewnętrzna", "Internal note")}
                   value={noteDraft}
                   onChange={(e) => setNoteDraft(e.target.value)}
                   placeholder={t("Napisz notatkę…", "Write a note…")}
@@ -840,6 +846,19 @@ function AdminCrmDetailPage() {
                 {t("Brak firmy.", "No company.")}
               </div>
             )}
+            <LeadCompanyPicker
+              lang={lang}
+              companyId={lead.company_id}
+              companyName={lead.company}
+              disabled={updateMut.isPending}
+              onChange={(company) =>
+                updateMut.mutate(
+                  company
+                    ? { company_id: company.id, company: company.name }
+                    : { company_id: null },
+                )
+              }
+            />
           </SidebarCard>
 
           <SidebarCard

@@ -29,10 +29,12 @@ import { waitFor } from "@testing-library/react";
 import type { Podcast, PodcastShow } from "@/lib/podcast/types";
 import type { EpisodeBundle, PersonDraft } from "@/lib/podcast/shape";
 import { mergePodcastSettings, newEpisodeDraft, newShowDraft } from "@/lib/podcast/shape";
+import { writeRejectedMessage } from "@/lib/content/confirmedWrite";
 
 const h = vi.hoisted(() => ({
   toastSuccess: vi.fn<(message: string) => void>(),
   toastError: vi.fn<(message: string) => void>(),
+  rename: vi.fn(async (_input: { data: unknown }) => ({ slug: "", changed: false })),
 }));
 const stubs = vi.hoisted(() => ({ from: null as unknown }));
 
@@ -42,6 +44,9 @@ vi.mock("@/integrations/supabase/client", async () => {
   stubs.from = from;
   return { supabase: { from: from.from } };
 });
+// Zmiana adresu z regułą 301 ma własny test (`slugRename.functions.test.ts`);
+// tutaj dowodzimy, że zapis istniejącego wiersza przez nią przechodzi.
+vi.mock("@/lib/content/slugRename.functions", () => ({ renameContentSlug: h.rename }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 // Toasty panelu są słownikiem: asercja idzie po ZNACZNIKU, nie po napisie,
 // bo napis zmienia każda korekta tłumaczenia, a znaczenie nie.
@@ -135,6 +140,7 @@ beforeEach(() => {
   db().reset();
   h.toastSuccess.mockReset();
   h.toastError.mockReset();
+  h.rename.mockClear();
 });
 
 afterEach(() => {
@@ -445,6 +451,23 @@ describe("saveAdminEpisode - nowy odcinek", () => {
     expect(callsOf("podcasts", "select")).toEqual([["id"]]);
   });
 
+  it("nowy odcinek roli „autor” dostaje jego `author_id`, a redakcji - żadnego", async () => {
+    // Bez `author_id` autor nie może potem edytować własnego odcinka, a już
+    // wstawienie obsady w tym samym zapisie dostaje odmowę RLS.
+    planHappyPath();
+    await saveAdminEpisode({
+      bundle: bundleFor(),
+      tenantId: TENANT_ID,
+      messages: MESSAGES,
+      ownerId: SHOW_ID,
+    });
+    expect(callsOf("podcasts", "insert")[0][0]).toMatchObject({ author_id: SHOW_ID });
+    await saveAdminEpisode({ bundle: bundleFor(), tenantId: TENANT_ID, messages: MESSAGES });
+    expect(callsOf("podcasts", "insert")[0][0]).not.toHaveProperty("author_id");
+    // Nowy wiersz nie miał adresu, więc nie ma czego przekierowywać.
+    expect(h.rename).not.toHaveBeenCalled();
+  });
+
   it("przypina uczestników do NADANEGO id, z tenantem i kolejnością", async () => {
     planHappyPath();
     await saveAdminEpisode({
@@ -519,7 +542,7 @@ describe("saveAdminEpisode - istniejący odcinek", () => {
   it("aktualizuje po id i NIE wysyła tenant_id w payloadzie", async () => {
     // `tenant_id` w UPDATE byłby próbą przeniesienia wiersza między najemcami -
     // RLS to odrzuci, ale panel nie ma nawet o to pytać.
-    db().setResponse("podcasts", ok(null));
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
     db().setResponse("podcast_episode_people", ok(null));
     await saveAdminEpisode({
       bundle: bundleFor({ id: EPISODE_ID, slug: "Odc 1 " }),
@@ -530,11 +553,54 @@ describe("saveAdminEpisode - istniejący odcinek", () => {
     expect(payload).not.toHaveProperty("tenant_id");
     expect(payload).toMatchObject({ slug: "odc-1" });
     expect(callsOf("podcasts", "eq")).toEqual([["id", EPISODE_ID]]);
-    expect(methods("podcasts")).toEqual(["update", "eq"]);
+    expect(methods("podcasts")).toEqual(["update", "eq", "select"]);
+  });
+
+  it("zmienia adres przez serwer PRZED zapisem reszty - stary link dostaje 301", async () => {
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
+    db().setResponse("podcast_episode_people", ok(null));
+    h.rename.mockImplementationOnce(async () => {
+      expect(db().chainsFor("podcasts")).toEqual([]);
+      return { slug: "nowy-adres", changed: true };
+    });
+    await saveAdminEpisode({
+      bundle: bundleFor({ id: EPISODE_ID, slug: "Nowy adres" }),
+      tenantId: TENANT_ID,
+      messages: MESSAGES,
+    });
+    expect(h.rename).toHaveBeenCalledWith({
+      data: { kind: "podcast", id: EPISODE_ID, slug: "nowy-adres" },
+    });
+  });
+
+  it("odmowa zmiany adresu zatrzymuje zapis, zanim ruszy cokolwiek w bazie", async () => {
+    h.rename.mockRejectedValueOnce(new Error("duplicate key value"));
+    await expect(
+      saveAdminEpisode({
+        bundle: bundleFor({ id: EPISODE_ID, slug: "zajety" }),
+        tenantId: TENANT_ID,
+        messages: MESSAGES,
+      }),
+    ).rejects.toThrow("duplicate key value");
+    expect(db().chains).toEqual([]);
+  });
+
+  it("zero zmienionych wierszy (RLS) to błąd - i obsada zostaje nietknięta", async () => {
+    // Autor zapisujący cudzy odcinek dostawał „Zapisano", a lista gości
+    // przechodziła przez DELETE + INSERT na wierszu, którego nie zmienił.
+    db().setResponse("podcasts", ok([]));
+    await expect(
+      saveAdminEpisode({
+        bundle: bundleFor({ id: EPISODE_ID }),
+        tenantId: TENANT_ID,
+        messages: MESSAGES,
+      }),
+    ).rejects.toThrow(writeRejectedMessage());
+    expect(db().chainsFor("podcast_episode_people")).toEqual([]);
   });
 
   it("payload niesie DOKŁADNIE 23 pola wiersza odcinka", async () => {
-    db().setResponse("podcasts", ok(null));
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
     db().setResponse("podcast_episode_people", ok(null));
     await saveAdminEpisode({
       bundle: bundleFor({ id: EPISODE_ID }),
@@ -578,12 +644,12 @@ describe("saveAdminEpisode - istniejący odcinek", () => {
         tenantId: TENANT_ID,
         messages: MESSAGES,
       }),
-    ).rejects.toThrow("row-level security");
+    ).rejects.toThrow(writeRejectedMessage());
     expect(db().chainsFor("podcast_episode_people")).toEqual([]);
   });
 
   it("błąd DELETE obsady przerywa zapis PRZED wstawieniem nowej", async () => {
-    db().setResponse("podcasts", ok(null));
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
     db().setResponse("podcast_episode_people", (chain) =>
       chain.has("delete") ? fail("permission denied", "42501") : ok(null),
     );
@@ -600,7 +666,7 @@ describe("saveAdminEpisode - istniejący odcinek", () => {
   });
 
   it("błąd INSERT obsady leci wyżej (odcinek jest już zapisany)", async () => {
-    db().setResponse("podcasts", ok(null));
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
     db().setResponse("podcast_episode_people", (chain) =>
       chain.has("insert") ? fail("violates check constraint", "23514") : ok(null),
     );
@@ -620,17 +686,25 @@ describe("softDeleteAdminEpisode", () => {
   it("to UPDATE znacznika czasu, nie DELETE wiersza", async () => {
     // Twardy DELETE zabrałby też uczestników i statystyki odsłuchań, a panel
     // nie ma ekranu przywracania - stąd soft-delete.
-    db().setResponse("podcasts", ok(null));
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
     await softDeleteAdminEpisode(EPISODE_ID, "2026-09-02T10:00:00.000Z");
-    expect(methods("podcasts")).toEqual(["update", "eq"]);
+    expect(methods("podcasts")).toEqual(["update", "eq", "select"]);
     expect(callsOf("podcasts", "update")).toEqual([[{ deleted_at: "2026-09-02T10:00:00.000Z" }]]);
     expect(callsOf("podcasts", "eq")).toEqual([["id", EPISODE_ID]]);
     expect(db().lastChain("podcasts")?.has("delete")).toBe(false);
   });
 
   it("błąd bazy leci wyżej", async () => {
+    db().setResponse("podcasts", fail("statement timeout", "57014"));
+    await expect(softDeleteAdminEpisode(EPISODE_ID)).rejects.toThrow("statement timeout");
+    // Odmowa RLS to zdanie o roli, nie angielski komunikat bazy.
     db().setResponse("podcasts", fail("permission denied", "42501"));
-    await expect(softDeleteAdminEpisode(EPISODE_ID)).rejects.toThrow("permission denied");
+    await expect(softDeleteAdminEpisode(EPISODE_ID)).rejects.toThrow(writeRejectedMessage());
+  });
+
+  it("zero usuniętych wierszy to błąd, nie sukces", async () => {
+    db().setResponse("podcasts", ok([]));
+    await expect(softDeleteAdminEpisode(EPISODE_ID)).rejects.toThrow(writeRejectedMessage());
   });
 });
 
@@ -660,10 +734,20 @@ describe("saveAdminShow", () => {
     // Odcinek wymaga tenanta zawsze, program tylko przy INSERT. Zaostrzenie
     // tego tutaj wywróciłoby edycję programu na koncie, któremu `useAuth`
     // jeszcze nie rozwiązał tenanta - a RLS tę edycję przepuszcza.
-    db().setResponse("podcast_shows", ok(null));
+    db().setResponse("podcast_shows", ok([{ id: SHOW_ID }]));
     await saveAdminShow({ show: show({ id: SHOW_ID }), tenantId: null, messages: MESSAGES });
-    expect(methods("podcast_shows")).toEqual(["update", "eq"]);
+    expect(methods("podcast_shows")).toEqual(["update", "eq", "select"]);
     expect(callsOf("podcast_shows", "eq")).toEqual([["id", SHOW_ID]]);
+  });
+
+  it("adres programu zmienia serwer, a zero zmienionych wierszy to błąd", async () => {
+    db().setResponse("podcast_shows", ok([]));
+    await expect(
+      saveAdminShow({ show: show({ id: SHOW_ID }), tenantId: TENANT_ID, messages: MESSAGES }),
+    ).rejects.toThrow(writeRejectedMessage());
+    expect(h.rename).toHaveBeenCalledWith({
+      data: { kind: "podcast_show", id: SHOW_ID, slug: "raport-baltycki" },
+    });
   });
 
   it("NOWY program bez tenanta jest odrzucany przed bazą", async () => {
@@ -704,7 +788,7 @@ describe("saveAdminShow", () => {
 
 describe("softDeleteAdminShow", () => {
   it("to UPDATE znacznika czasu po id", async () => {
-    db().setResponse("podcast_shows", ok(null));
+    db().setResponse("podcast_shows", ok([{ id: SHOW_ID }]));
     await softDeleteAdminShow(SHOW_ID, "2026-09-02T10:00:00.000Z");
     expect(callsOf("podcast_shows", "update")).toEqual([
       [{ deleted_at: "2026-09-02T10:00:00.000Z" }],
@@ -713,8 +797,16 @@ describe("softDeleteAdminShow", () => {
   });
 
   it("błąd bazy leci wyżej", async () => {
+    db().setResponse("podcast_shows", fail("statement timeout", "57014"));
+    await expect(softDeleteAdminShow(SHOW_ID)).rejects.toThrow("statement timeout");
+    // Odmowa RLS to zdanie o roli, nie angielski komunikat bazy.
     db().setResponse("podcast_shows", fail("permission denied", "42501"));
-    await expect(softDeleteAdminShow(SHOW_ID)).rejects.toThrow("permission denied");
+    await expect(softDeleteAdminShow(SHOW_ID)).rejects.toThrow(writeRejectedMessage());
+  });
+
+  it("zero usuniętych wierszy to błąd, nie sukces", async () => {
+    db().setResponse("podcast_shows", ok([]));
+    await expect(softDeleteAdminShow(SHOW_ID)).rejects.toThrow(writeRejectedMessage());
   });
 });
 
@@ -916,18 +1008,26 @@ describe("useSaveAdminEpisode", () => {
 
 describe("useSoftDeleteAdminEpisode", () => {
   it("unieważnia WYŁĄCZNIE listę panelu (tak było przed ekstrakcją)", async () => {
-    db().setResponse("podcasts", ok(null));
+    db().setResponse("podcasts", ok([{ id: EPISODE_ID }]));
     const { result, queryClient } = renderHookWithQueryClient(() => useSoftDeleteAdminEpisode());
     const spy = vi.spyOn(queryClient, "invalidateQueries");
     result.current.mutate(EPISODE_ID);
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("adminToast.deleted"));
     expect(invalidatedKeys(spy)).toEqual([["admin", "podcasts"]]);
   });
+
+  it("odmowa bez błędu bazy pokazuje toast błędu, nie „Usunięto”", async () => {
+    db().setResponse("podcasts", ok([]));
+    const { result } = renderHookWithQueryClient(() => useSoftDeleteAdminEpisode());
+    result.current.mutate(EPISODE_ID);
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(writeRejectedMessage()));
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
 });
 
 describe("useSaveAdminShow i useSoftDeleteAdminShow", () => {
   it("zapis programu unieważnia klucz panelu i publiczny katalog", async () => {
-    db().setResponse("podcast_shows", ok(null));
+    db().setResponse("podcast_shows", ok([{ id: SHOW_ID }]));
     const onSaved = vi.fn();
     const { result, queryClient } = renderHookWithQueryClient(() =>
       useSaveAdminShow({ tenantId: TENANT_ID, messages: MESSAGES, onSaved }),
@@ -940,7 +1040,7 @@ describe("useSaveAdminShow i useSoftDeleteAdminShow", () => {
   });
 
   it("usunięcie programu unieważnia te same dwa klucze", async () => {
-    db().setResponse("podcast_shows", ok(null));
+    db().setResponse("podcast_shows", ok([{ id: SHOW_ID }]));
     const { result, queryClient } = renderHookWithQueryClient(() => useSoftDeleteAdminShow());
     const spy = vi.spyOn(queryClient, "invalidateQueries");
     result.current.mutate(SHOW_ID);

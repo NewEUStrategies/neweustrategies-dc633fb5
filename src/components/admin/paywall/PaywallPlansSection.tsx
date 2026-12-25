@@ -26,9 +26,9 @@ import { useId } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Layers, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, Trash2 } from "lucide-react";
 
-import { SectionCard } from "@/components/admin/membership/atoms/SectionCard";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { planMissingCatalogPair } from "@/components/admin/paywall/accessPlanDraft";
 import { DisabledReason } from "@/components/admin/pricing/atoms/DisabledReason";
 import { HintTooltip } from "@/components/admin/pricing/atoms/HintTooltip";
@@ -137,24 +137,28 @@ export function PaywallPlansSection({
   };
 
   const columns = 6;
+  const headingId = useId();
 
   return (
-    <SectionCard
-      icon={Layers}
-      title={t("adminPaywall.plans.title")}
-      description={t("adminPaywall.plans.description")}
-      padded={false}
-    >
-      <div className="flex justify-end border-b border-border/60 px-5 py-3">
+    <section aria-labelledby={headingId} className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 id={headingId} className="m-0 text-base font-semibold">
+            {t("adminPaywall.plans.title")}
+          </h2>
+          <p className="m-0 mt-0.5 max-w-3xl text-sm text-muted-foreground">
+            {t("adminPaywall.plans.description")}
+          </p>
+        </div>
         <DisabledReason reason={readOnlyReason}>
           <Button size="sm" disabled={readOnly} onClick={() => onEdit(null)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Plus aria-hidden="true" />
             {t("adminPaywall.plans.add")}
           </Button>
         </DisabledReason>
       </div>
       <div
-        className="overflow-x-auto"
+        className="overflow-x-auto rounded-md border border-border bg-card"
         tabIndex={0}
         role="region"
         aria-label={t("adminPaywall.plans.caption")}
@@ -163,22 +167,22 @@ export function PaywallPlansSection({
           <caption className="sr-only">{t("adminPaywall.plans.caption")}</caption>
           <thead className="border-b border-border text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className="p-3 text-left font-medium">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
                 {t("adminPaywall.plans.colName")}
               </th>
-              <th scope="col" className="p-3 text-left font-medium">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
                 {t("adminPaywall.plans.colPrice")}
               </th>
-              <th scope="col" className="p-3 text-left font-medium">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
                 {t("adminPaywall.plans.colInterval")}
               </th>
-              <th scope="col" className="p-3 text-left font-medium">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
                 {t("adminPaywall.plans.colStatus")}
               </th>
-              <th scope="col" className="p-3 text-left font-medium">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
                 {t("adminPaywall.plans.colSale")}
               </th>
-              <th scope="col" className="p-3 text-right font-medium">
+              <th scope="col" className="px-3 py-2 text-right font-medium">
                 <span className="sr-only">{t("adminPaywall.plans.colActions")}</span>
               </th>
             </tr>
@@ -201,12 +205,12 @@ export function PaywallPlansSection({
               <tr>
                 <td colSpan={columns} className="p-6 text-center text-sm text-muted-foreground">
                   {plansQ.isError ? (
-                    <span role="alert" className="inline-flex items-center gap-2">
-                      {t("adminPaywall.plans.readError")}
-                      <Button size="sm" variant="outline" onClick={() => void plansQ.refetch()}>
-                        {t("adminPaywall.plans.retry")}
-                      </Button>
-                    </span>
+                    <AdminLoadError
+                      className="justify-center p-0 text-sm"
+                      message={t("adminPaywall.plans.readError")}
+                      retrying={plansQ.isFetching}
+                      onRetry={() => void plansQ.refetch()}
+                    />
                   ) : plansQ.isPending ? (
                     <span role="status">{t("common.loading")}</span>
                   ) : (
@@ -218,7 +222,7 @@ export function PaywallPlansSection({
           </tbody>
         </table>
       </div>
-    </SectionCard>
+    </section>
   );
 }
 
@@ -245,12 +249,11 @@ function PlanRow({
   const missingPair = planMissingCatalogPair(plan);
   return (
     <tr className="border-b border-border last:border-0 hover:bg-muted/40">
-      <td className="p-3">
+      <td className="px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="font-semibold">{name}</span>
           {plan.highlighted && (
-            <Badge variant="secondary" className="h-5 rounded-[6px] px-1.5 text-[10px]">
-              <Sparkles className="mr-0.5 h-2.5 w-2.5" aria-hidden="true" />
+            <Badge variant="secondary" className="h-5 rounded-[6px] px-1.5 text-[11px]">
               {t("adminPaywall.plans.highlighted")}
             </Badge>
           )}
@@ -261,7 +264,7 @@ function PlanRow({
           </div>
         )}
       </td>
-      <td className="p-3 tabular-nums">
+      <td className="px-3 py-2 tabular-nums">
         {formatMoney(plan.price_cents, plan.currency, lang)}
         {plan.currency.toUpperCase() === "PLN" && (
           <div className="text-[11px] text-muted-foreground">
@@ -275,8 +278,10 @@ function PlanRow({
           </div>
         )}
       </td>
-      <td className="p-3 text-muted-foreground">{t(`adminPaywall.interval.${plan.interval}`)}</td>
-      <td className="p-3">
+      <td className="px-3 py-2 text-muted-foreground">
+        {t(`adminPaywall.interval.${plan.interval}`)}
+      </td>
+      <td className="px-3 py-2">
         {plan.active ? (
           <Badge variant="secondary" className="rounded-[6px]">
             {t("adminPaywall.plans.active")}
@@ -287,7 +292,7 @@ function PlanRow({
           </Badge>
         )}
       </td>
-      <td className="p-3">
+      <td className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {plan.for_sale ? (
             <Badge variant="secondary" className="rounded-[6px]">
@@ -317,28 +322,28 @@ function PlanRow({
           )}
         </div>
       </td>
-      <td className="p-3">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="px-3 py-2">
+        <div className="flex items-center justify-end gap-1">
           <Button
             className="h-8"
-            size="sm"
-            variant="outline"
+            size="icon"
+            variant="ghost"
             aria-label={t("adminPaywall.plans.editLabel", { name })}
+            title={t("adminPaywall.plans.edit")}
             onClick={onEdit}
           >
-            <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            {t("adminPaywall.plans.edit")}
+            <Pencil aria-hidden="true" />
           </Button>
           <DisabledReason reason={deleteReason}>
             <Button
               size="icon"
               variant="ghost"
-              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-destructive"
               aria-label={t("adminPaywall.plans.deleteLabel", { name })}
               disabled={deleteReason !== null || deleting}
               onClick={onDelete}
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <Trash2 aria-hidden="true" />
             </Button>
           </DisabledReason>
         </div>

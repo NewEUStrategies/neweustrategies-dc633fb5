@@ -45,7 +45,7 @@
 // 2) CZEGO ŚWIADOMIE NIE DUBLUJE:
 //    * AUTORYZACJI. Atrapa `createServerFn` (`src/test/serverFn.ts`) NIE
 //      wykonuje middleware - i tak ma zostać. Cała asercja o autoryzacji w tym
-//      pliku to `serverFnMeta()`: funkcja DEKLARUJE `requireSupabaseAuth`
+//      pliku to `serverFnMeta()`: funkcja DEKLARUJE `requireStepUp`
 //      i metodę POST. Że brama panelu naprawdę trzyma na żywym SSR, dowodzi
 //      e2e - test „/admin/seo is auth-gated (redirects to /auth or /login)"
 //      z `e2e/seo.spec.ts`. Zieleń tego pliku wolno czytać tylko jako
@@ -78,7 +78,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { resetServerFnContext, serverFnMeta, setServerFnContext } from "@/test/serverFn";
 import {
   fail,
@@ -229,14 +229,14 @@ function inIds(chain: RecordedChain | undefined): string[] {
 
 // ---------------------------------------------------------------------------
 describe("obudowa server fn - co atrapa dowodzi, a czego nie", () => {
-  it("deklaruje middleware `requireSupabaseAuth` i metodę POST", () => {
+  it("deklaruje middleware `requireStepUp` i metodę POST", () => {
     const meta = serverFnMeta(suggestInternalLinks);
     // Funkcja czyta CAŁY tenant po tytule i treści szkicu, więc nie może być
     // cachowalnym GET-em ani działać bez uwierzytelnienia. Atrapa middleware
     // nie uruchamia - to asercja o DEKLARACJI, nie o skuteczności bramki.
     expect(meta?.method).toBe("POST");
     expect(meta?.method).not.toBe("GET");
-    expect(meta?.middleware).toContain(requireSupabaseAuth);
+    expect(meta?.middleware).toContain(requireStepUp);
     expect(meta?.middleware).toHaveLength(1);
   });
 

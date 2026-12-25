@@ -1,5 +1,21 @@
 # Roadmap
 
+## Audyt panelu administracyjnego, PR #570 (2026-12-24)
+
+Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
+
+- [x] Bezpieczeństwo: reguły CRM w granicach najemcy, drugi składnik na funkcjach panelu, operacje na wydarzeniach i historia treści tylko dla uprawnionych, wycofanie zaproszenia odbiera rolę.
+- [x] Dane: koniec cichego limitu 1000 wierszy, jedna definicja przychodu, zapis ustawień tylko zmienionych pól, zgody i wydarzenia zgodne z rejestrem.
+- [x] Interfejs: nowy pasek boczny z wyszukiwarką, menu według roli, wspólny nagłówek i zakładki, równe wysokości kontrolek, potwierdzenia w oknie panelu, nazwy pól dla czytnika ekranu.
+- [ ] Wdrożyć wpisy dziennika 0465-0499 (razem z oczekującymi 0440-0464 z PR #567 i #569) jednym wyzwalaczem wg runbooka PRZED publikacją kodu, następnie `migrations:deploy-sql -- --verify --from 440`.
+- [ ] Odblokować budżet GitHub Actions: bez niego PR nie ma niezależnego potwierdzenia.
+- [ ] Ostrzeżenie o cudzej zmianie w menu, menu mobilnym i pasku tematów; dziś wygrywa ostatni zapis.
+- [ ] Wyszukiwanie użycia pliku w pozostałych modułach i pokazanie go przed usunięciem.
+- [ ] Informacja o obciętej liście: linki prezentowe, dziennik, zgłoszenia, kontakt, kalendarz, relacja na żywo.
+- [x] Decyzje: redaktor zmienia cenę biletu, stare kupony działają do końca ostatniego dnia, pola bez efektu usunięte z panelu.
+- [x] Okno „Cena i zapisy” dla redaktora na liście wydarzeń.
+- [ ] Pozostałe decyzje właściciela z ostatniej sekcji dokumentu.
+
 ## Czat: prywatność, reguły planów, wysyłka plików i nowe dymki, PR #569 (2026-12-24)
 
 - [x] Prywatność: obsługa serwisu nie czyta prywatnych rozmów, moderacja działa przez zgłoszenia; uczestnik czyta tylko własny wiersz uczestnictwa; skład cudzej rozmowy nie daje się sprawdzić po adresie; nowa osoba w kręgu nie widzi wcześniejszej historii ani podglądu (`20261224230100`, `230300`, `230400`).
@@ -525,6 +541,7 @@
 - [ ] Po wznowieniu bazy: zweryfikowac tabele/widoki/RPC i wdrozyc wpis 0440 (PR 561) wg runbooka.
 
 ## Przebudowa strony i lista oczekujących
+
 - [x] Komunikat przebudowy na awaryjnym ekranie strony głównej, PL/EN, formularz e-mail z osobną zgodą, bez zapisu do newslettera.
 - [x] Obsługa przez istniejące contact_messages (form_id homepage-rebuild-waitlist), powiadomienie właściciela po zapisie; testy 250 passed + 2 expected fail; przeglądarka potwierdza uczciwy błąd przy wstrzymanej bazie.
 - [ ] Uruchomienie i weryfikacja rzeczywistego zapisu oraz powiadomienia właściciela: czeka na wznowienie Lovable Cloud lub wskazanie zewnętrznego formularza przez właściciela. Nie potwierdzono dostarczenia e-maila ani wiersza w bazie.

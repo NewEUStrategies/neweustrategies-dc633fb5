@@ -3,13 +3,13 @@
 //   `public_tenant_id()`); używa klienta z kluczem publikowalnym, nie
 //   `supabaseAdmin` (Data API z JWT-key jest bardziej przewidywalne dla
 //   publicznych odczytów).
-// - `upsertMobileDrawerConfig` -> zapis chroniony `requireSupabaseAuth`;
+// - `upsertMobileDrawerConfig` -> zapis chroniony `requireStepUp`;
 //   dodatkowy hard-guard sprawdza `is_super_admin` (RLS też to wymusza,
 //   ale wolimy jasny błąd zamiast enigmatycznego 42501).
 import { createServerFn } from "@tanstack/react-start";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { fetchWithTenantHost } from "@/integrations/supabase/tenant-host-fetch";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { Database } from "@/integrations/supabase/types";
 import {
   DEFAULT_DRAWER_CONFIG,
@@ -117,7 +117,7 @@ export async function writeMobileDrawerConfig(
 }
 
 export const upsertMobileDrawerConfig = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) => drawerConfigSchema.parse(input))
   .handler(async ({ data, context }): Promise<DrawerConfig> =>
     writeMobileDrawerConfig(context.supabase, context.userId, data as DrawerConfig),

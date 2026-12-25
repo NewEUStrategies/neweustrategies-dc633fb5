@@ -67,7 +67,33 @@ export function brandDefaultsFor(host: string | null | undefined): BrandDefaults
   return byHost.get(socialHostKey(host)) ?? EMPTY_BRAND_DEFAULTS;
 }
 
+/**
+ * „Pozwól na indeksowanie" z /admin/settings/reading. Serwis chowa WYŁĄCZNIE
+ * jawne `false`: brak wiersza albo pola znaczy, że indeksować wolno.
+ */
+export function isSearchIndexingBlocked(reading: unknown): boolean {
+  return (
+    typeof reading === "object" &&
+    reading !== null &&
+    (reading as { search_engine_visibility?: unknown }).search_engine_visibility === false
+  );
+}
+
+const blockedHosts = new Set<string>();
+
+/** Zapamiętaj decyzję dla hosta bieżącego żądania (woła korzeń tras). */
+export function rememberIndexingBlocked(host: string | null | undefined, blocked: boolean): void {
+  const key = socialHostKey(host);
+  if (blocked) blockedHosts.add(key);
+  else blockedHosts.delete(key);
+}
+
+export function indexingBlockedFor(host: string | null | undefined): boolean {
+  return blockedHosts.has(socialHostKey(host));
+}
+
 /** Hook testowy: wyczyść wszystkie hosty. */
 export function resetBrandDefaults(): void {
   byHost.clear();
+  blockedHosts.clear();
 }

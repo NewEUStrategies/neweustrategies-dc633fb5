@@ -16,7 +16,6 @@ import {
   designTokensQueryOptions,
   fetchSiteDesignTokensRow,
   useDesignTokens,
-  useSaveDesignTokens,
   type DesignTokens,
 } from "../designTokens";
 
@@ -26,27 +25,14 @@ import {
  */
 const row = vi.hoisted(() => ({ data: null as unknown, error: null as unknown }));
 
-/** Wynik `upsert` dla testów zapisu. */
-const upsert = vi.hoisted(() => ({ error: null as unknown, calls: [] as unknown[] }));
-
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
       select: () => ({
         maybeSingle: async () => ({ data: row.data, error: row.error }),
       }),
-      upsert: async (payload: unknown, opts: unknown) => {
-        upsert.calls.push({ payload, opts });
-        return { error: upsert.error };
-      },
     }),
   },
-}));
-
-const notify = vi.hoisted(() => ({ success: [] as string[], error: [] as string[] }));
-vi.mock("@/lib/notify", () => ({
-  notifySuccess: (m: string) => notify.success.push(m),
-  notifyError: (m: string) => notify.error.push(m),
 }));
 
 function tokens(over: Partial<DesignTokens> = {}): DesignTokens {
@@ -320,14 +306,10 @@ describe("designTokensQueryOptions.queryFn", () => {
   });
 });
 
-describe("useDesignTokens / useSaveDesignTokens", () => {
+describe("useDesignTokens", () => {
   beforeEach(() => {
     row.data = null;
     row.error = null;
-    upsert.error = null;
-    upsert.calls.length = 0;
-    notify.success.length = 0;
-    notify.error.length = 0;
   });
 
   function harness() {
@@ -356,44 +338,5 @@ describe("useDesignTokens / useSaveDesignTokens", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.isError).toBe(false);
     expect(result.current.data).toEqual(EMPTY_TOKENS);
-  });
-
-  it("useSaveDesignTokens zapisuje przez upsert z konfliktem na tenant_id", async () => {
-    const { wrapper } = harness();
-    const { result } = renderHook(() => useSaveDesignTokens(), { wrapper });
-    const next = tokens({ colors: [{ name: "Primary", value: "#fff" }] });
-    await result.current.mutateAsync(next);
-
-    expect(upsert.calls).toHaveLength(1);
-    const call = upsert.calls[0] as { payload: Record<string, unknown>; opts: unknown };
-    // `tenant_id` NIE jest wysyłany - wypełnia go default bazy / RLS.
-    expect(Object.keys(call.payload).sort()).toEqual(["colors", "fonts", "scale"]);
-    expect(call.opts).toEqual({ onConflict: "tenant_id" });
-    expect(notify.success).toHaveLength(1);
-  });
-
-  it("useSaveDesignTokens wstawia zapisane tokeny do cache'u", async () => {
-    const { wrapper, client } = harness();
-    const { result } = renderHook(() => useSaveDesignTokens(), { wrapper });
-    const next = tokens({ scale: { radius: "9px" } });
-    await result.current.mutateAsync(next);
-    expect(client.getQueryData(["site_design_tokens"])).toEqual(next);
-  });
-
-  it("błąd zapisu podnosi wyjątek i pokazuje komunikat", async () => {
-    upsert.error = { message: "brak uprawnień" };
-    const { wrapper } = harness();
-    const { result } = renderHook(() => useSaveDesignTokens(), { wrapper });
-    await expect(result.current.mutateAsync(tokens())).rejects.toBeTruthy();
-    expect(notify.error).toContain("brak uprawnień");
-    expect(notify.success).toHaveLength(0);
-  });
-
-  it("błąd bez komunikatu dostaje tekst zastępczy", async () => {
-    upsert.error = { message: "" };
-    const { wrapper } = harness();
-    const { result } = renderHook(() => useSaveDesignTokens(), { wrapper });
-    await expect(result.current.mutateAsync(tokens())).rejects.toBeTruthy();
-    expect(notify.error[0]).toBeTruthy();
   });
 });

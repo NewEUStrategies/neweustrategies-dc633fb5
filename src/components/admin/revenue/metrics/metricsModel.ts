@@ -20,6 +20,7 @@
 // walutach, brak mianownika albo wskaźnik, którego hub jeszcze nie liczy.
 //
 // MODUŁ CZYSTY - bez Reacta; testy liczą na nim każdy powód.
+import { historyDayOf } from "@/components/admin/revenue/atoms/historyDay";
 import { bi } from "@/lib/analytics/semantic/benchmarks/adapter";
 import { primaryBenchmarkFor } from "@/lib/analytics/semantic/benchmarks/index";
 import type { BenchContextSegment } from "@/lib/analytics/semantic/benchmarks/types";
@@ -283,6 +284,7 @@ export function metricValuesModel(input: {
   const entries = new Map(snapshot.entries.map((e) => [e.metricId, e]));
   const streams = new Map(snapshot.streams.map((s) => [s.streamId, s]));
   const windowEnd = localDayOf(Date.parse(range.current.untilIso) - 1);
+  const dataSince = historyDayOf(snapshot.dataSince);
   const row = economics.state === "ready" ? lastMonthIn(economics.dto, currency) : null;
 
   for (const id of HUB_METRIC_IDS) {
@@ -322,13 +324,13 @@ export function metricValuesModel(input: {
       missing.set(id, { kind: "full_year" });
     } else if (
       HISTORY_METRICS.has(id) &&
-      snapshot.dataSince !== null &&
-      addMonthsToDay(snapshot.dataSince, FULL_HISTORY_MONTHS) > windowEnd
+      dataSince !== null &&
+      addMonthsToDay(dataSince, FULL_HISTORY_MONTHS) > windowEnd
     ) {
       missing.set(id, {
         kind: "history",
-        since: snapshot.dataSince,
-        full: addMonthsToDay(snapshot.dataSince, FULL_HISTORY_MONTHS),
+        since: dataSince,
+        full: addMonthsToDay(dataSince, FULL_HISTORY_MONTHS),
       });
     } else if (money !== undefined && money.length > 0) {
       missing.set(id, { kind: "other_currency", currencies: money.map((m) => m.currency) });

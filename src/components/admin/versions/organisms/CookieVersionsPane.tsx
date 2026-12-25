@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { PreviewFrame } from "../atoms/PreviewFrame";
 import { VersionRow } from "../molecules/VersionRow";
+import { SettingsAccessNotice } from "@/components/admin/settings/SettingsAccessNotice";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { refreshServerSettings } from "@/lib/admin/siteSettingsCache.functions";
 import { useSiteSettingsRevisions } from "@/lib/admin/useSiteSettingsRevisions";
+import { commitSiteSettingWrite } from "@/lib/useSiteSetting";
 import { uiLocale } from "@/lib/i18n/format";
 import { toJson } from "@/lib/builder/types";
 import {
@@ -56,6 +60,7 @@ export function CookieVersionsPane({ lang }: { lang: "pl" | "en" }) {
   const revisions = useSiteSettingsRevisions(COOKIE_BANNER_SETTINGS_KEY);
   const current = useCookieBannerConfig();
   const qc = useQueryClient();
+  const canSave = useCanSaveSettings("admin");
   const [selectedId, setSelectedId] = useState<string>(CURRENT_ID);
   const [previewLang, setPreviewLang] = useState<"pl" | "en">(lang);
 
@@ -79,9 +84,13 @@ export function CookieVersionsPane({ lang }: { lang: "pl" | "en" }) {
           { onConflict: "tenant_id,key" },
         );
       if (error) throw error;
+      // „Wersja aktywna" czyta zbiorczą mapę ustawień - bez podmiany wpisu
+      // pokazywała konfigurację sprzed przywrócenia.
+      await commitSiteSettingWrite(qc, COOKIE_BANNER_SETTINGS_KEY, value);
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["site-setting", COOKIE_BANNER_SETTINGS_KEY] });
+      refreshServerSettings();
+      setSelectedId(CURRENT_ID);
       void qc.invalidateQueries({ queryKey: ["site_settings_revisions"] });
       toast.success(L("Przywrócono wersję bannera", "Banner version restored"));
     },
@@ -114,13 +123,14 @@ export function CookieVersionsPane({ lang }: { lang: "pl" | "en" }) {
           <Button
             size="sm"
             variant="outline"
-            disabled={restore.isPending}
+            disabled={restore.isPending || !canSave}
             onClick={() => restore.mutate(asConfig(selected.value))}
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             {L("Przywróć tę wersję", "Restore this version")}
           </Button>
         ) : null}
+        <SettingsAccessNotice level="admin" />
       </div>
 
       <div className="space-y-2">

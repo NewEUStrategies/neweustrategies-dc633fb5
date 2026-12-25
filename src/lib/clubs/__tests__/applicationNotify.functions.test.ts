@@ -60,7 +60,7 @@
 //
 // GRANICA DOWODU - UCZCIWIE. Atrapa `createServerFn` NIE URUCHAMIA middleware,
 // więc ten plik nie mówi „anonim się nie dostanie". Mówi „funkcja DEKLARUJE
-// `requireSupabaseAuth`" (test strukturalny na `asServerFn(...).middleware`).
+// `requireStepUp`" (test strukturalny na `asServerFn(...).middleware`).
 // Prawdziwą bramką jest `assert_admin_tenant()` W BAZIE - obie funkcje RPC są
 // SECURITY DEFINER i same odmawiają obcemu najemcy; server fn jest tu
 // transportem, nie granicą bezpieczeństwa. Pilnują tego pgTAP i bramka
@@ -73,7 +73,7 @@
 // i nazwiska umowne, identyfikatory zmyślone.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { asServerFn } from "@/test/serverFnHarness";
 import { callServerFn } from "@/test/serverFn";
 import type { TxSendInput, TxSendResult } from "@/lib/email/transactional.server";
@@ -603,8 +603,8 @@ describe("pieczęć powiadomienia - porażka wysyłki nie wywraca zapisu", () =>
 });
 
 describe("obudowa server fn - deklaracje, których handler nie egzekwuje", () => {
-  it("deklaruje `requireSupabaseAuth` - anonim nie ma jak wejść na tę ścieżkę", () => {
-    expect(asServerFn(notifyClubApplicationStatus).middleware).toContain(requireSupabaseAuth);
+  it("deklaruje `requireStepUp` - anonim nie ma jak wejść na tę ścieżkę", () => {
+    expect(asServerFn(notifyClubApplicationStatus).middleware).toContain(requireStepUp);
   });
 
   it("jest POST-em z walidatorem wejścia", () => {

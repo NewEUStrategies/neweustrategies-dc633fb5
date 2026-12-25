@@ -70,6 +70,7 @@ import {
   requireCrmStaff,
   requirePlatformAdmin,
   requireStaff,
+  requireSuperAdmin,
 } from "../require-staff";
 
 // --- dane syntetyczne (RODO: żadnych prawdziwych identyfikatorów) -----------
@@ -175,7 +176,7 @@ afterEach(() => {
 });
 
 describe("premisa: autoryzacja stoi NA uwierzytelnieniu", () => {
-  it("każda z pięciu bramek deklaruje `requireSupabaseAuth` w łańcuchu w górę", () => {
+  it("każda z sześciu bramek deklaruje `requireSupabaseAuth` w łańcuchu w górę", () => {
     // Bez tego ogniwa `context.supabase` / `context.userId` byłyby nieustawione,
     // a bramka roli sprawdzałaby rolę anonimowego wywołującego.
     for (const gate of [
@@ -184,12 +185,13 @@ describe("premisa: autoryzacja stoi NA uwierzytelnieniu", () => {
       requireAdminEditor,
       requireAdmin,
       requirePlatformAdmin,
+      requireSuperAdmin,
     ]) {
       expect(declaredMiddleware(gate)).toContain(requireSupabaseAuth);
     }
   });
 
-  it("każda z pięciu bramek REJESTRUJE ciało `.server()` - jest co mierzyć", () => {
+  it("każda z sześciu bramek REJESTRUJE ciało `.server()` - jest co mierzyć", () => {
     // Gdyby fabryka przestała rejestrować ciało, wszystkie dowody niżej
     // zamieniłyby się w dowody o atrapie.
     for (const gate of [
@@ -198,6 +200,7 @@ describe("premisa: autoryzacja stoi NA uwierzytelnieniu", () => {
       requireAdminEditor,
       requireAdmin,
       requirePlatformAdmin,
+      requireSuperAdmin,
     ]) {
       expect(typeof capturedServer(gate)).toBe("function");
     }
@@ -465,6 +468,34 @@ describe("zawężenie NAJEMCĄ: rola z innego tenanta nie jest rolą", () => {
     await runMiddleware(requireAdmin, { context: context(h, "aal2") });
     expect(h.stub.lastChain("profiles")?.argsOf("eq")).toEqual(["id", USER]);
     expect(h.stub.lastChain("profiles")?.has("maybeSingle")).toBe(true);
+  });
+});
+
+describe("bramka SUPER ADMINA NAJEMCY (podszywanie się pod konto)", () => {
+  const superAdmin = (role: string, mfa: unknown) =>
+    harness({ roles: [{ user_id: USER, tenant_id: TENANT, role }], mfa: { data: mfa } });
+
+  it("sesja z samym hasłem przy włączonym MFA dostaje `mfa_required`, z TOTP przechodzi", async () => {
+    const err = await denial(requireSuperAdmin, context(superAdmin("super_admin", true), "aal1"));
+    expect(err.message).toBe(
+      "Forbidden: mfa_required - verify your second factor (aal2) to perform super admin role actions",
+    );
+
+    const run = await runMiddleware(requireSuperAdmin, {
+      context: context(superAdmin("super_admin", true), "aal2"),
+    });
+    expect(run.nextCalls).toHaveLength(1);
+  });
+
+  it.each([["admin"], ["editor"], ["author"]])("rola `%s` nie wystarcza", async (role) => {
+    const err = await denial(requireSuperAdmin, context(superAdmin(role, false), "aal2"));
+    expect(err.message).toBe("Forbidden: super admin role required");
+  });
+
+  it("nie wymaga najemcy domyślnego - to super admin SWOJEGO najemcy", async () => {
+    const h = superAdmin("super_admin", false);
+    await runMiddleware(requireSuperAdmin, { context: context(h, "aal2") });
+    expect(h.stub.chainsFor("tenants")).toHaveLength(0);
   });
 });
 

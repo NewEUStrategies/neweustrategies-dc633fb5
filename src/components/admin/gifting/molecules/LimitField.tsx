@@ -1,6 +1,7 @@
 // Molekula: pole limitu z semantyka "0 = bez limitu" (puste pole nigdy nie
 // staje sie cichym zerem).
 import { useTranslation } from "react-i18next";
+import { Input } from "@/components/ui/input";
 import {
   GIFT_ADMIN_BOUNDS,
   parseGiftAdminLimitInput,
@@ -38,12 +39,14 @@ export function LimitField({
   const inputId = `gift-admin-${field}`;
   const messageId = `${inputId}-message`;
 
+  // Trzy wiersze podsiatki: etykieta, pole, opis. Etykieta złamana w dwie linie
+  // nie spycha pola niżej niż w sąsiedniej kolumnie.
   return (
-    <div>
-      <label htmlFor={inputId} className="block text-sm font-semibold text-foreground mb-1">
+    <div className="row-span-3 grid grid-rows-subgrid">
+      <label htmlFor={inputId} className="self-end text-sm font-semibold text-foreground">
         {label}
       </label>
-      <input
+      <Input
         id={inputId}
         type="number"
         inputMode="numeric"
@@ -54,23 +57,23 @@ export function LimitField({
         onChange={(e) => onChange(parseGiftAdminLimitInput(e.target.value))}
         aria-invalid={issue ? true : undefined}
         aria-describedby={messageId}
-        className={`w-40 rounded-[6px] border bg-background px-3 text-sm ${
-          issue ? "border-destructive focus-visible:outline-destructive" : "border-border"
-        }`}
+        className="max-w-40"
       />
-      <p
-        id={messageId}
-        className={`text-xs mt-1 ${issue ? "text-destructive" : "text-muted-foreground"}`}
-      >
-        {issue
-          ? t(`giftingAdmin.settings.errors.${issue}`, { min: bounds.min, max: bounds.max })
-          : hint}
-      </p>
-      {!issue && zeroWarning && value === 0 && (
-        <p className="text-xs mt-1 font-medium text-brand-ink dark:text-brand" role="alert">
-          {zeroWarning}
+      <div className="pb-3">
+        <p
+          id={messageId}
+          className={`m-0 text-xs ${issue ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {issue
+            ? t(`giftingAdmin.settings.errors.${issue}`, { min: bounds.min, max: bounds.max })
+            : hint}
         </p>
-      )}
+        {!issue && zeroWarning && value === 0 && (
+          <p className="m-0 mt-1 text-xs font-medium text-brand-ink dark:text-brand" role="alert">
+            {zeroWarning}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

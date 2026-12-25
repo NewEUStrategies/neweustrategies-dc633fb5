@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-ads-admin";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { supabase } from "@/integrations/supabase/client";
 import { AD_SLOT_PICKER_COLUMNS, type AdSlotPickerRow } from "@/lib/ads/adminFields";
 
@@ -14,15 +15,30 @@ export function StatsPanel() {
     { slot: AdSlotPickerRow; impressions: number; clicks: number }[]
   >([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    // Odmowa odczytu nie może wyglądać jak raport z samymi zerami - reklamodawca
+    // dostałby wtedy „0 wyświetleń" zamiast informacji o awarii.
+    const stop = (message: string) => {
+      if (cancelled) return;
+      setRows([]);
+      setLoadError(message);
+      setLoading(false);
+    };
     (async () => {
-      const { data } = await supabase.from("ad_slots").select(AD_SLOT_PICKER_COLUMNS).order("name");
+      const { data, error } = await supabase
+        .from("ad_slots")
+        .select(AD_SLOT_PICKER_COLUMNS)
+        .order("name");
+      if (error) return stop(error.message);
       const slots = (data as AdSlotPickerRow[] | null) ?? [];
       const withCounts = await Promise.all(
         slots.map(async (s) => {
-          const [{ count: imp }, { count: clk }] = await Promise.all([
+          const [impressions, clicks] = await Promise.all([
             supabase
               .from("ad_events")
               .select("*", { count: "exact", head: true })
@@ -34,18 +50,26 @@ export function StatsPanel() {
               .eq("slot_id", s.id)
               .eq("kind", "click"),
           ]);
-          return { slot: s, impressions: imp ?? 0, clicks: clk ?? 0 };
+          return {
+            slot: s,
+            impressions: impressions.count ?? 0,
+            clicks: clicks.count ?? 0,
+            error: impressions.error ?? clicks.error,
+          };
         }),
       );
+      const failed = withCounts.find((row) => row.error);
+      if (failed?.error) return stop(failed.error.message);
       if (!cancelled) {
         setRows(withCounts);
+        setLoadError(null);
         setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   // Znak braku danych z klucza slownika, nie literal: pauza (U+2014) wpisana
   // wprost rozjezdzala sie z reszta panelu (dywiz ASCII), rozsypywala sie przy
@@ -53,8 +77,19 @@ export function StatsPanel() {
   const ctr = (imp: number, clk: number) =>
     imp > 0 ? `${((clk / imp) * 100).toFixed(1)}%` : t("adsAdmin.stats.noData");
 
+  if (loadError) {
+    return (
+      <AdminLoadError
+        className="rounded-lg border border-border bg-card p-4 text-sm"
+        message={`${t("adsAdmin.stats.loadError")} ${loadError}`}
+        retrying={loading}
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+    );
+  }
+
   return (
-    <section className="border border-border rounded-lg bg-card overflow-hidden">
+    <section className="border border-border rounded-lg bg-card overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-xs text-muted-foreground border-b border-border">
           <tr>

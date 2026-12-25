@@ -9,6 +9,7 @@
 // a zapis - 18 zamiast 16. Wiersz w edycji trzyma więc SUROWY tekst, liczba
 // trafia do szkicu bez przycinania, a przycięcie (i powrót pola do postaci
 // kanonicznej) następuje przy wyjściu z pola i przy zapisie.
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +17,8 @@ import { Save } from "@/lib/lucide-shim";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminFontScale, useSaveFontScale } from "@/hooks/useFontScaleAdmin";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { mergeEdits } from "@/lib/admin/settingsMerge";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { cn } from "@/lib/utils";
 import {
@@ -61,8 +64,8 @@ function FontSizesPage() {
   const { t } = useTranslation();
   const query = useAdminFontScale();
   // Szkic startuje WYŁĄCZNIE z odczytu zakończonego po wejściu na ekran:
-  // wpis w cache bywa sprzed minut, a „Zapisz" wysyła `font_scale` w całości,
-  // więc szkic ze starego wpisu cofnąłby zmiany innego redaktora. Zatrzask:
+  // wpis w cache bywa sprzed minut, więc ekran pokazywałby cudze rozmiary
+  // sprzed zmiany. Zatrzask:
   // edytor bierze dane RAZ - późniejszy refetch (także nieudany) nie cofa
   // niezapisanej edycji ani nie odmontowuje tabeli.
   const fresh = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
@@ -87,7 +90,9 @@ function FontSizesPage() {
 
 function FontScaleEditor({ initial }: { initial: FontScaleValue }) {
   const { t } = useTranslation();
-  const save = useSaveFontScale();
+  const canSave = useCanSaveSettings("editor");
+  const [base, setBase] = useState<FontScaleValue>(initial);
+  const save = useSaveFontScale(base);
   const idBase = useId();
   const [draft, setDraft] = useState<FontScaleValue>(initial);
   // Surowy tekst wierszy w edycji. `null` = przeglądarka ma w polu tekst,
@@ -132,28 +137,37 @@ function FontScaleEditor({ initial }: { initial: FontScaleValue }) {
     const clean = normalizeFontScale(draft);
     setEdits({});
     setDraft(clean);
-    save.mutate(clean);
+    save.mutate(clean, {
+      onSuccess: (saved) => {
+        setBase(saved);
+        // Wiersze zmienione w innej karcie wchodzą na ekran; edycje zrobione
+        // w trakcie zapisu zostają.
+        setDraft(
+          (current) => mergeEdits(saved, clean, current, { dropMissing: true }) as FontScaleValue,
+        );
+      },
+    });
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-3xl">
-          <h2 className="font-display text-2xl">{t("fontScale.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("fontScale.intro")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <RestoreDefaultsButton
-            onRestore={reset}
-            label={t("fontScale.reset")}
-            disabled={save.isPending}
-          />
-          <Button type="button" onClick={submit} disabled={save.isPending}>
-            <Save className="mr-2 h-4 w-4" />
-            {save.isPending ? t("fontScale.saving") : t("fontScale.save")}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t("fontScale.title")}
+        description={t("fontScale.intro")}
+        actions={
+          <>
+            <RestoreDefaultsButton
+              onRestore={reset}
+              label={t("fontScale.reset")}
+              disabled={save.isPending}
+            />
+            <Button type="button" onClick={submit} disabled={save.isPending || !canSave}>
+              <Save className="mr-2 h-4 w-4" />
+              {save.isPending ? t("fontScale.saving") : t("fontScale.save")}
+            </Button>
+          </>
+        }
+      />
 
       <div className="overflow-x-auto rounded-[6px] border border-border">
         <table className="w-full min-w-[720px] border-collapse text-left">

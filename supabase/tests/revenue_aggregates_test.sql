@@ -309,7 +309,7 @@ SELECT results_eq(
 SELECT is((SELECT r->'basis_mix' FROM res WHERE name = 'snap'), '{"catalog": 0.2, "provider": 0.8}'::jsonb,
   'migawka: podstawa kwot - 4/5 migawka operatora, 1/5 katalog (D-05 jawnie)');
 SELECT ok(
-  (SELECT r #> '{revenue_realized}' = '[{"currency": "EUR", "amount_minor": 900}, {"currency": "PLN", "amount_minor": 18400}]'::jsonb
+  (SELECT r #> '{revenue_realized}' = '[{"currency": "PLN", "amount_minor": 18400}, {"currency": "EUR", "amount_minor": 900}]'::jsonb
           AND r #> '{revenue_realized_orders}' = '[{"currency": "PLN", "amount_minor": 12500}]'::jsonb
      FROM res WHERE name = 'snap'),
   'migawka: przychód zrealizowany netto z dokumentów i z zamówień (bez sandboxu, mock i not)');
@@ -387,14 +387,15 @@ SELECT results_eq(
             ('subscription'::text, 'PLN'::text, 17800, 1900, 15900, 2) $$,
   'realizacja: kategorie i waluty, zwrot częściowy z zamówienia, bez sandboxu, mock i not korygujących');
 SELECT ok(
-  (SELECT r->'totals' = '[{"currency": "EUR", "net_minor": 900, "gross_minor": 900, "refunds_minor": 0}, {"currency": "PLN", "net_minor": 18400, "gross_minor": 20300, "refunds_minor": 1900}]'::jsonb
+  (SELECT r->'totals' = '[{"currency": "PLN", "net_minor": 18400, "gross_minor": 20300, "refunds_minor": 1900}, {"currency": "EUR", "net_minor": 900, "gross_minor": 900, "refunds_minor": 0}]'::jsonb
           AND r->'orders' = '[{"orders": 2, "currency": "PLN", "amount_minor": 12500}]'::jsonb
           AND (r->>'unknown_environment_documents')::int = 1
      FROM res WHERE name = 'realized'),
   'realizacja: sumy per waluta, zamówienia do uzgodnienia, dokument o nieznanym środowisku');
 SELECT is(
   (SELECT r #> '{revenue_realized}' FROM res WHERE name = 'snap'),
-  (SELECT jsonb_agg(jsonb_build_object('currency', t->>'currency', 'amount_minor', (t->>'net_minor')::bigint) ORDER BY t->>'currency')
+  (SELECT jsonb_agg(jsonb_build_object('currency', t->>'currency', 'amount_minor', (t->>'net_minor')::bigint)
+                    ORDER BY (t->>'net_minor')::bigint DESC, t->>'currency')
      FROM res, jsonb_array_elements(r -> 'totals') t WHERE name = 'realized'),
   'realizacja: migawka i RPC przychodu zrealizowanego dają te same liczby (jedna definicja)');
 

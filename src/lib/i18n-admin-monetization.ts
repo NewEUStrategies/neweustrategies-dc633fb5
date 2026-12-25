@@ -9,13 +9,21 @@ export const adminMonetizationPl = {
     dataError: "Nie udało się pobrać danych monetyzacji.",
     retentionError: "Nie udało się pobrać danych retencji.",
     dashboardLoading: "Ładowanie danych…",
+    dashboard: {
+      revenue: "Przychód netto (opłacone)",
+      ordersHint: "Opłacone: {{paid}} · złożone: {{total}}",
+      couponHint: "Rabat: {{discount}} · rezerwacje: {{reserved}}",
+      definition:
+        "Przychód i użycia kuponów: płatności produkcyjne z datą zapłaty w wybranym okresie, minus zwroty, każda waluta osobno.",
+      planScope: "Filtr planu zawęża tylko zamówienia i przychód.",
+      organizationScope: "Filtr organizacji zawęża tylko kupony i ich użycia.",
+    },
     title: "Monetyzacja",
     intro:
       "Wpłaty, przydziały członkostwa i linki prezentowe jednego najemcy. Rejestr jest zawężony do domeny, na której pracujesz.",
     loading: "Wczytywanie rejestru...",
     error: "Nie udało się wczytać rejestru.",
     retry: "Spróbuj ponownie",
-    tenantMissing: "Ta domena nie jest przypisana do żadnego najemcy - rejestr jest pusty.",
     environment: {
       label: "Środowisko",
       all: "Wszystkie",
@@ -24,7 +32,9 @@ export const adminMonetizationPl = {
       unknown: "Nieokreślone",
     },
     summary: {
-      paid: "Wpłaty rozliczone",
+      paid: "Wpłaty netto (produkcyjne)",
+      paidSandbox: "Wpłaty netto (testowe)",
+      refunds: "Zwroty: {{amount}}",
       donations: "Wpłaty łącznie",
       pending: "Oczekujące",
       grants: "Aktywne przydziały",
@@ -39,6 +49,7 @@ export const adminMonetizationPl = {
     empty: "Brak wierszy dla wybranego środowiska.",
     donations: {
       amount: "Kwota",
+      refunded: "Zwrot",
       status: "Status",
       donor: "Darczyńca",
       recurring: "Cykliczna",
@@ -84,13 +95,21 @@ export const adminMonetizationEn = {
     dataError: "Could not load monetization data.",
     retentionError: "Could not load retention data.",
     dashboardLoading: "Loading data…",
+    dashboard: {
+      revenue: "Net revenue (paid)",
+      ordersHint: "Paid: {{paid}} · placed: {{total}}",
+      couponHint: "Discount: {{discount}} · reservations: {{reserved}}",
+      definition:
+        "Revenue and coupon use: live payments paid within the selected period, minus refunds, each currency separately.",
+      planScope: "The plan filter narrows orders and revenue only.",
+      organizationScope: "The organisation filter narrows coupons and their use only.",
+    },
     title: "Monetisation",
     intro:
       "Donations, membership grants and gift links for a single tenant. The ledger is scoped to the domain you are working on.",
     loading: "Loading ledger...",
     error: "The ledger could not be loaded.",
     retry: "Try again",
-    tenantMissing: "This domain is not mapped to a tenant - the ledger is empty.",
     environment: {
       label: "Environment",
       all: "All",
@@ -99,7 +118,9 @@ export const adminMonetizationEn = {
       unknown: "Unspecified",
     },
     summary: {
-      paid: "Settled donations",
+      paid: "Net donations (live)",
+      paidSandbox: "Net donations (test)",
+      refunds: "Refunds: {{amount}}",
       donations: "Donations total",
       pending: "Pending",
       grants: "Active grants",
@@ -114,6 +135,7 @@ export const adminMonetizationEn = {
     empty: "No rows for the selected environment.",
     donations: {
       amount: "Amount",
+      refunded: "Refund",
       status: "Status",
       donor: "Donor",
       recurring: "Recurring",

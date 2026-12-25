@@ -8,12 +8,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 
 const Input = z.object({ invoiceIds: z.array(z.guid()).min(1).max(200) });
 
 export const notifyEventInvoicesIssued = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }) => {
     const { notifyIssuedInvoices } = await import("@/lib/events/eventInvoiceNotify.server");

@@ -14,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllAdminUsers } from "@/lib/admin/allUsers";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,7 @@ import {
   PROGRAM_SLUG_PATTERN,
   bindDraft,
   invalidateProgramReaders,
+  renameProgramOrToast,
   writeOrToast,
   type WriteResult,
 } from "@/lib/programs/adminForm";
@@ -289,10 +291,11 @@ function AdminResearchPrograms() {
       ),
     };
 
+    if (editing && !(await renameProgramOrToast(qc, editing, form.slug))) return;
     const saved = await writeOrToast(
       editing
-        ? supabase.from("research_programs").update(payload).eq("id", editing.id)
-        : supabase.from("research_programs").insert(payload),
+        ? supabase.from("research_programs").update(payload).eq("id", editing.id).select("id")
+        : supabase.from("research_programs").insert(payload).select("id"),
     );
     if (!saved) return;
     toast.success(tp("saved"));
@@ -308,7 +311,10 @@ function AdminResearchPrograms() {
       destructive: true,
     });
     if (!ok) return;
-    if (!(await writeOrToast(supabase.from("research_programs").delete().eq("id", p.id)))) return;
+    if (
+      !(await writeOrToast(supabase.from("research_programs").delete().eq("id", p.id).select("id")))
+    )
+      return;
     toast.success(tp("deleted"));
     invalidateProgramReaders(qc);
   };
@@ -387,10 +393,22 @@ function AdminResearchPrograms() {
                 <Users className="mr-1 h-4 w-4" />
                 {tp("content")}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => openEdit(p)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${t("admin.list.edit")}: ${lang === "pl" ? p.name_pl : p.name_en}`}
+                title={`${t("admin.list.edit")}: ${lang === "pl" ? p.name_pl : p.name_en}`}
+                onClick={() => openEdit(p)}
+              >
                 <Pencil className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => deleteProgram(p)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${t("admin.delete")}: ${lang === "pl" ? p.name_pl : p.name_en}`}
+                title={`${t("admin.delete")}: ${lang === "pl" ? p.name_pl : p.name_en}`}
+                onClick={() => deleteProgram(p)}
+              >
                 <Trash2 className="h-4 w-4" />
               </Button>
             </li>
@@ -545,7 +563,7 @@ function ResearchQuestionsEditor({
   value: { pl: string; en: string }[];
   onChange: (next: { pl: string; en: string }[]) => void;
 }) {
-  const { tp } = usePanelT();
+  const { t, tp } = usePanelT();
   const add = () => onChange([...value, { pl: "", en: "" }]);
   const update = (i: number, key: "pl" | "en", v: string) =>
     onChange(value.map((q, idx) => (idx === i ? { ...q, [key]: v } : q)));
@@ -575,7 +593,12 @@ function ResearchQuestionsEditor({
             value={q.en}
             onChange={(e) => update(i, "en", e.target.value)}
           />
-          <Button variant="ghost" onClick={() => remove(i)}>
+          <Button
+            variant="ghost"
+            aria-label={t("admin.delete")}
+            title={t("admin.delete")}
+            onClick={() => remove(i)}
+          >
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
@@ -649,7 +672,7 @@ function ManageContentDialog({ program, onClose }: { program: ProgramRow; onClos
 /* ----- Team members ----- */
 
 function MembersTab({ programId }: { programId: string }) {
-  const { tp, lang } = usePanelT();
+  const { t, tp, lang } = usePanelT();
   const write = useChildWrite("admin-rp-members", programId);
 
   const membersQ = useQuery({
@@ -691,11 +714,8 @@ function MembersTab({ programId }: { programId: string }) {
 
   const usersQ = useQuery({
     queryKey: ["admin-rp-user-options"],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_list_users");
-      if (error) throw error;
-      return (data ?? []) as { id: string; display_name: string | null; email: string | null }[];
-    },
+    queryFn: (): Promise<{ id: string; display_name: string | null; email: string | null }[]> =>
+      readAllAdminUsers(supabase),
   });
 
   const [draft, setDraft] = useState<MemberDraft>(EMPTY_MEMBER);
@@ -708,11 +728,14 @@ function MembersTab({ programId }: { programId: string }) {
   const addMember = () => {
     if (!draft.profile_id) return;
     void write(
-      supabase.from("research_program_members").insert({
-        ...draft,
-        program_id: programId,
-        sort_order: members.length + 1,
-      }),
+      supabase
+        .from("research_program_members")
+        .insert({
+          ...draft,
+          program_id: programId,
+          sort_order: members.length + 1,
+        })
+        .select("profile_id"),
       () => setDraft(EMPTY_MEMBER),
     );
   };
@@ -725,7 +748,8 @@ function MembersTab({ programId }: { programId: string }) {
         .from("research_program_members")
         .delete()
         .eq("program_id", programId)
-        .eq("profile_id", profileId),
+        .eq("profile_id", profileId)
+        .select("profile_id"),
     );
 
   const toggleLead = (profileId: string, next: boolean) =>
@@ -734,7 +758,8 @@ function MembersTab({ programId }: { programId: string }) {
         .from("research_program_members")
         .update({ is_lead: next })
         .eq("program_id", programId)
-        .eq("profile_id", profileId),
+        .eq("profile_id", profileId)
+        .select("profile_id"),
     );
 
   return (
@@ -781,10 +806,20 @@ function MembersTab({ programId }: { programId: string }) {
             )}
             <span className="flex-1" />
             <div className="flex items-center gap-2">
-              <Switch checked={m.is_lead} onCheckedChange={(v) => toggleLead(m.profile_id, v)} />
+              <Switch
+                aria-label={tp("members.lead")}
+                checked={m.is_lead}
+                onCheckedChange={(v) => toggleLead(m.profile_id, v)}
+              />
               <span className="text-xs">{tp("members.lead")}</span>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => removeMember(m.profile_id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("admin.delete")}
+              title={t("admin.delete")}
+              onClick={() => removeMember(m.profile_id)}
+            >
               <Trash2 className="h-4 w-4" />
             </Button>
           </li>
@@ -828,17 +863,20 @@ function ProjectsTab({ programId }: { programId: string }) {
       return;
     }
     void write(
-      supabase.from("research_program_projects").insert({
-        ...draft,
-        program_id: programId,
-        sort_order: rows.length + 1,
-      }),
+      supabase
+        .from("research_program_projects")
+        .insert({
+          ...draft,
+          program_id: programId,
+          sort_order: rows.length + 1,
+        })
+        .select("id"),
       () => setDraft(EMPTY_PROJECT),
     );
   };
 
   const removeProject = (id: string) =>
-    void write(supabase.from("research_program_projects").delete().eq("id", id));
+    void write(supabase.from("research_program_projects").delete().eq("id", id).select("id"));
 
   return (
     <div className="grid gap-4 py-4">
@@ -895,7 +933,13 @@ function ProjectsTab({ programId }: { programId: string }) {
                 </p>
               )}
             </div>
-            <Button variant="ghost" size="sm" onClick={() => removeProject(p.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("admin.delete")}
+              title={t("admin.delete")}
+              onClick={() => removeProject(p.id)}
+            >
               <Trash2 className="h-4 w-4" />
             </Button>
           </li>
@@ -908,7 +952,7 @@ function ProjectsTab({ programId }: { programId: string }) {
 /* ----- Partners ----- */
 
 function PartnersTab({ programId }: { programId: string }) {
-  const { tp } = usePanelT();
+  const { t, tp } = usePanelT();
   const write = useChildWrite("admin-rp-partners", programId);
 
   const q = useQuery({
@@ -931,17 +975,20 @@ function PartnersTab({ programId }: { programId: string }) {
   const add = () => {
     if (!draft.name.trim()) return;
     void write(
-      supabase.from("research_program_partners").insert({
-        ...draft,
-        program_id: programId,
-        sort_order: rows.length + 1,
-      }),
+      supabase
+        .from("research_program_partners")
+        .insert({
+          ...draft,
+          program_id: programId,
+          sort_order: rows.length + 1,
+        })
+        .select("id"),
       () => setDraft(EMPTY_PARTNER),
     );
   };
 
   const remove = (id: string) =>
-    void write(supabase.from("research_program_partners").delete().eq("id", id));
+    void write(supabase.from("research_program_partners").delete().eq("id", id).select("id"));
 
   return (
     <div className="grid gap-4 py-4">
@@ -963,7 +1010,13 @@ function PartnersTab({ programId }: { programId: string }) {
               <img src={p.logo_url} alt="" className="h-8 w-8 rounded object-contain" />
             )}
             <span className="flex-1 truncate">{p.name}</span>
-            <Button variant="ghost" size="sm" onClick={() => remove(p.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("admin.delete")}
+              title={t("admin.delete")}
+              onClick={() => remove(p.id)}
+            >
               <Trash2 className="h-4 w-4" />
             </Button>
           </li>
@@ -976,7 +1029,7 @@ function PartnersTab({ programId }: { programId: string }) {
 /* ----- Curated items (flagship posts / podcasts / events) ----- */
 
 function ItemsTab({ programId }: { programId: string }) {
-  const { tp } = usePanelT();
+  const { t, tp } = usePanelT();
   const write = useChildWrite("admin-rp-items", programId);
 
   const q = useQuery({
@@ -1003,20 +1056,23 @@ function ItemsTab({ programId }: { programId: string }) {
     if (!target) return;
     const type = draft.item_type;
     void write(
-      supabase.from("research_program_items").insert({
-        program_id: programId,
-        item_type: type,
-        post_id: type === "flagship_post" ? target : null,
-        podcast_id: type === "podcast" ? target : null,
-        event_id: type === "event" ? target : null,
-        sort_order: rows.length + 1,
-      }),
+      supabase
+        .from("research_program_items")
+        .insert({
+          program_id: programId,
+          item_type: type,
+          post_id: type === "flagship_post" ? target : null,
+          podcast_id: type === "podcast" ? target : null,
+          event_id: type === "event" ? target : null,
+          sort_order: rows.length + 1,
+        })
+        .select("id"),
       () => setDraft((d) => ({ ...d, target: "" })),
     );
   };
 
   const remove = (id: string) =>
-    void write(supabase.from("research_program_items").delete().eq("id", id));
+    void write(supabase.from("research_program_items").delete().eq("id", id).select("id"));
 
   return (
     <div className="grid gap-4 py-4">
@@ -1049,7 +1105,13 @@ function ItemsTab({ programId }: { programId: string }) {
             <code className="flex-1 truncate text-xs">
               {it.post_id ?? it.podcast_id ?? it.event_id}
             </code>
-            <Button variant="ghost" size="sm" onClick={() => remove(it.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("admin.delete")}
+              title={t("admin.delete")}
+              onClick={() => remove(it.id)}
+            >
               <Trash2 className="h-4 w-4" />
             </Button>
           </li>

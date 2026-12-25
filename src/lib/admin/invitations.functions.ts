@@ -1,7 +1,8 @@
 // System zaproszeń użytkowników.
 //
-// Publiczne server functions (wszystkie chronione requireSupabaseAuth +
-// weryfikacja roli admin/super_admin per tenant wywołującego):
+// Publiczne server functions (wszystkie za middleware `requireAdmin`: rola
+// admin/super_admin w najemcy wywołującego ORAZ drugi składnik, gdy konto go
+// ma - te funkcje zakładają konta i oddają hasła tymczasowe):
 //
 //   - previewTeamImport(pageSlug)   - parsuje builder_data strony i zwraca
 //                                     listę osób z widgetów team-member wraz z
@@ -31,19 +32,23 @@ import { invitationCopy } from "@/lib/locale/invitation";
 import { replaceStrokeLetters } from "@/lib/text/strokeLetters";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/integrations/supabase/require-staff";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { readAllAdminUsers } from "@/lib/admin/allUsers";
+import { readAllByKey } from "@/lib/crm/keysetPages";
 import { fetchEntityBodiesForEdit } from "@/lib/content/entityBodiesForEdit";
 import {
   invitationIntro,
   invitationScope,
   tierRankByPriceId,
 } from "@/lib/email-templates/invitationScope";
+import { roleGrantFor, type WithdrawalResult } from "@/lib/admin/invitationRoleGrant";
 import {
   ACCOUNT_CREATE_FAILED,
   EMAIL_SUPPRESSED,
   INVITABLE_ROLES,
+  INVITATION_REVOKED,
   INVITATION_ROLE_NOT_ALLOWED,
   INVITATION_TARGET_UNAVAILABLE,
   appMetadataProvisionedEmail,
@@ -56,6 +61,7 @@ import {
 
 type AppRole = Database["public"]["Enums"]["app_role"];
 type InviteMode = Database["public"]["Enums"]["invitation_mode"];
+type InvitationRow = Database["public"]["Tables"]["user_invitations"]["Row"];
 
 /**
  * Cel `ON CONFLICT` zapisu roli. MUSI być dokładnie zbiorem kolumn indeksu
@@ -141,6 +147,10 @@ function generateTempPassword(): string {
   return out;
 }
 
+/**
+ * Najemca wywołującego dla handlera (middleware go nie przekazuje) i druga
+ * kontrola roli. Drugiego składnika NIE sprawdza - to robi `requireAdmin`.
+ */
 async function assertAdmin(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -274,7 +284,7 @@ export interface TeamImportCandidate extends TeamMemberDraft {
 }
 
 export const previewTeamImport = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ pageSlug: z.string().min(1) }).parse(input))
   .handler(async ({ data, context }): Promise<{ candidates: TeamImportCandidate[] }> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
@@ -285,9 +295,8 @@ export const previewTeamImport = createServerFn({ method: "POST" })
     // Sprawdź istniejące konta po e-mailu (przez RPC admin_list_users -
     // jedyne uprawnione miejsce zwracające e-maile).
     const emails = drafts.map((d) => d.email);
-    const { data: users } = await context.supabase.rpc("admin_list_users");
     const byEmail = new Map<string, string>();
-    for (const u of (users ?? []) as { id: string; email: string | null }[]) {
+    for (const u of await readAllAdminUsers(context.supabase)) {
       if (u.email) byEmail.set(u.email.toLowerCase(), u.id);
     }
 
@@ -320,7 +329,7 @@ const InviteItemSchema = z.object({
 });
 
 export const createInvitations = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ items: z.array(InviteItemSchema).min(1).max(200) }).parse(input))
   .handler(
     async ({ data, context }): Promise<{ created: number; skipped: number; ids: string[] }> => {
@@ -605,6 +614,13 @@ async function performSend(
       ? pinnedAccountId
       : null;
 
+  // Ponowienie wycofanego nadałoby odebraną rolę z powrotem - także z akcji
+  // zbiorczej, która bierze najnowsze zaproszenie osoby. Aktywacja konta roli
+  // nie nadaje, więc jej wiersz wolno użyć ponownie.
+  if (inv.status === "revoked" && activationFor === null) {
+    return { ok: false, email, error: INVITATION_REVOKED };
+  }
+
   // Wynik zapisu statusu jest czytany: zaproszenie, które zostaje w `pending`
   // mimo odmowy, wygląda w panelu jak „jeszcze nie wysłane", a nie jak błąd.
   async function markFailed(lastError: string): Promise<void> {
@@ -838,10 +854,20 @@ async function performSend(
       );
       if (authorWriteError) throw new Error(`author_write_failed:${authorWriteError.message}`);
 
+      // Ślad idzie PRZED rolą (`invitationRoleGrant.ts`): rola bez śladu
+      // zostałaby na koncie po wycofaniu zaproszenia.
+      const { grant, isNew } = roleGrantFor(meta, authUserId, inv.role);
+      if (isNew) {
+        const { error: grantWriteError } = await supabase
+          .from("user_invitations")
+          .update({ metadata: { ...meta, role_grant: grant } as never })
+          .eq("id", invitationId);
+        if (grantWriteError) throw new Error(`role_write_failed:${grantWriteError.message}`);
+      }
       const { error: roleWriteError } = await supabaseAdmin
         .from("user_roles")
         .upsert(
-          { user_id: authUserId, role: inv.role, tenant_id: inv.tenant_id },
+          { id: grant.id, user_id: authUserId, role: inv.role, tenant_id: inv.tenant_id },
           { onConflict: USER_ROLES_CONFLICT_TARGET, ignoreDuplicates: true },
         );
       if (roleWriteError) throw new Error(`role_write_failed:${roleWriteError.message}`);
@@ -1045,7 +1071,7 @@ async function performSend(
 }
 
 export const sendInvitation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ id: z.guid() }).parse(input))
   .handler(async ({ data, context }): Promise<SendResult> => {
     await assertAdmin(context.supabase, context.userId);
@@ -1058,7 +1084,7 @@ export const sendInvitation = createServerFn({ method: "POST" })
  * samej ścieżki wysyłki i atomowego limitu co ekran zaproszeń.
  */
 export const sendActivationEmailForUser = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ userId: z.guid() }).parse(input))
   .handler(async ({ data, context }): Promise<SendResult> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
@@ -1147,7 +1173,7 @@ export const sendActivationEmailForUser = createServerFn({ method: "POST" })
   });
 
 export const sendInvitationsBulk = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ ids: z.array(z.guid()).min(1).max(100) }).parse(input))
   .handler(async ({ data, context }): Promise<{ results: SendResult[] }> => {
     await assertAdmin(context.supabase, context.userId);
@@ -1167,7 +1193,7 @@ export const sendInvitationsBulk = createServerFn({ method: "POST" })
 // (po created_at DESC). Adresy bez zaproszenia trafiają do `missing`, żeby
 // UI pokazał, dla kogo nie było co ponowić.
 export const resendInvitationsForEmails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) =>
     z
       .object({
@@ -1208,16 +1234,23 @@ export const resendInvitationsForEmails = createServerFn({ method: "POST" })
   });
 
 export const revokeInvitation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ id: z.guid() }).parse(input))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    const { error } = await context.supabase
-      .from("user_invitations")
-      .update({ status: "revoked" })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+  .handler(async ({ data, context }): Promise<WithdrawalResult> => {
+    const { tenantId } = await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { withdrawInvitation } = await import("@/lib/admin/invitationWithdrawal.server");
+    return withdrawInvitation(
+      {
+        admin: supabaseAdmin,
+        session: context.supabase,
+        tenantId,
+        actorId: context.userId,
+        loadAccount: (id) => getPinnedAccount(supabaseAdmin, id),
+        newPassword: generateTempPassword,
+      },
+      data.id,
+    );
   });
 
 // ---------- link widgets ---------------------------------------------------
@@ -1229,7 +1262,7 @@ interface LinkResult {
 }
 
 export const linkTeamWidgets = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ pageSlug: z.string().min(1) }).parse(input))
   .handler(async ({ data, context }): Promise<LinkResult> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
@@ -1239,13 +1272,8 @@ export const linkTeamWidgets = createServerFn({ method: "POST" })
     const emails = drafts.map((d) => d.email);
     if (emails.length === 0) return { updated: 0, matched: 0, unmatched: [] };
 
-    const { data: users } = await context.supabase.rpc("admin_list_users");
     const byEmail = new Map<string, { id: string; slug: string | null }>();
-    for (const u of (users ?? []) as {
-      id: string;
-      email: string | null;
-      slug: string | null;
-    }[]) {
+    for (const u of await readAllAdminUsers(context.supabase)) {
       if (u.email) byEmail.set(u.email.toLowerCase(), { id: u.id, slug: u.slug });
     }
 
@@ -1290,16 +1318,22 @@ export const linkTeamWidgets = createServerFn({ method: "POST" })
   });
 
 export const listInvitations = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data, error } = await context.supabase
-      .from("user_invitations")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (error) throw new Error(error.message);
-    return { invitations: data ?? [] };
+    // Ekran liczy statusy z tej listy, więc ucięty odczyt dawał fałszywe
+    // liczby, a najstarsze oczekujące zaproszenia znikały bez śladu.
+    const invitations = await readAllByKey<InvitationRow>(
+      (row) => row.id,
+      (after, limit) => {
+        const page = context.supabase.from("user_invitations").select("*");
+        return (after === null ? page : page.gt("id", after)).order("id").limit(limit);
+      },
+    );
+    invitations.sort(
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? -1 : 1),
+    );
+    return { invitations };
   });
 
 // ---------- provision (bez wysyłki maili) ----------------------------------
@@ -1337,7 +1371,7 @@ interface ProvisionResult {
 const INVITATION_LOOKUP_CHUNK_SIZE = 50;
 
 export const provisionTeamMembers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) =>
     z
       .object({
@@ -1358,9 +1392,8 @@ export const provisionTeamMembers = createServerFn({ method: "POST" })
     // Jeden katalog kont na całe wywołanie - patrz `createAuthDirectory`.
     const lookupAccount = createAuthDirectory(supabaseAdmin);
 
-    const { data: users } = await context.supabase.rpc("admin_list_users");
     const byEmail = new Map<string, string>();
-    for (const u of (users ?? []) as { id: string; email: string | null }[]) {
+    for (const u of await readAllAdminUsers(context.supabase)) {
       if (u.email) byEmail.set(u.email.toLowerCase(), u.id);
     }
 
@@ -1666,7 +1699,7 @@ export interface CrmCompanyOption {
 
 /** Podpowiedzi organizacji z CRM (tenant wywołującego, admin-only). */
 export const searchCrmCompanies = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ q: z.string().max(120).optional() }).parse(input))
   .handler(async ({ data, context }): Promise<{ companies: CrmCompanyOption[] }> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
@@ -1685,7 +1718,7 @@ export const searchCrmCompanies = createServerFn({ method: "POST" })
 
 /** Tworzy organizację w CRM, jeśli jeszcze jej nie ma (dedup po nazwie). */
 export const createCrmCompany = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((input) => z.object({ name: z.string().min(2).max(200) }).parse(input))
   .handler(async ({ data, context }): Promise<CrmCompanyOption> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);

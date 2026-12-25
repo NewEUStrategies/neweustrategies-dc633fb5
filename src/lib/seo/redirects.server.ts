@@ -101,6 +101,13 @@ const REDIRECT_INDEX_BUDGET_MS = 1_500;
  * żadnego sygnału. Koszt czasu ogranicza dziś termin wyżej, nie limit.
  */
 const REDIRECT_ROW_LIMIT = 5000;
+
+/**
+ * Strona odczytu reguł. PostgREST oddaje najwyżej 1000 wierszy na zapytanie
+ * i tnie większy `.limit()` bez błędu: przy samym limicie 5 000 reguły od
+ * tysiąca pierwszej nie działały, a ostrzeżenie o limicie nigdy nie padało.
+ */
+const REDIRECT_PAGE_SIZE = 1000;
 const cache = new Map<string, CachedIndex>();
 const inflight = new Map<string, Promise<RedirectIndex>>();
 let sharedSnapshotsAllowed = true;
@@ -128,7 +135,7 @@ export function invalidateRedirectCache(): void {
 function isRedirectRules(value: unknown): value is RedirectRule[] {
   return (
     Array.isArray(value) &&
-    value.length <= 5000 &&
+    value.length <= REDIRECT_ROW_LIMIT &&
     value.every(
       (row) =>
         row &&
@@ -140,6 +147,45 @@ function isRedirectRules(value: unknown): value is RedirectRule[] {
         [301, 302, 307, 308, 410].includes(row.status_code),
     )
   );
+}
+
+interface RulesPage<Row> {
+  data: Row[] | null;
+  error: unknown;
+  count?: number | null;
+}
+
+/**
+ * Reguły ze wszystkich stron, do `REDIRECT_ROW_LIMIT`. Pierwsza strona niesie
+ * dokładny COUNT, więc tenant z tysiącem reguł nadal płaci jeden round-trip,
+ * a większy dwa (dalsze strony lecą równolegle, w tym samym terminie). Krokiem
+ * jest liczba wierszy ODDANYCH przez bazę: mniejszy limit API nie zrobi dziury.
+ * Błąd którejkolwiek strony to błąd całości, nie indeks bez części reguł.
+ * `wholeOnly`: zbiór na limicie wraca jako `data: null` już po pierwszej stronie.
+ */
+async function readRulePages<Row>(
+  readPage: (from: number, to: number) => PromiseLike<RulesPage<Row>>,
+  { wholeOnly = false }: { wholeOnly?: boolean } = {},
+): Promise<{ data: Row[] | null; error: unknown }> {
+  const first = await readPage(0, REDIRECT_PAGE_SIZE - 1);
+  if (first.error || !first.data) return { data: null, error: first.error };
+  const step = first.data.length;
+  const total = first.count ?? step;
+  if (wholeOnly && total >= REDIRECT_ROW_LIMIT) return { data: null, error: null };
+  const end = Math.min(total, REDIRECT_ROW_LIMIT);
+  const starts: number[] = [];
+  for (let from = step; step > 0 && from < end; from += step) starts.push(from);
+  const rest = await Promise.all(
+    starts.map((from) => readPage(from, Math.min(from + step, REDIRECT_ROW_LIMIT) - 1)),
+  );
+  const rows = [...first.data];
+  for (const page of rest) {
+    if (page.error || !page.data) {
+      return { data: null, error: page.error ?? new Error("redirect rules page came back empty") };
+    }
+    rows.push(...page.data);
+  }
+  return { data: rows, error: null };
 }
 
 async function loadIndexForTenant(tenantId: string): Promise<CachedIndex> {
@@ -156,12 +202,15 @@ async function loadIndexForTenant(tenantId: string): Promise<CachedIndex> {
     }
     const { supabaseAdmin } = await loadAdminClient();
     const settled = await settleWithinBudget(
-      supabaseAdmin
-        .from("redirects")
-        .select("id, source_path, target_path, status_code")
-        .eq("tenant_id", tenantId)
-        .eq("is_enabled", true)
-        .limit(REDIRECT_ROW_LIMIT),
+      readRulePages((from, to) =>
+        supabaseAdmin
+          .from("redirects")
+          .select("id, source_path, target_path, status_code", { count: "exact" })
+          .eq("tenant_id", tenantId)
+          .eq("is_enabled", true)
+          .order("id")
+          .range(from, to),
+      ),
       REDIRECT_INDEX_BUDGET_MS,
     );
     if (settled === BUDGET_LAPSED) return degradedIndex(tenantId, "timeout");
@@ -301,16 +350,21 @@ async function readEnabledRulesOfAllTenants(): Promise<ColdRulesOutcome> {
   try {
     const { supabaseAdmin } = await loadAdminClient();
     const settled = await settleWithinBudget(
-      supabaseAdmin
-        .from("redirects")
-        .select("id, source_path, target_path, status_code, tenant_id")
-        .eq("is_enabled", true)
-        .limit(REDIRECT_ROW_LIMIT),
+      readRulePages(
+        (from, to) =>
+          supabaseAdmin
+            .from("redirects")
+            .select("id, source_path, target_path, status_code, tenant_id", { count: "exact" })
+            .eq("is_enabled", true)
+            .order("id")
+            .range(from, to),
+        { wholeOnly: true },
+      ),
       REDIRECT_INDEX_BUDGET_MS,
     );
     if (settled === BUDGET_LAPSED) return { kind: "timeout" };
     const { data, error } = settled;
-    if (error || !data || data.length >= REDIRECT_ROW_LIMIT) return { kind: "unusable" };
+    if (error || !data) return { kind: "unusable" };
     return { kind: "rows", at: Date.now(), rows: data };
   } catch {
     // Bez ostrzeżenia: zejście per tenant zaloguje błąd, jeśli się powtórzy.
@@ -588,7 +642,7 @@ export async function resolveRedirectForRequest(request: Request): Promise<{
   if (coldRead) adoptColdRulesRead(tenant.id, coldRead);
   const index = await getIndexForTenant(tenant.id);
   if (index.exact.size === 0 && index.wildcards.length === 0) return null;
-  const hit = matchRedirectForPath(index, url.pathname, url.search);
+  const hit = matchRedirectForPath(index, url.pathname, url.search, [url.hostname]);
   if (!hit) return null;
   if (method === "GET") scheduleRedirectHit(hit.entryRule.id);
   if (hit.gone) return { target: "", status: 410 };

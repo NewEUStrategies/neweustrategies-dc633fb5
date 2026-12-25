@@ -1,142 +1,164 @@
-// Rejestr monetyzacji - warstwa danych (server-only, klucz serwisowy).
+// Rejestr monetyzacji - warstwa danych.
 //
-// IZOLACJA NAJEMCY. Wszystkie trzy zapytania są twardo zawężone do `tenant_id`
-// podanego przez WOŁAJĄCEGO SERWEROWEGO - a ten bierze go z bramki
-// `assertAdmin`, czyli z profilu administratora, nie z ładunku i nie z hosta.
+// SUMY I STRONY LICZY BAZA (`admin_monetization_ledger`). Wcześniej moduł
+// czytał 50 ostatnich wierszy każdej tabeli i z nich liczył kafle: kwoty,
+// liczniki i filtr środowiska dotyczyły wycinka, a zwroty nie były odjęte.
 //
-// Wcześniej moduł rozstrzygał najemcę sam, z hosta żądania. To była DRUGA
-// granica obok tej, po której autoryzowała się rola: admin obszaru A na
-// domenie obszaru B przechodził bramkę w A i dostawał pełny rejestr B
-// (nadania, linki podarunkowe, adresy darczyńców). Host może być wyłącznie
-// kontrolą spójności (`assertCallerTenantMatchesHost`), nigdy źródłem zakresu.
-// Pusty najemca = pusty rejestr (nigdy „wszystko").
-//
-// FILTR ŚRODOWISKA jest domenowy i mieszka w `model.ts`; tutaj tylko go
-// stosujemy, żeby ta sama reguła obowiązywała w teście jednostkowym i na
-// produkcji.
+// IZOLACJA NAJEMCY. RPC woła klient ZALOGOWANEGO administratora: rolę i najemcę
+// bierze baza z tej sesji, więc zakresu nie da się podać ani ładunkiem, ani
+// hostem. Bramka `assertAdmin` (rola + zgodność hosta) stoi przed odczytem.
 import {
-  filterLedger,
   normalizeEnvironment,
-  summarizeLedger,
   type DonationLedgerRow,
   type EnvironmentFilter,
   type GiftLinkLedgerRow,
   type GrantLedgerRow,
-  type MonetizationLedger,
+  type MonetizationLedgerRows,
+  type MonetizationSection,
   type MonetizationSummary,
 } from "@/lib/admin/monetization/model";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
-export interface MonetizationLedgerResult extends MonetizationLedger {
+export type MonetizationLedgerPage = MonetizationLedgerRows & {
   environment: EnvironmentFilter;
+  /** Liczba wierszy sekcji po filtrze - podstawa stronicowania. */
+  total: number;
   summary: MonetizationSummary;
-  /** `false` gdy wołający nie ma rozstrzygniętego najemcy - panel mówi to wprost. */
-  tenantResolved: boolean;
+};
+
+interface LedgerRpcResult {
+  total: number;
+  rows: unknown[];
+  summary: {
+    paid_totals: {
+      currency: string;
+      net_minor: number;
+      refunds_minor: number;
+      count: number;
+    }[];
+    donation_count: number;
+    pending_count: number;
+    active_grants: number;
+    active_gift_links: number;
+  };
 }
 
-const MAX_LIMIT = 200;
-
-async function admin() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
+interface DonationRpcRow {
+  id: string;
+  amount_minor: number;
+  refunded_minor: number | null;
+  currency: string;
+  status: string;
+  recurring: boolean;
+  donor_email: string | null;
+  environment: string | null;
+  created_at: string;
+  paid_at: string | null;
 }
 
-function clampLimit(limit: number): number {
-  return Math.min(Math.max(Math.trunc(limit), 1), MAX_LIMIT);
+interface GrantRpcRow {
+  id: string;
+  user_id: string;
+  tier_key: string;
+  source: string;
+  note: string | null;
+  environment: string | null;
+  starts_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
 }
 
-export const EMPTY_LEDGER: MonetizationLedger = { donations: [], grants: [], giftLinks: [] };
+interface GiftLinkRpcRow {
+  id: string;
+  code: string;
+  post_id: string;
+  created_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  redemption_count: number;
+  max_redemptions: number;
+}
+
+const toDonation = (row: DonationRpcRow): DonationLedgerRow => ({
+  id: row.id,
+  amountCents: row.amount_minor,
+  refundedCents: row.refunded_minor ?? 0,
+  currency: row.currency,
+  status: row.status,
+  recurring: row.recurring,
+  donorEmail: row.donor_email,
+  environment: normalizeEnvironment(row.environment),
+  createdAt: row.created_at,
+  paidAt: row.paid_at,
+});
+
+const toGrant = (row: GrantRpcRow): GrantLedgerRow => ({
+  id: row.id,
+  userId: row.user_id,
+  tierKey: row.tier_key,
+  source: row.source,
+  note: row.note,
+  environment: normalizeEnvironment(row.environment),
+  startsAt: row.starts_at,
+  expiresAt: row.expires_at,
+  revokedAt: row.revoked_at,
+  createdAt: row.created_at,
+});
+
+const toGiftLink = (row: GiftLinkRpcRow): GiftLinkLedgerRow => ({
+  id: row.id,
+  code: row.code,
+  postId: row.post_id,
+  createdAt: row.created_at,
+  expiresAt: row.expires_at,
+  revokedAt: row.revoked_at,
+  redemptionCount: row.redemption_count,
+  maxRedemptions: row.max_redemptions,
+});
+
+function toRows(section: MonetizationSection, rows: unknown[]): MonetizationLedgerRows {
+  if (section === "donations") return { section, rows: (rows as DonationRpcRow[]).map(toDonation) };
+  if (section === "grants") return { section, rows: (rows as GrantRpcRow[]).map(toGrant) };
+  return { section, rows: (rows as GiftLinkRpcRow[]).map(toGiftLink) };
+}
 
 export async function loadMonetizationLedger(input: {
+  /** Klient sesji administratora z `context.supabase` - nigdy serwisowy. */
+  client: RpcCallable;
   environment: EnvironmentFilter;
-  limit: number;
-  /** WYMAGANY - z bramki `assertAdmin` (profil wołającego), nigdy z ładunku. */
-  tenantId: string;
-}): Promise<MonetizationLedgerResult> {
-  const now = new Date();
-  const tenantId = input.tenantId;
-  // Bezpiecznik: pusta wartość NIGDY nie ma znaczyć „wszyscy najemcy".
-  if (!tenantId) {
-    return {
-      ...EMPTY_LEDGER,
-      environment: input.environment,
-      summary: summarizeLedger(EMPTY_LEDGER, now),
-      tenantResolved: false,
-    };
+  section: MonetizationSection;
+  page: number;
+  pageSize: number;
+}): Promise<MonetizationLedgerPage> {
+  const { data, error } = await input.client.rpc("admin_monetization_ledger", {
+    p_environment: input.environment,
+    p_section: input.section,
+    p_limit: input.pageSize,
+    p_offset: (input.page - 1) * input.pageSize,
+  });
+  if (error) throw new Error(error.message);
+  const result = data as LedgerRpcResult | null;
+  // Pusta odpowiedź to nie pusty rejestr - panel ma pokazać błąd, nie zera.
+  if (!result || !Array.isArray(result.rows)) {
+    throw new Error("admin_monetization_ledger: unexpected_shape");
   }
-
-  const limit = clampLimit(input.limit);
-  const supabase = await admin();
-
-  const [donationsRes, grantsRes, linksRes] = await Promise.all([
-    supabase
-      .from("donations")
-      .select(
-        "id,amount_cents,currency,status,recurring,donor_email,environment,created_at,paid_at",
-      )
-      .eq("tenant_id", tenantId)
-      .order("created_at", { ascending: false })
-      .limit(limit),
-    supabase
-      .from("membership_grants")
-      .select(
-        "id,user_id,tier_key,source,note,source_donation_id,starts_at,expires_at,revoked_at,created_at",
-      )
-      .eq("tenant_id", tenantId)
-      .order("created_at", { ascending: false })
-      .limit(limit),
-    supabase
-      .from("post_gift_links")
-      .select("id,code,post_id,created_at,expires_at,revoked_at,redemption_count,max_redemptions")
-      .eq("tenant_id", tenantId)
-      .order("created_at", { ascending: false })
-      .limit(limit),
-  ]);
-
-  if (donationsRes.error) throw new Error(donationsRes.error.message);
-  if (grantsRes.error) throw new Error(grantsRes.error.message);
-  if (linksRes.error) throw new Error(linksRes.error.message);
-
-  const donations: DonationLedgerRow[] = (donationsRes.data ?? []).map((row) => ({
-    id: row.id,
-    amountCents: row.amount_cents,
-    currency: row.currency,
-    status: row.status,
-    recurring: row.recurring,
-    donorEmail: row.donor_email,
-    environment: normalizeEnvironment(row.environment),
-    createdAt: row.created_at,
-    paidAt: row.paid_at,
-  }));
-
-  const grants: GrantLedgerRow[] = (grantsRes.data ?? []).map((row) => ({
-    id: row.id,
-    userId: row.user_id,
-    tierKey: row.tier_key,
-    source: row.source,
-    note: row.note,
-    sourceDonationId: row.source_donation_id,
-    startsAt: row.starts_at,
-    expiresAt: row.expires_at,
-    revokedAt: row.revoked_at,
-    createdAt: row.created_at,
-  }));
-
-  const giftLinks: GiftLinkLedgerRow[] = (linksRes.data ?? []).map((row) => ({
-    id: row.id,
-    code: row.code,
-    postId: row.post_id,
-    createdAt: row.created_at,
-    expiresAt: row.expires_at,
-    revokedAt: row.revoked_at,
-    redemptionCount: row.redemption_count,
-    maxRedemptions: row.max_redemptions,
-  }));
-
-  const filtered = filterLedger({ donations, grants, giftLinks }, input.environment);
+  const { summary } = result;
   return {
-    ...filtered,
+    ...toRows(input.section, result.rows),
     environment: input.environment,
-    summary: summarizeLedger(filtered, now),
-    tenantResolved: true,
+    total: result.total,
+    summary: {
+      paidTotals: summary.paid_totals.map((total) => ({
+        currency: total.currency,
+        netCents: total.net_minor,
+        refundsCents: total.refunds_minor,
+        count: total.count,
+      })),
+      donationCount: summary.donation_count,
+      pendingCount: summary.pending_count,
+      activeGrants: summary.active_grants,
+      activeGiftLinks: summary.active_gift_links,
+    },
   };
 }

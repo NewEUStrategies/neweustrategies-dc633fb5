@@ -5,7 +5,7 @@
 // w „Segmentach", i w „Warstwach", i w „FAQ"), że kolejność odczytu jest ta
 // sama, co u klienta, i że panel prowadzi do pozostałych modułów monetyzacji.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import {
   membershipTier,
@@ -229,14 +229,17 @@ describe("AdminPricingWorkspace - powiązane moduły monetyzacji", () => {
     expect(hrefsOf()).toContain("/admin/revenue");
   });
 
-  it('sygnał Diagnostyki cennika (`surface="pricing"`) w nagłówku panelu', async () => {
+  it('sygnał Diagnostyki cennika (`surface="pricing"`) nad zakładkami panelu', async () => {
     renderWithQueryClient(<AdminPricingWorkspace />);
 
     await waitFor(() => expect(screen.getByText("individual")).toBeInTheDocument());
     const mount = screen.getByTestId("revenue-signal-mount");
     expect(mount).toHaveAttribute("data-surface", "pricing");
     expect(mount).toHaveAttribute("data-variant", "bar");
-    expect(mount.closest("header")).not.toBeNull();
+    // Nad zakładkami, więc widać go niezależnie od tego, którą otworzył link.
+    expect(
+      mount.compareDocumentPosition(screen.getByRole("tablist")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("nagłówek mówi, czym jest ten panel", async () => {
@@ -258,8 +261,24 @@ describe("AdminPricingWorkspace - odmowa odczytu", () => {
     });
     renderWithQueryClient(<AdminPricingWorkspace />);
 
-    await waitFor(() => expect(chain.chainsFor("pricing_audiences")).toHaveLength(1));
-    expect(screen.queryByText("individual")).not.toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("adminPricing.loadError");
+    expect(screen.queryByText("adminPricing.audiences.empty")).not.toBeInTheDocument();
+
+    chain.setResponse("pricing_audiences", ok([pricingAudience()]));
+    fireEvent.click(within(alert).getByRole("button"));
+    expect(await screen.findByText("individual")).toBeInTheDocument();
+  });
+
+  it("bez katalogu warstw segmentów nie da się usunąć - nie wiadomo, czy są puste", async () => {
+    chain.setResponse("membership_tiers", {
+      data: null,
+      error: Object.assign(new Error("permission denied"), { name: "PostgrestError" }),
+    });
+    renderWithQueryClient(<AdminPricingWorkspace />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminPricing.loadError");
+    expect(screen.queryByRole("button", { name: "adminPricing.audiences.deleteTitle" })).toBeNull();
   });
 
   it("pusty katalog daje ogłoszony komunikat, nie milczącą stronę", async () => {

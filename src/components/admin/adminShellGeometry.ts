@@ -71,19 +71,17 @@ export type AdminSidebarMode = "auto" | "expanded" | "collapsed";
 
 export function isAdminSidebarCompact({
   isEditRoute,
-  isNarrow = false,
   style,
   mode = "auto",
   hasExtras = false,
 }: {
   isEditRoute: boolean;
-  isNarrow?: boolean;
   style: SidebarStyle | null | undefined;
   mode?: AdminSidebarMode;
   hasExtras?: boolean;
 }): boolean {
   if (mode !== "auto") return mode === "collapsed";
-  return ((isEditRoute || isNarrow) && !hasExtras) || isCompactSidebarStyle(style);
+  return (isEditRoute && !hasExtras) || isCompactSidebarStyle(style);
 }
 
 /** Korzeń powłoki. `flex` dokłada dopiero obecność paska (patrz niżej). */
@@ -102,9 +100,15 @@ export function adminShellRootClass(hideSidebar: boolean): string {
  * Rama paska BEZ szerokości - tło, krawędź, przyklejenie i jeden ekran
  * wysokości. `sidebar-shell` jest tu istotne: `styles.css` wiesza na tej klasie
  * przejście szerokości, a wariant `style-2` jej krawędź.
+ *
+ * `max-sm:hidden`: na telefonie nawigacja stoi w SZUFLADZIE otwieranej z paska
+ * kontekstu. Wcześniej zostawała kolumna 48 px samych ikon (dymki z nazwami
+ * wymagają najechania, którego dotyk nie ma), a rozwinięta zabierała 45%
+ * ekranu nad treścią. Decyzja jest w CSS, nie w `matchMedia`: serwer nie zna
+ * szerokości okna, a klasa daje ten sam wynik w szkielecie i w powłoce.
  */
 export const ADMIN_SIDEBAR_FRAME_CLASS =
-  "bg-card border-r border-border flex flex-col sticky top-0 self-start h-screen max-h-screen sidebar-shell";
+  "max-sm:hidden bg-card border-r border-border flex flex-col sticky top-0 self-start h-screen max-h-screen sidebar-shell";
 
 /** Szerokości paska: rozwinięty 14 rem, zwinięty 3 rem. */
 export const ADMIN_SIDEBAR_WIDTH_CLASS = { expanded: "w-56", compact: "w-12" } as const;
@@ -136,11 +140,19 @@ export function adminSidebarBrandRowClass(compact: boolean): string {
 export const ADMIN_SIDEBAR_SEARCH_BOX_CLASS = "p-2 border-b border-border";
 
 /** Wysokość samego pola wyszukiwania. */
-export const ADMIN_SIDEBAR_SEARCH_FIELD_CLASS = "h-7";
+export const ADMIN_SIDEBAR_SEARCH_FIELD_CLASS = "h-8";
 
-/** Trasy, na których powłoka oddaje treści cały oddech (własny pas narzędzi). */
-export function isAdminThemeOptionsRoute(path: string): boolean {
-  return path.startsWith("/admin/theme-options");
+/**
+ * Pasek kontekstu nad treścią (okruszki, „Utwórz", na telefonie menu). Stoi
+ * w powłoce I w szkielecie, bo jego wysokość przesuwa całą treść. Edytory go
+ * nie mają: tam pion liczą własne paski narzędzi.
+ */
+export const ADMIN_CONTEXT_BAR_CLASS =
+  "flex h-11 items-center gap-2 border-b border-border/60 bg-card/60 px-3 pointer-coarse:h-13 lg:px-5";
+
+/** Czy trasa pokazuje pasek kontekstu. Na telefonie edytor też go potrzebuje. */
+export function adminContextBarVisibilityClass(isEditRoute: boolean): string {
+  return isEditRoute ? "sm:hidden" : "";
 }
 
 /**
@@ -158,20 +170,17 @@ export function adminContentColumnClass(input: {
 }
 
 /**
- * Padding treści - TRZY rozłączne warianty, i to jest druga (cichsza) połowa
- * parytetu. Szkielet rysował dotąd `p-4 md:p-6`, a powłoka na tych samych
- * trasach `px-3 py-4 lg:px-5 lg:py-6` (albo `p-2` w edytorze): każdy ekran
- * panelu przesuwał się więc przy podmianie o 4-16 px w poziomie, na KAŻDEJ
- * trasie naraz, niezależnie od wariantu paska.
+ * Padding treści. Ta sama funkcja karmi szkielet i powłokę, bo różnica choćby
+ * 4 px przesuwa każdy ekran w chwili podmiany.
+ *
+ * `--admin-pad-*` powtarza te same liczby dla elementów, które mają dojść do
+ * krawędzi treści (zakładki sekcji w `AdminSectionNav`): ujemny margines liczony
+ * ze zmiennej nie rozjedzie się z paddingiem na trasach edytorów.
  */
-export function adminContentPaddingClass(input: {
-  isEditRoute: boolean;
-  isThemeOptions: boolean;
-}): string {
-  const { isEditRoute, isThemeOptions } = input;
-  if (isEditRoute) return "p-2";
-  if (isThemeOptions) return "w-full py-4 lg:py-6 pl-3 lg:pl-4 pr-4 lg:pr-6";
-  return "w-full px-3 py-4 lg:px-5 lg:py-6";
+export function adminContentPaddingClass(input: { isEditRoute: boolean }): string {
+  return input.isEditRoute
+    ? "p-2 [--admin-pad-x:0.5rem] [--admin-pad-y:0.5rem]"
+    : "w-full px-3 py-4 [--admin-pad-x:0.75rem] [--admin-pad-y:1rem] lg:px-5 lg:py-6 lg:[--admin-pad-x:1.25rem] lg:[--admin-pad-y:1.5rem]";
 }
 
 /**

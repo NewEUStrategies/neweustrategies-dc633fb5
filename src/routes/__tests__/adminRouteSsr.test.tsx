@@ -49,6 +49,10 @@ vi.mock("@/hooks/useAuth", () => ({
   },
 }));
 
+// Konto bez drugiego składnika: prośba o kod ma własny test (`AdminStepUpGate`),
+// a prawdziwy moduł dociągnąłby tu klienta Supabase.
+vi.mock("@/lib/auth/mfa", () => ({ isMfaChallengeRequired: async () => false }));
+
 vi.mock("@/components/admin/AdminShell", async () => {
   const { createElement } = await import("react");
   return {
@@ -88,7 +92,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return {
     ...actual,
     useRouterState: <T,>({ select }: { select: (state: unknown) => T }): T =>
-      select({ location: { pathname: h.pathname } }),
+      select({ location: { pathname: h.pathname }, matches: [{ routeId: "/admin" }] }),
     useNavigate: () => () => Promise.resolve(),
     Outlet: () => createElement("div", { "data-testid": "admin-outlet" }),
   };

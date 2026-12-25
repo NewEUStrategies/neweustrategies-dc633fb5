@@ -59,6 +59,15 @@ export const ACCOUNT_CREATE_FAILED = "account_create_failed";
  */
 export const EMAIL_SUPPRESSED = "email_suppressed";
 
+/** Wysyłka wycofanego zaproszenia - nadałaby z powrotem odebraną rolę. */
+export const INVITATION_REVOKED = "invitation_revoked";
+
+// Wycofanie zaproszenia (`invitationWithdrawal.server.ts`).
+export const INVITATION_NOT_FOUND = "invitation_not_found";
+export const INVITATION_ALREADY_ACCEPTED = "invitation_already_accepted";
+/** Status zmieniony, ale rola albo link mogły zostać - trzeba ponowić. */
+export const INVITATION_WITHDRAWAL_INCOMPLETE = "invitation_withdrawal_incomplete";
+
 /** Przyczyna odmowy - wyłącznie dla typów i testów; nigdy w odpowiedzi ani w `last_error`. */
 export type InviteRefusalReason =
   | "pinned_account_missing"

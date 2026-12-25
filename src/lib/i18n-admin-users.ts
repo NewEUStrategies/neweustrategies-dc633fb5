@@ -85,6 +85,10 @@ const pl = {
     subscription2: "Subskrypcja",
     signUser: "Zaloguj jako tego użytkownika",
     results: "Brak wyników",
+    noMatch: "Nikt nie pasuje do szukanego tekstu i filtrów.",
+    listFailed: "Nie udało się wczytać listy użytkowników.",
+    subscriptionsFailed:
+      "Nie udało się odczytać subskrypcji, więc kolumna i filtry subskrypcji są niepełne.",
     couldUpdateBadge: "Nie udało się zmienić odznaki",
     askExpertButtonOnProfile: 'Przycisk "Zapytanie do eksperta" na profilu tego użytkownika.',
     verifiedAt: "Zweryfikowany {{at}}",
@@ -154,6 +158,12 @@ const pl = {
       "Ten adres jest zablokowany po odbiciu albo zgłoszeniu wiadomości, więc zaproszenie nie zostało wysłane. Dopóki blokada trwa, ponowienie nie pomoże - poproś o inny adres.",
     invitationErrDirectoryUnavailable:
       "Nie udało się sprawdzić katalogu kont, więc zaproszenie nie zostało wysłane. Spróbuj ponownie za chwilę.",
+    invitationErrRevoked: "To zaproszenie zostało wycofane. Wyślij tej osobie nowe.",
+    invitationErrNotFound: "Tego zaproszenia już nie ma. Odśwież listę.",
+    invitationErrAlreadyAccepted:
+      "Ta osoba przyjęła już zaproszenie, więc nie można go wycofać. Rolę zmienisz na karcie użytkownika.",
+    invitationErrWithdrawalIncomplete:
+      "Nie udało się wycofać zaproszenia do końca: rola albo link mogą nadal działać. Wycofaj je ponownie.",
     invitationErrGeneric:
       "Nie udało się wysłać zaproszenia. Spróbuj ponownie albo skontaktuj się z administratorem platformy.",
     yes: "Tak",
@@ -169,6 +179,9 @@ const pl = {
     deleteAccountConfirmPlaceholder: "adres e-mail konta",
     deleteAccountSubmit: "Usuń na stałe",
     deleteAccountDone: "Konto zostało usunięte.",
+    mfaRequired:
+      "Ta operacja wymaga potwierdzenia drugim składnikiem (MFA). Wyloguj się i zaloguj ponownie z kodem z aplikacji uwierzytelniającej, a potem spróbuj jeszcze raz.",
+    adminRoleRequired: "To może zrobić tylko administrator.",
     accountErrOutsideTenant:
       "To konto nie należy do Twojej organizacji, więc nie możesz nim zarządzać. Poproś administratora właściwej organizacji.",
     accountErrSelfDelete:
@@ -253,6 +266,10 @@ const en = {
     subscription2: "Subscription",
     signUser: "Sign in as this user",
     results: "No results",
+    noMatch: "Nobody matches the search and filters.",
+    listFailed: "The user list could not be loaded.",
+    subscriptionsFailed:
+      "Subscriptions could not be read, so the subscription column and filters are incomplete.",
     couldUpdateBadge: "Could not update the badge",
     askExpertButtonOnProfile: 'The "Ask the expert" button on this user\'s profile.',
     verifiedAt: "Verified on {{at}}",
@@ -321,6 +338,12 @@ const en = {
       "This address is blocked after a bounce or a complaint, so the invitation wasn't sent. Retrying won't help while the block lasts - ask for another address.",
     invitationErrDirectoryUnavailable:
       "The account directory couldn't be checked, so the invitation wasn't sent. Try again in a moment.",
+    invitationErrRevoked: "This invitation has been revoked. Send this person a new one.",
+    invitationErrNotFound: "This invitation no longer exists. Refresh the list.",
+    invitationErrAlreadyAccepted:
+      "This person has already accepted the invitation, so it can't be revoked. You can change the role on the user page.",
+    invitationErrWithdrawalIncomplete:
+      "The invitation wasn't fully revoked: the role or the link may still work. Revoke it again.",
     invitationErrGeneric:
       "The invitation couldn't be sent. Try again or contact a platform administrator.",
     yes: "Yes",
@@ -336,6 +359,9 @@ const en = {
     deleteAccountConfirmPlaceholder: "account e-mail address",
     deleteAccountSubmit: "Delete permanently",
     deleteAccountDone: "The account has been deleted.",
+    mfaRequired:
+      "This action needs second-factor (MFA) verification. Sign out and sign in again with the code from your authenticator app, then try again.",
+    adminRoleRequired: "Only an administrator can do this.",
     accountErrOutsideTenant:
       "This account does not belong to your organisation, so you cannot manage it. Ask an administrator of that organisation.",
     accountErrSelfDelete:

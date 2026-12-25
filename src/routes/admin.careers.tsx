@@ -1,10 +1,9 @@
-import { adminPageHead } from "@/lib/adminPageHead";
-import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Admin "Rekrutacja": skrzynka zgłoszeń ze strony /zatrudniamy.
 // Zgłoszenia trafiają do `contact_messages` (form_id = "careers") razem z
 // polami rekrutacyjnymi w kolumnie `custom`, a równolegle są synchronizowane
 // do CRM (`crm_upsert_from_form`) - tutaj pokazujemy status tej synchronizacji
 // i link do karty leada.
+import { confirmDialog } from "@/lib/appDialogs";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Archive,
-  BriefcaseBusiness,
+  ArrowLeft,
   Check,
   ExternalLink,
   FileText,
@@ -21,7 +20,13 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
+import { AdminFilterChips } from "@/components/admin/molecules/AdminFilterChips";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { supabase } from "@/integrations/supabase/client";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,8 +59,8 @@ import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 export const Route = createFileRoute("/admin/careers")({
   head: () =>
     adminPageHead(
-      "Recruitment",
-      "Review recruitment applications and messages. New European Strategies administration.",
+      "Rekrutacja",
+      "Zgłoszenia kandydatów: etap procesu, ocena, CV i dziennik decyzji.",
     ),
   component: AdminCareersPage,
 });
@@ -65,6 +70,11 @@ interface CareersDict {
   subtitle: string;
   filter: { open: string; all: string; archived: string };
   search: string;
+  loading: string;
+  loadError: string;
+  refresh: string;
+  back: string;
+  statusLabel: string;
   empty: string;
   pickOne: string;
   role: string;
@@ -76,12 +86,14 @@ interface CareersDict {
   crm: string;
   crmSynced: string;
   crmMissing: string;
+  crmError: string;
   crmOpen: string;
   reply: string;
   markRead: string;
   archive: string;
   unarchive: string;
   archived: string;
+  restored: string;
   none: string;
   cv: string;
   cvOpen: string;
@@ -98,6 +110,7 @@ interface CareersDict {
   nextStep: string;
   history: string;
   historyEmpty: string;
+  historyError: string;
   noPipeline: string;
   remove: string;
   removeConfirm: string;
@@ -128,6 +141,11 @@ const PL: CareersDict = {
   subtitle: "Zgłoszenia ze strony „Dołącz do zespołu” (/zatrudniamy).",
   filter: { open: "Nowe", all: "Wszystkie", archived: "Archiwum" },
   search: "Szukaj: imię, e-mail, rola…",
+  loading: "Ładowanie zgłoszeń…",
+  loadError: "Nie udało się wczytać zgłoszeń.",
+  refresh: "Odśwież",
+  back: "Wróć do listy",
+  statusLabel: "Status zgłoszenia",
   empty: "Brak zgłoszeń.",
   pickOne: "Wybierz zgłoszenie z listy.",
   role: "Rola",
@@ -139,12 +157,14 @@ const PL: CareersDict = {
   crm: "CRM",
   crmSynced: "Zsynchronizowano z CRM",
   crmMissing: "Brak leada w CRM",
+  crmError: "Nie sprawdzono CRM",
   crmOpen: "Otwórz w CRM",
   reply: "Odpowiedz",
   markRead: "Oznacz jako przeczytane",
   archive: "Archiwizuj",
   unarchive: "Przywróć",
   archived: "Zarchiwizowano",
+  restored: "Przywrócono",
   cv: "CV",
   cvOpen: "Otwórz CV",
   cvMissing: "Brak CV",
@@ -160,6 +180,7 @@ const PL: CareersDict = {
   nextStep: "Następny krok",
   history: "Dziennik decyzji",
   historyEmpty: "Brak zmian etapu.",
+  historyError: "Nie udało się wczytać dziennika.",
   noPipeline: "Brak wiersza procesu dla tego zgłoszenia.",
   remove: "Usuń zgłoszenie",
   removeConfirm: "Usunąć zgłoszenie wraz z CV i historią procesu? Tego nie da się cofnąć.",
@@ -194,6 +215,11 @@ const EN: CareersDict = {
   subtitle: "Applications from the “Join the team” page (/zatrudniamy).",
   filter: { open: "New", all: "All", archived: "Archive" },
   search: "Search: name, e-mail, role…",
+  loading: "Loading applications…",
+  loadError: "Could not load the applications.",
+  refresh: "Refresh",
+  back: "Back to the list",
+  statusLabel: "Application status",
   empty: "No applications.",
   pickOne: "Pick an application from the list.",
   role: "Role",
@@ -205,12 +231,14 @@ const EN: CareersDict = {
   crm: "CRM",
   crmSynced: "Synced with CRM",
   crmMissing: "No CRM lead",
+  crmError: "CRM not checked",
   crmOpen: "Open in CRM",
   reply: "Reply",
   markRead: "Mark as read",
   archive: "Archive",
   unarchive: "Restore",
   archived: "Archived",
+  restored: "Restored",
   cv: "CV",
   cvOpen: "Open CV",
   cvMissing: "No CV",
@@ -226,6 +254,7 @@ const EN: CareersDict = {
   nextStep: "Next step",
   history: "Decision log",
   historyEmpty: "No stage changes yet.",
+  historyError: "Could not load the log.",
   noPipeline: "No pipeline row for this application.",
   remove: "Delete application",
   removeConfirm:
@@ -320,7 +349,7 @@ function FutureConsentBadge({
     const legacy =
       pipeline.futureConsentBasis === "legacy_form" ? ` (${labels.consentLegacy})` : "";
     return (
-      <Badge className="text-[10px]">
+      <Badge className="text-[11px] font-medium">
         {labels.consentActive.replace("{date}", date(pipeline.futureConsentUntil))}
         {legacy}
       </Badge>
@@ -333,7 +362,7 @@ function FutureConsentBadge({
         ? labels.consentExpired.replace("{date}", date(pipeline.futureConsentUntil))
         : labels.consentNone;
   return (
-    <Badge variant="outline" className="text-[10px]">
+    <Badge variant="outline" className="text-[11px] font-medium">
       {text}
     </Badge>
   );
@@ -395,7 +424,7 @@ function CvAccess({
           window.open(signed, "_blank", "noopener,noreferrer");
         }}
       >
-        <FileText className="mr-1.5 h-3.5 w-3.5" />
+        <FileText />
         {fileName || labels.cvOpen}
       </Button>
     );
@@ -404,7 +433,7 @@ function CvAccess({
   return (
     <Button size="sm" variant="outline" asChild>
       <a href={url} target="_blank" rel="noopener noreferrer">
-        <FileText className="mr-1.5 h-3.5 w-3.5" />
+        <FileText />
         {labels.cvOpen}
       </a>
     </Button>
@@ -441,6 +470,8 @@ function AdminCareersPage() {
   const {
     data: rows = [],
     isLoading,
+    isError,
+    isFetching,
     refetch,
   } = useQuery({
     queryKey: ["admin-career-applications", filter],
@@ -536,7 +567,11 @@ function AdminCareersPage() {
 
   const current = filtered.find((r) => r.id === selected) ?? null;
 
-  const { data: lead } = useQuery({
+  const {
+    data: lead,
+    isSuccess: leadChecked,
+    isError: leadFailed,
+  } = useQuery({
     queryKey: ["admin-career-lead", current?.email ?? ""],
     enabled: Boolean(current?.email),
     queryFn: async () => {
@@ -575,6 +610,8 @@ function AdminCareersPage() {
       // rozjeżdżało się między dwiema skrzynkami do końca sesji.
       qc.invalidateQueries({ queryKey: ["admin-contact-messages"] });
     },
+    // Cicha odmowa zostawiała zgłoszenie w kolejce „Nowe" bez śladu porażki.
+    onError: (error: Error) => toast.error(error.message),
   });
 
   useEffect(() => {
@@ -594,7 +631,7 @@ function AdminCareersPage() {
   }, [current?.id]);
 
   /** Dziennik decyzji - tabela jest read-only dla klienta, wpisy robi trigger. */
-  const { data: events = [] } = useQuery({
+  const { data: events = [], isError: eventsFailed } = useQuery({
     queryKey: ["admin-career-events", current?.pipeline?.id ?? ""],
     enabled: Boolean(current?.pipeline?.id),
     queryFn: async () => {
@@ -694,44 +731,45 @@ function AdminCareersPage() {
   ];
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-center gap-2">
-        <BriefcaseBusiness className="h-5 w-5 text-brand" />
-        <div>
-          <h1 className="text-xl font-semibold">{L.title}</h1>
-          <p className="text-xs text-muted-foreground">{L.subtitle}</p>
-        </div>
-      </header>
+    <>
+      <AdminPageHeader title={L.title} description={L.subtitle} />
 
-      <div className="grid gap-3 md:grid-cols-[320px_1fr]">
-        <aside className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
+      {/* Telefon: albo lista, albo zgłoszenie - jedno pod drugim chowało kartę
+          pod całą listą i wybór wyglądał na martwy przycisk. */}
+      <div className="grid gap-3 md:grid-cols-[320px_minmax(0,1fr)]">
+        <aside
+          className={cn(
+            "flex-col overflow-hidden rounded-md border border-border bg-card md:flex",
+            current ? "hidden" : "flex",
+          )}
+        >
           <div className="flex items-center gap-1 border-b border-border p-2">
-            {(["open", "all", "archived"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={`rounded-[6px] px-2 py-1 text-[11px] ${
-                  filter === f ? "bg-brand text-brand-foreground" : "hover:bg-muted"
-                }`}
-              >
-                {L.filter[f]}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="ml-auto p-1 text-muted-foreground hover:text-foreground"
+            <AdminFilterChips
+              label={L.statusLabel}
+              options={(["open", "all", "archived"] as const).map((id) => ({
+                id,
+                label: L.filter[id],
+              }))}
+              value={filter}
+              onChange={setFilter}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto"
               onClick={() => void refetch()}
-              aria-label="Refresh"
+              aria-label={L.refresh}
+              title={L.refresh}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-            </button>
+              <RefreshCw className={isFetching ? "animate-spin" : undefined} />
+            </Button>
           </div>
           <div className="space-y-2 border-b border-border p-2">
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={L.search}
+              aria-label={L.search}
               className="text-xs"
             />
             <AdminSelect
@@ -740,7 +778,7 @@ function AdminCareersPage() {
               onChange={(e) =>
                 setStageFilter(e.target.value as "all" | "open" | "closed" | "pool" | CareerStage)
               }
-              className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+              className="w-full rounded-md border border-input bg-background px-2 text-xs"
             >
               <option value="all">{L.stageFilterAll}</option>
               <option value="open">{L.stageFilterOpen}</option>
@@ -753,16 +791,27 @@ function AdminCareersPage() {
               ))}
             </AdminSelect>
           </div>
-          <ul className="max-h-[70vh] flex-1 divide-y divide-border overflow-y-auto">
-            {isLoading && <li className="p-3 text-xs text-muted-foreground">…</li>}
-            {!isLoading && filtered.length === 0 && (
-              <li className="p-3 text-xs italic text-muted-foreground">{L.empty}</li>
+          <ul className="m-0 max-h-[70vh] flex-1 list-none divide-y divide-border overflow-y-auto p-0">
+            {isLoading && <li className="p-3 text-xs text-muted-foreground">{L.loading}</li>}
+            {isError && (
+              <li>
+                <AdminLoadError
+                  className="p-3 text-xs"
+                  message={L.loadError}
+                  retrying={isFetching}
+                  onRetry={() => void refetch()}
+                />
+              </li>
+            )}
+            {!isLoading && !isError && filtered.length === 0 && (
+              <li className="p-3 text-xs text-muted-foreground">{L.empty}</li>
             )}
             {filtered.map((m) => (
               <li key={m.id}>
                 <button
                   type="button"
                   onClick={() => setSelected(m.id)}
+                  aria-current={selected === m.id ? "true" : undefined}
                   className={`w-full px-3 py-2 text-left hover:bg-muted/60 ${
                     selected === m.id ? "bg-muted" : ""
                   }`}
@@ -770,16 +819,16 @@ function AdminCareersPage() {
                   <div className="flex items-center gap-2">
                     {!m.read_at && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />}
                     <span className="flex-1 truncate text-xs font-medium">{m.name}</span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
                       {new Date(m.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                  <p className="m-0 mt-0.5 truncate text-[11px] text-muted-foreground">
                     {m.custom.role_label || m.subject || m.email}
                   </p>
                   {m.pipeline && (
                     <span
-                      className={`mt-1 inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
+                      className={`mt-1 inline-flex h-5 items-center rounded-md px-1.5 text-[11px] font-medium leading-none ${
                         CAREER_STAGE_STYLE[m.pipeline.stage]
                       }`}
                     >
@@ -788,7 +837,7 @@ function AdminCareersPage() {
                   )}
                   {m.pipeline && needsReview(m.pipeline, new Date(), reviewDays) && (
                     <span
-                      className="ml-1 mt-1 inline-flex h-4 items-center rounded-[6px] border border-destructive/40 px-1.5 text-[10px] font-medium text-destructive"
+                      className="ml-1 mt-1 inline-flex h-5 items-center rounded-md border border-destructive/40 px-1.5 text-[11px] font-medium leading-none text-destructive"
                       title={L.needsReviewHint}
                     >
                       {L.needsReview}
@@ -796,7 +845,7 @@ function AdminCareersPage() {
                   )}
                   {m.pipeline && isInCandidatePool(m.pipeline) && (
                     <span
-                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
+                      className={`ml-1 mt-1 inline-flex h-5 items-center rounded-md px-1.5 text-[11px] font-medium leading-none ${CAREER_STAGE_STYLE.screening}`}
                     >
                       {L.poolUntil.replace(
                         "{date}",
@@ -812,32 +861,49 @@ function AdminCareersPage() {
           </ul>
         </aside>
 
-        <section className="min-h-[60vh] rounded-md border border-border bg-card p-4">
-          {!current && <p className="text-sm text-muted-foreground">{L.pickOne}</p>}
+        <section
+          className={cn(
+            "min-w-0 rounded-md border border-border bg-card p-4 md:min-h-[60vh]",
+            !current && "hidden md:block",
+          )}
+        >
+          {current ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 mb-2 md:hidden"
+              onClick={() => setSelected(null)}
+            >
+              <ArrowLeft />
+              {L.back}
+            </Button>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">{L.pickOne}</p>
+          )}
           {current && (
             <div className="space-y-4">
               <header className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold">{current.name}</h2>
-                  <p className="text-xs text-muted-foreground">
+                <div className="min-w-0">
+                  <h2 className="m-0 break-words text-base font-semibold">{current.name}</h2>
+                  <p className="m-0 mt-0.5 break-words text-xs text-muted-foreground">
                     {current.email}
                     {current.phone ? ` · ${current.phone}` : ""} ·{" "}
                     {new Date(current.created_at).toLocaleString()}
                   </p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    <Badge variant="outline" className="text-[10px]">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    <Badge variant="outline" className="text-[11px] font-medium">
                       {current.lang.toUpperCase()}
                     </Badge>
                     {lead ? (
-                      <Badge className="text-[10px]">{L.crmSynced}</Badge>
-                    ) : (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {L.crmMissing}
+                      <Badge className="text-[11px] font-medium">{L.crmSynced}</Badge>
+                    ) : leadChecked || leadFailed ? (
+                      <Badge variant="secondary" className="text-[11px] font-medium">
+                        {leadFailed ? L.crmError : L.crmMissing}
                       </Badge>
-                    )}
+                    ) : null}
                     {current.pipeline && (
                       <span
-                        className={`inline-flex h-5 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
+                        className={`inline-flex h-5 items-center rounded-md px-1.5 text-[11px] font-medium leading-none ${
                           CAREER_STAGE_STYLE[current.pipeline.stage]
                         }`}
                       >
@@ -845,14 +911,26 @@ function AdminCareersPage() {
                       </span>
                     )}
                     {current.archived_at && (
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-[11px] font-medium">
                         {L.archived}
                       </Badge>
                     )}
                     {current.pipeline && (
                       <FutureConsentBadge pipeline={current.pipeline} labels={L} />
                     )}
-                    <Badge variant="outline" className="text-[10px]">
+                    {current.pipeline && needsReview(current.pipeline, new Date(), reviewDays) && (
+                      <Badge
+                        variant="secondary"
+                        className="text-[11px] font-medium"
+                        title={L.needsReviewHint}
+                      >
+                        {L.needsReview}
+                      </Badge>
+                    )}
+                  </div>
+                  {/* Całe zdanie, nie odznaka: mówi, czego nie wolno brać pod uwagę w ocenie. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <p className="m-0">
                       {!current.extraDataConsent
                         ? L.extraDataNo
                         : current.pipeline?.extraDataWithdrawnAt
@@ -861,7 +939,7 @@ function AdminCareersPage() {
                               new Date(current.pipeline.extraDataWithdrawnAt).toLocaleDateString(),
                             )
                           : L.extraDataYes}
-                    </Badge>
+                    </p>
                     {current.extraDataConsent &&
                       current.pipeline &&
                       !current.pipeline.extraDataWithdrawnAt &&
@@ -869,38 +947,40 @@ function AdminCareersPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-6 px-2 text-[10px]"
+                          className="px-2 text-[10px]"
                           disabled={withdrawExtraData.isPending}
-                          onClick={() => {
+                          onClick={async () => {
                             if (!current.pipeline) return;
-                            if (!window.confirm(L.extraDataWithdrawConfirm)) return;
+                            if (
+                              !(await confirmDialog({
+                                title: L.extraDataWithdrawConfirm,
+                                destructive: true,
+                                confirmLabel: L.extraDataWithdrawBtn,
+                              }))
+                            )
+                              return;
                             withdrawExtraData.mutate(current.pipeline.id);
                           }}
                         >
                           {L.extraDataWithdrawBtn}
                         </Button>
                       )}
-                    {current.pipeline && needsReview(current.pipeline, new Date(), reviewDays) && (
-                      <Badge variant="secondary" className="text-[10px]" title={L.needsReviewHint}>
-                        {L.needsReview}
-                      </Badge>
-                    )}
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <CvAccess custom={current.custom} labels={L} />
                   <Button size="sm" variant="outline" asChild>
                     <a
                       href={`mailto:${current.email}?subject=${encodeURIComponent(current.subject ?? L.title)}`}
                     >
-                      <Mail className="mr-1.5 h-3.5 w-3.5" />
+                      <Mail />
                       {L.reply}
                     </a>
                   </Button>
                   {lead ? (
                     <Button size="sm" variant="outline" asChild>
                       <Link to="/admin/crm/$id" params={{ id: lead.id }}>
-                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                        <ExternalLink />
                         {L.crmOpen}
                       </Link>
                     </Button>
@@ -916,40 +996,45 @@ function AdminCareersPage() {
                             archived_at: current.archived_at ? null : new Date().toISOString(),
                           },
                         },
-                        { onSuccess: () => toast.success(L.archived) },
+                        {
+                          onSuccess: () =>
+                            toast.success(current.archived_at ? L.restored : L.archived),
+                        },
                       );
                     }}
                   >
-                    {current.archived_at ? (
-                      <Check className="mr-1.5 h-3.5 w-3.5" />
-                    ) : (
-                      <Archive className="mr-1.5 h-3.5 w-3.5" />
-                    )}
+                    {current.archived_at ? <Check /> : <Archive />}
                     {current.archived_at ? L.unarchive : L.archive}
                   </Button>
                   <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-destructive hover:text-destructive"
+                    size="icon"
+                    variant="ghost"
+                    className="hover:text-destructive"
+                    aria-label={L.remove}
+                    title={L.remove}
                     disabled={removeApplication.isPending}
-                    onClick={() => {
-                      if (!window.confirm(L.removeConfirm)) return;
+                    onClick={async () => {
+                      if (
+                        !(await confirmDialog({
+                          title: L.removeConfirm,
+                          destructive: true,
+                          confirmLabel: L.remove,
+                        }))
+                      )
+                        return;
                       removeApplication.mutate(current.id);
                     }}
                   >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                    {L.remove}
+                    <Trash2 />
                   </Button>
                 </div>
               </header>
 
-              <dl className="grid gap-2 rounded-md border border-border/70 bg-muted/20 p-3 sm:grid-cols-2">
+              <dl className="m-0 grid gap-2 rounded-md border border-border/70 bg-muted/20 p-3 sm:grid-cols-2">
                 {rowsFor(current).map(([label, value]) => (
                   <div key={label} className="text-xs">
-                    <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {label}
-                    </dt>
-                    <dd className="mt-0.5 break-words text-foreground">{value}</dd>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="m-0 mt-0.5 break-words text-sm text-foreground">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -962,7 +1047,7 @@ function AdminCareersPage() {
                     <div className="min-w-[180px] flex-1">
                       <label
                         htmlFor="career-stage"
-                        className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground"
+                        className="mb-1 block text-xs font-medium text-muted-foreground"
                       >
                         {L.stage}
                       </label>
@@ -976,7 +1061,7 @@ function AdminCareersPage() {
                             stage_note: noteDraft.trim(),
                           })
                         }
-                        className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                        className="w-full rounded-md border border-input bg-background px-2 text-xs"
                       >
                         {CAREER_STAGES.map((st) => (
                           <option key={st} value={st}>
@@ -988,7 +1073,7 @@ function AdminCareersPage() {
                     <div className="w-28">
                       <label
                         htmlFor="career-rating"
-                        className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground"
+                        className="mb-1 block text-xs font-medium text-muted-foreground"
                       >
                         {L.rating}
                       </label>
@@ -1001,7 +1086,7 @@ function AdminCareersPage() {
                             rating: e.target.value === "" ? null : Number(e.target.value),
                           })
                         }
-                        className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                        className="w-full rounded-md border border-input bg-background px-2 text-xs"
                       >
                         <option value="">{L.ratingClear}</option>
                         {[1, 2, 3, 4, 5].map((n) => (
@@ -1018,7 +1103,7 @@ function AdminCareersPage() {
                   <div>
                     <label
                       htmlFor="career-note"
-                      className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground"
+                      className="mb-1 block text-xs font-medium text-muted-foreground"
                     >
                       {L.stageNote}
                     </label>
@@ -1032,17 +1117,17 @@ function AdminCareersPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {L.history}
-                    </h3>
-                    {events.length === 0 ? (
-                      <p className="mt-1 text-[11px] italic text-muted-foreground">
-                        {L.historyEmpty}
+                    <h3 className="m-0 text-sm font-semibold">{L.history}</h3>
+                    {eventsFailed ? (
+                      <p role="alert" className="m-0 mt-1 text-xs text-destructive">
+                        {L.historyError}
                       </p>
+                    ) : events.length === 0 ? (
+                      <p className="m-0 mt-1 text-xs text-muted-foreground">{L.historyEmpty}</p>
                     ) : (
-                      <ol className="mt-1 space-y-1">
+                      <ol className="m-0 mt-1 list-none space-y-1 p-0">
                         {events.map((ev) => (
-                          <li key={ev.id} className="text-[11px] text-muted-foreground">
+                          <li key={ev.id} className="text-xs text-muted-foreground">
                             <span className="text-foreground">
                               {stageLabel(ev.from_stage, adminLang) || L.none} →{" "}
                               {stageLabel(ev.to_stage, adminLang)}
@@ -1056,16 +1141,14 @@ function AdminCareersPage() {
                   </div>
                 </section>
               ) : (
-                <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive">
+                <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
                   {L.noPipeline}
                 </p>
               )}
 
               <div>
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {L.message}
-                </h3>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                <h3 className="m-0 text-sm font-semibold">{L.message}</h3>
+                <p className="m-0 mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                   {current.message}
                 </p>
               </div>
@@ -1073,6 +1156,6 @@ function AdminCareersPage() {
           )}
         </section>
       </div>
-    </div>
+    </>
   );
 }

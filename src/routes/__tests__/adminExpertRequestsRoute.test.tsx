@@ -79,6 +79,8 @@ function request(patch: Record<string, unknown> = {}): Record<string, unknown> {
     sender_name: "Jan Pytający",
     recipient_name: "Anna Ekspertka",
     decline_reason: null,
+    questions: ["Które towary są objęte sankcjami wtórnymi?"],
+    created_at: "2026-12-20T10:00:00.000Z",
     status: "pending",
     total_count: 1,
     ...patch,
@@ -147,8 +149,8 @@ describe("admin.expert-requests - dostęp", () => {
 
 describe("admin.expert-requests - tabela", () => {
   it.each([
-    ["pl", ["Nadawca i odbiorca", "Temat rozmowy", "Status", "Akcje"]],
-    ["en", ["Sender and recipient", "Subject", "Status", "Actions"]],
+    ["pl", ["Nadawca i odbiorca", "Temat rozmowy", "Wysłano", "Status", "Akcje"]],
+    ["en", ["Sender and recipient", "Subject", "Sent", "Status", "Actions"]],
   ])("nagłówki kolumn nazywają kolumny (%s)", async (language, expected) => {
     await i18n.changeLanguage(language);
     await mount();
@@ -166,6 +168,11 @@ describe("admin.expert-requests - tabela", () => {
     const row = rowOf("Sankcje wtórne a handel z Azją Centralną");
     expect(row).toHaveTextContent(`${pl.inbox.from} Jan Pytający`);
     expect(row).toHaveTextContent(`${pl.inbox.to} ${pl.unknownPerson}`);
+    expect(row.querySelector("time")).toHaveAttribute(
+      "datetime",
+      expect.stringContaining("2026-12-20"),
+    );
+    expect(row).toHaveTextContent("Które towary są objęte sankcjami wtórnymi?");
   });
 
   it("odrzucone zapytanie pokazuje powód", async () => {

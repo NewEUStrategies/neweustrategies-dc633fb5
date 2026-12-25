@@ -4,7 +4,7 @@
 // `/admin/companies/:id` renderowanego przez nadrzędny layout.
 // RLS scope'uje po tenancie (server functions używają `requireStaff`).
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useTranslation } from "react-i18next";
@@ -34,6 +34,8 @@ import { NewCompanyDialog } from "@/components/admin/crm/NewCompanyDialog";
 import { CompanyViewTabs, type SavedViewRow } from "@/components/admin/crm/CompanyViewTabs";
 import { CompanyColumnManager } from "@/components/admin/crm/CompanyColumnManager";
 import { CompanyFilterChips } from "@/components/admin/crm/CompanyFilterChips";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -108,6 +110,9 @@ export const Route = createFileRoute("/admin/companies/")({
   },
   component: AdminCompaniesPage,
 });
+
+/** Tyle wierszy dokłada „Pokaż więcej" - filtry, liczby i eksport obejmują wszystkie. */
+const ROWS_STEP = 100;
 
 const HUE_PALETTE = [210, 340, 32, 165, 262, 12, 195, 285, 55, 130];
 
@@ -192,23 +197,32 @@ function AdminCompaniesPage() {
   const deleteFn = useServerFn(deleteSavedView);
 
   const [search, setSearch] = useState("");
+  // Zapytanie po przerwie w pisaniu, a nie po każdej literze: odczyt obejmuje
+  // całą kartotekę.
+  const phrase = useDebouncedValue(search.trim(), 250);
+  const [shown, setShown] = useState(ROWS_STEP);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [config, setConfig] = useState<CompanyViewConfig>(DEFAULT_COMPANY_VIEW_CONFIG);
   const [activeViewId, setActiveViewId] = useState<string>(urlView ?? "builtin:all");
 
+  // Widok z adresu nakładamy RAZ. Lista widoków odświeża się po każdym zapisie
+  // i bez tego cofała ekran do konfiguracji z adresu, kasując bieżące filtry.
+  const appliedView = useRef<string | null>(null);
+
   const setActive = (id: string, cfg: CompanyViewConfig) => {
+    appliedView.current = id;
     setActiveViewId(id);
     setConfig(cfg);
-    void navigate({
+    return navigate({
       search: (prev: { company?: string; view?: string }) => ({ ...prev, view: id }),
       replace: true,
     });
   };
 
   const companiesQuery = useQuery({
-    queryKey: crmKeys.companiesList(search),
+    queryKey: crmKeys.companiesList(phrase),
     queryFn: async () => {
-      const res = await listFn({ data: { search: search || undefined, limit: 200 } });
+      const res = await listFn({ data: { search: phrase || undefined } });
       return JSON.parse(res.json) as CompanyRow[];
     },
     staleTime: 30_000,
@@ -223,31 +237,41 @@ function AdminCompaniesPage() {
     staleTime: 60_000,
   });
 
-  const saved = savedQuery.data ?? [];
+  const saved = useMemo(() => savedQuery.data ?? [], [savedQuery.data]);
 
   // Podnieś aktywny widok z URL jeśli udostępniony link zawiera zapisany id.
   useEffect(() => {
-    if (!urlView) return;
+    if (!urlView || appliedView.current === urlView) return;
     const builtin = BUILTIN_COMPANY_VIEWS.find((v) => v.id === urlView);
     if (builtin) {
+      appliedView.current = builtin.id;
       setActiveViewId(builtin.id);
       setConfig(builtin.config);
       return;
     }
     const s = saved.find((v) => v.id === urlView);
     if (s) {
+      appliedView.current = s.id;
       setActiveViewId(s.id);
       setConfig(parseCompanyViewConfig(s.config));
     }
   }, [urlView, saved]);
 
   const createView = useMutation({
-    mutationFn: async ({ name, isShared }: { name: string; isShared: boolean }) =>
-      upsertFn({ data: { entity: "company", name, config, is_shared: isShared } }),
-    onSuccess: async (res) => {
+    mutationFn: async (view: { name: string; isShared: boolean; config: CompanyViewConfig }) =>
+      upsertFn({
+        data: {
+          entity: "company",
+          name: view.name,
+          config: view.config,
+          is_shared: view.isShared,
+        },
+      }),
+    onSuccess: async (res, view) => {
       toast.success(t("Widok zapisany", "View saved"));
+      // Zapisany widok staje się aktywny razem ze swoimi filtrami i adresem.
+      if (res.id) await setActive(res.id, view.config);
       await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "company"] });
-      if (res.id) setActiveViewId(res.id);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -292,8 +316,7 @@ function AdminCompaniesPage() {
     onSuccess: async () => {
       toast.success(t("Widok usunięty", "View deleted"));
       await qc.invalidateQueries({ queryKey: ["admin", "saved-views", "company"] });
-      setActiveViewId("builtin:all");
-      setConfig(DEFAULT_COMPANY_VIEW_CONFIG);
+      await setActive("builtin:all", DEFAULT_COMPANY_VIEW_CONFIG);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -397,74 +420,61 @@ function AdminCompaniesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[92rem] space-y-4 p-4 lg:p-6">
-      {/* Header */}
-      <header className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary">
-            <Building2 className="h-4 w-4" aria-hidden />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold leading-tight">{t("Firmy", "Companies")}</h1>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                "Baza firm CRM z powiązanymi kontaktami i leadami",
-                "CRM company database with linked contacts and leads",
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Link to="/admin/crm">
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]">
-              <Users className="h-3.5 w-3.5" aria-hidden />
-              {t("CRM", "CRM")}
+      <AdminPageHeader
+        title={t("Firmy", "Companies")}
+        description={t(
+          "Baza firm CRM z powiązanymi kontaktami i leadami",
+          "CRM company database with linked contacts and leads",
+        )}
+        className="mb-0"
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link to="/admin/crm">
+                <Users className="size-3.5" aria-hidden />
+                {t("Kontakty CRM", "CRM contacts")}
+              </Link>
             </Button>
-          </Link>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={exportCsv}
-            className="h-8 gap-1.5 text-[12px]"
-            disabled={filtered.length === 0}
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden />
-            {t("Eksport CSV", "Export CSV")}
-          </Button>
-          <NewCompanyDialog
-            lang={lang}
-            onCreated={(id) => void navigate({ to: "/admin/companies/$id", params: { id } })}
-          />
-        </div>
-      </header>
+            <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
+              <Download className="size-3.5" aria-hidden />
+              {t("Eksport CSV", "Export CSV")}
+            </Button>
+            <NewCompanyDialog
+              lang={lang}
+              onCreated={(id) => void navigate({ to: "/admin/companies/$id", params: { id } })}
+            />
+          </>
+        }
+      />
 
       {/* Stats */}
       <section className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-5">
         <StatCard
           label={t("Wszystkie firmy", "Total companies")}
-          value={stats.total}
+          value={companiesQuery.isError ? "-" : stats.total}
           icon={<Building2 className="h-3.5 w-3.5" aria-hidden />}
         />
         <StatCard
           label={t("Kontakty", "Contacts")}
-          value={stats.totalContacts}
+          value={companiesQuery.isError ? "-" : stats.totalContacts}
           icon={<Users className="h-3.5 w-3.5" aria-hidden />}
           tone="sky"
         />
         <StatCard
           label={t("Leady", "Leads")}
-          value={stats.totalLeads}
+          value={companiesQuery.isError ? "-" : stats.totalLeads}
           icon={<Target className="h-3.5 w-3.5" aria-hidden />}
           tone="amber"
         />
         <StatCard
           label={t("Z leadami", "With leads")}
-          value={stats.withLeads}
+          value={companiesQuery.isError ? "-" : stats.withLeads}
           icon={<Target className="h-3.5 w-3.5" aria-hidden />}
           tone="emerald"
         />
         <StatCard
           label={t("Nowe (30 dni)", "New (30d)")}
-          value={stats.newThisMonth}
+          value={companiesQuery.isError ? "-" : stats.newThisMonth}
           icon={<Plus className="h-3.5 w-3.5" aria-hidden />}
           tone="violet"
         />
@@ -474,11 +484,11 @@ function AdminCompaniesPage() {
       <CompanyViewTabs
         lang={lang}
         activeId={activeViewId}
-        onSelect={setActive}
+        onSelect={(id, cfg) => void setActive(id, cfg)}
         saved={saved}
         currentConfig={config}
         onCreate={async (name, isShared) => {
-          await createView.mutateAsync({ name, isShared });
+          await createView.mutateAsync({ name, isShared, config });
         }}
         onRename={async (id, name) => {
           await renameView.mutateAsync({ id, name });
@@ -571,6 +581,19 @@ function AdminCompaniesPage() {
                     </td>
                   </tr>
                 ))
+              ) : companiesQuery.isError ? (
+                <tr>
+                  <td
+                    colSpan={visibleCols.length + 2}
+                    role="alert"
+                    className="px-6 py-12 text-center text-sm text-muted-foreground"
+                  >
+                    {t(
+                      "Nie udało się wczytać firm. Odśwież stronę.",
+                      "Could not load the companies. Reload the page.",
+                    )}
+                  </td>
+                </tr>
               ) : filtered.length === 0 ? (
                 <tr>
                   <td
@@ -582,7 +605,7 @@ function AdminCompaniesPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => {
+                filtered.slice(0, shown).map((c) => {
                   const checked = selected.has(c.id);
                   return (
                     <tr
@@ -639,6 +662,19 @@ function AdminCompaniesPage() {
             </tbody>
           </table>
         </div>
+        {filtered.length > shown && (
+          <div className="flex items-center justify-center gap-3 border-t px-3 py-2.5">
+            <span className="text-[12px] text-muted-foreground">
+              {t(
+                `Pokazano ${shown} z ${filtered.length}`,
+                `Showing ${shown} of ${filtered.length}`,
+              )}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => setShown((n) => n + ROWS_STEP)}>
+              {t("Pokaż więcej", "Show more")}
+            </Button>
+          </div>
+        )}
       </div>
 
       <BulkActionBar
@@ -883,7 +919,7 @@ function StatCard({
   tone = "primary",
 }: {
   label: string;
-  value: number;
+  value: number | string;
   icon: React.ReactNode;
   tone?: "primary" | "sky" | "amber" | "emerald" | "violet";
 }) {

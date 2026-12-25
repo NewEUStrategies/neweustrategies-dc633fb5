@@ -18,6 +18,7 @@ import { DEFAULT_MEGA_CONFIG, type MenuItemRow, type MenuWithItems } from "@/lib
 const server = vi.hoisted(() => ({
   menu: null as MenuWithItems | null,
   loading: false,
+  failing: false,
   save: vi.fn(async (_input: unknown) => ({ ok: true as const })),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -36,7 +37,11 @@ vi.mock("@/lib/menus/queries", () => ({
   menuWithItemsQueryOptions: (key: string) => ({
     queryKey: ["menu-with-items", key],
     queryFn: () =>
-      server.loading ? new Promise<MenuWithItems | null>(() => {}) : Promise.resolve(server.menu),
+      server.failing
+        ? Promise.reject(new Error("offline"))
+        : server.loading
+          ? new Promise<MenuWithItems | null>(() => {})
+          : Promise.resolve(server.menu),
   }),
 }));
 
@@ -247,6 +252,7 @@ function lastPayload(): { menu_key: string; items: SavedItem[] } {
 
 beforeEach(() => {
   server.loading = false;
+  server.failing = false;
   server.menu = { id: "menu-1", key: "main", name: "Główne", items: [] };
   server.save.mockClear();
   server.save.mockImplementation(async () => ({ ok: true as const }));
@@ -272,6 +278,16 @@ describe("wczytywanie i stan pusty", () => {
     server.loading = true;
     render(renderManager());
     expect(await screen.findByText(t("common.loading"))).toBeTruthy();
+  });
+
+  it("nieudany odczyt mówi o błędzie i pozwala ponowić - zapis pustego drzewa kasowałby menu", async () => {
+    server.failing = true;
+    render(renderManager());
+    const retry = await screen.findByRole("button", { name: t("common.retry") });
+    expect(screen.queryByRole("button", { name: t("common.save") })).toBeNull();
+    server.failing = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole("button", { name: t("common.save") })).toBeTruthy();
   });
 
   it("menu bez pozycji mówi administratorowi, co zrobić", async () => {

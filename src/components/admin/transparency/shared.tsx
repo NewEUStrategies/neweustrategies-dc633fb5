@@ -32,13 +32,13 @@ export function FormCard({
       className="space-y-3 rounded-lg border border-border bg-card p-4"
       aria-label={title}
     >
-      <h2 className="font-display text-base">{title}</h2>
+      <h2 className="m-0">{title}</h2>
       {children}
       <div className="flex gap-2 pt-1">
-        <Button type="submit" size="sm" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {t("adminTransparency.common.save")}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
           {t("adminTransparency.common.cancel")}
         </Button>
       </div>
@@ -51,7 +51,7 @@ export function StatusBadge({ published }: { published: boolean }) {
   return (
     <span
       className={
-        "inline-flex rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide " +
+        "inline-flex rounded px-1.5 py-0.5 text-xs font-medium " +
         (published
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : "bg-muted text-muted-foreground")
@@ -95,43 +95,36 @@ export function RowActions({
     <div className="flex shrink-0 items-center gap-1">
       <Button
         type="button"
-        size="sm"
+        size="icon"
         variant="ghost"
-        className="h-7 w-7 p-0"
         aria-label={publishLabel}
         title={publishLabel}
         disabled={busy}
         onClick={onTogglePublish}
       >
-        {published ? (
-          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-        ) : (
-          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-        )}
+        {published ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
       </Button>
       <Button
         type="button"
-        size="sm"
+        size="icon"
         variant="ghost"
-        className="h-7 w-7 p-0"
         aria-label={t("adminTransparency.common.edit")}
         title={t("adminTransparency.common.edit")}
         disabled={busy}
         onClick={onEdit}
       >
-        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        <Pencil aria-hidden="true" />
       </Button>
       <Button
         type="button"
-        size="sm"
+        size="icon"
         variant="ghost"
-        className="h-7 w-7 p-0"
         aria-label={t("adminTransparency.common.delete")}
         title={t("adminTransparency.common.delete")}
         disabled={busy}
         onClick={() => void confirmDelete()}
       >
-        <Trash2 className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+        <Trash2 className="text-destructive" aria-hidden="true" />
       </Button>
     </div>
   );

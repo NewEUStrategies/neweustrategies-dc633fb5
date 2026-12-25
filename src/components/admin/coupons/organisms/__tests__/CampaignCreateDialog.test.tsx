@@ -326,7 +326,10 @@ describe("CampaignCreateDialog - ladunek zapisu", () => {
     await waitFor(() => expect(insertPayload()).toBeDefined());
     const iso = insertPayload().valid_until;
     expect(typeof iso).toBe("string");
-    expect(new Date(String(iso)).getDate()).toBe(15);
+    const koniec = new Date(String(iso));
+    expect(koniec.getDate()).toBe(15);
+    // „Wazne do 15" obejmuje CALY 15. dzien, nie konczy sie o polnocy na jego poczatku.
+    expect([koniec.getHours(), koniec.getMinutes(), koniec.getSeconds()]).toEqual([23, 59, 59]);
   });
 
   it("BEZ wybranej daty `valid_until` zapisuje sie jako NULL", async () => {

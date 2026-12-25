@@ -1,20 +1,19 @@
-// Reguły tabeli subskrybentów: filtrowanie i eksport CSV - warstwa CZYSTA.
+// Tabela subskrybentów: odczyt stron z bazy i eksport CSV.
 //
-// Cytowanie CSV mieszka we WSPÓLNYM module `lib/csv/formatCsv` - tę samą regułę
-// stosuje lista wykluczeń, a dwie kopie rozjechałyby się przy pierwszej zmianie.
+// Filtry i wyszukiwanie liczy BAZA. Panel ściągał kiedyś „do 5000" wierszy
+// i filtrował je sam, ale API oddaje najwyżej 1000 - starsi subskrybenci
+// znikali z listy, wyszukiwarki i pliku, a ostrzeżenie o ucięciu (próg 5000)
+// nie mogło się pokazać.
 //
-// PO CO OSOBNY MODUŁ. Obie reguły odpowiadają na pytania, których nie da się
-// sprawdzić „na oko" w panelu:
-//   * FILTR decyduje, kogo operator widzi - a od tego zależy, komu potem
-//     ręcznie zmienia zgodę. Filtr, który po cichu gubi wiersz, prowadzi do
-//     decyzji podjętej na niepełnej liście.
-//   * EKSPORT wynosi DANE OSOBOWE z systemu do pliku. Błąd w cytowaniu psuje
-//     plik po stronie odbiorcy: adres z przecinkiem albo nazwa z cudzysłowem
-//     rozjeżdża kolumny i przypisuje komuś cudzą zgodę.
-// Wyprowadzenie jest bezstratne - ciała przeniesione z `SubscribersPanel` bez
-// zmiany zachowania.
+// EKSPORT wynosi DANE OSOBOWE z systemu do pliku. Błąd w cytowaniu psuje plik
+// po stronie odbiorcy: adres z przecinkiem albo nazwa z cudzysłowem rozjeżdża
+// kolumny i przypisuje komuś cudzą zgodę. Cytowanie mieszka we WSPÓLNYM module
+// `lib/csv/formatCsv` - tę samą regułę stosuje lista wykluczeń.
 
+import { supabase } from "@/integrations/supabase/client";
 import { csvCell, csvFileNameFor, toCsv } from "@/lib/csv/formatCsv";
+import { readAllByKey } from "@/lib/crm/keysetPages";
+import { searchOrFilters } from "@/lib/crm/textSearch";
 
 // Re-eksport: testy reguł tabeli i panel czytają cytowanie stąd, a implementacja
 // mieszka w jednym miejscu dla całego repo.
@@ -41,41 +40,66 @@ export interface SubscriberFilters {
   lang: LanguageFilter;
 }
 
-/**
- * Zawęża listę do wierszy pasujących do wszystkich trzech filtrów.
- *
- * Szukanie obejmuje adres ORAZ nazwę wyświetlaną - operator wpisuje jedno albo
- * drugie i oczekuje trafienia w obu przypadkach.
- */
-export function filterSubscribers(
-  rows: readonly SubscriberRow[],
-  filters: SubscriberFilters,
-): SubscriberRow[] {
-  const term = filters.q.trim().toLowerCase();
-  return rows.filter((s) => {
-    if (filters.status !== "all" && s.status !== filters.status) return false;
-    if (filters.lang !== "all" && s.language !== filters.lang) return false;
-    if (
-      term &&
-      !s.email.toLowerCase().includes(term) &&
-      !(s.display_name ?? "").toLowerCase().includes(term)
-    ) {
-      return false;
-    }
-    return true;
-  });
+const SUBSCRIBER_COLUMNS =
+  "id, email, display_name, language, status, source, created_at, confirmed_at";
+
+/** Operator wpisuje adres albo imię - szukamy w obu. */
+const SEARCH_COLUMNS = ["email", "display_name", "first_name", "last_name"] as const;
+
+/** PostgREST: strona zaczyna się za końcem zbioru (np. po usunięciu ostatnich). */
+const RANGE_PAST_END = "PGRST103";
+
+/** Zapytanie zawężone wszystkimi trzema filtrami naraz. */
+function filteredQuery(filters: SubscriberFilters) {
+  let query = supabase
+    .from("newsletter_subscribers")
+    .select(SUBSCRIBER_COLUMNS, { count: "exact" });
+  if (filters.status !== "all") query = query.eq("status", filters.status);
+  if (filters.lang !== "all") query = query.eq("language", filters.lang);
+  for (const words of searchOrFilters(filters.q, SEARCH_COLUMNS)) query = query.or(words);
+  return query;
 }
 
-/**
- * Ile najnowszych wierszy panel ściąga na klienta. Powyżej tej liczby lista
- * i eksport MOGĄ być niepełne, więc panel ostrzega, zamiast ucinać po cichu
- * (pełne stronicowanie po stronie serwera to osobna praca).
- */
-export const SUBSCRIBER_FETCH_CAP = 5000;
+export interface SubscriberPage {
+  readonly rows: SubscriberRow[];
+  /** Ilu subskrybentów spełnia filtry w całej bazie, nie na stronie. */
+  readonly total: number;
+  readonly page: number;
+}
 
-/** Czy odczyt dobił do limitu - czyli czy ostrzeżenie ma się pokazać. */
-export function isFetchCapped(rowCount: number): boolean {
-  return rowCount >= SUBSCRIBER_FETCH_CAP;
+export async function fetchSubscriberPage(
+  filters: SubscriberFilters,
+  page: number,
+  pageSize: number,
+): Promise<SubscriberPage> {
+  const from = (page - 1) * pageSize;
+  const { data, error, count } = await filteredQuery(filters)
+    .order("created_at", { ascending: false })
+    // Import daje setkom osób jeden `created_at`; bez unikalnego klucza wiersze
+    // przeskakiwałyby między stronami.
+    .order("id", { ascending: true })
+    .range(from, from + pageSize - 1);
+  if (error) {
+    if (error.code === RANGE_PAST_END && page > 1) return fetchSubscriberPage(filters, 1, pageSize);
+    throw error;
+  }
+  return { rows: data ?? [], total: count ?? 0, page };
+}
+
+/** WSZYSCY subskrybenci spełniający filtry, od najnowszych - do pliku CSV. */
+export async function fetchAllSubscribers(filters: SubscriberFilters): Promise<SubscriberRow[]> {
+  const rows = await readAllByKey<SubscriberRow>(
+    (row) => row.id,
+    (after, limit) => {
+      const query = filteredQuery(filters);
+      return (after === null ? query : query.gt("id", after))
+        .order("id", { ascending: true })
+        .limit(limit);
+    },
+  );
+  return rows.sort((a, b) =>
+    a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0,
+  );
 }
 
 /**

@@ -9,6 +9,9 @@ import { looseClient, looseTable, rowsOf, type LooseQuery } from "@/lib/supabase
 import { nullIfBlank } from "@/lib/crm/text";
 import { resolveCallerTenantId } from "@/lib/crm/callerTenant";
 import { isEventActivityAction } from "@/lib/crm/eventActivity";
+import { POSTGREST_MAX_ROWS, readAllByKey } from "@/lib/crm/keysetPages";
+import { chunked } from "@/lib/crm/leadAvatars";
+import { searchOrFilters } from "@/lib/crm/textSearch";
 
 const j = (v: unknown): string => JSON.stringify(v ?? null);
 
@@ -52,9 +55,11 @@ function isCompanyLead(row: unknown): row is CompanyLeadRow {
   return typeof r.id === "string" && typeof r.email === "string";
 }
 
+/** Kolumny przeszukiwane frazą z listy firm. */
+const COMPANY_SEARCH_COLUMNS = ["name", "domain", "city", "country"] as const;
+
 const ListInput = z.object({
   search: z.string().trim().max(200).optional(),
-  limit: z.number().int().min(1).max(500).default(100),
   country: z.string().trim().max(120).optional(),
   branch: z.string().trim().max(200).optional(),
   updated_from: z.string().datetime().optional(),
@@ -65,23 +70,28 @@ export const listCrmCompanies = createServerFn({ method: "POST" })
   .middleware([requireCrmStaff])
   .validator((d) => ListInput.parse(d))
   .handler(async ({ data, context }) => {
-    let q = looseTable(context, "crm_companies")
-      .select(
-        "id, name, domain, country, branch, city, website, phone, address, postal_code, created_at, updated_at",
-      )
-      .order("updated_at", { ascending: false })
-      .limit(data.limit);
-    if (data.country) q = q.eq("country", data.country);
-    if (data.branch) q = q.eq("branch", data.branch);
-    if (data.updated_from) q = q.gte("updated_at", data.updated_from);
-    if (data.updated_to) q = q.lte("updated_at", data.updated_to);
-    if (data.search) {
-      const s = `%${data.search.toLowerCase().replace(/[%_,()"\\]/g, "")}%`;
-      q = q.or(`name.ilike.${s},domain.ilike.${s},city.ilike.${s},country.ilike.${s}`);
-    }
-    const listed = await q;
-    if (listed.error) throw new Error(listed.error.message);
-    const list = rowsOf(listed).filter(hasId);
+    // CAŁA kartoteka, strona po stronie: kafelki, widoki i eksport CSV liczą
+    // z tej listy, więc limit 200 pokazywał „200 firm" i eksportował 200.
+    const pages = await readAllByKey<Record<string, unknown>>(
+      (row) => String(row.id),
+      (after, limit) => {
+        let q = looseTable(context, "crm_companies").select(
+          "id, name, domain, country, branch, city, website, phone, address, postal_code, created_at, updated_at",
+        );
+        if (data.country) q = q.eq("country", data.country);
+        if (data.branch) q = q.eq("branch", data.branch);
+        if (data.updated_from) q = q.gte("updated_at", data.updated_from);
+        if (data.updated_to) q = q.lte("updated_at", data.updated_to);
+        for (const filter of searchOrFilters(data.search ?? "", COMPANY_SEARCH_COLUMNS)) {
+          q = q.or(filter);
+        }
+        if (after !== null) q = q.gt("id", after);
+        return q.order("id", { ascending: true }).limit(limit).returns<Record<string, unknown>>();
+      },
+    );
+    const list = pages
+      .filter((r): r is Record<string, unknown> & { id: string } => hasId(r))
+      .sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
     const ids = list.map((r) => r.id);
 
     // Jedno wywołanie RPC agreguje leady + kontakty po stronie bazy
@@ -99,10 +109,11 @@ export const listCrmCompanies = createServerFn({ method: "POST" })
     // spoza najemcy nie ma wiersza agregatu i dostaje zera niżej.
     const leadsAgg: Record<string, { total: number; lastActivity: string | null }> = {};
     const contactsAgg: Record<string, number> = {};
-    if (ids.length > 0) {
+    // Odpowiedź RPC ma ten sam sufit wierszy co tabela, stąd porcje.
+    for (const part of chunked(ids, POSTGREST_MAX_ROWS)) {
       const { data: aggRows, error: aggError } = await looseClient(context).rpc(
         "crm_companies_aggregates",
-        { _company_ids: ids },
+        { _company_ids: part },
       );
       if (aggError) throw new Error(aggError.message);
       for (const r of (Array.isArray(aggRows) ? aggRows : []).filter(isCompanyAggregate)) {

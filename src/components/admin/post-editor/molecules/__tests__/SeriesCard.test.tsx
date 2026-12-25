@@ -29,6 +29,10 @@ vi.mock("react-i18next", async () =>
   (await import("@/test/post-editor/fixtures")).reactI18nextStub(),
 );
 vi.mock("@/lib/i18n-admin-post-panes", () => ({}));
+const auth = vi.hoisted(() => ({ roles: ["editor"] as string[], userId: "user-1" }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, roles: auth.roles, user: { id: auth.userId } }),
+}));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
@@ -52,10 +56,12 @@ vi.mock("@/components/ui/select", async () => {
   return {
     Select: ({
       value,
+      disabled,
       onValueChange,
       children,
     }: {
       value?: string;
+      disabled?: boolean;
       onValueChange?: (v: string) => void;
       children?: Node;
     }) =>
@@ -63,6 +69,7 @@ vi.mock("@/components/ui/select", async () => {
         "select",
         {
           value,
+          disabled,
           onChange: (e: { target: { value: string } }) => onValueChange?.(e.target.value),
         },
         children as never,
@@ -77,6 +84,7 @@ vi.mock("@/components/ui/select", async () => {
 });
 
 import { SeriesCard } from "../SeriesCard";
+import { writeRejectedMessage } from "@/lib/content/confirmedWrite";
 
 const db = () => stubs.from as SupabaseFromStub;
 const toast = () =>
@@ -99,6 +107,10 @@ interface Plan {
   link?: { series_id: string; part_number: number } | null;
   linkError?: string;
   writeError?: string | "nie-error";
+  writeCode?: string;
+  /** RLS odfiltrowało wiersz: `error = null` i nic nie zmienione. */
+  zeroRows?: boolean;
+  postAuthor?: string;
   insertError?: string;
 }
 
@@ -115,6 +127,7 @@ function planDb(plan: Plan = {}): void {
     }
     return plan.series ?? ok(SERIES_ROWS);
   });
+  db().setResponse("posts", ok({ author_id: plan.postAuthor ?? "user-1" }));
   db().setResponse("post_series", (chain) => {
     if (chain.has("upsert") || chain.has("delete")) {
       if (plan.writeError === "nie-error") {
@@ -122,7 +135,8 @@ function planDb(plan: Plan = {}): void {
         // na wyjątek bez klasy - inaczej redakcja zobaczy „[object Object]".
         return { data: null, error: "awaria sieci" as unknown as Error } as SupabaseResult;
       }
-      return plan.writeError ? fail(plan.writeError) : ok(null);
+      if (plan.writeError) return fail(plan.writeError, plan.writeCode);
+      return ok(plan.zeroRows ? [] : [{ post_id: POST }]);
     }
     if (plan.linkError) return fail(plan.linkError);
     return ok(plan.link ?? null);
@@ -155,6 +169,7 @@ async function waitForSeriesList(): Promise<void> {
 }
 
 beforeEach(() => {
+  auth.roles = ["editor"];
   planDb();
   toast().success.mockReset();
   toast().error.mockReset();
@@ -414,5 +429,53 @@ describe("SeriesCard - błędy zapisu są widoczne", () => {
         .chainsFor("post_series")
         .some((c) => c.has("upsert")),
     ).toBe(false);
+  });
+});
+
+describe("SeriesCard - prawo do wpisu", () => {
+  it("odpięcie, które nie usunęło wiersza, to ODMOWA - i karta wraca do stanu z bazy", async () => {
+    // Cudzy wpis: RLS filtruje DELETE po cichu (`error = null`, 0 wierszy),
+    // a karta zachowywała się jak po udanym odpięciu.
+    planDb({ link: { series_id: SERIES_A, part_number: 2 }, zeroRows: true });
+    renderWithQueryClient(<SeriesCard postId={POST} />);
+    await waitFor(() => expect(seriesSelect().value).toBe(SERIES_A));
+
+    fireEvent.change(seriesSelect(), { target: { value: NONE } });
+
+    await waitFor(() => expect(toast().error).toHaveBeenCalledWith(writeRejectedMessage()));
+    await waitFor(() => expect(seriesSelect().value).toBe(SERIES_A));
+  });
+
+  it("jawna odmowa RLS przy przypięciu dostaje zdanie, nie angielski błąd bazy", async () => {
+    planDb({ writeError: "new row violates row-level security policy", writeCode: "42501" });
+    renderWithQueryClient(<SeriesCard postId={POST} />);
+    await waitForSeriesList();
+
+    fireEvent.change(seriesSelect(), { target: { value: SERIES_A } });
+
+    await waitFor(() => expect(toast().error).toHaveBeenCalledWith(writeRejectedMessage()));
+  });
+
+  it("autor przy cudzym wpisie widzi cykl, ale nie dostaje czynnych pól", async () => {
+    auth.roles = ["author"];
+    planDb({ link: { series_id: SERIES_A, part_number: 2 }, postAuthor: "user-2" });
+    const { container } = renderWithQueryClient(<SeriesCard postId={POST} />);
+
+    expect(await screen.findByText("adminContentAccess.readOnly.foreignPost")).toBeInTheDocument();
+    await waitFor(() => expect(partInput(container)).not.toBeNull());
+    expect(seriesSelect().disabled).toBe(true);
+    expect(partInput(container)?.disabled).toBe(true);
+    expect(newNameInput().disabled).toBe(true);
+  });
+
+  it("autor własnego wpisu przypina go bez przeszkód", async () => {
+    auth.roles = ["author"];
+    renderWithQueryClient(<SeriesCard postId={POST} />);
+    await waitForSeriesList();
+    fireEvent.change(seriesSelect(), { target: { value: SERIES_A } });
+
+    await waitFor(() => expect(writeChain("post_series", "upsert")).toBeTruthy());
+    expect(screen.queryByText("adminContentAccess.readOnly.foreignPost")).toBeNull();
+    expect(toast().error).not.toHaveBeenCalled();
   });
 });

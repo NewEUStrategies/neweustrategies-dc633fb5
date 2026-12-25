@@ -282,22 +282,19 @@ describe("ClubCreateDialog - otwarcie i zamknięcie", () => {
     expect(h.mutations).toHaveLength(0);
   });
 
-  it.fails(
-    "BŁĄD: otwarcie NIE czyści wybranego obszaru tematycznego (brak setTopic w reset)",
-    () => {
-      // Efekt czyszczący pola po otwarciu pomija `setTopic`, więc obszar
-      // wybrany przy poprzednim zakładaniu zostaje w formularzu i jedzie do
-      // payloadu następnego klubu jako `policy_area`. Pozostałe dwanaście pól
-      // jest czyszczone, więc w recenzji ten jeden brak wygląda jak reszta.
-      const { przerysuj } = renderuj();
-      fireEvent.change(screen.getByLabelText("adminClubs.fields.policyArea"), {
-        target: { value: "energy" },
-      });
-      przerysuj(false);
-      przerysuj(true);
-      expect(screen.getByLabelText("adminClubs.fields.policyArea")).toHaveValue("");
-    },
-  );
+  it("otwarcie czyści wybrany obszar tematyczny", () => {
+    // Efekt czyszczący pola po otwarciu pomija `setTopic`, więc obszar
+    // wybrany przy poprzednim zakładaniu zostaje w formularzu i jedzie do
+    // payloadu następnego klubu jako `policy_area`. Pozostałe dwanaście pól
+    // jest czyszczone, więc w recenzji ten jeden brak wygląda jak reszta.
+    const { przerysuj } = renderuj();
+    fireEvent.change(screen.getByLabelText("adminClubs.fields.policyArea"), {
+      target: { value: "energy" },
+    });
+    przerysuj(false);
+    przerysuj(true);
+    expect(screen.getByLabelText("adminClubs.fields.policyArea")).toHaveValue("");
+  });
 });
 
 describe("ClubCreateDialog - adres", () => {

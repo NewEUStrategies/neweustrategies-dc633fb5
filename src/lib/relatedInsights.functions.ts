@@ -5,7 +5,7 @@
 // (`biChart` -> `ChartCard`, nasz silnik SVG).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
 
 export interface TopCategory {
@@ -77,7 +77,7 @@ const EMPTY: RelatedInsightsResult = {
 };
 
 export const getRelatedInsights = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) =>
     z
       .object({

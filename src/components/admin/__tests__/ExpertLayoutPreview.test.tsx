@@ -271,7 +271,7 @@ describe("ExpertLayoutPreview - szkic", () => {
     expect(dark?.accent_color).toBe("#FA9346");
     expect(dark?.bio_bullet_color).toBe("#333333");
     // Ramka podglądu dostaje klasę `dark` i przeliczone zmienne CSS.
-    const frame = container.querySelector<HTMLElement>("div.shadow-sm");
+    const frame = container.querySelector<HTMLElement>('[data-testid="expert-preview-frame"]');
     expect(frame?.className).toContain("dark");
     expect(frame?.getAttribute("style")).toContain("#FA9346");
   });

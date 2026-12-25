@@ -9,7 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { TxEmailType } from "@/lib/email-templates/tx-copy";
 
 /** Statusy, dla których kandydat dostaje wiadomość. */
@@ -56,7 +56,7 @@ interface NotifyPayload {
 }
 
 export const notifyClubApplicationStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }): Promise<ClubApplicationNotifyResult> => {
     const { data: rows, error } = await context.supabase.rpc(

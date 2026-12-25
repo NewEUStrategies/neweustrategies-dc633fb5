@@ -11,31 +11,59 @@
 // z udanego odczytu pustego okna (szczegóły przy bloku `try` niżej).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
+import { isMissingFunction, readNewestRows } from "@/lib/analytics/windowRows.server";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 import { resolveUserTenantId } from "@/lib/server/userTenant.server";
 import {
   aggregateVitals,
   trendsFromDailyP75,
+  vitalsReportFromAggregate,
   type VitalSample,
   type VitalsReport,
 } from "./aggregate";
+import { VITAL_THRESHOLDS } from "./vitalsThresholds";
 
-// Bound the in-memory aggregation. The percentile math runs over the most recent
-// rows in the window; if a busy site exceeds this within the window the report is
-// computed over the newest SAMPLE_CAP rows (surfaced via `capped`), which keeps
-// memory + transfer bounded while staying representative for a p75.
+// The report is counted in SQL over the whole window (`web_vitals_report`).
+// This cap bounds only the fallback for a database without that function: the
+// percentiles then come from the newest SAMPLE_CAP rows, surfaced via `capped`.
 const SAMPLE_CAP = 20000;
+
+const aggregateSchema = z.object({
+  window_total: z.number(),
+  metrics: z.array(
+    z.object({
+      metric: z.string(),
+      samples: z.number(),
+      p75: z.number(),
+      p50: z.number(),
+      min: z.number(),
+      max: z.number(),
+      good: z.number(),
+      needs_improvement: z.number(),
+      poor: z.number(),
+    }),
+  ),
+  paths: z.array(
+    z.object({
+      path: z.string(),
+      total: z.number(),
+      metrics: z.array(z.object({ metric: z.string(), samples: z.number(), p75: z.number() })),
+    }),
+  ),
+  days: z.array(z.object({ day: z.string(), metric: z.string(), p75: z.number() })),
+});
 
 export interface VitalsSummaryResult extends VitalsReport {
   /** Exact number of samples in the window (independent of the SAMPLE_CAP). */
   windowTotal: number;
-  /** True when the window held more samples than SAMPLE_CAP (newest were used). */
+  /** True when the percentiles cover only the newest part of the window. */
   capped: boolean;
 }
 
 export const getVitalsSummary = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) =>
     z
       .object({
@@ -81,6 +109,20 @@ export const getVitalsSummary = createServerFn({ method: "POST" })
       // never sees another workspace's RUM data / URL paths.
       const tenantId = await resolveUserTenantId(supabaseAdmin, context.userId);
 
+      const { data: raw, error: aggErr } = await (supabaseAdmin as unknown as RpcCallable).rpc(
+        "web_vitals_report",
+        { p_tenant: tenantId, p_since: since, p_until: until, p_thresholds: VITAL_THRESHOLDS },
+      );
+      if (!aggErr) {
+        const agg = aggregateSchema.parse(raw);
+        return {
+          ...vitalsReportFromAggregate(agg, { windowDays }),
+          windowTotal: agg.window_total,
+          capped: false,
+        };
+      }
+      if (!isMissingFunction(aggErr)) throw new Error(aggErr.message);
+
       // Accurate window size via a cheap COUNT(*) - the TRUE total even when the
       // aggregated sample set below is capped, so the dashboard never understates.
       const { count: windowCount, error: countErr } = await supabaseAdmin
@@ -91,23 +133,19 @@ export const getVitalsSummary = createServerFn({ method: "POST" })
         .lte("created_at", until);
       if (countErr) throw new Error(countErr.message);
 
-      const { data: rows, error } = await supabaseAdmin
-        .from("web_vitals")
-        .select("metric, value, rating, path, created_at")
-        .eq("tenant_id", tenantId)
-        .gte("created_at", since)
-        .lte("created_at", until)
-        .order("created_at", { ascending: false })
-        .limit(SAMPLE_CAP);
-      if (error) throw new Error(error.message);
-
-      // BEZ `as unknown as`. Stało tu rzutowanie z komentarzem „tabela z migracji,
-      // której nie ma jeszcze w wygenerowanych typach" - i to przestało być
-      // prawdą: `web_vitals` JEST w `src/integrations/supabase/types.ts` razem
-      // z kolumnami kontekstu nawigacji (20260920121000). Wybrane kolumny
-      // pokrywają `VitalSample` co do jednej, więc zmiana typu `value` czy
-      // `path` w bazie ma tu wywrócić kompilację, a nie przejść przez rzutowanie.
-      const samples: VitalSample[] = rows ?? [];
+      const { rows: samples, capped } = await readNewestRows<VitalSample>(
+        (from, to) =>
+          supabaseAdmin
+            .from("web_vitals")
+            .select("metric, value, rating, path, created_at")
+            .eq("tenant_id", tenantId)
+            .gte("created_at", since)
+            .lte("created_at", until)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        { total: windowCount, cap: SAMPLE_CAP },
+      );
       const report = aggregateVitals(samples, { windowDays });
       const windowTotal = windowCount ?? samples.length;
 
@@ -137,7 +175,7 @@ export const getVitalsSummary = createServerFn({ method: "POST" })
         // Zostaje trend z pamięci.
       }
 
-      return { ...report, trends, windowTotal, capped: windowTotal > SAMPLE_CAP };
+      return { ...report, trends, windowTotal, capped };
     } catch (e) {
       // Ślad z nazwą modułu zostaje w logu workera. Start loguje odrzucenie
       // sam („Server Fn Error!"), ale bez nazwy funkcji, a „No tenant for

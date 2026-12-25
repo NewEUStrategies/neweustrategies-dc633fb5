@@ -151,6 +151,7 @@ export function PodcastSettingsPane({ onClose }: { onClose: () => void }) {
           <div className="grid gap-1.5">
             <Label>Spotify URL</Label>
             <Input
+              aria-label="Spotify URL"
               value={merged.spotify_url ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, spotify_url: e.target.value }))}
               placeholder="https://open.spotify.com/show/…"
@@ -159,6 +160,7 @@ export function PodcastSettingsPane({ onClose }: { onClose: () => void }) {
           <div className="grid gap-1.5">
             <Label>Apple Podcasts URL</Label>
             <Input
+              aria-label="Apple Podcasts URL"
               value={merged.apple_url ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, apple_url: e.target.value }))}
               placeholder="https://podcasts.apple.com/…"
@@ -167,6 +169,7 @@ export function PodcastSettingsPane({ onClose }: { onClose: () => void }) {
           <div className="grid gap-1.5">
             <Label>Google / YouTube URL</Label>
             <Input
+              aria-label="Google / YouTube URL"
               value={merged.google_url ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, google_url: e.target.value }))}
             />
@@ -174,6 +177,7 @@ export function PodcastSettingsPane({ onClose }: { onClose: () => void }) {
           <div className="grid gap-1.5">
             <Label>{t("adminPodcasts.settings.externalRss")}</Label>
             <Input
+              aria-label={t("adminPodcasts.settings.externalRss")}
               value={merged.rss_url ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, rss_url: e.target.value }))}
               placeholder={t("adminPodcasts.settings.rssPlaceholder")}

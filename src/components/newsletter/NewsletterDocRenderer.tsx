@@ -11,6 +11,7 @@ import {
   cloneElement,
   isValidElement,
   useEffect,
+  useId,
   useMemo,
   useState,
   type FormEvent,
@@ -818,11 +819,18 @@ function FieldWrap({
   label: string;
   required?: boolean;
   error?: string;
-  children: ReactElement<{ className?: string; placeholder?: string }>;
+  children: ReactElement<{
+    className?: string;
+    placeholder?: string;
+    "aria-labelledby"?: string;
+  }>;
 }) {
+  // Podpis stoi obok pola, nie wokół niego - bez powiązania pole nie ma nazwy.
+  const labelId = useId();
   const field = isValidElement(children)
     ? cloneElement(children, {
         className: ["input", children.props.className].filter(Boolean).join(" "),
+        "aria-labelledby": labelId,
         ...(typeof children.type === "string" && children.type !== "select"
           ? { placeholder: " " }
           : {}),
@@ -832,7 +840,9 @@ function FieldWrap({
   return (
     <div className="input-group" data-invalid={error ? "true" : undefined}>
       {field}
-      <label className="user-label">{label}</label>
+      <label id={labelId} className="user-label">
+        {label}
+      </label>
       {error && <span className="mt-1.5 block pl-1 text-[11px] text-destructive">{error}</span>}
     </div>
   );

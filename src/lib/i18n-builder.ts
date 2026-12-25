@@ -1092,6 +1092,9 @@ const pl = {
       saveGlobalLabel: "Nazwa widgetu globalnego",
       saveGlobalErr: "Nie udało się zapisać widgetu globalnego",
       saveGlobalOk: "Zapisano widget globalny - zmiany będą synchronizowane między stronami",
+      globalSyncErr: "Zmiana widgetu globalnego nie została zapisana. Przywracamy zapisaną wersję.",
+      globalEditRefused:
+        "Widget globalny zmienia administrator lub redaktor, więc ta zmiana nie zostanie zapisana. Odłącz widget, żeby zmienić go tylko na tej stronie.",
       unlinkedGlobal: "Odłączono od widgetu globalnego - kopia jest teraz lokalna",
       newAbTitle: "Nowy test A/B",
       newAbLabel: "Nazwa testu A/B",
@@ -1204,6 +1207,8 @@ const pl = {
       globalWidget: "Widget globalny",
       globalWidgetHint:
         "Widget globalny - zmiany synchronizują się na wszystkich stronach, które go używają.",
+      globalReadOnlyHint:
+        "Widget globalny zmienia administrator lub redaktor. Odłącz go, żeby zmienić kopię na tej stronie.",
       unlink: "Odłącz (kopia lokalna)",
     },
     spacing: {
@@ -2679,6 +2684,9 @@ const en: typeof pl = {
       saveGlobalLabel: "Global widget name",
       saveGlobalErr: "Could not save the global widget",
       saveGlobalOk: "Global widget saved - changes will sync across pages",
+      globalSyncErr: "The change to the global widget was not saved. Restoring the saved version.",
+      globalEditRefused:
+        "Only an administrator or an editor can change a global widget, so this change will not be saved. Unlink the widget to change it on this page only.",
       unlinkedGlobal: "Unlinked from the global widget - the copy is now local",
       newAbTitle: "New A/B test",
       newAbLabel: "A/B test name",
@@ -2791,6 +2799,8 @@ const en: typeof pl = {
       paused: "(paused)",
       globalWidget: "Global widget",
       globalWidgetHint: "Global widget - changes sync across all pages that use it.",
+      globalReadOnlyHint:
+        "Only an administrator or an editor can change a global widget. Unlink it to change the copy on this page.",
       unlink: "Unlink (local copy)",
     },
     spacing: {

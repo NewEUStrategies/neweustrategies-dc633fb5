@@ -37,6 +37,7 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {
@@ -186,10 +187,12 @@ describe("LinksPanel - filtrowanie po statusie", () => {
 
   it("aktywny filtr jest wyrozniony wizualnie", async () => {
     await renderPanel();
-    expect(filterButton("filterAll").className).toContain("bg-brand");
+    expect(filterButton("filterAll")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(filterButton("filterRevoked"));
-    await waitFor(() => expect(filterButton("filterRevoked").className).toContain("bg-brand"));
-    expect(filterButton("filterAll").className).not.toContain("bg-brand");
+    await waitFor(() =>
+      expect(filterButton("filterRevoked")).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(filterButton("filterAll")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("lista jedzie ze stronicowaniem zadeklarowanym przez panel", async () => {
@@ -216,11 +219,13 @@ describe("LinksPanel - stany listy", () => {
   });
 
   it("odmowa serwera nie udaje pustej listy w nieskonczonosc", async () => {
-    // Panel nie ma osobnej galezi bledu (kompromis), ale MUSI wyjsc ze stanu
-    // ladowania - inaczej admin czeka na dane, ktore nigdy nie przyjda.
+    // „Nie ma linkow" po awarii to nieprawda o bazie - ma stac blad z ponowieniem.
     h.listLinks.mockRejectedValue(new Error("Forbidden"));
     renderWithQueryClient(<LinksPanel dateLocale="pl-PL" />);
-    await waitFor(() => expect(screen.getByText("giftingAdmin.links.empty")).toBeTruthy());
+    expect(await screen.findByRole("alert")).toHaveTextContent("giftingAdmin.links.loadError");
+    expect(screen.getByRole("button", { name: "common.retry" })).toBeInTheDocument();
+    expect(screen.queryByText("giftingAdmin.links.empty")).toBeNull();
+    expect(screen.queryByText("giftingAdmin.common.loading")).toBeNull();
   });
 
   it("renderuje tytul i slug wpisu", async () => {
@@ -516,7 +521,7 @@ describe("LinksPanel - kopiowanie kodu", () => {
     await waitFor(() => expect(screen.getByText("Drugi")).toBeTruthy());
     fireEvent.click(within(rowFor("Drugi")).getByTitle("giftingAdmin.links.copyCode"));
     expect(writeText).toHaveBeenCalledWith("drugiKod_-abcdef123");
-    expect(h.toastSuccess).toHaveBeenCalledWith("giftingAdmin.links.copyCode");
+    expect(h.toastSuccess).toHaveBeenCalledWith("giftingAdmin.links.codeCopied");
   });
 
   it("kopiowanie jest dostepne takze dla linku cofnietego", async () => {

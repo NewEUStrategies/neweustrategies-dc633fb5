@@ -149,35 +149,16 @@ export function MarketingPanel({ report, range }: MarketingPanelProps) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-        <div className="min-w-0" data-testid="marketing-realized">
+      {/* Kafle stoją w rzędach znaczeniowych: pieniądze, newsletter, pop-upy i reklamy. */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div
+          className="min-w-0 [&_[data-tile]>*]:h-full [&_[data-tile]]:h-full"
+          data-testid="marketing-realized"
+        >
           <Suspense fallback={<RealizedTilePending />}>
             <RealizedRevenueTile range={range} />
           </Suspense>
         </div>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-        <StatTile
-          label={t("adminDashboard.marketing.subscribed")}
-          value={formatCount(current.subscribed, lang)}
-          delta={computeDelta(current.subscribed, previous.subscribed)}
-          icon={<MailCheck className="w-4 h-4" aria-hidden="true" />}
-          to="/admin/newsletter/subscribers"
-        />
-        <StatTile
-          label={t("adminDashboard.marketing.unsubscribed")}
-          value={formatCount(current.unsubscribed, lang)}
-          // Wypisania to metryka ODWRÓCONA - wzrost jest złą wiadomością,
-          // mimo że strzałka wskazuje w górę.
-          delta={computeDelta(current.unsubscribed, previous.unsubscribed, "lower-better")}
-          icon={<MailX className="w-4 h-4" aria-hidden="true" />}
-        />
-        <StatTile
-          label={t("adminDashboard.marketing.netGrowth")}
-          value={formatCount(netGrowth, lang)}
-          delta={computeDelta(netGrowth, prevNetGrowth)}
-          hint={`${formatCount(totals.subscribers, lang)} ${t("adminDashboard.marketing.subscribers").toLowerCase()}`}
-        />
         <StatTile
           label={t("adminDashboard.marketing.revenue")}
           value={
@@ -213,7 +194,28 @@ export function MarketingPanel({ report, range }: MarketingPanelProps) {
         />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+        <StatTile
+          label={t("adminDashboard.marketing.subscribed")}
+          value={formatCount(current.subscribed, lang)}
+          delta={computeDelta(current.subscribed, previous.subscribed)}
+          icon={<MailCheck className="w-4 h-4" aria-hidden="true" />}
+          to="/admin/newsletter/subscribers"
+        />
+        <StatTile
+          label={t("adminDashboard.marketing.unsubscribed")}
+          value={formatCount(current.unsubscribed, lang)}
+          // Wypisania to metryka ODWRÓCONA - wzrost jest złą wiadomością,
+          // mimo że strzałka wskazuje w górę.
+          delta={computeDelta(current.unsubscribed, previous.unsubscribed, "lower-better")}
+          icon={<MailX className="w-4 h-4" aria-hidden="true" />}
+        />
+        <StatTile
+          label={t("adminDashboard.marketing.netGrowth")}
+          value={formatCount(netGrowth, lang)}
+          delta={computeDelta(netGrowth, prevNetGrowth)}
+          hint={`${formatCount(totals.subscribers, lang)} ${t("adminDashboard.marketing.subscribers").toLowerCase()}`}
+        />
         <StatTile
           label={t("adminDashboard.marketing.openRate")}
           value={openRate.value}
@@ -228,6 +230,14 @@ export function MarketingPanel({ report, range }: MarketingPanelProps) {
           hint={t("adminDashboard.marketing.fromSends", { count: current.sent })}
           icon={<MousePointerClick className="w-4 h-4" aria-hidden="true" />}
         />
+      </div>
+
+      {/* Z-I9d-16 (I9): od I9d-Y2 otwarcia i kliknięcia mierzymy tylko za
+          zgodą na pomiar - bez notki spadek wskaźników po wdrożeniu
+          wyglądałby jak realny spadek zaangażowania. */}
+      <MeasurementConsentNote scope="dashboard" />
+
+      <div className="grid grid-cols-2 gap-2.5">
         <StatTile
           label={t("adminDashboard.marketing.popupRate")}
           value={popupRate.value}
@@ -241,11 +251,6 @@ export function MarketingPanel({ report, range }: MarketingPanelProps) {
           hint={t("adminDashboard.marketing.fromImpressions", { count: current.adImpressions })}
         />
       </div>
-
-      {/* Z-I9d-16 (I9): od I9d-Y2 otwarcia i kliknięcia mierzymy tylko za
-          zgodą na pomiar - bez notki spadek wskaźników po wdrożeniu
-          wyglądałby jak realny spadek zaangażowania. */}
-      <MeasurementConsentNote scope="dashboard" />
 
       <ChartCard
         title={t("adminDashboard.marketing.seriesTitle")}

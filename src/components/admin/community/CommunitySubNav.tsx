@@ -1,13 +1,13 @@
-// Sticky sub-nav dla /admin/community/*.
+// Zakładki sekcji /admin/community/*.
 //
 // Zakładka "Kluby dyskusyjne" niesie plakietkę z sumą dwóch kolejek:
 // premoderacji treści i próśb o dostęp. RPC admin_club_pending_counts
 // istniało od migracji A5 i nie miało ANI JEDNEGO wywołania - bez plakietki
 // wpis czekający na zatwierdzenie był niewidoczny, dopóki ktoś sam nie wszedł
 // w konkretny klub i nie otworzył zakładki moderacji.
-import { Link, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
+import { AdminSectionNav } from "@/components/admin/shell/AdminSectionNav";
 import { useAuth } from "@/hooks/useAuth";
 import { useClubPendingCounts } from "@/lib/clubs/useClubs";
 import {
@@ -19,7 +19,6 @@ import {
   Award,
   Bell,
   BarChart3,
-  Users2,
   MessagesSquare,
 } from "lucide-react";
 
@@ -92,56 +91,24 @@ const tabs = [
 export function CommunitySubNav() {
   ensureAdminCommunityI18n();
   const { t } = useTranslation();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { isAdmin } = useAuth();
   const clubCounts = useClubPendingCounts(isAdmin);
   const clubPending =
     (clubCounts.data?.moderationPending ?? 0) + (clubCounts.data?.joinRequests ?? 0);
 
   return (
-    <div className="sticky top-0 z-30 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-background/95 backdrop-blur border-b border-border">
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-2 pr-3 mr-1 border-r border-border/60">
-          <div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center">
-            <Users2 className="w-4 h-4 text-primary" />
-          </div>
-          <h1 className="font-display text-base sm:text-lg leading-none">
-            {t("adminCommunity.nav.sectionTitle")}
-          </h1>
-        </div>
-        <nav
-          className="flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60"
-          aria-label={t("adminCommunity.nav.sectionsNavLabel")}
-        >
-          {tabs.map((tab) => {
-            const active = tab.exact ? pathname === tab.to : pathname.startsWith(tab.to);
-            const Icon = tab.icon;
-            return (
-              <Link
-                key={tab.key}
-                to={tab.to}
-                className={
-                  "flex items-center gap-2 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors " +
-                  (active
-                    ? "bg-background shadow-sm text-foreground"
-                    : "text-muted-foreground hover:text-foreground")
-                }
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {t(tab.labelKey)}
-                {tab.key === "clubs" && clubPending > 0 ? (
-                  <span
-                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand/20 px-1 text-[10px] font-semibold tabular-nums text-brand-ink dark:text-brand"
-                    aria-label={t("adminCommunity.nav.clubsPendingLabel")}
-                  >
-                    {clubPending > 99 ? "99+" : clubPending}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-    </div>
+    <AdminSectionNav
+      label={t("adminCommunity.nav.sectionsNavLabel")}
+      tabs={tabs.map((tab) => ({
+        to: tab.to,
+        exact: tab.exact,
+        icon: tab.icon,
+        label: t(tab.labelKey),
+        badge:
+          tab.key === "clubs"
+            ? { count: clubPending, label: t("adminCommunity.nav.clubsPendingLabel") }
+            : undefined,
+      }))}
+    />
   );
 }

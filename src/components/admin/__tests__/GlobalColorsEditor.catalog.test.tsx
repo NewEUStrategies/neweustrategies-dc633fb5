@@ -77,19 +77,22 @@ vi.mock("@/lib/builder/globalColors", async (importOriginal) => ({
   ],
 }));
 
-vi.mock("@/hooks/useGlobalColors", () => ({
-  useGlobalColors: () => ({ data: h.colors, isLoading: false }),
-  useSaveGlobalColors: () => ({
-    isPending: false,
-    mutate: (next: GlobalColorsValue, options?: { onSuccess?: () => void }) => {
-      h.saves.push(JSON.parse(JSON.stringify(next)) as GlobalColorsValue);
-      h.colors = next;
-      options?.onSuccess?.();
+vi.mock("@/hooks/useDesignTokensAdmin", () => ({
+  useAdminGlobalColors: () => ({
+    query: { data: h.colors, isError: false },
+    save: {
+      isPending: false,
+      mutate: (next: GlobalColorsValue, options?: { onSuccess?: () => void }) => {
+        h.saves.push(JSON.parse(JSON.stringify(next)) as GlobalColorsValue);
+        h.colors = next;
+        options?.onSuccess?.();
+      },
     },
   }),
 }));
 
-vi.mock("@/lib/admin/useSettings", () => ({
+vi.mock("@/lib/admin/useSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/useSettings")>()),
   useSettings: () => ({
     query: { data: { sidebars: {}, logo: {} } },
     save: { isPending: false, mutate: () => undefined },

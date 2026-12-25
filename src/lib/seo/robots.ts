@@ -19,6 +19,8 @@ export type RobotsMode =
   | "canonical"
   /** Host podglądowy/legacy: pełny zakaz + komentarz wyjaśniający. */
   | "legacy"
+  /** Administrator wyłączył indeksowanie w ustawieniach czytania. */
+  | "hidden"
   /** Nieznany host: bezpieczny domyślny zakaz. */
   | "unknown";
 
@@ -174,7 +176,12 @@ export function buildRobotsTxt(input: RobotsInput): string {
             ["# Legacy / preview host - not the canonical domain."],
             ["User-agent: *", "Disallow: /"],
           ]
-        : [["User-agent: *", "Disallow: /"]];
+        : input.mode === "hidden"
+          ? [
+              ["# Search indexing is turned off by the publisher."],
+              ["User-agent: *", "Disallow: /"],
+            ]
+          : [["User-agent: *", "Disallow: /"]];
     return render(blocks);
   }
 

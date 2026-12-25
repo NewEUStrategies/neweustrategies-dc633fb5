@@ -124,6 +124,7 @@ vi.mock("@tanstack/react-start", () => {
 });
 
 vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: {},
   requireStaff: {},
   requireAdminEditor: {},
 }));

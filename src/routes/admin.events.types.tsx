@@ -12,21 +12,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { EventTypesManager } from "@/components/admin/events/organisms/EventTypesManager";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n as ensureAdminEventsI18n } from "@/lib/i18n-admin-events";
 
 export const Route = createFileRoute("/admin/events/types")({
-  head: () => ({
-    meta: [
-      { title: "Event types · Events · Admin" },
-      { name: "robots", content: "noindex, nofollow" },
-      {
-        name: "description",
-        content: "Manage the event type catalogue for your organisation.",
-      },
-    ],
-  }),
+  head: () =>
+    adminPageHead(
+      "Rodzaje wydarzeń",
+      "Katalog rodzajów wydarzeń i ustawień, z którymi startuje nowe wydarzenie.",
+    ),
   component: AdminEventTypesPage,
 });
 
@@ -37,18 +34,17 @@ function AdminEventTypesPage() {
 
   if (!isAdmin) {
     return (
-      <Card>
-        <CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
-          <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {t("adminEvents.types.adminOnly")}
-        </CardContent>
-      </Card>
+      <>
+        <AdminPageHeader title={t("adminEvents.types.title")} />
+        <Card>
+          <CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
+            <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {t("adminEvents.types.adminOnly")}
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
-  return (
-    <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
-      <EventTypesManager />
-    </div>
-  );
+  return <EventTypesManager />;
 }

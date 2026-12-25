@@ -507,6 +507,24 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       .map((entry) => ({ ...entry, received_at: receivedAt }));
     const measurementDeclared = hasMeasurementDeclaration(newsletterConsents);
 
+    // Czy kontakt istniał PRZED tym zgłoszeniem. Odczyt musi stać przed zapisem
+    // wiadomości: wyzwalacz `contact_messages_to_lead` zakłada kartę w tej samej
+    // transakcji, więc pytanie zadane później zawsze widziało „istniejący"
+    // kontakt i LinkedIn czy stanowisko nie trafiały na nową kartę. Błąd odczytu
+    // znaczy „istnieje" - publiczny formularz nie uzupełnia cudzej karty.
+    let leadExisted = true;
+    try {
+      const existingLead = await supabaseAdmin
+        .from("crm_leads")
+        .select("id")
+        .eq("tenant_id", hostTenantId)
+        .eq("email_norm", publicLeadEmailNorm(data.email))
+        .limit(1)
+        .maybeSingle();
+      leadExisted = existingLead.error !== null || existingLead.data !== null;
+    } catch (e) {
+      console.error("[contact] crm lookup threw", e);
+    }
     const keepLastName = data.name
       ? null
       : await rememberLeadLastName(supabaseAdmin, hostTenantId, data.email, data.phone);
@@ -571,27 +589,16 @@ export const submitContactMessage = createServerFn({ method: "POST" })
 
       // Formularz jest publiczny, więc nie wolno mu uzupełniać cudzej karty:
       // istniejący kontakt dostaje tylko historię, a nowy nie jest dopasowywany
-      // po samym imieniu i nazwisku (reguła w `publicFormLead.ts`). Błąd
-      // odczytu traktujemy jak „kontakt istnieje" - bezpieczniejsza strona.
-      const existingLead = await supabaseAdmin
-        .from("crm_leads")
-        .select("id")
-        .eq("tenant_id", inserted.tenant_id)
-        .eq("email_norm", publicLeadEmailNorm(data.email))
-        .limit(1)
-        .maybeSingle();
-      const leadPlan = planPublicLeadSync(
-        existingLead.error !== null || existingLead.data !== null,
-        {
-          firstName: data.firstName?.trim() ?? "",
-          lastName: data.lastName?.trim() ?? "",
-          phone: data.phone?.trim() ?? "",
-          company: data.company?.trim() ?? "",
-          position: pickCustom("position"),
-          linkedin: pickCustom("linkedin"),
-          country: pickCustom("country"),
-        },
-      );
+      // po samym imieniu i nazwisku (reguła w `publicFormLead.ts`).
+      const leadPlan = planPublicLeadSync(leadExisted, {
+        firstName: data.firstName?.trim() ?? "",
+        lastName: data.lastName?.trim() ?? "",
+        phone: data.phone?.trim() ?? "",
+        company: data.company?.trim() ?? "",
+        position: pickCustom("position"),
+        linkedin: pickCustom("linkedin"),
+        country: pickCustom("country"),
+      });
 
       const { data: leadId, error: crmErr } = await supabaseAdmin.rpc("crm_upsert_from_form", {
         _tenant: inserted.tenant_id,

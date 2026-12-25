@@ -48,7 +48,7 @@ export function EventTypeChip({ type, className }: { type: string; className?: s
   return (
     <code
       className={cn(
-        "rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground/80",
+        "inline-flex min-h-5 items-center break-all rounded bg-muted px-1.5 font-mono text-[11px] leading-tight text-foreground/80",
         className,
       )}
     >
@@ -82,7 +82,16 @@ export function DateTimeText({ iso, className }: { iso: string | null; className
 /** Podsumowanie kroków definicji jako sekwencja chipów „1. Akcja". */
 export function StepChips({ steps, className }: { steps: Json; className?: string }) {
   const actionName = useActionName();
+  const { t } = useTranslation();
   const parsed = parseWorkflowSteps(steps);
+  // Przepis bez akcji ma to powiedzieć wprost - pusta etykieta wygląda na usterkę.
+  if (parsed.length === 0) {
+    return (
+      <span className={cn("text-xs text-muted-foreground", className)}>
+        {t("adminWorkflows.definitions.stepsNone")}
+      </span>
+    );
+  }
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
       {parsed.map((step, index) => (

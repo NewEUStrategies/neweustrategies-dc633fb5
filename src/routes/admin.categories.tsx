@@ -30,7 +30,9 @@ import { toast } from "sonner";
 import { LangCoverageBadges } from "@/components/admin/atoms/LangCoverageBadges";
 import type { LangFilter } from "@/components/admin/molecules/AdminListToolbar";
 
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
 import { confirmDialog } from "@/lib/appDialogs";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { adminPageHead } from "@/lib/adminPageHead";
 
 export const Route = createFileRoute("/admin/categories")({
@@ -103,6 +105,8 @@ function Categories() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const tenantId = useRequiredTenant();
+  // Kategorie zmienia administracja i redakcja; autor je tylko przegląda.
+  const { canEdit } = useContentAccess();
   const upsert$ = useServerFn(upsertCategory);
   const delete$ = useServerFn(deleteCategory);
   const [open, setOpen] = useState(false);
@@ -260,12 +264,14 @@ function Categories() {
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" onClick={openNew}>
-              <Plus className="w-4 h-4 mr-1.5" />
-              {t("admin.new")}
-            </Button>
-          </DialogTrigger>
+          {canEdit && (
+            <DialogTrigger asChild>
+              <Button size="sm" onClick={openNew}>
+                <Plus className="w-4 h-4 mr-1.5" />
+                {t("admin.new")}
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{editing ? t("admin.edit") : t("admin.new")}</DialogTitle>
@@ -291,7 +297,7 @@ function Categories() {
                       setForm({ ...form, kind: v as CategoryKind, parent_id: null })
                     }
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Wymiar">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -312,7 +318,7 @@ function Categories() {
                     }
                     disabled={parentOptions.length === 0}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Rodzic">
                       <SelectValue placeholder="—" />
                     </SelectTrigger>
                     <SelectContent>
@@ -356,12 +362,19 @@ function Categories() {
         </Dialog>
       </div>
 
+      {!canEdit && (
+        <div className="mb-3">
+          <ContentAccessNotice reason="editor" />
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
         <div className="relative flex-1 min-w-[200px] max-w-md">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("admin.list.searchCategories")}
             placeholder={t("admin.list.searchCategories")}
             className="pl-8 text-xs"
           />
@@ -451,22 +464,30 @@ function Categories() {
                       {c.slug}
                     </td>
                     <td className="p-2 text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0"
-                        onClick={() => openEdit(c)}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0"
-                        onClick={() => del(c.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            aria-label={`${t("admin.list.edit")}: ${c.name_pl || c.slug}`}
+                            title={`${t("admin.list.edit")}: ${c.name_pl || c.slug}`}
+                            onClick={() => openEdit(c)}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            aria-label={`${t("admin.delete")}: ${c.name_pl || c.slug}`}
+                            title={`${t("admin.delete")}: ${c.name_pl || c.slug}`}
+                            onClick={() => del(c.id)}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                          </Button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );

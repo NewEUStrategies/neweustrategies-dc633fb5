@@ -12,7 +12,7 @@
 // ── GDZIE TEN MODUŁ NAPRAWDĘ STOI W SYSTEMIE ────────────────────────────────
 //
 // `grep -rn "community/tenant" src` daje DOKŁADNIE JEDNEGO importera:
-// `src/routes/qa.$slug.tsx`, w `mutationFn` głosowania na pytanie Q&A. To jest
+// `src/routes/qa_.$slug.tsx`, w `mutationFn` głosowania na pytanie Q&A. To jest
 // ścieżka ZAPISU wywoływana kliknięciem zalogowanego użytkownika, czyli zawsze
 // w przeglądarce. Publiczny CZYTNIK (`publicQueries.ts`) tego modułu NIE UŻYWA
 // wcale - jego granicę najemcy stawia RLS po stronie bazy przez

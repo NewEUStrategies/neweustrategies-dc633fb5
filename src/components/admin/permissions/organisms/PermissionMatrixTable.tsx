@@ -49,10 +49,10 @@ export function PermissionMatrixTable({
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">{t("adminPermissions.table.caption")}</caption>
           <thead>
-            <tr className="bg-muted/60">
+            <tr className="bg-muted">
               <th
                 scope="col"
-                className="sticky left-0 z-20 min-w-[280px] border-b border-border bg-muted/60 px-3 py-2 text-left font-semibold"
+                className="sticky left-0 z-20 min-w-[180px] max-w-[46vw] border-b border-border bg-muted px-3 sm:min-w-[280px] sm:max-w-none py-2 text-left font-semibold"
               >
                 {t("adminPermissions.table.capability")}
               </th>
@@ -64,7 +64,7 @@ export function PermissionMatrixTable({
                 >
                   <span className="flex flex-col items-center gap-0.5">
                     <span>{actorName(actor, lang, translate)}</span>
-                    <span className="text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+                    <span className="text-[11px] font-normal text-muted-foreground">
                       {t(
                         actor.kind === "role"
                           ? "adminPermissions.roleBadge"
@@ -85,7 +85,7 @@ export function PermissionMatrixTable({
                   <th
                     scope="colgroup"
                     colSpan={columnCount}
-                    className="sticky left-0 border-b border-border px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                    className="sticky left-0 border-b border-border px-3 py-1.5 text-left text-xs font-semibold text-muted-foreground"
                   >
                     {t(`adminPermissions.groups.${section.group}`)}
                   </th>
@@ -94,7 +94,7 @@ export function PermissionMatrixTable({
                   <tr key={row.id} className="group/row transition-colors hover:bg-muted/20">
                     <th
                       scope="row"
-                      className="sticky left-0 z-10 border-b border-border/60 bg-card px-3 py-2 text-left font-normal group-hover/row:bg-muted/20"
+                      className="sticky left-0 z-10 max-w-[46vw] border-b border-border/60 bg-card px-3 py-2 text-left font-normal group-hover/row:bg-muted sm:max-w-none"
                     >
                       <PermissionRowHeader row={row} label={rowLabel(row, translate)} />
                     </th>

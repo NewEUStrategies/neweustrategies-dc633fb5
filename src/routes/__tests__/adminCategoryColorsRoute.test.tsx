@@ -35,6 +35,7 @@ import type { AnyRoute } from "@tanstack/react-router";
 
 const h = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
+  canEdit: true,
   selectError: null as { message: string } | null,
   /** PostgREST bez błędu i bez danych (`data: null`). */
   nullData: false,
@@ -53,6 +54,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-1" }));
+vi.mock("@/lib/admin/settingsAccess", () => ({ useCanSaveSettings: () => h.canEdit }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-i18next")>();
@@ -177,6 +179,7 @@ const saveButton = () => screen.getByRole("button", { name: /Zapisz kolory|Save 
 beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   h.rows = [];
+  h.canEdit = true;
   h.selectError = null;
   h.nullData = false;
   h.selectGate = null;
@@ -423,21 +426,31 @@ const dirtyMark = (slug: string) =>
 const pillOf = (slug: string) =>
   (screen.getByTitle(slug).closest("tr") as HTMLElement).querySelector<HTMLElement>("span[style]");
 
+describe("kolory kategorii - rola tylko do odczytu", () => {
+  it("autor nie widzi zapisu ani dodawania i dostaje powód", async () => {
+    h.canEdit = false;
+    renderRoute();
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Zapisz kolory|Save colors/i })).toBeNull();
+    expect(addMissingButton()).toBeNull();
+  });
+});
+
 describe("kolory kategorii - nagłówek sekcji", () => {
   it("head() daje tytuł karty z nazwą sekcji i trzyma ekran poza indeksem", () => {
     // Bez `head()` karta nosiła ogólny tytuł panelu (AGENTS.md).
     const { meta } = routeHead(Route as AnyRoute);
     expect(meta).toEqual(
       expect.arrayContaining([
-        { title: "Category colors | New European Strategies" },
-        { property: "og:title", content: "Category colors | New European Strategies" },
+        { title: "Kolory kategorii | New European Strategies" },
+        { property: "og:title", content: "Kolory kategorii | New European Strategies" },
         { name: "robots", content: "noindex, nofollow" },
       ]),
     );
     const description = meta?.find((m) => (m as { name?: string }).name === "description") as {
       content: string;
     };
-    expect(description.content).toMatch(/color/i);
+    expect(description.content).toMatch(/kolor/i);
   });
 });
 

@@ -18,6 +18,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toastError";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrentTenantId } from "@/lib/tenant";
 import { useTenantPublicOriginState } from "@/lib/seo/useTenantPublicOrigin";
@@ -122,20 +124,17 @@ export function GscSitemapsCard({ siteUrl }: { siteUrl: string }) {
   const pendingPath = submit.isPending ? submit.variables : null;
 
   const submitButton = (feedpath: string, label: string) => (
-    <button
+    <Button
       type="button"
+      size="sm"
+      variant="outline"
       onClick={() => submit.mutate(feedpath)}
       disabled={submit.isPending}
       data-gsc-submit={pathOf(feedpath)}
-      className="inline-flex items-center gap-1.5 rounded-[6px] border border-border px-2.5 py-1 text-xs font-medium text-brand hover:bg-muted disabled:opacity-60"
     >
-      {pendingPath === feedpath ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <RefreshCw className="h-3.5 w-3.5" />
-      )}
+      {pendingPath === feedpath ? <Loader2 className="animate-spin" /> : <RefreshCw />}
       {pendingPath === feedpath ? t("adminSeoHub.gscSubmitting") : label}
-    </button>
+    </Button>
   );
 
   const row = (sitemap: GscSitemap, child: boolean) => {
@@ -185,9 +184,7 @@ export function GscSitemapsCard({ siteUrl }: { siteUrl: string }) {
     <section className="space-y-3 rounded-[6px] border border-border bg-card p-4" data-gsc-sitemaps>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="font-display text-sm font-semibold">
-            {t("adminSeoHub.gscSitemapsTitle")}
-          </h2>
+          <h3 className="m-0 text-sm font-semibold">{t("adminSeoHub.gscSitemapsTitle")}</h3>
           <p className="max-w-prose text-xs text-muted-foreground">
             {t("adminSeoHub.gscSitemapsIntro")}
           </p>
@@ -209,7 +206,12 @@ export function GscSitemapsCard({ siteUrl }: { siteUrl: string }) {
       {sitemapsQuery.isLoading ? (
         <p className="text-xs text-muted-foreground">{t("admin.loading")}</p>
       ) : sitemapsQuery.isError ? (
-        <p className="text-xs text-destructive">{t("adminSeoHub.gscSitemapsLoadFailed")}</p>
+        <AdminLoadError
+          className="p-0 text-sm"
+          message={t("adminSeoHub.gscSitemapsLoadFailed")}
+          retrying={sitemapsQuery.isFetching}
+          onRetry={() => void sitemapsQuery.refetch()}
+        />
       ) : sitemapsQuery.data && !sitemapsQuery.data.configured ? (
         <p className="text-xs text-muted-foreground">{t("adminSeoHub.gscSubmit_notConfigured")}</p>
       ) : (
@@ -220,7 +222,7 @@ export function GscSitemapsCard({ siteUrl }: { siteUrl: string }) {
             </p>
           ) : null}
           {sitemaps.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div className="overflow-x-auto rounded-md border border-border">
               <table className="w-full min-w-[560px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-[11px] text-muted-foreground">

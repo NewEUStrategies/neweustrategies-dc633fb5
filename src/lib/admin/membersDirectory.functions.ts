@@ -1,11 +1,10 @@
 // Katalog członków (panel admina, /admin/members).
 //
-// PRZYCZYNA ŹRÓDŁOWA. Warstwa członkostwa użytkownika rozstrzyga się z trzech
-// niezależnych źródeł: nadania ręcznego (`membership_grants`), subskrypcji
-// (`user_subscriptions` -> `access_plans.tier_key`) i progu domyślnego. Operator
-// nie miał jednego ekranu, na którym widzi wynik tego rozstrzygnięcia razem
-// z pieniędzmi (`payment_orders`), więc pytanie „jaki plan ma ta osoba i za co
-// zapłaciła?" wymagało zapytania SQL.
+// WARSTWA Z JEDNEGO ŹRÓDŁA. Warstwa członka, filtr warstwy, licznik stron
+// i wpłaty liczy RPC `admin_members_directory` - tą samą funkcją
+// `_membership_tier_for_user`, której używają bramki treści. Wcześniej ten plik
+// rozstrzygał warstwę po swojemu (subskrypcja `pending` jako aktywna, miejsca
+// w organizacji pominięte), a filtr działał tylko na wczytanej stronie.
 //
 // NIEZALEŻNOŚĆ OD OPERATORA. Ręczna zmiana planu zapisuje nadanie w
 // `membership_grants`. Nadanie ma wyższy priorytet niż subskrypcja, więc dostęp
@@ -29,16 +28,16 @@ export interface MemberDirectoryRow {
   jobTitle: string | null;
   company: string | null;
   createdAt: string;
-  /** Warstwa rozstrzygnięta z nadań, subskrypcji i progu domyślnego. */
+  /** Warstwa z `_membership_tier_for_user`: nadanie, subskrypcja, miejsce w organizacji albo próg domyślny. */
   tierKey: string;
   tierName: string;
-  tierSource: "grant" | "subscription" | "default";
-  /** Nadanie ręczne, jeżeli to ono decyduje o warstwie. */
+  tierSource: "grant" | "subscription" | "organization" | "default";
+  /** Nadanie, jeżeli to ono decyduje o warstwie. */
   grantId: string | null;
   grantExpiresAt: string | null;
   subscriptionStatus: string | null;
   subscriptionPeriodEnd: string | null;
-  /** Suma wpłat w walucie `currency` - waluta OSTATNIEJ wpłaty. */
+  /** Wpłaty netto (bez testowych, po zwrotach) w walucie `currency` - waluta OSTATNIEJ wpłaty. */
   paidCents: number;
   currency: string;
   /**
@@ -172,23 +171,23 @@ export function addCalendarMonthsUtc(from: Date, months: number): Date {
   );
 }
 
-function isGrantActive(
-  grant: { starts_at: string; expires_at: string | null; revoked_at: string | null },
-  now: number,
-): boolean {
-  if (grant.revoked_at) return false;
-  if (new Date(grant.starts_at).getTime() > now) return false;
-  if (grant.expires_at && new Date(grant.expires_at).getTime() <= now) return false;
-  return true;
-}
-
-function isSubscriptionActive(
-  sub: { status: string; current_period_end: string | null },
-  now: number,
-): boolean {
-  if (sub.status !== "active" && sub.status !== "pending") return false;
-  if (!sub.current_period_end) return sub.status === "active";
-  return new Date(sub.current_period_end).getTime() > now;
+/** Wiersz `admin_members_directory` (kształt ustala migracja 20261225103400). */
+interface DirectoryRpcRow {
+  user_id: string;
+  email: string | null;
+  display_name: string | null;
+  job_title: string | null;
+  company: string | null;
+  created_at: string;
+  tier_key: string;
+  tier_source: MemberDirectoryRow["tierSource"];
+  grant_id: string | null;
+  grant_expires_at: string | null;
+  subscription_status: string | null;
+  subscription_period_end: string | null;
+  payments: { currency: string; net_minor: number }[];
+  payments_count: number;
+  last_payment_at: string | null;
 }
 
 export const listMembers = createServerFn({ method: "GET" })
@@ -197,12 +196,11 @@ export const listMembers = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<MemberDirectoryResult> => {
     const tenantId = await callerTenant(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const now = Date.now();
 
     const tierRows = must(
       await supabaseAdmin
         .from("membership_tiers")
-        .select("key, name_pl, name_en, rank, is_default, active")
+        .select("key, name_pl, name_en, rank")
         .eq("tenant_id", tenantId),
       "membership_tiers",
     );
@@ -210,10 +208,8 @@ export const listMembers = createServerFn({ method: "GET" })
       key: t.key,
       name: t.name_pl || t.name_en || t.key,
       rank: t.rank ?? 0,
-      isDefault: t.is_default === true,
     }));
     const tierByKey = new Map(tiers.map((t) => [t.key, t]));
-    const defaultTier = tiers.find((t) => t.isDefault) ?? tiers[0] ?? null;
     // Jedna kolejność katalogu warstw dla OBU wyjść (pusta strona i pełna) -
     // wcześniej pusta strona oddawała kolejność z bazy, a pełna po randze, więc
     // droplista filtra przestawiała się przy przejściu na stronę bez wyników.
@@ -222,77 +218,34 @@ export const listMembers = createServerFn({ method: "GET" })
       .sort(compareTierRank)
       .map((t) => ({ key: t.key, name: t.name, rank: t.rank }));
 
-    let query = supabaseAdmin
-      .from("profiles")
-      .select("id, email, display_name, job_title, current_company, created_at", {
-        count: "exact",
-      })
-      .eq("tenant_id", tenantId);
-
-    const search = data.search?.trim();
-    if (search) {
-      const safe = search.replace(/[%,()]/g, " ").trim();
-      if (safe) {
-        query = query.or(
-          `email.ilike.%${safe}%,display_name.ilike.%${safe}%,current_company.ilike.%${safe}%`,
-        );
-      }
+    // Klientem ZALOGOWANEGO administratora: RPC bierze najemcę i rolę z sesji.
+    const page = must(
+      await (context.supabase as unknown as RpcCallable).rpc("admin_members_directory", {
+        p_search: data.search?.trim() || null,
+        p_tier_key: data.tierKey?.trim() || null,
+        p_limit: PAGE_SIZE,
+        p_offset: (data.page - 1) * PAGE_SIZE,
+      }),
+      "admin_members_directory",
+    ) as { total?: number; rows?: DirectoryRpcRow[] } | null;
+    if (!Array.isArray(page?.rows)) {
+      throw new Error("admin_members_directory: unexpected_shape");
     }
+    const members = page.rows;
 
-    const from = (data.page - 1) * PAGE_SIZE;
-    const profilesRes = await query
-      .order("created_at", { ascending: false })
-      .range(from, from + PAGE_SIZE - 1);
-    const profiles = must(profilesRes, "profiles");
-    const count = profilesRes.count;
-
-    const ids = (profiles ?? []).map((p) => p.id);
-    if (ids.length === 0) {
-      return {
-        rows: [],
-        total: count ?? 0,
-        page: data.page,
-        pageSize: PAGE_SIZE,
-        tiers: tierCatalog,
-      };
-    }
-
-    const emails = (profiles ?? [])
-      .map((profile) => profile.email?.trim().toLowerCase())
+    const emails = members
+      .map((member) => member.email?.trim().toLowerCase())
       .filter((email): email is string => Boolean(email));
-
-    const [grantsRes, subsRes, plansRes, ordersRes, leadsRes] = await Promise.all([
-      supabaseAdmin
-        .from("membership_grants")
-        .select("id, user_id, tier_key, starts_at, expires_at, revoked_at")
-        .eq("tenant_id", tenantId)
-        .in("user_id", ids),
-      supabaseAdmin
-        .from("user_subscriptions")
-        .select("user_id, plan_id, status, current_period_end, started_at")
-        .eq("tenant_id", tenantId)
-        .in("user_id", ids),
-      supabaseAdmin.from("access_plans").select("id, tier_key").eq("tenant_id", tenantId),
-      supabaseAdmin
-        .from("payment_orders")
-        .select("user_id, amount_cents, currency, paid_at, status")
-        .eq("tenant_id", tenantId)
-        .eq("status", "paid")
-        .in("user_id", ids),
-      emails.length
-        ? supabaseAdmin
+    const leads = emails.length
+      ? (must(
+          await supabaseAdmin
             .from("crm_leads")
             .select("id, email_norm, stage, company_id, company")
             .eq("tenant_id", tenantId)
-            .in("email_norm", emails)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-
-    const grants = must(grantsRes, "membership_grants") ?? [];
-    const subs = must(subsRes, "user_subscriptions") ?? [];
-    const plans = must(plansRes, "access_plans") ?? [];
-    const orders = must(ordersRes, "payment_orders") ?? [];
-    const leads = must(leadsRes, "crm_leads") ?? [];
+            .in("email_norm", emails),
+          "crm_leads",
+        ) ?? [])
+      : [];
 
     const companyIds = Array.from(
       new Set(
@@ -313,110 +266,28 @@ export const listMembers = createServerFn({ method: "GET" })
     }
     const leadByEmail = new Map(leads.map((lead) => [lead.email_norm, lead]));
 
-    const planTier = new Map(plans.map((p) => [p.id, p.tier_key ?? ""]));
-
-    const bestGrant = new Map<
-      string,
-      { id: string; tierKey: string; expiresAt: string | null; rank: number }
-    >();
-    for (const grant of grants) {
-      if (!isGrantActive(grant, now)) continue;
-      const rank = tierByKey.get(grant.tier_key)?.rank ?? 0;
-      const current = bestGrant.get(grant.user_id);
-      if (!current || rank > current.rank) {
-        bestGrant.set(grant.user_id, {
-          id: grant.id,
-          tierKey: grant.tier_key,
-          expiresAt: grant.expires_at,
-          rank,
-        });
-      }
-    }
-
-    const bestSub = new Map<
-      string,
-      { tierKey: string; status: string; periodEnd: string | null; rank: number }
-    >();
-    for (const sub of subs) {
-      if (!isSubscriptionActive(sub, now)) continue;
-      const tierKey = planTier.get(sub.plan_id) ?? "";
-      if (!tierKey) continue;
-      const rank = tierByKey.get(tierKey)?.rank ?? 0;
-      const current = bestSub.get(sub.user_id);
-      if (!current || rank > current.rank) {
-        bestSub.set(sub.user_id, {
-          tierKey,
-          status: sub.status,
-          periodEnd: sub.current_period_end,
-          rank,
-        });
-      }
-    }
-
-    const money = new Map<
-      string,
-      {
-        byCurrency: Map<string, number>;
-        currency: string;
-        last: string | null;
-        count: number;
-      }
-    >();
-    for (const order of orders) {
-      if (!order.user_id) continue;
-      const currency = order.currency ?? "PLN";
-      const entry = money.get(order.user_id) ?? {
-        byCurrency: new Map<string, number>(),
-        currency,
-        last: null,
-        count: 0,
-      };
-      entry.byCurrency.set(
-        currency,
-        (entry.byCurrency.get(currency) ?? 0) + (order.amount_cents ?? 0),
-      );
-      entry.count += 1;
-      const paidAt = order.paid_at;
-      if (paidAt && (!entry.last || paidAt > entry.last)) {
-        entry.last = paidAt;
-        // Walutą główną wiersza jest waluta OSTATNIEJ wpłaty - ta, w której
-        // członek płaci dziś.
-        entry.currency = currency;
-      }
-      money.set(order.user_id, entry);
-    }
-
-    const rows: MemberDirectoryRow[] = (profiles ?? []).map((profile) => {
-      const grant = bestGrant.get(profile.id) ?? null;
-      const sub = bestSub.get(profile.id) ?? null;
-      const useGrant = grant !== null && (sub === null || grant.rank >= sub.rank);
-      const tierKey = useGrant ? grant.tierKey : (sub?.tierKey ?? defaultTier?.key ?? "reader");
-      const paid = money.get(profile.id) ?? null;
-      const lead = leadByEmail.get(profile.email?.trim().toLowerCase() ?? "") ?? null;
+    const rows = members.map((member): MemberDirectoryRow => {
+      const lead = leadByEmail.get(member.email?.trim().toLowerCase() ?? "") ?? null;
+      const [mainPayment, ...otherPayments] = member.payments;
       return {
-        userId: profile.id,
-        email: profile.email ?? "",
-        displayName: profile.display_name,
-        jobTitle: profile.job_title,
-        company: profile.current_company,
-        createdAt: profile.created_at,
-        tierKey,
-        tierName: tierByKey.get(tierKey)?.name ?? tierKey,
-        tierSource: useGrant ? "grant" : sub ? "subscription" : "default",
-        grantId: useGrant ? grant.id : null,
-        grantExpiresAt: useGrant ? grant.expiresAt : null,
-        subscriptionStatus: sub?.status ?? null,
-        subscriptionPeriodEnd: sub?.periodEnd ?? null,
-        paidCents: paid?.byCurrency.get(paid.currency) ?? 0,
-        currency: paid?.currency ?? "PLN",
-        paidOther: paid
-          ? [...paid.byCurrency.entries()]
-              .filter(([currency]) => currency !== paid.currency)
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([currency, cents]) => ({ cents, currency }))
-          : [],
-        lastPaymentAt: paid?.last ?? null,
-        paymentsCount: paid?.count ?? 0,
+        userId: member.user_id,
+        email: member.email ?? "",
+        displayName: member.display_name,
+        jobTitle: member.job_title,
+        company: member.company,
+        createdAt: member.created_at,
+        tierKey: member.tier_key,
+        tierName: tierByKey.get(member.tier_key)?.name ?? member.tier_key,
+        tierSource: member.tier_source,
+        grantId: member.grant_id,
+        grantExpiresAt: member.grant_expires_at,
+        subscriptionStatus: member.subscription_status,
+        subscriptionPeriodEnd: member.subscription_period_end,
+        paidCents: mainPayment?.net_minor ?? 0,
+        currency: mainPayment?.currency ?? "PLN",
+        paidOther: otherPayments.map(({ net_minor, currency }) => ({ cents: net_minor, currency })),
+        lastPaymentAt: member.last_payment_at,
+        paymentsCount: member.payments_count,
         crmLeadId: lead?.id ?? null,
         crmStage: lead?.stage ?? null,
         crmCompanyId: lead?.company_id ?? null,
@@ -428,7 +299,7 @@ export const listMembers = createServerFn({ method: "GET" })
 
     return {
       rows,
-      total: count ?? rows.length,
+      total: page.total ?? rows.length,
       page: data.page,
       pageSize: PAGE_SIZE,
       tiers: tierCatalog,

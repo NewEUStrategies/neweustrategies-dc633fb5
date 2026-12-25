@@ -73,7 +73,7 @@ export function EventStudioCreateShell({
         <aside
           data-sidebar="sidebar"
           aria-label={t("adminEvents.studio.nav.label")}
-          className="sticky top-[3.25rem] flex h-[calc(100vh-3.25rem)] w-64 shrink-0 flex-col self-start overflow-y-auto border-r border-border bg-card"
+          className="sticky top-[3.25rem] hidden h-[calc(100vh-3.25rem)] w-64 shrink-0 flex-col self-start lg:flex overflow-y-auto border-r border-border bg-card"
         >
           <div className="space-y-2 border-b border-border p-3">
             <Link

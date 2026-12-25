@@ -6,10 +6,10 @@
 //
 //   1. ZAMÓWIENIA WISZĄCE MUSZĄ BYĆ WIDOCZNE OD RAZU. Ostrzeżenie o brakującej
 //      sesji operatora jest jedynym sygnałem przerwanej ścieżki checkoutu;
-//      ukryte w tabeli 200 wierszy nie istnieje.
+//      ukryte w tabeli nie istnieje.
 //   2. FILTR STATUSU JEST ZAPYTANIEM, NIE UKRYWANIEM WIERSZY. Panel ma pytać
-//      serwer o wybrany status - inaczej limit 200 wierszy odcina starsze
-//      zamówienia zanim filtr je zobaczy.
+//      serwer o wybrany status i stronę - filtr w pamięci widziałby tylko
+//      wczytany wycinek.
 //   3. KONTO USUNIĘTE (RODO) POKAZUJE SIĘ JAKO USUNIĘTE. Zamówienie zostaje
 //      jako dowód księgowy, ale danych kupującego już nie ma - pokazanie
 //      surowego identyfikatora zamiast komunikatu wyglądałoby jak awaria.
@@ -27,6 +27,7 @@ interface PaymentOrderView {
   environment: string | null;
   sessionId: string | null;
   amountCents: number;
+  refundedCents: number;
   currency: string;
   planNamePl: string | null;
   planNameEn: string | null;
@@ -45,6 +46,7 @@ interface TicketOrderView {
   buyerAnonymized: boolean;
   tickets: number;
   amountCents: number;
+  refundedCents: number;
   currency: string;
   couponCode: string | null;
   status: string;
@@ -58,12 +60,16 @@ const h = vi.hoisted(() => ({
   paymentOrders: {
     current: {
       rows: [] as PaymentOrderView[],
-      summary: { total: 0, stuck: 0, paid: 0, failed: 0 },
+      summary: { total: 0, stuck: 0 },
     },
   },
   paymentThrows: { current: false },
   listPaymentOrders: vi.fn(),
   ticketOrders: { current: [] as TicketOrderView[] },
+  listTicketOrders: vi.fn(),
+  ticketStats: { current: null as Record<string, unknown> | null },
+  rpc: vi.fn(),
+  auth: { current: { loading: false, roles: ["admin"] as string[] } },
   ticketThrows: { current: false },
   history: { current: [] as Array<Record<string, unknown>> },
   historyThrows: { current: false },
@@ -75,6 +81,20 @@ vi.mock("react-i18next", async () => {
 });
 
 vi.mock("@/lib/i18n-admin-billing", () => ({}));
+vi.mock("@/lib/i18n-admin-only", () => ({ ensureI18n: () => undefined }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth.current }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (name: string, args: unknown) => {
+      h.rpc(name, args);
+      return Promise.resolve(
+        h.ticketStats.current
+          ? { data: h.ticketStats.current, error: null }
+          : { data: null, error: new Error("forbidden") },
+      );
+    },
+  },
+}));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
 
@@ -88,10 +108,12 @@ vi.mock("@/lib/billing/paymentOrders.functions", () => ({
 }));
 
 vi.mock("@/lib/billing/ticketOrders.functions", () => ({
-  listTicketOrders: () =>
-    h.ticketThrows.current
+  listTicketOrders: (arg: unknown) => {
+    h.listTicketOrders(arg);
+    return h.ticketThrows.current
       ? Promise.reject(new Error("forbidden"))
-      : Promise.resolve(h.ticketOrders.current),
+      : Promise.resolve(h.ticketOrders.current);
+  },
   getTicketOrderHistory: () =>
     h.historyThrows.current
       ? Promise.reject(new Error("forbidden"))
@@ -120,6 +142,7 @@ function paymentOrder(overrides: Partial<PaymentOrderView> = {}): PaymentOrderVi
     environment: "sandbox",
     sessionId: "cs_test_1",
     amountCents: 4900,
+    refundedCents: 0,
     currency: "PLN",
     planNamePl: null,
     planNameEn: null,
@@ -141,6 +164,7 @@ function ticketOrder(overrides: Partial<TicketOrderView> = {}): TicketOrderView 
     buyerAnonymized: false,
     tickets: 2,
     amountCents: 19900,
+    refundedCents: 0,
     currency: "PLN",
     couponCode: null,
     status: "paid",
@@ -151,16 +175,8 @@ function ticketOrder(overrides: Partial<TicketOrderView> = {}): TicketOrderView 
   };
 }
 
-const setPaymentRows = (rows: PaymentOrderView[], stuck = 0) => {
-  h.paymentOrders.current = {
-    rows,
-    summary: {
-      total: rows.length,
-      stuck,
-      paid: rows.filter((row) => row.status === "paid").length,
-      failed: rows.filter((row) => row.status === "failed").length,
-    },
-  };
+const setPaymentRows = (rows: PaymentOrderView[], stuck = 0, total = rows.length) => {
+  h.paymentOrders.current = { rows, summary: { total, stuck } };
 };
 
 const dataRows = () => Array.from(document.querySelectorAll("tbody tr"));
@@ -172,6 +188,10 @@ beforeEach(() => {
   h.listPaymentOrders.mockReset();
   h.ticketOrders.current = [ticketOrder()];
   h.ticketThrows.current = false;
+  h.listTicketOrders.mockReset();
+  h.ticketStats.current = { total: 1, paid: 1, pending: 0, tickets: 2, revenue: [] };
+  h.rpc.mockReset();
+  h.auth.current = { loading: false, roles: ["admin"] };
   h.history.current = [];
   h.historyThrows.current = false;
 });
@@ -214,7 +234,7 @@ describe("AdminPaymentOrdersPanel - filtr statusu", () => {
 
     await waitFor(() =>
       expect(h.listPaymentOrders).toHaveBeenCalledWith({
-        data: { status: "failed", limit: 200, environment: DOMYSLNE_SRODOWISKO },
+        data: { status: "failed", environment: DOMYSLNE_SRODOWISKO, limit: 50, offset: 0 },
       }),
     );
   });
@@ -224,7 +244,7 @@ describe("AdminPaymentOrdersPanel - filtr statusu", () => {
 
     await waitFor(() =>
       expect(h.listPaymentOrders).toHaveBeenCalledWith({
-        data: { status: "all", limit: 200, environment: DOMYSLNE_SRODOWISKO },
+        data: { status: "all", environment: DOMYSLNE_SRODOWISKO, limit: 50, offset: 0 },
       }),
     );
   });
@@ -254,15 +274,13 @@ describe("AdminPaymentOrdersPanel - filtr statusu", () => {
 describe("AdminPaymentOrdersPanel - rozdział piaskownicy od produkcji", () => {
   // Panel MUSI zawężać listę do jednego środowiska operatora. Zamówienia
   // testowe i prawdziwe leżą w tej samej tabeli, więc bez tego liczniki
-  // podsumowania sumowały jedne z drugimi, a limit 200 wierszy potrafiła
-  // zapełnić seria zakupów z piaskownicy - zamówienie klienta zgłaszającego
-  // problem po prostu nie mieściło się na liście.
+  // podsumowania sumowały jedne z drugimi.
   it("ŚRODOWISKO jest częścią zapytania od pierwszego renderu", async () => {
     renderWithQueryClient(<AdminPaymentOrdersPanel />);
 
     await waitFor(() =>
       expect(h.listPaymentOrders).toHaveBeenCalledWith({
-        data: { status: "all", limit: 200, environment: DOMYSLNE_SRODOWISKO },
+        data: { status: "all", environment: DOMYSLNE_SRODOWISKO, limit: 50, offset: 0 },
       }),
     );
   });
@@ -275,7 +293,7 @@ describe("AdminPaymentOrdersPanel - rozdział piaskownicy od produkcji", () => {
 
     await waitFor(() =>
       expect(h.listPaymentOrders).toHaveBeenCalledWith({
-        data: { status: "all", limit: 200, environment: "live" },
+        data: { status: "all", environment: "live", limit: 50, offset: 0 },
       }),
     );
   });
@@ -307,9 +325,51 @@ describe("AdminPaymentOrdersPanel - rozdział piaskownicy od produkcji", () => {
 
     await waitFor(() =>
       expect(h.listPaymentOrders).toHaveBeenCalledWith({
-        data: { status: "failed", limit: 200, environment: "live" },
+        data: { status: "failed", environment: "live", limit: 50, offset: 0 },
       }),
     );
+  });
+});
+
+describe("AdminPaymentOrdersPanel - strony i uprawnienia", () => {
+  it("licznik całości i dalsza strona idą z serwera, a zmiana filtra wraca na pierwszą", async () => {
+    setPaymentRows([paymentOrder()], 0, 1420);
+    renderWithQueryClient(<AdminPaymentOrdersPanel />);
+    fireEvent.click(await screen.findByLabelText("admin.pagination.next"));
+
+    await waitFor(() =>
+      expect(h.listPaymentOrders).toHaveBeenLastCalledWith({
+        data: { status: "all", environment: DOMYSLNE_SRODOWISKO, limit: 50, offset: 50 },
+      }),
+    );
+    expect(await screen.findByText(/admin\.pagination\.range.*"total":1420/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText("adminBilling.failed"));
+    await waitFor(() =>
+      expect(h.listPaymentOrders).toHaveBeenLastCalledWith({
+        data: { status: "failed", environment: DOMYSLNE_SRODOWISKO, limit: 50, offset: 0 },
+      }),
+    );
+  });
+
+  it("częściowy zwrot stoi w osobnej kolumnie obok pełnej kwoty", async () => {
+    setPaymentRows([paymentOrder({ amountCents: 10000, refundedCents: 2500 })]);
+    renderWithQueryClient(<AdminPaymentOrdersPanel />);
+
+    await waitFor(() => expect(screen.getByText(moneyPattern(10000))).toBeTruthy());
+    expect(screen.getByText("adminBilling.refund")).toBeTruthy();
+    expect(screen.getByText(moneyPattern(2500))).toBeTruthy();
+  });
+
+  it("redaktor widzi „brak uprawnień”, nie pustą listę zamówień", () => {
+    h.auth.current = { loading: false, roles: ["editor"] };
+    renderWithQueryClient(<AdminPaymentOrdersPanel />);
+    renderWithQueryClient(<AdminTicketOrdersPanel />);
+
+    expect(screen.getAllByTestId("admin-only-notice")).toHaveLength(2);
+    expect(h.listPaymentOrders).not.toHaveBeenCalled();
+    expect(h.listTicketOrders).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
   });
 });
 
@@ -401,21 +461,51 @@ describe("AdminPaymentOrdersPanel - treść wiersza", () => {
 });
 
 describe("AdminTicketOrdersPanel - statystyki i wiersze", () => {
-  it("statystyki liczą TYLKO opłacone bilety", async () => {
-    h.ticketOrders.current = [
-      ticketOrder({ id: "a", status: "paid", tickets: 2 }),
-      ticketOrder({ id: "b", status: "paid", tickets: 3 }),
-      ticketOrder({ id: "c", status: "pending", tickets: 10 }),
-    ];
+  it("statystyka jest z CAŁEGO środowiska w bazie, nie z wczytanej strony", async () => {
+    // Strona ma jedno zamówienie; statystyka liczona z niej mówiłaby „1”.
+    h.ticketStats.current = {
+      total: 340,
+      paid: 300,
+      pending: 12,
+      tickets: 410,
+      revenue: [{ currency: "PLN", net_minor: 19900, refunds_minor: 500 }],
+    };
+    h.ticketOrders.current = [ticketOrder({ amountCents: 5000 })];
     renderWithQueryClient(<AdminTicketOrdersPanel />);
 
-    // Czekamy na WCZYTANE dane: pasek statystyk renderuje się od razu (zerami),
-    // więc samo jego istnienie nic nie dowodzi.
+    const stats = await screen.findByText(/adminBilling\.ticketStats/);
+    expect(stats.textContent).toContain('"paid":300,"tickets":410,"pending":12');
+    expect(stats.textContent).toMatch(/adminBilling\.ticketRevenue.*199,00/);
+    expect(h.rpc).toHaveBeenCalledWith("admin_ticket_order_stats", {
+      p_environment: DOMYSLNE_SRODOWISKO,
+    });
+    fireEvent.click(await screen.findByLabelText("admin.pagination.next"));
     await waitFor(() =>
-      expect(screen.getByText(/adminBilling\.ticketStats/).textContent).toContain('"tickets":5'),
+      expect(h.listTicketOrders).toHaveBeenLastCalledWith({
+        data: { environment: DOMYSLNE_SRODOWISKO, limit: 50, offset: 50 },
+      }),
     );
-    // Pięć biletów z dwóch opłaconych zamówień; dziesięć oczekujących nie wchodzi.
-    expect(screen.getByText(/adminBilling\.ticketStats/).textContent).toContain('"pending":1');
+  });
+
+  it("środowisko zawęża listę i statystykę - zakupy testowe nie stoją obok prawdziwych", async () => {
+    renderWithQueryClient(<AdminTicketOrdersPanel />);
+    fireEvent.click(await screen.findByText("adminBilling.liveEnvironment"));
+
+    await waitFor(() =>
+      expect(h.listTicketOrders).toHaveBeenLastCalledWith({
+        data: { environment: "live", limit: 50, offset: 0 },
+      }),
+    );
+    expect(h.rpc).toHaveBeenLastCalledWith("admin_ticket_order_stats", { p_environment: "live" });
+  });
+
+  it("nieudana statystyka ma własny komunikat, a lista zostaje", async () => {
+    h.ticketStats.current = null;
+    renderWithQueryClient(<AdminTicketOrdersPanel />);
+
+    expect(await screen.findByText("adminBilling.ticketStatsError")).toBeTruthy();
+    expect(await screen.findByText("Decision Lab: energia")).toBeTruthy();
+    expect(screen.queryByText(/adminBilling\.ticketStats\b(?!Error)/)).toBeNull();
   });
 
   it("tytuł wydarzenia idzie za językiem interfejsu", async () => {

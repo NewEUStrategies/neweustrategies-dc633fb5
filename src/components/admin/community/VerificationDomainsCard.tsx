@@ -213,7 +213,15 @@ export function VerificationDomainsCard({ language, tenantId }: Props) {
           {t("adminCommunity.verificationDomains.addDomain")}
         </Button>
 
-        {(q.data ?? []).length === 0 ? (
+        {q.isError ? (
+          <p role="alert" className="py-4 text-center text-sm text-destructive">
+            {t("adminCommunity.verificationDomains.loadFailed")}
+          </p>
+        ) : q.data === undefined ? (
+          <p role="status" className="py-4 text-center text-sm text-muted-foreground">
+            {t("adminCommunity.verificationDomains.loading")}
+          </p>
+        ) : q.data.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">
             {t("adminCommunity.verificationDomains.noTrustedDomains")}
           </p>

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { HandHeart } from "lucide-react";
-import { SidebarExternalNavLink } from "@/components/admin/AdminShell";
+import { SidebarExternalNavLink } from "@/components/admin/shell/AdminNavRow";
 
 // Panel /admin/donations został wycięty (zbiórka żyje na zrzutka.pl - AUP
 // Paddle wyklucza darowizny u operatora płatności), więc pozycja nawigacji

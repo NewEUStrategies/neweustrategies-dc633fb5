@@ -39,16 +39,11 @@ import {
   FileText,
   Settings as SettingsIcon,
   Eye,
-  Home as HomeIcon,
 } from "@/lib/lucide-shim";
-import {
-  Breadcrumb,
-  BreadcrumbList,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { ConflictDraftBanner } from "@/components/admin/post-editor/molecules/ConflictDraftBanner";
+import { usePageConflictDraft } from "@/components/admin/post-editor/hooks/usePageConflictDraft";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { AccessSettingsPane } from "@/components/admin/AccessSettingsPane";
 import { RevisionsCard } from "@/components/admin/molecules/RevisionsCard";
 import { PostSettingsMetabox } from "@/components/admin/PostSettingsMetabox";
@@ -74,8 +69,8 @@ import { Code2 } from "lucide-react";
 export const Route = createFileRoute("/admin/pages/$slug")({
   head: () =>
     adminPageHead(
-      "Page editor",
-      "Edit page content and publication settings. New European Strategies administration.",
+      "Edytor strony",
+      "Treść, tytuły, SEO i ustawienia publikacji jednej strony serwisu.",
     ),
   component: EditPage,
 });
@@ -149,6 +144,7 @@ function EditPage() {
     data: page,
     isLoading,
     isError,
+    isFetching,
     refetch,
   } = useQuery({
     queryKey: ["page-by-slug", tenantId, routeSlug],
@@ -224,6 +220,24 @@ function EditPage() {
 
   useFormHistoryShortcuts(history.undo, history.redo);
 
+  // Czysta baza szkicu: ostatni zapis tej sesji albo wiersz z otwarcia.
+  const lastSavedRef = useRef<PageForm | null>(null);
+  const { keepDraft, banner: conflictBanner } = usePageConflictDraft<PageForm>({
+    loaded: page,
+    form,
+    clean: useCallback(() => lastSavedRef.current, []),
+    reload: async () => {
+      const fresh = await refetch();
+      if (!fresh.isSuccess) {
+        toastError(fresh.error, "load");
+        return null;
+      }
+      loadForm(fresh.data);
+      return fresh.data;
+    },
+    setForm,
+  });
+
   const saveFn = useCallback(
     async (snapshot: PageForm | null) => {
       if (!snapshot || !id) return;
@@ -266,9 +280,14 @@ function EditPage() {
         },
       }).catch((err: unknown) => {
         // Konflikt = ktoś inny zapisał w międzyczasie; czytelny komunikat (PL/EN)
-        // i przerwanie zapisu - autosave/flush odrzuci, treść zostaje w edytorze.
+        // i przerwanie zapisu. Zmiany idą do szkicu, a baner nad edytorem prowadzi
+        // przez wczytanie najnowszej wersji i nałożenie ich z powrotem.
         if (isEditConflict(err)) {
-          toast.error(t("admin.editConflict"), { id: "edit-conflict" });
+          const kept = keepDraft(snapshot);
+          toast.error(
+            t(kept.stored ? "adminPostPanes.conflict.blockedTitle" : "admin.editConflict"),
+            { id: "edit-conflict" },
+          );
         }
         throw err;
       });
@@ -350,7 +369,7 @@ function EditPage() {
         navigate({ to: "/admin/pages/$slug", params: { slug: canonical }, replace: true });
       }
     },
-    [id, update$, qc, navigate, routeSlug, tenantId, setForm, t],
+    [id, update$, qc, navigate, routeSlug, tenantId, setForm, keepDraft, t],
   );
 
   // Autozapis - taki sam kontrakt jak w edytorze wpisów
@@ -367,6 +386,7 @@ function EditPage() {
     resetKey: loadGeneration,
     save: saveFn,
   });
+  lastSavedRef.current = autosave.lastSaved ?? null;
   const isDirty = autosave.isDirty;
   useUnsavedChangesGuard(isDirty || autosave.status === "saving" || busy);
 
@@ -392,21 +412,28 @@ function EditPage() {
   // błąd sieci): komunikat i droga powrotu zamiast wiecznego „...".
   if (isError && !form) {
     return (
-      <div className="space-y-3">
-        <p role="alert" className="text-sm text-destructive">
-          {t("admin.pages.editor.loadError")}
-        </p>
-        <Link
-          to="/admin/pages"
-          className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-        >
-          <ArrowLeft className="w-4 h-4" /> {t("admin.back")}
-        </Link>
-      </div>
+      <>
+        <AdminPageHeader
+          title={routeSlug}
+          back={
+            <Link
+              to="/admin/pages"
+              className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
+            >
+              <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" /> {t("admin.back")}
+            </Link>
+          }
+        />
+        <AdminLoadError
+          message={t("admin.pages.editor.loadError")}
+          onRetry={() => void refetch()}
+          retrying={isFetching}
+        />
+      </>
     );
   }
 
-  if (isLoading || !form || !id) return <div className="text-sm text-muted-foreground">...</div>;
+  if (isLoading || !form || !id) return <p role="status">{t("admin.loading")}</p>;
 
   const set = <K extends keyof PageForm>(k: K, v: PageForm[K]) =>
     history.set((f) => (f ? { ...f, [k]: v } : f), { coalesceKey: String(k) });
@@ -489,7 +516,7 @@ function EditPage() {
       <div>
         <Label>{t("admin.posts.status")}</Label>
         <Select value={form.status} onValueChange={(v) => set("status", v as PageStatus)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label={t("admin.posts.status")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -558,7 +585,7 @@ function EditPage() {
           value={form.template_type}
           onValueChange={(v) => set("template_type", v as PageTemplateType)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Template strony">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -579,7 +606,7 @@ function EditPage() {
           value={form.header_override ?? "default"}
           onValueChange={(v) => set("header_override", v === "default" ? null : v)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Header (override)">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -614,42 +641,46 @@ function EditPage() {
   const previewHref = isHomepage ? "/" : `/${form.slug}`;
 
   return (
-    <div className="space-y-6">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/admin" className="inline-flex items-center gap-1">
-                <HomeIcon className="w-3.5 h-3.5" /> {t("admin.title")}
-              </Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/admin/pages">{t("admin.pages.title")}</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage className="truncate max-w-[260px]">{displayTitle}</BreadcrumbPage>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage className="text-xs text-muted-foreground inline-flex items-center gap-1">
-              {step === "details" ? (
-                <>
-                  <SettingsIcon className="w-3 h-3" /> {t("admin.pages.step.details")}
-                </>
-              ) : (
-                <>
-                  <FileText className="w-3 h-3" /> {t("admin.pages.step.content")}
-                </>
-              )}
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <div className="space-y-4">
+      <AdminPageHeader
+        title={displayTitle}
+        back={
+          step === "details" ? (
+            <Link
+              to="/admin/pages"
+              className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
+            >
+              <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" /> {t("admin.back")}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setStep("details")}
+              className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
+            >
+              <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />{" "}
+              {t("admin.pages.step.details")}
+            </button>
+          )
+        }
+        actions={
+          <>
+            <Button variant="ghost" onClick={del}>
+              <Trash2 className="text-destructive" aria-hidden="true" /> {t("admin.delete")}
+            </Button>
+            <Button asChild variant="outline" title={t("admin.pages.preview")}>
+              <a href={previewHref} target="_blank" rel="noopener noreferrer">
+                <Eye aria-hidden="true" /> {t("admin.preview")}
+              </a>
+            </Button>
+            <Button onClick={save} disabled={busy}>
+              <Save aria-hidden="true" /> {busy ? t("admin.saving") : t("admin.save")}
+            </Button>
+          </>
+        }
+      />
+
+      <ConflictDraftBanner {...conflictBanner} />
 
       {/* Strona renderowana z kodu (np. /pricing): builder nie ma tu wpływu na
           publiczny wygląd - edytowalne są wyłącznie tytuł, opis i SEO. */}
@@ -685,62 +716,36 @@ function EditPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        {step === "details" ? (
-          <Link
-            to="/admin/pages"
-            className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-          >
-            <ArrowLeft className="w-4 h-4" /> {t("admin.back")}
-          </Link>
-        ) : (
-          <button
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant={step === "details" ? "secondary" : "ghost"}
+            aria-current={step === "details" ? "step" : undefined}
             onClick={() => setStep("details")}
-            className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
           >
-            <ArrowLeft className="w-4 h-4" /> {t("admin.pages.step.details")}
-          </button>
-        )}
-        <div className="flex items-center gap-2">
-          <div className="hidden md:flex items-center gap-1 mr-2 text-xs">
-            <button
-              onClick={() => setStep("details")}
-              className={`px-2 py-1 rounded-[6px] inline-flex items-center gap-1 ${step === "details" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
-            >
-              <SettingsIcon className="w-3.5 h-3.5" /> 1. {t("admin.pages.step.details")}
-            </button>
-            <span className="text-muted-foreground">→</span>
-            <button
-              onClick={() => setStep("content")}
-              className={`px-2 py-1 rounded-[6px] inline-flex items-center gap-1 ${step === "content" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
-            >
-              <FileText className="w-3.5 h-3.5" /> 2. {t("admin.pages.step.content")}
-            </button>
-          </div>
-          {/* Jeden pasek stanu dla obu stosów (wpisy/strony): status autozapisu,
-              cofnij/ponów i odrzucenie zmian z potwierdzeniem - w pełni i18n. */}
-          <AutosaveBar
-            status={autosave.status}
-            error={autosave.error}
-            canUndo={history.canUndo}
-            canRedo={history.canRedo}
-            onUndo={history.undo}
-            onRedo={history.redo}
-            onDiscard={discardToSaved}
-          />
-
-          <Button asChild variant="outline" title={t("admin.pages.preview")}>
-            <a href={previewHref} target="_blank" rel="noopener noreferrer">
-              <Eye className="w-4 h-4 mr-1" /> {t("admin.preview")}
-            </a>
+            <SettingsIcon aria-hidden="true" /> 1. {t("admin.pages.step.details")}
           </Button>
-          <Button variant="ghost" onClick={del}>
-            <Trash2 className="w-4 h-4 mr-1 text-destructive" /> {t("admin.delete")}
-          </Button>
-          <Button onClick={save} disabled={busy}>
-            <Save className="w-4 h-4 mr-2" /> {busy ? "..." : t("admin.save")}
+          <Button
+            type="button"
+            variant={step === "content" ? "secondary" : "ghost"}
+            aria-current={step === "content" ? "step" : undefined}
+            onClick={() => setStep("content")}
+          >
+            <FileText aria-hidden="true" /> 2. {t("admin.pages.step.content")}
           </Button>
         </div>
+        {/* Jeden pasek stanu dla obu stosów (wpisy/strony): status autozapisu,
+            cofnij/ponów i odrzucenie zmian z potwierdzeniem - w pełni i18n. */}
+        <AutosaveBar
+          status={autosave.status}
+          error={autosave.error}
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+          onUndo={history.undo}
+          onRedo={history.redo}
+          onDiscard={discardToSaved}
+        />
       </div>
 
       {step === "details" ? (
@@ -837,7 +842,7 @@ function EditPage() {
                   onClick={() => setStep("content")}
                   disabled={!form.title_pl.trim() && !form.title_en.trim()}
                 >
-                  {t("admin.seo.pageDetails.goToContent")} <ArrowRight className="w-4 h-4 ml-2" />
+                  {t("admin.seo.pageDetails.goToContent")} <ArrowRight aria-hidden="true" />
                 </Button>
               </div>
             </div>

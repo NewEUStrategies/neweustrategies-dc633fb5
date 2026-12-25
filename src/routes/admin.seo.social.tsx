@@ -22,8 +22,9 @@
 // storage'u, a jedyne, co redakcję interesuje, to czy TEN plik przejdzie przez
 // sieci bez degradacji karty do małego wariantu.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n } from "@/lib/i18n-admin-seo-hub";
 import { ensureI18n as ensureOgUploadI18n } from "@/lib/i18n-og-upload";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,6 +32,7 @@ import { useSettings, useDraft } from "@/lib/admin/useSettings";
 import { Field, Text, Select, SaveBar } from "@/components/admin/settings/fields";
 import { ImageSlot, type ImageSlotTransform } from "@/components/admin/ImageSlot";
 import { SocialCardPreview } from "@/components/admin/seo/SocialCardPreview";
+import { AdminFilterChips } from "@/components/admin/molecules/AdminFilterChips";
 import { LivePreviewLinks } from "@/components/admin/seo/LivePreviewLinks";
 import { formatBytes } from "@/components/admin/media/lib/mediaFormat";
 import { prepareOgImageFile, type OgIssue } from "@/lib/media/ogImage";
@@ -59,7 +61,11 @@ export const Route = createFileRoute("/admin/seo/social")({
   component: SeoSocialTab,
   // Literał, nie `t()`: `head()` czytające słownik wciąga jego graf do chunku
   // wejściowego KAŻDEJ strony (scripts/check-entry-purity.ts).
-  head: () => ({ meta: [{ title: "SEO - Karty społecznościowe" }] }),
+  head: () =>
+    adminPageHead(
+      "Karty społecznościowe",
+      "Obrazek i teksty, które pokazują sieci społecznościowe po wklejeniu linku.",
+    ),
 });
 
 interface NaturalSize {
@@ -81,6 +87,7 @@ function SeoSocialTab() {
   // akcję, którą baza odrzuci: formularz wygląda na jego, a zapis wraca
   // błędem. Dlatego bez roli `admin` zostaje pełny podgląd, a zapis gaśnie.
   const { isAdmin } = useAuth();
+  const altId = useId();
   const { query, save } = useSettings<SeoSettings>(SEO_SETTINGS_KEY, DEFAULT_SEO_SETTINGS);
   const [draft, setDraft] = useDraft<SeoSettings>(query.data);
   const [previewLang, setPreviewLang] = useState<Lang>(
@@ -214,7 +221,7 @@ function SeoSocialTab() {
       ) : null}
 
       <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="font-display text-base font-semibold">{t("adminSeoHub.sectionCard")}</h2>
+        <h2 className="text-sm font-semibold">{t("adminSeoHub.sectionCard")}</h2>
 
         <Field
           label={t("adminSeoHub.defaultImage")}
@@ -234,8 +241,13 @@ function SeoSocialTab() {
           <p className={`mt-2 text-xs ${verdictClass}`}>{verdictMessage}</p>
         </Field>
 
-        <Field label={t("adminSeoHub.imageAlt")} hint={t("adminSeoHub.imageAltHint")}>
+        <Field
+          label={t("adminSeoHub.imageAlt")}
+          hint={t("adminSeoHub.imageAltHint")}
+          htmlFor={altId}
+        >
           <Text
+            id={altId}
             value={draft.default_og_image_alt}
             onChange={(e) => set("default_og_image_alt", e.target.value)}
             maxLength={300}
@@ -244,6 +256,8 @@ function SeoSocialTab() {
 
         <Field label={t("adminSeoHub.cardType")} hint={t("adminSeoHub.cardTypeHint")}>
           <Select
+            // `Select` z ustawień nie przyjmuje `id`, więc nazwę niesie wprost.
+            aria-label={t("adminSeoHub.cardType")}
             value={draft.twitter_card_type}
             onChange={(e) =>
               set("twitter_card_type", e.target.value as SeoSettings["twitter_card_type"])
@@ -258,32 +272,19 @@ function SeoSocialTab() {
       <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold">
-              {t("adminSeoHub.sectionPreviews")}
-            </h2>
+            <h2 className="text-sm font-semibold">{t("adminSeoHub.sectionPreviews")}</h2>
             <p className="mt-1 text-xs text-muted-foreground">{t("adminSeoHub.previewsHint")}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">{t("adminSeoHub.previewLang")}</span>
-            <div className="inline-flex overflow-hidden rounded-md border border-border">
-              {(["pl", "en"] as const).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setPreviewLang(code)}
-                  aria-pressed={previewLang === code}
-                  className={`px-3 py-1 text-xs font-medium transition-colors ${
-                    previewLang === code
-                      ? "bg-brand text-brand-foreground"
-                      : "text-muted-foreground hover:bg-muted/30"
-                  }`}
-                >
-                  {/* Kod języka, nie napis - stąd `toUpperCase()` zamiast klucza. */}
-                  {code.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Kod języka, nie napis - stąd literały zamiast kluczy. */}
+          <AdminFilterChips<Lang>
+            label={t("adminSeoHub.previewLang")}
+            options={[
+              { id: "pl", label: "PL" },
+              { id: "en", label: "EN" },
+            ]}
+            value={previewLang}
+            onChange={setPreviewLang}
+          />
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -307,9 +308,9 @@ function SeoSocialTab() {
       </section>
 
       <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="font-display text-base font-semibold">{t("adminSeoHub.sectionSources")}</h2>
+        <h2 className="text-sm font-semibold">{t("adminSeoHub.sectionSources")}</h2>
         <p className="mt-1 mb-3 text-xs text-muted-foreground">{t("adminSeoHub.sourcesHint")}</p>
-        <div className="overflow-hidden rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-md border border-border">
           <table className="w-full text-sm">
             <tbody>
               {rows.map((row) => (
@@ -318,7 +319,7 @@ function SeoSocialTab() {
                   <td className="px-3 py-2 align-top text-muted-foreground">{row.how}</td>
                   <td className="w-24 px-3 py-2 text-right align-top">
                     {row.to ? (
-                      <Link to={row.to} className="text-brand hover:underline">
+                      <Link to={row.to} className="text-brand-ink hover:underline dark:text-brand">
                         {t("adminSeoHub.open")}
                       </Link>
                     ) : null}

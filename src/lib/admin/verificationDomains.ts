@@ -41,7 +41,8 @@ export function normalizeDomainInput(raw: string): string {
   const at = value.lastIndexOf("@");
   if (at >= 0) value = value.slice(at + 1);
   value = value.split("/")[0] ?? "";
-  return value.replace(/\.$/, "");
+  // Adres strony to nie domena poczty: nikt nie ma skrzynki `@www.firma.pl`.
+  return value.replace(/^www\./, "").replace(/\.$/, "");
 }
 
 export function isValidVerificationDomain(value: string): boolean {

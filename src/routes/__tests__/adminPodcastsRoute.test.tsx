@@ -43,6 +43,8 @@ import type { ReactNode } from "react";
 
 const h = vi.hoisted(() => ({
   isStaff: true,
+  roles: ["admin"] as string[],
+  rename: vi.fn(async (_input: { data: unknown }) => ({ slug: "", changed: false })),
   authLoading: false,
   session: {} as object | null,
   tenantId: "11111111-1111-4111-8111-111111111111" as string | null,
@@ -63,10 +65,13 @@ vi.mock("@/lib/adminToasts", () => ({
     settingsSaved: () => "adminToast.settingsSaved",
   },
 }));
+vi.mock("@/lib/content/slugRename.functions", () => ({ renameContentSlug: h.rename }));
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
     isStaff: h.isStaff,
     isAdmin: h.isStaff,
+    roles: h.isStaff ? h.roles : [],
+    user: { id: "99999999-9999-4999-8999-999999999999" },
     isSuperAdmin: false,
     loading: h.authLoading,
     session: h.session,
@@ -259,13 +264,14 @@ const SHOW_ROW = {
 /** Odpowiedzi bazy dla drogi szczęśliwej panelu (lista, edytor, zapis). */
 function planDatabase() {
   db().setResponse("podcasts", (chain) => {
-    if (chain.has("update") || chain.has("insert")) return ok(null);
+    if (chain.has("insert")) return ok({ id: EPISODE_ID });
+    if (chain.has("update")) return ok([{ id: EPISODE_ID }]);
     // `maybeSingle` = odczyt jednego odcinka do edytora.
     if (chain.has("maybeSingle")) return ok(FULL_EPISODE);
     return ok([LIST_ROW]);
   });
   db().setResponse("podcast_shows", (chain) =>
-    chain.has("update") || chain.has("insert") ? ok(null) : ok([SHOW_ROW]),
+    chain.has("update") || chain.has("insert") ? ok([{ id: SHOW_ID }]) : ok([SHOW_ROW]),
   );
   db().setResponse("podcast_episode_people", ok([]));
   db().setResponse("categories", ok([]));
@@ -295,6 +301,7 @@ function callsOf(table: string, method: string): unknown[][] {
 beforeEach(() => {
   db().reset();
   h.isStaff = true;
+  h.roles = ["admin"];
   h.authLoading = false;
   h.session = {};
   h.tenantId = "11111111-1111-4111-8111-111111111111";
@@ -313,6 +320,20 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("dostep do panelu", () => {
+  it.each([
+    { role: "admin", shows: true, settings: true, notice: false },
+    { role: "editor", shows: true, settings: false, notice: false },
+    { role: "author", shows: false, settings: false, notice: true },
+  ])("rola $role widzi tylko wejścia, których zapis baza przyjmie", async (row) => {
+    h.roles = [row.role];
+    await mountPanel();
+    await screen.findByText("adminPodcasts.newEpisode");
+
+    expect(screen.queryByText("adminPodcasts.showsBtn") !== null).toBe(row.shows);
+    expect(screen.queryByText("adminPodcasts.settingsBtn") !== null).toBe(row.settings);
+    expect(screen.queryByText("adminContentAccess.readOnly.ownPodcasts") !== null).toBe(row.notice);
+  });
+
   it("konto BEZ roli sztabowej nie dostaje panelu, tylko przekierowanie", async () => {
     // Bramka stoi w layoucie `/admin` - dlatego montujemy JEGO, a nie samą
     // trasę podcastów. Ukrycie pozycji w nawigacji niczego nie chroni, bo

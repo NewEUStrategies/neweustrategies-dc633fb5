@@ -22,6 +22,11 @@ function messageOf(error: unknown): string {
   return "";
 }
 
+/** Czy baza odmowila z powodu roli (`assert_event_admin_tenant` i pochodne). */
+export function isAdminEventForbidden(error: unknown): boolean {
+  return /^forbidden\b/.test(messageOf(error).trim());
+}
+
 /** Pelny klucz i18n - zawsze istnieje, w najgorszym razie `...unknown`. */
 export function adminEventStudioErrorKey(error: unknown): string {
   ensureAdminEventsI18n();

@@ -3,7 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import {
   loadTicketOrderHistory,
   loadTicketOrders,
@@ -12,16 +12,26 @@ import {
 } from "@/lib/billing/ticketOrders.server";
 
 export const listTicketOrders = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) =>
-    z.object({ limit: z.number().int().min(1).max(500).optional() }).parse(input ?? {}),
+    z
+      .object({
+        environment: z.enum(["live", "sandbox"]).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+        offset: z.number().int().min(0).optional(),
+      })
+      .parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<TicketOrderRow[]> =>
-    loadTicketOrders(context.supabase, data.limit ?? 200),
+    loadTicketOrders(context.supabase, {
+      environment: data.environment ?? "live",
+      limit: data.limit ?? 50,
+      offset: data.offset ?? 0,
+    }),
   );
 
 export const getTicketOrderHistory = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) => z.object({ orderId: z.guid() }).parse(input))
   .handler(async ({ data, context }): Promise<TicketOrderHistoryEntry[]> =>
     loadTicketOrderHistory(context.supabase, data.orderId),

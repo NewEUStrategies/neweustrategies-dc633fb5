@@ -128,29 +128,35 @@ describe("takeaways", () => {
 
 describe("slug", () => {
   it("normalizuje surowe wejście z edytora (spacje, wielkie litery, diakrytyki)", () => {
-    // ZMIERZONE zachowanie: NFD rozkłada litery z kreską/ogonkiem (ó, ę, ą, ź, ń),
-    // ale „ł" NIE ma rozkładu kanonicznego, więc wypada jako separator.
+    // NFD rozkłada litery z kreską/ogonkiem (ó, ę, ą, ź, ń); „ł" rozkładu nie
+    // ma, więc podmienia je wcześniej `replaceStrokeLetters`.
     expect(parse("updatePost", { id: POST_ID, fields: { slug: "  Zażółć Gęślą JAŹŃ  " } })).toEqual(
       {
         id: POST_ID,
-        fields: { slug: "zazo-c-gesla-jazn" },
+        fields: { slug: "zazolc-gesla-jazn" },
       },
     );
   });
 
-  // DEFEKT (nie naprawiamy w teście): `slugify` opiera transliterację wyłącznie
-  // na NFD + odrzuceniu znaków łączących. Polskie „ł"/„Ł" to U+0142/U+0141 -
-  // litery BEZ rozkładu kanonicznego, więc nie zamieniają się na „l", tylko
-  // trafiają do klasy `[^a-z0-9]+` i stają się myślnikiem. W CMS-ie polskim to
-  // realna szkoda: permalink „Wpływ polityki" to „wp-yw-polityki", a nie
-  // „wplyw-polityki" - z podwójnym myślnikiem w środku wyrazu przy zbitkach
-  // („Małżeństwo" -> „ma-e-stwo"). Ta sama funkcja produkuje slugi wpisów,
-  // stron, kategorii i tagów, więc dotyczy CAŁEJ sekcji treści.
-  it.fails("slugify transliteruje literę ł na l, a nie na myślnik", () => {
+  // „ł" (U+0142) nie ma rozkładu kanonicznego: bez podmiany stawało się
+  // myślnikiem, a permalink „Złota łódź" brzmiał „z-ota-odz".
+  it("slugify transliteruje literę ł na l, a nie na myślnik", () => {
     const parsed = parse("updatePost", { id: POST_ID, fields: { slug: "Wpływ polityki" } }) as {
       fields: { slug: string };
     };
     expect(parsed.fields.slug).toBe("wplyw-polityki");
+    expect(parse("updatePost", { id: POST_ID, fields: { slug: "Złota łódź" } })).toMatchObject({
+      fields: { slug: "zlota-lodz" },
+    });
+  });
+
+  it("istniejący slug przechodzi przez normalizację bez zmian", () => {
+    // Zapis wpisu wysyła slug za każdym razem - stary adres nie może się zmienić.
+    for (const slug of ["z-ota-odz", "mio-c-1", "analiza-2026"]) {
+      expect(parse("updatePost", { id: POST_ID, fields: { slug } })).toMatchObject({
+        fields: { slug },
+      });
+    }
   });
 
   it("odrzuca wejście, z którego nie zostaje ANI litera, ANI cyfra", () => {

@@ -5,20 +5,25 @@
 // druga kopia tego samego napisu; katalog warstw czyta wspolne
 // `couponTiersQueryOptions()` (ten sam wpis cache co kampanie).
 // `code` - filtr z adresu (`/admin/coupons?code=`, deep link z huba).
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+//
+// Wyszukiwarka, filtr i kafle licza sie W BAZIE (`couponListQueries.ts`): przy
+// kampanii na ponad 1000 kodow lista w pamieci gubila starsze bez slowa.
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureAdminCouponsI18n } from "@/lib/i18n-admin-coupons";
 import { Plus, Trash2, Copy, Check, Loader2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { confirmDialog } from "@/lib/appDialogs";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   couponKeys,
   couponTiersQueryOptions,
   invalidateCouponQueries,
 } from "@/lib/admin/couponQueries";
 import { useCurrentTenantId } from "@/lib/tenant";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,22 +37,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { B2bCouponRow } from "@/lib/billing/coupons";
 import { Stat } from "../atoms/Stat";
+import {
+  couponListQueryOptions,
+  couponStatsQueryOptions,
+  type CouponStatusFilter,
+  type ExtRow,
+} from "../couponListQueries";
 import { CouponCreateDialog } from "./CouponCreateDialog";
 
-export type ExtRow = B2bCouponRow & {
-  campaign_id: string | null;
-  grants_tier_key: string | null;
-  grants_duration_days: number | null;
-  assigned_company_id: string | null;
-  assigned_lead_id: string | null;
-};
-
-// Stała tożsamość pustej listy: `couponsQ.data ?? []` tworzyło nową tablicę
-// przy każdym renderze (wczytywanie, błąd), więc każde `useMemo` liczone z
-// `rows` przeliczało się za każdym razem.
-const NO_ROWS: readonly ExtRow[] = [];
+export type { ExtRow };
 
 export function CouponsListPage({ code }: { code?: string } = {}) {
   // Rejestracja słownika w chunku KOMPONENTU trasy (nie w entry) - patrz
@@ -57,9 +56,7 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
   const lang = i18n.language === "en" ? "en" : "pl";
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "inactive" | "expired">(
-    "all",
-  );
+  const [filterStatus, setFilterStatus] = useState<CouponStatusFilter>("all");
   const [search, setSearch] = useState(code ?? "");
   // Nowy `?code=` (link z huba, krok wstecz w historii) ustawia filtr od nowa;
   // wpisywanie w pole adresu nie zmienia, więc nie ma wyścigu z operatorem.
@@ -70,20 +67,19 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
   // niesie najemcę - `invalidateCouponQueries`); sama lista jest odczytem RLS.
   const tenantId = useCurrentTenantId();
 
+  // Strona pamięta filtr, dla którego ją wybrano - inny filtr zaczyna od pierwszej.
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const filterKey = `${filterStatus}|${debouncedSearch}`;
+  const [paging, setPaging] = useState({ filterKey, page: 1 });
+  const [pageSize, setPageSize] = useState(50);
+  const page = paging.filterKey === filterKey ? paging.page : 1;
+
   const couponsQ = useQuery({
-    queryKey: couponKeys.admin(),
-    queryFn: async (): Promise<ExtRow[]> => {
-      const { data, error } = await supabase
-        .from("b2b_coupons")
-        .select(
-          "id, code, name, description, discount_kind, discount_percent, discount_cents, currency, active, max_redemptions, redemptions_count, valid_from, valid_until, plan_ids, organization_id, metadata, created_at, updated_at, campaign_id, grants_tier_key, grants_duration_days, assigned_company_id, assigned_lead_id",
-        )
-        .order("created_at", { ascending: false })
-        .limit(1000);
-      if (error) throw error;
-      return (data ?? []) as ExtRow[];
-    },
+    ...couponListQueryOptions({ search: debouncedSearch, status: filterStatus, page, pageSize }),
+    // Poprzednia strona (przygaszona) zostaje do czasu nowej - bez skoku układu.
+    placeholderData: keepPreviousData,
   });
+  const statsQ = useQuery(couponStatsQueryOptions());
 
   const plansQ = useQuery({
     queryKey: couponKeys.plans(),
@@ -100,13 +96,21 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
 
   const tiersQ = useQuery(couponTiersQueryOptions());
 
+  // RLS nie zgłasza błędu przy wierszu, którego nie wolno zmienić albo którego
+  // już nie ma - oddaje zero wierszy, a kod, który miał zgasnąć, dalej działa.
+  const assertRowChanged = (changed: { id: string }[] | null) => {
+    if (!changed?.length) throw new Error(t("adminCoupons.notChanged"));
+  };
+
   const toggle = useMutation({
     mutationFn: async (row: ExtRow) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("b2b_coupons")
         .update({ active: !row.active })
-        .eq("id", row.id);
+        .eq("id", row.id)
+        .select("id");
       if (error) throw error;
+      assertRowChanged(data);
     },
     // Lista ORAZ analityka kuponów (`@/lib/admin/couponQueries`). Samo `active`
     // dziś rankingu nie zmienia (`b2b_coupons_analytics` tej kolumny nie
@@ -118,8 +122,9 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("b2b_coupons").delete().eq("id", id);
+      const { data, error } = await supabase.from("b2b_coupons").delete().eq("id", id).select("id");
       if (error) throw error;
+      assertRowChanged(data);
     },
     onSuccess: () => invalidateCouponQueries(qc, tenantId),
     onError: (e: Error) => toast.error(e.message),
@@ -139,41 +144,20 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
     if (potwierdzone) remove.mutate(row.id);
   };
 
-  const rows = couponsQ.data ?? NO_ROWS;
-  const filtered = useMemo(() => {
-    const now = Date.now();
-    return rows.filter((c) => {
-      if (search) {
-        const s = search.toLowerCase();
-        if (!c.code.toLowerCase().includes(s) && !(c.name ?? "").toLowerCase().includes(s)) {
-          return false;
-        }
-      }
-      if (filterStatus === "active" && !c.active) return false;
-      if (filterStatus === "inactive" && c.active) return false;
-      if (filterStatus === "expired") {
-        if (!c.valid_until || new Date(c.valid_until).getTime() >= now) return false;
-      }
-      return true;
-    });
-  }, [rows, search, filterStatus]);
-
-  const active = useMemo(() => rows.filter((c) => c.active).length, [rows]);
-  const totalRedemptions = useMemo(
-    () => rows.reduce((s, c) => s + (c.redemptions_count || 0), 0),
-    [rows],
-  );
-  const expired = useMemo(
-    () =>
-      rows.filter((c) => c.valid_until && new Date(c.valid_until).getTime() < Date.now()).length,
-    [rows],
-  );
+  const rows = couponsQ.data?.rows ?? [];
+  const total = couponsQ.data?.total ?? 0;
+  // Skasowanie ostatniego kodu na stronie cofa na ostatnią istniejącą.
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    if (couponsQ.isSuccess && page > lastPage) setPaging({ filterKey, page: lastPage });
+  }, [couponsQ.isSuccess, page, lastPage, filterKey]);
 
   // Odmowa odczytu (RLS, sieć) NIE jest pustym rejestrem: kafle pokazują kreskę
   // zamiast zer, a lista komunikat błędu zamiast „Brak wyników." - ten sam
   // wzorzec, co zakładki Realizacje i Analityka.
   const failed = couponsQ.isError;
-  const stat = (n: number) => (failed ? "-" : String(n));
+  const stats = statsQ.data;
+  const stat = (n: number | undefined) => (statsQ.isError || n === undefined ? "-" : String(n));
 
   return (
     <div className="space-y-6">
@@ -182,12 +166,13 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("adminCoupons.searchCodeName")}
             placeholder={t("adminCoupons.searchCodeName")}
             className="w-56 rounded-[6px]"
           />
           <Select
             value={filterStatus}
-            onValueChange={(v) => setFilterStatus(v as typeof filterStatus)}
+            onValueChange={(v) => setFilterStatus(v as CouponStatusFilter)}
           >
             <SelectTrigger className="h-10 w-40 rounded-[6px]">
               <SelectValue />
@@ -219,11 +204,17 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label={t("adminCoupons.total")} value={stat(rows.length)} />
-        <Stat label={t("adminCoupons.active")} value={stat(active)} />
-        <Stat label={t("adminCoupons.totalRedemptions")} value={stat(totalRedemptions)} />
-        <Stat label={t("adminCoupons.expired")} value={stat(expired)} />
+        <Stat label={t("adminCoupons.total")} value={stat(stats?.total)} />
+        <Stat label={t("adminCoupons.active")} value={stat(stats?.active)} />
+        <Stat label={t("adminCoupons.totalRedemptions")} value={stat(stats?.redemptions)} />
+        <Stat label={t("adminCoupons.expired")} value={stat(stats?.expired)} />
       </div>
+      {/* Awaria samych liczników; nieczytelną listę opisuje komunikat niżej. */}
+      {statsQ.isError && !failed ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t("adminCoupons.statsError")}
+        </p>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -243,10 +234,13 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
               <p className="font-medium text-destructive">{t("adminCoupons.loadError.title")}</p>
               <p className="mt-1 text-muted-foreground">{t("adminCoupons.loadError.hint")}</p>
             </div>
-          ) : filtered.length === 0 ? (
+          ) : rows.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6">{t("adminCoupons.results")}</p>
           ) : (
-            <div className="overflow-x-auto -mx-4 px-4">
+            <div
+              className={`overflow-x-auto -mx-4 px-4 ${couponsQ.isPlaceholderData ? "opacity-60" : ""}`}
+              aria-busy={couponsQ.isPlaceholderData}
+            >
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground uppercase">
                   <tr className="border-b border-border/60">
@@ -260,7 +254,7 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((c) => (
+                  {rows.map((c) => (
                     <tr key={c.id} className="border-b border-border/40">
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2">
@@ -351,6 +345,18 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
                 </tbody>
               </table>
             </div>
+          )}
+          {!failed && (
+            <AdminPagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={(next) => setPaging({ filterKey, page: next })}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPaging({ filterKey, page: 1 });
+              }}
+            />
           )}
         </CardContent>
       </Card>

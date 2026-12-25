@@ -191,6 +191,7 @@ export const adminClubsPl = {
       searchPlaceholder: "Szukaj po nazwisku, e-mailu lub organizacji...",
       loading: "Wczytywanie zgłoszeń...",
       empty: "Brak zgłoszeń dla wybranych filtrów.",
+      error: "Nie udało się wczytać zgłoszeń. Odśwież stronę.",
       statusSaved: "Status zgłoszenia zapisany.",
       // `statusError` to fallback dla błędu, którego nie umiemy nazwać.
       // Nazwane kody idą do `statusErrors` - wzorem `club.spec.apply.submitErrors`
@@ -342,6 +343,8 @@ export const adminClubsPl = {
       nameEn: "Nazwa (EN)",
       slug: "Adres (slug)",
       slugHint: "Małe litery, cyfry i myślniki. Zmiana adresu psuje istniejące linki.",
+      slugChangedWarning:
+        "Ten klub działa już pod innym adresem. Po zapisaniu linki, które ktoś ma lub udostępnił, przestaną działać.",
       taglinePl: "Hasło (PL)",
       taglineEn: "Hasło (EN)",
       descriptionPl: "Opis (PL)",
@@ -918,6 +921,7 @@ export const adminClubsEn = {
       searchPlaceholder: "Search by name, email or organisation...",
       loading: "Loading applications...",
       empty: "No applications match the current filters.",
+      error: "Could not load the applications. Refresh the page.",
       statusSaved: "Application status saved.",
       // `statusError` is the fallback for an error we cannot name. Named codes
       // live in `statusErrors`, mirroring `club.spec.apply.submitErrors` on the
@@ -1068,6 +1072,8 @@ export const adminClubsEn = {
       nameEn: "Name (EN)",
       slug: "Slug",
       slugHint: "Lowercase letters, digits and hyphens. Changing it breaks existing links.",
+      slugChangedWarning:
+        "This club already lives at a different address. Once you save, links people have or shared will stop working.",
       taglinePl: "Tagline (PL)",
       taglineEn: "Tagline (EN)",
       descriptionPl: "Description (PL)",

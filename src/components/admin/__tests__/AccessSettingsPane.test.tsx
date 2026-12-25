@@ -90,13 +90,17 @@ vi.mock("sonner", async () => (await sharedToasts()).sonner());
 
 vi.mock("@/lib/toastError", async () => (await sharedToasts()).toastErrorModule());
 
-// Warstwy i metering czytają `useAuth` (klucze cache per użytkownik).
-vi.mock("@/hooks/useAuth", async () =>
-  (await import("@/test/admin/settingsPaneHarness")).requiredTenantStub(
+// Warstwy i metering czytają `useAuth` (klucze cache per użytkownik), a rola
+// rozstrzyga, czy formularz w ogóle wolno zapisać.
+const auth = vi.hoisted(() => ({ roles: ["editor"] as string[] }));
+vi.mock("@/hooks/useAuth", async () => {
+  const base = (await import("@/test/admin/settingsPaneHarness")).requiredTenantStub(
     "tenant-nes",
     "user-redaktor",
-  ),
-);
+  );
+  return { ...base, useAuth: () => ({ ...base.useAuth(), roles: auth.roles }) };
+});
+vi.mock("@/lib/i18n-admin-content-access", () => ({ ensureI18n: () => undefined }));
 
 // Kurs EUR/PLN: JEDNA liczba, zero sieci (patrz nagłówek pliku).
 vi.mock("@/lib/billing/fxRate", () => ({
@@ -327,6 +331,7 @@ const passwordInput = (container: HTMLElement): HTMLInputElement | null =>
   container.querySelector<HTMLInputElement>('input[type="password"]');
 
 beforeEach(() => {
+  auth.roles = ["editor"];
   sb().reset();
   toasts().reset();
   stubs.language = "pl";
@@ -1190,5 +1195,69 @@ describe("AccessSettingsPane - hasło", () => {
 
     expect(toasts().error).toHaveBeenCalledWith("adminPostPanes.access.saveContentFirst");
     expect(sb().rpc.calls).toHaveLength(0);
+  });
+});
+
+describe("AccessSettingsPane - prawo do reguły (rola i autorstwo)", () => {
+  const authorOf = (authorId: string | null) =>
+    sb().setTable("posts", { author_id: authorId }) as unknown;
+
+  it("autor przy cudzym wpisie widzi regułę, ale nie dostaje zapisu - i wie dlaczego", async () => {
+    auth.roles = ["author"];
+    const { container } = await mountPane({
+      rule: rule({ mode: "members" }),
+      afterSeed: () => authorOf("user-inna-osoba"),
+    });
+
+    expect(await screen.findByText("adminContentAccess.readOnly.foreignPost")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "adminPostPanes.access.saveAccess" })).toBeNull();
+    expect(container.querySelector("fieldset")?.disabled).toBe(true);
+    expect(allWrites()).toEqual([]);
+  });
+
+  it("autor przy WŁASNYM wpisie zapisuje jak dotąd", async () => {
+    auth.roles = ["author"];
+    await mountPane({
+      rule: rule({ mode: "members" }),
+      afterSeed: () => authorOf("user-redaktor"),
+    });
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(toasts().success).toHaveBeenCalledWith("adminPostPanes.access.accessSaved"),
+    );
+    expect(screen.queryByText("adminContentAccess.readOnly.foreignPost")).toBeNull();
+  });
+
+  it("autor na stronie: regułę ustawia redakcja, więc formularz jest zablokowany od razu", async () => {
+    auth.roles = ["author"];
+    seedReads({ rule: null });
+    mountSettingsPane(<AccessSettingsPane entityType="page" entityId="page-1" />);
+
+    expect(await screen.findByText("adminContentAccess.readOnly.pageAccess")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "adminPostPanes.access.saveAccess" })).toBeNull();
+    // Rola wystarcza do decyzji - autorstwa strony nikt nie dociąga.
+    expect(sb().chainsFor("posts")).toEqual([]);
+  });
+
+  it("odmowa 42501 (autorstwo nieznane) mówi, kto może zmienić regułę, a nie „błąd zapisu”", async () => {
+    auth.roles = ["author"];
+    await mountPane({
+      rule: null,
+      afterSeed: () => {
+        sb().failRead("posts", "test: posts niedostępne");
+        sb().setTableResponder("content_access", (chain) =>
+          isWriteChain(chain)
+            ? fail("new row violates row-level security policy", "42501")
+            : ok(null),
+        );
+      },
+    });
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(toasts().error).toHaveBeenCalledWith("adminContentAccess.readOnly.foreignPost"),
+    );
+    expect(toasts().success).not.toHaveBeenCalled();
   });
 });

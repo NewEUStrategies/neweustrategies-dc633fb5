@@ -11,6 +11,7 @@ import {
   effectiveSiteName,
   effectiveTitleSuffix,
   parseSeoSettings,
+  SAME_AS_LIMIT,
   siteDescriptionOverride,
   siteTitleOverride,
   type SeoSettings,
@@ -228,6 +229,34 @@ describe("parseSeoSettings - wejścia niepełne i spoza zbioru", () => {
     { label: "sameAs z adresem, który nie jest URL", raw: { organization_same_as: ["nie-url"] } },
   ])("wraca do pełnych domyślnych ustawień dla $label", ({ raw }) => {
     expect(parseSeoSettings(raw)).toEqual(DEFAULT_SEO_SETTINGS);
+  });
+
+  it("JEDNO błędne pole nie wyłącza reszty konfiguracji", () => {
+    // Dowód z audytu: niepełna linia `https://` w profilach organizacji i cały
+    // blob wracał do domyślnych - RSS włączony, GPTBot wpuszczony, tytuł marki.
+    const settings = parseSeoSettings({
+      site_title_pl: "Tytuł redakcji",
+      rss_enabled: false,
+      ai_training_crawlers_allowed: false,
+      rss_item_count: 1000,
+      organization_same_as: ["https://", "https://www.linkedin.com/company/nes", "ftp://x", 7],
+    });
+    expect(settings).toEqual({
+      ...DEFAULT_SEO_SETTINGS,
+      site_title_pl: "Tytuł redakcji",
+      rss_enabled: false,
+      ai_training_crawlers_allowed: false,
+      organization_same_as: ["https://www.linkedin.com/company/nes"],
+    });
+    const blocked = aiCrawlerGroups(settings).find((group) => group.agents.includes("GPTBot"));
+    expect(blocked?.disallow).toEqual(["/"]);
+  });
+
+  it("nadmiarowe profile obcina do limitu, zamiast odrzucać całą listę", () => {
+    const many = Array.from({ length: SAME_AS_LIMIT + 5 }, (_, i) => `https://example.org/${i}`);
+    expect(parseSeoSettings({ organization_same_as: many }).organization_same_as).toEqual(
+      many.slice(0, SAME_AS_LIMIT),
+    );
   });
 
   it("pusty obiekt to poprawny blob (wszystkie pola z domyślnych)", () => {

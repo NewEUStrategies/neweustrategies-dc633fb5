@@ -82,6 +82,7 @@ const h = vi.hoisted(() => ({
   listFails: false,
   listCalls: [] as (PollStatus | "all" | undefined)[],
   results: {} as Record<string, number>,
+  resultsFail: false,
   resultCalls: [] as string[],
   created: [] as CreatePollInput[],
   createFailsWith: null as string | null,
@@ -96,6 +97,7 @@ const h = vi.hoisted(() => ({
 // Granica danych. Atrapa jest tu na miejscu: te funkcje budują zapytania
 // PostgREST i mają własny przedmiot dowodu, a przedmiotem dowodu TRASY jest to,
 // co robi Z WYNIKIEM i CO wysyła - nie jak to jedzie do bazy.
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/lib/admin/community", () => ({
   fetchAdminPolls: async (status?: PollStatus | "all"): Promise<PollRow[]> => {
     h.listCalls.push(status);
@@ -105,6 +107,7 @@ vi.mock("@/lib/admin/community", () => ({
   },
   fetchPollResults: async (pollId: string): Promise<Record<string, number>> => {
     h.resultCalls.push(pollId);
+    if (h.resultsFail) throw new Error("test: odczyt wyników odrzucony");
     return h.results;
   },
   createPoll: async (input: CreatePollInput): Promise<PollRow> => {
@@ -142,6 +145,7 @@ vi.mock("sonner", () => ({
   },
 }));
 
+import { parsePollOptions } from "@/lib/queries/pollOptions";
 import { renderRoute, routeHead } from "@/test/routeHarness";
 import { realT } from "@/test/i18nReal";
 import { axeViolations, summarize } from "@/test/axe";
@@ -203,8 +207,7 @@ function pollRowElement(question: string): HTMLElement {
 
 /**
  * Przyciski akcji wiersza. STRAŻNIK, nie rzutowanie: wszystkie trzy są
- * przyciskami IKONOWYMI bez nazwy dostępnej (patrz `it.fails` w sekcji
- * „defekty zastane"), więc jedyne stabilne namierzenie to pozycja w wierszu -
+ * przyciskami ikonowymi, więc jedyne stabilne namierzenie to pozycja w wierszu -
  * a to wymaga sprawdzenia w runtime, że wiersz faktycznie ma tyle przycisków.
  */
 function rowButton(question: string, index: number): HTMLElement {
@@ -239,7 +242,7 @@ function openSelect(trigger: HTMLElement): HTMLElement {
   return screen.getByRole("listbox");
 }
 
-/** Atrapa natywnego `confirm` - happy-dom go nie implementuje. */
+/** Odpowiedź redaktora w oknie potwierdzenia (czyta ją `appDialogsStub`). */
 const confirmSpy = vi.fn<(message?: string) => boolean>(() => true);
 
 beforeEach(() => {
@@ -248,6 +251,7 @@ beforeEach(() => {
   h.listFails = false;
   h.listCalls = [];
   h.results = {};
+  h.resultsFail = false;
   h.resultCalls = [];
   h.created = [];
   h.createFailsWith = null;
@@ -461,6 +465,24 @@ describe("ankiety - wyniki widoczne dla sztabu (wyjątek od anti-anchoringu)", (
     expect(await screen.findByText(t("adminCommunity.polls.noVotes"))).toBeInTheDocument();
   });
 
+  it("odmowa odczytu wyników mówi o błędzie, a nie „brak głosów”", async () => {
+    h.polls = [pollRow({ id: "poll-wyniki", question_pl: question })];
+    h.resultsFail = true;
+    await mountPolls();
+    await clickRowButton(question, RESULTS_BUTTON);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("adminCommunity.polls.resultsFailed"),
+    );
+    expect(screen.queryByText(t("adminCommunity.polls.noVotes"))).toBeNull();
+  });
+
+  it("szkic nie ma wyników - przycisk jest nieaktywny", async () => {
+    h.polls = [pollRow({ question_pl: question, status: "draft" })];
+    await mountPolls();
+    await screen.findByText(question);
+    expect(rowButton(question, RESULTS_BUTTON)).toBeDisabled();
+  });
+
   it("powtórny klik zwija wyniki - przełącznik, nie jednokierunkowe otwarcie", async () => {
     h.polls = [pollRow({ id: "poll-wyniki", question_pl: question })];
     h.results = { "0": 4 };
@@ -541,7 +563,7 @@ describe("ankiety - kasowanie wymaga potwierdzenia", () => {
     await screen.findByText(question);
 
     await clickRowButton(question, TRASH_BUTTON);
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1));
     // Pytanie jedzie ze SŁOWNIKA, nie z literału wpisanego w komponencie.
     expect(confirmSpy).toHaveBeenCalledWith(t("adminCommunity.polls.delete"));
     expect(h.deleted).toEqual([]);
@@ -823,165 +845,45 @@ describe("ankiety - kreator nowej ankiety", () => {
 });
 
 describe("ankiety - dostępność", () => {
-  it("pusty panel ma naruszenia axe WYŁĄCZNIE na filtrze statusu", async () => {
-    // Widok pusty jest tu drugim punktem pomiaru: nie ma w nim ani jednego
-    // wiersza, więc każde naruszenie pochodzi z RAMY panelu, nie z listy. Lista
-    // jest PRZYPIĘTA, a nie wyciszona regułą - dowolne nowe naruszenie wywali
-    // ten test zamiast schować się pod flagą.
+  it("pusty panel nie ma naruszeń axe", async () => {
     const { container } = await mountPolls();
     await screen.findByText(t("adminCommunity.polls.noPolls"));
     const violations = await axeViolations(container);
     expect(
       violations.map((v) => v.id),
       summarize(violations),
-    ).toEqual(["button-name"]);
-    expect(violations[0]?.nodes).toHaveLength(1);
-    expect(violations[0]?.nodes[0]?.html).toContain('role="combobox"');
+    ).toEqual([]);
   });
 });
 
-// ---------------------------------------------------------------------------
-// DEFEKTY ZASTANE. Każdy `it.fails` ma obok KONTROLĘ DODATNIĄ, która opisuje
-// stan dzisiejszy: naprawa defektu zapali kontrolę i wymusi aktualizację obu.
-// ---------------------------------------------------------------------------
-
-describe("ankiety - defekty zastane", () => {
-  /**
-   * ZŁAMANY KONTRAKT: ODMOWA ODCZYTU JEST NIEODRÓŻNIALNA OD PUSTEJ BAZY.
-   * `PollsAdmin` rozgałęzia się tylko na `q.isLoading` i `(q.data ?? []).length
-   * === 0`, więc gdy `fetchAdminPolls` rzuci (odmowa RLS, awaria sieci), panel
-   * pokazuje „Brak ankiet" - czyli twierdzi, że ankiet NIE MA. To ten sam błąd
-   * klasy, co „0 zamiast -" na kafelku statystyk: komunikat o pustce brzmi jak
-   * informacja o stanie świata, a jest informacją o nieudanym odczycie.
-   * Konsekwencja jest praktyczna: moderator, który po awarii zobaczy „Brak
-   * ankiet", tworzy ankietę drugi raz.
-   *
-   * OCZEKIWANY KONTRAKT: `q.isError` ma własną gałąź - komunikat o odmowie
-   * i możliwość ponowienia, nigdy „Brak ankiet".
-   *
-   * Zapisane jako `it.fails`: naprawa wymaga zmiany pliku trasy (nowa gałąź
-   * i nowy klucz i18n), a ten plik nie zmienia zachowania produkcyjnego.
-   */
-  it.fails("odmowa odczytu listy NIE udaje pustej bazy", async () => {
+describe("ankiety - dawne defekty", () => {
+  it("odmowa odczytu listy NIE udaje pustej bazy", async () => {
     h.listFails = true;
     await mountPolls();
-    await waitFor(() => expect(h.listCalls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(screen.queryByText(t("adminCommunity.polls.noPolls"))).toBeNull());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("adminCommunity.polls.loadFailed"),
+    );
+    expect(screen.queryByText(t("adminCommunity.polls.noPolls"))).toBeNull();
   });
 
-  it("kontrola dodatnia: dziś odmowa pokazuje dokładnie „Brak ankiet”", async () => {
-    h.listFails = true;
-    await mountPolls();
-    expect(await screen.findByText(t("adminCommunity.polls.noPolls"))).toBeInTheDocument();
-  });
-
-  it("kontrola dodatnia: przy UDANYM pustym odczycie „Brak ankiet” jest prawdą", async () => {
-    // Bez tej kontroli `it.fails` wyżej dałoby się „naprawić" przez usunięcie
-    // komunikatu o pustce - a wtedy panel przestałby mówić cokolwiek na
-    // poprawnie pustej bazie.
-    h.polls = [];
-    await mountPolls();
-    expect(await screen.findByText(t("adminCommunity.polls.noPolls"))).toBeInTheDocument();
-  });
-
-  /**
-   * ZŁAMANY KONTRAKT: PANEL SZTABU NIE MA PRAWA ODCZYTU GŁOSÓW.
-   * Wyjątek anti-anchoringowy „staff widzi wyniki" jest zaimplementowany
-   * W RPC `get_poll_results` (`v_staff := has_role(...)` omija bramkę
-   * widoczności). Panel admina tego RPC NIE WOŁA - `fetchPollResults`
-   * w `src/lib/admin/community.ts` czyta tabelę wprost:
-   * `supabase.from("poll_votes").select("option_idx").eq("poll_id", ...)`.
-   * A na `poll_votes` istnieje DOKŁADNIE JEDNA polityka SELECT - „poll votes
-   * own read" z `user_id = auth.uid()`. Nie ma polityki sztabowej.
-   *
-   * KONSEKWENCJA: moderator dostaje z bazy wyłącznie WŁASNY głos, więc panel
-   * pokazuje „Brak głosów" albo rozkład 1:0 dla ankiety z tysiącem głosów.
-   * Wyjątek dla sztabu istnieje na papierze (w RPC) i nie działa na ekranie,
-   * dla którego go napisano.
-   *
-   * OCZEKIWANY KONTRAKT: albo `poll_votes` dostaje politykę sztabową analogiczną
-   * do „polls staff all" (tenant + `has_role admin|editor`), albo panel czyta
-   * wyniki przez `get_poll_results` / `get_poll_results_bulk`, które ten wyjątek
-   * już implementują.
-   *
-   * Renderem tego nie widać - atrapa `fetchPollResults` zawsze odda to, co jej
-   * każemy - więc dowód idzie odczytem migracji, tą samą techniką, której
-   * używa `adminRouteAuthority.gate.test.ts`.
-   */
-  it.fails("sztab ma prawo odczytu głosów - polityka sztabowa na `poll_votes`", () => {
+  it("sztab czyta wyniki przez RPC - `poll_votes` ma tylko politykę własnego głosu", () => {
+    // Odczyt tabeli pokazywał moderatorowi wyłącznie jego głos. Wyjątek sztabu
+    // od anti-anchoringu żyje w `get_poll_results`, więc panel ma wołać RPC.
     const migration = readFileSync(POLLS_MIGRATION, "utf8");
     const pollVotesPolicies = migration
       .split("\n")
       .filter((line) => /CREATE POLICY .* ON public\.poll_votes/.test(line));
-    expect(pollVotesPolicies.join("\n")).toMatch(/staff/);
-  });
-
-  it("kontrola dodatnia: dziś `poll_votes` ma tylko „own read”, a siostrzana `polls` ma politykę sztabu", () => {
-    const migration = readFileSync(POLLS_MIGRATION, "utf8");
-    const pollVotesPolicies = migration
-      .split("\n")
-      .filter((line) => /CREATE POLICY .* ON public\.poll_votes/.test(line));
-    // Dokładnie jedna polityka i jest to polityka WŁASNEGO głosu.
     expect(pollVotesPolicies).toEqual(['CREATE POLICY "poll votes own read" ON public.poll_votes']);
-    // Kontrola narzędzia: ten sam odczyt ZNAJDUJE politykę sztabową tam, gdzie
-    // ona jest - więc `it.fails` wyżej nie pada na zepsutym wyrażeniu.
-    expect(migration).toMatch(/CREATE POLICY "polls staff all" ON public\.polls/);
-    // I druga połowa: panel faktycznie czyta tabelę, a nie RPC z wyjątkiem.
     const layer = readFileSync(DATA_FILE, "utf8");
     const adminResults = layer.slice(
       layer.indexOf("export async function fetchPollResults"),
       layer.indexOf("// ------- Contributors --------"),
     );
-    expect(adminResults).toMatch(/from\("poll_votes"\)/);
-    expect(adminResults).not.toMatch(/get_poll_results/);
+    expect(adminResults).toMatch(/rpc\("get_poll_results_bulk"/);
+    expect(adminResults).not.toMatch(/from\("poll_votes"\)/);
   });
 
-  /**
-   * ZŁAMANY KONTRAKT: KREATOR ZAPISUJE OPCJE W KSZTAŁCIE, KTÓREGO STRONA
-   * PUBLICZNA NIE CZYTA.
-   * Kreator wysyła `options: [{ label_pl, label_en }]`
-   * (`admin.community.polls.tsx:228-231, 251`), a publiczna karta ankiety czyta
-   * `opt.pl` / `opt.en` (`src/components/community/PollCard.tsx:52`,
-   * typ `PublicPoll` w `src/lib/community/publicQueries.ts`). Ten sam kształt
-   * `{pl, en}` produkują ziarna pgTAP i klubowy RPC
-   * (`supabase/tests/community_polls_contrib_test.sql`,
-   * `20260808220000_discussion_clubs_a20_poll_and_reference_club.sql`).
-   *
-   * KONSEKWENCJA jest dwustronna:
-   *   * ankieta założona w panelu renderuje czytelnikowi PUSTE etykiety opcji
-   *     (`opt.en || opt.pl` na obiekcie bez tych pól to `undefined`),
-   *   * ankieta założona kanonicznie renderuje MODERATOROWI „#1"/„#2", bo
-   *     `pickLocalized(opt, "label", lang)` nic nie znajduje i wchodzi
-   *     zapasowa etykieta pozycyjna (dowód niżej, w kontroli dodatniej).
-   *
-   * OCZEKIWANY KONTRAKT: jeden kształt opcji w całym repo - `{pl, en}`, ten,
-   * który czyta strona publiczna i który produkuje baza.
-   *
-   * Zapisane jako `it.fails`: naprawa dotyka trasy, warstwy danych i migracji
-   * (przepisanie istniejących wierszy), a ten plik nie zmienia zachowania
-   * produkcyjnego.
-   */
-  it.fails("kreator zapisuje opcje w kształcie czytanym przez stronę publiczną", async () => {
-    await mountPolls();
-    fireEvent.click(screen.getByRole("button", { name: t("adminCommunity.polls.newPoll") }));
-    await screen.findByRole("dialog");
-    const inputs = screen.getAllByRole("textbox");
-    fireEvent.change(inputs[0]!, { target: { value: "Pytanie zmyślone PL" } });
-    fireEvent.change(inputs[1]!, { target: { value: "Fictional question EN" } });
-    fireEvent.change(screen.getByPlaceholderText("PL #1"), { target: { value: "Tak" } });
-    fireEvent.change(screen.getByPlaceholderText("EN #1"), { target: { value: "Yes" } });
-    fireEvent.change(screen.getByPlaceholderText("PL #2"), { target: { value: "Nie" } });
-    fireEvent.change(screen.getByPlaceholderText("EN #2"), { target: { value: "No" } });
-    fireEvent.click(screen.getByRole("button", { name: t("adminCommunity.polls.create") }));
-
-    await waitFor(() => expect(h.created).toHaveLength(1));
-    expect(h.created[0]?.options).toEqual([
-      { pl: "Tak", en: "Yes" },
-      { pl: "Nie", en: "No" },
-    ]);
-  });
-
-  it("kontrola dodatnia: dziś kreator wysyła `label_pl`/`label_en`, a publiczna karta czyta `pl`/`en`", async () => {
+  it("opcje z kreatora mają podpisy na karcie publicznej", async () => {
     await mountPolls();
     fireEvent.click(screen.getByRole("button", { name: t("adminCommunity.polls.newPoll") }));
     await screen.findByRole("dialog");
@@ -999,18 +901,13 @@ describe("ankiety - defekty zastane", () => {
       { label_pl: "Tak", label_en: "Yes" },
       { label_pl: "Nie", label_en: "No" },
     ]);
-    const publicCard = readFileSync("src/components/community/PollCard.tsx", "utf8");
-    expect(publicCard).toMatch(/opt\.en \|\| opt\.pl/);
+    expect(parsePollOptions(h.created[0]?.options)).toEqual([
+      { pl: "Tak", en: "Yes" },
+      { pl: "Nie", en: "No" },
+    ]);
   });
 
-  /**
-   * Druga strona tej samej rozbieżności, tym razem widoczna RENDEREM: ankieta
-   * z opcjami w kanonicznym kształcie `{pl, en}` (taki produkują ziarna pgTAP
-   * i klubowy RPC) pokazuje w panelu etykiety pozycyjne „#1"/„#2" zamiast
-   * treści opcji. Moderator ocenia rozkład głosów, nie wiedząc, na co ludzie
-   * głosowali.
-   */
-  it.fails("panel pokazuje treść opcji zapisanych w kanonicznym kształcie `{pl, en}`", async () => {
+  it("panel pokazuje treść opcji zapisanych w kanonicznym kształcie `{pl, en}`", async () => {
     h.polls = [
       pollRow({
         id: "poll-kanoniczna",
@@ -1027,82 +924,11 @@ describe("ankiety - defekty zastane", () => {
     expect(await screen.findByText("Zgoda")).toBeInTheDocument();
   });
 
-  it("kontrola dodatnia: dziś takie opcje renderują się jako „#1”/„#2”", async () => {
-    h.polls = [
-      pollRow({
-        id: "poll-kanoniczna",
-        question_pl: "Ankieta z bazy",
-        options: [
-          { pl: "Zgoda", en: "Agree" },
-          { pl: "Sprzeciw", en: "Disagree" },
-        ],
-      }),
-    ];
-    h.results = { "0": 2, "1": 1 };
-    await mountPolls();
-    await clickRowButton("Ankieta z bazy", RESULTS_BUTTON);
-    expect(await screen.findByText("#1")).toBeInTheDocument();
-    expect(screen.getByText("#2")).toBeInTheDocument();
-    // Kontrola narzędzia: w kształcie panelowym te same etykiety WIDAĆ, więc
-    // `it.fails` wyżej nie pada na zepsutym zapytaniu do DOM.
-    cleanup();
-    h.polls = [
-      pollRow({
-        id: "poll-panelowa",
-        question_pl: "Ankieta z panelu",
-        options: [{ label_pl: "Zgoda", label_en: "Agree" }],
-      }),
-    ];
-    await mountPolls();
-    await clickRowButton("Ankieta z panelu", RESULTS_BUTTON);
-    expect(await screen.findByText("Zgoda")).toBeInTheDocument();
-  });
-
-  /**
-   * ZŁAMANY KONTRAKT: TRZY PRZYCISKI OPERACYJNE WIERSZA NIE MAJĄ NAZWY
-   * DOSTĘPNEJ. `<Button size="sm" variant="ghost"><Trash2/></Button>` nie ma
-   * ani `aria-label`, ani `title`, ani tekstu, a ikona `lucide-react` nic nie
-   * wnosi do drzewa dostępności. Czytnik ekranu czyta trzy razy „przycisk",
-   * a jeden z nich KASUJE ankietę razem ze wszystkimi głosami.
-   *
-   * OCZEKIWANY KONTRAKT: każdy przycisk operacyjny ma nazwę dostępną (klucze
-   * w słowniku już są: `adminCommunity.polls.delete`, `.open`, `.closed`).
-   */
-  it.fails("panel z wierszami nie ma naruszeń axe", async () => {
+  it("panel z wierszami nie ma naruszeń axe", async () => {
     h.polls = [pollRow({ question_pl: "Ankieta z przyciskami" })];
     const { container } = await mountPolls();
     await screen.findByText("Ankieta z przyciskami");
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
-  });
-
-  it("kontrola dodatnia: dziś naruszenia to DOKŁADNIE cztery bezimienne przyciski", async () => {
-    h.polls = [pollRow({ question_pl: "Ankieta z przyciskami" })];
-    const { container } = await mountPolls();
-    await screen.findByText("Ankieta z przyciskami");
-    const violations = await axeViolations(container);
-    // Reguły NIE wyciszamy - lista jest PRZYPIĘTA, więc każde nowe naruszenie
-    // wywali tę kontrolę zamiast schować się pod flagą (`it.fails` wyżej jest
-    // czerwony niezależnie od powodu i sam by tego nie pokazał).
-    expect(
-      violations.map((v) => v.id),
-      summarize(violations),
-    ).toEqual(["button-name"]);
-    const html = violations[0]?.nodes.map((n) => n.html) ?? [];
-    expect(html).toHaveLength(4);
-    // Jeden z nich to filtr statusu, trzy pozostałe to ikonowe przyciski wiersza
-    // (wynik i18n nie ma z tym nic wspólnego - te przyciski nie mają ŻADNEGO
-    // tekstu do przetłumaczenia).
-    expect(html.filter((node) => node.includes('role="combobox"'))).toHaveLength(1);
-    const row = pollRowElement("Ankieta z przyciskami");
-    const rowButtons = within(row).getAllByRole("button");
-    expect(rowButtons).toHaveLength(3);
-    for (const button of rowButtons) {
-      const name =
-        button.getAttribute("aria-label") ??
-        button.getAttribute("title") ??
-        (button.textContent ?? "").trim();
-      expect(name).toBe("");
-    }
   });
 });

@@ -345,7 +345,7 @@ function PlanEditorForm({
               <p
                 id={priceHintId}
                 role={priceInvalid ? "alert" : undefined}
-                className={`mt-1 text-[11px] ${priceInvalid ? "text-destructive" : "text-muted-foreground"}`}
+                className={`mt-1 text-xs ${priceInvalid ? "text-destructive" : "text-muted-foreground"}`}
               >
                 {priceInvalid
                   ? t("adminPaywall.editor.priceInvalid")
@@ -387,14 +387,14 @@ function PlanEditorForm({
 
         <FieldGroupRule label={t("adminPaywall.editor.groupSale")}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex items-start gap-2">
+            <div className="flex items-center gap-2 self-start">
               <Switch
                 id={fid("for-sale")}
                 checked={draft.for_sale}
                 aria-describedby={forSaleHintId}
                 onCheckedChange={(next) => set({ for_sale: next })}
               />
-              <Label htmlFor={fid("for-sale")} className="pt-0.5 text-sm">
+              <Label htmlFor={fid("for-sale")} className="text-sm">
                 {t("adminPaywall.editor.forSale")}
               </Label>
               <HintTooltip
@@ -414,12 +414,12 @@ function PlanEditorForm({
                 <Label htmlFor={fid("active")} className="text-sm">
                   {t("adminPaywall.editor.active")}
                 </Label>
-                <p id={fid("active-hint")} className="text-[11px] text-muted-foreground">
+                <p id={fid("active-hint")} className="text-xs text-muted-foreground">
                   {t("adminPaywall.editor.activeHint")}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-start">
               <Switch
                 id={fid("highlighted")}
                 checked={draft.highlighted}
@@ -488,7 +488,7 @@ function PlanEditorForm({
         </Button>
         <DisabledReason reason={readOnlyReason}>
           <Button onClick={() => void save()} disabled={readOnly || saveM.isPending}>
-            <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Save aria-hidden="true" />
             {base === null ? t("adminPaywall.editor.create") : t("adminPaywall.editor.save")}
           </Button>
         </DisabledReason>

@@ -13,6 +13,7 @@ export { BilingualPickerCard } from "./BilingualPickerCard";
 export { EditorModeToggle } from "./EditorModeToggle";
 export { TtsVoiceCard } from "./TtsVoiceCard";
 export { StepIndicator } from "./StepIndicator";
+export { ConflictDraftBanner } from "./ConflictDraftBanner";
 export { PostOrganizationPicker } from "./PostOrganizationPicker";
 export { PostSponsoredCard } from "./PostSponsoredCard";
 export { ZeroClickChecklist } from "./ZeroClickChecklist";

@@ -14,6 +14,8 @@ import type { ReactElement, ReactNode } from "react";
 import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/postContext";
 
 const h = vi.hoisted(() => ({
+  siteSeo: {} as Record<string, unknown>,
+  themeOptions: {} as Record<string, unknown>,
   siteGeneral: {} as Record<string, unknown>,
   readingSettings: { enabled: true } as Record<string, unknown>,
   taxonomy: [] as unknown[],
@@ -39,6 +41,8 @@ vi.mock("@tanstack/react-router", async () => {
 vi.mock("@/lib/useSiteSetting", () => ({
   useSiteSetting: <T extends object>(key: string, defaults: T): T => {
     if (key === "general") return { ...defaults, ...h.siteGeneral } as T;
+    if (key === "seo") return { ...defaults, ...h.siteSeo } as T;
+    if (key === "theme_options") return { ...defaults, ...h.themeOptions } as T;
     if (key === "reading_time") return { ...defaults, ...h.readingSettings } as T;
     return { ...defaults } as T;
   },
@@ -102,6 +106,8 @@ function assertNoLeak(container: HTMLElement, label: string): void {
 
 beforeEach(() => {
   h.siteGeneral = {};
+  h.siteSeo = {};
+  h.themeOptions = {};
   h.readingSettings = { enabled: true };
   h.taxonomy = [
     { label: "Analizy", href: "/category/analizy" },
@@ -122,27 +128,31 @@ afterEach(() => {
 });
 
 describe("SiteTitleView", () => {
-  it("BEZ nazwy witryny w ustawieniach nie renderuje nagłówka", () => {
-    const container = view(<SiteTitleView level={2} cls="" />);
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("nazwa PUSTA też nie renderuje nagłówka", () => {
-    h.siteGeneral = { name: "" };
-    const container = view(<SiteTitleView level={2} cls="" />);
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("nazwa z ustawień renderuje nagłówek linkujący do strony głównej", () => {
-    h.siteGeneral = { name: "New European Strategies" };
+  // Blok czytał `general.name`, którego żaden ekran nie zapisuje, więc na
+  // stronie nie rysował niczego - także z wypełnioną „Nazwą serwisu".
+  it("pokazuje „Nazwę serwisu” z ustawień ogólnych i linkuje do strony głównej", () => {
+    h.siteGeneral = { site_name: "Nazwa z panelu", name: "Stara nazwa" };
     const container = view(<SiteTitleView level={2} cls="moja-klasa" />);
-    expect(container.querySelector("h2")?.textContent).toBe("New European Strategies");
+    expect(container.querySelector("h2")?.textContent).toBe("Nazwa z panelu");
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/");
     expect(container.querySelector("h2")?.className).toContain("moja-klasa");
   });
 
+  it.each([
+    [{ site_name: "  " }, { site_name: "Marka z SEO" }, "Marka z SEO"],
+    [{}, {}, "New European Strategies"],
+    [{ name: "Stara nazwa" }, { site_name: "Marka z SEO" }, "Stara nazwa"],
+  ])(
+    "bez nazwy w ustawieniach ogólnych %j bierze nazwę serwisu: %j -> %s",
+    (general, seo, name) => {
+      h.siteGeneral = general;
+      h.siteSeo = seo;
+      expect(view(<SiteTitleView level={2} cls="" />).textContent).toBe(name);
+    },
+  );
+
   it.each([1, 2, 3, 4, 5, 9, 0, -3])("poziom %i klampuje się do h1-h4", (level) => {
-    h.siteGeneral = { name: "NES" };
+    h.siteGeneral = { site_name: "NES" };
     const container = view(<SiteTitleView level={level} cls="" />);
     expect(container.querySelector("h1,h2,h3,h4")).toBeTruthy();
   });
@@ -174,20 +184,36 @@ describe("SiteLogoView", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("logotyp z ustawień renderuje obraz linkujący do strony głównej", () => {
-    h.siteGeneral = { logo_url: "https://cdn.test/logo.svg", name: "NES" };
+  it("rysuje logo z Opcji motywu, z wariantem ciemnym i linkiem do strony głównej", () => {
+    // `general.logo_url`, które blok czytał, nie ma ekranu - logo serwisu
+    // mieszka w `theme_options.logo`.
+    h.siteGeneral = { site_name: "NES", logo_url: "https://cdn.test/stare.svg" };
+    h.themeOptions = {
+      logo: {
+        main: "https://cdn.test/main.svg",
+        main_dark: "https://cdn.test/main-dark.svg",
+        mobile: "https://cdn.test/mobile.svg",
+        intrinsic: [["https://cdn.test/main.svg", "300x60"]],
+      },
+    };
     const container = view(<SiteLogoView width={180} cls="" />);
-    const img = container.querySelector("img");
-    expect(img?.getAttribute("src")).toBe("https://cdn.test/logo.svg");
-    expect(img?.getAttribute("alt")).toBe("NES");
+    const images = [...container.querySelectorAll("img")];
+    expect(images.map((img) => img.getAttribute("src"))).toEqual([
+      "https://cdn.test/main.svg",
+      "https://cdn.test/main-dark.svg",
+    ]);
+    expect(images[0].getAttribute("alt")).toBe("NES");
+    expect(images[0].getAttribute("width")).toBe("300");
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/");
   });
 
-  it("logotyp BEZ nazwy witryny dostaje pusty alt i zapasową etykietę odnośnika", () => {
+  it("starszy wiersz z samym `logo_url` dalej rysuje swój obraz", () => {
     h.siteGeneral = { logo_url: "https://cdn.test/logo.svg" };
     const container = view(<SiteLogoView width={180} cls="" />);
-    expect(container.querySelector("img")?.getAttribute("alt")).toBe("");
-    expect(container.querySelector("a")?.getAttribute("aria-label")).toBe("Home");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://cdn.test/logo.svg");
+    expect(container.querySelector("a")?.getAttribute("aria-label")).toBe(
+      "New European Strategies",
+    );
     assertNoLeak(container, "logo bez nazwy");
   });
 
@@ -200,7 +226,8 @@ describe("SiteLogoView", () => {
   ])("szerokość %i klampuje się na %i", (width, expected) => {
     h.siteGeneral = { logo_url: "https://cdn.test/logo.svg" };
     const container = view(<SiteLogoView width={width} cls="" />);
-    expect(container.querySelector("img")?.getAttribute("style")).toContain(`width: ${expected}px`);
+    const box = container.querySelector<HTMLElement>("a > span");
+    expect(box?.style.width).toBe(`${expected}px`);
   });
 });
 

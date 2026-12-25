@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AdminShell } from "@/components/admin/AdminShell";
 import { PanelSaveBar } from "@/components/admin/postExperience/molecules/PanelSaveBar";
 import { PostLayoutGroup } from "@/components/admin/postExperience/molecules/PostLayoutGroup";
 import { PostLayoutRatioSection } from "@/components/admin/postExperience/molecules/PostLayoutRatioSection";
 import { PostLayoutTogglesSection } from "@/components/admin/postExperience/molecules/PostLayoutTogglesSection";
 import { PostLayoutTypographySection } from "@/components/admin/postExperience/molecules/PostLayoutTypographySection";
-import { usePostLayoutSettings } from "@/hooks/usePostLayoutSettings";
-import { useSavePostLayoutSettings } from "@/hooks/usePostLayoutSettingsAdmin";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import {
+  useAdminPostLayoutSettings,
+  useSavePostLayoutSettings,
+} from "@/hooks/usePostLayoutSettingsAdmin";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 import { adminToast } from "@/lib/adminToasts";
 import { draftDirty } from "@/lib/admin/panelDraft";
 import { layoutGroups } from "@/lib/post/layoutPanelRules";
@@ -18,7 +23,8 @@ import { ensureI18n as ensureAdminLayoutsI18n } from "@/lib/i18n-admin-layouts";
 /**
  * Organizm: panel globalnych układów wpisu.
  *
- * Wiąże `usePostLayoutSettings` z molekułami. Reguły (grupy układów, wybór
+ * Wiąże `useAdminPostLayoutSettings` z molekułami (odczyt prezentacyjny zamienia
+ * błąd w wartości domyślne, a zapis takiego szkicu nadpisałby układy najemcy). Reguły (grupy układów, wybór
  * presetu, łata wariantu z sidebarem, wiersze typografii, podsumowanie presetu)
  * siedzą w `lib/post/layoutPanelRules` - poprzednia wersja liczyła je
  * w komponencie zadeklarowanym WEWNĄTRZ funkcji trasy, czyli w miejscu, którego
@@ -27,7 +33,10 @@ import { ensureI18n as ensureAdminLayoutsI18n } from "@/lib/i18n-admin-layouts";
 export function PostLayoutsSettingsPanel() {
   ensureAdminLayoutsI18n();
   const { t } = useTranslation();
-  const { data } = usePostLayoutSettings();
+  const settings = useAdminPostLayoutSettings();
+  // Szkic dopiero z odczytu po montażu, nie z wpisu w cache sprzed minut.
+  const data = settings.isSuccess && settings.isFetchedAfterMount ? settings.data : undefined;
+  const canEdit = useCanSaveSettings("editor");
   const save = useSavePostLayoutSettings();
   /**
    * Szkic i STAN ODNIESIENIA brane w tej samej chwili.
@@ -50,9 +59,18 @@ export function PostLayoutsSettingsPanel() {
 
   if (!draft) {
     return (
-      <AdminShell hideSidebar>
-        <div className="p-6">{t("adminLayouts.postLayouts.loading")}</div>
-      </AdminShell>
+      <div className="space-y-4">
+        <AdminPageHeader
+          className="mb-0"
+          title={t("adminLayouts.postLayouts.pageTitle")}
+          description={t("adminLayouts.postLayouts.intro")}
+        />
+        {settings.isError ? (
+          <AdminLoadError retrying={settings.isFetching} onRetry={() => void settings.refetch()} />
+        ) : (
+          <p className="text-muted-foreground">{t("adminLayouts.postLayouts.loading")}</p>
+        )}
+      </div>
     );
   }
 
@@ -84,15 +102,14 @@ export function PostLayoutsSettingsPanel() {
   };
 
   return (
-    <AdminShell hideSidebar>
-      <div className="space-y-6">
-        <header className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h1 className="font-display text-xl">{t("adminLayouts.postLayouts.pageTitle")}</h1>
-            <p className="text-xs text-muted-foreground">{t("adminLayouts.postLayouts.intro")}</p>
-          </div>
+    <div className="space-y-6">
+      <AdminPageHeader
+        className="mb-0"
+        title={t("adminLayouts.postLayouts.pageTitle")}
+        description={t("adminLayouts.postLayouts.intro")}
+        actions={
           <PanelSaveBar
-            canSave={dirty}
+            canSave={dirty && canEdit}
             // TU reset znaczy „porzuć moje zmiany", nie „wróć do domyślnych":
             // ten panel nie ma zestawu wartości domyślnych do przywrócenia -
             // układy przychodzą z katalogu presetów, nie ze schematu ustawień.
@@ -105,16 +122,17 @@ export function PostLayoutsSettingsPanel() {
             onSave={() => void onSave()}
             onReset={() => setDraft({ ...draft, local: draft.baseline })}
           />
-        </header>
+        }
+      />
+      {canEdit ? null : <ContentAccessNotice reason="editor" />}
 
-        {layoutGroups().map((group) => (
-          <PostLayoutGroup key={group.field} group={group} settings={local} onPatch={patch} />
-        ))}
+      {layoutGroups().map((group) => (
+        <PostLayoutGroup key={group.field} group={group} settings={local} onPatch={patch} />
+      ))}
 
-        <PostLayoutRatioSection settings={local} onPatch={patch} />
-        <PostLayoutTypographySection settings={local} onPatch={patch} />
-        <PostLayoutTogglesSection settings={local} onPatch={patch} />
-      </div>
-    </AdminShell>
+      <PostLayoutRatioSection settings={local} onPatch={patch} />
+      <PostLayoutTypographySection settings={local} onPatch={patch} />
+      <PostLayoutTogglesSection settings={local} onPatch={patch} />
+    </div>
   );
 }

@@ -164,7 +164,7 @@ function respondWidgets(parts: {
 }) {
   db().setResponse(TABLE, (chain: RecordedChain) => {
     if (chain.has("insert")) return parts.single ?? ok({ id: "g-new" });
-    if (chain.has("update") || chain.has("delete")) return parts.write ?? ok(null);
+    if (chain.has("update") || chain.has("delete")) return parts.write ?? ok([{ id: GID }]);
     if (chain.has("maybeSingle")) return parts.row ?? ok(null);
     return parts.list ?? ok([]);
   });
@@ -404,7 +404,7 @@ describe("globalWidgetKey - wspolny klucz nakladki renderu", () => {
 // ---------------------------------------------------------------------------
 describe("pushGlobalWidgetData - zapis payloadu globala z buildera", () => {
   it("udany zapis zwraca prawde, wysyla update po identyfikatorze i rozsyla sygnal", async () => {
-    respondWidgets({ write: ok(null) });
+    respondWidgets({ write: ok([{ id: GID }]) });
 
     const okResult = await pushGlobalWidgetData(
       GID,
@@ -425,6 +425,13 @@ describe("pushGlobalWidgetData - zapis payloadu globala z buildera", () => {
     expect(h.emitInvalidate).toHaveBeenCalledTimes(1);
   });
 
+  it("zero zmienionych wierszy (RLS autora) to falsz, choc baza nie zglosila bledu", async () => {
+    respondWidgets({ write: ok([]) });
+    const saved = await pushGlobalWidgetData(GID, { type: "text", content: {} }, TENANT);
+    expect(saved).toBe(false);
+    expect(h.emitInvalidate).not.toHaveBeenCalled();
+  });
+
   it("odmowa bazy zwraca falsz i NIE rozsyla sygnalu miedzy kartami", async () => {
     respondWidgets({ write: fail("permission denied for table builder_global_widgets", "42501") });
 
@@ -442,7 +449,7 @@ describe("pushGlobalWidgetData - zapis payloadu globala z buildera", () => {
   // funkcja przyjmuje tenant z sesji wolajacego (`useGlobalWidgetSync` czyta
   // `useCurrentTenantId`, te sama droge co lista) i domyka `tenant_id` obok id.
   it("zapis payloadu domyka filtr tenant_id obok id", async () => {
-    respondWidgets({ write: ok(null) });
+    respondWidgets({ write: ok([{ id: GID }]) });
 
     await pushGlobalWidgetData(GID, { type: "text", content: {} }, TENANT);
 
@@ -450,7 +457,7 @@ describe("pushGlobalWidgetData - zapis payloadu globala z buildera", () => {
   });
 
   it("bez znanego tenanta zapis payloadu odmawia BEZ zapytania i bez sygnalu", async () => {
-    respondWidgets({ write: ok(null) });
+    respondWidgets({ write: ok([{ id: GID }]) });
 
     const okResult = await pushGlobalWidgetData(GID, { type: "text", content: {} }, null);
 
@@ -855,7 +862,7 @@ describe("useGlobalWidgets - zapis, zmiana nazwy i usuniecie globala", () => {
   });
 
   it("zmiana nazwy dotyka wylacznie kolumny name jednego wiersza", async () => {
-    respondWidgets({ list: ok([]), write: ok(null) });
+    respondWidgets({ list: ok([]), write: ok([{ id: GID }]) });
     const { wrapper, invalidateSpy } = harness();
     const view = renderHook(() => useGlobalWidgets(), { wrapper });
     await waitFor(() => expect(view.result.current.loading).toBe(false));
@@ -876,7 +883,7 @@ describe("useGlobalWidgets - zapis, zmiana nazwy i usuniecie globala", () => {
   });
 
   it("usuniecie kasuje jeden wiersz po identyfikatorze i odswieza wszystkie widoki", async () => {
-    respondWidgets({ list: ok([]), write: ok(null) });
+    respondWidgets({ list: ok([]), write: ok([{ id: GID }]) });
     const { wrapper, invalidateSpy } = harness();
     const view = renderHook(() => useGlobalWidgets(), { wrapper });
     await waitFor(() => expect(view.result.current.loading).toBe(false));
@@ -988,7 +995,7 @@ describe("useGlobalWidgets - zapis, zmiana nazwy i usuniecie globala", () => {
   // przed skasowaniem cudzego globala bronil tylko RLS. Kontrakt: obie mutacje
   // domykaja `.eq("tenant_id", tenantId)` obok `.eq("id")` tenantem listy.
   it("zmiana nazwy i usuniecie domykaja filtr tenant_id obok id", async () => {
-    respondWidgets({ list: ok([]), write: ok(null) });
+    respondWidgets({ list: ok([]), write: ok([{ id: GID }]) });
     const { wrapper } = harness();
     const view = renderHook(() => useGlobalWidgets(), { wrapper });
     await waitFor(() => expect(view.result.current.loading).toBe(false));

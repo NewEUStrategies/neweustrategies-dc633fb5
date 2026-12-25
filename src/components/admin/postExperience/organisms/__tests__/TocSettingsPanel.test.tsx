@@ -27,6 +27,9 @@ const h = vi.hoisted(() => ({
 
 const stubs = vi.hoisted(() => ({ from: null as unknown }));
 
+const auth = vi.hoisted(() => ({ isAdmin: true, loading: false, roles: ["admin"] as string[] }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ ...auth, isSuperAdmin: false }) }));
+
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 
 // Fabryka atrapy klienta importuje WYŁĄCZNIE `@/test/supabaseChain` - moduł bez
@@ -82,10 +85,9 @@ vi.mock("@/components/admin/blocks/AdminColorPicker", () => ({
 
 import { TocSettingsPanel } from "@/components/admin/postExperience/organisms/TocSettingsPanel";
 import { TOC_DEFAULTS, TOC_SETTING_KEY } from "@/lib/toc/settings";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
 import {
   SITE_SETTINGS_QUERY_KEY,
-  fail,
-  ok,
   tocDefaults,
   type SupabaseFromStub,
 } from "@/test/postExperience/fixtures";
@@ -93,19 +95,26 @@ import { resetPendingWrites } from "@/lib/useSiteSetting";
 
 const from = () => stubs.from as SupabaseFromStub;
 
+/** Wiersze `site_settings` w bazie; panel czyta je i zapisuje warunkowo. */
+let table: SiteSettingsTable;
+
 /**
- * Osadza panel z ZASIANĄ mapą site_settings, żeby test nie musiał przechodzić
- * przez `fetchAllSiteSettings` (ta droga ma własny test w warstwie ustawień).
+ * Osadza panel nad wierszem w bazie. Wiersz stoi też w cache odczytu, żeby
+ * testy pól nie czekały na sieć; drogę „świeży odczyt" sprawdza osobny opis.
  */
 function renderPanel(persisted?: Record<string, unknown>) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(SITE_SETTINGS_QUERY_KEY, {
-    [TOC_SETTING_KEY]: persisted ?? tocDefaults(),
-  });
+  const row = persisted ?? tocDefaults();
+  table.put(TOC_SETTING_KEY, row);
+  queryClient.setQueryData(["site_settings", TOC_SETTING_KEY], row);
+  return { queryClient, ...mountPanel(queryClient) };
+}
+
+function mountPanel(queryClient: QueryClient) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return { queryClient, ...render(<TocSettingsPanel />, { wrapper }) };
+  return render(<TocSettingsPanel />, { wrapper });
 }
 
 const saveButton = () => screen.getByRole("button", { name: /common\.save/ });
@@ -115,24 +124,14 @@ const selectField = (key: string) => screen.getByRole("combobox", { name: `admin
 const toggle = (key: string) =>
   screen.getByRole("switch", { name: new RegExp(`admin.toc.${key}`) });
 
-/**
- * Łańcuch ZAPISU, odsiany od łańcucha odczytu.
- *
- * Zasianie mapy ustawień przez `setQueryData` nie znaczy „świeże" - react-query
- * i tak odpala odświeżenie, więc w atrapie stoi też `select` na tej samej
- * tabeli. Test zapisu musi patrzeć na łańcuch z ogniwem `upsert`, inaczej
- * sprawdzałby odczyt i przechodziłby także wtedy, gdy zapis nie poszedł wcale.
- */
-const writeChains = () =>
-  from()
-    .chainsFor("site_settings")
-    .filter((chain) => chain.calls.some((call) => call.method === "upsert"));
-
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.isAdmin = true;
+  auth.roles = ["admin"];
   from().reset();
   resetPendingWrites();
-  from().setResponse("site_settings", ok(null));
+  table = siteSettingsTable();
+  from().setResponse("site_settings", table.respond);
 });
 
 describe("TocSettingsPanel - co widać", () => {
@@ -265,41 +264,39 @@ describe("TocSettingsPanel - co jest wyłączone", () => {
 });
 
 describe("TocSettingsPanel - co idzie do bazy", () => {
-  it("zapis to UPSERT z jawnym konfliktem `tenant_id,key` - nie UPDATE bez dopasowania", async () => {
+  it("zapis trafia w istniejący wiersz pod kluczem ustawienia", async () => {
     renderPanel();
     fireEvent.change(numberField("position"), { target: { value: "7" } });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const chain = writeChains()[0];
-    expect(chain?.calls.map((c) => c.method)).toEqual(["upsert"]);
-    expect(chain?.calls[0]?.args[1]).toEqual({ onConflict: "tenant_id,key" });
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    expect(table.writes[0]).toMatchObject({ key: TOC_SETTING_KEY, kind: "update" });
   });
 
   it("do bazy idzie CAŁY szkic pod kluczem ustawienia, nie samo zmienione pole", async () => {
     renderPanel(tocDefaults({ position: 3, minHeadings: 3 }));
     fireEvent.change(numberField("minHeadings"), { target: { value: "6" } });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const payload = writeChains()[0]?.calls[0]?.args[0] as {
-      key: string;
-      value: Record<string, unknown>;
-    };
-    expect(payload.key).toBe(TOC_SETTING_KEY);
-    expect(payload.value).toMatchObject({ minHeadings: 6, position: 3, layout: "boxed" });
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    const payload = table.writes[0];
+    expect(payload?.key).toBe(TOC_SETTING_KEY);
+    expect(payload?.value).toMatchObject({ minHeadings: 6, position: 3, layout: "boxed" });
   });
 
   it("UDANY zapis melduje sukces i wygasza przycisk (szkic zrównał się z bazą)", async () => {
     const { queryClient } = renderPanel();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     fireEvent.change(numberField("position"), { target: { value: "7" } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledTimes(1));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: SITE_SETTINGS_QUERY_KEY });
+    // Mapa publiczna dostaje zapisaną wartość od razu, bez czekania na serwer.
+    expect(queryClient.getQueryData(SITE_SETTINGS_QUERY_KEY)).toMatchObject({
+      [TOC_SETTING_KEY]: { position: 7 },
+    });
+    await waitFor(() => expect(saveButton()).toBeDisabled());
   });
 
   it("NIEUDANY zapis melduje błąd i NIE gubi szkicu (praca nie przepada)", async () => {
-    from().setResponse("site_settings", fail("permission denied", "42501"));
     renderPanel();
+    table.writeError = "permission denied";
     fireEvent.change(numberField("position"), { target: { value: "7" } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -314,7 +311,7 @@ describe("TocSettingsPanel - co idzie do bazy", () => {
     fireEvent.change(numberField("position"), { target: { value: "11" } });
     fireEvent.click(resetButton());
     expect(numberField("position")).toHaveValue(TOC_DEFAULTS.position);
-    expect(writeChains()).toHaveLength(0);
+    expect(table.writes).toHaveLength(0);
   });
 
   it("PRZYWRÓCENIE DOMYŚLNYCH działa, gdy baza różni się od domyślnych", () => {
@@ -361,10 +358,10 @@ describe("TocSettingsPanel - co idzie do bazy", () => {
     fireEvent.click(toggle("showInBody"));
     fireEvent.click(toggle("ordered"));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const payload = writeChains()[0]?.calls[0]?.args[0] as { value: Record<string, unknown> };
-    expect(payload.value).toMatchObject({ sticky: true, showInBody: true, ordered: true });
-    expect(payload.value.enabled).toBe(true);
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    const payload = table.writes[0];
+    expect(payload?.value).toMatchObject({ sticky: true, showInBody: true, ordered: true });
+    expect(payload?.value.enabled).toBe(true);
   });
 
   it("zmiana układu i GÓRNEJ granicy poziomu trafia do szkicu", async () => {
@@ -372,9 +369,9 @@ describe("TocSettingsPanel - co idzie do bazy", () => {
     fireEvent.change(selectField("layout"), { target: { value: "sticky-sidebar" } });
     fireEvent.change(selectField("maxLevel"), { target: { value: "5" } });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const payload = writeChains()[0]?.calls[0]?.args[0] as { value: Record<string, unknown> };
-    expect(payload.value).toMatchObject({ layout: "sticky-sidebar", maxLevel: 5 });
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    const payload = table.writes[0];
+    expect(payload?.value).toMatchObject({ layout: "sticky-sidebar", maxLevel: 5 });
     expect(selectField("layout")).toHaveValue("sticky-sidebar");
   });
 
@@ -387,21 +384,19 @@ describe("TocSettingsPanel - co idzie do bazy", () => {
       target: { value: "Article plan" },
     });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const payload = writeChains()[0]?.calls[0]?.args[0] as { value: Record<string, unknown> };
-    expect(payload.value).toMatchObject({ titlePl: "Plan artykułu", titleEn: "Article plan" });
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    const payload = table.writes[0];
+    expect(payload?.value).toMatchObject({ titlePl: "Plan artykułu", titleEn: "Article plan" });
   });
 
   it("wybór koloru wchodzi do ZAGNIEŻDŻONEJ mapy kolorów, nie na wierzch szkicu", async () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "admin.toc.colorField.accent" }));
     fireEvent.click(saveButton());
-    await waitFor(() => expect(writeChains()).toHaveLength(1));
-    const payload = writeChains()[0]?.calls[0]?.args[0] as {
-      value: { colors: Record<string, string> };
-    };
-    expect(payload.value.colors.accent).toBe("#101010");
-    expect(payload.value.colors.bg).toBe(TOC_DEFAULTS.colors.bg);
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    const payload = table.writes[0]?.value as { colors: Record<string, string> };
+    expect(payload.colors.accent).toBe("#101010");
+    expect(payload.colors.bg).toBe(TOC_DEFAULTS.colors.bg);
   });
 });
 
@@ -484,5 +479,54 @@ describe("TocSettingsPanel - podgląd na żywo", () => {
     expect(link.style.color).toBe("#ff0000");
     fireEvent.mouseLeave(link);
     expect(link.style.color).toBe("inherit");
+  });
+});
+
+describe("TocSettingsPanel - źródłem jest wiersz z bazy", () => {
+  const staleClient = () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Mapa z SSR sprzed ostatniego zapisu - tak wygląda F5 zaraz po „Zapisz".
+    queryClient.setQueryData(SITE_SETTINGS_QUERY_KEY, {
+      [TOC_SETTING_KEY]: tocDefaults({ position: 3, minHeadings: 3 }),
+    });
+    return queryClient;
+  };
+
+  it("po odświeżeniu strony formularz pokazuje OSTATNI zapis, nie starą mapę z SSR", async () => {
+    table.put(TOC_SETTING_KEY, tocDefaults({ position: 9, minHeadings: 3 }));
+    mountPanel(staleClient());
+    await waitFor(() => expect(numberField("position")).toHaveValue(9));
+  });
+
+  it("kolejny zapis NIE cofa poprzedniego - do bazy idzie tylko zmienione pole", async () => {
+    table.put(TOC_SETTING_KEY, tocDefaults({ position: 9, minHeadings: 3 }));
+    mountPanel(staleClient());
+    await waitFor(() => expect(numberField("position")).toHaveValue(9));
+    fireEvent.change(numberField("minHeadings"), { target: { value: "5" } });
+    // Druga karta w międzyczasie zmienia układ.
+    table.put(TOC_SETTING_KEY, tocDefaults({ position: 9, minHeadings: 3, layout: "inline" }));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    expect(table.value(TOC_SETTING_KEY)).toMatchObject({
+      position: 9,
+      minHeadings: 5,
+      layout: "inline",
+    });
+  });
+
+  it("nieudany odczyt pokazuje błąd, a nie formularz z wartościami domyślnymi", async () => {
+    table.readError = "statement timeout";
+    mountPanel(staleClient());
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("rola bez prawa zapisu widzi powód zamiast czynnego przycisku", () => {
+    auth.isAdmin = false;
+    auth.roles = ["editor"];
+    renderPanel(tocDefaults({ position: 9 }));
+    fireEvent.change(numberField("position"), { target: { value: "7" } });
+    expect(saveButton()).toBeDisabled();
   });
 });

@@ -4,6 +4,7 @@
  * insert existing assets without leaving the current editor.
  * Supports uploading new files directly from the user's local disk.
  */
+import { confirmDialog } from "@/lib/appDialogs";
 import {
   useCallback,
   useEffect,
@@ -417,7 +418,13 @@ export function MediaPickerDialog({
   const deleteSelected = useCallback(async () => {
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
-    if (!window.confirm(t("adminTeamMedia.mediaPicker.deleteManyConfirm", { count: ids.length }))) {
+    if (
+      !(await confirmDialog({
+        title: t("adminTeamMedia.mediaPicker.deleteManyConfirm", { count: ids.length }),
+        destructive: true,
+        confirmLabel: t("admin.delete"),
+      }))
+    ) {
       return;
     }
     setDeleting(true);
@@ -553,7 +560,13 @@ export function MediaPickerDialog({
 
   const removePicked = async () => {
     if (!picked) return;
-    if (!window.confirm(t("adminTeamMedia.mediaPicker.deleteConfirm", { name: picked.filename }))) {
+    if (
+      !(await confirmDialog({
+        title: t("adminTeamMedia.mediaPicker.deleteConfirm", { name: picked.filename }),
+        destructive: true,
+        confirmLabel: t("admin.delete"),
+      }))
+    ) {
       return;
     }
     setDeleting(true);
@@ -592,6 +605,7 @@ export function MediaPickerDialog({
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              aria-label={t("adminTeamMedia.mediaPicker.searchPlaceholder")}
               placeholder={t("adminTeamMedia.mediaPicker.searchPlaceholder")}
               className="pl-8 text-xs placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-primary/40"
             />
@@ -647,6 +661,7 @@ export function MediaPickerDialog({
                     data-lpignore="true"
                     value={folderQuery}
                     onChange={(event) => setFolderQuery(event.target.value)}
+                    aria-label={t("adminTeamMedia.mediaPicker.folderSearchPlaceholder")}
                     placeholder={t("adminTeamMedia.mediaPicker.folderSearchPlaceholder")}
                     className="rounded-[6px] border-border/70 bg-background/70 pl-8 pr-2 text-xs placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-primary/30"
                   />

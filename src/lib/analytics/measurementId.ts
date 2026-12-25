@@ -5,6 +5,8 @@
  * `GOOGLE_ANALYTICS_MEASUREMENT_ID` zapisywany z panelu Lovable) ->
  * ustawienia najemcy (panel) -> konektor
  * Google Analytics (`VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY`).
+ * SEKRETY I KONEKTOR NALEŻĄ DO WŁAŚCICIELA INSTALACJI, więc pytanie „co ma TEN
+ * najemca" (`tenantOwnMeasurementId`) dostaje wyłącznie wpis z jego panelu.
  * Konektor jest źródłem zapasowym - dokładnie jak w kliencie
  * (`ConsentScriptInjector`), żeby panel i realne wysyłanie zdarzeń nigdy
  * nie raportowały różnych wartości. Wartość konektora przechodzi przez filtr
@@ -42,4 +44,10 @@ export function resolveGa4MeasurementId(storedId?: string | null): ResolvedGa4Me
   if (fromConnector) return { measurementId: fromConnector, source: "connector" };
 
   return { measurementId: null, source: null };
+}
+
+/** Identyfikator najemcy INNEGO niż domyślny: tylko to, co wpisał u siebie. */
+export function tenantOwnMeasurementId(storedId?: string | null): ResolvedGa4MeasurementId {
+  const measurementId = clean(storedId ?? undefined) || null;
+  return { measurementId, source: measurementId ? "settings" : null };
 }

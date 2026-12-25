@@ -198,17 +198,28 @@ export async function softDeleteComment(id: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Staff moderation: approve / mark as spam / delete. */
+/**
+ * Staff moderation: approve / mark as spam / delete.
+ *
+ * Zero wierszy to odmowa: RLS odfiltrowuje cudzy komentarz roli bez prawa
+ * moderacji i nie zgłasza błędu, więc bez tego panel meldował „Zapisano".
+ */
 export async function moderateComment(id: string, status: CommentStatus): Promise<void> {
-  const { error } = await supabase.from("comments").update({ status }).eq("id", id);
+  const { data, error } = await supabase
+    .from("comments")
+    .update({ status })
+    .eq("id", id)
+    .select("id");
   if (error) throw error;
+  if (!data?.length) throw new Error("comment moderation changed no rows");
 }
 
 /**
  * Zbiorcza moderacja: ustawia jeden status na wielu komentarzach naraz. Ta sama
  * bramka RLS co moderateComment (staff swojego tenanta), jedno zapytanie `.in()`
  * zamiast N round-tripów rekord po rekordzie. Deduplikuje id i pomija pusty
- * zestaw. Zwraca liczbę objętych id (do komunikatu „zaktualizowano N").
+ * zestaw. Zwraca liczbę komentarzy, które baza NAPRAWDĘ zmieniła (do komunikatu
+ * „zaktualizowano N"); zero to odmowa.
  */
 export async function bulkModerateComments(
   ids: readonly string[],
@@ -216,9 +227,14 @@ export async function bulkModerateComments(
 ): Promise<number> {
   const unique = Array.from(new Set(ids));
   if (unique.length === 0) return 0;
-  const { error } = await supabase.from("comments").update({ status }).in("id", unique);
+  const { data, error } = await supabase
+    .from("comments")
+    .update({ status })
+    .in("id", unique)
+    .select("id");
   if (error) throw error;
-  return unique.length;
+  if (!data?.length) throw new Error("comment moderation changed no rows");
+  return data.length;
 }
 
 export interface AdminCommentRow extends CommentRow {
@@ -226,23 +242,45 @@ export interface AdminCommentRow extends CommentRow {
   post: { id: string; slug: string; title_pl: string | null; title_en: string | null } | null;
 }
 
+export interface AdminCommentsPage {
+  rows: AdminCommentRow[];
+  /** Ile komentarzy pasuje do filtra - nie ile zmieściło się na stronie. */
+  total: number;
+  /** Strona, którą naprawdę oddano (patrz `RANGE_PAST_END`). */
+  page: number;
+}
+
+export const ADMIN_COMMENTS_PAGE_SIZE = 50;
+
+/** PostgREST: strona za końcem zbioru, np. po moderacji całej ostatniej strony. */
+const RANGE_PAST_END = "PGRST103";
+
 /** Admin/editor listing — RLS grants staff SELECT of all tenant rows. */
 export async function fetchAdminComments(filter: {
   status?: CommentStatus | "all";
   q?: string;
-  limit?: number;
-}): Promise<AdminCommentRow[]> {
+  page?: number;
+  pageSize?: number;
+}): Promise<AdminCommentsPage> {
+  const page = Math.max(1, filter.page ?? 1);
+  const pageSize = filter.pageSize ?? ADMIN_COMMENTS_PAGE_SIZE;
+  const from = (page - 1) * pageSize;
   let query = supabase
     .from("comments")
-    .select(COMMENT_COLS)
+    .select(COMMENT_COLS, { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(filter.limit ?? 200);
+    // Rozstrzyga remisy znacznika czasu; bez tego wiersz ginie między stronami.
+    .order("id", { ascending: false })
+    .range(from, from + pageSize - 1);
   if (filter.status && filter.status !== "all") query = query.eq("status", filter.status);
   if (filter.q && filter.q.trim().length > 0) query = query.ilike("body", `%${filter.q.trim()}%`);
-  const { data, error } = await query;
+  const { data, error, count } = await query;
+  const pastEnd = error ? error.code === RANGE_PAST_END : (data ?? []).length === 0;
+  if (page > 1 && pastEnd) return fetchAdminComments({ ...filter, page: 1 });
   if (error) throw error;
   const rows = (data ?? []) as CommentRow[];
-  if (rows.length === 0) return [];
+  const total = count ?? rows.length;
+  if (rows.length === 0) return { rows: [], total, page };
 
   const postIds = Array.from(new Set(rows.map((r) => r.post_id)));
   const [authorById, { data: posts }] = await Promise.all([
@@ -258,9 +296,13 @@ export async function fetchAdminComments(filter: {
       title_en: p.title_en ?? null,
     });
   }
-  return rows.map((r) => ({
-    ...r,
-    author: r.user_id ? (authorById.get(r.user_id) ?? null) : null,
-    post: postById.get(r.post_id) ?? null,
-  }));
+  return {
+    rows: rows.map((r) => ({
+      ...r,
+      author: r.user_id ? (authorById.get(r.user_id) ?? null) : null,
+      post: postById.get(r.post_id) ?? null,
+    })),
+    total,
+    page,
+  };
 }

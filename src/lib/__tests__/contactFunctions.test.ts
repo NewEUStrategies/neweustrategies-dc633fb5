@@ -1178,6 +1178,23 @@ describe("formularz kontaktowy - CRM", () => {
     expect(fieldOf(call?.args, "_source")).toBe("contact-form:/zatrudniamy");
   });
 
+  it("nowy kontakt dostaje dane z formularza, choć kartę zakłada wyzwalacz zapisu wiadomości", async () => {
+    // Wyzwalacz `contact_messages_to_lead` tworzy kartę razem z wiadomością.
+    // Pytanie „czy kontakt istnieje" zadane po zapisie zawsze mówiło „tak".
+    planHappyPath();
+    db().setResponse("crm_leads", () =>
+      db().chainsFor("contact_messages").length > 0 ? ok({ id: IDS.lead }) : ok(null),
+    );
+    await submit({
+      phone: PII.senderPhone,
+      custom: { linkedin: "linkedin.example.com/in/ktos", position: "Analityk" },
+    });
+    const call = h.rpcCalls.find((entry) => entry.name === "crm_upsert_from_form");
+    expect(fieldOf(call?.args, "_linkedin")).toBe("linkedin.example.com/in/ktos");
+    expect(fieldOf(call?.args, "_position")).toBe("Analityk");
+    expect(fieldOf(call?.args, "_phone")).toBe(PII.senderPhone);
+  });
+
   it("istniejący kontakt pod tym adresem dostaje tylko historię - pola karty zostają puste w wywołaniu", async () => {
     planHappyPath();
     db().setResponse("crm_leads", ok({ id: IDS.lead }));

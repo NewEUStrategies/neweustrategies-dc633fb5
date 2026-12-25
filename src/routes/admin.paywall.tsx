@@ -19,7 +19,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { CreditCard, Gauge, Layers, SlidersHorizontal } from "lucide-react";
 
 import { AccessPlanEditorDialog } from "@/components/admin/paywall/AccessPlanEditorDialog";
 import { CheckoutSettingsCard } from "@/components/admin/paywall/CheckoutSettingsCard";
@@ -28,9 +27,15 @@ import { MeteringSettingsCard } from "@/components/admin/paywall/MeteringSetting
 import { PaywallKpiStrip } from "@/components/admin/paywall/PaywallKpiStrip";
 import { PaywallPlansSection } from "@/components/admin/paywall/PaywallPlansSection";
 import { RevenueSignalChip } from "@/components/admin/revenue/molecules/RevenueSignalChip";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminPageHead } from "@/lib/adminPageHead";
-import { isPaywallTab, parsePaywallSearch, type PaywallTabId } from "@/lib/admin/paywallTabs";
+import {
+  isPaywallTab,
+  parsePaywallSearch,
+  PAYWALL_TABS,
+  type PaywallTabId,
+} from "@/lib/admin/paywallTabs";
 import { ensureI18n as ensurePaywallI18n } from "@/lib/i18n-admin-paywall-sync";
 
 export const Route = createFileRoute("/admin/paywall")({
@@ -42,16 +47,6 @@ export const Route = createFileRoute("/admin/paywall")({
     ),
   component: PaywallAdminPage,
 });
-
-const TAB_TRIGGER =
-  "h-10 gap-2 whitespace-nowrap rounded-[6px] px-3 text-xs font-medium text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm hover:bg-muted/60 hover:text-foreground sm:h-8";
-
-const TAB_ICONS = {
-  plans: Layers,
-  metering: Gauge,
-  overrides: SlidersHorizontal,
-  checkout: CreditCard,
-} as const satisfies Record<PaywallTabId, unknown>;
 
 function PaywallAdminPage() {
   ensurePaywallI18n();
@@ -79,40 +74,32 @@ function PaywallAdminPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{t("adminPaywall.page.title")}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {t("adminPaywall.page.subtitle")}
-          </p>
-        </div>
-        <PaywallKpiStrip />
-        <RevenueSignalChip surface="paywall" variant="bar" />
-      </header>
+    <>
+      <AdminPageHeader
+        title={t("adminPaywall.page.title")}
+        description={t("adminPaywall.page.subtitle")}
+      />
+      <PaywallKpiStrip />
+      <RevenueSignalChip surface="paywall" variant="bar" className="mt-3" />
 
-      <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 gap-2 rounded-[6px] border border-border/60 bg-muted/50 p-1.5 shadow-sm sm:inline-flex sm:h-11 sm:w-auto sm:grid-cols-none sm:gap-1">
-          {(Object.keys(TAB_ICONS) as PaywallTabId[]).map((id) => {
-            const Icon = TAB_ICONS[id];
-            return (
-              <TabsTrigger key={id} value={id} className={TAB_TRIGGER}>
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="truncate">{t(`adminPaywall.tabs.${id}`)}</span>
-              </TabsTrigger>
-            );
-          })}
+      <Tabs value={tab} onValueChange={setTab} className="mt-4 w-full">
+        <TabsList>
+          {PAYWALL_TABS.map((id) => (
+            <TabsTrigger key={id} value={id}>
+              {t(`adminPaywall.tabs.${id}`)}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent value="plans" className="mt-4">
           <PaywallPlansSection onEdit={openPlan} />
         </TabsContent>
-        <TabsContent value="metering" className="mt-4">
+        <TabsContent value="metering" className="mt-4 max-w-4xl">
           <MeteringSettingsCard />
         </TabsContent>
         <TabsContent value="overrides" className="mt-4">
           <MeteringOverridesCard />
         </TabsContent>
-        <TabsContent value="checkout" className="mt-4">
+        <TabsContent value="checkout" className="mt-4 max-w-4xl">
           <CheckoutSettingsCard />
         </TabsContent>
       </Tabs>
@@ -122,6 +109,6 @@ function PaywallAdminPage() {
         open={creating || planId !== null}
         onOpenChange={closeEditor}
       />
-    </div>
+    </>
   );
 }

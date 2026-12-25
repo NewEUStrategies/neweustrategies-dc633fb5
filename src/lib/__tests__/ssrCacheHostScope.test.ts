@@ -8,6 +8,7 @@ import {
   clearEdgeTtlCache,
   edgeTtlCache,
   invalidateEdgeTtlCache,
+  invalidateEdgeTtlContent,
   peekEdgeTtlCache,
 } from "@/lib/ssrCache";
 
@@ -282,5 +283,71 @@ describe("peekEdgeTtlCache", () => {
 
     vi.advanceTimersByTime(5_000);
     await expect(peekEdgeTtlCache("k", 1_000)).resolves.toBeUndefined();
+  });
+});
+
+describe("invalidateEdgeTtlContent - purge treści czyści odczyty, z których odbudowuje się dokument", () => {
+  const warm = async (host: string, key: string, value: string) => {
+    state.host = host;
+    await edgeTtlCache(key, 60_000, () => Promise.resolve(value));
+  };
+  const read = (host: string, key: string) => {
+    state.host = host;
+    return edgeTtlCache(key, 60_000, () => Promise.resolve("z bazy"));
+  };
+
+  it("po purge'u wpis z kosza, archiwa i listy widgetów czytają bazę, a nie ciepły wpis", async () => {
+    const keys = [
+      "public:resolved:post/w-koszu",
+      "public:archive:category:analizy:1:12:newest",
+      "public:blog-archive:1:12",
+      "builder:latest-posts:v1",
+      "trending_posts:7:5",
+      "ticker_posts:latest:5:::",
+      "seo:published-posts:t1:100",
+    ];
+    for (const key of keys) await warm("a.example", key, "sprzed kosza");
+
+    invalidateEdgeTtlContent("a.example");
+
+    for (const key of keys) await expect(read("a.example", key)).resolves.toBe("z bazy");
+  });
+
+  it("nie rusza sąsiedniego najemcy ani ustawień, menu i motywu", async () => {
+    await warm("a.example", "site_settings_public:all", "ustawienia");
+    await warm("a.example", "menu-with-items:main", "menu");
+    await warm("b.example", "public:resolved:post/x", "wpis B");
+
+    invalidateEdgeTtlContent("a.example");
+
+    await expect(read("a.example", "site_settings_public:all")).resolves.toBe("ustawienia");
+    await expect(read("a.example", "menu-with-items:main")).resolves.toBe("menu");
+    await expect(read("b.example", "public:resolved:post/x")).resolves.toBe("wpis B");
+  });
+
+  it("bez hosta żądania czyści treść wszystkich hostów", async () => {
+    await warm("a.example", "public:resolved:post/x", "A");
+    await warm("b.example", "public:resolved:post/x", "B");
+
+    invalidateEdgeTtlContent(null);
+
+    await expect(read("a.example", "public:resolved:post/x")).resolves.toBe("z bazy");
+    await expect(read("b.example", "public:resolved:post/x")).resolves.toBe("z bazy");
+  });
+
+  it("odczyt rozpoczęty PRZED purge'em nie wraca do magazynu", async () => {
+    state.host = "a.example";
+    let release: ((v: string) => void) | undefined;
+    const pending = edgeTtlCache(
+      "public:resolved:post/x",
+      60_000,
+      () => new Promise<string>((r) => (release = r)),
+    );
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    invalidateEdgeTtlContent("a.example");
+    release?.("sprzed kosza");
+    await pending;
+
+    await expect(read("a.example", "public:resolved:post/x")).resolves.toBe("z bazy");
   });
 });

@@ -36,7 +36,7 @@
 // CZEGO TEN HARNESS NIE UDAJE - I DLACZEGO TO NIE JEST LUKA.
 // `@/test/serverFnHarness` NIE URUCHAMIA middleware (patrz jego nagłówek),
 // więc „brak sesji” nie jest tu dowodzony jako zachowanie handlera, a jako
-// DEKLARACJA `requireSupabaseAuth` na obu eksportach (sekcja 1). Test, który
+// DEKLARACJA middleware na obu eksportach (sekcja 1). Test, który
 // udawałby jedno drugim, dawałby fałszywą pewność co do warstwy, której
 // w ogóle nie dotyka. Kompletności zestawu middleware pilnuje osobno bramka
 // `check:authz-snapshot`.
@@ -106,6 +106,9 @@ vi.mock("@tanstack/react-start", async () => {
 
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireSuperAdmin: { name: "requireSuperAdmin" },
 }));
 
 vi.mock("@tanstack/react-start/server", () => ({
@@ -298,16 +301,19 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("podszycie - obudowa server functions", () => {
-  const EXPORTS: readonly { name: string; fn: unknown }[] = [
-    { name: "startImpersonation", fn: startImpersonation },
-    { name: "endImpersonation", fn: endImpersonation },
+  // `startImpersonation` oddaje link logujący jako CUDZE konto, więc wymaga
+  // roli ORAZ drugiego składnika (`requireSuperAdmin`). `endImpersonation` woła
+  // sesja konta podszytego - bez roli admina - i zamyka wyłącznie własny wpis.
+  const EXPORTS: readonly { name: string; fn: unknown; gate: string }[] = [
+    { name: "startImpersonation", fn: startImpersonation, gate: "requireSuperAdmin" },
+    { name: "endImpersonation", fn: endImpersonation, gate: "requireSupabaseAuth" },
   ];
 
-  it.each(EXPORTS)("$name deklaruje `requireSupabaseAuth`", ({ fn }) => {
+  it.each(EXPORTS)("$name stoi za `$gate`", ({ fn, gate }) => {
     // Jedyne miejsce, w którym da się to dowieść: harness nie uruchamia
-    // middleware. Zdjęcie go z `startImpersonation` otwiera wystawianie
-    // cudzych tokenów logowania żądaniu bez sesji.
-    expect(serverFnMiddlewareNames(fn)).toContain("requireSupabaseAuth");
+    // middleware. Cofnięcie `startImpersonation` do samego
+    // `requireSupabaseAuth` znów wpuszcza sesję bez drugiego składnika.
+    expect(serverFnMiddlewareNames(fn)).toEqual([gate]);
   });
 
   it.each(EXPORTS)("$name jest metodą POST, nie GET", ({ fn }) => {

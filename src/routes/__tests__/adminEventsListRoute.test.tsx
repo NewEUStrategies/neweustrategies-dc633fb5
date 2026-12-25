@@ -4,7 +4,7 @@
 // CO KONKRETNIE PSUJE SIĘ BEZ TYCH TESTÓW.
 //   1. PRZYCISK KOPII DLA REDAKTORA. „Nowa edycja (kopia)" na pasku zaznaczenia
 //      prowadzi do operacji administratora - redaktor dostałby formularz, który
-//      baza i tak odrzuci. Trasa ma podać organizmowi `canClone = isAdmin`.
+//      baza i tak odrzuci. Trasa ma podać organizmowi `canManage = isAdmin`.
 //   2. LISTA DLA AUTORA. Autor nie ma roli redaktora, a RPC listy odmawia mu
 //      `42501` - ekran ma powiedzieć to zdaniem, a nie pustą listą.
 //
@@ -18,7 +18,7 @@ const TERAZ = new Date("2026-08-29T12:00:00.000Z");
 const h = vi.hoisted(() => ({
   isAdmin: false,
   roles: [] as string[],
-  panele: [] as { canClone?: boolean; now: Date; params: Record<string, unknown> }[],
+  panele: [] as { canManage?: boolean; now: Date; params: Record<string, unknown> }[],
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -27,7 +27,7 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ isAdmin: h.isAdmin, roles:
 vi.mock("@/hooks/useMinuteClock", () => ({ useMinuteClock: () => TERAZ }));
 vi.mock("@/components/admin/events/organisms/EventsListManager", () => ({
   EventsListManager: (props: {
-    canClone?: boolean;
+    canManage?: boolean;
     now: Date;
     params: Record<string, unknown>;
   }) => {
@@ -51,18 +51,22 @@ function zamontuj(entry = "/admin/events/list") {
 }
 
 describe("admin.events.list - bramka roli i kopia edycji", () => {
-  it("administrator: lista z canClone = true, zegarem i parametrami z adresu", async () => {
+  it("administrator: lista z canManage = true, zegarem i parametrami z adresu", async () => {
     h.isAdmin = true;
     await zamontuj("/admin/events/list?q=kongres");
     expect(await screen.findByTestId("lista")).toBeInTheDocument();
-    expect(h.panele.at(-1)).toMatchObject({ canClone: true, now: TERAZ, params: { q: "kongres" } });
+    expect(h.panele.at(-1)).toMatchObject({
+      canManage: true,
+      now: TERAZ,
+      params: { q: "kongres" },
+    });
   });
 
-  it("redaktor: lista BEZ kopii (canClone = false)", async () => {
+  it("redaktor: lista BEZ tworzenia, kopii i usuwania (canManage = false)", async () => {
     h.roles = ["editor"];
     await zamontuj();
     await screen.findByTestId("lista");
-    expect(h.panele.at(-1)?.canClone).toBe(false);
+    expect(h.panele.at(-1)?.canManage).toBe(false);
   });
 
   it("autor: zdanie o braku uprawnień zamiast listy", async () => {

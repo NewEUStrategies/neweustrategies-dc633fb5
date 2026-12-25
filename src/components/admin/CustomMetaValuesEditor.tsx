@@ -47,6 +47,7 @@ export function CustomMetaValuesEditor({ tenantId, lang, values, onChange }: Pro
             {metaLabel(d, lang)}
           </Label>
           <Input
+            aria-label={metaLabel(d, lang)}
             value={values?.[d.key] ?? ""}
             onChange={(e) => setKey(d.key, e.target.value)}
             placeholder={d.key}

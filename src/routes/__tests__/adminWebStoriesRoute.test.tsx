@@ -58,10 +58,13 @@ const h = vi.hoisted(() => ({
   confirmMessages: [] as string[],
   /** Liczba montaży `AdminShell` - reguła 5 wymaga ZERA. */
   shellMounts: 0,
+  roles: ["admin"] as string[],
+  rename: vi.fn(async (_input: { data: unknown }) => ({ slug: "", changed: false })),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("@/lib/i18n-admin-misc-routes", () => ({ ensureI18n: () => undefined }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
@@ -72,7 +75,12 @@ vi.mock("@/lib/adminToasts", () => ({
     error: () => "adminToasts.error",
   },
 }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ tenantId: h.tenantId }) }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ tenantId: h.tenantId, loading: false, roles: h.roles }),
+}));
+// Zmiana adresu z regułą 301 to funkcja serwerowa z własnym testem
+// (`slugRename.functions.test.ts`); tu liczy się, że trasa ją woła.
+vi.mock("@/lib/content/slugRename.functions", () => ({ renameContentSlug: h.rename }));
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const db = supabaseFromStub();
@@ -264,6 +272,7 @@ function savePayload(method: "insert" | "update"): Record<string, unknown> {
 beforeEach(() => {
   vi.clearAllMocks();
   h.tenantId = TENANT;
+  h.roles = ["admin"];
   h.confirmAnswer = true;
   h.confirmMessages = [];
   h.shellMounts = 0;
@@ -625,9 +634,9 @@ describe("admin.web-stories - zapis", () => {
     db().setResponse("web_stories", (chain) =>
       chain.has("maybeSingle")
         ? ok(fullStory())
-        : chain.has("select")
-          ? ok([row()])
-          : fail("test: odmowa polityki RLS", "42501"),
+        : chain.has("update")
+          ? fail("test: odmowa polityki RLS", "42501")
+          : ok([row()]),
     );
     await openEditor();
     fireEvent.click(button("common.save"));
@@ -934,6 +943,59 @@ describe("admin.web-stories - pola i kolejność plansz", () => {
     await saveAndWaitForUpdate();
 
     expect(savedPages().map((page) => page.id)).toEqual(["p1", "p3"]);
+  });
+});
+
+describe("admin.web-stories - rola, odmowa bez błędu bazy i nieudany odczyt", () => {
+  it("autor przegląda listę, ale nie dostaje akcji, które baza i tak odrzuci", async () => {
+    h.roles = ["author"];
+    await mount();
+    await screen.findByText("Szczyt w liczbach");
+
+    expect(screen.queryByRole("button", { name: /webStories\.newStory/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /webStories\.remove/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Szczyt w liczbach" })).toBeNull();
+    expect(screen.getByText("adminContentAccess.readOnly.editor")).toBeInTheDocument();
+  });
+
+  it("redaktor edytuje, a usuwanie zostaje administratorowi (tak stoi w RLS)", async () => {
+    h.roles = ["editor"];
+    await mount();
+    await screen.findByRole("button", { name: "Szczyt w liczbach" });
+
+    expect(button(/webStories\.newStory/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /webStories\.remove/ })).toBeNull();
+    expect(screen.getByText("adminContentAccess.readOnly.storyDelete")).toBeInTheDocument();
+  });
+
+  it("DELETE, który nie usunął żadnego wiersza, to błąd - nie „Usunięto”", async () => {
+    db().setResponse("web_stories", (chain) => (chain.has("delete") ? ok([]) : ok([row()])));
+    await mount();
+    await screen.findByText("Szczyt w liczbach");
+    fireEvent.click(button(/adminMiscRoutes\.webStories\.remove/));
+
+    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("zapis istniejącej historii idzie przez serwerową zmianę adresu (301)", async () => {
+    await mount();
+    fireEvent.click(await screen.findByText("Szczyt w liczbach"));
+    await screen.findByLabelText("Slug");
+    change(screen.getByLabelText("Slug"), "nowy-adres");
+    await saveAndWaitForUpdate();
+
+    expect(h.rename).toHaveBeenCalledWith({
+      data: { kind: "web_story", id: STORY_ID, slug: "nowy-adres" },
+    });
+  });
+
+  it("nieudany odczyt listy NIE udaje pustej listy", async () => {
+    db().setResponse("web_stories", fail("test: web_stories niedostępne"));
+    await mount();
+
+    expect(await screen.findByText("adminContentAccess.loadError")).toBeInTheDocument();
+    expect(screen.queryByText("adminMiscRoutes.webStories.empty")).toBeNull();
   });
 });
 

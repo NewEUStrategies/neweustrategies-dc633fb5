@@ -122,18 +122,13 @@
  * Napisy pochodzące ze wspólnej warstwy (`stageLabel`,
  * `departmentLabel`, `seniorityLabel`, `startLabel`) są asertowane PRZEZ TE
  * FUNKCJE, więc mierzą słownik. `realT("pl")` jest tu użyty tam, gdzie ma sens:
- * do dowodu, że `aria-label="Refresh"` NIE MA klucza w słowniku (ZNALEZISKO 4).
+ * do dowodu przełączania napisów wspólnych.
  *
  * ---------------------------------------------------------------------------
  * ZNALEZISKA (defekty produkcyjne i dziury w dowodzie - kod nietknięty)
  * ---------------------------------------------------------------------------
- * 1. ODMOWA ODCZYTU WYGLĄDA JAK PUSTA SKRZYNKA. `data: rows = []` (linia 296)
- *    sprowadza błąd zapytania do tej samej gałęzi co pustkę, więc gdy RLS
- *    odmówi albo sieć padnie, operator czyta „Brak zgłoszeń." - zdanie o
- *    STANIE BAZY, a nie o tym, że odczyt nie doszedł. Zgłoszenie kandydata
- *    wygląda wtedy na nieistniejące, a termin odpowiedzi biegnie dalej.
- *    Zapisane jako `it.fails` z kontrolą dodatnią; zachowanie ISTNIEJĄCE jest
- *    zaasertowane obok.
+ * 1. ZAMKNIĘTE: odmowa odczytu ma własny komunikat z ponowieniem, a nie
+ *    „Brak zgłoszeń.".
  * 2. FILTR ETAPU I SZUKAJKA LICZĄ SIĘ NA KLIENCIE, NA UCIĘTEJ LIŚCIE.
  *    Zapytanie ma `limit(500)`, a `stageFilter` i `q` przesiewają tablicę
  *    w `useMemo` (linie 332-355). Dla najemcy z ponad 500 zgłoszeniami
@@ -158,11 +153,7 @@
  *    REWIZJA ADWERSARYJNA: ciało pliku było już sprostowane, ale TEN
  *    nagłówek nadal głosił obaloną wersję - to jest właśnie ta klasa
  *    defektu, w której nagłówek przestaje być wywodem, a staje się reliktem.
- * 4. `aria-label="Refresh"` JEST NIEPRZETŁUMACZONYM LITERAŁEM (linia 518) -
- *    jedyna nazwa dostępna na tym ekranie, która nie przechodzi ani przez
- *    słownik i18n, ani przez wbudowane `PL`/`EN`. Osoba czytająca panel
- *    czytnikiem ekranu po polsku słyszy angielskie słowo. Zaasertowane jako
- *    stan istniejący, z dowodem przez `realT`, że klucza w słowniku nie ma.
+ * 4. ZAMKNIĘTE: nazwa przycisku odświeżania idzie z wbudowanego `PL`/`EN`.
  * 5. WIERSZ PROCESU BEZ IDENTYFIKATORA POKAZUJE SUROWY KLUCZ. Gdy embed
  *    `career_applications` przyjdzie bez `id`, `parseRecruitmentPipeline`
  *    zwraca pipeline z `id: ""`, panel renderuje pełną sekcję etapów, a próba
@@ -179,17 +170,8 @@
  *    REWIZJA ADWERSARYJNA: nagłówek nadal mówił „nie dopisuję, zgłaszam
  *    w raporcie", choć bramka wymienia `admin.careers.tsx` od tej samej
  *    gałęzi - poprawione tutaj.
- * 7. ODMOWA ZAPISU „PRZECZYTANE"/ARCHIWIZACJI JEST CAŁKOWICIE CICHA. Mutacja
- *    `patch` (linie 383-398) jest JEDYNĄ z trzech mutacji tego ekranu bez
- *    `onError` - `savePipeline` i `removeApplication` mają swoje. Operator
- *    klika „Archiwizuj", polityka odmawia, i nie pada ani komunikat, ani
- *    zmiana etykiety: zgłoszenie zostaje w kolejce „Nowe" bez śladu porażki.
- * 8. ODMOWA ODCZYTU CRM I DZIENNIKA JEST NIEROZRÓŻNIALNA OD PUSTKI. `data?.[0]
- *    ?? null` (lead) i `data: events = []` (dziennik) sprowadzają błąd do tej
- *    samej gałęzi co brak danych, więc odmowa daje „Brak leada w CRM" (i cichy
- *    duplikat leada w CRM) oraz „Brak zmian etapu." - czyli PUSTY AUDYT decyzji
- *    o kandydacie. To ta sama klasa błędu co ZNALEZISKO 1, tylko dotyczy
- *    dokumentu, po który sięga się przy skardze na proces rekrutacji.
+ * 7. ZAMKNIĘTE: mutacja `patch` ma `onError`, jak dwie pozostałe.
+ * 8. ZAMKNIĘTE: odmowa odczytu CRM i dziennika mówi o odczycie, nie o pustce.
  * 9. PÓŁ FUNKCJI „POWÓD ODRZUCENIA": DANE JADĄ DO PRZEGLĄDARKI, KONTROLKI NIE
  *    MA. (a) Embed listy ciągnie `stage_changed_at`, `rejection_reason`,
  *    `next_step_at` i `owner_id` - cztery pola, których panel nie renderuje
@@ -339,6 +321,7 @@ const stub = vi.hoisted(() => ({ current: null as unknown }));
 // GRANICA SIECI. Atrapa jest wspólna dla całego repo (`@/test/supabaseChain`),
 // więc test widzi DOKŁADNIE te ogniwa PostgREST, które panel wywołał - w tym
 // `is` kontra `not` przy filtrze archiwum i dwa różne `eq` w dwóch zapytaniach.
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
   const shared = supabaseFromStub();
@@ -413,7 +396,6 @@ vi.mock("sonner", () => ({
 // (zakleszczenie - ostrzeżenie z nagłówka `@/test/i18nReal`). Język panelu
 // przełączamy na PRAWDZIWEJ instancji.
 import i18n from "@/lib/i18n";
-import { realT } from "@/test/i18nReal";
 import { renderRoute, routeHead } from "@/test/routeHarness";
 import { axeViolations, summarize } from "@/test/axe";
 import { ok, fail, type RecordedChain, type SupabaseFromStub } from "@/test/supabaseChain";
@@ -589,9 +571,11 @@ async function openApplication(name: string): Promise<void> {
   await screen.findByRole("heading", { level: 2, name });
 }
 
+const LOADING = /^(Ładowanie zgłoszeń|Loading applications)…$/;
+
 /** Czeka, aż lista przestanie być w stanie ładowania. */
 async function settled(): Promise<void> {
-  await waitFor(() => expect(screen.queryByText("…")).toBeNull());
+  await waitFor(() => expect(screen.queryByText(LOADING)).toBeNull());
 }
 
 /**
@@ -721,13 +705,13 @@ describe("/admin/careers - sklejenie trasy i gdzie stoi bramka uprawnień", () =
     // Tytuł sekcji pochodzi ze wspólnego `adminPageHead` (AGENTS.md).
     expect(routeHead(CareersRoute).meta).toEqual(
       expect.arrayContaining([
-        { title: "Recruitment | New European Strategies" },
+        { title: "Rekrutacja | New European Strategies" },
         { name: "robots", content: "noindex, nofollow" },
       ]),
     );
 
     const { meta } = await mount();
-    expect(meta()).toContainEqual({ title: "Recruitment | New European Strategies" });
+    expect(meta()).toContainEqual({ title: "Rekrutacja | New European Strategies" });
     expect(meta()).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 
@@ -1083,15 +1067,15 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
   it("aktywny filtr jest widoczny - operator wie, czego NIE widzi", async () => {
     // Bez wyróżnienia aktywnej zakładki „brak zgłoszeń" w archiwum czyta się
     // jak „brak zgłoszeń w ogóle".
-    const { container } = await mount();
+    await mount();
     await settled();
-    const active = container.querySelectorAll("button.bg-brand");
+    const active = screen.getAllByRole("button", { pressed: true });
     expect(active).toHaveLength(1);
     expect(active[0]).toHaveTextContent("Nowe");
 
     fireEvent.click(screen.getByRole("button", { name: "Archiwum" }));
     await waitFor(() =>
-      expect(container.querySelector("button.bg-brand")).toHaveTextContent("Archiwum"),
+      expect(screen.getByRole("button", { pressed: true })).toHaveTextContent("Archiwum"),
     );
   });
 
@@ -1100,18 +1084,17 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
     await settled();
     const before = listChains().length;
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
 
     await waitFor(() => expect(listChains().length).toBeGreaterThan(before));
   });
 
-  it("ZNALEZISKO 4: nazwa przycisku odświeżania jest angielskim literałem bez klucza i18n", () => {
-    // `realT` mierzy słownik: brakujący klucz i18next zwraca sam klucz, więc
-    // równość dowodzi, że „Refresh" NIE JEST tłumaczone ani przez i18n, ani
-    // przez wbudowane `PL`/`EN` (te są w module trasy).
-    expect(read(ROUTE_FILE)).toContain('aria-label="Refresh"');
-    expect(realT("pl")("Refresh")).toBe("Refresh");
-    expect(realT("en")("Refresh")).toBe("Refresh");
+  it("nazwa przycisku odświeżania idzie za językiem panelu (dawne ZNALEZISKO 4)", async () => {
+    await i18n.changeLanguage("en");
+    await mount();
+    await settled();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Odśwież" })).toBeNull();
   });
 });
 
@@ -1124,7 +1107,7 @@ describe("/admin/careers - trzy stany odczytu skrzynki", () => {
     h.hang.add("contact_messages");
     await mount();
 
-    expect(await screen.findByText("…")).toBeInTheDocument();
+    expect(await screen.findByText(LOADING)).toBeInTheDocument();
     // Ładowanie i pustka są WZAJEMNIE WYKLUCZAJĄCE - inaczej operator widzi
     // „Brak zgłoszeń." na skrzynce pełnej zgłoszeń.
     expect(screen.queryByText("Brak zgłoszeń.")).toBeNull();
@@ -1145,35 +1128,20 @@ describe("/admin/careers - trzy stany odczytu skrzynki", () => {
     expect(screen.getByText("Brak zgłoszeń.")).toBeInTheDocument();
   });
 
-  it("odmowa odczytu nie renderuje wierszy widmo", async () => {
-    // Połowa kontraktu, która DZIAŁA i której nie wolno stracić przy naprawie
-    // ZNALEZISKA 1: po odmowie lista jest pusta, a nie wypełniona resztkami.
-    h.rowsError = "odmowa RLS";
-    const { container } = await mount();
-    await settled();
-    expect(container.querySelectorAll("li")).toHaveLength(1);
-    expect(screen.getByText("Brak zgłoszeń.")).toBeInTheDocument();
-  });
-
-  /**
-   * ZŁAMANY KONTRAKT (ZNALEZISKO 1): odmowa odczytu wygląda jak pusta
-   * skrzynka. `data: rows = []` sprowadza błąd zapytania do gałęzi pustki, więc
-   * gdy RLS odmówi albo sieć padnie, operator czyta zdanie o STANIE BAZY.
-   * Skutek: zgłoszenie kandydata wygląda na nieistniejące, a termin
-   * odpowiedzi biegnie dalej.
-   *
-   * OCZEKIWANY KONTRAKT: `isError` daje własny komunikat, różny od „Brak
-   * zgłoszeń.".
-   *
-   * `it.fails`, bo naprawa wymaga zmiany pliku trasy. KONTROLA DODATNIA: test
-   * „pusta skrzynka mówi to wprost" dowodzi, że ta sama technika oczekiwania
-   * wykrywa poprawny przypadek pustki.
-   */
-  it.fails("odmowa odczytu NIE wygląda jak pusta skrzynka", async () => {
+  it("odmowa odczytu mówi o odczycie i daje ponowienie - nie udaje pustej skrzynki", async () => {
+    // Dawne ZNALEZISKO 1: „Brak zgłoszeń." po odmowie RLS to nieprawda o bazie,
+    // a termin odpowiedzi kandydatowi biegnie dalej.
     h.rowsError = "odmowa RLS";
     await mount();
     await settled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wczytać zgłoszeń.");
     expect(screen.queryByText("Brak zgłoszeń.")).toBeNull();
+
+    h.rowsError = null;
+    h.rows = [application()];
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
+    expect(await screen.findByText("Zofia Przykładowska")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("wiersz listy niesie nazwisko, datę, rolę, kropkę nieprzeczytanego i etap", async () => {
@@ -1934,21 +1902,16 @@ describe("/admin/careers - dane zgłoszenia i karta leada", () => {
     expect(await screen.findByText("Brak leada w CRM")).toBeInTheDocument();
   });
 
-  it("ZNALEZISKO 8a: ODMOWA odczytu CRM jest nierozróżnialna od braku leada", async () => {
-    // Zachowanie ISTNIEJĄCE. `error` leci wyjątkiem z `queryFn`, ale panel
-    // czyta wyłącznie `data`, więc odmowa polityki `crm_leads` (albo padnięta
-    // sieć) daje ten sam widok, co kontakt bez leada: „Brak leada w CRM"
-    // i schowany przycisk „Otwórz w CRM". Operator wyciąga wniosek o STANIE
-    // CRM z komunikatu o STANIE ODCZYTU - i zakłada nowego, zdublowanego leada.
+  it("ODMOWA odczytu CRM nie udaje braku leada (dawne ZNALEZISKO 8a)", async () => {
+    // „Brak leada w CRM" po odmowie polityki kazałoby założyć zdublowany kontakt.
     h.rows = [application()];
     h.leadsError = "odmowa RLS na crm_leads";
     await mount();
     await openApplication("Zofia Przykładowska");
 
-    expect(await screen.findByText("Brak leada w CRM")).toBeInTheDocument();
+    expect(await screen.findByText("Nie sprawdzono CRM")).toBeInTheDocument();
+    expect(screen.queryByText("Brak leada w CRM")).toBeNull();
     expect(screen.queryByRole("link", { name: "Otwórz w CRM" })).toBeNull();
-    // Cisza jest tu kompletna: nie ma nawet toastu.
-    expect(h.toasts).toEqual([]);
   });
 
   it("odpowiedź „Odpowiedz” prowadzi na adres kandydata z tematem zgłoszenia", async () => {
@@ -2020,14 +1983,7 @@ describe("/admin/careers - archiwizacja zgłoszenia", () => {
     expect(messageUpdates()[0].argsOf("update")).toEqual([{ archived_at: null }]);
   });
 
-  it("ZNALEZISKO 7: odmowa bazy przy archiwizacji jest CAŁKOWICIE CICHA", async () => {
-    // Zachowanie ISTNIEJĄCE. Mutacja `patch` (a więc ARCHIWIZACJA i cichy
-    // zapis „przeczytane") jest jedyną z trzech mutacji tego ekranu BEZ
-    // `onError` - `savePipeline` i `removeApplication` mają swoje. Skutek:
-    // operator klika „Archiwizuj", nic się nie dzieje, żaden komunikat nie
-    // pada, a zgłoszenie zostaje w skrzynce „Nowe" wyglądając na obrobione
-    // dopiero po odświeżeniu. Toast sukcesu też nie pada - i to jedyne, co
-    // odróżnia porażkę od powodzenia.
+  it("odmowa bazy przy archiwizacji jest powiedziana wprost (dawne ZNALEZISKO 7)", async () => {
     h.rows = [application({ read_at: "2026-08-21T09:00:00.000Z" })];
     h.updateError = "odmowa RLS na contact_messages";
     await mount();
@@ -2035,20 +1991,24 @@ describe("/admin/careers - archiwizacja zgłoszenia", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Archiwizuj" }));
 
-    await waitFor(() => expect(messageUpdates()).toHaveLength(1));
-    expect(h.toasts).toEqual([]);
-    // Etykieta nie przeskakuje na „Przywróć" - panel nie kłamie o skutku,
-    // tylko o nim milczy.
-    expect(screen.getByRole("button", { name: "Archiwizuj" })).toBeInTheDocument();
-    // Asymetria jest w źródle, nie w interpretacji: dwie pozostałe mutacje
-    // tego ekranu mają `onError`, `patch` go nie ma.
-    const source = read(ROUTE_FILE);
-    const patchBlock = source.slice(
-      source.indexOf("const patch = useMutation({"),
-      source.indexOf("useEffect(() => {"),
+    await waitFor(() =>
+      expect(h.toasts).toEqual([{ kind: "error", text: "odmowa RLS na contact_messages" }]),
     );
-    expect(patchBlock).not.toContain("onError");
-    expect(source.slice(source.indexOf("const savePipeline"))).toContain("onError");
+    // Etykieta nie przeskakuje na „Przywróć" - zgłoszenie zostało w kolejce.
+    expect(screen.getByRole("button", { name: "Archiwizuj" })).toBeInTheDocument();
+  });
+
+  it("przywrócenie z archiwum ogłasza przywrócenie, a nie archiwizację", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        archived_at: "2026-08-22T09:00:00.000Z",
+      }),
+    ];
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    fireEvent.click(screen.getByRole("button", { name: "Przywróć" }));
+    await waitFor(() => expect(h.toasts).toContainEqual({ kind: "success", text: "Przywrócono" }));
   });
 });
 
@@ -2587,19 +2547,15 @@ describe("/admin/careers - dziennik decyzji", () => {
     expect(await screen.findByText("Brak zmian etapu.")).toBeInTheDocument();
   });
 
-  it("ZNALEZISKO 8b: ODMOWA odczytu dziennika wygląda jak dziennik bez wpisów", async () => {
-    // Zachowanie ISTNIEJĄCE i najcięższa wersja tej klasy błędu na tym
-    // ekranie: `data: events = []` sprowadza odmowę polityki
-    // `career_application_events_staff_read` do zdania „Brak zmian etapu.".
-    // Audyt decyzji o kandydacie wygląda wtedy na PUSTY - a to jest dokładnie
-    // ten dokument, po który sięga się przy skardze na proces rekrutacji.
+  it("ODMOWA odczytu dziennika nie udaje pustego audytu (dawne ZNALEZISKO 8b)", async () => {
+    // Po ten dokument sięga się przy skardze na proces rekrutacji.
     h.rows = zProcesem();
     h.eventsError = "odmowa RLS na career_application_events";
     await mount();
     await openApplication("Zofia Przykładowska");
 
-    expect(await screen.findByText("Brak zmian etapu.")).toBeInTheDocument();
-    expect(h.toasts).toEqual([]);
+    expect(await screen.findByText("Nie udało się wczytać dziennika.")).toBeInTheDocument();
+    expect(screen.queryByText("Brak zmian etapu.")).toBeNull();
   });
 
   it("wpis pokazuje przejście TEKSTEM, datę i notatkę operatora", async () => {
@@ -2728,7 +2684,7 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
 
     await openApplication("Zofia Przykładowska");
     const pane = within(detailPane());
-    expect(screen.getByText("No CRM lead")).toBeInTheDocument();
+    expect(await screen.findByText("No CRM lead")).toBeInTheDocument();
     expect(pane.getByRole("button", { name: "Archive" })).toBeInTheDocument();
     expect(pane.getByRole("button", { name: "Delete application" })).toBeInTheDocument();
     expect(screen.getByText("Decision log")).toBeInTheDocument();
@@ -2794,6 +2750,14 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
       scena: "lista-pusta",
     },
     { klucz: "empty", pl: "Brak zgłoszeń.", en: "No applications.", scena: "lista-pusta" },
+    { klucz: "refresh", pl: "Odśwież", en: "Refresh", scena: "lista-pusta" },
+    {
+      klucz: "statusLabel",
+      pl: "Status zgłoszenia",
+      en: "Application status",
+      scena: "lista-pusta",
+    },
+    { klucz: "back", pl: "Wróć do listy", en: "Back to the list", scena: "karta-archiwum" },
     {
       klucz: "pickOne",
       pl: "Wybierz zgłoszenie z listy.",
@@ -2905,7 +2869,7 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     h.leads = [];
   }
 
-  /** Cały widzialny tekst sceny PLUS placeholdery (te nie są w `textContent`). */
+  /** Cały widzialny tekst sceny PLUS placeholdery i nazwy przycisków z samą ikoną. */
   async function tekstPanelu(scena: Scena, lang: "pl" | "en"): Promise<string> {
     cleanup();
     await i18n.changeLanguage(lang);
@@ -2921,11 +2885,17 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
         expect(container.querySelector('a[href="/admin/crm/lead-1"]')).not.toBeNull(),
       );
     }
+    if (scena === "karta-bez-procesu") {
+      await screen.findByText(/^(Brak leada w CRM|No CRM lead)$/);
+    }
 
     const placeholdery = [...container.querySelectorAll("[placeholder]")]
       .map((node) => node.getAttribute("placeholder") ?? "")
       .join("\n");
-    return `${container.textContent ?? ""}\n${placeholdery}`;
+    const nazwy = [...container.querySelectorAll("[aria-label]")]
+      .map((node) => node.getAttribute("aria-label") ?? "")
+      .join("\n");
+    return `${container.textContent ?? ""}\n${placeholdery}\n${nazwy}`;
   }
 
   it("KAŻDY napis wbudowanego słownika przełącza się razem z językiem i18n", async () => {
@@ -3059,7 +3029,7 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     const en = slownikZModulu("EN");
     // 51 kluczy skalarnych + trzy liście `filter` = 54 napisy w każdym słowniku
     // (osiem stanów RODO rekrutacji: zgoda, anonimizacja, przegląd - 2026-11-23).
-    expect(Object.keys(pl)).toHaveLength(62);
+    expect(Object.keys(pl)).toHaveLength(70);
     expect(Object.keys(en).sort()).toEqual(Object.keys(pl).sort());
 
     // Nazwy własne i symbole: „CRM", „CV", „LinkedIn" i myślnik. Zbiór jest
@@ -3111,7 +3081,19 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     // (ZNALEZISKO 9b), „-" (asercja renderowa byłaby pozorna) i pięć napisów
     // pojawiających się dopiero po akcji - te ma test obok.
     const pokryte = new Set(PARY.map((para) => para.klucz));
-    const poAkcji = ["cvOpen", "cvError", "stageSaved", "removeConfirm", "removed"];
+    const poAkcji = [
+      "cvOpen",
+      "cvError",
+      "stageSaved",
+      "removeConfirm",
+      "removed",
+      // Stany odczytu i skutek przywrócenia - każdy ma własny test wyżej.
+      "loading",
+      "loadError",
+      "crmError",
+      "historyError",
+      "restored",
+    ];
     const bezKontrolki = ["crm", "markRead", "rejectionReason", "nextStep"];
     // Stany RODO rekrutacji renderują się tylko przy konkretnym stanie procesu
     // (zgoda, wycofanie, anonimizacja, przegląd) - dowód renderu PL ma

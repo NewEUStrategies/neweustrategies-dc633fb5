@@ -51,8 +51,8 @@ export function PermissionLevelCell({
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center gap-1 rounded-[6px] border text-[11px] font-medium",
-        compact ? "h-5 px-1.5" : "min-w-[74px] px-2 py-0.5",
+        "inline-flex h-5 items-center justify-center gap-1 rounded-md border text-[11px] font-medium leading-none",
+        compact ? "px-1.5" : "min-w-[74px] px-2",
         LEVEL_STYLE[level],
         className,
       )}

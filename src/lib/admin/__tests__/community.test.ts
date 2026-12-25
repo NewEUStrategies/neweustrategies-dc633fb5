@@ -44,8 +44,6 @@ import type { RecordedChain, SupabaseFromStub, SupabaseResult } from "@/test/sup
 
 /** Ustalona „teraz” - warstwa stempluje `answered_at`/`reviewed_at`/okno 24h. */
 const BASE_NOW = new Date("2026-03-15T12:00:00.000Z");
-/** BASE_NOW minus 24 h - okno, którego oczekuje `fetchNotificationStats`. */
-const SINCE_24H = new Date("2026-03-14T12:00:00.000Z").toISOString();
 
 const h = vi.hoisted(() => ({
   db: null as SupabaseFromStub | null,
@@ -93,7 +91,7 @@ vi.mock("@/lib/auth/currentUser", () => ({
   currentUserIdFromSession: () => Promise.resolve(h.sessionUserId),
 }));
 
-import { fail, ok, okCount, supabaseFromStub } from "@/test/supabaseChain";
+import { fail, ok, supabaseFromStub } from "@/test/supabaseChain";
 import {
   COMMUNITY_MODULES_DEFAULTS,
   COMMUNITY_MODULES_KEY,
@@ -646,15 +644,15 @@ describe("fetchAdminEvent", () => {
 
 describe("mutacje wydarzeń", () => {
   it("updateEventStatus zapisuje sam status po id", async () => {
-    db().setResponse("events", ok(null));
+    db().setResponse("events", ok([{ id: "ev-1" }]));
     await updateEventStatus("ev-1", "published");
-    expect(links("events")).toEqual(["update", "eq"]);
+    expect(links("events")).toEqual(["update", "eq", "select"]);
     expect(chain("events").argsOf("update")).toEqual([{ status: "published" }]);
     expect(chain("events").argsOf("eq")).toEqual(["id", "ev-1"]);
   });
 
   it("updateEvent przekazuje łatkę bez zmian (także pola zerowane)", async () => {
-    db().setResponse("events", ok(null));
+    db().setResponse("events", ok([{ id: "ev-1" }]));
     await updateEvent("ev-1", { min_tier_rank: 0, recording_url: null, title_pl: "" });
     expect(chain("events").argsOf("update")).toEqual([
       { min_tier_rank: 0, recording_url: null, title_pl: "" },
@@ -663,9 +661,9 @@ describe("mutacje wydarzeń", () => {
   });
 
   it("deleteEvent kasuje po id", async () => {
-    db().setResponse("events", ok(null));
+    db().setResponse("events", ok([{ id: "ev-1" }]));
     await deleteEvent("ev-1");
-    expect(links("events")).toEqual(["delete", "eq"]);
+    expect(links("events")).toEqual(["delete", "eq", "select"]);
     expect(chain("events").argsOf("eq")).toEqual(["id", "ev-1"]);
   });
 
@@ -676,6 +674,8 @@ describe("mutacje wydarzeń", () => {
   ])("%s: błąd podnosi wyjątek", async (_label, run) => {
     db().setResponse("events", fail("events write denied", "42501"));
     await expect(run()).rejects.toThrow("events write denied");
+    db().setResponse("events", ok([]));
+    await expect(run()).rejects.toThrow("no_rows_changed");
   });
 });
 
@@ -1622,17 +1622,25 @@ describe("fetchAdminPolls", () => {
 
 describe("mutacje ankiet", () => {
   it("updatePollStatus zapisuje sam status po id", async () => {
-    db().setResponse("polls", ok(null));
+    db().setResponse("polls", ok([{ id: "poll-1" }]));
     await updatePollStatus("poll-1", "closed");
-    expect(links("polls")).toEqual(["update", "eq"]);
+    expect(links("polls")).toEqual(["update", "eq", "select"]);
     expect(chain("polls").argsOf("update")).toEqual([{ status: "closed" }]);
     expect(chain("polls").argsOf("eq")).toEqual(["id", "poll-1"]);
   });
 
   it("deletePoll kasuje po id", async () => {
-    db().setResponse("polls", ok(null));
+    db().setResponse("polls", ok([{ id: "poll-1" }]));
     await deletePoll("poll-1");
-    expect(links("polls")).toEqual(["delete", "eq"]);
+    expect(links("polls")).toEqual(["delete", "eq", "select"]);
+  });
+
+  it.each([
+    ["updatePollStatus", () => updatePollStatus("poll-1", "open")],
+    ["deletePoll", () => deletePoll("poll-1")],
+  ])("%s: zero zmienionych wierszy to błąd", async (_label, run) => {
+    db().setResponse("polls", ok([]));
+    await expect(run()).rejects.toThrow("no_rows_changed");
   });
 
   it("createPoll zapisuje pytanie dwujęzycznie z opcjami i oddaje wiersz", async () => {
@@ -1678,25 +1686,35 @@ describe("mutacje ankiet", () => {
 });
 
 describe("fetchPollResults", () => {
-  it("zlicza głosy per indeks opcji, licząc też opcję ZEROWĄ", async () => {
-    db().setResponse("poll_votes", ok([{ option_idx: 0 }, { option_idx: 0 }, { option_idx: 1 }]));
-    await expect(fetchPollResults("poll-1")).resolves.toEqual({ "0": 2, "1": 1 });
-    expect(links("poll_votes")).toEqual(["select", "eq"]);
-    expect(chain("poll_votes").argsOf("select")).toEqual(["option_idx"]);
-    // Bez `eq` panel zsumowałby głosy ze wszystkich ankiet tenanta.
-    expect(chain("poll_votes").argsOf("eq")).toEqual(["poll_id", "poll-1"]);
+  const wynik = (result: unknown) => ok([{ poll_id: "poll-1", result }]);
+
+  it("bierze rozkład z RPC wyników, a nie z tabeli głosów (RLS oddaje tylko własny)", async () => {
+    // `counts` jest w bazie OBIEKTEM {indeks: liczba} - opcja zerowa też się liczy.
+    setRpc(
+      "get_poll_results_bulk",
+      wynik({ visible: true, my_vote: null, total: 12, counts: { "0": 9, "1": 3 } }),
+    );
+    await expect(fetchPollResults("poll-1")).resolves.toEqual({ "0": 9, "1": 3 });
+    expect(rpcArgs("get_poll_results_bulk")).toEqual({ p_poll_ids: ["poll-1"] });
+    expect(db().chainsFor("poll_votes")).toEqual([]);
   });
 
-  it.each([
-    ["brak głosów", ok([])],
-    ["data: null", ok(null)],
-  ])("%s daje pustą mapę", async (_label, response) => {
-    db().setResponse("poll_votes", response);
+  it("ankieta bez głosów daje pustą mapę", async () => {
+    setRpc("get_poll_results_bulk", wynik({ visible: true, my_vote: null, total: 0, counts: {} }));
     await expect(fetchPollResults("poll-1")).resolves.toEqual({});
   });
 
+  it.each([
+    ["wyniki ukryte przed tą rolą", wynik({ visible: false, my_vote: null })],
+    ["brak wiersza ankiety", ok([])],
+    ["nieczytelny rozkład", wynik({ visible: true, total: 1, counts: [1] })],
+  ])("%s: błąd, nie „brak głosów”", async (_label, response) => {
+    setRpc("get_poll_results_bulk", response);
+    await expect(fetchPollResults("poll-1")).rejects.toThrow(/^poll_results_/);
+  });
+
   it("błąd podnosi wyjątek", async () => {
-    db().setResponse("poll_votes", fail("votes denied", "42501"));
+    setRpc("get_poll_results_bulk", fail("votes denied", "42501"));
     await expect(fetchPollResults("poll-1")).rejects.toThrow("votes denied");
   });
 });
@@ -1834,143 +1852,46 @@ describe("reviewContributorSubmission", () => {
 // Powiadomienia i push
 // ---------------------------------------------------------------------------
 
-/** Sześć liczników; `null` udaje odpowiedź PostgREST bez pola `count`. */
-interface CountPlan {
-  active: number | null;
-  failed: number | null;
-  last24: number | null;
-  unread: number | null;
-  daily: number | null;
-  weekly: number | null;
-}
-
-function countResult(value: number | null): SupabaseResult {
-  return value === null ? { data: null, error: null, count: null } : okCount(value);
-}
-
-function wireNotificationCounts(plan: CountPlan): void {
-  db().setResponse("push_subscriptions", (recorded) =>
-    recorded.has("not") ? countResult(plan.failed) : countResult(plan.active),
-  );
-  db().setResponse("notifications", (recorded) =>
-    recorded.has("gte") ? countResult(plan.last24) : countResult(plan.unread),
-  );
-  db().setResponse("notification_preferences", (recorded) =>
-    recorded.argsOf("eq")?.[1] === "daily" ? countResult(plan.daily) : countResult(plan.weekly),
-  );
-}
-
 describe("fetchNotificationStats", () => {
-  it("liczy SZEŚĆ metryk zapytaniami liczącymi (head: true), bez ściągania wierszy", async () => {
-    wireNotificationCounts({
-      active: 120,
-      failed: 4,
-      last24: 0,
-      unread: 37,
-      daily: 12,
-      weekly: 5,
-    });
+  const STATS = {
+    push_subscriptions_active: 120,
+    push_subscriptions_failed: 4,
+    // Zero z bazy musi zostać zerem - to nie „brak danych”.
+    notifications_last_24h: 0,
+    notifications_unread: 37,
+    digest_daily_users: 12,
+    digest_weekly_users: 5,
+  };
 
-    await expect(fetchNotificationStats()).resolves.toEqual({
-      push_subscriptions_active: 120,
-      push_subscriptions_failed: 4,
-      // Zero z bazy musi zostać zerem - to nie „brak danych”.
-      notifications_last_24h: 0,
-      notifications_unread: 37,
-      digest_daily_users: 12,
-      digest_weekly_users: 5,
-    });
-
-    const shapes = db().chains.map((recorded) => ({
-      table: recorded.table,
-      select: recorded.calls.find((call) => call.method === "select")?.args,
-      links: recorded.calls.map((call) => call.method),
-      filter: recorded.calls.filter((call) => call.method !== "select").map((call) => call.args),
-    }));
-    expect(shapes).toEqual([
-      {
-        table: "push_subscriptions",
-        select: ["id", { count: "exact", head: true }],
-        links: ["select", "is"],
-        filter: [["failed_at", null]],
-      },
-      {
-        table: "push_subscriptions",
-        select: ["id", { count: "exact", head: true }],
-        links: ["select", "not"],
-        filter: [["failed_at", "is", null]],
-      },
-      {
-        table: "notifications",
-        select: ["id", { count: "exact", head: true }],
-        links: ["select", "gte"],
-        // Okno 24 h liczone od „teraz” - stąd ustalona data bazowa w teście.
-        filter: [["created_at", SINCE_24H]],
-      },
-      {
-        table: "notifications",
-        select: ["id", { count: "exact", head: true }],
-        links: ["select", "is"],
-        filter: [["read_at", null]],
-      },
-      {
-        table: "notification_preferences",
-        select: ["user_id", { count: "exact", head: true }],
-        links: ["select", "eq"],
-        filter: [["email_digest", "daily"]],
-      },
-      {
-        table: "notification_preferences",
-        select: ["user_id", { count: "exact", head: true }],
-        links: ["select", "eq"],
-        filter: [["email_digest", "weekly"]],
-      },
-    ]);
+  it("bierze sześć liczb najemcy z RPC administratora, nie z tabel (RLS: własne wiersze)", async () => {
+    setRpc("admin_notification_stats", ok(STATS));
+    await expect(fetchNotificationStats()).resolves.toEqual(STATS);
+    expect(db().chains).toEqual([]);
   });
 
-  it("brak licznika w odpowiedzi (count: null) pokazuje zero", async () => {
-    wireNotificationCounts({
-      active: null,
-      failed: null,
-      last24: null,
-      unread: null,
-      daily: null,
-      weekly: null,
-    });
-    await expect(fetchNotificationStats()).resolves.toEqual({
-      push_subscriptions_active: 0,
-      push_subscriptions_failed: 0,
-      notifications_last_24h: 0,
-      notifications_unread: 0,
-      digest_daily_users: 0,
-      digest_weekly_users: 0,
-    });
+  it.each([
+    ["odmowa", fail("forbidden", "42501")],
+    ["pusta zwrotka", ok(null)],
+    ["brak jednej liczby", ok({ ...STATS, notifications_unread: undefined })],
+  ])("%s podnosi wyjątek zamiast udawać zero", async (_label, response) => {
+    setRpc("admin_notification_stats", response);
+    await expect(fetchNotificationStats()).rejects.toThrow();
   });
 });
 
 describe("cleanupFailedPushSubscriptions", () => {
-  it("kasuje TYLKO wpisy z niepustym failed_at i oddaje liczbę skasowanych", async () => {
-    db().setResponse("push_subscriptions", ok([{ id: "sub-1" }, { id: "sub-2" }]));
-    await expect(cleanupFailedPushSubscriptions()).resolves.toBe(2);
-    expect(links("push_subscriptions")).toEqual(["delete", "not", "select"]);
-    // `not(failed_at is null)` - bez tego filtra poleciałyby DZIAŁAJĄCE
-    // subskrypcje push całego tenanta.
-    expect(chain("push_subscriptions").argsOf("not")).toEqual(["failed_at", "is", null]);
-    // `select("id")` po delete jest tu warunkiem policzenia czegokolwiek.
-    expect(chain("push_subscriptions").argsOf("select")).toEqual(["id"]);
+  it.each([[2], [0]])("oddaje liczbę skasowanych z RPC: %i", async (count) => {
+    setRpc("admin_cleanup_failed_push_subscriptions", ok(count));
+    await expect(cleanupFailedPushSubscriptions()).resolves.toBe(count);
+    expect(db().chainsFor("push_subscriptions")).toEqual([]);
   });
 
   it.each([
-    ["nic do skasowania", ok([])],
-    ["data: null", ok(null)],
-  ])("%s daje zero", async (_label, response) => {
-    db().setResponse("push_subscriptions", response);
-    await expect(cleanupFailedPushSubscriptions()).resolves.toBe(0);
-  });
-
-  it("błąd podnosi wyjątek", async () => {
-    db().setResponse("push_subscriptions", fail("cleanup denied", "42501"));
-    await expect(cleanupFailedPushSubscriptions()).rejects.toThrow("cleanup denied");
+    ["odmowa", fail("cleanup denied", "42501")],
+    ["pusta zwrotka", ok(null)],
+  ])("%s podnosi wyjątek", async (_label, response) => {
+    setRpc("admin_cleanup_failed_push_subscriptions", response);
+    await expect(cleanupFailedPushSubscriptions()).rejects.toThrow();
   });
 });
 

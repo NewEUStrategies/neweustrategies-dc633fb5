@@ -4,6 +4,7 @@
 //  - prawy sidebar: powiązania (Kontakty, Leady, Domena).
 // Widoczne dla staff (`requireStaff` w server-fn); RLS zawęża po tenancie.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { fileExtension } from "@/lib/media/upload";
 import { errorMessageOf } from "@/lib/errors/errorMessage";
 import {
   AlertDialog,
@@ -1104,7 +1105,7 @@ function EditableCompanyLogo({
     }
     setBusy(true);
     try {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const ext = fileExtension(file.name, "png");
       const path = `${company.tenant_id}/crm-companies/${company.id}/logo-${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("media")

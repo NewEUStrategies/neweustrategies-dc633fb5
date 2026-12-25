@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Admin → Rozliczenia → Audyt. Przegląd zamówień, zdarzeń webhooków i decyzji
@@ -176,10 +177,10 @@ function AdminBillingAudit() {
 
   return (
     <div>
-      <h2 className="font-display text-xl">{t("adminBillingAudit.title")}</h2>
-      <p className="mb-5 mt-1 max-w-3xl text-sm text-muted-foreground">
-        {t("adminBillingAudit.lead")}
-      </p>
+      <AdminPageHeader
+        title={t("adminBillingAudit.title")}
+        description={t("adminBillingAudit.lead")}
+      />
 
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">

@@ -190,6 +190,8 @@ function Thumb({ layout }: { layout: RelatedLayout }) {
 }
 
 export function RelatedLayoutPreview({ value, onChange }: Props) {
+  // Kolory motywu są pełnymi wartościami (`oklch`), więc owinięcie ich w `hsl()`
+  // było nieważne i miniatury malowały się na czarno.
   const { i18n } = useTranslation();
   const lang = i18n.language?.startsWith("en") ? "en" : "pl";
   return (
@@ -209,9 +211,11 @@ export function RelatedLayoutPreview({ value, onChange }: Props) {
             aria-checked={active}
             onClick={() => onChange(k)}
             className={cn(
-              "group text-left rounded-lg border bg-card p-3 transition-all",
-              "hover:shadow-md hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active ? "border-primary ring-2 ring-primary/40 shadow-md" : "border-border",
+              "rounded-md border bg-card p-2 text-left transition-colors",
+              "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active
+                ? "border-primary ring-1 ring-primary/40"
+                : "border-border hover:border-primary/50",
             )}
           >
             <div className="aspect-[12/7] w-full rounded-md bg-background/60 overflow-hidden mb-2 ring-1 ring-inset ring-border/50">
@@ -219,7 +223,7 @@ export function RelatedLayoutPreview({ value, onChange }: Props) {
             </div>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-sm font-semibold truncate">
+                <div className="truncate text-sm font-medium">
                   {lang === "en" ? meta.en : meta.pl}
                 </div>
                 <div className="text-[11px] text-muted-foreground truncate">
@@ -227,7 +231,7 @@ export function RelatedLayoutPreview({ value, onChange }: Props) {
                 </div>
               </div>
               {active && (
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-primary shrink-0">
+                <span className="shrink-0 text-xs font-medium text-brand-ink">
                   {lang === "en" ? "Active" : "Aktywny"}
                 </span>
               )}

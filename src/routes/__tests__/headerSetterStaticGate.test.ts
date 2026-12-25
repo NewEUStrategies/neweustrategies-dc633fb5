@@ -168,7 +168,7 @@ import { COMMUNITY_MODULES_DEFAULTS, COMMUNITY_MODULES_KEY } from "@/lib/communi
 import { Route as MembershipJoinRoute } from "@/routes/membership-join";
 import { Route as PricingRoute } from "@/routes/pricing";
 import { Route as QaListRoute } from "@/routes/qa";
-import { Route as QaSessionRoute } from "@/routes/qa.$slug";
+import { Route as QaSessionRoute } from "@/routes/qa_.$slug";
 import { Route as SeriesRoute } from "@/routes/series.$slug";
 import { Route as ClubLayoutRoute } from "@/routes/club.$clubSlug";
 import { Route as WebStoryRoute } from "@/routes/web-stories.$slug";

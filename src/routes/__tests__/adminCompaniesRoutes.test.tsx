@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   company: null as unknown,
   activity: [] as unknown[],
   savedViews: [] as unknown[],
+  savedAfterUpsert: null as unknown[] | null,
+  listFails: false,
   listArgs: [] as unknown[],
   bulkUpdated: [] as unknown[],
   bulkDeleted: [] as unknown[],
@@ -44,6 +46,7 @@ vi.mock("@/lib/crm-companies.functions", () => ({
   syncCrmCompanyMembers: async () => ({ profiles: 0, leads: 0, linked: 0 }),
   listCrmCompanies: async (input: unknown) => {
     h.listArgs.push(input);
+    if (h.listFails) throw new Error("odczyt firm odrzucony");
     return { json: JSON.stringify(h.companies) };
   },
   getCrmCompany: async () => {
@@ -85,6 +88,7 @@ vi.mock("@/lib/crm-saved-views.functions", () => ({
   upsertSavedView: async (input: unknown) => {
     if (h.savedFails) throw new Error("widok odrzucony");
     h.savedUpserts.push(input);
+    if (h.savedAfterUpsert) h.savedViews = h.savedAfterUpsert;
     return { ok: true, id: "view-new" };
   },
   deleteSavedView: async (input: unknown) => {
@@ -190,6 +194,8 @@ beforeEach(() => {
   h.company = null;
   h.activity = [];
   h.savedViews = [];
+  h.savedAfterUpsert = null;
+  h.listFails = false;
   h.listArgs = [];
   h.bulkUpdated = [];
   h.bulkDeleted = [];
@@ -445,6 +451,64 @@ describe("lista firm", () => {
     const payload = (h.savedUpserts[0] as { data: Record<string, unknown> }).data;
     expect(payload).toMatchObject({ entity: "company", name: "Moje firmy", is_shared: false });
     expect(payload.config).toBeTruthy();
+  });
+
+  it("po zapisaniu widoku ekran zostaje przy zapisanych filtrach", async () => {
+    h.companies = [
+      company(),
+      company({ id: "00000000-0000-4000-8000-0000000000b2", name: "Bez Leada", leads_count: 0 }),
+    ];
+    h.savedAfterUpsert = [
+      savedView({
+        id: "view-new",
+        name: "Moje firmy",
+        config: {
+          columns: ["name"],
+          filter: { hasLeads: "with" },
+          sort: { key: "leads", dir: "desc" },
+        },
+      }),
+    ];
+    const view = await mountList("/admin/companies?view=builtin:all");
+    expect(await screen.findByText("Bez Leada")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Z leadami" }));
+    await waitFor(() => expect(screen.queryByText("Bez Leada")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: /Zapisz widok/ }));
+    fireEvent.change(await screen.findByPlaceholderText(/np. Firmy z UE/), {
+      target: { value: "Moje firmy" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByRole("button", { name: "Moje firmy" })).toBeInTheDocument();
+    expect(screen.queryByText("Bez Leada")).toBeNull();
+    expect(view.search()).toMatchObject({ view: "view-new" });
+  });
+
+  it("odświeżenie listy widoków nie kasuje bieżących filtrów", async () => {
+    h.companies = [
+      company(),
+      company({ id: "00000000-0000-4000-8000-0000000000b2", name: "Zeta" }),
+    ];
+    h.savedViews = [savedView()];
+    h.savedAfterUpsert = [savedView({ is_shared: true })];
+    await mountList("/admin/companies?view=view-1");
+    await screen.findByText("Zeta");
+    const names = () => screen.getAllByText(/^(Acme|Zeta)$/).map((el) => el.textContent);
+    await waitFor(() => expect(names()).toEqual(["Acme", "Zeta"]));
+    // Jedyna kolumna tego widoku: klik odwraca sortowanie zapisane w widoku.
+    fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Firma/ }));
+    await waitFor(() => expect(names()).toEqual(["Zeta", "Acme"]));
+    fireEvent.click(await screen.findByLabelText("Opcje widoku"));
+    fireEvent.click(await screen.findByRole("button", { name: /Udostępnij zespołowi/ }));
+    await waitFor(() => expect(screen.getByRole("switch")).toBeChecked());
+    expect(names()).toEqual(["Zeta", "Acme"]);
+  });
+
+  it("błąd odczytu firm nie udaje pustej kartoteki ani zer", async () => {
+    h.listFails = true;
+    await mountList();
+    expect(await screen.findByText(/Nie udało się wczytać firm/)).toBeInTheDocument();
+    expect(screen.queryByText("Brak firm spełniających kryteria.")).toBeNull();
+    expect(screen.queryByText("0")).toBeNull();
   });
 
   it("udostępnienie widoku zespołowi zmienia flagę, nie nazwę", async () => {

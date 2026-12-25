@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { fileExtension } from "@/lib/media/upload";
 import { brandedMediaUrl, mediaRenderUrl } from "@/lib/media/publicUrl";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
@@ -160,7 +161,7 @@ export function AudioPicker({
         .getSession()
         .then((r) => ({ data: { user: r.data.session?.user ?? null } }));
       const uid = userData.user?.id ?? "anon";
-      const ext = (file.name.split(".").pop() || "mp3").toLowerCase();
+      const ext = fileExtension(file.name, "mp3");
       const path = `${folder}/${tenantId}/${uid}/${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 8)}.${ext}`;

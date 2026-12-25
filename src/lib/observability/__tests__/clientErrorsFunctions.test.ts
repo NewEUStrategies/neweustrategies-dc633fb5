@@ -30,7 +30,7 @@
 //      w wybranym oknie. To dobrze" tam, gdzie odczyt padł. Błędy autoryzacji
 //      nadal rzucają PRZED jakimkolwiek odczytem.
 //
-// CZEGO NIE DOWODZI: middleware `requireSupabaseAuth` (atrapa go nie
+// CZEGO NIE DOWODZI: middleware `requireStepUp` (atrapa go nie
 // uruchamia - patrz `src/test/serverFnHarness.ts`) ani polityk bazy.
 //
 // HARNESS: `serverFnHarness` (styl specyfikacyjny) zamiast `serverFn` -
@@ -62,6 +62,9 @@ vi.mock("@tanstack/react-start", async () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (table: string) => h.adminFrom?.(table) },
@@ -158,7 +161,11 @@ function planErrors(plan: ErrorsPlan = {}): void {
         count: plan.count === undefined ? (rows?.length ?? 0) : plan.count,
       };
     }
-    return plan.rowsError ? fail(plan.rowsError) : ok(rows);
+    if (plan.rowsError) return fail(plan.rowsError);
+    // Jak PostgREST: strona według `range`, nigdy więcej niż 1000 wierszy.
+    const range = chain.argsOf("range");
+    const [start, end] = [Number(range?.[0] ?? 0), Number(range?.[1] ?? 999)];
+    return ok(rows && rows.slice(start, Math.min(end + 1, start + 1000)));
   });
 }
 
@@ -396,12 +403,34 @@ describe("getClientErrorsReport - granice walidatora", () => {
 // ---------------------------------------------------------------------------
 
 describe("getClientErrorsReport - cap i windowTotal", () => {
-  it("cap jest egzekwowany po stronie BAZY, a wiersze idą od najnowszych", async () => {
-    await report();
+  it("wiersze schodzą stronami po 1000, od najnowszych, z kluczem unikalnym na końcu", async () => {
+    planErrors({ rows: Array.from({ length: SAMPLE_CAP + 500 }, () => ROWS[0]) });
 
-    const rowsChain = admin.chainsFor("client_errors").find((c) => !isCountQuery(c))!;
-    expect(rowsChain.argsOf("limit")).toEqual([SAMPLE_CAP]);
-    expect(rowsChain.argsOf("order")).toEqual(["created_at", { ascending: false }]);
+    const result = await report();
+
+    const pages = admin.chainsFor("client_errors").filter((c) => !isCountQuery(c));
+    expect(pages.map((c) => c.argsOf("range"))).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+      [3000, 3999],
+      [4000, 4999],
+    ]);
+    expect(pages[0].calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(result).toMatchObject({
+      total: SAMPLE_CAP,
+      windowTotal: SAMPLE_CAP + 500,
+      capped: true,
+    });
+  });
+
+  it("okno ponad limit API (1000), ale w capie, wchodzi do raportu w całości", async () => {
+    planErrors({ rows: Array.from({ length: 2300 }, () => ROWS[0]) });
+
+    expect(await report()).toMatchObject({ total: 2300, windowTotal: 2300, capped: false });
   });
 
   it("windowTotal to COUNT z bazy, nawet gdy próbka jest przycięta", async () => {
@@ -415,7 +444,7 @@ describe("getClientErrorsReport - cap i windowTotal", () => {
   });
 
   it("`capped` zapala się DOPIERO powyżej capa", async () => {
-    planErrors({ rows: ROWS, count: SAMPLE_CAP });
+    planErrors({ rows: Array.from({ length: SAMPLE_CAP }, () => ROWS[0]) });
 
     const result = await report();
 

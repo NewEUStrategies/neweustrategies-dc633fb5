@@ -1052,7 +1052,7 @@ export const HUB_SLICE_MANIFESTS: Readonly<Record<HubSliceId, readonly string[]>
     "src/lib/organizations/__tests__/{teamSeatCap,organizationsFunctions}.test.ts",
     "src/components/admin/organizations/**",
     "src/lib/i18n-admin-organizations.ts",
-    "src/routes/admin.organizations{,.new,.$id}.tsx",
+    "src/routes/admin.organizations{,_.new,_.$id}.tsx",
     "src/routes/__tests__/adminOrganizationsRoutes.test.tsx",
     "src/routes/admin.library.tsx",
     "src/routes/admin.newsletter.campaigns.$id.tsx",

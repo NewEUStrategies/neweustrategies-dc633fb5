@@ -19,9 +19,10 @@
 // Trasa jest CZYSTO NAWIGACYJNA i taka ma zostać: bramka autorytetu
 // (`adminRouteAuthority.gate.test.ts`) wymaga, żeby `admin.seo.tsx` nie
 // wykonywało żadnej mutacji.
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Search } from "@/lib/lucide-shim";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminSectionNav, type AdminSectionTab } from "@/components/admin/shell/AdminSectionNav";
 import { ensureI18n } from "@/lib/i18n-admin-seo-hub";
 
 export const Route = createFileRoute("/admin/seo")({
@@ -33,21 +34,13 @@ export const Route = createFileRoute("/admin/seo")({
   head: () => ({ meta: [{ title: "SEO" }] }),
 });
 
-interface HubTab {
-  to: string;
-  label: string;
-  /** Zakładka indeksowa dopasowuje się TYLKO dokładną ścieżką. */
-  exact?: boolean;
-}
-
 function SeoHubLayout() {
   // Rejestracja słownika w chunku KOMPONENTU trasy (nie w entry) - patrz
   // komentarz przy ensureI18n w lib/i18n-admin-seo-hub.ts.
   ensureI18n();
   const { t } = useTranslation();
-  const path = useRouterState({ select: (s) => s.location.pathname });
 
-  const tabs: HubTab[] = [
+  const tabs: AdminSectionTab[] = [
     { to: "/admin/seo", label: t("adminSeoHub.tabDashboard"), exact: true },
     { to: "/admin/seo/homepage", label: t("adminSeoHub.tabHomepage") },
     { to: "/admin/seo/social", label: t("adminSeoHub.tabSocial") },
@@ -56,38 +49,10 @@ function SeoHubLayout() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
-          <Search className="w-6 h-6" />
-          {t("adminSeoHub.title")}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("adminSeoHub.subtitle")}</p>
-      </div>
-
-      <nav className="flex flex-wrap gap-1 border-b border-border">
-        {tabs.map((tab) => {
-          // Zakładka indeksowa musi porównywać ścieżkę DOKŁADNIE - prefiks
-          // "/admin/seo" pasuje do każdej podstrony, więc kokpit świeciłby się
-          // jako aktywny na wszystkich zakładkach naraz.
-          const active = tab.exact ? path === tab.to : path.startsWith(tab.to);
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${
-                active
-                  ? "border-brand text-brand font-medium"
-                  : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-
+    <>
+      <AdminSectionNav label={t("adminSeoHub.title")} tabs={tabs} />
+      <AdminPageHeader title={t("adminSeoHub.title")} description={t("adminSeoHub.subtitle")} />
       <Outlet />
-    </div>
+    </>
   );
 }

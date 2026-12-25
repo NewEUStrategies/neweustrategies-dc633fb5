@@ -55,6 +55,18 @@ import {
   seoSaveGate,
 } from "../lib/postPatch";
 import type { PostForm } from "../types";
+import {
+  applyConflictDraft,
+  changedPostFields,
+  isEmptyConflictDraft,
+  mergeConflictDrafts,
+  pendingConflictDraft,
+  readConflictDraft,
+  removeConflictDraft,
+  samePostContent,
+  writeConflictDraft,
+  type ConflictDraft,
+} from "../lib/conflictDraft";
 import type { PostEditorData } from "./usePostEditorData";
 
 type TaxonomyKey = "cats" | "tags" | "programs" | "regions";
@@ -77,6 +89,39 @@ const NO_TAXONOMY_LOADED: Readonly<Record<TaxonomyKey, string | null>> = {
   programs: null,
   regions: null,
 };
+
+const TAXONOMY_KEYS = ["cats", "tags", "programs", "regions"] as const;
+
+const EMPTY_TAXONOMY: TaxonomySelection = {
+  cats: undefined,
+  tags: undefined,
+  programs: undefined,
+  regions: undefined,
+};
+
+function sameIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+const sameTaxonomy = (a: TaxonomySelection, b: TaxonomySelection): boolean =>
+  TAXONOMY_KEYS.every((key) => sameIds(a[key], b[key]));
+
+/**
+ * Konflikt edycji widoczny w edytorze:
+ *  - `blocked` - serwer odrzucił zapis tej sesji; dalej prowadzi tylko wczytanie
+ *    najnowszej wersji,
+ *  - `found` - przy otwarciu wpisu czekał szkic z poprzedniego konfliktu.
+ */
+export interface EditConflictState {
+  phase: "blocked" | "found";
+  draft: ConflictDraft;
+  /** Szkic leży w magazynie przeglądarki, więc odświeżenie go nie gubi. */
+  stored: boolean;
+  /** Stan edytora, z którego powstał szkic (`blocked`). */
+  form: PostForm | null;
+  relations: TaxonomySelection;
+}
 
 export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
   const { t } = useTranslation();
@@ -166,17 +211,49 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
   // zgłaszał fałszywego konfliktu.
   const baseUpdatedAtRef = useRef<string | null>(null);
 
-  // Reset TYLKO przy pierwszym załadowaniu wpisu (post.id się zmienia).
-  // Kolejne refetche `post-by-slug` przynoszą starszy updated_at (cache nie
-  // jest bumpowany po autosave); zastąpienie baseUpdatedAtRef stalą wartością
-  // powodowało EDIT_CONFLICT przy następnym zapisie.
+  // Stan zapisany w bazie, od którego liczymy „niezapisane": ostatnio wczytany
+  // albo zapisany formularz i relacje. Relacje dociągają się PO wierszu wpisu -
+  // porównanie migawki po tożsamości obiektu brało to za edycję i samo otwarcie
+  // wpisu zapisywało go, podbijając `updated_at` i blokując osobę, która pisze.
+  const cleanFormRef = useRef<PostForm | null>(null);
+  const cleanTaxonomyRef = useRef<TaxonomySelection>(EMPTY_TAXONOMY);
+  const formRef = useRef(form);
+  formRef.current = form;
+  // Pokolenie wczytania wiersza = klucz bazy autozapisu (`resetKey`).
+  const [loadGeneration, setLoadGeneration] = useState(0);
+
+  const resetForm = history.reset;
+  const loadRow = useCallback(
+    (row: PostForm) => {
+      resetForm(row);
+      cleanFormRef.current = row;
+      baseUpdatedAtRef.current = row.updated_at ?? null;
+      setLoadGeneration((n) => n + 1);
+    },
+    [resetForm],
+  );
+
+  // Pełny reset TYLKO przy pierwszym załadowaniu wpisu (post.id się zmienia).
+  // Kolejny odczyt `post-by-slug` tego samego wpisu przyjmujemy wyłącznie, gdy
+  // jest NOWSZY od bazy optimistic-locka i nie zabiera nikomu tekstu. Bez tego
+  // zapis autorów, migracja do bloków i przywrócenie wersji - wszystkie z tego
+  // samego ekranu - kończyły się konfliktem z samym sobą.
   const loadedPostIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!post) return;
-    if (loadedPostIdRef.current === post.id) return;
+    if (loadedPostIdRef.current === post.id) {
+      const newer = Date.parse(post.updated_at ?? "") > Date.parse(baseUpdatedAtRef.current ?? "");
+      if (!newer) return;
+      if (formRef.current === cleanFormRef.current) {
+        loadRow(post);
+      } else if (cleanFormRef.current && samePostContent(post, cleanFormRef.current)) {
+        // Treść bez zmian (np. sama lista autorów): przesuwamy tylko bazę.
+        baseUpdatedAtRef.current = post.updated_at ?? null;
+      }
+      return;
+    }
     loadedPostIdRef.current = post.id;
-    history.reset(post);
-    baseUpdatedAtRef.current = post.updated_at ?? null;
+    loadRow(post);
     // Zaznaczenia należą do wpisu, nie do edytora: przy przejściu na inny wpis
     // bez przemontowania zostawały zaznaczenia POPRZEDNIEGO, a pierwszy zapis
     // wpisywał je nowemu. Efekty niżej (zadeklarowane PO tym) wczytają relacje
@@ -186,28 +263,63 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     setSelectedPrograms([]);
     setSelectedRegions([]);
     setTaxonomyLoadedFor(NO_TAXONOMY_LOADED);
-  }, [post, history.reset]);
+    cleanTaxonomyRef.current = EMPTY_TAXONOMY;
+  }, [post, loadRow]);
 
+  // Relacja z bazy: nowa baza porównania, a zaznaczenie nadpisujemy tylko wtedy,
+  // gdy redaktor nie zdążył go zmienić.
+  const adoptRelation = useCallback(
+    (
+      key: TaxonomyKey,
+      postId: string,
+      ids: string[],
+      setSelected: (next: (current: string[]) => string[]) => void,
+    ) => {
+      const previous = cleanTaxonomyRef.current[key];
+      cleanTaxonomyRef.current = { ...cleanTaxonomyRef.current, [key]: ids };
+      setSelected((current) =>
+        previous !== undefined && !sameIds(current, previous) ? current : ids,
+      );
+      setTaxonomyLoadedFor((s) => ({ ...s, [key]: postId }));
+    },
+    [],
+  );
   useEffect(() => {
     if (!data.postCats || !id) return;
-    setSelectedCats(data.postCats.map((c) => c.category_id));
-    setTaxonomyLoadedFor((s) => ({ ...s, cats: id }));
-  }, [data.postCats, id]);
+    adoptRelation(
+      "cats",
+      id,
+      data.postCats.map((c) => c.category_id),
+      setSelectedCats,
+    );
+  }, [data.postCats, id, adoptRelation]);
   useEffect(() => {
     if (!data.postTags || !id) return;
-    setSelectedTags(data.postTags.map((c) => c.tag_id));
-    setTaxonomyLoadedFor((s) => ({ ...s, tags: id }));
-  }, [data.postTags, id]);
+    adoptRelation(
+      "tags",
+      id,
+      data.postTags.map((c) => c.tag_id),
+      setSelectedTags,
+    );
+  }, [data.postTags, id, adoptRelation]);
   useEffect(() => {
     if (!data.postPrograms || !id) return;
-    setSelectedPrograms(data.postPrograms.map((p) => p.program_id));
-    setTaxonomyLoadedFor((s) => ({ ...s, programs: id }));
-  }, [data.postPrograms, id]);
+    adoptRelation(
+      "programs",
+      id,
+      data.postPrograms.map((p) => p.program_id),
+      setSelectedPrograms,
+    );
+  }, [data.postPrograms, id, adoptRelation]);
   useEffect(() => {
     if (!data.postRegions || !id) return;
-    setSelectedRegions(data.postRegions.map((r) => r.region_id));
-    setTaxonomyLoadedFor((s) => ({ ...s, regions: id }));
-  }, [data.postRegions, id]);
+    adoptRelation(
+      "regions",
+      id,
+      data.postRegions.map((r) => r.region_id),
+      setSelectedRegions,
+    );
+  }, [data.postRegions, id, adoptRelation]);
 
   // Migawka taksonomii WPISU Z FORMULARZA: tylko relacje wczytane dla tego
   // samego wpisu; pozostałe jadą jako `undefined` (serwer ich nie dotyka).
@@ -278,9 +390,83 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     [user?.id, tenantId, registerUpload$, setSlug, t],
   );
 
+  // ── Konflikt edycji: lokalny szkic zamiast utraty tekstu ──────────────────
+  const userId = user?.id ?? null;
+  const [conflict, setConflict] = useState<EditConflictState | null>(null);
+  // Szkic zastany przy otwarciu, o którym redaktor jeszcze nie zdecydował -
+  // następny konflikt ma go uzupełnić, nie nadpisać.
+  const undecidedDraftRef = useRef<ConflictDraft | null>(null);
+  // Nałożony szkic znika z magazynu dopiero, gdy jego treść jest w bazie.
+  const draftAppliedRef = useRef(false);
+  const blockedRef = useRef(false);
+  const [reloading, setReloading] = useState(false);
+
+  useEffect(() => {
+    undecidedDraftRef.current = null;
+    draftAppliedRef.current = false;
+    blockedRef.current = false;
+    setConflict(null);
+    if (!userId || !formPostId) return;
+    const stored = readConflictDraft(userId, formPostId);
+    if (!stored) return;
+    const draft = cleanFormRef.current
+      ? pendingConflictDraft(stored, cleanFormRef.current)
+      : stored;
+    if (isEmptyConflictDraft(draft)) {
+      removeConflictDraft(userId, formPostId);
+      return;
+    }
+    undecidedDraftRef.current = draft;
+    setConflict({ phase: "found", draft, stored: true, form: null, relations: EMPTY_TAXONOMY });
+  }, [userId, formPostId]);
+
+  /** Odkłada bieżące zmiany do szkicu; zwraca, czy przeglądarka go przyjęła. */
+  const keepConflictDraft = useCallback(
+    (current: PostForm, relations: TaxonomySelection): boolean => {
+      const changed = TAXONOMY_KEYS.filter(
+        (key) =>
+          relations[key] !== undefined && !sameIds(relations[key], cleanTaxonomyRef.current[key]),
+      );
+      const draft = mergeConflictDrafts(undecidedDraftRef.current, {
+        fields: changedPostFields(current, cleanFormRef.current),
+        taxonomy: Object.fromEntries(changed.map((key) => [key, relations[key]])),
+        savedAt: Date.now(),
+      });
+      const stored = userId !== null && writeConflictDraft(userId, current.id, draft);
+      blockedRef.current = true;
+      setConflict({ phase: "blocked", draft, stored, form: current, relations });
+      return stored;
+    },
+    [userId],
+  );
+
+  /** Zapis przeszedł: odłożone zmiany są w bazie, zostaje tylko szkic bez decyzji. */
+  const settleConflictDraft = useCallback(
+    (postId: string) => {
+      draftAppliedRef.current = false;
+      blockedRef.current = false;
+      const undecided = undecidedDraftRef.current;
+      if (userId !== null) {
+        if (undecided) writeConflictDraft(userId, postId, undecided);
+        else removeConflictDraft(userId, postId);
+      }
+      setConflict(
+        undecided && {
+          phase: "found",
+          draft: undecided,
+          stored: true,
+          form: null,
+          relations: EMPTY_TAXONOMY,
+        },
+      );
+    },
+    [userId],
+  );
+
   const saveFn = useCallback(
     async (input: PostForm | null, relations: TaxonomySelection) => {
       if (!input) return;
+      const carriesDraft = draftAppliedRef.current;
       const persistedBlocks = await persistPastedImages(input.blocks_data);
       const persistedBuilder = await persistPastedImages(input.builder_data);
       // Osobna, niemutowalna referencja: parametr po podmianie gubi zawężenie
@@ -305,7 +491,10 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
         // zamiast zostać przykryty ogólnikiem.
         const descriptor = saveErrorDescriptor(err);
         if (descriptor?.kind === "conflict") {
-          toast.error(t("admin.editConflict"), { id: "edit-conflict" });
+          const kept = keepConflictDraft(input, relations);
+          toast.error(t(kept ? "adminPostPanes.conflict.blockedKept" : "admin.editConflict"), {
+            id: "edit-conflict",
+          });
         }
         if (descriptor?.kind === "disclosureGaps") {
           toast.error(
@@ -322,6 +511,11 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
       // Przesuń bazę optimistic-locka na updated_at faktycznie zapisany, by
       // kolejny zapis nie zgłaszał fałszywego konfliktu.
       baseUpdatedAtRef.current = nextBaseUpdatedAt(baseUpdatedAtRef.current, result);
+      cleanFormRef.current = input;
+      const cleanTaxonomy = { ...cleanTaxonomyRef.current };
+      for (const key of TAXONOMY_KEYS) cleanTaxonomy[key] = relations[key] ?? cleanTaxonomy[key];
+      cleanTaxonomyRef.current = cleanTaxonomy;
+      if (carriesDraft || blockedRef.current) settleConflictDraft(snapshot.id);
       // Serwer mógł znormalizować slug (uniqueSlug dopisuje sufiks przy
       // kolizji). Nawigujemy WYŁĄCZNIE na slug faktycznie zapisany -
       // przejście na slug wpisany w formularzu załadowałoby CUDZY wpis,
@@ -352,7 +546,18 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
         navigate({ to: "/admin/posts/$slug", params: { slug: canonicalSlug }, replace: true });
       }
     },
-    [id, update$, persistPastedImages, qc, navigate, routeSlug, tenantId, router, setSlug, t],
+    [
+      id,
+      update$,
+      persistPastedImages,
+      qc,
+      navigate,
+      routeSlug,
+      setSlug,
+      t,
+      keepConflictDraft,
+      settleConflictDraft,
+    ],
   );
 
   // Track tuple [form, cats, tags] for autosave so taxonomies persist too.
@@ -360,15 +565,74 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
   const autosave = useAutosave({
     value: autoValue,
     enabled: !!form,
-    // Nowy wpis w formularzu = nowa baza autozapisu: zaległy zapis poprzedniego
-    // wpisu przepada, a jego migawka nie staje się `lastSaved` (cel „odrzuć").
-    resetKey: formPostId,
+    // Relacje porównujemy po treści ze stanem w bazie (`cleanTaxonomyRef`), nie
+    // z migawką: jej tożsamość zmienia samo dociągnięcie relacji.
+    equals: (current, saved) =>
+      Object.is(current.form, saved.form) &&
+      TAXONOMY_KEYS.every(
+        (key) => current[key] === undefined || sameIds(current[key], cleanTaxonomyRef.current[key]),
+      ),
+    // Nowy wiersz w formularzu (inny wpis, świeższa wersja) = nowa baza
+    // autozapisu: zaległy zapis poprzedniego przepada, a jego migawka nie staje
+    // się `lastSaved` (cel „odrzuć").
+    resetKey: loadGeneration,
     save: async (v) => {
       await saveFn(v.form, v);
     },
   });
-  // Tab close / route change with unsaved edits -> confirmation prompt.
-  useUnsavedChangesGuard(autosave.isDirty || autosave.status === "saving");
+  // Tab close / route change with unsaved edits -> confirmation prompt. Zmiany
+  // odłożone do szkicu przeżyją wyjście, więc nie ma przed czym ostrzegać.
+  const keptInDraft =
+    conflict?.phase === "blocked" &&
+    conflict.stored &&
+    conflict.form === form &&
+    sameTaxonomy(conflict.relations, taxonomy);
+  useUnsavedChangesGuard((autosave.isDirty || autosave.status === "saving") && !keptInDraft);
+
+  // Przeładowanie dopiero PO renderze, w którym strażnik wyjścia widzi szkic.
+  useEffect(() => {
+    if (!reloading) return;
+    setReloading(false);
+    window.location.reload();
+  }, [reloading]);
+
+  /** Wczytuje najnowszą wersję wpisu; zmiany czekają potem jako szkic. */
+  const reloadLatest = () => {
+    if (form) keepConflictDraft(form, taxonomy);
+    setReloading(true);
+  };
+
+  /** Szkic z relacjami można nałożyć dopiero, gdy relacje wpisu są wczytane. */
+  const canApplyDraft =
+    conflict?.phase === "found" &&
+    TAXONOMY_KEYS.every(
+      (key) => conflict.draft.taxonomy[key] === undefined || taxonomy[key] !== undefined,
+    );
+
+  const applyDraft = () => {
+    if (!conflict || !canApplyDraft) return;
+    const { draft } = conflict;
+    history.set((f) => (f ? applyConflictDraft(f, draft) : f));
+    if (draft.taxonomy.cats) setSelectedCats(draft.taxonomy.cats);
+    if (draft.taxonomy.tags) setSelectedTags(draft.taxonomy.tags);
+    if (draft.taxonomy.programs) setSelectedPrograms(draft.taxonomy.programs);
+    if (draft.taxonomy.regions) setSelectedRegions(draft.taxonomy.regions);
+    undecidedDraftRef.current = null;
+    draftAppliedRef.current = true;
+    setConflict(null);
+  };
+
+  const discardDraft = async () => {
+    const ok = await confirmDialog({
+      title: t("adminPostPanes.conflict.discardConfirm"),
+      destructive: true,
+      confirmLabel: t("adminPostPanes.conflict.discard"),
+    });
+    if (!ok) return;
+    if (userId && formPostId) removeConflictDraft(userId, formPostId);
+    undecidedDraftRef.current = null;
+    setConflict(null);
+  };
 
   // Ciezkie inwalidacje (widget cache, SEO cache, router.invalidate) NIE
   // odpalaja sie przy kazdym autozapisie (patrz saveFn) - to powodowaloby
@@ -396,6 +660,13 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     [history.set],
   );
 
+  // Konflikt i braki deklaracji nazwał już `saveFn` - surowy komunikat z kodem
+  // przykryłby ten czytelny.
+  const reportSaveError = (e: unknown) => {
+    if (saveErrorDescriptor(e)) return;
+    toast.error(e instanceof Error ? e.message : String(e));
+  };
+
   const save = async () => {
     const gate = seoSaveGate(seoIssues);
     if (gate.kind === "blocked") {
@@ -410,7 +681,7 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
       await autosave.flush();
       toast.success(t("admin.saved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      reportSaveError(e);
     } finally {
       setBusy(false);
     }
@@ -425,12 +696,13 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     // `resetKey` autozapisu).
     if (saved.form && form && saved.form.id !== form.id) return;
     if (saved.form) history.reset(saved.form);
-    // Taksonomia niewczytana w chwili zapisu nie ma czego przywracać - `[]`
-    // w jej miejscu zdjęłoby wszystkie przypisania przy następnym zapisie.
-    if (saved.cats) setSelectedCats(saved.cats);
-    if (saved.tags) setSelectedTags(saved.tags);
-    if (saved.programs) setSelectedPrograms(saved.programs);
-    if (saved.regions) setSelectedRegions(saved.regions);
+    // Relacje wracają do stanu z bazy. Niewczytana nie ma czego przywracać -
+    // `[]` w jej miejscu zdjęłoby wszystkie przypisania przy następnym zapisie.
+    const clean = cleanTaxonomyRef.current;
+    if (clean.cats) setSelectedCats(clean.cats);
+    if (clean.tags) setSelectedTags(clean.tags);
+    if (clean.programs) setSelectedPrograms(clean.programs);
+    if (clean.regions) setSelectedRegions(clean.regions);
   };
 
   const del = async () => {
@@ -501,7 +773,7 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
       await saveFn(next, taxonomy);
       toast.success(t("admin.saved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      reportSaveError(e);
     } finally {
       setBusy(false);
     }
@@ -522,6 +794,11 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     set,
     canPublish,
     busy,
+    conflict,
+    canApplyDraft,
+    reloadLatest,
+    applyDraft,
+    discardDraft,
     seoIssues,
     selectedCats,
     setSelectedCats,

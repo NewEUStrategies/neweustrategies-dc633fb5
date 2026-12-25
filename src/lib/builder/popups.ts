@@ -15,6 +15,7 @@ import { emitWidgetCacheInvalidate } from "./widgetCacheInvalidation";
 import { WIDGET_QUERY_ROOTS } from "./queryKeys";
 import { hasCategoryConsent } from "@/lib/ads/consent";
 import { BUILDER_POPUP_SHOWN_KEY_PREFIX } from "@/lib/consent/consentScopedStorage";
+import type { ConfirmedWriteResult } from "@/lib/content/confirmedWrite";
 
 export type PopupTrigger = "immediate" | "delay" | "scroll" | "exit-intent";
 export type PopupWidth = "sm" | "md" | "lg" | "xl";
@@ -342,10 +343,17 @@ export function usePopupsAdmin() {
     [invalidate],
   );
 
+  // Odmowa RLS to zero wierszy BEZ błędu, dlatego zapisy oddają zmienione wiersze,
+  // a ekran potwierdza je przez `assertWritten`.
   const setStatus = useCallback(
-    async (id: string, status: PopupStatus) => {
-      await supabase.from("builder_popups").update({ status }).eq("id", id);
+    async (id: string, status: PopupStatus): Promise<ConfirmedWriteResult> => {
+      const result = await supabase
+        .from("builder_popups")
+        .update({ status })
+        .eq("id", id)
+        .select("id");
       invalidate();
+      return result;
     },
     [invalidate],
   );
@@ -359,9 +367,10 @@ export function usePopupsAdmin() {
   );
 
   const remove = useCallback(
-    async (id: string) => {
-      await supabase.from("builder_popups").delete().eq("id", id);
+    async (id: string): Promise<ConfirmedWriteResult> => {
+      const result = await supabase.from("builder_popups").delete().eq("id", id).select("id");
       invalidate();
+      return result;
     },
     [invalidate],
   );
@@ -391,13 +400,27 @@ export function usePopupsAdmin() {
     () => ({
       items: q.data ?? [],
       loading: q.isLoading,
+      failed: q.isError,
+      retrying: q.isFetching,
+      retry: q.refetch,
       create,
       setStatus,
       rename,
       remove,
       duplicate,
     }),
-    [q.data, q.isLoading, create, setStatus, rename, remove, duplicate],
+    [
+      q.data,
+      q.isLoading,
+      q.isError,
+      q.isFetching,
+      q.refetch,
+      create,
+      setStatus,
+      rename,
+      remove,
+      duplicate,
+    ],
   );
 }
 
@@ -435,20 +458,29 @@ export function usePopupEditor(id: string | null) {
       if (patch.builder_data !== undefined) update.builder_data = toJson(patch.builder_data);
       if (patch.settings !== undefined) update.settings = toJson(patch.settings);
       if (Object.keys(update).length === 0) return true;
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("builder_popups")
         .update(update as never)
-        .eq("id", id);
-      if (!error) {
+        .eq("id", id)
+        .select("id");
+      const written = !error && (data?.length ?? 0) > 0;
+      if (written) {
         void queryClient.invalidateQueries({ queryKey: ["builder-popup"] });
         void queryClient.invalidateQueries({ queryKey: ["builder-popups-admin"] });
         void queryClient.invalidateQueries({ queryKey: [WIDGET_QUERY_ROOTS.popupsActive] });
         emitWidgetCacheInvalidate();
       }
-      return !error;
+      return written;
     },
     [id, queryClient],
   );
 
-  return { popup: q.data ?? null, loading: q.isLoading, save };
+  return {
+    popup: q.data ?? null,
+    loading: q.isLoading,
+    failed: q.isError,
+    retrying: q.isFetching,
+    retry: q.refetch,
+    save,
+  };
 }

@@ -1,4 +1,6 @@
 import { adminPageHead } from "@/lib/adminPageHead";
+import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { DateInput } from "@/components/ui/date-input";
 // /admin/community/qa — moderacja sesji Q&A i pytań.
 // - Lista sesji ze statusem → workflow (draft → scheduled → open → answering → closed)
@@ -114,39 +116,42 @@ function AdminCommunityQa() {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3 justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">{t("adminCommunity.qa.qSessions")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("adminCommunity.qa.qSessionsClickOne")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Select
-            value={sessionStatus}
-            onValueChange={(v) => setSessionStatus(v as QaSessionStatus | "all")}
-          >
-            <SelectTrigger className="w-[200px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("adminCommunity.qa.all")}</SelectItem>
-              <SelectItem value="draft">{t("adminCommunity.qa.draft")}</SelectItem>
-              <SelectItem value="scheduled">{t("adminCommunity.qa.scheduled")}</SelectItem>
-              <SelectItem value="open">{t("adminCommunity.qa.open")}</SelectItem>
-              <SelectItem value="answering">{t("adminCommunity.qa.answering")}</SelectItem>
-              <SelectItem value="closed">{t("adminCommunity.qa.closed")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <CreateQaSessionButton
-            onCreated={() => qc.invalidateQueries({ queryKey: ["admin-qa-sessions"] })}
-          />
-        </div>
-      </header>
+      <AdminPageHeader
+        title={t("adminCommunity.qa.qSessions")}
+        description={t("adminCommunity.qa.qSessionsClickOne")}
+        actions={
+          <>
+            <Select
+              value={sessionStatus}
+              onValueChange={(v) => setSessionStatus(v as QaSessionStatus | "all")}
+            >
+              <SelectTrigger className="w-[200px]" aria-label={t("adminCommunity.filters.status")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("adminCommunity.qa.all")}</SelectItem>
+                <SelectItem value="draft">{t("adminCommunity.qa.draft")}</SelectItem>
+                <SelectItem value="scheduled">{t("adminCommunity.qa.scheduled")}</SelectItem>
+                <SelectItem value="open">{t("adminCommunity.qa.open")}</SelectItem>
+                <SelectItem value="answering">{t("adminCommunity.qa.answering")}</SelectItem>
+                <SelectItem value="closed">{t("adminCommunity.qa.closed")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <CreateQaSessionButton
+              onCreated={() => qc.invalidateQueries({ queryKey: ["admin-qa-sessions"] })}
+            />
+          </>
+        }
+      />
 
       <Card>
         <CardContent className="p-0">
-          {sessionsQ.isLoading ? (
+          {sessionsQ.isError ? (
+            <AdminLoadError
+              onRetry={() => void sessionsQ.refetch()}
+              retrying={sessionsQ.isFetching}
+            />
+          ) : sessionsQ.isLoading ? (
             <div className="p-6 text-sm text-muted-foreground">
               {t("adminCommunity.qa.loading")}
             </div>
@@ -169,7 +174,7 @@ function AdminCommunityQa() {
                         {pickLocalized(s, "title", lang)}
                       </span>
                       <Badge className={SESSION_TONE[s.status as QaSessionStatus]}>
-                        {s.status}
+                        {t(`adminCommunity.qa.${s.status}`)}
                       </Badge>
                     </div>
                     <div className="text-xs text-muted-foreground">
@@ -366,7 +371,7 @@ function QuestionsDialog({ session, onClose }: { session: QaSessionRow; onClose:
         <DialogHeader>
           <DialogTitle>
             {pickLocalized(session, "title", lang)}{" "}
-            <Badge variant="outline">{session.status}</Badge>
+            <Badge variant="outline">{t(`adminCommunity.qa.${session.status}`)}</Badge>
           </DialogTitle>
         </DialogHeader>
         <div className="flex items-center gap-2 pb-3 border-b border-border">
@@ -374,7 +379,7 @@ function QuestionsDialog({ session, onClose }: { session: QaSessionRow; onClose:
             value={statusFilter}
             onValueChange={(v) => setStatusFilter(v as QaQuestionStatus | "all")}
           >
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger className="w-[200px]" aria-label={t("adminCommunity.filters.status")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -387,7 +392,12 @@ function QuestionsDialog({ session, onClose }: { session: QaSessionRow; onClose:
           </Select>
         </div>
         <div className="space-y-2">
-          {questionsQ.isLoading ? (
+          {questionsQ.isError ? (
+            <AdminLoadError
+              onRetry={() => void questionsQ.refetch()}
+              retrying={questionsQ.isFetching}
+            />
+          ) : questionsQ.isLoading ? (
             <div className="text-sm text-muted-foreground">{t("adminCommunity.qa.loading")}</div>
           ) : rows.length === 0 ? (
             <div className="text-sm text-muted-foreground text-center py-4">
@@ -428,7 +438,9 @@ function QuestionCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 space-y-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Badge className={QUESTION_TONE[q.status as QaQuestionStatus]}>{q.status}</Badge>
+            <Badge className={QUESTION_TONE[q.status as QaQuestionStatus]}>
+              {t(`adminCommunity.qa.${q.status}`)}
+            </Badge>
             <span>
               {q.is_anonymous
                 ? t("adminCommunity.qa.anonymously")
@@ -562,6 +574,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
             <div className="space-y-1">
               <Label>Slug</Label>
               <Input
+                aria-label="Slug"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
                 placeholder="np-ai-act-2026"
@@ -570,17 +583,26 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.titlePl")}</Label>
-                <Input value={titlePl} onChange={(e) => setTitlePl(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunity.qa.titlePl")}
+                  value={titlePl}
+                  onChange={(e) => setTitlePl(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.titleEn")}</Label>
-                <Input value={titleEn} onChange={(e) => setTitleEn(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunity.qa.titleEn")}
+                  value={titleEn}
+                  onChange={(e) => setTitleEn(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.introPl")}</Label>
                 <Textarea
+                  aria-label={t("adminCommunity.qa.introPl")}
                   value={introPl}
                   onChange={(e) => setIntroPl(e.target.value)}
                   className="min-h-[80px]"
@@ -589,6 +611,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.introEn")}</Label>
                 <Textarea
+                  aria-label={t("adminCommunity.qa.introEn")}
                   value={introEn}
                   onChange={(e) => setIntroEn(e.target.value)}
                   className="min-h-[80px]"
@@ -615,7 +638,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
               <div className="space-y-1">
                 <Label>Status</Label>
                 <Select value={status} onValueChange={(v) => setStatus(v as QaSessionStatus)}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

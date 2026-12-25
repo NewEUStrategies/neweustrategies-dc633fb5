@@ -23,6 +23,8 @@ import i18n from "@/lib/i18n";
 
 export const adminCommunityPl = {
   adminCommunity: {
+    filters: { status: "Status", language: "Język" },
+
     contributors: {
       saved: "Zapisano",
       failed: "Błąd",
@@ -42,6 +44,7 @@ export const adminCommunityPl = {
     },
 
     badges: {
+      loadFailed: "Nie udało się wczytać nadanych odznak. Odśwież stronę.",
       granted: "Przyznano",
       failed: "Błąd",
       revoked: "Odebrano",
@@ -95,9 +98,11 @@ export const adminCommunityPl = {
       info: "Informacje",
       dataFromGetEngagement:
         "Dane z get_engagement_overview(): jeden odczyt agreguje aktywność (wiadomości, komentarze, RSVP, głosy, Q&A, obserwacje), lejek subskrypcji i puls modułów. Dla pełnej analityki (kohorty, retencja, funnel) użyj paneli CRM i Analytics.",
-      rsvpsGoing: "RSVP „będę”",
+      rsvpsGoing: "Zapisani (nadch.)",
     },
     polls: {
+      loadFailed: "Nie udało się wczytać ankiet. Odśwież stronę.",
+      resultsFailed: "Nie udało się wczytać wyników tej ankiety.",
       saved: "Zapisano",
       failed: "Błąd",
       deleted: "Usunięto",
@@ -109,7 +114,11 @@ export const adminCommunityPl = {
       loading: "Ładowanie...",
       noPolls: "Brak ankiet",
       ends: "koniec: ",
-      delete: "Usunąć?",
+      delete: "Usunąć ankietę wraz z głosami?",
+      showResults: "Wyniki",
+      openPoll: "Otwórz głosowanie",
+      closePoll: "Zamknij głosowanie",
+      removeOption: "Usuń opcję",
       noVotes: "Brak głosów",
       created: "Utworzono",
       newPoll: "Nowa ankieta",
@@ -151,7 +160,12 @@ export const adminCommunityPl = {
       openReportsLink_many: "{{count}} otwartych zgłoszeń - przejdź do kolejki",
       openReportsLink_other: "{{count}} otwartych zgłoszeń - przejdź do kolejki",
     },
+    memberPicker: {
+      loadFailed: "Nie udało się wyszukać członków. Spróbuj ponownie.",
+    },
     verificationDomains: {
+      loading: "Wczytywanie domen...",
+      loadFailed: "Nie udało się wczytać domen. Odśwież stronę.",
       noMembershipGrant: "Bez nadania planu",
       domainSaved: "Domena zapisana",
       couldNotSaveDomain: "Nie udało się zapisać domeny",
@@ -287,6 +301,10 @@ export const adminCommunityPl = {
       ttl24h: "24 godziny",
       ttl7d: "7 dni",
       ttl90d: "90 dni",
+      purgeConfirmTitle: "Wyczyścić wygasłe wiadomości?",
+      purgeConfirmBody:
+        "Znikną na stałe wiadomości, którym minął termin ważności. Tej operacji nie można cofnąć.",
+      purgeConfirmAction: "Wyczyść",
       purgedMessages_one: "Wyczyszczono {{count}} wiadomość",
       purgedMessages_few: "Wyczyszczono {{count}} wiadomości",
       purgedMessages_many: "Wyczyszczono {{count}} wiadomości",
@@ -377,6 +395,9 @@ export const adminCommunityPl = {
       clubsPendingLabel: "Oczekujące w klubach",
     },
     notifications: {
+      loadFailed: "Nie udało się policzyć powiadomień i subskrypcji. Odśwież stronę.",
+      adminOnly:
+        "Statystyki powiadomień i czyszczenie subskrypcji widzi administrator organizacji.",
       failed: "Błąd",
       notifications: "Powiadomienia",
       pushActive: "Push aktywne",
@@ -407,6 +428,8 @@ export const adminCommunityPl = {
 // pilnuje test, który normalizuje sufiksy liczby mnogiej przed porównaniem.
 export const adminCommunityEn = {
   adminCommunity: {
+    filters: { status: "Status", language: "Language" },
+
     contributors: {
       saved: "Saved",
       failed: "Failed",
@@ -426,6 +449,7 @@ export const adminCommunityEn = {
     },
 
     badges: {
+      loadFailed: "Could not load the granted badges. Refresh the page.",
       granted: "Granted",
       failed: "Failed",
       revoked: "Revoked",
@@ -479,9 +503,11 @@ export const adminCommunityEn = {
       info: "Info",
       dataFromGetEngagement:
         "Data from get_engagement_overview(): a single read aggregates activity (messages, comments, RSVPs, votes, Q&A, follows), the subscription funnel and module pulse. For full analytics (cohorts, retention, funnel) use the CRM and Analytics panels.",
-      rsvpsGoing: 'RSVPs "going"',
+      rsvpsGoing: "Registered (upcoming)",
     },
     polls: {
+      loadFailed: "Could not load the polls. Refresh the page.",
+      resultsFailed: "Could not load the results of this poll.",
       saved: "Saved",
       failed: "Failed",
       deleted: "Deleted",
@@ -493,7 +519,11 @@ export const adminCommunityEn = {
       loading: "Loading...",
       noPolls: "No polls",
       ends: "ends: ",
-      delete: "Delete?",
+      delete: "Delete this poll and its votes?",
+      showResults: "Results",
+      openPoll: "Open voting",
+      closePoll: "Close voting",
+      removeOption: "Remove option",
       noVotes: "No votes",
       created: "Created",
       newPoll: "New poll",
@@ -531,7 +561,12 @@ export const adminCommunityEn = {
       openReportsLink_one: "{{count}} open report - go to the queue",
       openReportsLink_other: "{{count}} open reports - go to the queue",
     },
+    memberPicker: {
+      loadFailed: "Could not search the members. Try again.",
+    },
     verificationDomains: {
+      loading: "Loading domains...",
+      loadFailed: "Could not load the domains. Refresh the page.",
       noMembershipGrant: "No membership grant",
       domainSaved: "Domain saved",
       couldNotSaveDomain: "Could not save the domain",
@@ -662,6 +697,10 @@ export const adminCommunityEn = {
       ttl24h: "24 hours",
       ttl7d: "7 days",
       ttl90d: "90 days",
+      purgeConfirmTitle: "Purge expired messages?",
+      purgeConfirmBody:
+        "Messages past their expiry date will be removed for good. This cannot be undone.",
+      purgeConfirmAction: "Purge",
       purgedMessages_one: "Purged {{count}} message",
       purgedMessages_other: "Purged {{count}} messages",
       remindersDispatched_one: "Dispatched {{count}} reminder",
@@ -744,6 +783,9 @@ export const adminCommunityEn = {
       clubsPendingLabel: "Pending in clubs",
     },
     notifications: {
+      loadFailed: "Could not count notifications and subscriptions. Refresh the page.",
+      adminOnly:
+        "Notification statistics and subscription clean-up are available to the organisation administrator.",
       failed: "Failed",
       notifications: "Notifications",
       pushActive: "Push active",
