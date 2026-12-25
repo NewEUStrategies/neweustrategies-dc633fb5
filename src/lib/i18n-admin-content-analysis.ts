@@ -1,13 +1,12 @@
 // Słownik panelu analizy treści (`src/components/admin/seo/content-analysis`).
 // Teksty reguł, etapów i diagnoz leżą przy silniku (`contentAnalysis/copy`), bo
-// ich kształt wynika z rejestru reguł; tutaj dochodzi obudowa interfejsu.
+// ich kształt wynika z rejestru reguł; tutaj dochodzi obudowa interfejsu. Tamte
+// są kilka razy większe, więc dociąga się tylko język panelu
+// (`contentAnalysis/loadCopy.ts`).
 import i18n from "@/lib/i18n";
-import { analysisCopyEn } from "@/lib/seo/contentAnalysis/copy/en";
-import { analysisCopyPl } from "@/lib/seo/contentAnalysis/copy/pl";
 
 const pl = {
   adminContentAnalysis: {
-    ...analysisCopyPl,
     ui: {
       title: "Analiza treści",
       intro:
@@ -21,6 +20,7 @@ const pl = {
       },
       score: "Wynik",
       scoreOf: "{{score}} na 100",
+      scorePrevious: "poprzednio {{score}} ({{date}})",
       noScore: "Brak treści do oceny",
       noScoreHint: "Dodaj treść w tej wersji językowej - same pola techniczne nie dają wyniku.",
       groupScore: "{{group}}: {{score}} na 100",
@@ -80,6 +80,47 @@ const pl = {
       keyphraseAbsent:
         "Frazy „{{phrase}}” nie ma wśród zapytań tej strony. Google kojarzy ją z innym tematem albo pokazuje zbyt rzadko.",
     },
+    effect: {
+      title: "Czy zmiany coś dały",
+      hint: "Ruch przed zmianą i po niej, na tle reszty serwisu. Wskazówka, nie dowód: w tym samym czasie mógł dojść link albo zmienić się popyt.",
+      fields: {
+        title: "tytuł",
+        description: "opis lub zajawka",
+        content: "treść",
+        url: "adres",
+        published: "publikacja",
+        unpublished: "wycofanie z publikacji",
+      },
+      verdicts: {
+        better: "Lepiej niż reszta serwisu o {{percent}}%",
+        worse: "Gorzej niż reszta serwisu o {{percent}}%",
+        unclear: "Różnica w granicach przypadku",
+      },
+      window: "{{days}} dni przed i po",
+      mixed: "w tym czasie były też inne zmiany",
+      tooEarly: "Za wcześnie na ocenę. Potrzeba jeszcze {{days}} dni danych.",
+      outOfRange: "Za mało danych sprzed zmiany.",
+      none: "Od uruchomienia dziennika nic się w tej wersji nie zmieniło. Kolejne zmiany pojawią się na wykresie same.",
+      unavailable: "Dziennik zmian zacznie działać po wdrożeniu migracji bazy danych.",
+      loadError: "Nie udało się wczytać dziennika zmian.",
+    },
+    outcomes: {
+      title: "Co zrobili czytelnicy",
+      hint: "Tylko osoby, które zgodziły się na analitykę. Konwersja liczy się, gdy zaszła w tej samej wizycie po otwarciu tekstu.",
+      metrics: {
+        visits: "Wizyty",
+        newsletter: "Zapisy na newsletter",
+        forms: "Wysłane formularze",
+        checkouts: "Przejścia do zakupu",
+        readers: "Czytelnicy",
+        returning: "Wrócili innego dnia",
+        dwell: "Czas czytania",
+      },
+      returningHint: "osoby: {{n}}",
+      dwellHint: "połowa czyta dłużej · cały tekst: ok. {{expected}} · pomiary: {{n}}",
+      unavailable: "Te liczby pojawią się po wdrożeniu migracji bazy danych.",
+      loadError: "Nie udało się wczytać danych o czytelnikach.",
+    },
     guide: {
       intro:
         "Etap lejka zmienia wagi i normy. Ta sama treść może być dobra na etapie świadomości i zła na etapie decyzji.",
@@ -115,7 +156,6 @@ const pl = {
 
 const en: typeof pl = {
   adminContentAnalysis: {
-    ...analysisCopyEn,
     ui: {
       title: "Content analysis",
       intro:
@@ -129,6 +169,7 @@ const en: typeof pl = {
       },
       score: "Score",
       scoreOf: "{{score}} out of 100",
+      scorePrevious: "previously {{score}} ({{date}})",
       noScore: "No content to assess",
       noScoreHint: "Add content in this language - technical fields alone do not give a score.",
       groupScore: "{{group}}: {{score}} out of 100",
@@ -185,6 +226,47 @@ const en: typeof pl = {
       isKeyphrase: "Focus keyphrase",
       keyphraseAbsent:
         "“{{phrase}}” is not among this page's queries. Google links the page to another topic or shows it too rarely.",
+    },
+    effect: {
+      title: "Did the changes help",
+      hint: "Traffic before and after a change, against the rest of the site. A hint, not proof: a new link or a shift in demand may have come at the same time.",
+      fields: {
+        title: "title",
+        description: "description or excerpt",
+        content: "content",
+        url: "address",
+        published: "published",
+        unpublished: "unpublished",
+      },
+      verdicts: {
+        better: "Better than the rest of the site by {{percent}}%",
+        worse: "Worse than the rest of the site by {{percent}}%",
+        unclear: "Difference within chance",
+      },
+      window: "{{days}} days before and after",
+      mixed: "other changes fell in the same time",
+      tooEarly: "Too early to judge. {{days}} more days of data are needed.",
+      outOfRange: "Too little data from before the change.",
+      none: "Nothing in this version has changed since the log started. Further changes will appear on the chart by themselves.",
+      unavailable: "The change log starts working once the database migration is deployed.",
+      loadError: "Could not load the change log.",
+    },
+    outcomes: {
+      title: "What readers did",
+      hint: "Only people who agreed to analytics. A conversion counts when it happened in the same visit, after opening the text.",
+      metrics: {
+        visits: "Visits",
+        newsletter: "Newsletter sign-ups",
+        forms: "Forms sent",
+        checkouts: "Checkouts started",
+        readers: "Readers",
+        returning: "Came back another day",
+        dwell: "Reading time",
+      },
+      returningHint: "people: {{n}}",
+      dwellHint: "half read longer · whole text: about {{expected}} · measurements: {{n}}",
+      unavailable: "These numbers appear once the database migration is deployed.",
+      loadError: "Could not load reader data.",
     },
     guide: {
       intro:

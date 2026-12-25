@@ -22,6 +22,7 @@ const SCREENS = [
   "seo.homepage",
   "seo.social",
   "seo.content",
+  "seo.results",
   "seo.search-console",
   "analytics.index",
   "analytics.bi",

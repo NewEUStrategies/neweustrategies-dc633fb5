@@ -80,6 +80,7 @@ import {
   analyticsGscSitesKey,
 } from "@/lib/analytics/queryKeys";
 import type { SitePerformance } from "@/lib/analytics/gscPerformance.functions";
+import { DEFAULT_PERIOD } from "@/components/admin/seo/search-performance/format";
 import type { SearchTotals } from "@/lib/analytics/gscPerformance";
 import { Route as ContentOverviewRoute } from "@/routes/admin.seo.content";
 import { Route as SearchConsoleRoute } from "@/routes/admin.seo.search-console";
@@ -372,6 +373,9 @@ function siteReport(over: Partial<SitePerformance> = {}): SitePerformance {
     },
     totals: { current: searchTotals(), previous: searchTotals() },
     ai: null,
+    aiPages: [],
+    discover: null,
+    discoverPages: [],
     branded: null,
     opportunities: [],
     shared: [],
@@ -800,6 +804,12 @@ describe("/admin/seo/search-console", () => {
     });
   }
 
+  /** Widok raportu pod zakładką - Radix przełącza na wciśnięcie przycisku. */
+  async function openView(view: "opportunities" | "sources" | "sitemaps") {
+    const tab = await screen.findByRole("tab", { name: `adminSearchPerformance.views.${view}` });
+    fireEvent.mouseDown(tab, { button: 0 });
+  }
+
   it("head() niesie tytuł zakładki", async () => {
     const meta = await routeMeta(SearchConsoleRoute);
     expect(meta.some((entry) => typeof entry.title === "string" && entry.title.length > 0)).toBe(
@@ -835,6 +845,7 @@ describe("/admin/seo/search-console", () => {
 
   it("karta map witryn dostaje WYBRANĄ właściwość, a bez właściwości jej nie ma", async () => {
     await mount();
+    await openView("sitemaps");
     const card = await screen.findByTestId("gsc-sitemaps-card");
     expect(card.getAttribute("data-site-url")).toBe("https://neweuropeanstrategies.com/");
 
@@ -859,8 +870,7 @@ describe("/admin/seo/search-console", () => {
     });
     expect(h.gscReportCalls[0]).toEqual({
       siteUrl: "https://neweuropeanstrategies.com/",
-      days: 28,
-      compare: "previous",
+      ...DEFAULT_PERIOD,
     });
   });
 
@@ -943,11 +953,31 @@ describe("/admin/seo/search-console", () => {
       ],
     });
     await mount();
+    expect(await screen.findByText("adminSearchPerformance.trendAction.losing")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "/analizy/x" })).toBeTruthy();
+    await openView("opportunities");
     expect(await screen.findByText("sankcje ue")).toBeTruthy();
     expect(screen.getByText("strategia ue")).toBeTruthy();
-    expect(screen.getByText("adminSearchPerformance.trendAction.losing")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "/analizy/x" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "/analizy/x" })).toBeTruthy();
     expect(screen.queryByText("adminSearchPerformance.opportunitiesEmpty")).toBeNull();
+  });
+
+  it("widok AI i Discover wymienia strony, a brak dostępu nazywa inaczej niż brak danych", async () => {
+    const page = "https://neweuropeanstrategies.com/analizy/ai";
+    const seen = { current: searchTotals({ impressions: 340 }), previous: searchTotals() };
+    h.gscReport = siteReport({ ai: seen, aiPages: [{ page, totals: seen }], discover: null });
+    await mount();
+    await openView("sources");
+    expect(await screen.findByRole("link", { name: "/analizy/ai" })).toBeTruthy();
+    expect(screen.getByText("adminSearchPerformance.sourceUnavailable")).toBeTruthy();
+    expect(screen.queryByText("adminSearchPerformance.discoverPagesEmpty")).toBeNull();
+  });
+
+  it("wybór rynku trafia do zapytania o raport", async () => {
+    await mount();
+    await waitFor(() => expect(h.gscReportCalls[0]).toMatchObject({ market: "all" }));
+    fireEvent.change(screen.getAllByTestId("select")[3], { target: { value: "eu" } });
+    await waitFor(() => expect(h.gscReportCalls.at(-1)).toMatchObject({ market: "eu" }));
   });
 
   it("awaria raportu nie gasi tabel ani map witryn", async () => {
@@ -956,7 +986,8 @@ describe("/admin/seo/search-console", () => {
     await mount();
     expect(await screen.findByText("adminSearchPerformance.loadFailed")).toBeTruthy();
     expect(screen.getAllByText("fraza a").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("gsc-sitemaps-card")).toBeTruthy();
+    await openView("sitemaps");
+    expect(await screen.findByTestId("gsc-sitemaps-card")).toBeTruthy();
   });
 
   it("brak wierszy pokazuje `admin.gsc.noData` w obu tabelach", async () => {
@@ -1036,7 +1067,7 @@ describe("/admin/seo/search-console", () => {
           analyticsGscSitesKey("t-1"),
           analyticsGscReportKey("t-1", { ...raport, dimension: "query" }),
           analyticsGscReportKey("t-1", { ...raport, dimension: "page" }),
-          analyticsGscSiteKey("t-1", { siteUrl: raport.siteUrl, days: 28, compare: "previous" }),
+          analyticsGscSiteKey("t-1", { siteUrl: raport.siteUrl, ...DEFAULT_PERIOD }),
         ]),
       );
       for (const key of keys) expect(key[1]).toBe("t-1");

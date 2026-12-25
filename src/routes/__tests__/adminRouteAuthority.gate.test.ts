@@ -677,6 +677,7 @@ const SEO_ROUTES = [
   "admin.seo.tsx",
   "admin.seo.index.tsx",
   "admin.seo.content.tsx",
+  "admin.seo.results.tsx",
   "admin.seo.homepage.tsx",
   "admin.seo.social.tsx",
   "admin.seo.search-console.tsx",
@@ -693,6 +694,7 @@ const SEO_READ_ONLY_ROUTES = [
   "admin.seo.tsx",
   "admin.seo.index.tsx",
   "admin.seo.content.tsx",
+  "admin.seo.results.tsx",
   "admin.seo.search-console.tsx",
 ];
 
@@ -760,6 +762,16 @@ describe("panel SEO - autorytet dostępu", () => {
       ),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it("ocenianie treści na /admin/seo/results jest dla ról, którym baza pozwala zapisać ocenę", () => {
+    // Zapis `content_scores` przepuszcza `can_edit_seo_targets`: admin i editor
+    // każdą treść, author tylko własną. Ocena CAŁEJ listy przez autora
+    // odbiłaby się od RLS, więc przycisk dostają dwie pierwsze role.
+    const route = read(`${ROUTES_DIR}/admin.seo.results.tsx`);
+    expect(route).toMatch(/canScore=\{isAdmin \|\| roles\.includes\("editor"\)\}/);
+    const report = read("src/components/admin/seo/content-results/ContentResultsReport.tsx");
+    expect(report).toMatch(/canScore && <ScoreBacklog\b/);
   });
 
   it("akcje zewnętrzne SEO (przesłanie mapy do Google) sprawdzają rolę `admin` w UI i na serwerze", () => {

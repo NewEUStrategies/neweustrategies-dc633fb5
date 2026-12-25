@@ -9,6 +9,7 @@ import { useContentPath } from "@/components/admin/seo/useContentPath";
 import type { ActiveContent } from "@/lib/content/contentEngine";
 import { ensureI18n } from "@/lib/i18n-admin-content-analysis";
 import { analyzeContent, type AnalysisInput, type AnalysisLang } from "@/lib/seo/contentAnalysis";
+import { analysisInput } from "@/lib/seo/contentAnalysis/source";
 import { resolveSerpText } from "@/lib/seo/serpText";
 import {
   DEFAULT_SEO_SETTINGS,
@@ -24,6 +25,7 @@ import { SearchPerformanceView } from "./SearchPerformanceView";
 import { StrategyGuide } from "./StrategyGuide";
 import { TargetsForm } from "./TargetsForm";
 import { useContentTargets, useKeyphraseUsage } from "./useContentTargets";
+import { useScoreHistory } from "./useScoreHistory";
 
 interface Localized<T> {
   pl: T;
@@ -47,7 +49,12 @@ export interface ContentAnalysisPanelProps {
   published: boolean;
   publishedAt: string | null;
   updatedAt: string | null;
+  /** Formularz bez niezapisanych zmian - tylko wtedy ocena opisuje publiczną wersję. */
+  saved: boolean;
 }
+
+/** Wejście widoku: krótkie wygaszenie zamiast skoku, bez przesunięcia układu. */
+const FADE = "mt-4 motion-safe:animate-in motion-safe:fade-in-0 duration-300";
 
 const VIEWS = ["fix", "rules", "google", "guide"] as const;
 
@@ -72,40 +79,35 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
   // Rodzic tworzy nowe obiekty przy każdym renderze, a analiza chodzi po całym
   // dokumencie - wejście zależy więc od pojedynczych pól, nie od `props`.
   const { kind } = entity;
+  const { published, publishedAt } = props;
   const title = props.title[lang];
   const { html, blocks, builder } = props.content[lang];
   const takeaways = props.takeaways[lang];
-  const publishedAt = props.published ? props.publishedAt : null;
   const brand = effectiveSiteName(settings);
   const serp = resolveSerpText({ ...props, homepage, settings }, lang);
   const { title: serpTitle, description: serpDescription } = serp;
   const input = useMemo<AnalysisInput>(
-    () => ({
-      lang,
-      kind,
-      title,
-      serpTitle,
-      serpDescription,
-      slug,
-      noindex,
-      isHomepage: homepage,
-      html,
-      blocks,
-      builder,
-      takeaways,
-      authorCount,
-      updatedAt,
-      publishedAt,
-      siteHosts: origin ? [new URL(origin).hostname] : [],
-      brand,
-      targets: {
-        keyphrase,
-        synonyms: targets.synonyms[lang],
-        stage: targets.stage,
-        intent: targets.intent,
+    () =>
+      analysisInput({
+        lang,
+        kind,
+        title,
+        serpTitle,
+        serpDescription,
+        slug,
+        homepage,
+        noindex,
+        content: { html, blocks, builder },
+        takeaways,
+        authorCount,
+        published,
+        publishedAt,
+        updatedAt,
+        origin,
+        brand,
+        targets,
         keyphraseUsedBy,
-      },
-    }),
+      }),
     [
       lang,
       kind,
@@ -113,18 +115,18 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
       serpTitle,
       serpDescription,
       slug,
-      noindex,
       homepage,
+      noindex,
       html,
       blocks,
       builder,
       takeaways,
       authorCount,
-      updatedAt,
+      published,
       publishedAt,
+      updatedAt,
       origin,
       brand,
-      keyphrase,
       targets,
       keyphraseUsedBy,
     ],
@@ -132,6 +134,19 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
   // Odroczenie trzyma pisanie płynnym także w długim dokumencie.
   const deferred = useDeferredValue(input);
   const analysis = useMemo(() => analyzeContent(deferred), [deferred]);
+  const previous = useScoreHistory({
+    entity,
+    analysis,
+    updatedAt,
+    // Bez wiedzy, czy fraza się powtarza, jedna reguła milczy i ocena wyszłaby
+    // inna niż w przeglądzie wszystkich treści.
+    ready:
+      published &&
+      props.saved &&
+      known &&
+      (api.state === "idle" || api.state === "saved") &&
+      (keyphrase.trim() === "" || keyphraseUsedBy !== undefined),
+  });
   const urlPath = lang === "en" ? `en/${path}` : path;
 
   return (
@@ -156,7 +171,7 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
       <TabsContent value={lang} className="mt-5 flex flex-col gap-5">
         <TargetsForm api={api} kind={kind} lang={lang} />
         <div className="border-t border-border pt-4">
-          <ScoreOverview analysis={analysis} />
+          <ScoreOverview key={lang} analysis={analysis} previous={previous} />
         </div>
 
         <Tabs defaultValue="fix">
@@ -167,15 +182,17 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent value="fix" className="mt-4">
+          <TabsContent value="fix" className={FADE}>
             <FixFirstList analysis={analysis} />
           </TabsContent>
-          <TabsContent value="rules" className="mt-4">
+          <TabsContent value="rules" className={FADE}>
             <AllChecks analysis={analysis} />
           </TabsContent>
-          <TabsContent value="google" className="mt-4">
+          <TabsContent value="google" className={FADE}>
             <SearchPerformanceView
+              entity={entity}
               pageUrl={origin && known ? `${origin}/${urlPath}` : null}
+              words={analysis.facts.words}
               published={props.published}
               publishedAt={props.publishedAt}
               lang={lang}
@@ -185,7 +202,7 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
               }
             />
           </TabsContent>
-          <TabsContent value="guide" className="mt-4">
+          <TabsContent value="guide" className={FADE}>
             <StrategyGuide stage={analysis.stage} />
           </TabsContent>
         </Tabs>

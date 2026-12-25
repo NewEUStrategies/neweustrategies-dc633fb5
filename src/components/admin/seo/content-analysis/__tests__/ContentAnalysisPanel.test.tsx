@@ -8,14 +8,22 @@ import type { ContentPerformance } from "@/lib/analytics/gscPerformance.function
 import type { SearchTotals } from "@/lib/analytics/gscPerformance";
 import type { ActiveContent } from "@/lib/content/contentEngine";
 import { EMPTY_TARGETS, type ContentTargets } from "@/lib/seo/contentAnalysis/targets";
+import { DEFAULT_SEO_SETTINGS } from "@/lib/seo/settings";
 import type { ContentAnalysisPanelProps } from "../ContentAnalysisPanel";
 
 const h = vi.hoisted(() => ({
   isAdmin: true,
   targets: null as unknown as ContentTargets,
+  usedBy: [] as string[] | undefined,
   change: vi.fn<(patch: Partial<ContentTargets>) => void>(),
   sites: { configured: true, sites: [{ siteUrl: "sc-domain:example.com" }] },
   performance: null as ContentPerformance | null,
+  previousScore: null as { score: number; date: string } | null,
+  saved: [] as Array<Record<string, unknown>>,
+  changes: null as Array<{ changed_on: string; field: string }> | null,
+  outcomes: null as Awaited<
+    ReturnType<typeof import("@/lib/seo/contentMeasurements").fetchOutcomes>
+  >,
   asked: [] as Array<Record<string, unknown>>,
 }));
 
@@ -26,7 +34,7 @@ vi.mock("../useContentTargets", () => ({
     change: h.change,
     retry: () => {},
   }),
-  useKeyphraseUsage: () => undefined,
+  useKeyphraseUsage: () => h.usedBy,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { rpc: () => Promise.resolve({ data: "analizy" }) },
@@ -53,7 +61,21 @@ vi.mock("@/lib/analytics/gscPerformance.functions", () => ({
   },
 }));
 
+vi.mock("@/lib/seo/contentMeasurements", () => ({
+  contentScoresKey: (tenantId: string) => ["content-scores", tenantId],
+  fetchPreviousScore: () => Promise.resolve(h.previousScore),
+  saveScores: (rows: Array<Record<string, unknown>>) => {
+    h.saved.push(...rows);
+    return Promise.resolve();
+  },
+  fetchChanges: () => Promise.resolve(h.changes),
+  fetchOutcomes: () => Promise.resolve(h.outcomes),
+}));
+
 const { ContentAnalysisPanel } = await import("../ContentAnalysisPanel");
+const { scoreContent } = await import("../../content-results/scoreContent");
+const { loadAnalysisCopy } = await import("@/lib/seo/contentAnalysis/loadCopy");
+await Promise.all([loadAnalysisCopy("pl"), loadAnalysisCopy("en")]);
 
 const html = (text: string | null): ActiveContent => ({ html: text, blocks: null, builder: null });
 const BODY = `
@@ -77,6 +99,7 @@ const props = (over: Partial<ContentAnalysisPanelProps> = {}): ContentAnalysisPa
   published: true,
   publishedAt: "2020-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
+  saved: true,
   ...over,
 });
 
@@ -98,6 +121,8 @@ const performance = (over: Partial<ContentPerformance> = {}): ContentPerformance
     previous: totals({ clicks: 200, impressions: 3000, ctr: 0.066, position: 3 }),
   },
   ai: null,
+  discover: null,
+  daily: null,
   queries: [
     {
       query: "strategia ue 2026",
@@ -120,15 +145,20 @@ beforeEach(async () => {
   await i18n.changeLanguage("pl");
   h.isAdmin = true;
   h.targets = { ...EMPTY_TARGETS, keyphrase: { pl: "strategia bezpieczeństwa", en: "" } };
+  h.usedBy = [];
   h.change.mockReset();
   h.performance = performance();
   h.asked = [];
+  h.previousScore = null;
+  h.saved = [];
+  h.changes = null;
+  h.outcomes = null;
 });
 
 describe("ocena treści", () => {
   it("słaba treść: wynik, kolejka poprawek z instrukcją i fragmentem tekstu", () => {
     renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
-    expect(screen.getByText(/^\d+ na 100$/)).toBeInTheDocument();
+    expect(screen.getByText(/^: \d+ na 100$/)).toBeInTheDocument();
     expect(screen.getByText("Zacznij od tego")).toBeInTheDocument();
     openView("Wszystkie reguły");
     const lead = screen.getByText("Odpowiedź w pierwszym akapicie").closest("details");
@@ -189,6 +219,7 @@ describe("wyniki w Google", () => {
       siteUrl: "sc-domain:example.com",
       pageUrl: "https://example.com/analizy/strategia",
       days: 28,
+      market: "all",
       compare: "previous",
     });
     expect(screen.getByText(/nie ma wśród zapytań tej strony/)).toBeInTheDocument();
@@ -223,5 +254,158 @@ describe("wyniki w Google", () => {
     h.performance = performance();
     fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
     await waitFor(() => expect(screen.getByText("Strona straciła pozycje")).toBeInTheDocument());
+  });
+});
+
+describe("ocena w czasie", () => {
+  const record = async (over: Partial<ContentAnalysisPanelProps>) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderWithQueryClient(<ContentAnalysisPanel {...props(over)} />);
+      await vi.advanceTimersByTimeAsync(3000);
+      return h.saved;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("przegląd treści liczy dokładnie tę samą ocenę, co edytor", async () => {
+    const [fromEditor] = await record({});
+    const { title, excerpt, seoTitle, seoDescription, takeaways, slug } = props();
+    const fromReview = scoreContent(
+      {
+        kind: "post",
+        id: "p-1",
+        title: { pl: title.pl ?? "", en: title.en ?? "" },
+        slug,
+        path: `analizy/${slug}`,
+        publishedAt: "2020-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        noindex: false,
+        fields: {
+          editor: "richtext",
+          excerpt,
+          seoTitle,
+          seoDescription,
+          takeaways: { pl: takeaways.pl ?? null, en: takeaways.en ?? null },
+          authorCount: 1,
+        },
+      },
+      { content_pl: BODY, content_en: null, builder_data: null, blocks_data: null },
+      "pl",
+      {
+        settings: DEFAULT_SEO_SETTINGS,
+        origin: "https://example.com",
+        targets: new Map([["post/p-1", h.targets]]),
+      },
+    );
+    expect(fromReview).toEqual(fromEditor);
+  });
+
+  it("nie zapisuje oceny, dopóki nie wie, czy fraza się powtarza", async () => {
+    h.usedBy = undefined;
+    expect(await record({})).toEqual([]);
+  });
+
+  it("zapisuje ocenę opublikowanej, zapisanej treści - raz, z wersją treści", async () => {
+    const saved = await record({});
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      entity_type: "post",
+      entity_id: "p-1",
+      lang: "pl",
+      content_updated_at: "2026-01-01T00:00:00Z",
+    });
+    expect(saved[0].score).toBeGreaterThan(0);
+  });
+
+  it("nie zapisuje oceny szkicu ani niezapisanych zmian", async () => {
+    expect(await record({ published: false })).toHaveLength(0);
+    expect(await record({ saved: false })).toHaveLength(0);
+  });
+
+  it("pokazuje poprzednią ocenę z datą", async () => {
+    h.previousScore = { score: 31, date: "2025-12-01" };
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    expect(await screen.findByText(/poprzednio 31/)).toBeInTheDocument();
+  });
+});
+
+describe("skutki zmian i czytania", () => {
+  const day = (offset: number) => {
+    const date = new Date(Date.UTC(2026, 0, 31 - offset));
+    return date.toISOString().slice(0, 10);
+  };
+  const series = (value: (offset: number) => number) =>
+    Array.from({ length: 112 }, (_, i) => ({
+      date: day(111 - i),
+      clicks: value(111 - i),
+      impressions: value(111 - i) * 20,
+    }));
+
+  it("zmiana dostaje numer, werdykt na tle serwisu i zastrzeżenie, że to nie dowód", async () => {
+    // Strona po zmianie zbiera trzy razy więcej, reszta serwisu stoi.
+    h.performance = performance({
+      daily: { page: series((o) => (o < 30 ? 30 : 10)), site: series(() => 1000) },
+    });
+    h.changes = [
+      { changed_on: day(30), field: "title_pl" },
+      // Druga wersja językowa ma inny adres - jej zmiana tu nie należy.
+      { changed_on: day(50), field: "title_en" },
+    ];
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    openView("Wyniki w Google");
+    expect(await screen.findByText(/Lepiej niż reszta serwisu o \d+%/)).toBeInTheDocument();
+    expect(screen.getByText(/Wskazówka, nie dowód/)).toBeInTheDocument();
+    expect(screen.queryByText(/Za mało danych sprzed zmiany/)).toBeNull();
+    // Te same liczby są w tabeli pod wykresem.
+    const table = screen.getByText("Pokaż liczby w tabeli").closest("details");
+    expect(within(table as HTMLElement).getAllByRole("row", { hidden: true })).toHaveLength(17);
+  });
+
+  it("baza bez migracji: panel mówi, czego brakuje, zamiast pokazać zera", async () => {
+    h.performance = performance({
+      daily: { page: series(() => 5), site: series(() => 100) },
+    });
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    openView("Wyniki w Google");
+    expect(await screen.findByText(/Dziennik zmian zacznie działać/)).toBeInTheDocument();
+    expect(await screen.findByText(/Te liczby pojawią się po wdrożeniu/)).toBeInTheDocument();
+  });
+
+  it("skutki czytania: konwersje, powroty i czas - także bez konektora Google", async () => {
+    h.sites = { configured: false, sites: [] };
+    const none = {
+      visits: 0,
+      newsletter: 0,
+      forms: 0,
+      checkouts: 0,
+      readers: 0,
+      returning: 0,
+      timed: 0,
+      median_dwell_ms: null,
+    };
+    h.outcomes = {
+      current: {
+        ...none,
+        visits: 420,
+        newsletter: 17,
+        readers: 200,
+        returning: 50,
+        timed: 150,
+        median_dwell_ms: 95_000,
+      },
+      previous: none,
+    };
+    try {
+      renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+      openView("Wyniki w Google");
+      expect(await screen.findByText("Zapisy na newsletter")).toBeInTheDocument();
+      expect(screen.getByText("17")).toBeInTheDocument();
+      expect(screen.getByText("25%")).toBeInTheDocument();
+      expect(screen.getByText("1:35")).toBeInTheDocument();
+    } finally {
+      h.sites = { configured: true, sites: [{ siteUrl: "sc-domain:example.com" }] };
+    }
   });
 });

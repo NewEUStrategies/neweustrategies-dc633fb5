@@ -14,6 +14,12 @@ import {
 import { ZERO_CLICK_BUDGETS } from "@/lib/seo/zeroClick";
 import type { CheckGroup, CheckId, EvidenceLevel, FunnelStage } from "./types";
 
+/**
+ * Wersja silnika zapisywana przy ocenie. Podnieś ją po każdej zmianie reguł, norm
+ * albo wag: zapisane oceny staną się nieaktualne i przegląd policzy je od nowa,
+ * zamiast porównywać wyniki dwóch różnych miar.
+ */
+export const ENGINE_VERSION = 1;
 export const SNIPPETS_MAX = 3;
 /** Wynik ogólny przy naruszeniu krytycznym - zawsze poniżej progu „do poprawy". */
 export const CRITICAL_SCORE_CAP = 49;

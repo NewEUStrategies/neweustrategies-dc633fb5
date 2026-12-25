@@ -1,16 +1,10 @@
-// Molekuła: kafelki wyników z porównaniem okresów. Zmianę w granicach przypadku
-// nazywamy wprost - strzałka przy szumie uczyłaby reagować na nic.
+// Molekuła: kafelki wyników z porównaniem okresów.
 import { useTranslation } from "react-i18next";
-import { Eye, MousePointerClick, Sparkles, Target, TrendingUp } from "@/lib/lucide-shim";
-import { AdminMetricTile, type MetricTone } from "@/components/admin/molecules/AdminMetricTile";
-import {
-  changePercent,
-  movement,
-  type Comparison,
-  type SearchTotals,
-} from "@/lib/analytics/gscPerformance";
+import { Eye, MousePointerClick, Newspaper, Sparkles, Target, TrendingUp } from "@/lib/lucide-shim";
+import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
+import type { Comparison, SearchTotals } from "@/lib/analytics/gscPerformance";
 import { ensureI18n } from "@/lib/i18n-admin-search-performance";
-import { searchFormat } from "./format";
+import { changeNote, searchFormat } from "./format";
 
 const METRICS = {
   clicks: { icon: MousePointerClick, field: "clicks" },
@@ -19,6 +13,8 @@ const METRICS = {
   position: { icon: TrendingUp, field: "position" },
   aiImpressions: { icon: Sparkles, field: "impressions" },
   aiClicks: { icon: Sparkles, field: "clicks" },
+  discoverImpressions: { icon: Newspaper, field: "impressions" },
+  discoverClicks: { icon: Newspaper, field: "clicks" },
   nonBrandedClicks: { icon: MousePointerClick, field: "clicks" },
   brandedClicks: { icon: MousePointerClick, field: "clicks" },
 } as const;
@@ -33,7 +29,7 @@ export function SearchMetricTiles({ metrics }: { metrics: readonly SearchMetric[
   const { t, i18n } = useTranslation();
   const format = searchFormat(i18n.language);
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {metrics.map(({ id, totals: { current, previous } }) => {
         const { icon, field } = METRICS[id];
         const show = (totals: SearchTotals): string =>
@@ -42,26 +38,21 @@ export function SearchMetricTiles({ metrics }: { metrics: readonly SearchMetric[
             : field === "position"
               ? format.position(totals.position)
               : format.count(totals[field]);
-        const before = t("adminSearchPerformance.before", { value: show(previous) });
-        let hint = before;
-        let tone: MetricTone = "neutral";
-        if (field === "clicks" || field === "impressions") {
-          const move = movement(current[field], previous[field]);
-          const change = changePercent(current[field], previous[field]);
-          if (move === "flat") hint = `${before} · ${t("adminSearchPerformance.noise")}`;
-          else {
-            tone = move === "up" ? "ok" : "warn";
-            if (change !== null) hint = `${change > 0 ? "+" : ""}${change}% · ${before}`;
-          }
-        }
+        const note =
+          field === "clicks" || field === "impressions"
+            ? changeNote(t, current[field], previous[field], show(previous))
+            : {
+                hint: t("adminSearchPerformance.before", { value: show(previous) }),
+                tone: "neutral" as const,
+              };
         return (
           <AdminMetricTile
             key={id}
             icon={icon}
             label={t(`adminSearchPerformance.metrics.${id}`)}
             value={show(current)}
-            hint={hint}
-            tone={tone}
+            hint={note.hint}
+            tone={note.tone}
           />
         );
       })}

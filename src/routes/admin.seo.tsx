@@ -14,6 +14,7 @@
 //   strona główna   - nazwa serwisu, tytuł i opis (wynik na nazwę marki),
 //   karty społ.     - og:image i podglądy per sieć,
 //   treści          - tabela wszystkich wpisów i stron,
+//   ocena i ruch    - ocena treści obok wyniku w Google i kolejka pracy,
 //   Search Console  - dane z zewnątrz (zapytania, strony).
 //
 // Trasa jest CZYSTO NAWIGACYJNA i taka ma zostać: bramka autorytetu
@@ -45,6 +46,7 @@ function SeoHubLayout() {
     { to: "/admin/seo/homepage", label: t("adminSeoHub.tabHomepage") },
     { to: "/admin/seo/social", label: t("adminSeoHub.tabSocial") },
     { to: "/admin/seo/content", label: t("adminSeoHub.tabContent") },
+    { to: "/admin/seo/results", label: t("adminSeoHub.tabResults") },
     { to: "/admin/seo/search-console", label: t("adminSeoHub.tabSearchConsole") },
   ];
 

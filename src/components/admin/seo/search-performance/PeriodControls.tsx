@@ -1,4 +1,4 @@
-// Molekuła: okres i punkt odniesienia raportu z Google.
+// Molekuła: okres, punkt odniesienia i rynek raportu z Google.
 import { useTranslation } from "react-i18next";
 import {
   Select,
@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  MARKETS,
   PERIOD_DAYS,
   type CompareMode,
   type Comparison,
@@ -63,6 +64,23 @@ export function PeriodControls({
           {COMPARE_MODES.map((mode) => (
             <SelectItem key={mode} value={mode}>
               {t(`adminSearchPerformance.compareWith.${mode}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={value.market}
+        onValueChange={(v) =>
+          onChange({ ...value, market: MARKETS.find((m) => m === v) ?? value.market })
+        }
+      >
+        <SelectTrigger className="w-48" aria-label={t("adminSearchPerformance.market")}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MARKETS.map((market) => (
+            <SelectItem key={market} value={market}>
+              {t(`adminSearchPerformance.markets.${market}`)}
             </SelectItem>
           ))}
         </SelectContent>

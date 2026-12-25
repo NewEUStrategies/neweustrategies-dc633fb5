@@ -848,6 +848,7 @@ function EditPage() {
                 published={form.status === "published"}
                 publishedAt={form.published_at}
                 updatedAt={form.updated_at ?? null}
+                saved={!isDirty}
               />
 
               <PostSettingsMetabox

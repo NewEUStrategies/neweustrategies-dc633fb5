@@ -167,46 +167,44 @@ function SearchConsolePanel() {
       )}
 
       {effectiveSite && (
-        <>
-          <SitePerformanceReport
-            tenantId={tenantId ?? ""}
-            siteUrl={effectiveSite}
-            period={period}
-            onPeriodChange={setPeriod}
-          />
-
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <GscTable
-              title={t("admin.gsc.topQueries")}
-              keyLabel={t("admin.gsc.query")}
-              rows={queriesQuery.data?.rows ?? []}
-              loading={queriesQuery.isLoading}
-              error={queriesQuery.error as Error | null}
-            />
-            <GscTable
-              title={t("admin.gsc.topPages")}
-              keyLabel={t("admin.gsc.page")}
-              rows={pagesQuery.data?.rows ?? []}
-              loading={pagesQuery.isLoading}
-              error={pagesQuery.error as Error | null}
-              renderKey={(k) => (
-                <a
-                  href={k}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 hover:text-brand hover:underline"
-                >
-                  <span className="truncate max-w-[320px]">{k}</span>
-                  <ExternalLink className="w-3 h-3 shrink-0" />
-                </a>
-              )}
-            />
-          </div>
-
-          {/* Mapy witryn w Google: stan każdego pliku i ponowne przesłanie
-              (akcja tylko dla admina - uzasadnienie w komponencie). */}
-          <GscSitemapsCard siteUrl={effectiveSite} />
-        </>
+        <SitePerformanceReport
+          tenantId={tenantId ?? ""}
+          siteUrl={effectiveSite}
+          period={period}
+          onPeriodChange={setPeriod}
+          // Mapy witryn w Google: stan każdego pliku i ponowne przesłanie
+          // (akcja tylko dla admina - uzasadnienie w komponencie).
+          sitemaps={<GscSitemapsCard siteUrl={effectiveSite} />}
+          tables={
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <GscTable
+                title={t("admin.gsc.topQueries")}
+                keyLabel={t("admin.gsc.query")}
+                rows={queriesQuery.data?.rows ?? []}
+                loading={queriesQuery.isLoading}
+                error={queriesQuery.error as Error | null}
+              />
+              <GscTable
+                title={t("admin.gsc.topPages")}
+                keyLabel={t("admin.gsc.page")}
+                rows={pagesQuery.data?.rows ?? []}
+                loading={pagesQuery.isLoading}
+                error={pagesQuery.error as Error | null}
+                renderKey={(k) => (
+                  <a
+                    href={k}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-brand hover:underline"
+                  >
+                    <span className="truncate max-w-[320px]">{k}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                )}
+              />
+            </div>
+          }
+        />
       )}
 
       <p className="text-xs text-muted-foreground">

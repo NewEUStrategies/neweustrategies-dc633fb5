@@ -198,6 +198,7 @@ export function PostDetailsPanel({
               published={form.status === "published"}
               publishedAt={form.published_at}
               updatedAt={form.updated_at ?? null}
+              saved={!formApi.autosave.isDirty}
             />
           )}
 

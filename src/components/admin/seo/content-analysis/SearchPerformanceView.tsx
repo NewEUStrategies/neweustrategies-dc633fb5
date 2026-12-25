@@ -26,16 +26,22 @@ import {
 import { analyticsGscContentKey, analyticsGscSitesKey } from "@/lib/analytics/queryKeys";
 import { ensureI18n } from "@/lib/i18n-admin-search-performance";
 import type { AnalysisLang } from "@/lib/seo/contentAnalysis";
+import { pathKey, type ContentKey } from "@/lib/seo/contentScores";
 import { buildMatcher, matches } from "@/lib/seo/contentAnalysis/keyphrase";
 import { useCurrentTenantId } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
+import { ChangeEffectSection } from "./ChangeEffectSection";
+import { OutcomesSection } from "./OutcomesSection";
 
 interface Props {
+  entity: ContentKey;
   /** Pełny adres treści w tej wersji językowej; `null` - brak publicznego adresu. */
   pageUrl: string | null;
   published: boolean;
   publishedAt: string | null;
   lang: AnalysisLang;
+  /** Długość tekstu - z niej wynika spodziewany czas czytania. */
+  words: number;
   keyphrase: string;
   onKeyphrase: (query: string) => void;
 }
@@ -54,13 +60,8 @@ export function SearchPerformanceView(props: Props) {
   return <Performance {...props} pageUrl={props.pageUrl} />;
 }
 
-function Performance({
-  pageUrl,
-  publishedAt,
-  lang,
-  keyphrase,
-  onKeyphrase,
-}: Props & { pageUrl: string }) {
+function Performance(props: Props & { pageUrl: string }) {
+  const { entity, pageUrl, words } = props;
   const { t } = useTranslation();
   const tenantId = useCurrentTenantId() ?? "";
   const listSites = useServerFn(listGscSites);
@@ -92,11 +93,33 @@ function Performance({
     );
   }
   if (!sites.data) return <Note>{t("adminSearchPerformance.loading")}</Note>;
-  if (!sites.data.configured) return <Note>{t("adminSearchPerformance.notConfigured")}</Note>;
-  if (!siteUrl) return <Note>{t("adminContentAnalysis.google.noProperty")}</Note>;
+  // Skutki czytania to dane własne serwisu - nie zależą od konektora Google.
+  const outcomes = (
+    <OutcomesSection
+      entity={entity}
+      path={pathKey(pageUrl) ?? "/"}
+      days={period.days}
+      words={words}
+      lang={props.lang}
+    />
+  );
+  if (!sites.data.configured || !siteUrl) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Note>
+          {t(
+            sites.data.configured
+              ? "adminContentAnalysis.google.noProperty"
+              : "adminSearchPerformance.notConfigured",
+          )}
+        </Note>
+        {outcomes}
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PeriodControls value={period} onChange={setPeriod} periods={report.data?.periods} />
       {report.isError ? (
         <AdminLoadError
@@ -106,32 +129,25 @@ function Performance({
           onRetry={() => void report.refetch()}
         />
       ) : report.data ? (
-        <Report
-          data={report.data}
-          publishedAt={publishedAt}
-          lang={lang}
-          keyphrase={keyphrase}
-          onKeyphrase={onKeyphrase}
-        />
+        <Report {...props} data={report.data} />
       ) : (
         <Note>{t("adminSearchPerformance.loading")}</Note>
       )}
+      {outcomes}
     </div>
   );
 }
 
 function Report({
   data,
+  entity,
   publishedAt,
   lang,
   keyphrase,
   onKeyphrase,
-}: { data: ContentPerformance } & Pick<
-  Props,
-  "publishedAt" | "lang" | "keyphrase" | "onKeyphrase"
->) {
+}: { data: ContentPerformance } & Omit<Props, "pageUrl" | "published" | "words">) {
   const { t } = useTranslation();
-  const { totals, ai, shared } = data;
+  const { totals, ai, discover, shared, daily } = data;
   return (
     <>
       <SearchMetricTiles
@@ -146,12 +162,27 @@ function Report({
                 { id: "aiClicks", totals: ai },
               ] as const)
             : []),
+          // Discover pokazuje niewielką część treści - pusty kafelek niczego nie mówi.
+          ...(discover && discover.current.impressions + discover.previous.impressions > 0
+            ? ([
+                { id: "discoverImpressions", totals: discover },
+                { id: "discoverClicks", totals: discover },
+              ] as const)
+            : []),
         ]}
       />
       <p className="m-0 text-xs text-muted-foreground">
         {t(ai ? "adminSearchPerformance.aiHint" : "adminSearchPerformance.aiUnavailable")}
       </p>
       <Diagnosis data={data} publishedAt={publishedAt} />
+      {daily && (
+        <ChangeEffectSection
+          entity={entity}
+          lang={lang}
+          daily={daily}
+          endDate={data.periods.current.endDate}
+        />
+      )}
       <Queries data={data} lang={lang} keyphrase={keyphrase} onKeyphrase={onKeyphrase} />
       {shared.length > 0 && (
         <section>

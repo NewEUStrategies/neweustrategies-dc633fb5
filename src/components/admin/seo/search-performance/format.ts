@@ -1,12 +1,43 @@
 // Domyślny okres i zapis danych z Search Console - wspólne dla edytora i ekranu serwisu.
-import type { CompareMode, PeriodDays } from "@/lib/analytics/gscPerformance";
+import type { TFunction } from "i18next";
+import type { MetricTone } from "@/components/admin/molecules/AdminMetricTile";
+import {
+  changePercent,
+  movement,
+  type CompareMode,
+  type Market,
+  type PeriodDays,
+} from "@/lib/analytics/gscPerformance";
 
 export interface PeriodChoice {
   days: PeriodDays;
   compare: CompareMode;
+  market: Market;
 }
 
-export const DEFAULT_PERIOD: PeriodChoice = { days: 28, compare: "previous" };
+export const DEFAULT_PERIOD: PeriodChoice = { days: 28, compare: "previous", market: "all" };
+
+/**
+ * Podpis pod liczbą: ile było i czy zmiana przekracza przypadek. Strzałka przy
+ * szumie uczyłaby reagować na nic, więc szum nazywamy wprost.
+ */
+export function changeNote(
+  t: TFunction,
+  current: number,
+  previous: number,
+  shownPrevious: string,
+): { hint: string; tone: MetricTone } {
+  const before = t("adminSearchPerformance.before", { value: shownPrevious });
+  const move = movement(current, previous);
+  if (move === "flat") {
+    return { hint: `${before} · ${t("adminSearchPerformance.noise")}`, tone: "neutral" };
+  }
+  const change = changePercent(current, previous);
+  return {
+    hint: change === null ? before : `${change > 0 ? "+" : ""}${change}% · ${before}`,
+    tone: move === "up" ? "ok" : "warn",
+  };
+}
 
 /** Sama ścieżka - domena jest w tych widokach zawsze ta sama. */
 export function pagePath(url: string): string {

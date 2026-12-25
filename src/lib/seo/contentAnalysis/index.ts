@@ -4,6 +4,7 @@ export { defaultStage, inferIntent } from "./context";
 export { extractOutline } from "./extract";
 export {
   ANALYSIS_SOURCES,
+  ENGINE_VERSION,
   CHECKS,
   NORMS,
   READABILITY_NORMS,

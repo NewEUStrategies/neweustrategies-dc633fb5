@@ -26,7 +26,7 @@ export function CheckRow({ check }: { check: AnalysisCheck }) {
   const params = checkParams(check);
   return (
     <li>
-      <details className="group/check rounded-[6px] border border-border bg-card">
+      <details className="group/check rounded-[6px] border border-border bg-card transition-colors hover:border-foreground/30">
         <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
           <Icon className={`h-4 w-4 shrink-0 ${className}`} aria-hidden="true" />
           <span className="sr-only">{t(`adminContentAnalysis.ui.status.${check.status}`)}: </span>
@@ -37,11 +37,11 @@ export function CheckRow({ check }: { check: AnalysisCheck }) {
             </span>
           </span>
           <ChevronDown
-            className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/check:rotate-180"
+            className="h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-open/check:rotate-180"
             aria-hidden="true"
           />
         </summary>
-        <dl className="m-0 space-y-2.5 border-t border-border px-3 py-3 text-xs leading-relaxed">
+        <dl className="motion-safe:group-open/check:animate-in fade-in-0 slide-in-from-top-1 m-0 space-y-2.5 border-t border-border px-3 py-3 text-xs leading-relaxed">
           {check.status !== "ok" && (
             <div>
               <dt className="font-semibold">{t("adminContentAnalysis.ui.how")}</dt>
