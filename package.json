@@ -52,6 +52,7 @@
     "migrations:deploy-sql": "bun run scripts/migrations-deploy-sql.ts",
     "check:public-assets": "bun run scripts/check-public-asset-shadowing.ts",
     "check:main-ruleset": "bun run scripts/check-main-ruleset.ts",
+    "report:actions-minutes": "node scripts/ci/actions-minutes.ts",
     "governance:apply-ruleset": "bun run scripts/apply-main-ruleset.ts",
     "check:module-singletons": "bun run scripts/check-module-singletons.ts",
     "check:dangerous-html": "bun run scripts/check-dangerous-html.ts",
