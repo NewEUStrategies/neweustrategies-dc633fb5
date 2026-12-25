@@ -39,6 +39,13 @@ vi.mock("@/components/ui/switch", async () => {
 // interesuje wyłącznie to, CZY kontrolka wpina je pod właściwy klucz i czy
 // przekazuje im wartość - dlatego stoją tu jako minimalne atrapy. Bez tego
 // każdy przypadek tabeli ciągnąłby zapytania o listę stron i mediów.
+vi.mock("@/components/admin/seo/ai/AltSuggest", () => ({
+  AltSuggest: ({ src, onUse }: { src: unknown; onUse: (text: string) => void }) => (
+    <button type="button" onClick={() => onUse("Opis z AI")}>
+      obraz: {String(src)}
+    </button>
+  ),
+}));
 vi.mock("../PageUrlAutocomplete", () => ({
   PageUrlAutocomplete: ({
     value,
@@ -247,6 +254,21 @@ describe("SchemaFieldControl - pola tekstowe", () => {
   it("pole wieloliniowe bez podanej liczby wierszy ma cztery", () => {
     renderField({ key: "note", type: "textarea", label: "Notka" });
     expect(String((screen.getByRole("textbox") as HTMLTextAreaElement).rows)).toBe("4");
+  });
+});
+
+describe("SchemaFieldControl - opis obrazu z AI", () => {
+  const alt: SchemaField = { key: "alt", type: "i18nText", label: "Opis", describes: "src" };
+
+  it("dostaje adres obrazu, a nie wpisany już opis", () => {
+    const { last } = renderField(alt, { src: "/a.jpg", alt_pl: "Stary opis" }, "pl");
+    fireEvent.click(screen.getByRole("button", { name: "obraz: /a.jpg" }));
+    expect(last()).toEqual(["alt_pl", "Opis z AI"]);
+  });
+
+  it("nie pojawia się przy polu, które nie opisuje obrazu", () => {
+    renderField({ key: "title", type: "i18nText", label: "Tytuł" }, { src: "/a.jpg" }, "pl");
+    expect(screen.queryByRole("button", { name: /obraz/ })).toBeNull();
   });
 });
 

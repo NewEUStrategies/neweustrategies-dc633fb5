@@ -312,7 +312,7 @@ function SchemaFieldInput({
           )}
           {field.describes && (
             <AltSuggest
-              src={read(field.describes)}
+              src={content[field.describes]}
               lang={lang}
               onUse={(alt) => setContent(i18nKey, alt)}
             />
