@@ -1,26 +1,25 @@
-// Reguły prezentacji załączników - macierz typów MIME, wariant dymka
-// i arytmetyka podglądu pełnoekranowego.
-//
-// PO CO. `AttachmentContent.tsx` miał 4,8% GAŁĘZI, a przez ten plik przechodzi
-// każdy dokument przysłany przez użytkownika. Gałąź bez testu to gałąź, którą
-// wolno przestawić po cichu - a tu „po cichu" znaczy: arkusz z ikoną
-// prezentacji, nieudane przesyłanie z połamanym obrazkiem albo przycisk
-// „pomniejsz" aktywny na 100%, bo zoom wynosi 0,9999999999999998.
+// Reguły prezentacji plików: macierz typów MIME, miejsce na zdjęcie w dymku
+// i arytmetyka podglądu na cały ekran.
 import { describe, expect, it } from "vitest";
-import { messageRow } from "@/test/chat/fixtures";
 import {
+  DOUBLE_TAP_ZOOM,
+  FITTED_VIEW,
   LIGHTBOX_MAX_ZOOM,
   LIGHTBOX_MIN_ZOOM,
   LIGHTBOX_ZOOM_STEP,
-  attachmentVariant,
+  albumTiles,
   clampLightboxIndex,
   clampZoom,
   fileIconKind,
+  keepInSight,
   lightboxKeyIntent,
   nextRotation,
+  photoBox,
   shouldZoomOnWheel,
+  swipeDirection,
   wheelZoomDelta,
   wrapLightboxIndex,
+  zoomAround,
   zoomBy,
 } from "../attachmentPresentation";
 
@@ -77,29 +76,60 @@ describe("fileIconKind - macierz typów MIME", () => {
   });
 });
 
-describe("attachmentVariant - wariant treści dymka", () => {
-  it("każdy rodzaj załącznika ma własny atom", () => {
-    expect(attachmentVariant(messageRow({ kind: "image", attachment_path: "t/c/u/a.png" }))).toBe(
-      "image",
-    );
-    expect(attachmentVariant(messageRow({ kind: "audio", attachment_path: "t/c/u/a.webm" }))).toBe(
-      "audio",
-    );
-    expect(attachmentVariant(messageRow({ kind: "file", attachment_path: "t/c/u/a.pdf" }))).toBe(
-      "file",
-    );
+describe("zdjęcia w dymku", () => {
+  it("miejsce trzyma proporcje i mieści się w dymku", () => {
+    expect(photoBox({ width: 2048, height: 1536 })).toEqual({ width: 256, height: 192 });
+    expect(photoBox({ width: 1536, height: 2048 })).toEqual({ width: 240, height: 320 });
+    expect(photoBox({ width: 120, height: 100 })).toEqual({ width: 120, height: 100 });
   });
 
-  it("wiadomość tekstowa nie jest załącznikiem, nawet ze ścieżką w wierszu", () => {
-    expect(attachmentVariant(messageRow({ kind: "text", attachment_path: "t/c/u/a.png" }))).toBe(
-      "none",
-    );
+  it("skrajne albo nieznane wymiary nie dają paska, którego nie da się dotknąć", () => {
+    expect(photoBox({ width: 4000, height: 40 })).toEqual({ width: 256, height: 96 });
+    expect(photoBox({ width: 1, height: 1 })).toEqual({ width: 96, height: 96 });
+    expect(photoBox({})).toEqual({ width: 220, height: 220 });
   });
 
-  it("rodzaj BEZ ścieżki (nieudane przesyłanie) nie renderuje połamanego obrazka", () => {
-    for (const kind of ["image", "audio", "file"] as const) {
-      expect(attachmentVariant(messageRow({ kind, attachment_path: null }))).toBe("none");
-    }
+  it("album pokazuje cztery kafelki, a resztę liczy", () => {
+    expect([2, 4, 5, 30].map(albumTiles)).toEqual([
+      { shown: 2, rest: 0 },
+      { shown: 4, rest: 0 },
+      { shown: 4, rest: 1 },
+      { shown: 4, rest: 26 },
+    ]);
+  });
+});
+
+describe("gesty na zdjęciu", () => {
+  it("powiększenie zostawia pod palcem to, co pod nim było", () => {
+    const view = zoomAround(FITTED_VIEW, DOUBLE_TAP_ZOOM, { x: 100, y: -40 });
+    expect(view).toEqual({ zoom: 2.5, rotation: 0, x: -150, y: 60 });
+    // Punkt zdjęcia pod palcem: (palec - przesunięcie) / powiększenie.
+    expect((100 - view.x) / view.zoom).toBe(100);
+    expect((-40 - view.y) / view.zoom).toBe(-40);
+  });
+
+  it("szczypanie z jednoczesnym przesunięciem palców niesie zdjęcie ze sobą", () => {
+    const from = { x: 0, y: 0 };
+    expect(zoomAround(FITTED_VIEW, 2, from, { x: 30, y: 10 })).toMatchObject({ x: 30, y: 10 });
+  });
+
+  it("powrót do 100% stawia zdjęcie na środku i zachowuje obrót", () => {
+    const view = { zoom: 3, rotation: 90, x: 200, y: 50 };
+    expect(zoomAround(view, 0.4, { x: 10, y: 10 })).toEqual({ zoom: 1, rotation: 90, x: 0, y: 0 });
+  });
+
+  it("powiększonego zdjęcia nie da się wypchnąć poza ekran", () => {
+    const view = { zoom: 2, rotation: 0, x: 5_000, y: -5_000 };
+    expect(keepInSight(view, { width: 400, height: 600 })).toMatchObject({ x: 400, y: -600 });
+    expect(keepInSight(view, { width: 0, height: 0 })).toMatchObject({ x: 5_000, y: -5_000 });
+  });
+
+  it("w lewo to następne; krótki ruch wraca, chyba że był szybki", () => {
+    expect(swipeDirection(-120, 390, 400)).toBe(1);
+    expect(swipeDirection(120, 390, 400)).toBe(-1);
+    expect(swipeDirection(-40, 390, 400)).toBe(0);
+    expect(swipeDirection(-40, 390, 60)).toBe(1);
+    expect(swipeDirection(-10, 390, 5)).toBe(0);
   });
 });
 

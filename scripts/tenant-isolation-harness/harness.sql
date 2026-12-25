@@ -665,7 +665,7 @@ CREATE TABLE public.expert_inmails (
 
 -- 20260710152630 (+ 20260712190000: read_receipts_enabled, show_online_status).
 -- Ta tabela stoi tu WYLACZNIE jako zrodlo dla `chat_read_receipts_enabled()`,
--- ktore wchodzi do polityki `conversation_participants_member_select`.
+-- ktore wchodzilo do dawnych wersji `conversation_participants_member_select`.
 -- Harness NIC nie twierdzi o jej wlasnych politykach.
 CREATE TABLE public.notification_preferences (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -703,7 +703,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT conversation_id FROM public.conversation_participants WHERE user_id = auth.uid()
 $$;
 
--- 20260712190000 / 20260712192421. W stanie koncowym uzywana WYLACZNIE przez
+-- 20261224230100. W stanie koncowym uzywana WYLACZNIE przez
 -- polityki kanalow realtime, ktorych ta atrapa nie odtwarza; stoi tu, bo
 -- zadanie wprost o nia prosi i bo jej cialo jest samodzielnym dowodem, ze
 -- czlonkostwo w rozmowie liczy sie TYLKO w obrebie wlasnego tenanta.
@@ -716,6 +716,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     JOIN public.conversations c ON c.id = cp.conversation_id
     WHERE cp.conversation_id = _conv
       AND cp.user_id = _user
+      AND cp.user_id = auth.uid()
       AND c.tenant_id = public.current_tenant_id()
   );
 $$;
@@ -747,16 +748,22 @@ GRANT EXECUTE ON FUNCTION public.is_super_admin(uuid) TO authenticated, service_
 -- wiec granty musza byc dokladnie takie jak na produkcji.
 --   conversations, conversation_participants, conversation_nicknames,
 --   expert_inmails  -> tylko SELECT (zapis idzie WYLACZNIE przez RPC)
---   messages        -> SELECT, INSERT, UPDATE tylko na kolumnach tresci
---   message_reactions -> SELECT, INSERT, UPDATE, DELETE (20260724190506)
+--   messages        -> SELECT, INSERT bez kolumn czasu, UPDATE tylko tresci
+--                      (20261224230300: daty stawia serwer)
+--   message_reactions -> SELECT, INSERT, UPDATE samej emotki, DELETE
 --   message_stars, user_blocks -> SELECT, INSERT, DELETE
 -- --------------------------------------------------------------------------
 GRANT SELECT ON public.conversations, public.conversation_participants TO authenticated;
-GRANT SELECT, INSERT ON public.messages TO authenticated;
-GRANT UPDATE (body, edited_at, deleted_at, attachment_path, attachment_name,
+GRANT SELECT ON public.messages TO authenticated;
+GRANT INSERT (id, conversation_id, tenant_id, sender_id, kind, body, attachment_path,
+              attachment_name, attachment_mime, attachment_size, attachment_duration,
+              reply_to_id)
+  ON public.messages TO authenticated;
+GRANT UPDATE (body, deleted_at, attachment_path, attachment_name,
               attachment_mime, attachment_size, attachment_duration)
   ON public.messages TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.message_reactions TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.message_reactions TO authenticated;
+GRANT UPDATE (emoji) ON public.message_reactions TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.message_stars TO authenticated;
 GRANT SELECT ON public.conversation_nicknames TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.user_blocks TO authenticated;

@@ -388,6 +388,18 @@ describe("ExpertRequestQuotaEditor - pula zapytań do eksperta", () => {
     expect(latest().expert_request_quota).toBe(5);
   });
 
+  it("zmiana puli zostawia pozostałe flagi, a puste pole ją usuwa", () => {
+    const { latest, field } = renderQuota(
+      JSON.stringify({ expert_request_quota: 3, chat_enabled: true }),
+    );
+
+    fireEvent.change(field(), { target: { value: "1" } });
+    expect(latest()).toEqual({ chat_enabled: true, expert_request_quota: 1 });
+
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(latest()).toEqual({ chat_enabled: true });
+  });
+
   it("ZERO usuwa pulę z draftu, zamiast zapisywać zero", () => {
     const { latest } = renderQuota(JSON.stringify({ expert_request_quota: 5 }));
 

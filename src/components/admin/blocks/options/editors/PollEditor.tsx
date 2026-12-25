@@ -1,5 +1,6 @@
 // Wybór ankiety utworzonej w Społeczność → Ankiety. Szkic można wskazać
-// z wyprzedzeniem: strona pokaże go dopiero po otwarciu ankiety.
+// z wyprzedzeniem: strona pokaże go dopiero po otwarciu ankiety. Ankiet klubowych
+// nie ma na liście, bo strona i tak by ich nie pokazała.
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
@@ -27,6 +28,7 @@ export function PollEditor({ block, onChange }: BlockFormProps) {
       const { data, error } = await supabase
         .from("polls")
         .select("id, question_pl, question_en, status")
+        .is("club_thread_id", null)
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;

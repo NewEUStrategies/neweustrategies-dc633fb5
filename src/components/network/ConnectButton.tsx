@@ -23,14 +23,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuth } from "@/hooks/useAuth";
+import { useViewer } from "@/lib/network/useViewer";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
-import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
-import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
+import { toastStartConversationError } from "@/lib/chat/startConversationToast";
 import { useStartConversation } from "@/lib/chat/useConversations";
 import {
-  NO_CONNECTION,
   useCancelConnectionRequest,
   useConnectionStatuses,
   useRemoveConnection,
@@ -60,6 +58,8 @@ export interface ConnectButtonProps {
   iconOnly?: boolean;
   /** Podpis widoczny także na telefonie - `compact` chowa go tam domyślnie. */
   showLabel?: boolean;
+  /** `compact` w rzędzie z przyciskami 32 px (sam z siebie ma 28 px). */
+  tall?: boolean;
   className?: string;
 }
 
@@ -70,10 +70,11 @@ export function ConnectButton({
   compact,
   iconOnly,
   showLabel,
+  tall,
   className,
 }: ConnectButtonProps) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const user = useViewer();
   const modules = useCommunityModules();
   const selfFetch = state === undefined;
   // Nie odpytuj statusu, gdy moduł sieci jest wyłączony - przycisk i tak się
@@ -81,7 +82,7 @@ export function ConnectButton({
   const statusesQ = useConnectionStatuses(
     modules.connections_enabled && selfFetch && user && user.id !== userId ? [userId] : [],
   );
-  const resolved: ConnectionState = state ?? statusesQ.data?.get(userId) ?? NO_CONNECTION;
+  const resolved = state ?? statusesQ.data?.get(userId);
 
   const send = useSendConnectionRequest();
   const respond = useRespondToConnectionRequest();
@@ -99,7 +100,9 @@ export function ConnectButton({
   // z włączonym modułem (toggle admina w community_modules).
   if (!modules.connections_enabled) return null;
   if (!user || user.id === userId) return null;
-  if (selfFetch && statusesQ.isLoading) return null;
+  // Status nieznany: wczytuje się albo odczyt się nie udał. Zaproszenie do kogoś,
+  // kto już jest w sieci, skończyłoby się odmową.
+  if (!resolved) return null;
   // DB i tak odrzuci (polityka adresata / tenant / blokada) - nie serwujemy
   // przycisku, który może tylko pokazać odmowę.
   if (resolved.status === "none" && !resolved.canInvite) return null;
@@ -107,7 +110,7 @@ export function ConnectButton({
   const busy = send.isPending || respond.isPending || cancel.isPending || remove.isPending;
   const size = iconOnly ? "icon" : compact ? "sm" : "default";
   // Z podpisem ta sama wysokość, co „Napisz” z `DirectMessageButton` obok.
-  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel ? "h-8" : "";
+  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel || tall || !compact ? "h-8" : "";
   const labelClass = cn(compact && !showLabel && "hidden sm:inline");
   // Na liście osób zaproszenie powtarza się przy większości wierszy - pełne
   // wypełnienie robiło z niej ścianę koloru, głośniejszą od samych nazwisk.
@@ -239,7 +242,7 @@ export function ConnectButton({
   if (resolved.status === "pending_in") {
     return (
       <>
-        <div className={cn("flex items-center gap-1.5", className)}>
+        <div className={cn("flex items-center gap-1.5 pointer-coarse:min-h-11", className)}>
           <Button
             type="button"
             size={size}
@@ -322,38 +325,27 @@ export function ConnectButton({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-56 p-1.5">
-          <button
-            type="button"
-            disabled={startChat.isPending}
-            className="flex w-full items-center gap-2 rounded-[4px] px-2.5 py-2 text-sm hover:bg-muted disabled:opacity-50"
-            onClick={() => {
-              setConnectedOpen(false);
-              // Forma obiektowa (nie samo id): przy bramce eksperta
-              // useStartConversation otwiera ExpertRequestDialog przez bus
-              // i bierze z niej prefill odbiorcy. Wersja z gołym id otwierała
-              // ten dialog bez nazwy osoby.
-              startChat.mutate(
-                { peerId: userId, peerName: displayName },
-                {
-                  onSuccess: (conversationId) => openChatWindow({ conversationId }),
-                  onError: (err) => {
-                    const kind = classifyStartConversationError(err);
-                    // ExpertRequestDialog otwiera się z busa (useStartConversation) -
-                    // toast byłby duplikatem tej samej informacji.
-                    if (kind === "expertGate") return;
-                    if (kind === "tierDisabled") {
-                      toastChatTierUpsell(t);
-                      return;
-                    }
-                    toast.error(t("network.startError"));
+          {modules.chat_enabled && (
+            <button
+              type="button"
+              disabled={startChat.isPending}
+              className="flex w-full items-center gap-2 rounded-[4px] px-2.5 py-2 text-sm hover:bg-muted disabled:opacity-50"
+              onClick={() => {
+                setConnectedOpen(false);
+                // Obiekt, nie samo id: okno zapytania do eksperta bierze stąd nazwę osoby.
+                startChat.mutate(
+                  { peerId: userId, peerName: displayName },
+                  {
+                    onSuccess: (conversationId) => openChatWindow({ conversationId }),
+                    onError: (error) => toastStartConversationError(t, error),
                   },
-                },
-              );
-            }}
-          >
-            <MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden />
-            {t("network.messageAction")}
-          </button>
+                );
+              }}
+            >
+              <MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden />
+              {t("network.messageAction")}
+            </button>
+          )}
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-[4px] px-2.5 py-2 text-sm hover:bg-muted"

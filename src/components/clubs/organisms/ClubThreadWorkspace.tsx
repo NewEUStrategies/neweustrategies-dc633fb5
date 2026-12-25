@@ -151,6 +151,7 @@ export function ClubThreadWorkspace({
                 threadId={threadId}
                 lang={lang}
                 userId={userId}
+                canVote={summary.canContribute}
                 canCurate={summary.canCurate}
               />
             ) : active === "links" ? (

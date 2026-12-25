@@ -1,33 +1,22 @@
-// Edytor liczbowej puli „Zapytań do eksperta" (membership_tiers.features
-// .expert_request_quota) - dedykowana kontrolka w `TierCapabilitiesPanel`.
-// Edytuje ten sam string-draft co pole surowego JSON-a (reszta flag przechodzi
-// nietknięta), więc panel, cennik i bramka send_expert_request są zawsze zgodne.
-// Gdy warstwa ma chat_direct_gated (pisanie wprost, np. VIP), liczba nie ma
-// zastosowania - pokazujemy „bezpośrednio, bez limitu".
+// Miesięczna pula zapytań do eksperta w progu członkostwa. Draft JSON jest
+// wspólny z polem surowym, więc pozostałe flagi przechodzą nietknięte.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import type { Json } from "@/integrations/supabase/types";
+import { tierFeatureNumber } from "@/lib/billing/tiers";
 import { ensureI18n as ensureAdminMembershipI18n } from "@/lib/i18n-admin-membership";
 
-function parseDraft(value: string): Record<string, unknown> {
+type Flags = { [key: string]: Json | undefined };
+
+function parseDraft(value: string): Flags {
   try {
-    const parsed: unknown = JSON.parse(value || "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
+    const parsed = JSON.parse(value || "{}") as Json;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
-}
-
-function readQuota(raw: unknown): number {
-  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
-  if (typeof raw === "string" && raw.trim() !== "") {
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-  return 0;
 }
 
 export function ExpertRequestQuotaEditor({
@@ -44,10 +33,10 @@ export function ExpertRequestQuotaEditor({
   const { t } = useTranslation();
   const flags = useMemo(() => parseDraft(value), [value]);
   const direct = flags.chat_direct_gated === true;
-  const quota = readQuota(flags.expert_request_quota);
+  const quota = tierFeatureNumber(flags, "expert_request_quota");
 
   const setQuota = (next: number) => {
-    const draft: Record<string, unknown> = { ...flags };
+    const draft: Flags = { ...flags };
     if (!Number.isFinite(next) || next <= 0) delete draft.expert_request_quota;
     else draft.expert_request_quota = Math.min(Math.floor(next), 999);
     onChange(JSON.stringify(draft));

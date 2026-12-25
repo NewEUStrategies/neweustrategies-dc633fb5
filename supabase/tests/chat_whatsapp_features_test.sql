@@ -10,7 +10,7 @@
 --      zachowuje wszystko; nowe wiadomości znów widoczne.
 --   5. Znikające wiadomości: whitelist TTL, tylko członek rozmowy może
 --      ustawiać, expires_at stampowane, RLS ukrywa wygasłe natychmiast,
---      purge usuwa twardo razem z obiektem storage (głosówka).
+--      purge usuwa twardo, a plik (głosówka) oddaje do kasowania w magazynie.
 --   6. Głosówki: kind='audio' przechodzi CHECK-i, limit czasu trwania,
 --      podgląd listy bez nazwy pliku, allowlist bucketu z audio.
 --   7. Gwiazdki: prywatne per użytkownik, tenant/członkostwo w RLS,
@@ -369,10 +369,9 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM storage.objects
-    WHERE bucket_id = 'chat-attachments' AND name LIKE '%voice.webm'),
-  0,
-  'obiekt storage głosówki wyczyszczony kaskadą purge'
+  (SELECT reason FROM public.chat_attachment_gc_queue WHERE path LIKE '%voice.webm'),
+  'removed',
+  'plik głosówki trafia do kolejki kasowania w magazynie'
 );
 
 -- ── 7) Gwiazdki ─────────────────────────────────────────────────────────────

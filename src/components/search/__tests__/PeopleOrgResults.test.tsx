@@ -11,6 +11,9 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
+const h = vi.hoisted(() => ({ user: { id: "user-me" } as { id: string } | null }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user }) }));
+
 const item = (p: Partial<PeopleOrgItem>): PeopleOrgItem => ({
   kind: "person",
   id: "p1",
@@ -29,6 +32,16 @@ const item = (p: Partial<PeopleOrgItem>): PeopleOrgItem => ({
 describe("PeopleOrgResults", () => {
   beforeEach(() => {
     cleanup();
+    h.user = { id: "user-me" };
+  });
+
+  it("GOŚĆ trafia na publiczną stronę autora, bo karta /people jest za logowaniem", () => {
+    h.user = null;
+    renderWithQueryClient(<PeopleOrgResults items={[item({})]} lang="pl" />);
+    expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/author/jan-kowalski");
+    cleanup();
+    renderWithQueryClient(<PeopleOrgStrip items={[item({})]} lang="pl" onSeeAll={vi.fn()} />);
+    expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/author/jan-kowalski");
   });
 
   it("dzieli wyniki na sekcje Osoby i Organizacje", () => {
@@ -53,7 +66,7 @@ describe("PeopleOrgResults", () => {
     expect(screen.getByText("NATO")).toBeTruthy();
   });
 
-  it("osoba linkuje do huba autora, organizacja filtruje /search po termie", () => {
+  it("zalogowany trafia na kartę osoby, organizacja filtruje /search po termie", () => {
     const { container } = renderWithQueryClient(
       <PeopleOrgResults
         items={[item({}), item({ kind: "organization", id: "o1", label_pl: "NATO" })]}

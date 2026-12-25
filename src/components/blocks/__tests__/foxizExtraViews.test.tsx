@@ -9,12 +9,12 @@
 //    zmiana zdania ZASTĘPUJE głos zamiast dokładać drugi, skala z importu
 //    przycięta do 1..10,
 //  * przycisk logowania: gość dostaje link, zalogowany awatar/inicjał i
-//    wylogowanie przez klienta Supabase,
+//    wylogowanie wspólną ścieżką z `useAuth`,
 //  * polecane wpisy: wejście zapytania (strategia, limit, kategoria z
 //    kontekstu), odfiltrowanie bieżącego wpisu i przycięcie do 2..12.
 //
 // GRANICE. Atrapy tylko na brzegach: `useAuth` (jedyny AuthProvider żyje
-// w `__root`), `supabase.auth.signOut`, fabryka zapytania `more-posts`
+// w `__root`), fabryka zapytania `more-posts`
 // i licznika odsłon (warstwa danych - jej SQL ma własne testy). Kontekst wpisu, i18n bloku
 // i formatowanie dat są prawdziwe.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,17 +25,14 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
 const h = vi.hoisted(() => ({
   user: null as null | { email?: string; user_metadata?: Record<string, unknown> },
-  signOut: vi.fn(async () => ({ error: null })),
+  signOut: vi.fn(async () => {}),
   posts: [] as unknown[],
   queryInputs: [] as unknown[],
   views: null as number | null,
   viewCalls: [] as string[],
 }));
 
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user }) }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { signOut: () => h.signOut() } },
-}));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user, signOut: h.signOut }) }));
 vi.mock("@/lib/builder/postViewCountQuery", () => ({
   postViewCountQueryOptions: (id: string) => ({
     queryKey: ["views", id],
@@ -256,7 +253,7 @@ describe("LoginOutView - logowanie / wylogowanie", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
-  it("zalogowany: awatar z nazwą, a „Wyloguj” woła `signOut` klienta", async () => {
+  it("zalogowany: awatar z nazwą, a „Wyloguj” woła `signOut` z `useAuth`", async () => {
     h.user = {
       email: "anna@nes.test",
       user_metadata: { avatar_url: "https://cdn.test/a.jpg", display_name: "Anna" },

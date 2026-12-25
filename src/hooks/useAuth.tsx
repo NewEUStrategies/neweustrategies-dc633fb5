@@ -18,11 +18,14 @@ import {
   onSupabaseClientCreated,
   urlHasAuthParams,
 } from "@/integrations/supabase/sessionHint";
+import { endSession, withinSignOutLimit } from "@/integrations/supabase/endSession";
 import { hasAnonPersonalization, mergeAnonPersonalization } from "@/lib/personalization/anonMerge";
+import { activeUserId, setActiveUser } from "@/integrations/supabase/activeUser";
 import { AUTH_DEFAULTS, AUTH_SETTINGS_KEY } from "@/lib/authSettings";
 import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { clearReservedSpace } from "@/lib/dock/reservedSpace";
 import { useHydrating } from "@/lib/performance/hydrationIsland";
+import { onInteractionOrQuiet } from "@/lib/performance/interactionOrQuiet";
 
 export type Role = "super_admin" | "admin" | "editor" | "author" | "user";
 
@@ -68,6 +71,11 @@ export const SESSION_SETTLE_TIMEOUT_MS = 5_000;
  * wrócą później, role wskakują i guard przelicza się ponownie.
  */
 export const ROLE_SETTLE_TIMEOUT_MS = 8_000;
+
+const cleanUp = async (uid: string): Promise<void> => {
+  const { cleanUpBeforeSignOut } = await import("@/lib/auth/signOutCleanup");
+  await cleanUpBeforeSignOut(uid);
+};
 
 /**
  * Pusty zestaw ról jako JEDNA stała. `setRoles([])` z nową tablicą za każdym
@@ -353,8 +361,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }, 0);
     };
     const onAuthEvent = (event: AuthChangeEvent, s: Session | null) => {
-      setSession(s);
       const uid = s?.user?.id ?? null;
+      setActiveUser(uid);
+      setSession(s);
       // Gość od startu ma `sessionLoading` zamrożone na wartości z serwera
       // (STAŁA WARTOŚĆ KONTEKSTU). Pierwsza sesja kończy zamrożenie - od niej
       // kontekst zmienia się normalnie (`loading` czeka już tylko na role).
@@ -490,6 +499,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // hydrate. Initial auth settlement can wait; later identity changes
             // and logout remain urgent.
             answerSession();
+            setActiveUser(data.session?.user?.id ?? null);
             startTransition(() => {
               setSession(data.session);
               ensureContext(data.session?.user?.id ?? null);
@@ -527,6 +537,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Porządki przy wylogowaniu muszą zadziałać także bez sieci, więc ich moduł
+  // czeka w pamięci, zanim ktoś naciśnie „Wyloguj".
+  const signedInId = session?.user.id;
+  useEffect(() => {
+    if (!signedInId) return;
+    return onInteractionOrQuiet(
+      () => void import("@/lib/auth/signOutCleanup").catch(() => undefined),
+    );
+  }, [signedInId]);
+
   const signOut = useCallback(async () => {
     // Resolve the admin-configured post-logout destination BEFORE clearing the
     // cache (the bulk settings map is almost always already cached, so this is
@@ -540,13 +560,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* settings unavailable - fall back to the homepage */
     }
-    await supabase.auth.signOut();
+    const uid = activeUserId();
+    if (uid) await withinSignOutLimit(cleanUp(uid));
+    await endSession();
     // Rezerwacja dolnej krawędzi jest odtwarzana PRZED pierwszym malowaniem
     // z zapamiętanej wysokości paska doku (`lib/dock/reservedSpace.ts`).
     // Po wylogowaniu paska nie ma, więc znacznik musi zniknąć razem z sesją -
     // inaczej każda następna strona dostałaby pas pustego miejsca pod niczym.
     // To jedyne miejsce w kodzie, które wie o wylogowaniu.
     clearReservedSpace();
+    setActiveUser(null);
     setSession(null);
     setRoles(NO_ROLES);
     setTenantId(null);

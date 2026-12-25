@@ -53,6 +53,7 @@ vi.mock("sonner", () => ({ toast: { error: h.toastError, success: h.toastSuccess
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { clubPl } from "@/lib/i18n-club";
+import { directMessagePl } from "@/lib/i18n-direct-message";
 import { expertRequestPl } from "@/lib/i18n-expert-request";
 import { onOpenChatWindow } from "@/lib/chat/chatDockBus";
 import { __resetDraftsForTests, getDraft, setDraft } from "@/lib/chat/drafts";
@@ -65,7 +66,7 @@ import {
   groupConversationView,
   messageRow,
   ok,
-  participantRow,
+  conversationMember,
   peerProfile,
 } from "@/test/chat/fixtures";
 import { supabaseFromStub } from "@/test/supabase/chain";
@@ -73,6 +74,7 @@ import { supabaseRpcStub } from "@/test/supabase/rpc";
 import { ClubThreadChatActions } from "../molecules/ClubThreadChatActions";
 
 const share = chatPl.chat.threadShare;
+const startRefusal = directMessagePl.directMessage.refusal;
 const SEND = clubPl.club.chatBridge.send;
 const CIRCLE = clubPl.club.chatBridge.circle;
 const ME = "user-me";
@@ -92,7 +94,7 @@ function direct(id: string, peerId: string, archived = false): ConversationView 
   return conversationView({
     conversation: { id, direct_key: `tenant-alfa:${ME}:${peerId}` },
     me: { archived_at: archived ? "2026-08-18T10:00:00.000Z" : null },
-    peers: [participantRow({ conversation_id: id, user_id: peerId })],
+    peers: [conversationMember({ user_id: peerId })],
   });
 }
 
@@ -172,6 +174,11 @@ beforeEach(() => {
   rpc().setData("get_chat_peers", [ANNA, EWA]);
   rpc().setData("get_or_create_direct_conversation", "conv-zofia");
   rpc().setData("create_group_conversation", "conv-krag");
+  rpc().setData("my_chat_access", {
+    module_enabled: true,
+    can_start: true,
+    can_reach_gated: true,
+  });
   setMessages(() => ok(messageRow({ id: "msg-nowa", sender_id: ME })));
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
@@ -356,9 +363,7 @@ describe("lista odbiorców", () => {
       direct("conv-anna", ANNA.id),
       groupConversationView({
         conversation: { id: "conv-duzy", title: "Duży krąg" },
-        peers: Array.from({ length: 250 }, (_, i) =>
-          participantRow({ conversation_id: "conv-duzy", user_id: `user-${i}` }),
-        ),
+        peers: Array.from({ length: 250 }, (_, i) => conversationMember({ user_id: `user-${i}` })),
       }),
     ]);
     await openShare();
@@ -453,8 +458,9 @@ describe("wysłanie do osoby bez rozmowy", () => {
   });
 
   it.each([
-    ["chat: recipient is not in your network", chatPl.chat.notInNetwork],
-    ["Failed to fetch", chatPl.chat.startError],
+    ["chat: recipient is not in your network", startRefusal.notInNetwork],
+    ["chat: module disabled", startRefusal.moduleDisabled],
+    ["Failed to fetch", startRefusal.generic],
   ])("„%s” ma własne zdanie, a okno zostaje do wyboru kogoś innego", async (text, shown) => {
     rpc().setResponse("get_or_create_direct_conversation", refusal(text));
     await openShare();
@@ -473,18 +479,18 @@ describe("odmowa i awaria wysyłki", () => {
       await openShare();
       fireEvent.click(screen.getByRole("button", { name: /Anna Rozmówczyni/ }));
       await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
-      expect(h.toastError).toHaveBeenCalledWith(share.refused);
+      expect(h.toastError).toHaveBeenCalledWith(chatPl.chat.recipientUnavailable);
       expect(getDraft(ME, "conv-anna")).toBe("");
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     },
   );
 
-  it("odmowa w kręgu mówi o kręgu, a fokus zostaje na wybranym wierszu", async () => {
+  it("odmowa w kręgu mówi raz, a fokus zostaje na wybranym wierszu", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     setMessages(async () => {
       await gate;
-      return refusal("chat: blocked");
+      return refusal("chat: module disabled");
     });
     await openShare();
     const row = screen.getByRole("button", { name: /Krąg budżetowy/ });
@@ -495,7 +501,7 @@ describe("odmowa i awaria wysyłki", () => {
     await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "true"));
     expect(row).toBeEnabled();
     release();
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(share.refusedCircle));
+    await waitFor(() => expect(h.toastError.mock.calls).toEqual([[chatPl.chat.moduleDisabled]]));
     await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "false"));
     expect(row).toHaveFocus();
   });
@@ -585,7 +591,7 @@ describe("krąg roboczy z wątku", () => {
     expect(titleField()).toHaveAccessibleDescription(
       `${share.circleHint}\n${share.circleFirstMessage}`,
     );
-    expect([...new Set(rpc().names())]).toEqual(["search_chat_contacts"]);
+    expect(new Set(rpc().names())).toEqual(new Set(["my_chat_access", "search_chat_contacts"]));
   });
 
   it("wątek zamknięty proponuje nazwę neutralną, Chatham dokłada przypomnienie", async () => {
@@ -645,8 +651,7 @@ describe("krąg roboczy z wątku", () => {
   it.each([
     // Limit tempa ogłasza wysyłka; szkic czeka w otwartym kręgu.
     ["limit tempa", "chat: rate limited", chatPl.chat.rateLimited, `${TITLE}\n${LINK}`],
-    // Przy odmowie szkicu nie ma, więc komunikat nie może o nim mówić.
-    ["odmowa", "chat: blocked", share.refusedCircle, ""],
+    ["wyłączony czat", "chat: module disabled", chatPl.chat.moduleDisabled, `${TITLE}\n${LINK}`],
   ])("%s przy pierwszej wiadomości: jeden komunikat", async (_name, error, text, draft) => {
     setMessages(() => refusal(error));
     fireEvent.click(await openCircle());

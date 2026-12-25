@@ -756,7 +756,45 @@ BEGIN
     NOT pg_temp.write_as(jan,
       'UPDATE public.messages SET body = ''przejete'' WHERE id = ''9c000000-0000-0000-0000-000000000002'''),
     'nie da sie zmienic tresci cudzej wiadomosci we wlasnej rozmowie');
+  PERFORM pg_temp.assert(
+    pg_temp.write_error_as(jan,
+      'INSERT INTO public.messages (conversation_id, tenant_id, sender_id, body, created_at) VALUES ('
+      || '''9a000000-0000-0000-0000-0000000000a1'', ''11111111-1111-1111-1111-111111111111'', '''
+      || jan || ''', ''Wiadomosc z przyszlosci.'', now() + interval ''1 year'')')
+      LIKE '%permission denied%',
+    'nadawca nie ustawia czasu wiadomosci');
 END $$;
+
+-- ROLA NIE OTWIERA CUDZYCH ROZMOW. Jan dostaje na chwile kazda role redakcji
+-- i nadal widzi dokladnie to, co zwykly uczestnik.
+INSERT INTO public.user_roles (user_id, role, tenant_id)
+SELECT 'a0000000-0000-0000-0000-0000000000a1', r::public.app_role, '11111111-1111-1111-1111-111111111111'
+  FROM unnest(ARRAY['admin', 'editor', 'author']) AS r;
+DO $$
+DECLARE
+  jan uuid := 'a0000000-0000-0000-0000-0000000000a1';
+BEGIN
+  PERFORM pg_temp.assert(
+    pg_temp.count_as(jan, 'SELECT 1 WHERE public.has_role(auth.uid(), ''admin'')') = 1,
+    'kontrola: rola administratora naprawde zostala nadana');
+  PERFORM pg_temp.assert(
+    pg_temp.count_as(jan,
+      'SELECT 1 FROM public.messages WHERE conversation_id = ''9a000000-0000-0000-0000-0000000000a2''') = 0,
+    'administrator nie czyta wiadomosci rozmowy, w ktorej nie uczestniczy');
+  PERFORM pg_temp.assert(
+    pg_temp.count_as(jan, 'SELECT 1 FROM public.conversations') = 1,
+    'administrator nie widzi cudzych rozmow ani ich podgladu');
+  PERFORM pg_temp.assert(
+    NOT pg_temp.write_as(jan,
+      'UPDATE public.messages SET body = ''przeredagowane'' WHERE id = ''9c000000-0000-0000-0000-000000000004'''),
+    'administrator nie zmienia tresci cudzej wiadomosci');
+  PERFORM pg_temp.assert(
+    NOT pg_temp.write_as(jan,
+      'DELETE FROM public.conversations WHERE id = ''9a000000-0000-0000-0000-0000000000a2'''),
+    'administrator nie kasuje cudzej rozmowy');
+END $$;
+DELETE FROM public.user_roles WHERE user_id = 'a0000000-0000-0000-0000-0000000000a1'
+  AND role IN ('admin', 'editor', 'author');
 
 \echo '== conversations =='
 -- Chwilowy GRANT INSERT jest tu CZESCIA DOWODU, a nie ulatwieniem. Na
@@ -805,8 +843,9 @@ DECLARE
   basia uuid := 'b0000000-0000-0000-0000-0000000000b1';
 BEGIN
   PERFORM pg_temp.assert(
-    pg_temp.count_as(jan, 'SELECT 1 FROM public.conversation_participants') = 2,
-    'uczestnik widzi obie strony WYLACZNIE swojej rozmowy');
+    pg_temp.count_as(jan, 'SELECT 1 FROM public.conversation_participants') = 1
+    AND pg_temp.count_as(zofia, 'SELECT 1 FROM public.conversation_participants') = 2,
+    'uczestnik widzi WYLACZNIE wlasny wiersz: cudze archiwum, wyciszenie i czas czyszczenia sa prywatne');
   PERFORM pg_temp.assert(
     pg_temp.count_as(jan,
       'SELECT 1 FROM public.conversation_participants WHERE conversation_id = ''9a000000-0000-0000-0000-0000000000a2''') = 0,
@@ -881,26 +920,6 @@ BEGIN
 END $$;
 REVOKE INSERT, UPDATE, DELETE ON public.conversation_participants FROM authenticated;
 REVOKE INSERT, UPDATE, DELETE ON public.conversation_nicknames FROM authenticated;
-
--- POTWIERDZENIA ODCZYTU. Wylaczenie ich ma UKRYWAC wiersz peera, a nie tylko
--- przestac go rysowac w UI - inaczej „nie pokazuj, ze przeczytalem" byloby
--- ozdoba. Wiersz WLASNY zostaje widoczny zawsze (galaz `user_id = auth.uid()`).
-INSERT INTO public.notification_preferences (user_id, tenant_id, read_receipts_enabled) VALUES
-  ('c0000000-0000-0000-0000-0000000000c1', '11111111-1111-1111-1111-111111111111', false);
-DO $$
-DECLARE
-  jan   uuid := 'a0000000-0000-0000-0000-0000000000a1';
-  zofia uuid := 'c0000000-0000-0000-0000-0000000000c1';
-BEGIN
-  PERFORM pg_temp.assert(
-    pg_temp.count_as(jan, 'SELECT 1 FROM public.conversation_participants') = 1,
-    'gdy druga strona wylaczy potwierdzenia odczytu, jej wiersz uczestnika ZNIKA z widoku');
-  PERFORM pg_temp.assert(
-    pg_temp.count_as(zofia,
-      'SELECT 1 FROM public.conversation_participants WHERE user_id = ''' || zofia || '''') = 2,
-    'wlasne wiersze uczestnika zostaja widoczne mimo wylaczonych potwierdzen');
-END $$;
-DELETE FROM public.notification_preferences WHERE user_id = 'c0000000-0000-0000-0000-0000000000c1';
 
 \echo '== message_reactions i message_stars =='
 DO $$

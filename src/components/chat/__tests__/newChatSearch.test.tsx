@@ -4,9 +4,9 @@
 // od „Nowa wiadomość" do otwartego wątku.
 //
 // CO JEST PRZEDMIOTEM DOWODU:
-//   - pusta fraza pokazuje PODPOWIEDŹ KATALOGU, a nie „nie znaleziono osób"
-//     (użytkownik, który jeszcze nic nie wpisał, nie może dostać werdyktu
-//     o nieistniejącej frazie) i nie miga tym komunikatem przed odpowiedzią,
+//   - pusta sieć kontaktów, brak trafień i AWARIA to trzy różne komunikaty,
+//     a z pustego wyniku prowadzi droga do katalogu osób i do swojej sieci,
+//   - lista ucięta limitem mówi, ile osób zostało poza nią,
 //   - wpisana fraza leci do wyszukiwarki odbiorców `search_chat_contacts`
 //     PRZYCIĘTA, z limitem 30 - bez argumentu tenanta i bez argumentu
 //     użytkownika, bo zakres liczy serwer,
@@ -35,6 +35,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import "@/lib/i18n-expert-request";
 import { chatPl } from "@/lib/i18n-chat";
+import { directMessagePl } from "@/lib/i18n-direct-message";
 import { expertRequestPl } from "@/lib/i18n-expert-request";
 import { CHAT_IDS, chatContactHit, ok, peerProfileMap, peerProfile } from "@/test/chat/fixtures";
 import { chatKeys } from "@/lib/chat/keys";
@@ -45,6 +46,7 @@ const h = vi.hoisted(() => ({
   /** Bramki opóźniające ODPOWIEDŹ RPC (samo wywołanie zapisuje się od razu). */
   gates: {} as Record<string, Promise<void> | undefined>,
   online: new Set<string>() as ReadonlySet<string>,
+  modules: { connections_enabled: true },
   toastError: [] as Array<{ message: unknown; options: unknown }>,
 }));
 
@@ -75,6 +77,11 @@ vi.mock("@/hooks/useAuth", () => ({
 }));
 
 vi.mock("@/lib/chat/presence", () => ({ useOnlineUsers: () => h.online }));
+vi.mock("@/lib/community/useCommunityModules", () => ({ useCommunityModules: () => h.modules }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
+}));
 
 vi.mock("sonner", () => ({
   toast: {
@@ -88,10 +95,13 @@ vi.mock("sonner", () => ({
 import { supabaseRpcStub } from "@/test/supabase/rpc";
 import { subscribeExpertRequestDialog } from "@/lib/chat/expertRequestDialogBus";
 import { EXPERT_GATE_SENTINELS } from "@/lib/chat/startConversationErrors";
+import { ContactSearch } from "../ContactSearch";
 import { NewChatSearch } from "../NewChatSearch";
 import { DemoBotListItem } from "../DemoBotListItem";
 
 const t = chatPl.chat;
+const contacts = chatPl.chat.contacts;
+const refusal = directMessagePl.directMessage.refusal;
 const gateDict = expertRequestPl.expertRequest.chatGate;
 
 /** Trzy zmyślone osoby z sieci kontaktów wołającego. */
@@ -190,6 +200,7 @@ beforeEach(() => {
   h.rpc.setData("get_or_create_direct_conversation", CHAT_IDS.conversation);
   h.gates = {};
   h.online = new Set<string>();
+  h.modules = { connections_enabled: true };
   h.toastError = [];
 });
 
@@ -197,31 +208,85 @@ afterEach(() => {
   cleanup();
 });
 
+describe("ContactSearch - pomijanie członków kręgu", () => {
+  const circle = Array.from({ length: 30 }, (_, i) => `user-circle-${i}`);
+  const renderExcluding = (outside: ChatContactHit[]) => {
+    const everyone = [...circle.map((id) => chatContactHit({ id, display_name: id })), ...outside];
+    rpcStub().setResponse("search_chat_contacts", (call) =>
+      ok(
+        everyone
+          .slice(0, Number(call.arg("p_limit")))
+          .map((hit) => ({ ...hit, total_count: everyone.length })),
+      ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ContactSearch
+          excludeIds={new Set(circle)}
+          renderPerson={(_person, content) => <button type="button">{content}</button>}
+        />
+      </QueryClientProvider>,
+    );
+  };
+
+  it("pierwsza porcja z samych członków nie zasłania osób, które da się dodać", async () => {
+    renderExcluding([ZOFIA, JAN]);
+    expect(await personRow("Zofia Testowa")).toBeInTheDocument();
+    expect(resultRows()).toHaveLength(2);
+    expect(screen.queryByText(contacts.allInCircle)).toBeNull();
+    // Nikogo nie ucięto, więc licznik „Pokazujemy 2 z 32" kłamałby.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("gdy naprawdę wszyscy są już w kręgu, mówi to wprost", async () => {
+    renderExcluding([]);
+    expect(await screen.findByText(contacts.allInCircle)).toBeInTheDocument();
+  });
+});
+
 describe("NewChatSearch - pusta fraza", () => {
-  it("bez wpisanej frazy pokazuje podpowiedź katalogu, a NIE werdykt o pustym wyniku", async () => {
+  it("pusta sieć kontaktów mówi o sieci, a NIE o frazie, której nikt nie wpisał", async () => {
     renderSearch();
 
-    expect(await screen.findByText(chatPl.people.emptyDirectory)).toBeInTheDocument();
-    // „Nie znaleziono osób dla tej frazy" przy pustym polu byłoby kłamstwem -
-    // żadna fraza jeszcze nie padła.
-    expect(screen.queryByText(chatPl.people.empty)).toBeNull();
+    expect(await screen.findByText(contacts.none)).toBeInTheDocument();
+    expect(screen.queryByText(contacts.noMatch)).toBeNull();
     expect(resultRows()).toHaveLength(0);
   });
 
-  it("zanim serwer odpowie, komunikat o pustym katalogu NIE miga", async () => {
+  it("z pustej listy prowadzi droga do katalogu osób i do swojej sieci", async () => {
+    renderSearch();
+    expect(await screen.findByRole("link", { name: contacts.findPeople })).toHaveAttribute(
+      "href",
+      "/people",
+    );
+    expect(screen.getByRole("link", { name: contacts.myNetwork })).toHaveAttribute(
+      "href",
+      "/network",
+    );
+    expect(smallTouchTargets(document.body)).toEqual([]);
+  });
+
+  it("przy wyłączonym module kontaktów nie ma odnośnika do strony, której nie ma", async () => {
+    h.modules = { connections_enabled: false };
+    renderSearch();
+    expect(await screen.findByRole("link", { name: contacts.findPeople })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: contacts.myNetwork })).toBeNull();
+  });
+
+  it("zanim serwer odpowie, komunikat o pustej sieci NIE miga", async () => {
     const gate = deferred();
     h.gates.search_chat_contacts = gate.promise;
 
     renderSearch();
 
     // Stan wczytywania nie ma prawa udawać werdyktu - inaczej każde otwarcie
-    // „Nowej wiadomości" błyska „katalog jest pusty".
-    expect(screen.queryByText(chatPl.people.emptyDirectory)).toBeNull();
-    expect(screen.queryByText(chatPl.people.empty)).toBeNull();
+    // „Nowej wiadomości" błyska „nie masz nikogo w sieci".
+    expect(screen.queryByText(contacts.none)).toBeNull();
+    expect(screen.queryByText(contacts.noMatch)).toBeNull();
     expect(resultRows()).toHaveLength(0);
 
     gate.open();
-    expect(await screen.findByText(chatPl.people.emptyDirectory)).toBeInTheDocument();
+    expect(await screen.findByText(contacts.none)).toBeInTheDocument();
   });
 
   it("pole startuje puste i jest opisane dla czytnika ekranu", () => {
@@ -308,31 +373,35 @@ describe("NewChatSearch - zapytanie do wyszukiwarki odbiorców", () => {
 
     typePhrase("nieistniejąca fraza");
 
-    expect(await screen.findByText(chatPl.people.empty)).toBeInTheDocument();
-    expect(screen.queryByText(chatPl.people.emptyDirectory)).toBeNull();
+    expect(await screen.findByText(contacts.noMatch)).toBeInTheDocument();
+    expect(screen.queryByText(contacts.none)).toBeNull();
     expect(resultRows()).toHaveLength(0);
   });
 
-  // DEFEKT PRODUKCYJNY.
-  // ZŁAMANY KONTRAKT: gdy `search_chat_contacts` ODMÓWI (błąd bazy, brak
-  // uprawnień, awaria sieci), `usePeopleSearch` oddaje `data === undefined`,
-  // komponent czyta `peopleQ.data ?? []` i renderuje DOKŁADNIE ten sam ekran
-  // co pusty wynik: „Nie znaleziono osób dla tej frazy". Użytkownik dostaje
-  // fałszywy werdykt o swojej sieci kontaktów zamiast informacji o awarii,
-  // więc nie ponawia próby - a wyszukiwarka wygląda na sprawną.
-  // OCZEKIWANY KONTRAKT: przy `peopleQ.isError` komponent pokazuje komunikat
-  // awarii (w słowniku jest już `people.loadError` + `people.retry`) i NIE
-  // pokazuje komunikatu o pustym wyniku.
-  it.fails("odmowa serwera nazywa AWARIĘ, a nie brak osób w sieci kontaktów", async () => {
+  it("lista ucięta limitem mówi, ile osób jest poza nią, a pełna milczy", async () => {
+    contactsByQuery({
+      "": [ZOFIA, JAN].map((person) => ({ ...person, total_count: 124 })),
+      Zofia: [{ ...ZOFIA, total_count: 1 }],
+    });
+    renderSearch();
+    await personRow("Zofia Testowa");
+    expect(screen.getByRole("status")).toHaveTextContent("Pokazano 2 z 124");
+
+    typePhrase("Zofia");
+    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+  });
+
+  it("odmowa serwera nazywa AWARIĘ i daje ponowić, zamiast mówić o braku osób", async () => {
     rpcStub().setError("search_chat_contacts", "chat: contacts search failed", "P0001");
     renderSearch();
 
-    typePhrase("Zofia");
+    expect(await screen.findByRole("alert")).toHaveTextContent(contacts.loadError);
+    expect(screen.queryByText(contacts.none)).toBeNull();
 
-    // Stan, w którym komponent się dziś zatrzymuje po odmowie serwera:
-    await screen.findByText(chatPl.people.empty);
-    // ...i tu pada kontrakt - awaria jest nieodróżnialna od pustego wyniku.
-    expect(screen.queryByText(chatPl.people.loadError)).not.toBeNull();
+    contactsByQuery({ "": [ZOFIA] });
+    fireEvent.click(screen.getByRole("button", { name: contacts.retry }));
+    expect(await personRow("Zofia Testowa")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -380,7 +449,7 @@ describe("NewChatSearch - otwieranie rozmowy", () => {
     fireEvent.click(await personRow("Zofia Testowa"));
 
     await waitFor(() => expect(h.toastError).toHaveLength(1));
-    expect(h.toastError[0].message).toBe(t.notInNetwork);
+    expect(h.toastError[0].message).toBe(refusal.notInNetwork);
     expect(onOpened).not.toHaveBeenCalled();
     // Nieudane otwarcie nie może kosztować wyniku wyszukiwania.
     expect(await personRow("Zofia Testowa")).toBeInTheDocument();
@@ -395,7 +464,7 @@ describe("NewChatSearch - otwieranie rozmowy", () => {
     fireEvent.click(await personRow("Zofia Testowa"));
 
     await waitFor(() => expect(h.toastError).toHaveLength(1));
-    expect(h.toastError[0].message).toBe(t.startError);
+    expect(h.toastError[0].message).toBe(refusal.generic);
     expect(onOpened).not.toHaveBeenCalled();
   });
 
@@ -506,14 +575,15 @@ describe("DemoBotListItem", () => {
     expect(screen.getByRole("button", { name: t.demoBot.openAria })).toBeInTheDocument();
   });
 
-  it("stan AKTYWNY wyróżnia wiersz tłem, a nieaktywny zostaje przy podświetleniu na najechanie", () => {
+  it("otwarta rozmowa jest ogłoszona i wyróżniona tłem, pozostałe reagują na najechanie", () => {
     const { rerender } = render(<DemoBotListItem active={true} onOpen={vi.fn()} />);
     const active = screen.getByRole("button", { name: t.demoBot.openAria });
-    expect(active.className).toContain("bg-muted");
+    expect(active).toHaveAttribute("aria-current", "true");
     expect(active.className).not.toContain("hover:bg-muted/60");
 
     rerender(<DemoBotListItem active={false} onOpen={vi.fn()} />);
     const inactive = screen.getByRole("button", { name: t.demoBot.openAria });
+    expect(inactive).not.toHaveAttribute("aria-current");
     expect(inactive.className).toContain("hover:bg-muted/60");
   });
 

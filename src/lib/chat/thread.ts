@@ -63,7 +63,11 @@ export function orderThreadMessages(
     seen.add(message.id);
     ordered.push(message);
   }
-  return ordered.sort(compareByCreatedAtThenId);
+  // Wiadomość w drodze stoi na końcu: miejsce da jej dopiero czas serwera, późniejszy
+  // niż wszystko, co już jest w bazie. Inaczej potwierdzona przeskakiwałaby następną.
+  return ordered.sort(
+    (a, b) => Number(!!a.pending) - Number(!!b.pending) || compareByCreatedAtThenId(a, b),
+  );
 }
 
 /** Porządek wątku: rosnąco po `created_at`, remis po `id`. */
@@ -81,18 +85,6 @@ export interface UnreadSnapshot {
   readonly conversationId: string;
   readonly count: number;
   readonly lastReadAt: string | null;
-}
-
-/**
- * Czy migawka wymaga odświeżenia (wątek się zmienił). Dock przełącza rozmowę
- * BEZ remountu, więc bez tego testu separator „nieprzeczytane" zostałby
- * z poprzedniego wątku.
- */
-export function needsUnreadSnapshot(
-  current: UnreadSnapshot | null,
-  conversationId: string,
-): boolean {
-  return current?.conversationId !== conversationId;
 }
 
 /**
@@ -118,22 +110,6 @@ export function firstUnreadMessageId(
     }
   }
   return null;
-}
-
-/**
- * Ścieżki załączników do JEDNEGO wywołania podpisów batch. Wiersze usunięte
- * (tombstone) i optymistyczne są pomijane: pierwsze nie mają już obiektu
- * w storage (trigger go sprząta), drugie jeszcze nie przeszły przez insert,
- * więc próba podpisu skończyłaby się błędem storage RLS zamiast podglądu.
- */
-export function attachmentPathsOf(messages: ReadonlyArray<ChatMessage>): string[] {
-  const paths: string[] = [];
-  for (const message of messages) {
-    if (message.attachment_path && !message.deleted_at && !message.pending) {
-      paths.push(message.attachment_path);
-    }
-  }
-  return paths;
 }
 
 // --- rejestr piszących ------------------------------------------------------
@@ -231,16 +207,6 @@ export function headerSubtitle(params: {
   return { kind: "direct", online: !!peerId && onlineIds.has(peerId) };
 }
 
-/** Ilu rozmówców jest online (dymek presence w nagłówku i na avatarze). */
-export function countOnline(
-  peerIds: ReadonlyArray<string>,
-  onlineIds: ReadonlySet<string>,
-): number {
-  let online = 0;
-  for (const id of peerIds) if (onlineIds.has(id)) online += 1;
-  return online;
-}
-
 /**
  * Nazwa AUTORA wiadomości - dla etykiet nadawcy w kręgu, cytatów odpowiedzi
  * i podglądu przekazywania. Kolejność pierwszeństwa jest tu kontraktem
@@ -304,30 +270,6 @@ export function nextJumpStep(params: {
   if (!params.hasNextPage || params.pagesLeft <= 0) return "fail";
   if (params.isFetchingNextPage) return "wait";
   return "fetch";
-}
-
-// --- werdykty serwera -------------------------------------------------------
-
-/**
- * Klucz i18n komunikatu dla NIEUDANEJ wysyłki - albo null, gdy komunikatu być
- * NIE MA.
- *
- * Cisza jest tu świadoma i jest regułą produktową, nie przeoczeniem: dymek
- * wiadomości sam przechodzi w stan „nie udało się wysłać" z akcją ponowienia,
- * więc toast dokłada wartość TYLKO wtedy, gdy tłumaczy przyczynę, której z
- * dymka nie da się odczytać - blokadę albo niedostępność odbiorcy. Limit tempa
- * ogłasza już `useSendMessage`, dla każdego miejsca wysyłki.
- * Ogólny toast „coś nie wyszło" przy każdej awarii sieci to hałas nad
- * komunikatem, który już jest na ekranie.
- *
- * Dopasowanie idzie po FRAGMENCIE komunikatu serwera, bo te napisy pochodzą
- * z `RAISE EXCEPTION` w triggerach i RPC (`chat: blocked`,
- * `recipient unavailable`) i PostgREST owija je własnym kontekstem.
- */
-export function sendErrorMessageKey(message: string): string | null {
-  if (message.includes("chat: blocked")) return "chat.block.sendBlocked";
-  if (message.includes("recipient unavailable")) return "chat.recipientUnavailable";
-  return null;
 }
 
 // --- profile reagujących ----------------------------------------------------

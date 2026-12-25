@@ -1,7 +1,7 @@
 // Sekcja "Osoby i organizacje": premium karty ekspertów/autorów (avatar,
 // rola, znacznik weryfikacji, dorobek) i organizacji (publikacje w archiwum).
-// Osoba prowadzi do huba /author/<slug>, organizacja filtruje /search po
-// termie. Prezentacyjny - dane dostarcza searchPeopleOrgsQueryOptions.
+// Osoba prowadzi do swojego profilu, organizacja filtruje /search po termie.
+// Prezentacyjny - dane dostarcza searchPeopleOrgsQueryOptions.
 import { useTranslation } from "react-i18next";
 // BadgeCheck/Building2 nie istnieją w shim pakietu ikon - trasa /search
 // również importuje te "jednorazowe" ikony bezpośrednio z lucide-react.
@@ -9,6 +9,8 @@ import { BadgeCheck, Building2 } from "lucide-react";
 import { FileText, User, Users } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
 import { MessageOrConnectButton } from "@/components/network/MessageOrConnectButton";
+import { useAuth } from "@/hooks/useAuth";
+import { profileHref } from "@/lib/profile/profileHref";
 import type { PeopleOrgItem } from "@/lib/queries/archives";
 
 interface Props {
@@ -26,9 +28,13 @@ function itemSublabel(it: PeopleOrgItem, lang: "pl" | "en"): string | null {
   );
 }
 
-function hrefFor(it: PeopleOrgItem): string {
-  if (it.kind === "person") return `/people/${it.slug ?? it.id}`;
-  return `/search?org=${encodeURIComponent(it.id)}`;
+/**
+ * Karta /people jest za logowaniem, a gość dostaje tu wyłącznie autorów, którzy
+ * mają publiczną stronę - tam więc prowadzi jego odnośnik.
+ */
+function hrefFor(it: PeopleOrgItem, signedIn: boolean): string {
+  if (it.kind === "organization") return `/search?org=${encodeURIComponent(it.id)}`;
+  return profileHref({ slug: it.slug ?? it.id, isAuthor: !signedIn && it.slug !== null });
 }
 
 function PersonAvatar({ it, lang }: { it: PeopleOrgItem; lang: "pl" | "en" }) {
@@ -77,11 +83,12 @@ function OrgAvatar({ it, lang }: { it: PeopleOrgItem; lang: "pl" | "en" }) {
 
 function Card({ it, lang }: { it: PeopleOrgItem; lang: "pl" | "en" }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const sub = itemSublabel(it, lang);
   return (
     <li className="relative">
       <AppLink
-        href={hrefFor(it)}
+        href={hrefFor(it, user !== null)}
         className="group flex h-full items-start gap-3 rounded-xl border border-border/60 bg-card p-4 pr-14 transition-colors hover:border-brand"
       >
         {it.kind === "person" ? (
@@ -131,6 +138,7 @@ function Card({ it, lang }: { it: PeopleOrgItem; lang: "pl" | "en" }) {
  *  pigułki z avatarem/logotypem + przejście do pełnej sekcji. */
 export function PeopleOrgStrip({ items, lang, onSeeAll }: Props & { onSeeAll: () => void }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   if (items.length === 0) return null;
   return (
     <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
@@ -149,7 +157,7 @@ export function PeopleOrgStrip({ items, lang, onSeeAll }: Props & { onSeeAll: ()
         {items.map((it) => (
           <li key={`${it.kind}-${it.id}`}>
             <AppLink
-              href={hrefFor(it)}
+              href={hrefFor(it, user !== null)}
               className="group inline-flex items-center gap-2 rounded-[6px] border border-border bg-card py-1 pl-1 pr-3 text-xs transition-colors hover:border-brand"
             >
               {it.kind === "person" && it.avatarUrl ? (

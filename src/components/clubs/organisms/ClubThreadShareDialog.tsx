@@ -18,13 +18,12 @@ import {
 } from "@/components/ui/dialog";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
 import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
-import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
+import { toastStartConversationError } from "@/lib/chat/startConversationToast";
 import type { ChatContactHit } from "@/lib/chat/types";
 import { usePeopleSearch, useStartConversation } from "@/lib/chat/useConversations";
 import { useConversationTargets } from "@/lib/chat/useConversationTargets";
 import type { ThreadShare } from "@/lib/clubs/threadChatShare";
 import { useThreadShareSend } from "@/lib/clubs/useThreadShareSend";
-import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import "@/lib/i18n-chat";
 
@@ -39,7 +38,6 @@ export function ClubThreadShareDialog({
   onOpenChange: (open: boolean) => void;
   share: ThreadShare;
 }) {
-  ensureExpertRequestI18n();
   const { t } = useTranslation();
 
   return (
@@ -125,24 +123,15 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
         peerAvatar: person.avatar_url,
       });
     } catch (error) {
-      const kind = classifyStartConversationError(error);
-      if (kind === "expertGate") {
-        // Okno zapytania do eksperta otwiera `useStartConversation` - to ma
-        // zejść mu z drogi, bez drugiej informacji o tym samym.
-        onClose();
-      } else if (kind === "tierDisabled") toastChatTierUpsell(t);
-      else if (kind === "notInNetwork") toast.error(t("chat.notInNetwork"));
-      else if (kind === "refused") toast.error(t("chat.threadShare.refused"));
-      else if (kind === "rateLimited") toast.error(t("chat.rateLimited"));
-      else toast.error(t("chat.startError"));
+      // Okno zapytania do eksperta otwiera `useStartConversation` - to ma zejść
+      // mu z drogi, bez drugiej informacji o tym samym.
+      if (classifyStartConversationError(error) === "expertGate") onClose();
+      else toastStartConversationError(t, error);
       return null;
     }
   };
 
-  const shareTo = async (
-    refusedText: string,
-    resolveConversation: () => Promise<string | null>,
-  ): Promise<void> => {
+  const shareTo = async (resolveConversation: () => Promise<string | null>): Promise<void> => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -157,13 +146,10 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
       if (result.ok) {
         toast.success(t("chat.threadShare.sent"), { action });
         onClose();
-      } else if (result.kind === "refused") {
-        toast.error(refusedText);
-      } else if (result.kind === "generic") {
+      } else if (!result.announced) {
         toast.error(t("chat.threadShare.sendError"), { action });
         onClose();
       }
-      // `rateLimited` ogłasza już `useSendMessage`.
     } finally {
       lock.current = false;
       setBusy(false);
@@ -199,14 +185,7 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
                 name={item.name}
                 avatarUrl={item.avatarUrl}
                 disabled={busy}
-                onSelect={() =>
-                  void shareTo(
-                    item.isGroup
-                      ? t("chat.threadShare.refusedCircle")
-                      : t("chat.threadShare.refused"),
-                    () => Promise.resolve(item.id),
-                  )
-                }
+                onSelect={() => void shareTo(() => Promise.resolve(item.id))}
               />
             ))}
           </TargetSection>
@@ -220,9 +199,7 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
                 avatarUrl={person.avatar_url}
                 detail={[person.job_title, person.current_company].filter(Boolean).join(" - ")}
                 disabled={busy}
-                onSelect={() =>
-                  void shareTo(t("chat.threadShare.refused"), () => startWith(person))
-                }
+                onSelect={() => void shareTo(() => startWith(person))}
               />
             ))}
           </TargetSection>

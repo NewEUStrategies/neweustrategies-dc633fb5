@@ -7,15 +7,15 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { invalidateEventPeopleLists } from "@/lib/chat/invalidateEventPeopleLists";
-
-/** Key includes the user id - same rule as chatKeys, no cross-account leaks. */
-const blocksKey = (uid: string | undefined) => ["chat", "blocks", uid ?? "anon"] as const;
+import { networkKeys } from "@/lib/network/keys";
+import { chatKeys } from "./keys";
 
 type BlockSet = ReadonlySet<string>;
 
@@ -23,7 +23,7 @@ type BlockSet = ReadonlySet<string>;
 export function useMyBlocks(): UseQueryResult<BlockSet> {
   const { user } = useAuth();
   return useQuery({
-    queryKey: blocksKey(user?.id),
+    queryKey: chatKeys.blocks(user?.id),
     enabled: !!user,
     staleTime: 30_000,
     queryFn: async (): Promise<BlockSet> => {
@@ -42,6 +42,30 @@ function patchBlockSet(old: BlockSet | undefined, peerId: string, blocked: boole
   return next;
 }
 
+/**
+ * Skutki blokady i jej zdjęcia. Serwer przy okazji zrywa kontakt i chowa parę
+ * przed sobą, więc nieświeże stają się: lista odbiorców czatu, sieć kontaktów,
+ * rozmowy i imienne listy wydarzeń.
+ */
+function onBlockChanged(
+  qc: QueryClient,
+  uid: string | undefined,
+  peerId: string,
+  blocked: boolean,
+): void {
+  const blocks = chatKeys.blocks(uid);
+  qc.setQueryData<BlockSet>(blocks, (old) => patchBlockSet(old, peerId, blocked));
+  const affected = [
+    blocks,
+    chatKeys.peopleAll(uid),
+    chatKeys.conversations(uid),
+    networkKeys.all,
+    ["people", "directory"],
+  ];
+  for (const queryKey of affected) void qc.invalidateQueries({ queryKey });
+  void invalidateEventPeopleLists(qc);
+}
+
 /** Block a peer. tenant_id is mandatory on every insert (RLS check). */
 export function useBlockUser(): UseMutationResult<void, Error, string> {
   const qc = useQueryClient();
@@ -57,12 +81,7 @@ export function useBlockUser(): UseMutationResult<void, Error, string> {
       });
       if (error) throw error;
     },
-    onSuccess: (_data, peerId) => {
-      qc.setQueryData<BlockSet>(blocksKey(user?.id), (old) => patchBlockSet(old, peerId, true));
-      void qc.invalidateQueries({ queryKey: blocksKey(user?.id) });
-      // A block hides the pair on event lists and closes their open invitations.
-      void invalidateEventPeopleLists(qc);
-    },
+    onSuccess: (_data, peerId) => onBlockChanged(qc, user?.id, peerId, true),
   });
 }
 
@@ -80,10 +99,6 @@ export function useUnblockUser(): UseMutationResult<void, Error, string> {
         .eq("blocked_id", peerId);
       if (error) throw error;
     },
-    onSuccess: (_data, peerId) => {
-      qc.setQueryData<BlockSet>(blocksKey(user?.id), (old) => patchBlockSet(old, peerId, false));
-      void qc.invalidateQueries({ queryKey: blocksKey(user?.id) });
-      void invalidateEventPeopleLists(qc);
-    },
+    onSuccess: (_data, peerId) => onBlockChanged(qc, user?.id, peerId, false),
   });
 }

@@ -1,20 +1,10 @@
-// Circle info & management: member list with roles/presence, owner-only
-// rename + invite, leave for everyone. All mutations are SECURITY DEFINER
-// RPCs - owner checks, candidate filtering and owner hand-off happen in the DB.
-import { useState } from "react";
+// Informacje o kręgu i zarządzanie nim. Widok pokazuje akcje właściciela tylko
+// właścicielowi, ale zakazów pilnuje baza - każda odmowa ma swój komunikat.
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Crown, DoorOpen, Pencil, UserRoundPlus, UsersRound } from "lucide-react";
+import { DoorOpen, Pencil, UserRoundPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -22,358 +12,292 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useOnlineUsers } from "@/lib/chat/presence";
-import { usePeerProfiles, useSetGroupDescription } from "@/lib/chat/useConversations";
-import { useAddGroupMembers, useLeaveGroup, useRenameGroup } from "@/lib/chat/useGroups";
+import {
+  GROUP_DESCRIPTION_MAX,
+  GROUP_MEMBER_LIMIT,
+  GROUP_TITLE,
+  isGroupTitleValid,
+  toastGroupError,
+} from "@/lib/chat/groupRules";
+import { textLength } from "@/lib/chat/expertRequestForm";
 import type { ConversationView } from "@/lib/chat/types";
-import { TOUCH_BOX } from "@/lib/ui/touchScreen";
+import { useChatAccess } from "@/lib/chat/useChatAccess";
+import { useSetGroupDescription } from "@/lib/chat/useConversations";
+import { useLeaveGroup, useRenameGroup } from "@/lib/chat/useGroups";
 import { cn } from "@/lib/utils";
-import { ChatAvatar } from "./ChatAvatar";
-import { GroupMemberPicker } from "./GroupMemberPicker";
+import { ChatConfirmDialog } from "./ChatConfirmDialog";
+import { ChatIconButton } from "./ChatIconButton";
+import { ChatPlanNotice } from "./ChatPlanNotice";
+import { GroupInviteForm } from "./GroupInviteForm";
+import { GROUP_ROW_ACTION_CLASS, GroupMembersList } from "./GroupMembersList";
+import { GroupTextForm } from "./GroupTextForm";
 
-export function GroupInfoDialog({
-  view,
-  open,
-  onClose,
-  onLeft,
-}: {
+/** Otwarty formularz - najwyżej jeden naraz. */
+type Panel = "title" | "description" | "invite" | null;
+
+export interface GroupInfoDialogProps {
   view: ConversationView;
   open: boolean;
   onClose: () => void;
-  /** Called after the caller successfully left the circle. */
+  /** Po udanym wyjściu z kręgu. */
   onLeft?: () => void;
-}) {
+}
+
+export function GroupInfoDialog({ view, open, onClose, onLeft }: GroupInfoDialogProps) {
   const { t } = useTranslation();
-  const online = useOnlineUsers();
-
-  const conversationId = view.conversation.id;
-  const isOwner = view.me.role === "owner";
-  const memberIds = [view.me.user_id, ...view.peers.map((p) => p.user_id)];
-  const profilesQ = usePeerProfiles(memberIds);
-
-  const renameGroup = useRenameGroup();
-  const addMembers = useAddGroupMembers();
+  const [panel, setPanel] = useState<Panel>(null);
+  // Poza treścią okna: zamknięcie w trakcie wychodzenia nie gubi `onLeft`.
   const leaveGroup = useLeaveGroup();
-  const setDescription = useSetGroupDescription();
 
-  const [renaming, setRenaming] = useState(false);
-  const [titleDraft, setTitleDraft] = useState("");
-  const [editingDescription, setEditingDescription] = useState(false);
-  const [descriptionDraft, setDescriptionDraft] = useState("");
-  const [inviting, setInviting] = useState(false);
-  const [invitees, setInvitees] = useState<ReadonlyMap<string, string>>(new Map());
-  const [leaveOpen, setLeaveOpen] = useState(false);
+  useEffect(() => {
+    if (!open) setPanel(null);
+  }, [open]);
 
-  const title = view.conversation.title?.trim() || t("chat.group.circle");
-  const description = view.conversation.description?.trim() || "";
-
-  const startDescriptionEdit = () => {
-    setDescriptionDraft(description);
-    setEditingDescription(true);
-  };
-
-  const saveDescription = () => {
-    setDescription.mutate(
-      { conversationId, description: descriptionDraft.trim() },
-      {
-        onSuccess: () => {
-          setEditingDescription(false);
-          toast.success(t("chat.group.descriptionSaved"));
-        },
-        onError: () => toast.error(t("chat.group.descriptionError")),
-      },
-    );
-  };
-
-  const startRename = () => {
-    setTitleDraft(view.conversation.title ?? "");
-    setRenaming(true);
-  };
-
-  const saveRename = () => {
-    const trimmed = titleDraft.trim();
-    if (trimmed.length < 2 || trimmed.length > 80) {
-      toast.error(t("chat.group.titleInvalid"));
-      return;
-    }
-    renameGroup.mutate(
-      { conversationId, title: trimmed },
-      {
-        onSuccess: () => {
-          setRenaming(false);
-          toast.success(t("chat.group.renamed"));
-        },
-        onError: () => toast.error(t("chat.group.renameError")),
-      },
-    );
-  };
-
-  const toggleInvitee = (id: string, name: string) => {
-    setInvitees((prev) => {
-      const next = new Map(prev);
-      if (next.has(id)) next.delete(id);
-      else next.set(id, name);
-      return next;
-    });
-  };
-
-  const submitInvites = () => {
-    if (invitees.size === 0) return;
-    addMembers.mutate(
-      { conversationId, memberIds: [...invitees.keys()] },
-      {
-        onSuccess: (added) => {
-          setInvitees(new Map());
-          setInviting(false);
-          if (added > 0) toast.success(t("chat.group.added", { count: added }));
-          else toast.info(t("chat.group.noneAdded"));
-        },
-        onError: () => toast.error(t("chat.group.addMembersError")),
-      },
-    );
-  };
-
-  const confirmLeave = () => {
-    setLeaveOpen(false);
-    leaveGroup.mutate(conversationId, {
+  const leave = () =>
+    leaveGroup.mutate(view.conversation.id, {
       onSuccess: () => {
         toast.success(t("chat.group.left"));
         onClose();
         onLeft?.();
       },
-      onError: () => toast.error(t("chat.group.leaveError")),
+      onError: (error) => toastGroupError(t, error, "chat.group.leaveError"),
     });
-  };
 
-  // My row first, then peers by join date (stable enough for a small list).
-  const rows = [
-    { participant: view.me, isMe: true },
-    ...view.peers.map((participant) => ({ participant, isMe: false })),
-  ];
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        className="flex max-h-[90dvh] max-w-md flex-col gap-0 p-0"
+        onOpenAutoFocus={(event) => {
+          // Fokus na oknie, nie na ołówku: jego dymek zjadałby pierwszy Escape.
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+        onEscapeKeyDown={(event) => {
+          // Pierwszy Escape porzuca edycję, dopiero następny zamyka okno.
+          if (!panel) return;
+          event.preventDefault();
+          setPanel(null);
+        }}
+      >
+        {/* Pierwsza linia nazwy, ołówek i krzyżyk okna mają wspólny środek (24 px od
+            góry), także gdy nazwa zajmuje dwie linie. */}
+        <DialogHeader className="border-b border-border/60 pb-3 pl-4 pr-12 pt-2.5 text-left pointer-coarse:pt-0.5">
+          <div className="flex min-w-0 items-start gap-2">
+            <span className="flex h-7 shrink-0 items-center pointer-coarse:h-11">
+              <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
+            </span>
+            <DialogTitle className="min-w-0 break-words py-1 text-sm leading-5 pointer-coarse:py-3">
+              {view.conversation.title?.trim() || t("chat.group.circle")}
+            </DialogTitle>
+            {view.me.role === "owner" && panel !== "title" && (
+              <ChatIconButton
+                icon={Pencil}
+                label={t("chat.group.rename")}
+                onClick={() => setPanel("title")}
+              />
+            )}
+          </div>
+          <DialogDescription className="text-[12px]">
+            {t("chat.group.members", { count: view.peers.length + 1 })}
+          </DialogDescription>
+        </DialogHeader>
+        <GroupInfoBody
+          view={view}
+          panel={panel}
+          onPanel={setPanel}
+          onClose={onClose}
+          leaving={leaveGroup.isPending}
+          onLeave={leave}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GroupInfoBody({
+  view,
+  panel,
+  onPanel,
+  onClose,
+  leaving,
+  onLeave,
+}: {
+  view: ConversationView;
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
+  onClose: () => void;
+  leaving: boolean;
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation();
+  const renameGroup = useRenameGroup();
+  const setDescription = useSetGroupDescription();
+  const access = useChatAccess();
+  const [leaveOpen, setLeaveOpen] = useState(false);
+
+  const conversationId = view.conversation.id;
+  const isOwner = view.me.role === "owner";
+  const memberIds = new Set([view.me.user_id, ...view.peers.map((peer) => peer.user_id)]);
+  const description = view.conversation.description?.trim() ?? "";
+  const close = () => onPanel(null);
+
+  const rename = (title: string) =>
+    renameGroup.mutate(
+      { conversationId, title },
+      {
+        onSuccess: () => {
+          close();
+          toast.success(t("chat.group.renamed"));
+        },
+        onError: (error) => toastGroupError(t, error, "chat.group.renameError"),
+      },
+    );
+
+  const describe = (next: string) =>
+    setDescription.mutate(
+      { conversationId, description: next },
+      {
+        onSuccess: () => {
+          close();
+          toast.success(t("chat.group.descriptionSaved"));
+        },
+        onError: (error) => toastGroupError(t, error, "chat.group.descriptionError"),
+      },
+    );
+
+  const leaveText =
+    view.peers.length === 0 ? "leaveConfirmLast" : isOwner ? "leaveConfirmOwner" : "leaveConfirm";
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-        <DialogContent className="max-w-md gap-0 p-0">
-          <DialogHeader className="border-b border-border/60 px-4 py-3">
-            <DialogTitle className="flex items-center gap-2 text-sm">
-              <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
-              {renaming ? (
-                <span className="flex flex-1 items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={titleDraft}
-                    autoFocus
-                    maxLength={80}
-                    onChange={(e) => setTitleDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") saveRename();
-                      if (e.key === "Escape") setRenaming(false);
-                    }}
-                    aria-label={t("chat.group.rename")}
-                    className="h-7 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  />
-                  <button
-                    type="button"
-                    onClick={saveRename}
-                    disabled={renameGroup.isPending}
-                    className="h-7 pointer-coarse:min-h-11 shrink-0 rounded-[6px] bg-primary px-2.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    {t("chat.group.renameSave")}
-                  </button>
-                </span>
-              ) : (
-                <>
-                  <span className="truncate">{title}</span>
-                  {isOwner && (
-                    <button
-                      type="button"
-                      onClick={startRename}
-                      className={cn(
-                        TOUCH_BOX,
-                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                      )}
-                      aria-label={t("chat.group.rename")}
-                      title={t("chat.group.rename")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                  )}
-                </>
-              )}
-            </DialogTitle>
-            <DialogDescription className="text-[12px]">
-              {t("chat.group.members", { count: rows.length })}
-            </DialogDescription>
-          </DialogHeader>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
+        {panel === "title" && (
+          <GroupTextForm
+            label={t("chat.group.titleLabel")}
+            placeholder={t("chat.group.titlePlaceholder")}
+            initial={view.conversation.title ?? ""}
+            max={GROUP_TITLE.max}
+            saveLabel={t("chat.group.renameSave")}
+            pending={renameGroup.isPending}
+            validate={(title) =>
+              isGroupTitleValid(title) ? undefined : t("chat.group.titleInvalid")
+            }
+            onSave={rename}
+            onCancel={close}
+          />
+        )}
 
-          <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto p-4">
-            <section aria-label={t("chat.group.descriptionLabel")}>
+        <section aria-label={t("chat.group.descriptionLabel")}>
+          {panel === "description" ? (
+            <GroupTextForm
+              label={t("chat.group.descriptionLabel")}
+              placeholder={t("chat.group.descriptionPlaceholder")}
+              initial={description}
+              max={GROUP_DESCRIPTION_MAX}
+              rows={3}
+              saveLabel={t("chat.group.descriptionSave")}
+              pending={setDescription.isPending}
+              validate={(text) =>
+                textLength(text) > GROUP_DESCRIPTION_MAX
+                  ? t("chat.group.descriptionTooLong")
+                  : undefined
+              }
+              onSave={describe}
+              onCancel={close}
+            />
+          ) : (
+            <>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {t("chat.group.descriptionLabel")}
                 </h3>
-                {isOwner && !editingDescription && (
-                  <button
-                    type="button"
-                    onClick={startDescriptionEdit}
-                    className={cn(
-                      TOUCH_BOX,
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                    )}
-                    aria-label={t("chat.group.descriptionLabel")}
-                    title={t("chat.group.descriptionLabel")}
-                  >
-                    <Pencil className="h-3 w-3" aria-hidden />
-                  </button>
+                {isOwner && (
+                  <ChatIconButton
+                    icon={Pencil}
+                    label={t("chat.group.descriptionEdit")}
+                    onClick={() => onPanel("description")}
+                    className={GROUP_ROW_ACTION_CLASS}
+                  />
                 )}
               </div>
-              {editingDescription ? (
-                <div className="mt-1.5 flex flex-col gap-2">
-                  <textarea
-                    value={descriptionDraft}
-                    autoFocus
-                    maxLength={500}
-                    rows={3}
-                    placeholder={t("chat.group.descriptionPlaceholder")}
-                    onChange={(e) => setDescriptionDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setEditingDescription(false);
-                    }}
-                    aria-label={t("chat.group.descriptionLabel")}
-                    className="w-full resize-none rounded-[6px] border border-input bg-muted/40 px-2.5 py-1.5 text-[13px] leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditingDescription(false)}
-                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] border border-border/60 px-3 text-[12px] font-medium transition-colors hover:bg-muted"
-                    >
-                      {t("chat.close")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={saveDescription}
-                      disabled={setDescription.isPending}
-                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                    >
-                      {t("chat.group.descriptionSave")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p
-                  className={cn(
-                    "mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed",
-                    description ? "text-foreground" : "italic text-muted-foreground",
-                  )}
-                >
-                  {description || t("chat.group.descriptionEmpty")}
-                </p>
-              )}
-            </section>
+              <p
+                className={cn(
+                  "whitespace-pre-wrap break-words text-[13px] leading-relaxed",
+                  description ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {description || t("chat.group.descriptionEmpty")}
+              </p>
+            </>
+          )}
+        </section>
 
-            <ul className="flex flex-col gap-0.5" aria-label={t("chat.group.membersLabel")}>
-              {rows.map(({ participant, isMe }) => {
-                const profile = profilesQ.data?.get(participant.user_id);
-                const name = isMe ? t("chat.group.you") : (profile?.display_name ?? "...");
-                return (
-                  <li
-                    key={participant.user_id}
-                    className="flex items-center gap-2.5 rounded-[6px] px-2 py-1.5"
-                  >
-                    <ChatAvatar
-                      name={profile?.display_name ?? name}
-                      avatarUrl={profile?.avatar_url}
-                      online={online.has(participant.user_id)}
-                      size="sm"
-                    />
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{name}</span>
-                    {participant.role === "owner" && (
-                      <span
-                        className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                        title={t("chat.group.owner")}
-                      >
-                        <Crown className="h-3 w-3" aria-hidden />
-                        {t("chat.group.owner")}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+        <GroupMembersList view={view} isOwner={isOwner} />
 
-            {isOwner &&
-              (inviting ? (
-                <div className="rounded-[6px] border border-border/60 p-3">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {t("chat.group.addMembers")}
-                  </p>
-                  <GroupMemberPicker
-                    selected={invitees}
-                    onToggle={toggleInvitee}
-                    excludeIds={new Set(memberIds)}
-                  />
-                  <div className="mt-2 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInviting(false);
-                        setInvitees(new Map());
-                      }}
-                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] border border-border/60 px-3 text-[12px] font-medium transition-colors hover:bg-muted"
-                    >
-                      {t("chat.close")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={invitees.size === 0 || addMembers.isPending}
-                      onClick={submitInvites}
-                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                    >
-                      {t("chat.group.addMembers")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setInviting(true)}
-                  className="flex h-9 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-[6px] border border-border/60 text-[12px] font-medium transition-colors hover:bg-muted"
-                >
-                  <UserRoundPlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                  {t("chat.group.addMembers")}
-                </button>
-              ))}
+        {isOwner &&
+          (memberIds.size >= GROUP_MEMBER_LIMIT ? (
+            <p className="text-xs text-muted-foreground">{t("chat.group.tooMany")}</p>
+          ) : panel === "invite" && !access.canStart ? (
+            <ChatPlanNotice onNavigate={onClose} />
+          ) : panel === "invite" ? (
+            <GroupInviteForm
+              conversationId={conversationId}
+              memberIds={memberIds}
+              capacity={GROUP_MEMBER_LIMIT - memberIds.size}
+              onDone={close}
+              onNavigate={onClose}
+            />
+          ) : (
+            <ActionButton icon={UserRoundPlus} onClick={() => onPanel("invite")}>
+              {t("chat.group.addMembers")}
+            </ActionButton>
+          ))}
 
-            <button
-              type="button"
-              onClick={() => setLeaveOpen(true)}
-              disabled={leaveGroup.isPending}
-              className={cn(
-                "flex h-9 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-[6px] border border-border/60 text-[12px] font-medium",
-                "text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50",
-              )}
-            >
-              <DoorOpen className="h-3.5 w-3.5" aria-hidden />
-              {t("chat.group.leave")}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        <ActionButton
+          icon={DoorOpen}
+          disabled={leaving}
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => setLeaveOpen(true)}
+        >
+          {t("chat.group.leave")}
+        </ActionButton>
+      </div>
 
-      <AlertDialog open={leaveOpen} onOpenChange={setLeaveOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("chat.group.leave")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("chat.group.leaveConfirm")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("chat.close")}</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmLeave}>{t("chat.group.leave")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ChatConfirmDialog
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        title={t("chat.group.leaveTitle")}
+        description={t(`chat.group.${leaveText}`)}
+        confirmLabel={t("chat.group.leave")}
+        cancelLabel={t("chat.group.cancel")}
+        onConfirm={onLeave}
+      />
     </>
+  );
+}
+
+function ActionButton({
+  icon: Icon,
+  className,
+  children,
+  ...button
+}: {
+  icon: typeof Pencil;
+  disabled?: boolean;
+  className?: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={cn("w-full rounded-[6px] text-[12px] pointer-coarse:min-h-11", className)}
+      {...button}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden />
+      {children}
+    </Button>
   );
 }

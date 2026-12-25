@@ -1,6 +1,7 @@
 // Dane eksperta w treści karty (`team-member`, `author-profile-card`): co
 // zapisać po wyborze osoby i co przy odświeżeniu. Czysty moduł - oba edytory
 // biorą z niego tę samą regułę i różnią się tylko kluczem biogramu.
+import { isAccountPhoto } from "@/lib/media/publicUrl";
 import { htmlToPlainText } from "@/lib/sanitizePure";
 import type { ExpertHydration } from "./hydration";
 
@@ -70,10 +71,15 @@ export function linkedExpertPatch(
     return { ...link, ...fields, ...cleared, [OWN_FIELDS]: [] };
   }
   // Starsze karty nie wiedzą, co wpisano ręcznie: wpis bez odpowiednika w profilu
-  // uznajemy za ręczny, żeby odświeżenie go nie wyczyściło.
+  // uznajemy za ręczny, żeby odświeżenie go nie wyczyściło. Wyjątkiem jest kopia
+  // zdjęcia z konta: gdy właściciel je ukrył, odświeżenie ma ją zdjąć z karty.
+  const photo = typeof content.photo === "string" ? content.photo : "";
+  const isPhotoCopy = photo === h.hiddenPhoto || isAccountPhoto(photo, h.authorId);
   const own =
     ownFields(content) ??
-    Object.keys(fields).filter((key) => fields[key] === "" && Boolean(content[key]));
+    Object.keys(fields).filter(
+      (key) => fields[key] === "" && Boolean(content[key]) && !(key === "photo" && isPhotoCopy),
+    );
   const refreshed = Object.entries(fields).filter(([key]) => !own.includes(key));
   return { ...link, ...Object.fromEntries(refreshed), [OWN_FIELDS]: own };
 }

@@ -44,7 +44,7 @@ export function ClubReplyJump({
       type="button"
       onClick={onJump}
       className="fixed left-3 z-30 shadow-lg lg:hidden"
-      style={{ bottom: "calc(var(--mbb-reserve, 0px) + 0.75rem)" }}
+      style={{ bottom: "calc(var(--mbb-reserve, 0px) + var(--wd-panel-space, 0px) + 0.75rem)" }}
     >
       <PenLine aria-hidden="true" />
       {t("club.writeReply")}

@@ -54,7 +54,7 @@ export function BackToTop({ thresholdPx = 400 }: Props) {
       aria-label={t("footer.back_to_top")}
       data-back-to-top
       // Nad dolnym paskiem członka, tak jak `ConsentReopenButton` u gościa.
-      style={{ bottom: "calc(var(--mbb-reserve, 0px) + 1.5rem)" }}
+      style={{ bottom: "calc(var(--mbb-reserve, 0px) + var(--wd-panel-space, 0px) + 1.5rem)" }}
       className={[
         "no-print fixed right-6 z-40 h-11 w-11 rounded-[6px]",
         "bg-brand text-brand-foreground shadow-lg",

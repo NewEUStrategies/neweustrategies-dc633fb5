@@ -461,7 +461,16 @@ describe("ClubThreadWorkspace - belka, wybór panelu i granica leniwego ładowan
       "questions",
       { threadId: CLUB_IDS.thread, lang: "pl", canContribute: true, canGoAnonymous: true },
     ],
-    ["polls", { threadId: CLUB_IDS.thread, lang: "pl", userId: CLUB_IDS.me, canCurate: true }],
+    [
+      "polls",
+      {
+        threadId: CLUB_IDS.thread,
+        lang: "pl",
+        userId: CLUB_IDS.me,
+        canVote: true,
+        canCurate: true,
+      },
+    ],
     ["links", { threadId: CLUB_IDS.thread, lang: "pl" }],
     ["insights", { threadId: CLUB_IDS.thread, lang: "pl" }],
     ["search", { threadId: CLUB_IDS.thread, lang: "pl" }],

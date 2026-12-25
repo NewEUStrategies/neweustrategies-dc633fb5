@@ -604,7 +604,8 @@ const pl = {
         empty: "Brak ankiet - utwórz je w Społeczność > Ankiety.",
         draftHint: "To szkic: publicznie pojawi się dopiero po otwarciu ankiety.",
         loadError: "Nie udało się wczytać ankiet - odśwież stronę albo spróbuj ponownie później.",
-        missing: "Wybrana ankieta już nie istnieje - blok nie wyrenderuje się publicznie.",
+        missing:
+          "Tej ankiety nie ma na liście: została usunięta albo należy do klubu. Blok nie wyrenderuje się publicznie.",
       },
       audio: {
         urlPh: "URL pliku audio (mp3, ogg, wav)…",
@@ -937,7 +938,8 @@ const en: typeof pl = {
         empty: "No polls - create them in Community > Polls.",
         draftHint: "This is a draft: it will appear publicly only after the poll is opened.",
         loadError: "Could not load polls - refresh the page or try again later.",
-        missing: "The selected poll no longer exists - the block will not render publicly.",
+        missing:
+          "This poll is not on the list: it was deleted or belongs to a club. The block will not render publicly.",
       },
       audio: {
         urlPh: "Audio file URL (mp3, ogg, wav)…",

@@ -1,14 +1,13 @@
 // DirectMessageButton: uniwersalna „koperta" na profilach i kartach osób.
-// Dwie bramki nad sobą: moduł czatu tenanta (twarda, ukrywa przycisk) i
-// `features.chat_enabled` warstwy członkostwa (miękka, otwiera dialog upgrade'u
-// zamiast rzucać 403 z bazy). Do tego trzy stany wizualne (aktywny / zamknięty
-// / w locie) i wyciszenie toasta, gdy dialog zapytania do eksperta otwiera bus.
+// Moduł czatu i relacja decydują, czy przycisk istnieje. Prawo do pisania liczy
+// serwer: kłódka tylko podpowiada, klik zawsze pyta bazę - bo rozmowa, która już
+// jest, otwiera się w każdym planie - a okno z planami przychodzi dopiero po
+// odmowie. Do tego stan w locie i cisza, gdy otwiera się okno zapytania.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   NETWORK_IDS,
   PEER_NAME,
-  errorQueryStub,
   stateFor,
   statusMap,
   failingMutation,
@@ -21,7 +20,6 @@ import {
   translateKey as k,
   type MutationStub,
 } from "@/test/network/fixtures";
-import type { CurrentTier } from "@/lib/billing/tiers";
 import { EXPERT_GATE_SENTINELS } from "@/lib/chat/startConversationErrors";
 
 type StartChatVars = { peerId: string; peerName?: string | null; peerAvatar?: string | null };
@@ -33,21 +31,17 @@ const h = vi.hoisted(() => ({
   statuses: null as unknown,
   /** Identyfikatory, o które komponent faktycznie zapytał (albo nie zapytał). */
   requestedIds: [] as ReadonlyArray<string>[],
-  tier: null as unknown,
+  access: { moduleEnabled: true, canStart: true, canReachGated: false, isPending: false },
   startChat: null as unknown,
   openChatWindow: vi.fn(),
   toastError: vi.fn(),
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/network/fixtures")).reactI18nextStub());
-vi.mock("@/lib/i18n-direct-message", () => ({ ensureI18n: () => {} }));
+vi.mock("@/lib/i18n-direct-message", () => ({ ensureDirectMessageI18n: () => {} }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock("@/lib/community/useCommunityModules", () => ({ useCommunityModules: () => h.modules }));
-// `tierHasFeature` zostaje PRAWDZIWE - to ono decyduje o miękkiej bramce.
-vi.mock("@/lib/billing/tiers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/billing/tiers")>()),
-  useCurrentTier: () => h.tier,
-}));
+vi.mock("@/lib/chat/useChatAccess", () => ({ useChatAccess: () => h.access }));
 // Stan relacji rozstrzyga o samym ISTNIENIU przycisku, więc musi być sterowalny.
 // `importOriginal` zostawia resztę modułu prawdziwą - atrapa podmienia wyłącznie
 // odczyt statusów.
@@ -70,16 +64,6 @@ import { DirectMessageButton } from "@/components/network/DirectMessageButton";
 
 const startChat = (): MutationStub<StartChatVars, string> =>
   h.startChat as MutationStub<StartChatVars, string>;
-
-function tierWith(chatEnabled: boolean): CurrentTier {
-  return {
-    key: chatEnabled ? "plus" : "essential",
-    rank: chatEnabled ? 10 : 0,
-    name_pl: "Warstwa",
-    name_en: "Tier",
-    features: { chat_enabled: chatEnabled },
-  };
-}
 
 function renderButton(props: { compact?: boolean; showLabel?: boolean; className?: string } = {}) {
   return render(
@@ -112,7 +96,7 @@ beforeEach(() => {
   h.modules = { chat_enabled: true, connections_enabled: true };
   h.statuses = queryStub(statusMap({ [NETWORK_IDS.peer]: stateFor("connected") }));
   h.requestedIds = [];
-  h.tier = queryStub<CurrentTier | null>(tierWith(true));
+  h.access = { moduleEnabled: true, canStart: true, canReachGated: false, isPending: false };
   h.startChat = idleMutation<StartChatVars, string>();
   h.openChatWindow.mockClear();
   h.toastError.mockClear();
@@ -217,8 +201,16 @@ describe("DirectMessageButton - bramka RELACJI (koperta tylko dla kontaktu)", ()
   });
 });
 
-describe("DirectMessageButton - miękka bramka warstwy członkostwa", () => {
-  it("warstwa z chat_enabled: przycisk aktywny, tooltip zachęca do rozmowy", () => {
+describe("DirectMessageButton - plan bez prawa do nowych rozmów", () => {
+  /** Klik, na który baza odpowiada odmową progu. */
+  function refusedByPlan(): void {
+    h.access = { ...h.access, canStart: false };
+    h.startChat = failingMutation<StartChatVars, string>("chat: tier disabled");
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: activeAria() }));
+  }
+
+  it("z prawem do pisania: przycisk aktywny, tooltip zachęca do rozmowy", () => {
     renderButton();
     const button = screen.getByRole("button", { name: activeAria() });
     expect(button).not.toBeDisabled();
@@ -226,66 +218,40 @@ describe("DirectMessageButton - miękka bramka warstwy członkostwa", () => {
     expect(tooltipTextFor(activeAria())).toBe(k("directMessage.tooltipEnabled"));
   });
 
-  it("warstwa bez chat_enabled: klik otwiera dialog upgrade'u, nie startuje rozmowy", () => {
-    h.tier = queryStub<CurrentTier | null>(tierWith(false));
+  it("bez prawa: kłódka w podpowiedzi, ale istniejąca rozmowa i tak się otwiera", () => {
+    h.access = { ...h.access, canStart: false };
+    h.startChat = succeedingMutation<StartChatVars, string>(NETWORK_IDS.conversation);
     renderButton();
-    fireEvent.click(screen.getByRole("button", { name: activeAria() }));
+    const button = screen.getByRole("button", { name: activeAria() });
+    expect(button.className).toContain("text-muted-foreground");
+    expect(tooltipTextFor(activeAria())).toBe(k("directMessage.tooltipLocked"));
 
-    expect(startChat().mutate).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(h.openChatWindow).toHaveBeenCalledWith({ conversationId: NETWORK_IDS.conversation });
+    expect(screen.queryByText(k("directMessage.upgrade.title"))).not.toBeInTheDocument();
+  });
+
+  it("okno z planami dopiero po odmowie serwera, z nazwą osoby i drogą do cennika", () => {
+    refusedByPlan();
+    expect(startChat().mutate).toHaveBeenCalledTimes(1);
     expect(screen.getByText(k("directMessage.upgrade.title"))).toBeInTheDocument();
     expect(
       screen.getByText(k("directMessage.upgrade.description", { name: PEER_NAME })),
     ).toBeInTheDocument();
-    // Trzy korzyści + wyjście na cennik.
-    expect(screen.getByText(k("directMessage.upgrade.benefit1"))).toBeInTheDocument();
-    expect(screen.getByText(k("directMessage.upgrade.benefit3"))).toBeInTheDocument();
     expect(screen.getByRole("link", { name: k("directMessage.upgrade.cta") })).toHaveAttribute(
       "href",
       "/pricing",
     );
   });
 
-  it("warstwa jeszcze nieznana: domyślnie zablokowane (bez migania aktywne -> zamknięte)", () => {
-    h.tier = pendingQueryStub<CurrentTier | null>();
-    renderButton();
-    expect(tooltipTextFor(activeAria())).toBe(k("directMessage.tooltipLocked"));
-    fireEvent.click(screen.getByRole("button", { name: activeAria() }));
-    expect(startChat().mutate).not.toHaveBeenCalled();
-  });
-
-  it("błąd odczytu warstwy: też zablokowane (fail-closed)", () => {
-    h.tier = errorQueryStub<CurrentTier | null>();
-    renderButton();
-    expect(tooltipTextFor(activeAria())).toBe(k("directMessage.tooltipLocked"));
-    expect(screen.getByRole("button", { name: activeAria() }).className).toContain(
-      "text-muted-foreground",
-    );
-  });
-
-  it("warstwa bez pola features: zablokowane", () => {
-    h.tier = queryStub<CurrentTier | null>({
-      key: "x",
-      rank: 0,
-      name_pl: "x",
-      name_en: "x",
-      features: null,
-    });
-    renderButton();
-    expect(tooltipTextFor(activeAria())).toBe(k("directMessage.tooltipLocked"));
-  });
-
-  it("dialog upgrade'u da się zamknąć bez wychodzenia na cennik", () => {
-    h.tier = queryStub<CurrentTier | null>(tierWith(false));
-    renderButton();
-    fireEvent.click(screen.getByRole("button", { name: activeAria() }));
+  it("okno da się zamknąć bez wychodzenia na cennik", () => {
+    refusedByPlan();
     fireEvent.click(screen.getByRole("button", { name: k("directMessage.upgrade.cancel") }));
     expect(screen.queryByText(k("directMessage.upgrade.title"))).not.toBeInTheDocument();
   });
 
-  it("klik w cennik zamyka dialog (nie zostaje otwarty pod nową trasą)", () => {
-    h.tier = queryStub<CurrentTier | null>(tierWith(false));
-    renderButton();
-    fireEvent.click(screen.getByRole("button", { name: activeAria() }));
+  it("klik w cennik zamyka okno (nie zostaje otwarte pod nową trasą)", () => {
+    refusedByPlan();
     fireEvent.click(screen.getByRole("link", { name: k("directMessage.upgrade.cta") }));
     expect(screen.queryByText(k("directMessage.upgrade.title"))).not.toBeInTheDocument();
   });
@@ -323,19 +289,19 @@ describe("DirectMessageButton - start rozmowy", () => {
     expect(screen.queryByText(k("directMessage.upgrade.title"))).not.toBeInTheDocument();
   });
 
-  it("bramka warstwy z bazy: dialog upgrade'u zamiast surowego błędu", () => {
-    h.startChat = failingMutation<StartChatVars, string>("chat: tier disabled");
+  it.each([
+    ["chat: module disabled", "moduleDisabled"],
+    ["chat: not in your network", "notInNetwork"],
+    ["chat: blocked", "refused"],
+    ["chat: peer not available", "refused"],
+    ["rate limited", "rateLimited"],
+    ["timeout", "generic"],
+  ])("odmowa „%s” ma własne zdanie (%s)", (text, kind) => {
+    h.startChat = failingMutation<StartChatVars, string>(text);
     renderButton();
     fireEvent.click(screen.getByRole("button", { name: activeAria() }));
-    expect(screen.getByText(k("directMessage.upgrade.title"))).toBeInTheDocument();
-    expect(h.toastError).not.toHaveBeenCalled();
-  });
-
-  it("inny błąd: komunikat o nieudanym starcie rozmowy", () => {
-    h.startChat = failingMutation<StartChatVars, string>("timeout");
-    renderButton();
-    fireEvent.click(screen.getByRole("button", { name: activeAria() }));
-    expect(h.toastError).toHaveBeenCalledWith(k("directMessage.startError"));
+    expect(h.toastError.mock.calls).toEqual([[k(`directMessage.refusal.${kind}`)]]);
+    expect(screen.queryByText(k("directMessage.upgrade.title"))).not.toBeInTheDocument();
   });
 
   it("odmowa w kształcie, w jakim oddaje ją klient Supabase (zwykły obiekt), to nadal bramka", () => {

@@ -167,33 +167,40 @@ function ExpandableTabBase(props: ExpandableTabProps) {
 
   const inner = (
     <>
-      <span
-        className={cn(
-          // Kafelek ikony: zawsze KWADRAT o promieniu 6px (nigdy koło).
-          "relative grid h-6 w-6 shrink-0 place-items-center rounded-[6px] transition-colors [&>svg]:h-4 [&>svg]:w-4",
-          // Aktywna zakładka wyróżnia się KOLOROWĄ ikoną bez wypełnionego
-          // kwadratu - tło zostaje na poziomie całej zakładki (::before).
-          // Nieaktywna pozostaje stonowana; Home na środku zachowuje delikatne
-          // wypełnienie, żeby wciąż wyglądał jak główny przycisk.
-          active
-            ? "text-primary"
-            : center
-              ? "bg-muted text-muted-foreground"
-              : "text-muted-foreground",
-        )}
-      >
-        {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
-        {iconName ? <DynamicIcon name={iconName} className="h-4 w-4" aria-hidden="true" /> : null}
-        {badgeSource ? <LiveTabBadge source={badgeSource} /> : null}
-        {badgeCount > 0 ? (
-          <span
-            aria-hidden="true"
-            data-dock-badge
-            className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground"
-          >
-            {badgeCount > 99 ? "99+" : badgeCount}
-          </span>
-        ) : null}
+      <span className="flex shrink-0">
+        <span
+          className={cn(
+            // Kafelek ikony: zawsze KWADRAT o promieniu 6px (nigdy koło).
+            "relative grid h-6 w-6 shrink-0 place-items-center rounded-[6px] transition-colors [&>svg]:h-4 [&>svg]:w-4",
+            // Aktywna zakładka wyróżnia się KOLOROWĄ ikoną bez wypełnionego
+            // kwadratu - tło zostaje na poziomie całej zakładki (::before).
+            // Nieaktywna pozostaje stonowana; Home na środku zachowuje delikatne
+            // wypełnienie, żeby wciąż wyglądał jak główny przycisk.
+            active
+              ? "text-primary"
+              : center
+                ? "bg-muted text-muted-foreground"
+                : "text-muted-foreground",
+          )}
+        >
+          {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
+          {iconName ? <DynamicIcon name={iconName} className="h-4 w-4" aria-hidden="true" /> : null}
+        </span>
+        {/* Gniazdo licznika leży na ikonie i samo nie zajmuje miejsca. Licznik wystaje
+          poza nią, więc przy rozwiniętej etykiecie robi sobie odstęp, ale tylko
+          wtedy, gdy naprawdę jest na ekranie. */}
+        <span className={cn("relative -ml-6 w-6", active && "[&:not(:empty)]:mr-3")}>
+          {badgeSource ? <LiveTabBadge source={badgeSource} /> : null}
+          {badgeCount > 0 ? (
+            <span
+              aria-hidden="true"
+              data-dock-badge
+              className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground dark:text-brand-foreground"
+            >
+              {badgeCount > 99 ? "99+" : badgeCount}
+            </span>
+          ) : null}
+        </span>
       </span>
       {/* Etykieta zostaje W DRZEWIE zawsze - i widoczna dla czytnika ekranu,
           bo to ONA jest nazwą dostępną zakładki. Poprzednia wersja montowała
@@ -201,7 +208,10 @@ function ExpandableTabBase(props: ExpandableTabProps) {
           i niszczyło węzeł tekstowy; tutaj zmienia się tylko tor siatki
           i przezroczystość, czyli praca dla silnika stylu, nie dla Reacta. */}
       <span className="wd-tab__reveal">
-        <span className={cn("wd-tab__label", compact ? "text-[11px]" : "text-xs")}>{label}</span>
+        {/* Kolor marki niesie ikona; na jasnym tle napis w nim byłby nieczytelny. */}
+        <span className={cn("wd-tab__label text-foreground", compact ? "text-[11px]" : "text-xs")}>
+          {label}
+        </span>
       </span>
       {badgeCount > 0 && badgeLabel ? <span className="sr-only">{badgeLabel}</span> : null}
     </>
@@ -242,7 +252,9 @@ function ExpandableTabBase(props: ExpandableTabProps) {
           </button>
         )}
       </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={8}>
+      {/* Na dotyku dymek pojawiałby się dopiero po powrocie ogniska na zakładkę
+          i zostawał nad treścią, a nie ma tam kursora, który by go zdjął. */}
+      <TooltipContent side="top" sideOffset={8} className="pointer-coarse:hidden">
         {label}
       </TooltipContent>
     </Tooltip>

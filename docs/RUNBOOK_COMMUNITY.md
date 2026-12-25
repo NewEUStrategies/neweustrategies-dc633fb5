@@ -35,7 +35,7 @@ claimy atomowe w Postgresie; mogą działać równolegle):
 | Endpoint                          | Sekret                                                                                                                 | Kto woła                                                                                                                                                                                        | Zakres                                                                                                                                                                                                                                                                                                              |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/public/jobs-tick`      | nagłówek `x-jobs-secret` = `job_runner_settings.secret`                                                                | **pg_cron + pg_net co minutę** (migracje `20260713170000`, `20260731110000`)                                                                                                                    | newsletter + push + digesty + przypomnienia (wydarzenia, follow-upy CRM) + linki + integracje; hub przychodu (I9): silnik ścieżek co minutę przed drenem poczty, skanery S2 co 5 min, rollup ścieżek co godzinę (minuta 13), sprzątanie skrzynki ścieżek 03:11 UTC - szczegóły `docs/RUNBOOK_HUB_PRZYCHOD_LEJEK.md` |
-| `POST /api/public/community-cron` | nagłówek `x-community-cron-secret` = env `COMMUNITY_CRON_SECRET` **albo** `job_runner_settings.secret` (jeden z dwóch) | **pg_cron + pg_net co 5 min, minuty 2,7,12,…** (migracja `20260731210000`, `invoke_community_cron`) + **GitHub Actions co 5 min** (`.github/workflows/scheduler.yml`) + dowolny cron zewnętrzny | `?job=all\|push\|digest-daily\|digest-weekly\|event-reminders\|crm-task-reminders`; tylko jawnie (poza `all`): `journeys`, `revenue-lifecycle` (I9)                                                                                                                                                                 |
+| `POST /api/public/community-cron` | nagłówek `x-community-cron-secret` = env `COMMUNITY_CRON_SECRET` **albo** `job_runner_settings.secret` (jeden z dwóch) | **pg_cron + pg_net co 5 min, minuty 2,7,12,…** (migracja `20260731210000`, `invoke_community_cron`) + **GitHub Actions co 5 min** (`.github/workflows/scheduler.yml`) + dowolny cron zewnętrzny | `?job=all\|push\|digest-daily\|digest-weekly\|event-reminders\|crm-task-reminders\|chat-attachments` (pełna lista: `src/lib/jobs/scheduler.ts`); tylko jawnie (poza `all`): `journeys`, `revenue-lifecycle` (I9)                                                                                                    |
 | przycisk „Uruchom tick teraz"     | sesja admin/edytor (`requireAdminEditor`)                                                                              | operator: /admin/community/notifications, /admin/tracker                                                                                                                                        | to samo co `jobs-tick` (ta sama funkcja `runJobsTick`)                                                                                                                                                                                                                                                              |
 | `GET /api/public/community-cron`  | jak wyżej                                                                                                              | monitoring zewnętrzny (uptime robot)                                                                                                                                                            | sonda zdrowia bez efektów ubocznych: `200` = OK, `503` = zastój                                                                                                                                                                                                                                                     |
 
@@ -198,6 +198,10 @@ przy diagnozie:
   (`kind`, `href`). Urządzenie po dniu offline budzi się jednym powiadomieniem
   na wątek. Powtarzające się powiadomienie o tym samym celu jest oczekiwane
   jako podmiana, nie jako brak dostawy.
+- **Wyłącznik „Powiadomienia push" w panelu społeczności**
+  (`community_modules.push_enabled`): zadania najemcy są zamykane (`dead`) bez
+  wysyłki, więc po ponownym włączeniu nikt nie dostaje zaległej serii.
+  Powiadomienia w aplikacji i podsumowania e-mail działają dalej.
 - **`Retry-After`** z 429/503 leci do logu (`push throttled`) - rosnące wpisy
   oznaczają, że partie są za duże dla usługi push, nie że krypto jest zepsute.
 
@@ -256,7 +260,38 @@ przy diagnozie:
   `allow_messages_from`); tryb cichy członka nie zatrzymuje wiadomości
   grupy (guard zawężony do 1:1 w `20260713200000`).
 
-## 5. Testy
+## 5. Czat - pliki i zgłoszone wiadomości
+
+- **Obsługa nie czyta prywatnych rozmów.** `/admin/community/chat` pokazuje
+  same liczby (`admin_list_conversations`). Treść trafia do redakcji wyłącznie
+  ze zgłoszeniem: `/admin/community` → „Zgłoszenia użytkowników" (kopia
+  wiadomości z chwili zgłoszenia, wszystkie nazwy plików). „Usuń wiadomość"
+  (`admin_soft_delete_message`) działa tylko na zgłoszonej wiadomości i zostawia
+  wpis `chat.message_removed` w `audit_log`. Zgłoszenia własnego i na siebie nie
+  da się rozstrzygnąć - baza odmawia, robi to inna osoba.
+- **Czas przechowywania plików** (`community_modules.attachment_retention_days`:
+  30/90/180/365, 0 = bez limitu, domyślnie 90) zapisuje się w wiadomości przy
+  wysłaniu. Zmiana dotyczy tylko nowych plików; pliki sprzed 2026-12-23 nie mają
+  terminu.
+- **Usuwanie z magazynu.** Baza odcina dostęp i wpisuje ścieżkę do
+  `chat_attachment_gc_queue` (`expired` - po terminie, `removed` - wiadomość
+  cofnięta lub usunięta, `orphan` - plik wgrany i niewysłany w ciągu 24 h).
+  Bajty kasuje job `chat-attachments`
+  (`src/lib/server/chatAttachmentGc.server.ts`) w `community-cron?job=all`:
+  partie po 100, do 5 s na przebieg.
+- **Kontrola** (SQL, service role):
+
+  ```sql
+  SELECT reason, count(*), min(enqueued_at) AS najstarszy,
+         count(*) FILTER (WHERE attempts >= 8) AS zablokowane
+    FROM chat_attachment_gc_queue GROUP BY reason;
+  SELECT path, attempts, last_error FROM chat_attachment_gc_queue WHERE attempts >= 8;
+  ```
+
+  Pozycja po ośmiu próbach czeka na decyzję. Po usunięciu przyczyny:
+  `UPDATE chat_attachment_gc_queue SET attempts = 0, claimed_at = NULL WHERE path = '…'`.
+
+## 6. Testy
 
 - `bun run test` - Vitest (w tym parity i18n PL/EN, krypto push roundtrip).
 - `supabase test db` - pgTAP: RLS/RPC wszystkich tabel społeczności

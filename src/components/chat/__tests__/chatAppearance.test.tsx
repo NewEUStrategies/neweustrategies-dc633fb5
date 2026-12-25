@@ -323,6 +323,26 @@ describe("ChatAppearanceDialog - zapis wyboru", () => {
     expect(h.setAppearance.calls).toEqual([]);
   });
 
+  it("strzałki przenoszą fokus, ale nie zapisują - wybór widzą wszyscy uczestnicy", () => {
+    renderDialog();
+    const group = screen.getByRole("radiogroup", { name: appearance.themeSection });
+    const [first, second] = within(group).getAllByRole("radio");
+    const last = within(group).getAllByRole("radio").at(-1);
+    // Do grupy prowadzi jeden Tab, na zaznaczoną pozycję.
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .filter((radio) => radio.tabIndex === 0),
+    ).toEqual([first]);
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: "ArrowLeft" });
+    fireEvent.keyDown(first, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(last);
+    expect(h.setAppearance.calls).toEqual([]);
+  });
+
   it("odmowa serwera nazywa przyczynę i ZOSTAWIA dialog otwarty", () => {
     h.setAppearance.outcome = { kind: "error", error: new Error("chat: appearance rejected") };
     const { props } = renderDialog();
@@ -408,7 +428,8 @@ describe("ChatAppearanceDialog - pseudonimy uczestników", () => {
     renderDialog();
     const input = startEdit("Anna Przykładowa");
     fireEvent.change(input, { target: { value: "   " } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    // Przepuszczony Enter nacisnąłby ołówek, na który wraca skupienie, i otworzył edycję na nowo.
+    expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
 
     expect(h.setNickname.calls).toEqual([
       { conversationId: CHAT_IDS.conversation, userId: CHAT_IDS.peer, nickname: "" },
@@ -438,7 +459,10 @@ describe("ChatAppearanceDialog - pseudonimy uczestników", () => {
     fireEvent.keyDown(input, { key: "Escape" });
 
     expect(h.setNickname.calls).toEqual([]);
+    expect(screen.queryByDisplayValue("Pseudonim do porzucenia")).toBeNull();
     expect(screen.getByText("Anna Przykładowa")).toBeTruthy();
+    // Pierwszy Escape kończy edycję, dopiero następny zamyka okno.
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("odmowa serwera przy pseudonimie nazywa przyczynę", () => {

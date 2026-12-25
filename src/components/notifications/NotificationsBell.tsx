@@ -180,7 +180,6 @@ export function NotificationsBell({ panelWidth = 340 }: NotificationsBellProps) 
             count={unread}
             variant="alert"
             size="sm"
-            fontSizePx={9}
             className="absolute -right-2.5 -top-2 z-[100]"
           />
         </button>

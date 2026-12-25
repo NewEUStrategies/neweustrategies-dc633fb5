@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 // bundlu KAŻDEJ strony); tu side-effect jest bezpieczny, bo moduł żyje w
 // leniwych chunkach logowania (LoginPopup / trasa /login).
 import "@/lib/i18n-profile";
-import { supabase } from "@/integrations/supabase/client";
+import { endSession } from "@/integrations/supabase/endSession";
 import { getVerifiedTotpFactorId, verifyTotpCode } from "@/lib/auth/mfa";
 import {
   Dialog,
@@ -71,7 +71,7 @@ export function MfaChallenge({
   const cancel = async () => {
     // A password-only (aal1) session must not linger when the user backs out of
     // the step-up - sign out so the next attempt restarts cleanly.
-    await supabase.auth.signOut().catch(() => {});
+    await endSession();
     setCode("");
     onCancel();
   };

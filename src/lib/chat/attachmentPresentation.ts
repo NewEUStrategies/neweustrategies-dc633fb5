@@ -1,17 +1,6 @@
-// Reguły PREZENTACJI załączników czatu - czyste funkcje bez Reacta.
-//
-// PO CO. `AttachmentContent.tsx` stał na 12,5% linii i 4,8% GAŁĘZI, a
-// `AttachmentPreview.tsx` na 38,1% - i to są pliki, przez które przechodzi
-// KAŻDY plik przysłany przez użytkownika. Powód niskiego pokrycia był ten sam,
-// co w kompozytorze: macierz decyzji (jaka ikona dla tego MIME, jaki wariant
-// dymka, ile wynosi zoom po kółku myszy, co robi strzałka na ostatnim zdjęciu)
-// mieszkała wewnątrz komponentów, więc każdy przypadek wymagał renderu z
-// podpisanym URL-em, `IntersectionObserver` i dialogiem Radiksa.
-//
-// PRZENIESIENIE, NIE ZMIANA: każda funkcja odtwarza wcześniejsze wyrażenie co
-// do gałęzi (łącznie z zaokrągleniem `toFixed(2)` przy zoomie, które decyduje
-// o tym, czy przycisk „pomniejsz" jest wyłączony na dokładnie 100%).
-import type { MessageRow } from "./types";
+// Reguły pokazywania plików w czacie: rodzina ikony, rozmiar zdjęcia i albumu
+// w dymku oraz arytmetyka podglądu na cały ekran. Bez Reacta, żeby każdy przypadek
+// dało się sprawdzić bez renderowania okna.
 
 // --- ikona pliku -------------------------------------------------------------
 
@@ -34,25 +23,37 @@ export function fileIconKind(mime: string | null): FileIconKind {
   return "document";
 }
 
-// --- wariant dymka -----------------------------------------------------------
+// --- zdjęcia w dymku -----------------------------------------------------------
 
-/** Który atom załącznika ma wyrenderować dymek wiadomości. */
-export type AttachmentVariant = "image" | "audio" | "file" | "none";
+const PHOTO_MAX = { width: 256, height: 320 };
+/** Mniejsze nie dałoby się wygodnie dotknąć, a przycisk przerwania by się nie zmieścił. */
+const PHOTO_MIN_SIDE = 96;
+/** Zdjęcia sprzed zapisywania wymiarów. */
+const PHOTO_UNKNOWN = { width: 220, height: 220 };
 
 /**
- * Wariant treści dymka. `none` jest STANEM, nie awarią: wiersz z rodzajem
- * `image` bez `attachment_path` powstaje przy nieudanym przesyłaniu i musi
- * pokazać sam podpis, a nie pusty obrazek z ikoną złamanego linku.
+ * Miejsce na jedno zdjęcie, znane przed wczytaniem - rozmowa nie skacze. Wymiary
+ * podaje nadawca, więc skrajne proporcje są przycinane, a nie rysowane.
  */
-export function attachmentVariant(
-  message: Pick<MessageRow, "kind" | "attachment_path">,
-): AttachmentVariant {
-  if (!message.attachment_path) return "none";
-  if (message.kind === "image") return "image";
-  if (message.kind === "audio") return "audio";
-  if (message.kind === "file") return "file";
-  return "none";
+export function photoBox(size: { width?: number; height?: number }): {
+  width: number;
+  height: number;
+} {
+  if (!size.width || !size.height) return PHOTO_UNKNOWN;
+  const scale = Math.min(1, PHOTO_MAX.width / size.width, PHOTO_MAX.height / size.height);
+  return {
+    width: Math.max(PHOTO_MIN_SIDE, Math.round(size.width * scale)),
+    height: Math.max(PHOTO_MIN_SIDE, Math.round(size.height * scale)),
+  };
 }
+
+const GRID_TILES = 4;
+
+/** Album w dymku: najwyżej cztery kafelki, reszta jako „+N" na ostatnim. */
+export const albumTiles = (total: number): { shown: number; rest: number } => ({
+  shown: Math.min(total, GRID_TILES),
+  rest: Math.max(0, total - GRID_TILES),
+});
 
 // --- podgląd pełnoekranowy ---------------------------------------------------
 
@@ -120,4 +121,58 @@ export function shouldZoomOnWheel(event: {
 /** Kierunek zoomu z kółka: w dół = oddal, w górę = przybliż. */
 export function wheelZoomDelta(deltaY: number): number {
   return deltaY > 0 ? -LIGHTBOX_ZOOM_STEP : LIGHTBOX_ZOOM_STEP;
+}
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Położenie zdjęcia w podglądzie; przesunięcie liczone od środka ekranu. */
+export interface PhotoView extends Point {
+  readonly zoom: number;
+  readonly rotation: number;
+}
+
+export const FITTED_VIEW: PhotoView = { zoom: 1, rotation: 0, x: 0, y: 0 };
+
+/** Powiększenie po podwójnym stuknięciu. */
+export const DOUBLE_TAP_ZOOM = 2.5;
+
+/**
+ * Powiększenie wokół punktu: to, co było pod palcami, zostaje pod nimi także
+ * wtedy, gdy palce się przesuwają. Powrót do 100% stawia zdjęcie na środku.
+ */
+export function zoomAround(
+  view: PhotoView,
+  zoom: number,
+  from: Point,
+  to: Point = from,
+): PhotoView {
+  const next = clampZoom(Number(zoom.toFixed(2)));
+  if (next === LIGHTBOX_MIN_ZOOM) return { ...FITTED_VIEW, rotation: view.rotation };
+  const ratio = next / view.zoom;
+  return {
+    ...view,
+    zoom: next,
+    x: to.x - (from.x - view.x) * ratio,
+    y: to.y - (from.y - view.y) * ratio,
+  };
+}
+
+/** Powiększonego zdjęcia nie da się wypchnąć poza ekran. Zero znaczy „nie zmierzono". */
+export function keepInSight(view: PhotoView, screen: { width: number; height: number }): PhotoView {
+  const clamp = (value: number, size: number): number => {
+    const limit = size > 0 ? (view.zoom * size) / 2 : Number.POSITIVE_INFINITY;
+    return Math.min(limit, Math.max(-limit, value));
+  };
+  return { ...view, x: clamp(view.x, screen.width), y: clamp(view.y, screen.height) };
+}
+
+/** Dokąd prowadzi przesunięcie palcem: następne (1), poprzednie (-1) czy powrót (0). */
+export function swipeDirection(dx: number, screenWidth: number, elapsedMs: number): -1 | 0 | 1 {
+  const distance = Math.abs(dx);
+  const flick = distance >= 24 && distance / Math.max(1, elapsedMs) >= 0.5;
+  if (!flick && distance < Math.max(48, screenWidth * 0.2)) return 0;
+  return dx < 0 ? 1 : -1;
 }

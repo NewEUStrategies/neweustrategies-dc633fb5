@@ -18,7 +18,7 @@ import {
   type ExpertRequestPrefill,
 } from "../expertRequestDialogBus";
 import { EMOJI_CATEGORIES, searchEmoji } from "../emoji";
-import { isEmojiOnly, QUICK_REACTIONS } from "../emojiQuick";
+import { emojiOnlyCount, QUICK_REACTIONS } from "../emojiQuick";
 import { CHAT_IDS } from "@/test/chat/fixtures";
 
 describe("chatDockBus", () => {
@@ -214,25 +214,29 @@ describe("emojiQuick", () => {
     expect(new Set(QUICK_REACTIONS).size).toBe(6);
   });
 
-  it("rozpoznaje wiadomość złożoną WYŁĄCZNIE z emotek (renderowaną powiększoną)", () => {
-    expect(isEmojiOnly("👍")).toBe(true);
-    expect(isEmojiOnly("👍👍👍")).toBe(true);
-    expect(isEmojiOnly(" 🎉 ✨ ")).toBe(true);
+  it("liczy emotki w wiadomości złożonej WYŁĄCZNIE z nich (powiększa je dymek)", () => {
+    expect(emojiOnlyCount("👍")).toBe(1);
+    expect(emojiOnlyCount("👍👍👍")).toBe(3);
+    expect(emojiOnlyCount(" 🎉 ✨ ")).toBe(2);
   });
 
-  it("tekst z emotką NIE jest wiadomością emoji-only", () => {
-    expect(isEmojiOnly("dzięki 👍")).toBe(false);
-    expect(isEmojiOnly("ok")).toBe(false);
+  it("flaga, odcień skóry i złożenie to JEDNA emotka", () => {
+    expect(emojiOnlyCount("🇪🇺")).toBe(1);
+    expect(emojiOnlyCount("👍🏽")).toBe(1);
+    expect(emojiOnlyCount("❤️")).toBe(1);
+    expect(emojiOnlyCount("👩‍💻")).toBe(1);
   });
 
-  it("pusta i białoznakowa treść nie jest emoji-only", () => {
-    expect(isEmojiOnly("")).toBe(false);
-    expect(isEmojiOnly("   ")).toBe(false);
+  it("tekst, cyfry i pusta treść to zero", () => {
+    expect(emojiOnlyCount("dzięki 👍")).toBe(0);
+    expect(emojiOnlyCount("ok")).toBe(0);
+    expect(emojiOnlyCount("2026")).toBe(0);
+    expect(emojiOnlyCount("   ")).toBe(0);
   });
 
   it("bardzo długi ciąg emotek przestaje być powiększany (limit 12)", () => {
-    expect(isEmojiOnly("🎉".repeat(12))).toBe(true);
-    expect(isEmojiOnly("🎉".repeat(13))).toBe(false);
+    expect(emojiOnlyCount("🎉".repeat(12))).toBe(12);
+    expect(emojiOnlyCount("🎉".repeat(13))).toBe(0);
   });
 });
 

@@ -3,7 +3,9 @@
 //   - nie ogląda swojego profilu,
 //   - nie jest z targetem połączony (status != connected),
 //   - istnieje wspólny kontakt MOŻLIWY DO WSKAZANIA (mutualVisibleCount > 0),
-// bo bez wspólnego mostu wprowadzenie nie ma sensu (baza i tak by odmówiła).
+//     bo bez wspólnego mostu wprowadzenie nie ma sensu (baza i tak by odmówiła),
+//   - tę osobę wolno zaprosić: `request_introduction` pyta o to samo co
+//     `canInvite` (blokada, widoczność profilu, ustawienie zaproszeń).
 //
 // Dlaczego `mutualVisibleCount`, a nie `mutualCount`: dialog niżej każe wybrać
 // most z listy MOICH kontaktów, a ta jest odsiewana przez `discoverable`
@@ -14,7 +16,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
+import { useViewer } from "@/lib/network/useViewer";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useConnectionStatuses } from "@/lib/network/useConnections";
 import { useMyIntroductions } from "@/lib/network/useIntroductions";
@@ -28,7 +30,7 @@ export interface RequestIntroductionButtonProps {
 
 export function RequestIntroductionButton({ userId, displayName }: RequestIntroductionButtonProps) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const user = useViewer();
   const modules = useCommunityModules();
   const [open, setOpen] = useState(false);
 
@@ -58,6 +60,7 @@ export function RequestIntroductionButton({ userId, displayName }: RequestIntrod
   }
   if (!state) return null;
   if (state.status === "connected") return null;
+  if (state.status === "none" && !state.canInvite) return null;
   if (state.mutualVisibleCount === 0) return null;
 
   return (

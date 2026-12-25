@@ -52,6 +52,7 @@ const h = vi.hoisted(() => ({
   online: new Set<string>() as ReadonlySet<string>,
   toastError: [] as Array<{ message: unknown; options: unknown }>,
   toastSuccess: [] as unknown[],
+  toastInfo: [] as unknown[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -82,6 +83,13 @@ vi.mock("@/hooks/useAuth", () => ({
 // Presence ma własny plik testowy (`src/lib/chat/__tests__/presence.test.tsx`)
 // i własny kanał realtime - tutaj liczy się tylko to, że picker CZYTA zbiór.
 vi.mock("@/lib/chat/presence", () => ({ useOnlineUsers: () => h.online }));
+vi.mock("@/lib/community/useCommunityModules", () => ({
+  useCommunityModules: () => ({ connections_enabled: true }),
+}));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
+}));
 
 vi.mock("sonner", () => ({
   toast: {
@@ -90,6 +98,9 @@ vi.mock("sonner", () => ({
     },
     success: (message: unknown) => {
       h.toastSuccess.push(message);
+    },
+    info: (message: unknown) => {
+      h.toastInfo.push(message);
     },
   },
 }));
@@ -197,6 +208,7 @@ function renderPicker(
   const props: GroupMemberPickerProps = {
     selected: new Map<string, string>(),
     onToggle: vi.fn(),
+    capacity: 49,
     ...overrides,
   };
   const client = newClient();
@@ -234,9 +246,24 @@ function candidate(name: string): Promise<HTMLElement> {
   return screen.findByRole("checkbox", { name: new RegExp(name) });
 }
 
-/** Treść licznika wybranych (jedyny obszar `aria-live` w tym drzewie). */
+/** Licznik wybranych - ostatni region ogłaszany; pierwszy liczy wyniki wyszukiwania. */
 function selectionSummary(): string {
-  return document.querySelector('[aria-live="polite"]')?.textContent ?? "";
+  return screen.getAllByRole("status").at(-1)?.textContent ?? "";
+}
+
+/** Skład kręgu po zapisie - tylko z niego wiadomo, czy baza kogoś pominęła. */
+function membersAfterCreate(...ids: string[]): void {
+  rpcStub().setData("my_conversation_members", [
+    {
+      conversation_id: CHAT_IDS.group,
+      members: [CHAT_IDS.me, ...ids].map((id) => ({ user_id: id })),
+    },
+  ]);
+}
+
+/** Prawa z planu, tak jak oddaje je `my_chat_access`. */
+function chatAccess(access: { can_start: boolean; can_reach_gated: boolean }): void {
+  rpcStub().setData("my_chat_access", { module_enabled: true, ...access });
 }
 
 /** Etykieta licznika z prawdziwego słownika (polska mnogość: 1 / 2-4 / 5+). */
@@ -261,10 +288,12 @@ beforeEach(() => {
   h.rpc = supabaseRpcStub();
   h.rpc.setData("search_chat_contacts", [ZOFIA, JAN]);
   h.rpc.setData("create_group_conversation", CHAT_IDS.group);
+  chatAccess({ can_start: true, can_reach_gated: true });
   h.gates = {};
   h.online = new Set<string>();
   h.toastError = [];
   h.toastSuccess = [];
+  h.toastInfo = [];
 });
 
 afterEach(() => {
@@ -322,6 +351,18 @@ describe("otwarcie i zamknięcie okna tworzenia kręgu", () => {
     expect(titleInput().value).toBe("");
     expect(selectionSummary()).toBe("");
     expect(createButton()).toBeDisabled();
+  });
+});
+
+describe("plan bez prawa do zakładania kręgów", () => {
+  it("zamiast formularza stoi informacja o planie, a przejście do cennika zamyka okno", async () => {
+    chatAccess({ can_start: false, can_reach_gated: false });
+    const { props } = renderDialog();
+
+    fireEvent.click(await screen.findByRole("link", { name: t.planGate.cta }));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: t.group.create })).toBeNull();
   });
 });
 
@@ -394,7 +435,7 @@ describe("walidacja przed wysłaniem", () => {
     expect(rpcStub().callsFor("create_group_conversation")).toHaveLength(0);
   });
 
-  it("nazwa jednoznakowa jest za krótka, a pole nie przyjmie więcej niż 80 znaków", async () => {
+  it("nazwa jednoznakowa jest za krótka, a za długa zostaje w polu z powodem odmowy", async () => {
     renderDialog();
     fireEvent.click(await candidate("Zofia Testowa"));
 
@@ -405,10 +446,12 @@ describe("walidacja przed wysłaniem", () => {
     fireEvent.change(titleInput(), { target: { value: " K " } });
     expect(createButton()).toBeDisabled();
 
-    // Górny limit pilnuje przeglądarka (maxLength), więc użytkownik nie zdąży
-    // wpisać 81. znaku; gdyby limit zniknął, walidacja i tak trzyma próg.
-    expect(titleInput()).toHaveAttribute("maxlength", "80");
+    // Wklejony długi tekst nie jest ucinany po cichu - widać, o ile go skrócić.
+    expect(titleInput()).not.toHaveAttribute("maxlength");
     fireEvent.change(titleInput(), { target: { value: "K".repeat(81) } });
+    expect(titleInput().value).toHaveLength(81);
+    expect(titleInput()).toBeInvalid();
+    expect(titleInput()).toHaveAccessibleDescription(`81/80 ${t.group.titleInvalid}`);
     expect(createButton()).toBeDisabled();
     fireEvent.click(createButton());
     expect(rpcStub().callsFor("create_group_conversation")).toHaveLength(0);
@@ -451,6 +494,43 @@ describe("utworzenie kręgu", () => {
     expect(h.toastError).toHaveLength(0);
   });
 
+  it("nazywa osobę, której baza nie dodała, ale nie podaje powodu", async () => {
+    membersAfterCreate(ZOFIA.id);
+    const { props } = renderDialog();
+    fireEvent.click(await candidate("Zofia Testowa"));
+    fireEvent.click(await candidate("Jan Przykładowy"));
+    fireEvent.change(titleInput(), { target: { value: "Krąg energetyczny" } });
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(props.onCreated).toHaveBeenCalledWith(CHAT_IDS.group));
+    expect(h.toastInfo).toEqual([t.group.skipped.replace("{{names}}", JAN.display_name)]);
+  });
+
+  it("gdy dołączyli wszyscy, okno nic nie dopowiada", async () => {
+    membersAfterCreate(ZOFIA.id);
+    const { props } = renderDialog();
+    await fillValidForm();
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(props.onCreated).toHaveBeenCalledWith(CHAT_IDS.group));
+    expect(h.toastInfo).toEqual([]);
+  });
+
+  it("okno zamknięte w trakcie zapisu i tak otwiera krąg, który powstał", async () => {
+    const gate = deferred();
+    h.gates.create_group_conversation = gate.promise;
+    const { props, reopen } = renderDialog();
+    await fillValidForm();
+    fireEvent.click(createButton());
+    reopen(false);
+
+    await act(async () => {
+      gate.open();
+      await gate.promise;
+    });
+    await waitFor(() => expect(props.onCreated).toHaveBeenCalledWith(CHAT_IDS.group));
+  });
+
   it("podwójne kliknięcie nie zakłada dwóch kręgów - przycisk gaśnie na czas zapisu", async () => {
     const gate = deferred();
     h.gates.create_group_conversation = gate.promise;
@@ -480,6 +560,7 @@ const REFUSALS: ServerRefusal[] = [
   { verdict: "invalid group title", expected: t.group.titleInvalid },
   { verdict: "no eligible members", expected: t.group.noEligible },
   { verdict: "too many members", expected: t.group.tooMany },
+  { verdict: "module disabled", expected: t.moduleDisabled },
 ];
 
 describe("odmowa serwera", () => {
@@ -557,8 +638,19 @@ describe("GroupMemberPicker - wyszukiwanie i wybór", () => {
     const call = rpcStub().lastCall("search_chat_contacts");
     if (!call) throw new Error("test: brak wywołania search_chat_contacts");
     expect(call.arg("p_query")).toBe("zof");
-    expect(call.arg("p_limit")).toBe(20);
+    expect(call.arg("p_limit")).toBe(30);
     await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Jan/ })).toBeNull());
+  });
+
+  it("uprzedza o ekspertach tylko osobę, której plan nie pozwala dodać ich od razu", async () => {
+    const first = renderPicker();
+    await candidate("Zofia Testowa");
+    expect(screen.queryByText(t.group.gatedHint)).toBeNull();
+    first.unmount();
+
+    chatAccess({ can_start: true, can_reach_gated: false });
+    renderPicker();
+    expect(await screen.findByText(t.group.gatedHint)).toBeVisible();
   });
 
   it("kliknięcie kandydata oddaje rodzicowi jego identyfikator i nazwę", async () => {
@@ -613,11 +705,32 @@ describe("GroupMemberPicker - wyszukiwanie i wybór", () => {
     rpcStub().setData("search_chat_contacts", []);
     renderPicker();
 
-    expect(await screen.findByText(chatPl.people.emptyDirectory)).toBeInTheDocument();
+    expect(await screen.findByText(t.contacts.none)).toBeInTheDocument();
 
     fireEvent.change(searchInput(), { target: { value: "nieistniejąca fraza" } });
 
-    expect(await screen.findByText(chatPl.people.empty)).toBeInTheDocument();
+    expect(await screen.findByText(t.contacts.noMatch)).toBeInTheDocument();
+  });
+
+  it("gdy wszyscy znalezieni są już w kręgu, lista tak mówi, a nie „brak osób”", async () => {
+    renderPicker({ excludeIds: new Set([ZOFIA.id, JAN.id]) });
+    expect(await screen.findByText(t.contacts.allInCircle)).toBeInTheDocument();
+    expect(screen.queryByText(t.contacts.none)).toBeNull();
+  });
+
+  it("po wyczerpaniu miejsc można tylko odznaczać, a powód stoi pod listą", async () => {
+    const { props } = renderPicker({
+      selected: new Map([[ZOFIA.id, "Zofia Testowa"]]),
+      capacity: 1,
+    });
+    const jan = await candidate("Jan Przykładowy");
+    expect(jan).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(jan);
+    expect(props.onToggle).not.toHaveBeenCalled();
+    expect(selectionSummary()).toContain(t.group.tooMany);
+
+    fireEvent.click(await candidate("Zofia Testowa"));
+    expect(props.onToggle).toHaveBeenCalledWith(ZOFIA.id, "Zofia Testowa");
   });
 });
 

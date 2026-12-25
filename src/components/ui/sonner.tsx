@@ -9,12 +9,13 @@ type ToasterProps = React.ComponentProps<typeof Sonner>;
 // (24 px od dołu na desktopie, 16 px na telefonie) zasłaniał zakładki paska
 // i kompozytor skrzynki czatu. Otwarty panel narzędzia doku dokłada swoją
 // wysokość (`--wd-panel-space`, `WorkspaceDock`), więc toast staje nad
-// panelem, a nie na jego polu wpisywania. U gościa żadnej z tych zmiennych
+// panelem, a nie na jego polu wpisywania. To samo robi pole wiadomości na
+// stronie skrzynki (`--chat-composer-space`). U gościa żadnej z tych zmiennych
 // nie ma, więc zostają domyślne odstępy sonnera.
-const OFFSET = { bottom: "calc(var(--mbb-reserve, 0px) + var(--wd-panel-space, 0px) + 24px)" };
-const MOBILE_OFFSET = {
-  bottom: "calc(var(--mbb-reserve, 0px) + var(--wd-panel-space, 0px) + 16px)",
-};
+const TAKEN =
+  "var(--mbb-reserve, 0px) + max(var(--wd-panel-space, 0px), var(--chat-composer-space, 0px))";
+const OFFSET = { bottom: `calc(${TAKEN} + 24px)` };
+const MOBILE_OFFSET = { bottom: `calc(${TAKEN} + 16px)` };
 
 const Toaster = ({ ...props }: ToasterProps) => {
   // Nazwa regionu ogłoszeń w języku interfejsu (sonner dokleja skrót „alt+T").

@@ -15,6 +15,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { PublicPoll } from "@/lib/community/publicQueries";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
+import { parsePollOptions } from "@/lib/queries/pollOptions";
 import { TAXONOMY_DIMS } from "@/lib/queries/taxonomyDims";
 import { postsNarrowedToTaxonomy, type TaxonomyNarrowing } from "@/lib/queries/taxonomyPivot";
 import { SITE_TIME_ZONE } from "@/lib/i18n/format";
@@ -174,23 +175,19 @@ export const pollBlockQueryOptions = (pollId: string) =>
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     queryFn: async (): Promise<PublicPoll | null> => {
-      // Tylko open/closed - draft nie może wyciec do treści publicznej.
+      // Tylko open/closed - draft nie może wyciec do treści publicznej. Ankieta
+      // klubu też nie: jej miejsce jest w wątku, który czytają członkowie.
       // Wyniki głosowania są per-user (anti-anchoring RPC) i dociągają się
       // wyłącznie na kliencie w PollBlockView; tu jest cacheowalna definicja.
       const { data, error } = await supabase
         .from("polls")
         .select("id, question_pl, question_en, options, status, ends_at")
         .eq("id", pollId)
+        .is("club_thread_id", null)
         .in("status", ["open", "closed"])
         .maybeSingle();
       if (error) throw error;
-      if (!data) return null;
-      return {
-        ...data,
-        options: Array.isArray(data.options)
-          ? (data.options as Array<{ pl: string; en: string }>)
-          : [],
-      } as PublicPoll;
+      return data && { ...data, options: parsePollOptions(data.options) };
     },
   });
 

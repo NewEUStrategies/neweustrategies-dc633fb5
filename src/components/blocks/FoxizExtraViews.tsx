@@ -8,7 +8,6 @@ import { fitColumns } from "@/lib/content-model/tileGrid";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { PersonPhoto } from "@/components/atoms/PersonPhoto";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { morePostsBlockQueryOptions } from "@/lib/queries/blocks";
@@ -271,7 +270,7 @@ export function LoginOutView({
   const t = L[lang];
   // Tożsamość czytamy z jedynego AuthProvider (__root.tsx). getUser() +
   // własny onAuthStateChange na każdy mount widgetu duplikował ruch do Auth API.
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const email = user?.email ?? null;
   const meta = (user?.user_metadata ?? {}) as {
     avatar_url?: string;
@@ -280,10 +279,6 @@ export function LoginOutView({
   };
   const avatar = meta.avatar_url ?? null;
   const name = meta.display_name ?? meta.name ?? null;
-
-  const onSignOut = useCallback(async () => {
-    await supabase.auth.signOut();
-  }, []);
 
   const baseCls =
     "cms-button inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted transition-colors";
@@ -315,7 +310,7 @@ export function LoginOutView({
       <span className="text-sm text-foreground hidden sm:inline truncate max-w-[160px]">
         {name ?? email}
       </span>
-      <button type="button" onClick={onSignOut} data-icon-inherit="" className={baseCls}>
+      <button type="button" onClick={signOut} data-icon-inherit="" className={baseCls}>
         <LogOut className="w-4 h-4" aria-hidden />
         <span>{t.signOut}</span>
       </button>

@@ -1,29 +1,49 @@
-// Hooki systemu „Zapytanie do eksperta" (Plus/Pro → ekspert/VIP). RPC są
-// SECURITY DEFINER i tenant-scoped; klient tylko relayuje intencje. RLS-safe.
-//
-// NAZWY RPC SĄ KONTRAKTEM WYWOŁAŃ, NIE MIEJSCEM LOGIKI. Piątka `*_inmail*`
-// poniżej to historyczne nazwy z pierwszej generacji funkcji; od migracji
-// 20260806160000 są CIENKIMI DELEGATAMI do funkcji domenowych
-// (`my_expert_request_quota`, `send_expert_request`, `resolve_expert_request`,
-// `list_my_expert_requests`, `admin_list_expert_requests`), w których mieszka
-// cała autoryzacja, pula i granica tenanta. Trzymamy nazwy wołane, bo dzięki
-// temu wdrożenie migracji nie jest sprzęgnięte z deployem frontu - a bramka CI
-// `check:rpc-contract` pilnuje, że każda z nich nadal istnieje w stanie
-// końcowym migracji i celuje w istniejącą relację (klasa błędu 42P01/PGRST202,
-// która przez dwa tygodnie zabijała tę funkcję na każdej świeżej bazie).
+// Hooki „Zapytania do eksperta". Uprawnienia, pula i granica organizacji
+// mieszkają w funkcjach bazy (SECURITY DEFINER) - klient tylko przekazuje
+// intencję i pokazuje odpowiedź.
 //
 // PULA: `used` liczy WSZYSTKIE zapytania wysłane w bieżącym miesiącu, także
-// wycofane - anulowanie nie zwraca limitu (inaczej pętla „wyślij → anuluj →
-// wyślij" czyniła pulę fikcją). UI mówi o tym wprost: patrz
-// `expertRequest.quota.cancelledCounts` oraz ExpertRequestCancelDialog.
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+// wycofane - inaczej pętla „wyślij → wycofaj → wyślij" czyniła pulę fikcją.
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { Database } from "@/integrations/supabase/types";
+import { chatKeys } from "./keys";
 
-export type ExpertRequestRow = Database["public"]["Tables"]["expert_inmails"]["Row"];
+type Functions = Database["public"]["Functions"];
+
+/** Generator typów nie wie, które kolumny funkcji bywają puste - baza oddaje w nich NULL. */
+type WithNullable<Row, Keys extends keyof Row> = Omit<Row, Keys> & {
+  [Key in Keys]: Row[Key] | null;
+};
+
+type NullableAnswer =
+  "expected_answers" | "decline_reason" | "responded_at" | "converted_conversation_id";
+
+/** Zapytanie w skrzynce razem z drugą osobą: nadawcą („otrzymane") albo adresatem („wysłane"). */
+export type ExpertRequestRow = WithNullable<
+  Functions["list_my_expert_requests"]["Returns"][number],
+  | NullableAnswer
+  | "counterpart_name"
+  | "counterpart_avatar"
+  | "counterpart_slug"
+  | "counterpart_title"
+  | "counterpart_company"
+>;
+
+export type AdminExpertRequestRow = WithNullable<
+  Functions["admin_list_expert_requests"]["Returns"][number],
+  NullableAnswer | "admin_note" | "sender_name" | "recipient_name"
+>;
+
 export type ExpertRequestBox = "sent" | "received";
-export type ExpertRequestAction = "approve" | "decline" | "answered" | "cancel";
+export type ExpertRequestDecision = "approve" | "decline" | "cancel";
 
 export interface SendExpertRequestInput {
   recipientId: string;
@@ -43,16 +63,31 @@ export interface ExpertRequestQuota {
   direct: boolean;
 }
 
+/** Odbiorca z publicznej części profilu; `accepting: false` = wyłączył zapytania. */
+export interface ExpertRequestRecipient {
+  name: string | null;
+  avatar: string | null;
+  title: string | null;
+  company: string | null;
+  accepting: boolean;
+}
+
+/** Baza oddaje najwyżej tyle najnowszych zapytań jednej skrzynki. */
+export const EXPERT_REQUEST_BOX_LIMIT = 200;
+export const ADMIN_EXPERT_REQUEST_PAGE = 100;
+
 export const expertRequestKeys = {
   all: ["expertRequests"] as const,
   my: (uid: string | undefined, box: ExpertRequestBox) =>
     ["expertRequests", "my", uid ?? "anon", box] as const,
   admin: (status: string | null) => ["expertRequests", "admin", status ?? "all"] as const,
   quota: (uid: string | undefined) => ["expertRequests", "quota", uid ?? "anon"] as const,
+  recipient: (uid: string | undefined, recipientId: string) =>
+    ["expertRequests", "recipient", uid ?? "anon", recipientId] as const,
 } as const;
 
-function toNumber(value: unknown, fallback = 0): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+function toNumber(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 /** Miesięczna pula zapytań do ekspertów - zasila CTA i podtytuł dialogu. */
@@ -63,18 +98,44 @@ export function useMyExpertRequestQuota(): UseQueryResult<ExpertRequestQuota> {
     enabled: !!user,
     staleTime: 60_000,
     queryFn: async (): Promise<ExpertRequestQuota> => {
-      const { data, error } = await supabase.rpc("my_inmail_quota");
+      const { data, error } = await supabase.rpc("my_expert_request_quota");
       if (error) throw error;
-      const rec = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<
-        string,
-        unknown
-      >;
+      const rec: Record<string, unknown> =
+        data && typeof data === "object" && !Array.isArray(data) ? data : {};
       return {
         quota: toNumber(rec.quota),
         used: toNumber(rec.used),
         remaining: toNumber(rec.remaining),
         unlimited: rec.unlimited === true,
         direct: rec.direct === true,
+      };
+    },
+  });
+}
+
+/** Kto dostanie zapytanie i czy je przyjmuje. `null` = profil niewidoczny; decyduje serwer. */
+export function useExpertRequestRecipient(
+  recipientId: string | undefined,
+): UseQueryResult<ExpertRequestRecipient | null> {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: expertRequestKeys.recipient(user?.id, recipientId ?? ""),
+    enabled: !!user && !!recipientId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<ExpertRequestRecipient | null> => {
+      const { data, error } = await supabase
+        .from("profiles_public")
+        .select("display_name, avatar_url, job_title, current_company, expert_requests_enabled")
+        .eq("id", recipientId ?? "")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return {
+        name: data.display_name,
+        avatar: data.avatar_url,
+        title: data.job_title,
+        company: data.current_company,
+        accepting: data.expert_requests_enabled !== false,
       };
     },
   });
@@ -87,28 +148,31 @@ export function useMyExpertRequests(box: ExpertRequestBox): UseQueryResult<Exper
     enabled: !!user,
     staleTime: 15_000,
     queryFn: async (): Promise<ExpertRequestRow[]> => {
-      const { data, error } = await supabase.rpc("list_my_inmails", { p_box: box });
+      const { data, error } = await supabase.rpc("list_my_expert_requests", { p_box: box });
       if (error) throw error;
-      return (data ?? []) as unknown as ExpertRequestRow[];
+      return data ?? [];
     },
   });
 }
 
-export function useAdminExpertRequests(
-  status: string | null = null,
-): UseQueryResult<ExpertRequestRow[]> {
-  return useQuery({
+/** Zapytania całej organizacji, stronami; każdy wiersz niesie łączną liczbę. */
+export function useAdminExpertRequests(status: string | null = null) {
+  return useInfiniteQuery({
     queryKey: expertRequestKeys.admin(status),
     staleTime: 15_000,
-    queryFn: async (): Promise<ExpertRequestRow[]> => {
-      const args: { p_status?: string; p_limit?: number; p_offset?: number } = {
-        p_limit: 200,
-        p_offset: 0,
-      };
-      if (status) args.p_status = status;
-      const { data, error } = await supabase.rpc("admin_list_inmails", args);
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<AdminExpertRequestRow[]> => {
+      const { data, error } = await supabase.rpc("admin_list_expert_requests", {
+        p_limit: ADMIN_EXPERT_REQUEST_PAGE,
+        p_offset: pageParam,
+        ...(status ? { p_status: status } : {}),
+      });
       if (error) throw error;
-      return (data ?? []) as unknown as ExpertRequestRow[];
+      return data ?? [];
+    },
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.length, 0);
+      return last.length > 0 && loaded < last[0].total_count ? loaded : undefined;
     },
   });
 }
@@ -118,26 +182,17 @@ export function useSendExpertRequest() {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (input: SendExpertRequestInput): Promise<string> => {
-      const args: {
-        p_recipient_id: string;
-        p_subject: string;
-        p_reason: string;
-        p_questions?: string[];
-        p_expected_answers?: string;
-        p_external_links?: string[];
-      } = {
+      const expected = input.expectedAnswers?.trim();
+      const { data, error } = await supabase.rpc("send_expert_request", {
         p_recipient_id: input.recipientId,
         p_subject: input.subject,
         p_reason: input.reason,
         p_questions: input.questions,
         p_external_links: input.externalLinks,
-      };
-      if (input.expectedAnswers && input.expectedAnswers.trim().length > 0) {
-        args.p_expected_answers = input.expectedAnswers.trim();
-      }
-      const { data, error } = await supabase.rpc("send_expert_inmail", args);
+        ...(expected ? { p_expected_answers: expected } : {}),
+      });
       if (error) throw error;
-      return data as string;
+      return data;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: expertRequestKeys.my(user?.id, "sent") });
@@ -148,25 +203,27 @@ export function useSendExpertRequest() {
 
 export function useResolveExpertRequest() {
   const qc = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async (input: {
       requestId: string;
-      action: ExpertRequestAction;
+      action: ExpertRequestDecision;
       note?: string;
     }) => {
-      const args: { p_inmail_id: string; p_action: string; p_note?: string } = {
-        p_inmail_id: input.requestId,
+      const note = input.note?.trim();
+      const { data, error } = await supabase.rpc("resolve_expert_request", {
+        p_request_id: input.requestId,
         p_action: input.action,
-      };
-      if (input.note && input.note.trim().length > 0) {
-        args.p_note = input.note.trim();
-      }
-      const { data, error } = await supabase.rpc("resolve_expert_inmail", args);
+        ...(note ? { p_note: note } : {}),
+      });
       if (error) throw error;
       return data as { status: string; conversation_id?: string } | null;
     },
-    onSuccess: () => {
+    // Także po odmowie: „to zapytanie zostało już rozstrzygnięte" znaczy, że
+    // lista na ekranie jest nieaktualna.
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: expertRequestKeys.all });
+      void qc.invalidateQueries({ queryKey: chatKeys.conversations(user?.id) });
     },
   });
 }

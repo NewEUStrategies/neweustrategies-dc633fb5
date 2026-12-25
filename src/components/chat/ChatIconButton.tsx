@@ -34,7 +34,7 @@ export interface ChatIconButtonProps {
  * tooltip i przycisk, więc składa własny element, ale MA wyglądać identycznie.
  */
 export const CHAT_ICON_BUTTON_CLASS =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 /** Klasa aktywnego (wciśniętego) przycisku przełączającego. */
 export const CHAT_ICON_BUTTON_PRESSED_CLASS = "bg-muted text-foreground";

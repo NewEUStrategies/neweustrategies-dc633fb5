@@ -932,6 +932,7 @@ export const clubPl = {
     },
     poll: {
       unavailable: "Ankieta tego wątku nie jest już dostępna. Dyskusja pod nią zostaje.",
+      votersOnly: "Głosować mogą członkowie klubu z prawem głosu, dopóki wątek jest otwarty.",
     },
     propose: {
       action: "Zgłoś klub",
@@ -1510,8 +1511,8 @@ export const clubPl = {
         ask: "Poproś o zdanie",
         asked: "Prośba wysłana",
         askSent: "Prośba o zdanie wysłana.",
-        askFailed: "Nie udało się wysłać prośby.",
-        hint: "Osoby, które zadeklarowały kompetencję w tym obszarze. Prośbę o zdanie wysyłamy raz.",
+        askFailed: "Nie udało się wysłać prośby. Można ją wysłać tylko w otwartym wątku.",
+        hint: "Osoby, które zadeklarowały kompetencję w tym obszarze. Prośbę o zdanie wysyłamy raz i podpisujemy Twoim nazwiskiem. W wątkach anonimowych i objętych regułą Chatham House prośba też jest anonimowa.",
       },
 
       // Najbliższe spotkanie + kto będzie.
@@ -2804,6 +2805,7 @@ export const clubEn = {
     },
     poll: {
       unavailable: "The poll for this thread is no longer available. The discussion below stays.",
+      votersOnly: "Club members with voting rights can vote while the thread is open.",
     },
     propose: {
       action: "Propose a club",
@@ -3342,8 +3344,8 @@ export const clubEn = {
         ask: "Ask for their view",
         asked: "Request sent",
         askSent: "Request for their view sent.",
-        askFailed: "Could not send the request.",
-        hint: "People who declared competence in this area. A request goes out once per person.",
+        askFailed: "Could not send the request. Requests can only be sent in an open thread.",
+        hint: "People who declared competence in this area. A request goes out once and carries your name. In anonymous and Chatham House threads the request is anonymous too.",
       },
 
       meeting: {

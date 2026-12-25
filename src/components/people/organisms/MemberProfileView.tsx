@@ -4,6 +4,7 @@ import { BadgeCheck, Briefcase, Globe, MapPin, PenLine } from "lucide-react";
 import { Linkedin } from "@/lib/icons/brandIcons";
 import { useTranslation } from "react-i18next";
 import type { MemberProfile } from "@/lib/profile/memberProfile";
+import { ExpertRequestButton } from "@/components/experts/ExpertRequestButton";
 import { MessageOrConnectButton } from "@/components/network/MessageOrConnectButton";
 import { ensureI18n } from "@/lib/i18n-member-profile";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
@@ -102,7 +103,7 @@ export function MemberProfileView({
           {profile.is_self ? (
             <Link
               to="/profile/edit"
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-border px-3 py-1.5 text-sm transition-colors duration-200 hover:bg-muted motion-reduce:transition-none"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-border px-3 pointer-coarse:min-h-11 text-sm transition-colors duration-200 hover:bg-muted motion-reduce:transition-none"
             >
               <BrandIcon
                 name="pen-line"
@@ -118,15 +119,22 @@ export function MemberProfileView({
               userId={profile.id}
               displayName={profile.display_name}
               displayAvatar={profile.avatar_url}
-              className="rounded-[6px] transition-colors duration-200 motion-reduce:transition-none"
+              className="h-8 rounded-[6px] transition-colors duration-200 motion-reduce:transition-none"
             />
           )}
+          {profile.by_request && !profile.is_self ? (
+            <ExpertRequestButton
+              expertId={profile.id}
+              expertName={profile.display_name}
+              expertAvatar={profile.avatar_url}
+            />
+          ) : null}
           {profile.is_author ? (
             <Link
               to="/author/$slug"
               params={{ slug: profile.slug }}
               data-member-author-link
-              className="border border-transparent inline-flex items-center rounded-[6px] bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 motion-reduce:transition-none"
+              className="inline-flex h-8 items-center rounded-[6px] border border-transparent bg-primary px-3 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 motion-reduce:transition-none"
             >
               {t("memberProfile.authorProfile")}
             </Link>

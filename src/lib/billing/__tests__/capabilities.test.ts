@@ -19,9 +19,6 @@ import {
 // src/lib/authz/__tests__/authzSnapshotParity.test.ts. Dwa niezależne testy z
 // dwóch stron: ten pilnuje ludzkiej decyzji, tamten - zgodności ze SQL-em.
 //
-// `chat_inmail_quota_2` / `chat_inmail_quota_5` dopisane po audycie: były
-// egzekwowane przez my_inmail_quota / send_expert_inmail, ale rejestr o nich
-// milczał - dokładnie ten rodzaj rozjazdu, który wykryła bramka parytetu.
 // `early_access` i `chatham_house_events` dopisane przy wdrożeniu korekt audytu
 // katalogu v6.1. Obie były wcześniej po przeciwnych stronach tego samego długu:
 // `early_access` figurowała w rejestrze jako dekoracja, choć katalog ją
@@ -36,8 +33,6 @@ const EXPECTED_ENFORCED = [
   "qa_priority",
   "chat_enabled",
   "chat_direct_gated",
-  "chat_inmail_quota_2",
-  "chat_inmail_quota_5",
   "early_access",
   "chatham_house_events",
   "gift_links",

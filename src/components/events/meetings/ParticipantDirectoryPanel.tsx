@@ -264,6 +264,7 @@ export function ParticipantDirectoryPanel({
                       userId={entry.userId}
                       displayName={directoryEntryName(entry)}
                       compact
+                      tall
                     />
                     <DirectMessageButton
                       userId={entry.userId}

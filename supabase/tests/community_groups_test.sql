@@ -1,23 +1,23 @@
 -- pgTAP: rozmowy grupowe / "kregi" (20260713094000) na infrastrukturze 1:1.
 --
 --   1. create_group_conversation: walidacja tytulu; kandydaci filtrowani
---      serwerowo (blokady i allow_messages_from='nobody' nie do obejscia
---      przez zaproszenie); tworca zostaje ownerem; zaproszeni dostaja
---      powiadomienie.
+--      serwerowo (osoba z ukrytym profilem spoza kontaktow, blokady
+--      i allow_messages_from='nobody' nie do obejscia przez zaproszenie);
+--      tworca zostaje ownerem; zaproszeni dostaja powiadomienie.
 --   2. Zarzadzanie: dopraszanie i rename tylko owner; filtr kandydatow
 --      dziala tez przy dopraszaniu.
 --   3. Fan-out N>2: wiadomosc w 4-osobowym kregu bumpuje unread_count
 --      KAZDEMU pozostalemu uczestnikowi, nigdy nadawcy.
---   4. Guard grupowy: tryb cichy ('nobody') czlonka NIE knebluje calego
---      kregu (zawezone do 1:1); blokada pary NADAL obowiazuje wewnatrz
---      kregu ('chat: blocked').
+--   4. Guard grupowy: ani tryb cichy ('nobody') czlonka, ani blokada pary
+--      NIE ucisza kregu (zawezone do 1:1); osoby z blokada nie dostaja od
+--      siebie powiadomien.
 --   5. Wyjscia: owner przekazuje wlasnosc najstarszemu czlonkowi; ostatni
 --      uczestnik kasuje konwersacje.
 --
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(22);
+SELECT plan(24);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -27,12 +27,22 @@ INSERT INTO auth.users (id, email) VALUES
   ('b7000000-0000-0000-0000-0000000000a3', 'member3-grp@grp.test'),
   ('b7000000-0000-0000-0000-0000000000a4', 'quiet-grp@grp.test'),
   ('b7000000-0000-0000-0000-0000000000a5', 'late-grp@grp.test'),
+  ('b7000000-0000-0000-0000-0000000000a6', 'hidden-grp@grp.test'),
+  ('b7000000-0000-0000-0000-0000000000a7', 'hidden-contact-grp@grp.test'),
   ('b7000000-0000-0000-0000-0000000000b1', 'blocked-grp@grp.test');
 
-INSERT INTO public.profiles (id, email, display_name, tenant_id)
-SELECT u.id, u.email, split_part(u.email, '@', 1), (SELECT public.public_tenant_id())
+-- Do kregu trafia ktos widoczny w katalogu albo kontakt zakladajacego: a6 ma
+-- ukryty profil i jest obcy, a7 ma ukryty profil, ale jest kontaktem.
+INSERT INTO public.profiles (id, email, display_name, tenant_id, discoverable)
+SELECT u.id, u.email, split_part(u.email, '@', 1), (SELECT public.public_tenant_id()),
+       u.email NOT LIKE 'hidden%'
   FROM auth.users u
  WHERE u.email LIKE '%@grp.test';
+INSERT INTO public.user_connections (tenant_id, requester_id, addressee_id)
+VALUES ((SELECT public.public_tenant_id()),
+        'b7000000-0000-0000-0000-0000000000a1', 'b7000000-0000-0000-0000-0000000000a7');
+UPDATE public.user_connections SET status = 'accepted'
+ WHERE requester_id = 'b7000000-0000-0000-0000-0000000000a1';
 
 -- Czat (także grupowy) jest bramkowany od progu Plus (features.chat_enabled).
 -- Owner kręgu dostaje aktywną subskrypcję Plus (member) w publicznym tenancie,
@@ -93,6 +103,7 @@ SELECT lives_ok(
        ARRAY['b7000000-0000-0000-0000-0000000000a2',
              'b7000000-0000-0000-0000-0000000000a3',
              'b7000000-0000-0000-0000-0000000000a4',
+             'b7000000-0000-0000-0000-0000000000a6',
              'b7000000-0000-0000-0000-0000000000b1']::uuid[]) $$,
   'utworzenie kregu z lista kandydatow przechodzi (owner z planem Plus)'
 );
@@ -104,7 +115,7 @@ SELECT is(
     WHERE cp.conversation_id =
           (SELECT id FROM public.conversations WHERE title = 'Krag testowy')),
   3,
-  'kandydaci zablokowani i w trybie cichym odpadaja (zostaje owner + 2 czlonkow)'
+  'ukryci, zablokowani i w trybie cichym odpadaja (zostaje owner + 2 czlonkow)'
 );
 
 SELECT is(
@@ -152,6 +163,18 @@ SELECT is(
   'dopraszanie filtruje kandydatow (wchodzi 1, zablokowany odpada)'
 );
 
+SELECT is(
+  public.add_group_members(
+    (SELECT id FROM public.conversations WHERE title = 'Krag testowy'),
+    ARRAY['b7000000-0000-0000-0000-0000000000a7',
+          'b7000000-0000-0000-0000-0000000000a6']::uuid[]),
+  1,
+  'kontakt z ukrytym profilem wchodzi, obcy z ukrytym profilem nie'
+);
+SELECT public.remove_group_member(
+  (SELECT id FROM public.conversations WHERE title = 'Krag testowy'),
+  'b7000000-0000-0000-0000-0000000000a7');
+
 -- -- 3. Fan-out N>2 -------------------------------------------------------------------
 SELECT set_config('request.jwt.claims',
   '{"sub":"b7000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
@@ -185,7 +208,7 @@ SELECT is(
   'nadawca nie bumpuje wlasnego licznika'
 );
 
--- -- 4. Guard grupowy: tryb cichy nie knebluje kregu, blokada pary tak ---------------
+-- -- 4. Guard grupowy: ani tryb cichy, ani blokada pary nie ucisza kregu -------------
 INSERT INTO public.notification_preferences (user_id, tenant_id, allow_messages_from)
 VALUES ('b7000000-0000-0000-0000-0000000000a3',
         (SELECT public.public_tenant_id()), 'nobody')
@@ -212,14 +235,20 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"b7000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
 
-SELECT throws_ok(
+SELECT lives_ok(
   $$ INSERT INTO public.messages (conversation_id, sender_id, kind, body)
      VALUES ((SELECT id FROM public.conversations WHERE title = 'Krag testowy'),
-             'b7000000-0000-0000-0000-0000000000a2', 'text', 'Nie przejdzie') $$,
-  'P0001',
-  'chat: blocked',
-  'blokada pary obowiazuje takze wewnatrz kregu'
+             'b7000000-0000-0000-0000-0000000000a2', 'text', 'Do wszystkich') $$,
+  'blokada jednej pary nie ucisza kregu'
 );
+RESET ROLE;
+SELECT is(
+  (SELECT string_agg(right(n.user_id::text, 2), ',' ORDER BY n.user_id) FROM public.notifications n
+    WHERE n.kind = 'message' AND n.body_pl = 'Do wszystkich'),
+  'a1,a3',
+  'osoba z blokada nie dostaje powiadomienia od osoby, ktora zablokowala'
+);
+SET LOCAL ROLE authenticated;
 
 -- -- 5. Rename + wyjscia ---------------------------------------------------------------
 SELECT throws_ok(

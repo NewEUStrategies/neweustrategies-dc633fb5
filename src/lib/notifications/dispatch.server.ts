@@ -4,6 +4,7 @@
 // I/O HTTP: usługi push przeglądarek i gateway Resend (jak newsletter).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { mapWithConcurrency } from "@/lib/async/pool";
+import { COMMUNITY_MODULES_KEY } from "@/lib/community/modulesSettings";
 import { enqueueRawEmail } from "@/lib/email/transactional.server";
 import {
   clampPushPayload,
@@ -329,15 +330,22 @@ export async function processPushJobs(
 
   const userIds = [...new Set(jobs.map((j) => j.user_id))];
   const tenantIds = [...new Set(jobs.map((j) => j.tenant_id))];
-  const [{ data: subs, error: subsError }, recipients] = await Promise.all([
-    supabaseAdmin
-      .from("push_subscriptions")
-      .select("tenant_id, user_id, endpoint, p256dh, auth")
-      .in("tenant_id", tenantIds)
-      .in("user_id", userIds)
-      .is("failed_at", null),
-    recipientsFor(userIds),
-  ]);
+  const [{ data: subs, error: subsError }, { data: muted, error: mutedError }, recipients] =
+    await Promise.all([
+      supabaseAdmin
+        .from("push_subscriptions")
+        .select("tenant_id, user_id, endpoint, p256dh, auth")
+        .in("tenant_id", tenantIds)
+        .in("user_id", userIds)
+        .is("failed_at", null),
+      supabaseAdmin
+        .from("site_settings")
+        .select("tenant_id")
+        .eq("key", COMMUNITY_MODULES_KEY)
+        .eq("value->>push_enabled", "false")
+        .in("tenant_id", tenantIds),
+      recipientsFor(userIds),
+    ]);
 
   // Błąd odczytu urządzeń NIE jest "brakiem urządzeń". `subs ?? []` zamieniało
   // go w pustą listę, więc każde zadanie partii wyglądało jak odbiorca bez
@@ -369,6 +377,15 @@ export async function processPushJobs(
         `(liczba zadań: ${jobs.length})`,
     );
   }
+  // Nieznany stan wyłącznika nie znaczy „włączone": zadania czekają jak wyżej.
+  if (mutedError) {
+    throw new Error(`site_settings: ${mutedError.message} - zadania wracają do kolejki`);
+  }
+
+  // Wyłącznik „Powiadomienia push" z panelu społeczności. Zadania zamykamy, a nie
+  // odkładamy: po ponownym włączeniu nikt nie dostanie serii starych powiadomień.
+  const mutedTenants = new Set((muted ?? []).map((row) => row.tenant_id));
+  const deliverable = jobs.filter((job) => !mutedTenants.has(job.tenant_id));
 
   const devicesByRecipient = new Map<string, PushDevice[]>();
   for (const sub of subs ?? []) {
@@ -378,7 +395,7 @@ export async function processPushJobs(
     devicesByRecipient.set(key, list);
   }
 
-  const lanes = buildPushLanes(jobs, devicesByRecipient, recipients);
+  const lanes = buildPushLanes(deliverable, devicesByRecipient, recipients);
   const laneResults = await mapWithConcurrency(lanes, PUSH_CONCURRENCY, (lane) =>
     drainPushLane(lane, vapid),
   );
@@ -417,7 +434,7 @@ export async function processPushJobs(
   // (tenant_id, user_id). Taki wiersz idzie w 'dead' bez ani jednej próby
   // wysyłki, czyli w logu wygląda identycznie jak pusta kolejka - dokładnie ten
   // sam rodzaj niemej awarii, co brak kluczy VAPID wyżej. Nazywamy go wprost.
-  const orphaned = jobs.filter((job) => !tally.has(job.id));
+  const orphaned = deliverable.filter((job) => !tally.has(job.id));
   if (orphaned.length > 0) {
     const keys = [...new Set(orphaned.map((job) => recipientKey(job.tenant_id, job.user_id)))];
     console.warn(

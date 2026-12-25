@@ -2,10 +2,12 @@
 // przełączanie kont bez wycieku cudzych szkiców, przycinanie po wieku i
 // liczbie oraz powiadamianie subskrybentów (podgląd "Szkic:" na liście).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setActiveUser } from "@/integrations/supabase/activeUser";
 import {
   __resetDraftsForTests,
   appendDraft,
   clearDraft,
+  clearDrafts,
   draftSnapshot,
   getDraft,
   onOutsideDraft,
@@ -139,5 +141,66 @@ describe("chat drafts", () => {
     expect(pruned.map(([id]) => id)).toEqual(["fresh", "older"]);
     const capped = pruneDrafts(entries, now, 1);
     expect(capped.map(([id]) => id)).toEqual(["fresh"]);
+  });
+});
+
+describe("szkice a wylogowanie", () => {
+  const stored = () => localStorage.getItem("nes.chat.drafts.u1");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    __resetDraftsForTests();
+    setActiveUser("u1");
+  });
+  afterEach(() => {
+    setActiveUser(null);
+    vi.useRealTimers();
+  });
+
+  it("znikają od razu, także ten, który czekał na zapis", () => {
+    setDraft("u1", "c1", "poufne");
+    vi.advanceTimersByTime(500);
+    setDraft("u1", "c2", "jeszcze niezapisane");
+    clearDrafts("u1");
+    vi.advanceTimersByTime(1000);
+    expect(stored()).toBeNull();
+    expect(getDraft("u1", "c1")).toBe("");
+  });
+
+  it("zamykane po końcu sesji pole rozmowy nie zapisuje tekstu z powrotem", () => {
+    clearDrafts("u1");
+    setActiveUser(null);
+    setDraft("u1", "c1", "tekst z odmontowanego pola");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(stored()).toBeNull();
+  });
+
+  it("po ponownym zalogowaniu szkice działają jak dawniej", () => {
+    clearDrafts("u1");
+    setActiveUser(null);
+    setActiveUser("u1");
+    setDraft("u1", "c1", "nowy");
+    vi.advanceTimersByTime(500);
+    expect(stored()).toContain("nowy");
+  });
+
+  it("wylogowanie w innej karcie czyści też pamięć tej karty", () => {
+    setDraft("u1", "c1", "poufne");
+    vi.advanceTimersByTime(500);
+    localStorage.removeItem("nes.chat.drafts.u1");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "nes.chat.drafts.u1", newValue: null }),
+    );
+    window.dispatchEvent(new Event("pagehide"));
+    expect(stored()).toBeNull();
+  });
+
+  it("wygasła sesja niczego nie kasuje", () => {
+    setDraft("u1", "c1", "dokończę później");
+    vi.advanceTimersByTime(500);
+    setActiveUser(null);
+    setActiveUser("u1");
+    expect(getDraft("u1", "c1")).toBe("dokończę później");
   });
 });

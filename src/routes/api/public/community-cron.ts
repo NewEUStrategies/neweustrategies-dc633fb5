@@ -138,6 +138,9 @@ const COMMUNITY_CRON_DEADLINE_MS = 25_000;
  */
 const PARTICIPANT_JOBS_DEADLINE_MS = 10_000;
 
+/** Ile czasu na przebieg ma usuwanie plików czatu; reszta kolejki czeka na następny. */
+const CHAT_ATTACHMENTS_BUDGET_MS = 5_000;
+
 /**
  * Każdy krok osobno: awaria jednego kanału (np. brak klucza Resend) nie może
  * zabrać pozostałych. Błędy lądują w odpowiedzi ORAZ w logu przebiegów, więc
@@ -288,6 +291,17 @@ async function runJobs(job: SchedulerJob): Promise<{ result: JobOutcome; errors:
       return runCareerCvRetention();
     });
     await step("careerConsentNotices", async () => (await notices()).runCareerConsentNotices());
+  }
+  if (job === "all" || job === "chat-attachments") {
+    // Bajty usuwa tylko API magazynu, więc bez tego kroku pliki cofnięte
+    // i przeterminowane zostawałyby w magazynie mimo zniknięcia z rozmowy.
+    await step("chatAttachments", async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { runChatAttachmentGc } = await import("@/lib/server/chatAttachmentGc.server");
+      return runChatAttachmentGc(supabaseAdmin, {
+        deadlineAt: Date.now() + CHAT_ATTACHMENTS_BUDGET_MS,
+      });
+    });
   }
   if (job === "all" || job === "legal-terms") {
     // Zapis akceptacji regulaminu: promocja wersji, poczta o zmianie istotnej,

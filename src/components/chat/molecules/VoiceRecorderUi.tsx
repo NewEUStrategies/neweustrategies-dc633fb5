@@ -25,7 +25,7 @@ function Equalizer({ active }: { active: boolean }) {
 }
 
 const iconBtn =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 export function VoiceRecordingBar({
   elapsed,
@@ -40,7 +40,7 @@ export function VoiceRecordingBar({
 }) {
   return (
     <div
-      className="voice-pill-enter flex min-h-10 items-center gap-2 rounded-full border border-input bg-card px-1.5"
+      className="voice-pill-enter flex min-h-10 items-center gap-2 rounded-[6px] border border-input bg-card px-1.5"
       role="status"
       aria-label={labels.recording}
     >
@@ -100,7 +100,7 @@ export function VoiceReview({
 
   return (
     <div
-      className="voice-pill-enter flex min-h-10 items-center gap-2 rounded-full border border-input bg-card px-1.5"
+      className="voice-pill-enter flex min-h-10 items-center gap-2 rounded-[6px] border border-input bg-card px-1.5"
       role="group"
       aria-label={labels.review}
     >

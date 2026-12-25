@@ -103,6 +103,9 @@ function serverSources(): ScannedSource[] {
  */
 const SERVICE_ROLE_READERS = [
   "src/lib/server/careerCvRetention.server.ts",
+  // Usuwanie plików czatu: nie czyta tabel, bierze ścieżki z kolejki przez RPC
+  // i kasuje wyłącznie w buckecie `chat-attachments`.
+  "src/lib/server/chatAttachmentGc.server.ts",
   "src/lib/server/email.server.ts",
   "src/lib/server/jobScheduler.server.ts",
   // Runner ścieżek komunikacji (S5): nie czyta tabel - wyłącznie RPC silnika,

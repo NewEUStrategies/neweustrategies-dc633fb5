@@ -1,18 +1,12 @@
-// Globalny toast „ktoś do Ciebie napisał" (i zdarzenie dla animowanych
-// dzwonków) w dowolnym miejscu serwisu.
+// Globalny toast „ktoś do Ciebie napisał" w dowolnym miejscu serwisu.
 //
 // ŹRÓDŁEM SĄ WŁASNE WIERSZE UCZESTNIKA, NIE TABELA `messages`. Subskrypcja
 // idzie na `conversation_participants` z filtrem `user_id=eq.<uid>`, czyli tę
 // samą specyfikację, której używa lista rozmów (`ownParticipantsChannel`
 // w `useConversations`). Hub kanałów współdzieli więc jeden kanał, a Realtime
-// sprawdza RLS wyłącznie dla właściciela wiersza. Poprzednia wersja słuchała
-// INSERT-ów `messages` z filtrem `sender_id=neq.<uid>`. Polityka
-// `messages_staff_read` (20260713200000_chat_admin_tenant_scope_fix.sql)
-// daje jednak redaktorom i administratorom odczyt KAŻDEJ wiadomości tenanta,
-// więc personel dostawał toasty z treścią cudzych prywatnych rozmów, a serwer
-// sprawdzał RLS dla każdej zalogowanej karty przy każdej wiadomości. Tutaj
-// toast powstaje wyłącznie z rozmowy, w której użytkownik ma własny wiersz
-// uczestnika. Wynika to z konstrukcji, nie z dodatkowej bramki.
+// sprawdza RLS wyłącznie dla właściciela wiersza, a nie dla każdej zalogowanej
+// karty przy każdej wiadomości w serwisie. Toast może więc powstać tylko
+// z rozmowy, w której użytkownik ma własny wiersz uczestnika.
 //
 // JAK ROZPOZNAJEMY NOWĄ WIADOMOŚĆ. Trigger `messages_after_insert`
 // (20260713100000_chat_improvements_round3.sql) podbija odbiorcom
@@ -40,9 +34,9 @@
 // nie kosztuje zapytania.
 //
 // BRAMKI, w tej kolejności: wyciszenie, otwarta i skupiona rozmowa, nadawca
-// inny niż użytkownik, wiadomość niecofnięta, ta sama sesja. Zdarzenie dla
-// dzwonków leci dopiero po nich. Preferencje powiadomień („Wiadomości na
-// czacie", tryb cichy) i moduł czatu rozstrzyga montujący przez `enabled`.
+// inny niż użytkownik, wiadomość niecofnięta, ta sama sesja. Preferencje
+// powiadomień („Wiadomości na czacie", tryb cichy) i moduł czatu rozstrzyga
+// montujący przez `enabled`.
 //
 // JEDEN TOAST NA ROZMOWĘ. Identyfikator `chat-incoming:<conversationId>`
 // sprawia, że kolejna wiadomość podmienia toast w miejscu, więc seria
@@ -74,8 +68,6 @@ import { openChatWindow } from "./chatDockBus";
 import { mutedUntilMs, ownParticipantsChannel } from "./useConversations";
 import type { ConversationRow, ParticipantRow, PeerProfile } from "./types";
 
-const INCOMING_EVENT = "nes:chat-incoming";
-
 /** Ile znaków podglądu mieści toast. Serwer i tak przycina podgląd do 140. */
 const PREVIEW_MAX = 120;
 
@@ -84,25 +76,6 @@ const PEER_MISS_TTL_MS = 60_000;
 
 /** Górna granica map per rozmowa i per nadawca (pamięć długiej sesji). */
 const TRACK_LIMIT = 1000;
-
-/** Nowa wiadomość, która przeszła wszystkie bramki toasta. */
-export interface IncomingChatMessage {
-  readonly conversationId: string;
-  readonly senderId: string;
-  /** `last_message_at` rozmowy, czyli znacznik tej wiadomości. */
-  readonly at: string;
-}
-
-/** Wywoływane przy każdej nowej wiadomości, która dostała toast (dzwonki). */
-export function onIncomingChatMessage(handler: (message: IncomingChatMessage) => void) {
-  if (typeof window === "undefined") return () => {};
-  const listener = (e: Event) => {
-    const detail = (e as CustomEvent<IncomingChatMessage>).detail;
-    if (detail) handler(detail);
-  };
-  window.addEventListener(INCOMING_EVENT, listener);
-  return () => window.removeEventListener(INCOMING_EVENT, listener);
-}
 
 type ConversationPreview = Pick<
   ConversationRow,
@@ -328,8 +301,6 @@ async function announce(
   // okna, które już czyta, ani wisieć nad przeczytaną rozmową.
   if (!isCurrent(uid, gen) || isConversationFocused(conversationId)) return;
   if ((baselines.get(conversationId)?.unread ?? 0) <= 0) return;
-  const message: IncomingChatMessage = { conversationId, senderId, at };
-  window.dispatchEvent(new CustomEvent<IncomingChatMessage>(INCOMING_EVENT, { detail: message }));
   if (mentionAt.get(conversationId) !== atMs) showToast(conversation, peer);
 }
 

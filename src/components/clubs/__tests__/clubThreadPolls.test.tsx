@@ -6,8 +6,7 @@
 //   1. KLUB NIE MA WŁASNEGO SILNIKA GŁOSOWANIA. Wątek `kind='poll'` i panel
 //      „Głosowania” reużywają `polls`/`poll_votes` i ten sam `PollCard`, co
 //      strona /polls - więc `ClubThreadPoll` jest ZŁĄCZEM, a jego reguła
-//      brzmi: który wiersz z listy publicznej i który wpis z mapy wyników
-//      trafia do karty. Tego dowodzimy tutaj, razem ze skutkami, które ten
+//      brzmi: o którą ankietę pyta i który wpis z mapy wyników trafia do karty. Tego dowodzimy tutaj, razem ze skutkami, które ten
 //      wybór ma na ekranie.
 //   2. ANTI-ANCHORING DZIAŁA OD PIERWSZEGO DNIA. Dopóki `vote_poll` nie
 //      odda `visible`, rozkład głosów NIE MOŻE stać na ekranie - w klubie
@@ -17,7 +16,7 @@
 //      bez ani jednego głosu, pokazuje zera - nie `NaN%` i nie puste słupki.
 //   4. ANKIETA ZAMKNIĘTA JEST DO CZYTANIA. Zamknięcie zdejmuje możliwość
 //      oddania głosu, ale NIE zabiera wyniku - i mówi to wprost plakietką.
-//   5. ANKIETA ZNIKNIĘTA Z LISTY PUBLICZNEJ TO NIE BŁĄD. Wątek zostaje,
+//   5. ANKIETA WYCOFANA PRZEZ REDAKCJĘ TO NIE BŁĄD. Wątek zostaje,
 //      głosowanie się skończyło - mówimy to zdaniem, a nie pustką.
 //   6. FORMULARZ ZNA GRANICE BAZY: dwa do ośmiu wariantów i OBA języki pytania
 //      (`polls.question_en` jest NOT NULL), więc odmowa nie przychodzi dopiero
@@ -29,21 +28,19 @@
 // - MECHANIKI SAMEJ ANKIETY POZA KLUBEM: `PollCard` renderuje się PRAWDZIWY,
 //   bo bez niego nie da się dowieść ani anti-anchoringu, ani zera głosów - ale
 //   asercje dotyczą tego, co widzi CZŁONEK KLUBU, a nie wewnętrznego układu
-//   karty. Warstwa danych (`fetchPublicPolls`, `fetchPollResults`, `votePoll`)
+//   karty. Warstwa danych (`clubPollQueryOptions`, `fetchPollResults`, `votePoll`)
 //   jest atrapą; jej kontrakt RPC ma własny zakres w Community.
 // - `toClubWorkspaceError`: tabela przypadków w zakresie `threadWorkspaceTypes`.
 //   Tutaj dowodzimy, że panel woła ją i pokazuje KLUCZ, nie napis z bazy.
-// - KLUCZY CACHE'U: `clubWorkspaceHooks.test.tsx`. Tu sprawdzamy tylko to, że
-//   ankieta klubowa czyta ten sam wpis, co strona /polls (jedno zapytanie na
-//   listę publiczną niezależnie od liczby ankiet w wątku).
+// - KLUCZY CACHE'U i filtra ankiet klubowych: `publicQueries.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   toasts: [] as { level: "success" | "error"; key: string }[],
   confirmed: true,
-  /** Lista publiczna ankiet - jedna atrapa dla wszystkich ankiet wątku. */
-  polls: vi.fn(),
+  /** Odczyt ankiety po identyfikatorze, dla konkretnej osoby. */
+  poll: vi.fn(),
   /** Mapa wyników per identyfikator ankiety. */
   results: vi.fn(),
   /** Oddanie głosu: para (ankieta, indeks wariantu). */
@@ -62,7 +59,10 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("@/lib/community/publicQueries", () => ({
-  publicPollsQueryOptions: () => ({ queryKey: ["public-polls"], queryFn: () => h.polls() }),
+  clubPollQueryOptions: (pollId: string, userId: string | null) => ({
+    queryKey: ["club-poll", pollId, userId ?? "anon"],
+    queryFn: () => h.poll(pollId, userId),
+  }),
   pollResultsQueryOptions: (pollIds: string[], userId: string | null) => ({
     queryKey: ["public-poll-results", pollIds.join(","), userId ?? "anon"],
     queryFn: () => h.results(),
@@ -105,7 +105,7 @@ function publicPoll(overrides: Partial<PublicPoll> = {}): PublicPoll {
 }
 
 function pollResults(overrides: Partial<PollResults> = {}): PollResults {
-  return { visible: false, my_vote: null, total: 0, counts: [], ...overrides };
+  return { visible: false, my_vote: null, total: 0, counts: {}, ...overrides };
 }
 
 /** Mapa wyników w kształcie, jaki oddaje `fetchPollResults`. */
@@ -117,10 +117,10 @@ beforeEach(() => {
   resetThreadApiMock();
   h.toasts = [];
   h.confirmed = true;
-  h.polls.mockReset();
+  h.poll.mockReset();
   h.results.mockReset();
   h.vote.mockReset();
-  h.polls.mockResolvedValue([publicPoll()]);
+  h.poll.mockResolvedValue(publicPoll());
   h.results.mockResolvedValue(resultsMap([["poll-1", pollResults()]]));
   Object.defineProperty(window, "confirm", {
     configurable: true,
@@ -138,19 +138,27 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("ClubThreadPoll", () => {
-  const renderPoll = (userId: string | null = ME) =>
-    renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="pl" userId={userId} />);
+  const renderPoll = (userId: string | null = ME, canVote = userId !== null) =>
+    renderWithQueryClient(
+      <ClubThreadPoll pollId="poll-1" lang="pl" userId={userId} canVote={canVote} />,
+    );
 
-  it("lista publiczna w locie pokazuje zastępnik, a nie pustą kartę", () => {
-    h.polls.mockReturnValue(wLocie());
+  it("ankieta w locie pokazuje zastępnik, a nie pustą kartę", () => {
+    h.poll.mockReturnValue(wLocie());
 
     const { container } = renderPoll();
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
-  it("awaria LISTY ankiet daje komunikat awarii w wariancie sekcyjnym", async () => {
-    h.polls.mockImplementation(odmowa);
+  it("pyta o ankietę TEGO wątku i tej osoby, nie szuka jej na liście publicznej", async () => {
+    renderPoll();
+    await screen.findByRole("radio", { name: /Tak/ });
+    expect(h.poll.mock.calls).toEqual([["poll-1", ME]]);
+  });
+
+  it("awaria odczytu ankiety daje komunikat awarii w wariancie sekcyjnym", async () => {
+    h.poll.mockImplementation(odmowa);
 
     renderPoll();
 
@@ -167,8 +175,8 @@ describe("ClubThreadPoll", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("club.error.title");
   });
 
-  it("ankieta zniknięta z listy publicznej to koniec głosowania, nie błąd", async () => {
-    h.polls.mockResolvedValue([publicPoll({ id: "poll-inna" })]);
+  it("ankieta wycofana przez redakcję to koniec głosowania, nie błąd", async () => {
+    h.poll.mockResolvedValue(null);
 
     renderPoll();
 
@@ -188,7 +196,9 @@ describe("ClubThreadPoll", () => {
   });
 
   it("klik na wariant oddaje głos DOKŁADNIE na ten indeks", async () => {
-    h.vote.mockResolvedValue(pollResults({ visible: true, my_vote: 1, total: 1, counts: [0, 1] }));
+    h.vote.mockResolvedValue(
+      pollResults({ visible: true, my_vote: 1, total: 1, counts: { 1: 1 } }),
+    );
 
     renderPoll();
     fireEvent.click(await screen.findByRole("radio", { name: /Nie/ }));
@@ -199,10 +209,12 @@ describe("ClubThreadPoll", () => {
   it("zmiana głosu jedzie tym samym wywołaniem, tylko z innym indeksem", async () => {
     h.results.mockResolvedValue(
       resultsMap([
-        ["poll-1", pollResults({ visible: true, my_vote: 0, total: 3, counts: [2, 1] })],
+        ["poll-1", pollResults({ visible: true, my_vote: 0, total: 3, counts: { 0: 2, 1: 1 } })],
       ]),
     );
-    h.vote.mockResolvedValue(pollResults({ visible: true, my_vote: 1, total: 3, counts: [1, 2] }));
+    h.vote.mockResolvedValue(
+      pollResults({ visible: true, my_vote: 1, total: 3, counts: { 0: 1, 1: 2 } }),
+    );
 
     renderPoll();
     // Aktualny wybór jest ogłoszony przez `aria-checked` w grupie radiowej,
@@ -229,7 +241,7 @@ describe("ClubThreadPoll", () => {
   it("wynik widoczny PRZY ZERZE GŁOSÓW pokazuje zera, nie NaN", async () => {
     // Dzielenie przez zero: `total = 0` przy `visible = true`.
     h.results.mockResolvedValue(
-      resultsMap([["poll-1", pollResults({ visible: true, total: 0, counts: [0, 0] })]]),
+      resultsMap([["poll-1", pollResults({ visible: true, total: 0, counts: {} })]]),
     );
 
     const { container } = renderPoll();
@@ -242,9 +254,9 @@ describe("ClubThreadPoll", () => {
   });
 
   it("ankieta ZAMKNIĘTA mówi to plakietką i nie przyjmuje głosu", async () => {
-    h.polls.mockResolvedValue([publicPoll({ status: "closed" })]);
+    h.poll.mockResolvedValue(publicPoll({ status: "closed" }));
     h.results.mockResolvedValue(
-      resultsMap([["poll-1", pollResults({ visible: true, total: 4, counts: [3, 1] })]]),
+      resultsMap([["poll-1", pollResults({ visible: true, total: 4, counts: { 0: 3, 1: 1 } })]]),
     );
 
     renderPoll();
@@ -264,8 +276,18 @@ describe("ClubThreadPoll", () => {
     expect(screen.getByRole("radio", { name: /Tak/ })).toBeDisabled();
   });
 
+  it("czytelnik bez prawa głosu w wątku widzi powód, a opcje są wyłączone", async () => {
+    // `vote_poll` odmówiłby mu za każdym razem, więc „spróbuj ponownie” byłoby nieprawdą.
+    renderPoll(ME, false);
+
+    expect(await screen.findByText("club.poll.votersOnly")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /Tak/ }));
+    expect(screen.getByRole("radio", { name: /Tak/ })).toBeDisabled();
+    expect(h.vote).not.toHaveBeenCalled();
+  });
+
   it("pytanie i warianty idą w języku interfejsu", async () => {
-    renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="en" userId={ME} />);
+    renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="en" userId={ME} canVote />);
 
     expect(
       await screen.findByRole("heading", { name: "Do you support the reform?" }),
@@ -287,9 +309,15 @@ describe("ClubThreadPoll", () => {
 // ---------------------------------------------------------------------------
 
 describe("ClubThreadPollsPanel", () => {
-  const renderPanel = (canCurate = true, userId: string | null = ME) =>
+  const renderPanel = (canCurate = true, userId: string | null = ME, canVote = true) =>
     renderWithQueryClient(
-      <ClubThreadPollsPanel threadId={THREAD} lang="pl" userId={userId} canCurate={canCurate} />,
+      <ClubThreadPollsPanel
+        threadId={THREAD}
+        lang="pl"
+        userId={userId}
+        canVote={canVote}
+        canCurate={canCurate}
+      />,
     );
 
   it("zapytanie w locie pokazuje zastępnik panelu", () => {
@@ -358,15 +386,16 @@ describe("ClubThreadPollsPanel", () => {
     expect(screen.queryByText("club.workspace.polls.open")).toBeNull();
   });
 
-  it("dwie ankiety w wątku czytają JEDNĄ listę publiczną, nie dwie", async () => {
+  it("dwie ankiety w wątku to dwie karty, każda ze swoim pytaniem", async () => {
     threadApiMock.fetchClubThreadPolls.mockResolvedValue([
       threadPollRow(),
       threadPollRow({ id: "thread-poll-2", poll_id: "poll-2" }),
     ]);
-    h.polls.mockResolvedValue([
-      publicPoll(),
-      publicPoll({ id: "poll-2", question_pl: "Czy przyjąć stanowisko?" }),
-    ]);
+    h.poll.mockImplementation(async (pollId: string) =>
+      pollId === "poll-2"
+        ? publicPoll({ id: "poll-2", question_pl: "Czy przyjąć stanowisko?" })
+        : publicPoll(),
+    );
     h.results.mockResolvedValue(
       resultsMap([
         ["poll-1", pollResults()],
@@ -380,8 +409,17 @@ describe("ClubThreadPollsPanel", () => {
       await screen.findByRole("heading", { name: "Czy przyjąć stanowisko?" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Czy popierasz reformę?" })).toBeInTheDocument();
-    // Wspólne `queryOptions` = jeden wpis cache'u na listę publiczną.
-    expect(h.polls).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])("prawo głosu (%s) dochodzi do karty ankiety", async (canVote) => {
+    threadApiMock.fetchClubThreadPolls.mockResolvedValue([threadPollRow()]);
+
+    renderPanel(false, ME, canVote);
+
+    const option = await screen.findByRole("radio", { name: /Tak/ });
+    if (canVote) expect(option).toBeEnabled();
+    else expect(option).toBeDisabled();
+    expect(screen.queryAllByText("club.poll.votersOnly")).toHaveLength(canVote ? 0 : 1);
   });
 
   it("odmowa w okienku potwierdzenia NIE odpina ankiety", async () => {
@@ -437,7 +475,7 @@ describe("ClubThreadPollsPanel - zakładanie ankiety", () => {
   async function otworzFormularz(): Promise<void> {
     threadApiMock.fetchClubThreadPolls.mockResolvedValue([]);
     renderWithQueryClient(
-      <ClubThreadPollsPanel threadId={THREAD} lang="pl" userId={ME} canCurate />,
+      <ClubThreadPollsPanel threadId={THREAD} lang="pl" userId={ME} canVote canCurate />,
     );
     fireEvent.click(await screen.findByRole("button", { name: "club.workspace.polls.create" }));
   }

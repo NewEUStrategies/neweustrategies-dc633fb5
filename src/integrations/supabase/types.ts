@@ -5084,7 +5084,7 @@ export type Database = {
       conversations: {
         Row: {
           created_at: string
-          created_by: string
+          created_by: string | null
           description: string | null
           direct_key: string | null
           id: string
@@ -5104,7 +5104,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
-          created_by: string
+          created_by?: string | null
           description?: string | null
           direct_key?: string | null
           id?: string
@@ -5123,7 +5123,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           description?: string | null
           direct_key?: string | null
           id?: string
@@ -17237,10 +17237,13 @@ export type Database = {
       messages: {
         Row: {
           attachment_duration: number | null
+          attachment_expires_at: string | null
           attachment_mime: string | null
           attachment_name: string | null
           attachment_path: string | null
+          attachment_purged_at: string | null
           attachment_size: number | null
+          attachments: Json | null
           body: string | null
           conversation_id: string
           created_at: string
@@ -17258,10 +17261,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           attachment_duration?: number | null
+          attachment_expires_at?: string | null
           attachment_mime?: string | null
           attachment_name?: string | null
           attachment_path?: string | null
+          attachment_purged_at?: string | null
           attachment_size?: number | null
+          attachments?: Json | null
           body?: string | null
           conversation_id: string
           created_at?: string
@@ -17278,10 +17284,13 @@ export type Database = {
         }
         Update: {
           attachment_duration?: number | null
+          attachment_expires_at?: string | null
           attachment_mime?: string | null
           attachment_name?: string | null
           attachment_path?: string | null
+          attachment_purged_at?: string | null
           attachment_size?: number | null
+          attachments?: Json | null
           body?: string | null
           conversation_id?: string
           created_at?: string
@@ -20142,6 +20151,7 @@ export type Database = {
       }
       polls: {
         Row: {
+          club_thread_id: string | null
           created_at: string
           created_by: string | null
           ends_at: string | null
@@ -20156,6 +20166,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          club_thread_id?: string | null
           created_at?: string
           created_by?: string | null
           ends_at?: string | null
@@ -20169,6 +20180,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          club_thread_id?: string | null
           created_at?: string
           created_by?: string | null
           ends_at?: string | null
@@ -26314,11 +26326,50 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      _chat_access: {
+        Args: { p_tenant: string; p_user: string }
+        Returns: {
+          can_reach_gated: boolean
+          can_start: boolean
+        }[]
+      }
+      _chat_add_members: {
+        Args: {
+          p_actor: string
+          p_conversation_id: string
+          p_hide_history: boolean
+          p_members: string[]
+        }
+        Returns: number
+      }
+      _chat_attachment_paths: {
+        Args: { p_attachments: Json; p_path: string }
+        Returns: string[]
+      }
+      _chat_attachment_retention: {
+        Args: { p_tenant: string }
+        Returns: unknown
+      }
+      _chat_direct_blocked: {
+        Args: { p_conversation_id: string; p_user: string }
+        Returns: boolean
+      }
+      _chat_lock_counters: {
+        Args: { p_keys: string[]; p_user_ids: string[] }
+        Returns: undefined
+      }
+      _chat_module_enabled: { Args: { p_tenant: string }; Returns: boolean }
+      _chat_touch: { Args: { p_conversation_id: string }; Returns: undefined }
       _club_applications_anonymize: {
         Args: { p_ids: string[]; p_surrogate?: string }
         Returns: number
       }
+      _club_poll_votable: { Args: { p_thread_id: string }; Returns: boolean }
       _club_slugify: { Args: { p_text: string }; Returns: string }
+      _club_source_author_blocked: {
+        Args: { p_source_id: string; p_source_type: string; p_user_id: string }
+        Returns: boolean
+      }
       _club_unique_slug: {
         Args: { _tenant_id: string; p_base: string }
         Returns: string
@@ -26578,6 +26629,10 @@ export type Database = {
       _domain_events_erase_account: {
         Args: { p_email?: string; p_surrogate: string; p_user_id: string }
         Returns: number
+      }
+      _effective_tier_keys: {
+        Args: { p_tenant: string; p_user: string }
+        Returns: string[]
       }
       _email_dlq_redact: {
         Args: { p_dlq_at: string; p_message: Json }
@@ -28585,6 +28640,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      _people_search_patterns: { Args: { p_query: string }; Returns: string[] }
       _pricing_v62_owner_decisions: {
         Args: { p_tenant: string }
         Returns: number
@@ -31996,6 +32052,20 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      admin_list_conversations: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: {
+          created_at: string
+          id: string
+          kind: string
+          last_message_at: string
+          message_count: number
+          message_ttl_seconds: number
+          open_reports: number
+          participant_count: number
+          total_count: number
+        }[]
+      }
       admin_list_events: {
         Args: { p_q?: string; p_status?: string }
         Returns: {
@@ -32069,56 +32139,48 @@ export type Database = {
       admin_list_expert_requests: {
         Args: { p_limit?: number; p_offset?: number; p_status?: string }
         Returns: {
-          admin_note: string | null
-          converted_conversation_id: string | null
+          admin_note: string
+          converted_conversation_id: string
           created_at: string
-          decline_reason: string | null
-          expected_answers: string | null
+          decline_reason: string
+          expected_answers: string
           external_links: string[]
           id: string
           questions: string[]
           reason: string
           recipient_id: string
-          responded_at: string | null
+          recipient_name: string
+          responded_at: string
           sender_id: string
+          sender_name: string
           status: string
           subject: string
-          tenant_id: string
+          total_count: number
           updated_at: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "expert_inmails"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       admin_list_inmails: {
         Args: { p_limit?: number; p_offset?: number; p_status?: string }
         Returns: {
-          admin_note: string | null
-          converted_conversation_id: string | null
+          admin_note: string
+          converted_conversation_id: string
           created_at: string
-          decline_reason: string | null
-          expected_answers: string | null
+          decline_reason: string
+          expected_answers: string
           external_links: string[]
           id: string
           questions: string[]
           reason: string
           recipient_id: string
-          responded_at: string | null
+          recipient_name: string
+          responded_at: string
           sender_id: string
+          sender_name: string
           status: string
           subject: string
-          tenant_id: string
+          total_count: number
           updated_at: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "expert_inmails"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       admin_list_membership_grants: {
         Args: Record<PropertyKey, never>
@@ -32679,6 +32741,17 @@ export type Database = {
         Returns: boolean
       }
       chat_allow_messages_from: { Args: { _user: string }; Returns: string }
+      chat_attachment_gc_claim: {
+        Args: { p_limit?: number }
+        Returns: string[]
+      }
+      chat_attachment_gc_scan: { Args: { p_limit?: number }; Returns: number }
+      chat_attachment_gc_settle: {
+        Args: { p_error?: string; p_paths: string[] }
+        Returns: number
+      }
+      chat_can_read_attachment: { Args: { p_name: string }; Returns: boolean }
+      chat_can_upload_attachment: { Args: { p_name: string }; Returns: boolean }
       chat_check_upload_quota: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -32687,11 +32760,16 @@ export type Database = {
         Args: { p_conversation_id: string }
         Returns: undefined
       }
+      chat_expire_attachments: { Args: { p_limit?: number }; Returns: number }
       chat_purge_expired_messages: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
       chat_read_receipts_enabled: { Args: { _user: string }; Returns: boolean }
+      chat_reserve_upload: {
+        Args: { p_bytes: number; p_files: number }
+        Returns: undefined
+      }
       chat_set_appearance: {
         Args: {
           p_conversation_id: string
@@ -33535,6 +33613,10 @@ export type Database = {
           _user_id: string
         }
         Returns: undefined
+      }
+      club_poll_thread_readable: {
+        Args: { p_thread_id: string }
+        Returns: boolean
       }
       club_post_author_alias: {
         Args: { _author_id: string; _post_id: string; _signed: boolean }
@@ -36618,56 +36700,50 @@ export type Database = {
       list_my_expert_requests: {
         Args: { p_box?: string }
         Returns: {
-          admin_note: string | null
-          converted_conversation_id: string | null
+          converted_conversation_id: string
+          counterpart_avatar: string
+          counterpart_company: string
+          counterpart_name: string
+          counterpart_slug: string
+          counterpart_title: string
           created_at: string
-          decline_reason: string | null
-          expected_answers: string | null
+          decline_reason: string
+          expected_answers: string
           external_links: string[]
           id: string
           questions: string[]
           reason: string
           recipient_id: string
-          responded_at: string | null
+          responded_at: string
           sender_id: string
           status: string
           subject: string
-          tenant_id: string
           updated_at: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "expert_inmails"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       list_my_inmails: {
         Args: { p_box?: string }
         Returns: {
-          admin_note: string | null
-          converted_conversation_id: string | null
+          converted_conversation_id: string
+          counterpart_avatar: string
+          counterpart_company: string
+          counterpart_name: string
+          counterpart_slug: string
+          counterpart_title: string
           created_at: string
-          decline_reason: string | null
-          expected_answers: string | null
+          decline_reason: string
+          expected_answers: string
           external_links: string[]
           id: string
           questions: string[]
           reason: string
           recipient_id: string
-          responded_at: string | null
+          responded_at: string
           sender_id: string
           status: string
           subject: string
-          tenant_id: string
           updated_at: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "expert_inmails"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       list_qa_questions: {
         Args: { p_session_id: string }
@@ -36844,6 +36920,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      my_chat_access: { Args: never; Returns: Json }
       my_connection_requests: {
         Args: { p_direction?: string; p_limit?: number; p_offset?: number }
         Returns: {
@@ -36877,6 +36954,13 @@ export type Database = {
           total_count: number
           user_id: string
           verified: boolean
+        }[]
+      }
+      my_conversation_members: {
+        Args: { p_conversation_ids: string[] }
+        Returns: {
+          conversation_id: string
+          members: Json
         }[]
       }
       my_dismissed_suggestions_count: {
@@ -37789,6 +37873,10 @@ export type Database = {
         Args: { p_event_id: string; p_user?: string }
         Returns: boolean
       }
+      remove_group_member: {
+        Args: { p_conversation_id: string; p_user_id: string }
+        Returns: undefined
+      }
       rename_group_conversation: {
         Args: { p_conversation_id: string; p_title: string }
         Returns: undefined
@@ -38111,7 +38199,6 @@ export type Database = {
           title_pl: string
         }[]
       }
-      seed_chat_tier_flags: { Args: { p_tenant: string }; Returns: undefined }
       seed_decision_lab_product: {
         Args: { p_tenant: string }
         Returns: undefined

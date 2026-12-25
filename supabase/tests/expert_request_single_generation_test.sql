@@ -58,17 +58,17 @@ INSERT INTO public.user_roles (user_id, role, tenant_id) VALUES
   ('e5000000-0000-0000-0000-0000000000a4', 'super_admin', 'e5a11111-1111-1111-1111-1111111111a1'),
   ('e5000000-0000-0000-0000-0000000000b1', 'author',      'e5b22222-2222-2222-2222-2222222222b2');
 
--- Warstwa Plus: LICZBA (kanoniczna) = 1, dawna flaga boolowska = 2. Pula
--- efektywna to GREATEST, więc ujednolicenie nikomu nie odbiera puli: 2.
+-- Pula to sama liczba (tu 2). Dawna flaga, niegdyś równa 5, nic już nie znaczy:
+-- wpisana ręcznie w panelu nie podniesie puli.
 -- Upsert zamiast UPDATE, żeby test nie zależał od zawartości seedu katalogu.
 INSERT INTO public.membership_tiers (tenant_id, key, rank, name_pl, name_en, features) VALUES
   ('e5a11111-1111-1111-1111-1111111111a1', 'member', 10, 'Plus', 'Plus',
-   '{"chat_enabled": true, "expert_request_quota": 1, "chat_inmail_quota_2": true}'::jsonb),
+   '{"chat_enabled": true, "expert_request_quota": 2, "chat_inmail_quota_5": true}'::jsonb),
   ('e5b22222-2222-2222-2222-2222222222b2', 'member', 10, 'Plus', 'Plus',
-   '{"chat_enabled": true, "expert_request_quota": 1, "chat_inmail_quota_2": true}'::jsonb)
+   '{"chat_enabled": true, "expert_request_quota": 2, "chat_inmail_quota_5": true}'::jsonb)
 ON CONFLICT (tenant_id, key) DO UPDATE
   SET features = public.membership_tiers.features
-              || '{"chat_enabled": true, "expert_request_quota": 1, "chat_inmail_quota_2": true}'::jsonb;
+              || '{"chat_enabled": true, "expert_request_quota": 2, "chat_inmail_quota_5": true}'::jsonb;
 
 INSERT INTO public.membership_grants (tenant_id, user_id, tier_key) VALUES
   ('e5a11111-1111-1111-1111-1111111111a1', 'e5000000-0000-0000-0000-0000000000a1', 'member'),
@@ -130,7 +130,7 @@ SELECT set_config('request.jwt.claims',
 
 SELECT is(
   (public.my_inmail_quota() ->> 'quota')::int, 2,
-  'pula = GREATEST(features.expert_request_quota, dawna flaga chat_inmail_quota_2)'
+  'pula = features.expert_request_quota; dawna flaga chat_inmail_quota_5 nic nie zmienia'
 );
 SELECT is(
   public.my_inmail_quota(), public.my_expert_request_quota(),
@@ -318,9 +318,9 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"e5000000-0000-0000-0000-0000000000a4","role":"authenticated"}', true);
 SELECT is(
-  (SELECT count(*)::int FROM public.admin_list_inmails(NULL, 500, 0)
-    WHERE tenant_id <> 'e5a11111-1111-1111-1111-1111111111a1'),
-  0,
+  (SELECT format('własne: %s, obce: %s', count(*) > 0, count(*) FILTER (WHERE subject = 'Zapytanie tenanta B'))
+     FROM public.admin_list_inmails(NULL, 500, 0)),
+  'własne: t, obce: 0',
   'tenant: moderacja super admina nie wychodzi poza jego obszar roboczy'
 );
 

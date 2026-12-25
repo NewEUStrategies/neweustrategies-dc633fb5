@@ -26,6 +26,7 @@ vi.mock("@tanstack/react-router", async () => {
   return {
     Link: RouterLinkStub,
     useRouter: () => ({ history: { back: () => {} }, navigate: () => {} }),
+    useHydrated: () => true,
   };
 });
 

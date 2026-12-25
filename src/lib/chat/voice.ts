@@ -55,6 +55,9 @@ export function useVoiceRecorder(options?: {
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const startedAtRef = useRef(0);
+  // Numer bieżącej prośby o mikrofon. Zgoda potrafi przyjść po anulowaniu albo po
+  // zamknięciu okna rozmowy - taki strumień trzeba od razu zwolnić.
+  const requestRef = useRef(0);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -65,6 +68,7 @@ export function useVoiceRecorder(options?: {
     pickRecordingMime() !== null;
 
   const teardown = useCallback(() => {
+    requestRef.current += 1;
     if (tickRef.current) {
       clearInterval(tickRef.current);
       tickRef.current = null;
@@ -120,18 +124,32 @@ export function useVoiceRecorder(options?: {
       optionsRef.current?.onError?.("unsupported");
       return;
     }
+    const request = ++requestRef.current;
+    const abandoned = () => requestRef.current !== request;
     setState("requesting");
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      if (abandoned()) return;
       setState("idle");
       optionsRef.current?.onError?.("denied");
       return;
     }
+    if (abandoned()) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     streamRef.current = stream;
     chunksRef.current = [];
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType: mime });
+    } catch {
+      teardown();
+      optionsRef.current?.onError?.("unsupported");
+      return;
+    }
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) chunksRef.current.push(event.data);
     };
@@ -148,7 +166,7 @@ export function useVoiceRecorder(options?: {
         void finishRef.current().then((voice) => optionsRef.current?.onLimitReached?.(voice));
       }
     }, 250);
-  }, [state, supported]);
+  }, [state, supported, teardown]);
 
   const cancel = useCallback(() => {
     const recorder = recorderRef.current;
@@ -162,6 +180,7 @@ export function useVoiceRecorder(options?: {
   // Unmount safety: never leave the mic open.
   useEffect(() => {
     return () => {
+      requestRef.current += 1;
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== "inactive") {
         recorder.onstop = null;

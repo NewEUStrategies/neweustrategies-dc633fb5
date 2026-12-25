@@ -62,6 +62,7 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => authState }));
 // zwykłe `<a href>` bez przechwytywania nawigacji.
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => null,
+  useHydrated: () => true,
   Link: ({
     to,
     params,

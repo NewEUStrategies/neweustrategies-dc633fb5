@@ -41,7 +41,7 @@ vi.mock("../useMessages", () => ({
 
 import { TYPING_VISIBLE_MS, useTypingRegistry } from "../useTypingRegistry";
 import { useThreadJump } from "../useThreadJump";
-import { shouldMarkRead, useAutoMarkRead, useDocumentVisible } from "../useAutoMarkRead";
+import { markRetryDelay, useAutoMarkRead, useDocumentVisible } from "../useAutoMarkRead";
 import { JUMP_PAGE_BUDGET } from "../thread";
 
 /** Wywołaj ostatnio zarejestrowany handler pingów. */
@@ -187,6 +187,31 @@ describe("useThreadJump", () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
+  it("nieudana starsza strona kończy skok komunikatem zamiast ponawiać w kółko", () => {
+    const fetchNextPage = vi.fn();
+    const onExhausted = vi.fn();
+    const params = {
+      ...baseParams,
+      request: { id: CHAT_IDS.message, nonce: 1 },
+      fetchNextPage,
+      onExhausted,
+    };
+    // Błąd sprzed skoku nie odbiera mu pierwszej próby.
+    const { result, rerender } = renderHook(
+      ({ isFetchingNextPage }) =>
+        useThreadJump({ ...params, isFetchingNextPage, nextPageFailed: !isFetchingNextPage }),
+      { initialProps: { isFetchingNextPage: false } },
+    );
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+    expect(onExhausted).not.toHaveBeenCalled();
+
+    rerender({ isFetchingNextPage: true });
+    rerender({ isFetchingNextPage: false });
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+    expect(onExhausted).toHaveBeenCalledTimes(1);
+    expect(result.current.jumpTarget).toBeNull();
+  });
+
   it("żądanie przed wczytaniem historii czeka, zamiast od razu zgłosić porażkę", () => {
     const onExhausted = vi.fn();
     const params = {
@@ -312,51 +337,15 @@ describe("useThreadJump", () => {
   });
 });
 
-describe("shouldMarkRead", () => {
-  const base = {
-    myUserId: CHAT_IDS.me,
-    lastMessage: { id: "m1", sender_id: CHAT_IDS.peer },
-    unreadCount: 2,
-    visible: true,
-    enabled: true,
-    alreadyMarkedId: null,
-  };
-
-  it("oznacza cudzą wiadomość przy widocznej karcie i niezerowym liczniku", () => {
-    expect(shouldMarkRead(base)).toBe(true);
-  });
-
-  it("nie oznacza własnej wiadomości", () => {
-    expect(shouldMarkRead({ ...base, lastMessage: { id: "m1", sender_id: CHAT_IDS.me } })).toBe(
-      false,
-    );
-  });
-
-  it("nie oznacza przy ukrytej karcie ani przy wyłączonej preferencji", () => {
-    expect(shouldMarkRead({ ...base, visible: false })).toBe(false);
-    expect(shouldMarkRead({ ...base, enabled: false })).toBe(false);
-  });
-
-  it("nie oznacza pustego wątku, zerowego licznika i braku sesji", () => {
-    expect(shouldMarkRead({ ...base, lastMessage: undefined })).toBe(false);
-    expect(shouldMarkRead({ ...base, unreadCount: 0 })).toBe(false);
-    expect(shouldMarkRead({ ...base, myUserId: undefined })).toBe(false);
-  });
-
-  it("koalescuje: ta sama najnowsza wiadomość nie jest oznaczana dwa razy", () => {
-    expect(shouldMarkRead({ ...base, alreadyMarkedId: "m1" })).toBe(false);
-    expect(shouldMarkRead({ ...base, alreadyMarkedId: "m0" })).toBe(true);
-  });
-});
-
 describe("useAutoMarkRead", () => {
   const params = {
     conversationId: CHAT_IDS.conversation,
     myUserId: CHAT_IDS.me,
-    lastMessage: { id: "m1", sender_id: CHAT_IDS.peer },
+    lastMessage: { id: "m1" },
     unreadCount: 3,
     enabled: true,
   };
+  const callbacks = { onSuccess: expect.any(Function), onError: expect.any(Function) };
 
   it("woła RPC RAZ dla tej samej najnowszej wiadomości", () => {
     const markRead = vi.fn();
@@ -364,14 +353,40 @@ describe("useAutoMarkRead", () => {
     rerender();
     rerender();
     expect(markRead).toHaveBeenCalledTimes(1);
-    expect(markRead).toHaveBeenCalledWith(CHAT_IDS.conversation);
+    expect(markRead).toHaveBeenCalledWith(CHAT_IDS.conversation, callbacks);
+  });
+
+  it("odznakę gasi także pod własną wiadomością wysłaną z innego urządzenia", () => {
+    // Liczy się licznik, nie autor: rozmówca napisał, a odpowiedź poszła
+    // z telefonu i to ona jest teraz ostatnia.
+    const markRead = vi.fn();
+    renderHook(() => useAutoMarkRead({ ...params, lastMessage: { id: "mine" }, markRead }));
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  it("pusty wątek czeka na wczytanie historii, a potem gasi odznakę po znikniętych", () => {
+    const markRead = vi.fn();
+    const { rerender } = renderHook(
+      ({ historyLoaded }: { historyLoaded: boolean }) =>
+        useAutoMarkRead({ ...params, lastMessage: undefined, historyLoaded, markRead }),
+      { initialProps: { historyLoaded: false } },
+    );
+    expect(markRead).not.toHaveBeenCalled();
+    rerender({ historyLoaded: true });
+    rerender({ historyLoaded: true });
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  it("bez zalogowanej osoby nie oznacza niczego", () => {
+    const markRead = vi.fn();
+    renderHook(() => useAutoMarkRead({ ...params, myUserId: undefined, markRead }));
+    expect(markRead).not.toHaveBeenCalled();
   });
 
   it("nowa wiadomość rozmówcy oznacza ponownie", () => {
     const markRead = vi.fn();
     const { rerender } = renderHook(
-      ({ id }: { id: string }) =>
-        useAutoMarkRead({ ...params, lastMessage: { id, sender_id: CHAT_IDS.peer }, markRead }),
+      ({ id }: { id: string }) => useAutoMarkRead({ ...params, lastMessage: { id }, markRead }),
       { initialProps: { id: "m1" } },
     );
     rerender({ id: "m2" });
@@ -414,7 +429,7 @@ describe("useAutoMarkRead", () => {
     );
     rerender({ id: CHAT_IDS.otherConversation });
     expect(markRead).toHaveBeenCalledTimes(2);
-    expect(markRead).toHaveBeenLastCalledWith(CHAT_IDS.otherConversation);
+    expect(markRead).toHaveBeenLastCalledWith(CHAT_IDS.otherConversation, callbacks);
   });
 
   it("REGRESJA: zmiana licznika nieprzeczytanych NIE woła RPC drugi raz", () => {
@@ -448,6 +463,69 @@ describe("useAutoMarkRead", () => {
     });
     expect(markRead).toHaveBeenCalledTimes(1);
     visibility.mockRestore();
+  });
+});
+
+describe("useAutoMarkRead po nieudanym zapisie", () => {
+  const params = {
+    conversationId: CHAT_IDS.conversation,
+    myUserId: CHAT_IDS.me,
+    lastMessage: { id: "m1" },
+    unreadCount: 3,
+    enabled: true,
+  };
+  type MarkRead = Parameters<typeof useAutoMarkRead>[0]["markRead"];
+  const failing = () => vi.fn<MarkRead>((_id, { onError }) => onError());
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("ponawia sam, coraz rzadziej, i przestaje po udanym zapisie", () => {
+    const markRead = failing();
+    renderHook(() => useAutoMarkRead({ ...params, markRead }));
+    expect(markRead).toHaveBeenCalledTimes(1);
+
+    act(() => void vi.advanceTimersByTime(1999));
+    expect(markRead).toHaveBeenCalledTimes(1);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(markRead).toHaveBeenCalledTimes(2);
+
+    markRead.mockImplementation((_id, { onSuccess }) => onSuccess());
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(markRead).toHaveBeenCalledTimes(3);
+    act(() => void vi.advanceTimersByTime(600_000));
+    expect(markRead).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(["focus", "online"])("zdarzenie `%s` ponawia od razu", (event) => {
+    const markRead = failing();
+    renderHook(() => useAutoMarkRead({ ...params, markRead }));
+    act(() => void window.dispatchEvent(new Event(event)));
+    expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  it("nie ponawia, gdy licznik wyzerowało inne urządzenie", () => {
+    const markRead = failing();
+    const { rerender } = renderHook(
+      ({ unreadCount }: { unreadCount: number }) =>
+        useAutoMarkRead({ ...params, unreadCount, markRead }),
+      { initialProps: { unreadCount: 3 } },
+    );
+    rerender({ unreadCount: 0 });
+    act(() => void vi.advanceTimersByTime(600_000));
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  it("po zamknięciu wątku nie zostaje żaden zegar", () => {
+    const { unmount } = renderHook(() => useAutoMarkRead({ ...params, markRead: failing() }));
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("przerwa rośnie dwukrotnie, najwyżej do minuty", () => {
+    expect([1, 2, 3, 5, 6, 50].map(markRetryDelay)).toEqual([
+      2000, 4000, 8000, 32_000, 60_000, 60_000,
+    ]);
   });
 });
 

@@ -1,18 +1,18 @@
-// Molecule: one conversation row (header droplist + /messages left pane).
+// Molecule: one conversation row (dock drawer + /messages left pane).
 // WhatsApp affordances: pin/mute badges, ✓/✓✓ ticks for the own last message,
 // a voice-note preview label and an in-progress draft preview. Group rows show
 // the circle title and prefix the preview with the last sender's name;
 // per-conversation nicknames win over profile names everywhere.
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { BellOff, Check, CheckCheck, Pin } from "lucide-react";
+import { Archive, BellOff, Check, CheckCheck, Pin } from "lucide-react";
 import { aggregatePeerReadState, conversationDisplay } from "@/lib/chat/display";
 import { draftSnapshot, subscribeDrafts } from "@/lib/chat/drafts";
 import { plainMentionText } from "@/lib/chat/messageMentions";
+import { attachmentPreview } from "@/lib/chat/preview";
 import { computeReceipt } from "@/lib/chat/receipts";
 import { isMuted } from "@/lib/chat/useConversations";
 import { relTime, type ChatLang } from "@/lib/chat/time";
-import { truncatePreview } from "@/lib/chat/preview";
 import type { ConversationView, PeerProfile } from "@/lib/chat/types";
 import { viewMentionNames } from "@/lib/chat/viewMentions";
 import { cn } from "@/lib/utils";
@@ -31,8 +31,6 @@ export interface ConversationListItemProps {
   myUserId: string;
   lang: ChatLang;
   active?: boolean;
-  /** Skróć podgląd treści do N znaków (ikona czatu w nagłówku: 30). */
-  previewChars?: number;
   onOpen: () => void;
   /**
    * Zamiar otwarcia rozmowy: najechanie kursorem, wejście focusem albo
@@ -53,7 +51,6 @@ export function ConversationListItem(props: ConversationListItemProps) {
     myUserId,
     lang,
     active = false,
-    previewChars,
     onOpen,
     onIntent,
   } = props;
@@ -79,13 +76,13 @@ export function ConversationListItem(props: ConversationListItemProps) {
       : text;
   let preview = "";
   if (c.last_message_kind === "text" && c.last_message_preview) {
-    // Nazwy przed skróceniem, bo ucięty slug nie jest już wzmianką.
     preview = withNames(c.last_message_preview);
-    if (previewChars) preview = truncatePreview(preview, previewChars);
-  } else if (c.last_message_kind === "image") preview = t("chat.photo");
-  else if (c.last_message_kind === "file") preview = t("chat.file");
-  else if (c.last_message_kind === "audio") preview = t("chat.voice.message");
+  } else if (c.last_message_kind === "image" || c.last_message_kind === "file") {
+    const label = t(c.last_message_kind === "image" ? "chat.photo" : "chat.file");
+    preview = attachmentPreview(c.last_message_kind, c.last_message_preview, label);
+  } else if (c.last_message_kind === "audio") preview = t("chat.voice.message");
   else if (c.last_message_kind === "deleted") preview = t("chat.deletedMessage");
+  else if (c.last_message_kind === "joined") preview = t("chat.newMembers");
   const mineLast = !!preview && c.last_message_sender === myUserId;
   if (mineLast) {
     preview = `${t("chat.you")}: ${preview}`;
@@ -114,13 +111,14 @@ export function ConversationListItem(props: ConversationListItemProps) {
   return (
     <button
       type="button"
+      aria-current={active ? "true" : undefined}
       onClick={onOpen}
       onPointerEnter={onIntent}
       onPointerDown={onIntent}
       onFocus={onIntent}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors",
-        active ? "bg-muted" : "hover:bg-muted/60",
+        "flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        active ? "bg-[var(--brand)]/10" : "hover:bg-muted/60",
       )}
     >
       <ChatAvatar name={name} avatarUrl={display.avatarUrl} online={online} size="md" />
@@ -141,6 +139,12 @@ export function ConversationListItem(props: ConversationListItemProps) {
             )}
           </span>
           <span className="flex shrink-0 items-center gap-1">
+            {view.me.archived_at && (
+              <Archive
+                className="h-3 w-3 text-muted-foreground"
+                aria-label={t("chat.inbox.archivedBadge")}
+              />
+            )}
             {pinned && (
               <Pin
                 className="h-3 w-3 text-muted-foreground"
@@ -186,13 +190,18 @@ export function ConversationListItem(props: ConversationListItemProps) {
                     aria-label={t("chat.receipt.sent")}
                   />
                 ) : null}
-                <span className="truncate">{preview || t("chat.conversationEmpty")}</span>
+                <span className="truncate">
+                  {/* Data bez podglądu: świeży krąg albo ostatnia wiadomość jest
+                      sprzed dołączenia do niego lub już zniknęła. */}
+                  {preview ||
+                    t(c.last_message_at ? "chat.nothingToShow" : "chat.conversationEmpty")}
+                </span>
               </>
             )}
           </span>
           {unread > 0 && (
             <span
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
+              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
               aria-label={t("chat.unread", { count: unread })}
             >
               {unread > 99 ? "99+" : unread}

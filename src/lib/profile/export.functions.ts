@@ -42,6 +42,33 @@ const MESSAGE_LIMIT = EXPORT_MESSAGE_LIMIT;
 type SectionResult = { data: unknown; error: { message: string } | null };
 type IntroductionRpcRow =
   Database["public"]["Functions"]["my_introduction_requests"]["Returns"][number];
+type ExpertRequestRpcRow =
+  Database["public"]["Functions"]["list_my_expert_requests"]["Returns"][number];
+
+/** Tyle rozmów naraz przyjmuje `my_conversation_members` z zapasem do jej granicy. */
+const MEMBERS_BATCH = 500;
+
+/**
+ * Zapytanie do eksperta. Awatar, slug, stanowisko i firma to bieżący profil
+ * drugiej osoby, pomoc dla widoku skrzynki - nie dana o wołającym.
+ */
+const expertRequestExport = (row: ExpertRequestRpcRow): JsonValue => ({
+  id: row.id,
+  sender_id: row.sender_id,
+  recipient_id: row.recipient_id,
+  counterpart_name: row.counterpart_name,
+  subject: row.subject,
+  reason: row.reason,
+  questions: row.questions,
+  expected_answers: row.expected_answers,
+  external_links: row.external_links,
+  status: row.status,
+  decline_reason: row.decline_reason,
+  responded_at: row.responded_at,
+  converted_conversation_id: row.converted_conversation_id,
+  created_at: row.created_at,
+  updated_at: row.updated_at,
+});
 
 export const exportMyData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -68,6 +95,70 @@ export const exportMyData = createServerFn({ method: "POST" })
         if (!data || data.length < 50) break;
       }
       return { data: rows, error: null };
+    };
+
+    // API oddaje najwyżej tyle wierszy, ile ustawiono w projekcie (domyślnie
+    // 1000), i nie mówi, że uciął resztę - `.limit(5000)` tego nie znosi. Każda
+    // strona zaczyna się więc za ostatnim odebranym wierszem, aż do pustej.
+    const fetchAllRows = async <Row>(
+      limit: number,
+      fetchPage: (
+        from: number,
+        to: number,
+      ) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
+    ): Promise<{ data: Row[]; error: null } | { data: null; error: { message: string } }> => {
+      const rows: Row[] = [];
+      while (rows.length < limit) {
+        const { data, error } = await fetchPage(rows.length, limit - 1);
+        if (error) return { data: null, error: { message: error.message } };
+        if (!data || data.length === 0) break;
+        rows.push(...data);
+      }
+      return { data: rows, error: null };
+    };
+
+    // Uczestnicy moich rozmów: identyfikator, rola i data dołączenia. Kiedy ktoś
+    // inny czytał wiadomości, zostaje w bazie - to dane o tej osobie.
+    const fetchConversationMembers = async (
+      fetchMembers: (ids: string[]) => PromiseLike<{
+        data: { conversation_id: string; members: unknown }[] | null;
+        error: { message: string } | null;
+      }>,
+    ): Promise<SectionResult> => {
+      const own = await fetchAllRows(ROW_LIMIT, (from, to) =>
+        supabase
+          .from("conversation_participants")
+          .select("conversation_id")
+          .eq("user_id", userId)
+          .order("conversation_id")
+          .range(from, to),
+      );
+      if (own.error) return own;
+      const ids = own.data.map((row) => row.conversation_id);
+      const rows: JsonValue[] = [];
+      for (let start = 0; start < ids.length; start += MEMBERS_BATCH) {
+        const { data, error } = await fetchMembers(ids.slice(start, start + MEMBERS_BATCH));
+        if (error) return { data: null, error: { message: error.message } };
+        for (const { conversation_id, members } of data ?? []) {
+          rows.push({
+            conversation_id,
+            members: (members as { user_id: string; role: string; joined_at: string }[]).map(
+              ({ user_id, role, joined_at }) => ({ user_id, role, joined_at }),
+            ),
+          });
+        }
+      }
+      return { data: rows, error: null };
+    };
+
+    const fetchExpertRequests = async (
+      request: PromiseLike<{
+        data: ExpertRequestRpcRow[] | null;
+        error: { message: string } | null;
+      }>,
+    ): Promise<SectionResult> => {
+      const { data, error } = await request;
+      return { data: data?.map(expertRequestExport) ?? null, error };
     };
 
     // Wprowadzenia: `my_introduction_requests` rozstrzyga JEDNĄ rolę na
@@ -359,30 +450,45 @@ export const exportMyData = createServerFn({ method: "POST" })
       })),
 
       // ── Czat ─────────────────────────────────────────────────────────────
-      // Metadane rozmów, w których uczestniczę (RLS: member_conversation_ids()).
-      chat_conversations: supabase
-        .from("conversations")
-        .select(
-          "id, kind, title, description, created_by, created_at, last_message_at, message_ttl_seconds",
-        )
-        .order("last_message_at", { ascending: false })
-        .limit(ROW_LIMIT),
+      // Rozmowy, w których uczestniczę. Zawęża je RLS (`conversations_member_select`)
+      // - redakcja też widzi wyłącznie własne.
+      chat_conversations: fetchAllRows(ROW_LIMIT, (from, to) =>
+        supabase
+          .from("conversations")
+          .select(
+            "id, kind, title, description, created_by, created_at, last_message_at, message_ttl_seconds",
+          )
+          .order("last_message_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
       // Mój wiersz uczestnictwa: stan przeczytania, archiwum, wyciszenie, przypięcie.
-      chat_participation: supabase
-        .from("conversation_participants")
-        .select(
-          "conversation_id, role, unread_count, last_read_at, last_delivered_at, muted_until, pinned_at, archived_at, cleared_before, created_at",
-        )
-        .eq("user_id", userId),
+      chat_participation: fetchAllRows(ROW_LIMIT, (from, to) =>
+        supabase
+          .from("conversation_participants")
+          .select(
+            "conversation_id, role, unread_count, last_read_at, last_delivered_at, muted_until, pinned_at, archived_at, cleared_before, created_at",
+          )
+          .eq("user_id", userId)
+          .order("conversation_id")
+          .range(from, to),
+      ),
+      chat_conversation_members: fetchConversationMembers((ids) =>
+        supabase.rpc("my_conversation_members", { p_conversation_ids: ids }),
+      ),
       // WYŁĄCZNIE moje wiadomości - cudze są wyłączeniem zadeklarowanym w manifeście.
-      chat_messages_sent: supabase
-        .from("messages")
-        .select(
-          "id, conversation_id, kind, body, reply_to_id, forwarded, attachment_name, attachment_mime, attachment_size, attachment_path, attachment_duration, created_at, edited_at, deleted_at, expires_at",
-        )
-        .eq("sender_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(MESSAGE_LIMIT),
+      // `attachments` to cała paczka plików; po terminie zostają nazwa, typ i rozmiar.
+      chat_messages_sent: fetchAllRows(MESSAGE_LIMIT, (from, to) =>
+        supabase
+          .from("messages")
+          .select(
+            "id, conversation_id, kind, body, reply_to_id, forwarded, attachment_name, attachment_mime, attachment_size, attachment_path, attachment_duration, attachments, attachment_expires_at, attachment_purged_at, created_at, edited_at, deleted_at, expires_at",
+          )
+          .eq("sender_id", userId)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
       // Przezwiska, które JA nadałem (nadane mnie przez innych to ich dane).
       chat_nicknames_set: supabase
         .from("conversation_nicknames")
@@ -394,8 +500,12 @@ export const exportMyData = createServerFn({ method: "POST" })
         .eq("blocker_id", userId),
 
       // ── Zapytania do ekspertów ───────────────────────────────────────────
-      expert_requests_sent: supabase.rpc("list_my_inmails", { p_box: "sent" }),
-      expert_requests_received: supabase.rpc("list_my_inmails", { p_box: "received" }),
+      expert_requests_sent: fetchExpertRequests(
+        supabase.rpc("list_my_expert_requests", { p_box: "sent" }),
+      ),
+      expert_requests_received: fetchExpertRequests(
+        supabase.rpc("list_my_expert_requests", { p_box: "received" }),
+      ),
 
       // ── Kluby dyskusyjne ─────────────────────────────────────────────────
       // Własne wpisy anonimowe SĄ tutaj: `is_anonymous` to funkcja projekcji

@@ -26,7 +26,9 @@ vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "u-1" }, tenantId: "t-1" }),
 }));
 
+import { chatKeys } from "@/lib/chat/keys";
 import { useBlockUser, useUnblockUser } from "@/lib/chat/useBlocks";
+import { networkKeys } from "@/lib/network/keys";
 
 const db = () => h.from as ReturnType<typeof supabaseFromStub>;
 
@@ -39,6 +41,13 @@ const LISTY = [
   myMeetingKeys.slots("kongres", "r-2"),
   // Blokada odbiera karcie prelegenta e-mail i telefon.
   speakerDetailQueryOptions("e-1", "sp-1", false, "u-1").queryKey,
+];
+/** Blokada zrywa kontakt i zmienia to, z kim wolno pisać. */
+const OSOBY = [
+  chatKeys.people("u-1", "nowak:20"),
+  chatKeys.conversations("u-1"),
+  networkKeys.connections("u-1", ""),
+  ["people", "directory", "u-1", ""],
 ];
 const PROGRAM = publicEventKeys.agenda("kongres", "u-1");
 
@@ -54,20 +63,21 @@ beforeEach(() => {
   db().reset();
   db().setResponse("user_blocks", ok(null));
   client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  for (const key of [...LISTY, PROGRAM]) client.setQueryData(key, {});
+  for (const key of [...LISTY, ...OSOBY, PROGRAM]) client.setQueryData(key, {});
 });
 
 describe.each([
   ["blokada", () => useBlockUser()],
   ["odblokowanie", () => useUnblockUser()],
 ])("%s a listy wydarzeń", (_nazwa, hook) => {
-  it("gasi listy, panele prelegentów i giełdę, a programu nie rusza", async () => {
+  it("gasi listy, giełdę, kontakty i rozmowy, a programu nie rusza", async () => {
     const { result } = renderHook(hook, { wrapper });
     await act(async () => {
       await result.current.mutateAsync("u-2");
     });
 
     expect(LISTY.map(invalidated)).toEqual(LISTY.map(() => true));
+    expect(OSOBY.map(invalidated)).toEqual(OSOBY.map(() => true));
     expect(invalidated(PROGRAM)).toBe(false);
   });
 
@@ -80,6 +90,6 @@ describe.each([
       }),
     ).rejects.toThrow("denied");
 
-    expect(LISTY.map(invalidated)).toEqual(LISTY.map(() => false));
+    expect([...LISTY, ...OSOBY].map(invalidated)).not.toContain(true);
   });
 });

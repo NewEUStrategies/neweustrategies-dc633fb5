@@ -232,33 +232,16 @@ describe("MessageSearchBar", () => {
     expect(onJump).toHaveBeenCalledWith(hit);
   });
 
-  it("Escape zamyka TYLKO pasek - okno dokowane zostaje otwarte", () => {
-    // Okno dokowane nasłuchuje Escape NA SWOIM korzeniu (zamknięcie okna).
-    // Pasek musi zatrzymać propagację, inaczej jedno Escape robi dwie rzeczy:
-    // zwija wyszukiwanie I zamyka całą rozmowę.
-    vi.useFakeTimers();
+  it("Escape zamyka TYLKO pasek - szuflada, w której stoi, zostaje otwarta", () => {
+    // Szuflada nasłuchuje na dokumencie i ustępuje klawiszowi, który ktoś już
+    // obsłużył (`defaultPrevented`).
     const onClose = vi.fn();
-    const windowEscape = vi.fn();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <div onKeyDown={windowEscape}>
-          <MessageSearchBar
-            conversationId={CHAT_IDS.conversation}
-            lang="pl"
-            resolveAuthorName={() => "Anna Nowak"}
-            onJump={() => {}}
-            onClose={onClose}
-          />
-        </div>
-      </QueryClientProvider>,
-    );
-
-    fireEvent.keyDown(screen.getByLabelText(chatPl.chat.search.inConversation), {
+    renderBar({ onClose });
+    const notHandled = fireEvent.keyDown(screen.getByLabelText(chatPl.chat.search.inConversation), {
       key: "Escape",
     });
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(windowEscape).not.toHaveBeenCalled();
+    expect(notHandled).toBe(false);
   });
 
   it("przycisk zamknięcia zwija pasek", () => {
@@ -524,7 +507,6 @@ describe("ForwardDialog", () => {
           {
             ...conversationView().peers[0]!,
             user_id: CHAT_IDS.peerTwo,
-            conversation_id: "conv-b",
           },
         ],
       }),

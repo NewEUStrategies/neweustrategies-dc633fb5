@@ -2,7 +2,7 @@
 // eksperta" całego obszaru roboczego. Autoryzację, granicę tenanta i przejścia
 // statusu egzekwuje RPC (`resolve_expert_request`, SECURITY DEFINER); panel
 // tylko relayuje intencję i tłumaczy odmowę na klucz i18n.
-import { createFileRoute } from "@tanstack/react-router";
+import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,13 +22,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/hooks/useAuth";
+import { ExpertRequestDeclineDialog } from "@/components/chat/ExpertRequestDeclineDialog";
+import { ExpertRequestStatusBadge } from "@/components/chat/ExpertRequestCard";
 import {
   useAdminExpertRequests,
   useResolveExpertRequest,
-  type ExpertRequestRow,
+  type AdminExpertRequestRow,
 } from "@/lib/chat/useExpertRequests";
 import { expertRequestErrorI18nKey } from "@/lib/chat/expertRequestErrors";
-import { EXPERT_REQUEST_RESULT_STATUS } from "@/lib/chat/expertRequestStatus";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 
 export const Route = createFileRoute("/admin/expert-requests")({
@@ -42,27 +44,45 @@ export const Route = createFileRoute("/admin/expert-requests")({
   component: AdminExpertRequests,
 });
 
+/** Ukrycie pozycji w menu niczego nie chroni: baza wpuszcza tu tylko super_admina. */
+function AdminExpertRequests() {
+  const { isSuperAdmin, loading } = useAuth();
+  if (loading) return null;
+  return isSuperAdmin ? <ExpertRequestsPanel /> : <Navigate to="/admin" />;
+}
+
 const STATUSES = ["pending", "approved", "declined", "answered", "cancelled"] as const;
 
-type AdminAction = "approve" | "decline";
-
-function AdminExpertRequests() {
+function ExpertRequestsPanel() {
   ensureExpertRequestI18n();
   const { t } = useTranslation();
   const filterId = useId();
   const [status, setStatus] = useState<string>("pending");
+  const [declining, setDeclining] = useState<AdminExpertRequestRow | null>(null);
   const q = useAdminExpertRequests(status === "all" ? null : status);
   const resolve = useResolveExpertRequest();
+  const rows = q.data?.pages.flat() ?? [];
+  const total = rows[0]?.total_count ?? 0;
 
-  async function act(row: ExpertRequestRow, action: AdminAction) {
-    try {
-      const res = await resolve.mutateAsync({ requestId: row.id, action });
-      toast.success(
-        t(`expertRequest.status.${res?.status ?? EXPERT_REQUEST_RESULT_STATUS[action]}`),
-      );
-    } catch (error) {
-      toast.error(t(expertRequestErrorI18nKey(error)));
-    }
+  function act(row: AdminExpertRequestRow, action: "approve" | "decline", note?: string) {
+    resolve.mutate(
+      { requestId: row.id, action, ...(note ? { note } : {}) },
+      {
+        onSuccess: () => {
+          setDeclining(null);
+          toast.success(
+            t(
+              action === "approve"
+                ? "expertRequest.admin.doneApprove"
+                : "expertRequest.confirmDecline.doneToast",
+            ),
+          );
+        },
+        onError: (error) => {
+          toast.error(t(expertRequestErrorI18nKey(error)));
+        },
+      },
+    );
   }
 
   return (
@@ -74,7 +94,7 @@ function AdminExpertRequests() {
         <p className="mt-1 text-xs text-muted-foreground">{t("expertRequest.admin.subtitle")}</p>
       </header>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <label
           htmlFor={filterId}
           className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
@@ -94,15 +114,18 @@ function AdminExpertRequests() {
             ))}
           </SelectContent>
         </Select>
-        <span className="text-xs text-muted-foreground">
-          {t("expertRequest.admin.countTotal", { count: q.data?.length ?? 0 })}
-        </span>
+        {q.isSuccess && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {t("expertRequest.admin.countTotal", { count: total })}
+          </span>
+        )}
       </div>
 
-      <div className="overflow-hidden rounded-[6px] border border-border">
+      <div className="overflow-x-auto rounded-[6px] border border-border">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>{t("expertRequest.admin.columnPeople")}</TableHead>
               <TableHead>{t("expertRequest.fields.subject")}</TableHead>
               {/* Ta sama etykieta wymiaru „status”, co filtr nad tabelą. */}
               <TableHead>{t("expertRequest.admin.filter")}</TableHead>
@@ -110,25 +133,37 @@ function AdminExpertRequests() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(q.data ?? []).map((row) => (
+            {rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="max-w-md">
-                  <p className="truncate text-sm font-semibold">{row.subject}</p>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{row.reason}</p>
+                <TableCell className="min-w-40 align-top text-xs">
+                  <Person label={t("expertRequest.inbox.from")} name={row.sender_name} />
+                  <Person label={t("expertRequest.inbox.to")} name={row.recipient_name} />
                 </TableCell>
-                <TableCell>
-                  <span className="rounded-[6px] border border-border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                    {t(`expertRequest.status.${row.status}`)}
-                  </span>
+                <TableCell className="min-w-56 max-w-md align-top">
+                  <p className="break-words text-sm font-semibold">{row.subject}</p>
+                  <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted-foreground">
+                    {row.reason}
+                  </p>
+                  {row.status === "declined" && row.decline_reason && (
+                    <p className="mt-1 whitespace-pre-line break-words text-xs">
+                      <span className="font-semibold">
+                        {t("expertRequest.inbox.declineReason")}:{" "}
+                      </span>
+                      {row.decline_reason}
+                    </p>
+                  )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="align-top">
+                  <ExpertRequestStatusBadge status={row.status} />
+                </TableCell>
+                <TableCell className="text-right align-top">
                   {row.status === "pending" && (
                     <div className="flex justify-end gap-1.5">
                       <Button
                         size="sm"
                         variant="outline"
                         disabled={resolve.isPending}
-                        onClick={() => act(row, "decline")}
+                        onClick={() => setDeclining(row)}
                       >
                         {t("expertRequest.actions.decline")}
                       </Button>
@@ -137,23 +172,85 @@ function AdminExpertRequests() {
                         disabled={resolve.isPending}
                         onClick={() => act(row, "approve")}
                       >
-                        {t("expertRequest.actions.approve")}
+                        {t("expertRequest.admin.approve")}
                       </Button>
                     </div>
                   )}
                 </TableCell>
               </TableRow>
             ))}
-            {(q.data ?? []).length === 0 && (
+            {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="text-center text-xs text-muted-foreground">
-                  {t("expertRequest.box.empty")}
+                <TableCell colSpan={4} className="text-center text-xs text-muted-foreground">
+                  <EmptyState
+                    loading={q.isPending}
+                    error={q.error}
+                    onRetry={() => void q.refetch()}
+                  />
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
+
+      {q.hasNextPage && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-center rounded-[6px]"
+          disabled={q.isFetchingNextPage}
+          onClick={() => void q.fetchNextPage()}
+        >
+          {t("expertRequest.admin.loadMore")}
+        </Button>
+      )}
+
+      {declining && (
+        <ExpertRequestDeclineDialog
+          subject={declining.subject}
+          busy={resolve.isPending}
+          onClose={() => setDeclining(null)}
+          onConfirm={(reason) => act(declining, "decline", reason.trim())}
+        />
+      )}
     </div>
+  );
+}
+
+function Person({ label, name }: { label: string; name: string | null }) {
+  const { t } = useTranslation();
+  return (
+    <p className="break-words">
+      <span className="text-muted-foreground">{label} </span>
+      <span className="font-semibold">{name ?? t("expertRequest.unknownPerson")}</span>
+    </p>
+  );
+}
+
+/** Pusta tabela, brak odpowiedzi i brak uprawnień to trzy różne wiadomości. */
+function EmptyState({
+  loading,
+  error,
+  onRetry,
+}: {
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  if (loading) return <span role="status">{t("expertRequest.box.loading")}</span>;
+  if (!error) return <span>{t("expertRequest.admin.empty")}</span>;
+  const key = expertRequestErrorI18nKey(error);
+  const forbidden = key === "expertRequest.error.forbidden";
+  return (
+    <span role="alert" className="inline-flex flex-wrap items-center justify-center gap-2 py-2">
+      {t(forbidden ? key : "expertRequest.box.loadError")}
+      {!forbidden && (
+        <Button size="sm" variant="outline" className="rounded-[6px]" onClick={onRetry}>
+          {t("expertRequest.box.retry")}
+        </Button>
+      )}
+    </span>
   );
 }

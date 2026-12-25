@@ -188,6 +188,9 @@ const EXCLUSION_FORBIDDEN_TOKENS: Readonly<Record<string, readonly string[]>> = 
   // Cudze wiadomości: emiter ma sięgać po WŁASNE (`chat_messages_sent`), a nie
   // po wiersze rozmówców - filtr właściciela pilnuje tego osobno.
   messages_authored_by_others: [],
+  // Rozmowy opuszczone i wyczyszczone: granicę stawia polityka
+  // `messages_member_select`, emiter czyta zwykłym klientem wołającego.
+  chat_messages_outside_view: [],
   // Cudze wypowiedzi w klubach - jak wyżej, po stronie RPC.
   club_content_authored_by_others: [],
 };
@@ -266,9 +269,9 @@ describe("B. wyłączenia kontra emiter", () => {
   });
 
   it("wyłączenia sprawdzalne statycznie są w przewadze - lista nie jest fasadą", () => {
-    // Dwa wyłączenia (cudze wiadomości, cudze wypowiedzi w klubach) mają pustą
-    // listę napisów z premedytacją: pilnuje ich FILTR WŁAŚCICIELA, a nie brak
-    // tabeli w kodzie - emiter MUSI sięgać po `chat_messages_sent`. Gdyby pustych
+    // Trzy wyłączenia (cudze wiadomości, rozmowy poza widokiem, cudze wypowiedzi
+    // w klubach) mają pustą listę napisów z premedytacją: pilnuje ich FILTR
+    // WŁAŚCICIELA i RLS, a nie brak tabeli w kodzie - emiter MUSI sięgać po `chat_messages_sent`. Gdyby pustych
     // wpisów było więcej niż sprawdzanych, ta bramka udawałaby zaporę.
     const checkable = Object.values(EXCLUSION_FORBIDDEN_TOKENS).filter(
       (tokens) => tokens.length > 0,

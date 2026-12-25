@@ -29,6 +29,7 @@ import {
   type ScheduleSpeakerRef,
 } from "@/lib/events/schedule";
 import { speakersByIdsQueryOptions, type PublicSpeakerRow } from "@/lib/builder/speakersQuery";
+import { isAccountPhoto } from "@/lib/media/publicUrl";
 import { SpeakerChip } from "@/components/events/SpeakerChip";
 import {
   SpeakerProfileDialog,
@@ -75,7 +76,10 @@ function resolveSessionSpeaker(
     userId: ref.userId,
     name: profile?.display_name || ref.name,
     role: profileRole || manualRole,
-    photo: profile?.avatar_url || safeImageUrl(ref.photo) || null,
+    photo:
+      profile?.avatar_url ||
+      (isAccountPhoto(ref.photo, ref.userId) ? null : safeImageUrl(ref.photo)) ||
+      null,
     isExpert: profile?.is_expert === true,
   };
 }

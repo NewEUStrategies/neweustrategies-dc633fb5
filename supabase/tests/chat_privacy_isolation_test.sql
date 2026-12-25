@@ -5,12 +5,13 @@
 --   1. Izolacja tenantów czatu jest odporna nawet na LEGACY wiersz członkostwa
 --      cross-tenant (user tenanta B "wszczepiony" do konwersacji tenanta A nie
 --      czyta wiadomości, konwersacji, uczestników ANI załącznika w storage).
---   2. Załącznik w chat-attachments znika ze storage przy "cofnij wysłanie"
---      (trigger purge) - nie zostaje osierocony obiekt czytelny po ścieżce.
+--   2. Plik widzi ten, kto widzi wiadomość. Przy "cofnij wysłanie" odbiorca
+--      traci dostęp od razu, a plik trafia do kolejki kasowania w magazynie.
 --   3. notification_preferences ma przypięte user_id/tenant_id (INSERT i
 --      UPDATE nie przepiszą wiersza do obcego tenanta).
---   4. Potwierdzenia odczytu są wzajemne: wyłączenie u jednej strony ukrywa
---      wiersz uczestnika w OBU kierunkach; ponowne włączenie przywraca.
+--   4. Uczestnik czyta tylko własny wiersz. Czas odczytu innych podaje
+--      my_conversation_members i tylko przy potwierdzeniach po OBU stronach;
+--      sama osoba jest na liście zawsze.
 --   5. allow_messages_from: 'nobody' blokuje nowe konwersacje (RPC) i wycisza
 --      wysyłkę w istniejących wątkach (trigger), asymetrycznie.
 --   6. get_chat_peers nie ujawnia profili poza tenantem wołającego.
@@ -20,7 +21,7 @@
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(31);
+SELECT plan(34);
 
 -- ── Seed ───────────────────────────────────────────────────────────────────
 ALTER TABLE auth.users DISABLE TRIGGER USER;
@@ -73,6 +74,15 @@ WHERE direct_key = 'a1111111-1111-1111-1111-111111111111'
   || ':a0000000-0000-0000-0000-0000000000a2';
 GRANT SELECT ON tconv TO authenticated;
 
+-- Czasy odczytu, które wołający widzi u danej osoby: 'brak osoby', gdy nie
+-- ma jej na liście, 'tak'/'nie', gdy jest.
+CREATE FUNCTION pg_temp.sees_read_time(p_user uuid) RETURNS text LANGUAGE sql AS $$
+  SELECT COALESCE((SELECT CASE WHEN m ->> 'last_read_at' IS NULL THEN 'nie' ELSE 'tak' END
+                     FROM public.my_conversation_members(ARRAY[(SELECT id FROM tconv)]) r
+                    CROSS JOIN LATERAL jsonb_array_elements(r.members) m
+                    WHERE m ->> 'user_id' = p_user::text), 'brak osoby')
+$$;
+
 SELECT is(
   (SELECT count(*)::int FROM tconv), 1,
   'konwersacja ma deterministyczny direct_key z prefiksem tenanta'
@@ -100,10 +110,10 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM public.conversation_participants
+  (SELECT array_agg(user_id) FROM public.conversation_participants
     WHERE conversation_id = (SELECT id FROM tconv)),
-  2,
-  'A2 widzi oba wiersze uczestników (baseline potwierdzeń odczytu)'
+  ARRAY['a0000000-0000-0000-0000-0000000000a2'::uuid],
+  'A2 czyta wyłącznie własny wiersz uczestnika'
 );
 
 -- ── Legacy cross-tenant członkostwo: B1 wszczepiony do konwersacji A ────────
@@ -148,6 +158,16 @@ SELECT is(
   false,
   'is_tenant_conversation_member odmawia: konwersacja nie jest w tenancie wołającego'
 );
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a0000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+SELECT is(
+  concat_ws('/', public.is_tenant_conversation_member((SELECT id FROM tconv), 'a0000000-0000-0000-0000-0000000000a1'),
+                 public.is_tenant_conversation_member((SELECT id FROM tconv), 'a0000000-0000-0000-0000-0000000000a2')),
+  't/f',
+  'is_tenant_conversation_member odpowiada tylko o wołającym - o innych nie da się nim wypytać'
+);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"b0000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 
 SELECT is(
   (SELECT count(*)::int FROM public.get_chat_peers(
@@ -186,8 +206,8 @@ SELECT is(
   (SELECT count(*)::int FROM storage.objects
     WHERE bucket_id = 'chat-attachments'
       AND name LIKE '%' || (SELECT id::text FROM tconv) || '%'),
-  1,
-  'A2 (członek, ten sam tenant) widzi obiekt załącznika w storage'
+  0,
+  'plik wgrany, ale jeszcze niewysłany, jest niewidoczny dla rozmówcy'
 );
 
 SELECT set_config('request.jwt.claims',
@@ -217,6 +237,18 @@ SELECT lives_ok(
   'A1 wysyła wiadomość z załącznikiem'
 );
 
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a0000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+SELECT is(
+  (SELECT count(*)::int FROM storage.objects
+    WHERE bucket_id = 'chat-attachments'
+      AND name LIKE '%' || (SELECT id::text FROM tconv) || '%'),
+  1,
+  'A2 (członek, ten sam tenant) widzi plik wysłanej wiadomości'
+);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a0000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+
 SELECT lives_ok(
   $$UPDATE public.messages
        SET deleted_at = now(), body = NULL, attachment_path = NULL,
@@ -226,13 +258,22 @@ SELECT lives_ok(
   'A1 cofa wysłanie wiadomości z załącznikiem (soft delete)'
 );
 
-RESET ROLE;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a0000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
 SELECT is(
   (SELECT count(*)::int FROM storage.objects
     WHERE bucket_id = 'chat-attachments'
       AND name LIKE '%' || (SELECT id::text FROM tconv) || '%'),
   0,
-  'purge: obiekt storage znika razem z cofniętą wiadomością (zero sierot)'
+  'po cofnięciu wysłania rozmówca od razu traci dostęp do pliku'
+);
+
+RESET ROLE;
+SELECT is(
+  (SELECT reason FROM public.chat_attachment_gc_queue
+    WHERE path LIKE '%' || (SELECT id::text FROM tconv) || '%/zal.png'),
+  'removed',
+  'plik cofniętej wiadomości czeka w kolejce kasowania (bajty usuwa API magazynu)'
 );
 
 -- ── Preferencje: pin tenanta na INSERT i UPDATE ────────────────────────────
@@ -249,28 +290,26 @@ SELECT is(
   'INSERT preferencji przypina tenant_id do tenanta właściciela wiersza'
 );
 
--- ── Potwierdzenia odczytu: wzajemne ukrywanie wierszy uczestników ───────────
+-- ── Potwierdzenia odczytu: wzajemne ukrywanie czasu odczytu ─────────────────
+UPDATE public.conversation_participants SET last_read_at = now()
+ WHERE conversation_id = (SELECT id FROM tconv);
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 
 SELECT is(
-  (SELECT count(*)::int FROM public.conversation_participants
-    WHERE conversation_id = (SELECT id FROM tconv)
-      AND user_id <> 'b0000000-0000-0000-0000-0000000000b1'),
-  1,
-  'A2 wyłączyła potwierdzenia: A1 widzi już tylko własny wiersz uczestnika'
+  pg_temp.sees_read_time('a0000000-0000-0000-0000-0000000000a2'),
+  'nie',
+  'A2 wyłączyła potwierdzenia: A1 nadal widzi ją na liście, ale bez czasu odczytu'
 );
 
 SELECT set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
 
 SELECT is(
-  (SELECT count(*)::int FROM public.conversation_participants
-    WHERE conversation_id = (SELECT id FROM tconv)
-      AND user_id <> 'b0000000-0000-0000-0000-0000000000b1'),
-  1,
-  'wzajemność: A2 z wyłączonymi potwierdzeniami też nie widzi wiersza A1'
+  pg_temp.sees_read_time('a0000000-0000-0000-0000-0000000000a1'),
+  'nie',
+  'wzajemność: A2 z wyłączonymi potwierdzeniami też nie widzi czasu odczytu A1'
 );
 
 -- A2 włącza potwierdzenia z powrotem, próbując przy okazji przejąć tenant B.
@@ -295,11 +334,9 @@ SELECT set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 
 SELECT is(
-  (SELECT count(*)::int FROM public.conversation_participants
-    WHERE conversation_id = (SELECT id FROM tconv)
-      AND user_id <> 'b0000000-0000-0000-0000-0000000000b1'),
-  2,
-  'po ponownym włączeniu potwierdzeń A1 znów widzi oba wiersze'
+  pg_temp.sees_read_time('a0000000-0000-0000-0000-0000000000a2'),
+  'tak',
+  'po ponownym włączeniu potwierdzeń A1 znów widzi czas odczytu A2'
 );
 
 -- ── allow_messages_from ─────────────────────────────────────────────────────

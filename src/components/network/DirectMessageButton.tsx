@@ -1,41 +1,24 @@
-// Direct Message: uniwersalny przycisk na profilach ekspertów i użytkowników.
-// - Ukryty dla anonów oraz dla własnego profilu.
-// - Widoczny wyłącznie gdy relacja z odbiorcą jest zaakceptowana (status
-//   "connected" w user_connections). W pozostałych stanach komponent zwraca
-//   null - wtedy miejsce zapełnia ConnectButton (patrz MessageOrConnectButton).
-// - Miękka bramka po `features.chat_enabled` bieżącej warstwy członkostwa:
-//   Essential (chat_enabled=false) -> otwiera dialog z zachętą do upgrade'u
-//   (Plus i wyżej). Twarda bramka i tak siedzi w
-//   `get_or_create_direct_conversation` w bazie, więc UI tylko szanuje
-//   deklarację, żeby nie serwować przycisku, który natychmiast rzuca 403.
-// - Aktywny (Plus/Pro/VIP+): startuje rozmowę i otwiera dock czatu. Gdy DB
-//   sygnalizuje bramkę eksperta, `useStartConversation` otwiera globalny
-//   ExpertRequestDialog przez bus - tu tylko wyciszamy toast.
+// „Napisz" na profilach i listach osób. Widoczny tylko przy zaakceptowanym
+// kontakcie - w pozostałych stanach miejsce zajmuje ConnectButton (patrz
+// MessageOrConnectButton).
+// Kłódka informuje, że plan nie pozwala ZACZYNAĆ rozmów, ale kliknięcie zawsze
+// pyta serwer: rozmowa, która już istnieje, otwiera się w każdym planie.
 import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "@tanstack/react-router";
-import { Check, Loader2, Lock, MessageCircleMore } from "lucide-react";
-
-import { toast } from "sonner";
+import { Loader2, Lock, MessageCircleMore } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useAuth } from "@/hooks/useAuth";
-import { useCurrentTier, tierHasFeature } from "@/lib/billing/tiers";
-import { useStartConversation } from "@/lib/chat/useConversations";
+import { useViewer } from "@/lib/network/useViewer";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
-import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
+import { toastStartConversationError } from "@/lib/chat/startConversationToast";
+import { useChatAccess } from "@/lib/chat/useChatAccess";
+import { useStartConversation } from "@/lib/chat/useConversations";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useConnectionStatuses, type ConnectionState } from "@/lib/network/useConnections";
 import { cn } from "@/lib/utils";
-import "@/lib/i18n-direct-message";
+import { ensureDirectMessageI18n } from "@/lib/i18n-direct-message";
+import { ContactButtonPlaceholder } from "./atoms/ContactButtonPlaceholder";
+import { DirectMessageUpgradeDialog } from "./DirectMessageUpgradeDialog";
 
 export interface DirectMessageButtonProps {
   userId: string;
@@ -65,10 +48,11 @@ export function DirectMessageButton({
   className,
   connectionState,
 }: DirectMessageButtonProps) {
+  ensureDirectMessageI18n();
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const user = useViewer();
   const modules = useCommunityModules();
-  const tierQ = useCurrentTier();
+  const access = useChatAccess();
   const startChat = useStartConversation();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
@@ -84,55 +68,17 @@ export function DirectMessageButton({
   if (!modules.chat_enabled) return null;
   if (!user || user.id === userId) return null;
 
-  // Dopóki nie znamy statusu relacji, pokazujemy stabilny placeholder,
-  // żeby nie powodować layout shiftu na listach i profilach.
   if (isLoading) {
     return (
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        disabled
-        aria-hidden
-        className={cn(
-          "shrink-0 opacity-60 cursor-not-allowed",
-          compact || iconOnly || showLabel ? "h-8 w-8" : "h-9 w-9",
-          className,
-        )}
-      >
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-      </Button>
+      <ContactButtonPlaceholder small={compact || iconOnly || showLabel} className={className} />
     );
   }
 
-  // Wiadomość bezpośrednia wymaga zaakceptowanego kontaktu (connected).
-  // Inne stany (none / pending_out / pending_in) pozostawiamy ConnectButton.
   if (resolved?.status !== "connected") return null;
 
-  const canDm =
-    tierQ.data && tierQ.data.features ? tierHasFeature(tierQ.data.features, "chat_enabled") : false;
-  // Dopóki nie znamy warstwy, nie decydujemy - domyślnie zablokowane, żeby nie
-  // migać "aktywne -> zablokowane" po rozstrzygnięciu warstwy.
-  const locked = !canDm;
-
-  const openChat = (): void => {
-    startChat.mutate(
-      { peerId: userId, peerName: displayName, peerAvatar: displayAvatar ?? null },
-      {
-        onSuccess: (conversationId) => openChatWindow({ conversationId }),
-        onError: (err) => {
-          const kind = classifyStartConversationError(err);
-          // ExpertRequestDialog otwiera się z busa - toast byłby duplikatem.
-          if (kind === "expertGate") return;
-          if (kind === "tierDisabled") {
-            setUpgradeOpen(true);
-            return;
-          }
-          toast.error(t("directMessage.startError"));
-        },
-      },
-    );
-  };
+  // Kłódka tylko podpowiada: klik i tak pyta serwer, bo istniejąca rozmowa
+  // otwiera się w każdym planie.
+  const locked = !access.canStart;
 
   const isBusy = startChat.isPending;
 
@@ -141,13 +87,14 @@ export function DirectMessageButton({
     // klik w przycisk otwierał profil.
     e.preventDefault();
     e.stopPropagation();
-    // Blokada wielokrotnych kliknięć w trakcie tworzenia rozmowy.
     if (isBusy) return;
-    if (locked) {
-      setUpgradeOpen(true);
-      return;
-    }
-    openChat();
+    startChat.mutate(
+      { peerId: userId, peerName: displayName, peerAvatar: displayAvatar ?? null },
+      {
+        onSuccess: (conversationId) => openChatWindow({ conversationId }),
+        onError: (error) => toastStartConversationError(t, error, () => setUpgradeOpen(true)),
+      },
+    );
   };
 
   const label = isBusy
@@ -199,54 +146,11 @@ export function DirectMessageButton({
         </Tooltip>
       </TooltipProvider>
 
-      <Dialog open={upgradeOpen} onOpenChange={setUpgradeOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <MessageCircleMore
-                className="h-5 w-5"
-                aria-hidden
-                style={{ color: "var(--brand)" }}
-              />
-              {t("directMessage.upgrade.title")}
-            </DialogTitle>
-            <DialogDescription>
-              {t("directMessage.upgrade.description", { name: displayName })}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mt-1 rounded-[6px] border border-border/60 bg-muted/30 p-3">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {t("directMessage.upgrade.benefitsHeading")}
-            </p>
-            <ul className="space-y-2 text-sm">
-              {[
-                t("directMessage.upgrade.benefit1"),
-                t("directMessage.upgrade.benefit2"),
-                t("directMessage.upgrade.benefit3"),
-              ].map((b, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <Check
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                    aria-hidden
-                    style={{ color: "var(--brand)" }}
-                  />
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button type="button" variant="ghost" onClick={() => setUpgradeOpen(false)}>
-              {t("directMessage.upgrade.cancel")}
-            </Button>
-            <Button asChild>
-              <Link to="/pricing" onClick={() => setUpgradeOpen(false)}>
-                {t("directMessage.upgrade.cta")}
-              </Link>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DirectMessageUpgradeDialog
+        open={upgradeOpen}
+        onOpenChange={setUpgradeOpen}
+        name={displayName}
+      />
     </>
   );
 }

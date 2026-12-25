@@ -150,11 +150,13 @@ export function ClubThreadPollsPanel({
   threadId,
   lang,
   userId,
+  canVote,
   canCurate,
 }: {
   threadId: string;
   lang: "pl" | "en";
   userId: string | null;
+  canVote: boolean;
   canCurate: boolean;
 }) {
   const { t } = useTranslation();
@@ -245,7 +247,7 @@ export function ClubThreadPollsPanel({
                   </Button>
                 ) : null}
               </div>
-              <ClubThreadPoll pollId={row.poll_id} lang={lang} userId={userId} />
+              <ClubThreadPoll pollId={row.poll_id} lang={lang} userId={userId} canVote={canVote} />
             </li>
           ))}
         </ul>

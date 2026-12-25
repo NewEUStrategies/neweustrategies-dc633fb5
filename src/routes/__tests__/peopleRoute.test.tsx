@@ -479,11 +479,11 @@ describe("/people - karta osoby", () => {
       ["p1", { ...NO_CONNECTION, degree: 2, mutualCount: 3, mutualVisibleCount: 3, bridge: null }],
     ]);
     await mount();
-    expect(screen.getAllByTestId("akcja-kontaktu")).toHaveLength(2);
-    // Osoba bez wpisu w mapie dostaje stan „brak relacji", nie brak przycisku.
+    // Osoba bez wpisu w mapie ma relację NIEZNANĄ - zaproszenie byłoby zgadywaniem.
+    expect(screen.getAllByTestId("akcja-kontaktu")).toHaveLength(1);
     expect(
       screen.getAllByTestId("sciezka-kontaktu").map((el) => el.getAttribute("data-degree")),
-    ).toEqual(["2", "0"]);
+    ).toEqual(["2"]);
     expect(screen.getByText("network.mutual(count=3)")).toBeTruthy();
   });
 

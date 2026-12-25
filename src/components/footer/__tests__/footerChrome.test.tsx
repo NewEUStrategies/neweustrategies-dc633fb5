@@ -162,10 +162,12 @@ describe("BackToTop", () => {
     expect(button.className).toContain("opacity-0");
   });
 
-  it("stoi nad dolnym paskiem członka, a bez paska - tam, gdzie dotąd", () => {
+  it("stoi nad dolnym paskiem członka i oknem czatu, a bez nich - tam, gdzie dotąd", () => {
     render(<BackToTop />);
     const button = screen.getByRole("button", { name: realT("pl")("footer.back_to_top") });
-    expect(button.style.bottom).toBe("calc(var(--mbb-reserve, 0px) + 1.5rem)");
+    expect(button.style.bottom).toBe(
+      "calc(var(--mbb-reserve, 0px) + var(--wd-panel-space, 0px) + 1.5rem)",
+    );
     expect(button.className).not.toMatch(/(^| )bottom-/);
   });
 

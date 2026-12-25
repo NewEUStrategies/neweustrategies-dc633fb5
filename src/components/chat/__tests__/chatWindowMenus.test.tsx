@@ -1,23 +1,7 @@
-// Domknięcia okna rozmowy, których NIE woła żaden inny test.
-//
-// PO CO TEN PLIK ISTNIEJE. `ChatWindow.test.tsx` bada chrome okna: warianty,
-// nagłówek, pozycje menu i mapowanie werdyktów serwera na komunikaty. Zostawia
-// jednak nietkniętą całą warstwę INTENCJI PRZEKAZANYCH W DÓŁ - handlery, które
-// organizm wręcza `MessageList`, `ChatComposer`, paskowi wyszukiwania, panelowi
-// mediów i `ChatWindowDialogs`. Tam mieszkało 26 niepokrytych funkcji, czyli
-// dokładnie ten kod, który psuje się cicho: reakcja bez mutacji, gwiazdka na
-// wiadomości w locie, ponowienie wysyłające plik drugi raz, dialog, który się
-// otwiera i nie chce zamknąć.
-//
-// PRZEDMIOT DOWODU: każdy handler wywołany Z ATRAPY DZIECKA (tak, jak zrobiłby
-// to prawdziwy komponent) woła WŁAŚCIWĄ mutację z WŁAŚCIWYMI argumentami albo
-// przestawia WŁAŚCIWY stan okna, a każda warstwa modalna ma drogę powrotną.
-//
-// ŚWIADOMIE POZA ZAKRESEM (dowody stoją gdzie indziej, nie dublujemy ich):
-//   - `onSend`, `onSaveEdit`, `onTyping` i mapowanie błędów wysyłki -
-//     `ChatWindow.test.tsx`,
-//   - wnętrzności listy, kompozytora, paska i panelu - ich własne pliki,
-//   - reguły czyste (`thread`, `useThreadJump`, `messageCache`) - `lib/chat`.
+// Zamiary, które okno rozmowy podaje niżej: listy wiadomości, polu, wyszukiwarce,
+// panelowi plików i oknom dialogowym. Każdy handler jest tu wołany z atrapy
+// dziecka i musi trafić we właściwą mutację albo stan okna, a każda warstwa
+// modalna ma drogę powrotną. Nagłówek i menu bada `ChatWindow.test.tsx`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
@@ -46,7 +30,6 @@ interface MediaPanelStubProps {
   conversationId: string;
   enabled: boolean;
   onClose: () => void;
-  className?: string;
 }
 
 type MutateFn = (
@@ -72,6 +55,7 @@ const h = vi.hoisted(() => ({
   messages: [] as ChatMessage[],
   hasNextPage: false,
   isFetchingNextPage: false,
+  isFetchNextPageError: false,
   typingUserIds: new Set<string>() as ReadonlySet<string>,
   fetchNextPage: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn() },
@@ -129,8 +113,13 @@ vi.mock("@/lib/chat/useMessages", async () => {
       data: { pages: [{ rows: h.messages, nextCursor: null }], pageParams: [null] },
       hasNextPage: h.hasNextPage,
       isFetchingNextPage: h.isFetchingNextPage,
-      isLoading: false,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      fetchStatus: "idle",
+      isFetchNextPageError: h.isFetchNextPageError,
       fetchNextPage: h.fetchNextPage,
+      refetch: vi.fn(),
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: h.mutations.send?.mutate ?? vi.fn() }),
@@ -174,6 +163,10 @@ vi.mock("@/lib/chat/useBlocks", () => ({
   useUnblockUser: () => ({ mutate: h.mutations.unblock?.mutate ?? vi.fn(), isPending: false }),
 }));
 
+vi.mock("@/lib/chat/useExpertRequests", () => ({
+  useMyExpertRequests: () => ({ data: [] }),
+}));
+
 vi.mock("@/lib/chat/presence", () => ({ useOnlineUsers: () => h.online }));
 
 vi.mock("@/lib/notifications/useNotifications", () => ({
@@ -185,7 +178,6 @@ vi.mock("@/lib/chat/attachments", async () => {
     await vi.importActual<typeof import("@/lib/chat/attachments")>("@/lib/chat/attachments");
   return {
     ...actual,
-    usePrefetchAttachmentUrls: () => undefined,
     useAttachmentUrl: () => ({ data: undefined, isSuccess: false }),
   };
 });
@@ -308,7 +300,7 @@ function renderWindow(
 ) {
   const tree = (props: Partial<ChatWindowProps>) => (
     <QueryClientProvider client={client}>
-      <ChatWindow conversationId={CHAT_IDS.conversation} variant="page" {...props} />
+      <ChatWindow conversationId={CHAT_IDS.conversation} {...props} />
     </QueryClientProvider>
   );
   const result = render(tree(overrides));
@@ -358,6 +350,7 @@ beforeEach(() => {
   h.messages = [chatMessage({ id: "m1", created_at: isoOffset(-5) })];
   h.hasNextPage = false;
   h.isFetchingNextPage = false;
+  h.isFetchNextPageError = false;
   h.typingUserIds = new Set();
   h.fetchNextPage.mockReset();
   h.toast.error.mockReset();
@@ -386,8 +379,6 @@ beforeEach(() => {
   ]) {
     mutation(name);
   }
-  Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => undefined);
-  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => undefined);
 });
 
 afterEach(() => {
@@ -528,15 +519,6 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
     h.mutations.star!.outcome = { kind: "error", error: new Error("denied") };
     act(() => toggleStar(chatMessage({ id: "m1" }), true));
     expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.star.error);
-  });
-
-  it("gwiazdki NIE da się postawić na wierszu, którego serwer jeszcze nie zna", () => {
-    renderWindow();
-    const toggleStar = requireHandler(listProps().onToggleStar, "onToggleStar");
-    act(() => toggleStar(chatMessage({ id: "w-locie", pending: true }), true));
-    act(() => toggleStar(chatMessage({ id: "nieudana", failed: true }), true));
-    act(() => toggleStar(chatMessage({ id: "usunieta", deleted_at: isoOffset(-1) }), true));
-    expect(h.mutations.star?.calls).toEqual([]);
   });
 
   it("prośba listy o starszą historię dociąga kolejną stronę", () => {
@@ -762,30 +744,13 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
     expect(screen.queryByTestId("group-info")).toBeNull();
   });
 
-  it("wyjście z kręgu w wariancie page wraca na listę rozmów, a nie zamyka okna", () => {
+  it("wyjście z kręgu wraca na listę rozmów", () => {
     h.views = [groupConversationView()];
     const back = vi.fn();
-    const close = vi.fn();
-    // Oba wejścia podane naraz: powrót na listę MA pierwszeństwo przed
-    // zamknięciem okna, inaczej opuszczenie kręgu na stronie /messages
-    // zwinęłoby całą powierzchnię zamiast wrócić do rozmów.
-    renderWindow({ conversationId: CHAT_IDS.group, onBack: back, onClose: close });
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.group.info }));
+    renderWindow({ conversationId: CHAT_IDS.group, onBack: back });
+    fireEvent.click(screen.getByRole("button", { name: /^Krąg energetyczny/ }));
     fireEvent.click(screen.getByTestId("group-info-left"));
     expect(back).toHaveBeenCalledTimes(1);
-    expect(close).not.toHaveBeenCalled();
-  });
-
-  it("wyjście z kręgu w oknie dokowanym zamyka to okno", () => {
-    h.views = [groupConversationView()];
-    const close = vi.fn();
-    // Belka dokowana nie ma klikalnej tożsamości - jedyne wejście do informacji
-    // o kręgu prowadzi przez menu rozmowy.
-    renderWindow({ conversationId: CHAT_IDS.group, variant: "dock", onClose: close });
-    openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: chatPl.chat.group.info }));
-    fireEvent.click(screen.getByTestId("group-info-left"));
-    expect(close).toHaveBeenCalled();
   });
 
   it("dialog wyglądu zamyka się własnym przyciskiem", () => {
@@ -814,7 +779,7 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
 
   it("panel mediów zamyka się swoim krzyżykiem i gasi przełącznik w nagłówku", () => {
     renderWindow();
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.mediaPanel.open }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.mediaPanel.title }));
     const panel = h.mediaPanelProps;
     if (!panel) throw new Error("test: ChatMediaPanel nie został wyrenderowany");
     expect(panel.enabled).toBe(true);
@@ -823,7 +788,7 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
     expect(screen.queryByTestId("media-panel")).toBeNull();
     expect(
       screen
-        .getByRole("button", { name: chatPl.chat.mediaPanel.open })
+        .getByRole("button", { name: chatPl.chat.mediaPanel.title })
         .getAttribute("aria-pressed"),
     ).toBe("false");
   });

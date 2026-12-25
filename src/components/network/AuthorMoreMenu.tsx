@@ -7,7 +7,7 @@ import { Flag, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReportUserDialog } from "@/components/network/ReportUserDialog";
-import { useAuth } from "@/hooks/useAuth";
+import { useViewer } from "@/lib/network/useViewer";
 import "@/lib/i18n-network";
 
 export interface AuthorMoreMenuProps {
@@ -17,7 +17,7 @@ export interface AuthorMoreMenuProps {
 
 export function AuthorMoreMenu({ userId, displayName }: AuthorMoreMenuProps) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const user = useViewer();
   const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 

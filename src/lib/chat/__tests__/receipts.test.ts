@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeReceipt, isExpired, isValidMessageTtl, MESSAGE_TTL_OPTIONS } from "../receipts";
+import { computeReceipt, isExpired } from "../receipts";
 import { formatVoiceDuration } from "../voice";
 
 const T0 = "2026-01-01T10:00:00.000Z";
@@ -41,15 +41,6 @@ describe("isExpired", () => {
     expect(isExpired({ expires_at: T0 }, nowMs)).toBe(true);
     expect(isExpired({ expires_at: BEFORE }, nowMs)).toBe(true);
     expect(isExpired({ expires_at: AFTER }, nowMs)).toBe(false);
-  });
-});
-
-describe("isValidMessageTtl", () => {
-  it("accepts null (off) and the whitelisted windows only", () => {
-    expect(isValidMessageTtl(null)).toBe(true);
-    for (const option of MESSAGE_TTL_OPTIONS) expect(isValidMessageTtl(option)).toBe(true);
-    expect(isValidMessageTtl(3600)).toBe(false);
-    expect(isValidMessageTtl(1)).toBe(false);
   });
 });
 

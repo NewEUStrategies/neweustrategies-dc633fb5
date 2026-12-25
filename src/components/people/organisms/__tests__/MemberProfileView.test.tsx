@@ -45,6 +45,12 @@ vi.mock("@/components/network/MessageOrConnectButton", () => ({
   ),
 }));
 
+vi.mock("@/components/experts/ExpertRequestButton", () => ({
+  ExpertRequestButton: ({ expertId }: { expertId: string }) => (
+    <button type="button" data-testid="request" data-user-id={expertId} />
+  ),
+}));
+
 vi.mock("@/lib/iconLibrary", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/iconLibrary")>()),
   listIcons: async () => [],
@@ -78,6 +84,7 @@ function profile(over: Partial<MemberProfile> = {}): MemberProfile {
     verified: false,
     is_self: false,
     is_author: false,
+    by_request: false,
     ...over,
   };
 }
@@ -175,6 +182,17 @@ describe("MemberProfileView - akcje", () => {
     expect(screen.getByRole("link", { name: EN.editProfile }).getAttribute("href")).toBe(
       "/profile/edit",
     );
+  });
+
+  it("osoba dostępna przez zapytanie ma przycisk zapytania, własny profil nie", () => {
+    mount(profile({ by_request: true }));
+    expect(screen.getByTestId("request").dataset.userId).toBe("user-1");
+    cleanup();
+    mount(profile());
+    expect(screen.queryByTestId("request")).toBeNull();
+    cleanup();
+    mount(profile({ by_request: true, is_self: true }));
+    expect(screen.queryByTestId("request")).toBeNull();
   });
 
   it("autor: link do /author/<slug> (PL i EN)", () => {

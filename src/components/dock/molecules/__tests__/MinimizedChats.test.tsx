@@ -1,34 +1,17 @@
-// SZYNA ZMINIMALIZOWANYCH ROZMÓW - molekuła z ~11% pokrycia, przy czterech
-// obietnicach, których nie pilnuje NIC innego w repozytorium:
+// Zminimalizowane rozmowy w pasku doku: dymki telefonu i pigułki komputera z tego
+// samego magazynu sesji. Magazyn i `conversationDisplay` są prawdziwe, atrapy ma
+// tylko pobieranie danych.
 //
-//   1. BRAMKA MA BYĆ DARMOWA. `MinimizedChats` czyta wyłącznie synchroniczny
-//      magazyn, a warstwa danych (`useConversations` + `usePeerProfiles`)
-//      montuje się DOPIERO za bramką. Dotąd dowodził tego jedynie
-//      `WorkspaceDock.test.tsx:381-387`, i to z zewnątrz (`.wd-pill` jest
-//      `null`) - czyli mierzył brak pigułki, a nie brak dwóch zapytań.
-//      To rozróżnienie jest całym uzasadnieniem podziału na dwa komponenty
-//      (MinimizedChats.tsx:6-18), więc tutaj liczymy wywołania obu haków.
-//   2. ZDJĘCIE NA ŻYWO BIJE ZAPAMIĘTANE. Magazyn zapisuje URL awatara w chwili
-//      minimalizacji (sessionStorage), więc po zmianie zdjęcia przez rozmówcę
-//      pigułka pokazywałaby wersję sprzed sesji. `liveAvatars` ma to nadpisać,
-//      ale tylko wtedy, gdy lista rozmów naprawdę coś o tej rozmowie wie -
-//      inaczej zapas musi przetrwać.
-//   3. PRZYWRÓCENIE TO DWA RUCHY, ZAMKNIĘCIE JEDEN. Klik w pigułkę zdejmuje
-//      rozmowę Z SZYNY i PROSI skrzynkę o jej otwarcie; klik w „x" tylko
-//      zdejmuje. Pomylenie tych dwóch ścieżek daje albo rozmowę, której nie da
-//      się zamknąć, albo skrzynkę otwierającą się bez powodu.
-//   4. LICZBA MNOGA PRZY „+N". Limit widocznych pigułek to 2, więc NAJCZĘSTSZĄ
-//      wartością `count` jest 1 - i to właśnie ta forma drukowała kiedyś
-//      „Jeszcze 1 zminimalizowane rozmowy" (regresja opisana w słowniku,
-//      i18n-dock.ts:38-42). Etykieta „+N" jest niewidoczna dla oka, więc
-//      jedynym miejscem, gdzie ten napis żyje, jest nazwa dostępna.
-//
-// Atrapy: warstwa czatu jest mockowana modułowo (wzorzec z
-// `WorkspaceDock.test.tsx:33-105`), magazyn `minimizedChats` zostaje PRAWDZIWY
-// (jest synchroniczny i ma `reset()` „wyłącznie do testów"), a `conversationDisplay`
-// też zostaje prawdziwe - to ono rozstrzyga, czy rozmowa ma zdjęcie na żywo.
+//   1. Pusta szyna nie kosztuje ani jednego zapytania - dlatego liczymy wywołania
+//      haków, a nie sam brak pigułki.
+//   2. Żywe zdjęcie i nazwa wygrywają z zapamiętanymi, ale tylko gdy lista coś
+//      o rozmowie wie.
+//   3. Przywrócenie zdejmuje rozmowę i prosi skrzynkę o jej otwarcie; zamknięcie
+//      tylko zdejmuje.
+//   4. „+N" ma poprawną liczbę mnogą - widać ją wyłącznie w nazwie dostępnej.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { NicknameIndex } from "@/lib/chat/nicknames";
 import type { ConversationView, PeerProfile } from "@/lib/chat/types";
 import "@/test/i18nReal";
 import { dockPl } from "@/lib/i18n-dock";
@@ -51,6 +34,7 @@ interface Hoisted {
   /** `undefined` = zapytanie o listę rozmów jeszcze nie odpowiedziało. */
   views: ConversationView[] | undefined;
   peers: ReadonlyMap<string, PeerProfile> | undefined;
+  nicknames: NicknameIndex | undefined;
   prefetched: number;
   conversationsCalls: number;
   peerQueries: string[][];
@@ -59,17 +43,22 @@ interface Hoisted {
 const h = vi.hoisted((): Hoisted => ({
   views: [],
   peers: undefined,
+  nicknames: undefined,
   prefetched: 0,
   conversationsCalls: 0,
   peerQueries: [],
 }));
 
-// Oba haki liczą wywołania, bo to JEDYNY sposób udowodnienia punktu 1:
-// „nie ma pigułki" i „nie ma zapytania" to dwa różne zdania.
-vi.mock("@/lib/chat/useConversations", () => ({
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: CHAT_IDS.me } }) }));
+vi.mock("@/lib/chat/nicknames", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/nicknames")>()),
+  useNicknames: () => ({ data: h.nicknames }),
+}));
+vi.mock("@/lib/chat/useConversations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/useConversations")>()),
   useConversations: () => {
     h.conversationsCalls += 1;
-    return { data: h.views };
+    return { data: h.views, isError: false, refetch: () => Promise.resolve() };
   },
   usePeerProfiles: (ids: ReadonlyArray<string>) => {
     h.peerQueries.push([...ids]);
@@ -101,10 +90,12 @@ const PEER_NAME = peerProfile().display_name;
 
 function renderRail() {
   const onOpenInbox = vi.fn();
-  // Świadomie BEZ `QueryClientProvider`: molekuła nie sięga po klienta React
-  // Query ani bezpośrednio, ani przez bramkę - gdyby zaczęła, ten render ma
-  // paść, a nie cicho przejść na podstawionym kliencie.
-  const view = render(<MinimizedChats onOpenInbox={onOpenInbox} />);
+  const view = render(
+    <>
+      <MinimizedChats surface="phone" onOpenInbox={onOpenInbox} />
+      <MinimizedChats surface="desktop" onOpenInbox={onOpenInbox} />
+    </>,
+  );
   return { ...view, onOpenInbox };
 }
 
@@ -115,17 +106,32 @@ function minimize(...chats: MinimizedChat[]): void {
   });
 }
 
-/** Pigułka po nazwie dostępnej przycisku przywracania. */
-function restoreButton(name: string): HTMLElement {
-  const desktopRail = document.querySelector<HTMLElement>("[data-desktop-minimized-chats]");
-  if (!desktopRail) throw new Error("test: brak desktopowej szyny rozmów");
-  return within(desktopRail).getByLabelText(dockPl.dock.chat.restore.replace("{{name}}", name));
+type Surface = "phone" | "desktop";
+
+function rail(surface: Surface): HTMLElement {
+  const name = surface === "phone" ? "mobile" : "desktop";
+  const node = document.querySelector<HTMLElement>(`[data-${name}-minimized-chats]`);
+  if (!node) throw new Error(`test: brak szyny ${surface}`);
+  return node;
+}
+
+const label = (template: string, name: string) => template.replace("{{name}}", name);
+
+/** Przycisk przywracania po nazwie dostępnej; licznik stoi w niej po kropce. */
+function restoreButton(name: string, surface: Surface = "desktop"): HTMLElement {
+  return within(rail(surface)).getByRole("button", {
+    name: (value) => value.split(". ")[0] === label(dockPl.dock.chat.restore, name),
+  });
+}
+
+function dismissButton(name: string, surface: Surface = "desktop"): HTMLElement {
+  return within(rail(surface)).getByRole("button", {
+    name: label(dockPl.dock.chat.dismissMinimized, name),
+  });
 }
 
 function desktopAvatar(): HTMLElement {
-  const desktopRail = document.querySelector<HTMLElement>("[data-desktop-minimized-chats]");
-  if (!desktopRail) throw new Error("test: brak desktopowej szyny rozmów");
-  return within(desktopRail).getByTestId("avatar");
+  return within(rail("desktop")).getByTestId("avatar");
 }
 
 function overflowLabel(form: "one" | "few" | "many", count: number): string {
@@ -140,8 +146,10 @@ function overflowLabel(form: "one" | "few" | "many", count: number): string {
 
 beforeEach(() => {
   minimizedChatsStore.reset();
-  h.views = [];
+  // Domyślnie lista jeszcze się wczytuje: szyna rysuje to, co zapamiętała.
+  h.views = undefined;
   h.peers = undefined;
+  h.nicknames = undefined;
   h.prefetched = 0;
   h.conversationsCalls = 0;
   h.peerQueries = [];
@@ -194,7 +202,11 @@ describe("bramka szyny", () => {
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
 
     const lastQuery = h.peerQueries.at(-1);
-    expect(lastQuery).toEqual([CHAT_IDS.peer, CHAT_IDS.peerTwo]);
+    expect(lastQuery?.filter((id) => id !== CHAT_IDS.me)).toEqual([
+      CHAT_IDS.peer,
+      CHAT_IDS.peerTwo,
+    ]);
+    expect(new Set(lastQuery).size).toBe(lastQuery?.length);
   });
 });
 
@@ -215,7 +227,7 @@ describe("przywracanie i zamykanie", () => {
     const { onOpenInbox } = renderRail();
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
 
-    fireEvent.click(screen.getByLabelText(dockPl.dock.chat.closeConversation));
+    fireEvent.click(dismissButton(PEER_NAME));
 
     const snapshot = minimizedChatsStore.getSnapshot();
     expect(snapshot.minimized).toEqual([]);
@@ -265,22 +277,26 @@ describe("zdjęcie rozmówcy", () => {
     expect(desktopAvatar().getAttribute("data-url")).toBe(LIVE_AVATAR);
   });
 
-  it("bez wpisu na liście rozmów zostaje zapamiętany URL - to jest cała rola zapasu", () => {
-    // Dwa różne „nie wiem": zapytanie jeszcze nie odpowiedziało (`undefined`)
-    // i odpowiedziało, ale tej rozmowy na liście nie ma (pusta tablica).
-    // W obu wypadkach szyna musi narysować pigułkę zamiast czekać na sieć.
-    h.views = undefined;
-    const first = renderRail();
+  it("zanim lista się wczyta, rysuje zapamiętane zdjęcie bez licznika", () => {
+    renderRail();
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME, avatarUrl: STORED_AVATAR });
 
     expect(desktopAvatar().getAttribute("data-url")).toBe(STORED_AVATAR);
     expect(h.peerQueries.at(-1)).toEqual([]);
-    first.unmount();
+    expect(document.querySelector("[data-minimized-chat-unread]")).toBeNull();
+  });
 
-    h.views = [];
+  it("rozmowa, której nie ma już na wczytanej liście, znika z szyny", () => {
+    // Krąg, z którego ktoś wyszedł: pigułka prowadziłaby donikąd.
+    h.views = [conversationView()];
     renderRail();
+    minimize(
+      { id: CHAT_IDS.conversation, name: PEER_NAME },
+      { id: "krag-opuszczony", name: "Krąg opuszczony" },
+    );
 
-    expect(desktopAvatar().getAttribute("data-url")).toBe(STORED_AVATAR);
+    expect(restoreButton(PEER_NAME)).toBeTruthy();
+    expect(screen.queryByText("Krąg opuszczony")).toBeNull();
   });
 
   it("dopóki profile się nie wczytały, zapas też przeżywa", () => {
@@ -316,17 +332,21 @@ describe("zdjęcie rozmówcy", () => {
     expect(avatar.getAttribute("data-url")).toBe(STORED_AVATAR);
   });
 
-  it("nazwa pigułki pochodzi z magazynu, nie z listy rozmów", () => {
-    // Świadomy kontrakt magazynu: zapamiętana nazwa pozwala narysować pigułkę
-    // bez czekania na profile. Gdyby ktoś przepiął ją na `conversationDisplay`,
-    // pusty cache dawałby „..." zamiast nazwiska.
+  it("nazwa jest żywa, gdy profil jest znany, a wcześniej zapamiętana", () => {
     h.views = [conversationView()];
-    h.peers = peerProfileMap([peerProfile({ display_name: "Iwona Grabska" })]);
-    renderRail();
+    const first = renderRail();
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
+    expect(restoreButton(PEER_NAME)).toBeTruthy();
+    first.unmount();
 
-    expect(screen.getByText(PEER_NAME)).toBeTruthy();
-    expect(screen.queryByText("Iwona Grabska")).toBeNull();
+    h.peers = peerProfileMap([peerProfile({ display_name: "Iwona Grabska" })]);
+    const second = renderRail();
+    expect(restoreButton("Iwona Grabska")).toBeTruthy();
+    second.unmount();
+
+    h.nicknames = new Map([[CHAT_IDS.conversation, new Map([[CHAT_IDS.peer, "Iwonka"]])]]);
+    renderRail();
+    expect(restoreButton("Iwonka")).toBeTruthy();
   });
 });
 
@@ -341,36 +361,41 @@ describe("przepełnienie szyny", () => {
     );
 
     // Magazyn dokłada na początek, więc widoczne są DWIE ostatnio zminimalizowane.
-    const desktopRail = document.querySelector("[data-desktop-minimized-chats]");
-    if (!desktopRail) throw new Error("test: brak desktopowej szyny rozmów");
-    const visible = within(desktopRail as HTMLElement).getAllByTestId("avatar");
+    const visible = within(rail("desktop")).getAllByTestId("avatar");
     expect(visible).toHaveLength(MINIMIZED_VISIBLE_LIMIT);
     expect(visible.map((node) => node.getAttribute("data-name"))).toEqual([
       "Iwona Grabska",
       "Bartosz Mielnik",
     ]);
-    expect(screen.getByText("+2")).toBeTruthy();
+    expect(within(rail("desktop")).getByText("+2")).toBeTruthy();
   });
 
-  it("na mobile pokazuje maksymalnie trzy kwadratowe dymki bez elementu +N", () => {
+  it("na telefonie najwyżej trzy dymki, reszta pod „+N” z sumą nieprzeczytanych", () => {
+    h.views = ["a", "b", "c", "d", "e"].map((letter, index) =>
+      conversationView({
+        conversation: { id: `rozmowa-${letter}` },
+        me: { unread_count: index < 2 ? 2 : 0 },
+      }),
+    );
     renderRail();
     minimize(
       { id: "rozmowa-a", name: "Rafał Dębski" },
       { id: "rozmowa-b", name: "Lidia Ostoja" },
       { id: "rozmowa-c", name: "Bartosz Mielnik" },
       { id: "rozmowa-d", name: "Iwona Grabska" },
+      { id: "rozmowa-e", name: "Anna Lis" },
     );
 
-    const mobileRail = document.querySelector<HTMLElement>("[data-mobile-minimized-chats]");
-    if (!mobileRail) throw new Error("test: brak mobilnych dymków rozmów");
-    const avatars = within(mobileRail).getAllByTestId("avatar");
+    const avatars = within(rail("phone")).getAllByTestId("avatar");
     expect(avatars).toHaveLength(MOBILE_MINIMIZED_VISIBLE_LIMIT);
     expect(avatars.map((node) => node.getAttribute("data-name"))).toEqual([
+      "Anna Lis",
       "Iwona Grabska",
       "Bartosz Mielnik",
-      "Lidia Ostoja",
     ]);
-    expect(within(mobileRail).queryByText(/^\+/)).toBeNull();
+    const more = within(rail("phone")).getByText("+2").closest("button");
+    expect(more?.getAttribute("aria-label")).toContain(overflowLabel("few", 2));
+    expect(more?.getAttribute("aria-label")).toContain("4");
   });
 
   it("na mobilnym dymku pokazuje licznik nieprzeczytanych tylko tej rozmowy", () => {
@@ -379,9 +404,7 @@ describe("przepełnienie szyny", () => {
     renderRail();
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
 
-    const mobileRail = document.querySelector<HTMLElement>("[data-mobile-minimized-chats]");
-    if (!mobileRail) throw new Error("test: brak mobilnych dymków rozmów");
-    expect(within(mobileRail).getByText("7")).toHaveAttribute("data-minimized-chat-unread");
+    expect(within(rail("phone")).getByText("7")).toHaveAttribute("data-minimized-chat-unread");
   });
 
   it("jedna ukryta rozmowa dostaje formę POJEDYNCZĄ, nie mnogą", () => {
@@ -393,7 +416,7 @@ describe("przepełnienie szyny", () => {
       { id: "rozmowa-c", name: "Bartosz Mielnik" },
     );
 
-    expect(screen.getByLabelText(overflowLabel("one", 1))).toBeTruthy();
+    expect(within(rail("desktop")).getByLabelText(overflowLabel("one", 1))).toBeTruthy();
   });
 
   it("dwie ukryte rozmowy dostają formę mnogą „few”", () => {
@@ -405,7 +428,7 @@ describe("przepełnienie szyny", () => {
       { id: "rozmowa-d", name: "Iwona Grabska" },
     );
 
-    expect(screen.getByLabelText(overflowLabel("few", 2))).toBeTruthy();
+    expect(within(rail("desktop")).getByLabelText(overflowLabel("few", 2))).toBeTruthy();
   });
 
   it("pięć ukrytych rozmów dostaje formę mnogą „many”", () => {
@@ -417,7 +440,7 @@ describe("przepełnienie szyny", () => {
       })),
     );
 
-    expect(screen.getByLabelText(overflowLabel("many", 5))).toBeTruthy();
+    expect(within(rail("desktop")).getByLabelText(overflowLabel("many", 5))).toBeTruthy();
   });
 
   it("klik w „+N” otwiera skrzynkę i NIE rusza szyny", () => {
@@ -428,7 +451,7 @@ describe("przepełnienie szyny", () => {
       { id: "rozmowa-c", name: "Bartosz Mielnik" },
     );
 
-    fireEvent.click(screen.getByLabelText(overflowLabel("one", 1)));
+    fireEvent.click(within(rail("desktop")).getByLabelText(overflowLabel("one", 1)));
 
     expect(onOpenInbox).toHaveBeenCalledTimes(1);
     const snapshot = minimizedChatsStore.getSnapshot();
@@ -453,31 +476,77 @@ describe("dostępność", () => {
   });
 });
 
-// MOBILNY DYMEK TO TEN SAM PRZYCISK PRZYWRÓCENIA, CO PIGUŁKA NA DESKTOPIE.
-// Reguła architektury (AGENTS.md): oba warianty rysują się z TEGO SAMEGO
-// magazynu sesji, więc przywrócenie z telefonu musi dać dokładnie ten sam stan
-// co z desktopu - rozmowa zdjęta z szyny, prośba o otwarcie, skrzynka otwarta.
-// Klik w mobilny dymek nie miał wykonania (próg pliku stał przez to na 97%).
-describe("mobilne dymki - przywracanie i licznik", () => {
-  function mobileBubble(name: string): HTMLElement {
-    const mobileRail = document.querySelector<HTMLElement>("[data-mobile-minimized-chats]");
-    if (!mobileRail) throw new Error("test: brak mobilnych dymków rozmów");
-    return within(mobileRail).getByLabelText(dockPl.dock.chat.restore.replace("{{name}}", name));
-  }
+describe("dymki telefonu", () => {
+  const typeInto = (node: HTMLElement) => act(() => node.focus());
+
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it("dymek przywraca rozmowę przez wspólny magazyn i otwiera skrzynkę", () => {
     const { onOpenInbox } = renderRail();
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
 
-    fireEvent.click(mobileBubble(PEER_NAME));
+    fireEvent.click(restoreButton(PEER_NAME, "phone"));
 
     const snapshot = minimizedChatsStore.getSnapshot();
     expect(snapshot.minimized).toEqual([]);
     expect(snapshot.requested).toBe(CHAT_IDS.conversation);
     expect(onOpenInbox).toHaveBeenCalledTimes(1);
-    // Szyna zniknęła z OBU wariantów naraz - jeden magazyn, jeden stan.
     expect(document.querySelector("[data-mobile-minimized-chats]")).toBeNull();
     expect(document.querySelector("[data-desktop-minimized-chats]")).toBeNull();
+  });
+
+  it("krzyżyk zdejmuje dymek bez otwierania skrzynki", () => {
+    const { onOpenInbox } = renderRail();
+    minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
+
+    fireEvent.click(dismissButton(PEER_NAME, "phone"));
+
+    expect(minimizedChatsStore.getSnapshot()).toEqual({ minimized: [], requested: null });
+    expect(onOpenInbox).not.toHaveBeenCalled();
+  });
+
+  it("ustępuje klawiaturze ekranowej i wraca po jej schowaniu", () => {
+    renderRail();
+    const field = document.body.appendChild(document.createElement("textarea"));
+    minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
+
+    typeInto(field);
+    expect(document.querySelector("[data-mobile-minimized-chats]")).toBeNull();
+    // Pigułki komputera leżą w samym pasku i niczego nie zasłaniają.
+    expect(restoreButton(PEER_NAME)).toBeTruthy();
+
+    act(() => field.blur());
+    expect(restoreButton(PEER_NAME, "phone")).toBeTruthy();
+    field.remove();
+  });
+
+  it("znika, gdy na ekranie jest już rozmowa albo panel", () => {
+    minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
+    const { container } = render(
+      <MinimizedChats surface="phone" onOpenInbox={() => {}} chatOnScreen />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("nowa wiadomość rusza pierścień, sam odczyt po wejściu nie", () => {
+    h.views = [conversationView({ me: { unread_count: 1 } })];
+    minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
+    const ui = () => <MinimizedChats surface="phone" onOpenInbox={() => {}} />;
+    const { rerender } = render(ui());
+    expect(document.querySelector("[data-unread-pulse]")).toBeNull();
+
+    h.views = [conversationView({ me: { unread_count: 2 } })];
+    rerender(ui());
+    expect(document.querySelectorAll("[data-unread-pulse]")).toHaveLength(1);
+    expect(restoreButton(PEER_NAME, "phone").getAttribute("aria-label")).toContain("2");
   });
 
   it("licznik nieprzeczytanych powyżej stu skraca się do 99+", () => {
@@ -486,8 +555,6 @@ describe("mobilne dymki - przywracanie i licznik", () => {
     renderRail();
     minimize({ id: CHAT_IDS.conversation, name: PEER_NAME });
 
-    const mobileRail = document.querySelector<HTMLElement>("[data-mobile-minimized-chats]");
-    if (!mobileRail) throw new Error("test: brak mobilnych dymków rozmów");
-    expect(within(mobileRail).getByText("99+")).toHaveAttribute("data-minimized-chat-unread");
+    expect(within(rail("phone")).getByText("99+")).toHaveAttribute("data-minimized-chat-unread");
   });
 });

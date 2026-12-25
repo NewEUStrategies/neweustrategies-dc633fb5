@@ -97,6 +97,7 @@ on:
           # w jobs-tick (co minutę / co 5 minut); tu do ręcznego wypchnięcia.
           - journeys
           - revenue-lifecycle
+          - chat-attachments
           - billing
       ticks:
         description: Liczba ticków w przebiegu (1-10)

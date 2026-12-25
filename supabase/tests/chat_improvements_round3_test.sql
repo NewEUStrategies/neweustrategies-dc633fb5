@@ -92,9 +92,9 @@ WHERE conversation_id = (SELECT id FROM r3conv) AND body = 'TAJNA-TRESC-XYZ';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-0000-0000-00000000c3a2","role":"authenticated"}', true);
-INSERT INTO public.messages (conversation_id, tenant_id, sender_id, kind, body, expires_at)
+INSERT INTO public.messages (conversation_id, tenant_id, sender_id, kind, body)
 VALUES ((SELECT id FROM r3conv), 'a1111111-1111-1111-1111-11111111c3aa',
-        'a0000000-0000-0000-0000-00000000c3a2', 'text', 'NOWSZA-JAWNA', now() + interval '24 hours');
+        'a0000000-0000-0000-0000-00000000c3a2', 'text', 'NOWSZA-JAWNA');
 
 RESET ROLE;
 SELECT ok(
@@ -158,9 +158,10 @@ SELECT throws_ok(
       (conversation_id, tenant_id, sender_id, kind, body, attachment_path, attachment_name, attachment_mime, attachment_size)
     VALUES ((SELECT id FROM r3conv), 'a1111111-1111-1111-1111-11111111c3aa',
             'a0000000-0000-0000-0000-00000000c3a1', 'image', repeat('x', 2001),
-            'a1111111-1111-1111-1111-11111111c3aa/x/z.png', 'z.png', 'image/png', 2048)$$,
+            'a1111111-1111-1111-1111-11111111c3aa/' || (SELECT id FROM r3conv)::text
+              || '/a0000000-0000-0000-0000-00000000c3a1/pic.png', 'pic.png', 'image/png', 2048)$$,
   '23514',
-  NULL,
+  'new row for relation "messages" violates check constraint "messages_content_check"',
   'podpis dłuższy niż 2000 znaków odrzucony przez CHECK'
 );
 

@@ -309,6 +309,8 @@ describe("EventCountdownView", () => {
   });
 });
 
+const MEDIA = "https://cdn.example/storage/v1/object/public/media";
+
 const scheduleContent = (): WidgetContent => ({
   heading_pl: "Agenda",
   heading_en: "Schedule",
@@ -414,6 +416,30 @@ describe("EventScheduleView", () => {
     expect(screen.getByText("cyberbezpieczenstwo")).toBeInTheDocument();
     const fullProfile = await screen.findByRole("link", { name: /Zobacz pełny profil/ });
     expect(fullProfile.getAttribute("href")).toBe("/author/jan-kowalski");
+  });
+
+  it.each([
+    ["wgrane w ustawieniach", `${MEDIA}/t-1/users/u-1/avatar-1.jpg`],
+    ["z zaproszenia", `${MEDIA}/t-1/invites/avatar-1.jpg`],
+    ["z logowania Google", "https://lh3.googleusercontent.com/a/avatar-1.jpg"],
+  ])("zdjęcie z konta (%s) ukryte po zapisaniu agendy nie wraca", async (_, own) => {
+    const typed = `${MEDIA}/t-1/team/jan.jpg`;
+    const withPhoto = (photo: string): WidgetContent => {
+      const content = JSON.parse(JSON.stringify(scheduleContent()));
+      content.days[0].sessions[0].speakers[1].photo = photo;
+      return content;
+    };
+    db.rpc.get_public_speakers = [speakerRpcRow({ avatar_url: null })];
+
+    const hidden = renderWithClient(<EventScheduleView c={withPhoto(own)} lang="pl" />);
+    await screen.findByRole("button", { name: /Jan Kowalski/ });
+    expect(hidden.container.innerHTML).not.toContain("avatar-1.jpg");
+    hidden.unmount();
+
+    // Zdjęcie wgrane ręcznie do agendy zostaje.
+    const manual = renderWithClient(<EventScheduleView c={withPhoto(typed)} lang="pl" />);
+    await screen.findByRole("button", { name: /Jan Kowalski/ });
+    expect(manual.container.innerHTML).toContain("jan.jpg");
   });
 
   it("pusta agenda: podpowiedz tylko w kanwie, na stronie nic", () => {

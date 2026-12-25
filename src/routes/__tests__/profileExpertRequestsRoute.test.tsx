@@ -256,10 +256,10 @@ describe("pasek stanu puli zapytań", () => {
     expect(screen.queryByText(/expertRequest.quota.remaining/)).toBeNull();
   });
 
-  it("WYCZERPANA pula nadal pokazuje pasek - zero to informacja, nie pustka", async () => {
+  it("WYCZERPANA pula mówi to wprost i podaje, kiedy się odnowi", async () => {
     h.quota = { direct: false, quota: 5, remaining: 0 };
     await mount();
-    await waitFor(() => expect(quotaNote()).toContain("expertRequest.quota.remaining"));
-    expect(quotaNote()).toContain("expertRequest.quota.remaining(quota=5,remaining=0)");
+    await waitFor(() => expect(quotaNote()).toContain("expertRequest.quota.exhausted(quota=5)"));
+    expect(quotaNote()).toContain("expertRequest.quota.renews");
   });
 });

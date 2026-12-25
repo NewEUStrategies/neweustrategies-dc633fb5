@@ -156,18 +156,16 @@ echo "  OK   polityki czatu zalozone z tresci migracji"
 # migracje kasujaca polityke bez odtworzenia). Lista jest ta sama, ktora
 # przypina statyczna bramka `src/lib/ci/__tests__/chatPolicyContract.test.ts` -
 # rozjazd miedzy bramka statyczna a wykonawcza ma byc GLOSNY.
-missing="$(psql -tAq -d nes <<'SQL'
+# Roznica idzie w OBIE strony: polityka PONAD liste to dostep, ktorego nikt nie
+# zatwierdzil (tak odczyt rozmow przez redakcje przetrwal wszystkie bramki).
+drift="$(psql -tAq -d nes <<'SQL'
 WITH oczekiwane(tablename, policyname) AS (VALUES
   ('conversations', 'conversations_member_select'),
-  ('conversations', 'conversations_staff_read'),
-  ('conversations', 'conversations_staff_delete'),
   ('conversation_participants', 'conversation_participants_member_select'),
   ('conversation_nicknames', 'conversation_nicknames_member_select'),
   ('messages', 'messages_member_select'),
   ('messages', 'messages_member_insert'),
   ('messages', 'messages_sender_update'),
-  ('messages', 'messages_staff_read'),
-  ('messages', 'messages_staff_update'),
   ('message_reactions', 'message_reactions_member_select'),
   ('message_reactions', 'message_reactions_own_insert'),
   ('message_reactions', 'message_reactions_own_update'),
@@ -184,18 +182,18 @@ WITH oczekiwane(tablename, policyname) AS (VALUES
   ('expert_inmails', 'expert_inmails: recipient may respond'),
   ('expert_inmails', 'expert_inmails: admin may update')
 )
-SELECT string_agg(o.tablename || '::' || o.policyname, ', ')
+SELECT string_agg(CASE WHEN p.policyname IS NULL THEN 'brak ' ELSE 'nadmiarowa ' END
+                  || COALESCE(o.tablename, p.tablename) || '::' || COALESCE(o.policyname, p.policyname), ', ')
   FROM oczekiwane o
- WHERE NOT EXISTS (
-   SELECT 1 FROM pg_policies p
-    WHERE p.schemaname = 'public'
-      AND p.tablename = o.tablename
-      AND p.policyname = o.policyname
- );
+  FULL JOIN (SELECT tablename::text, policyname::text FROM pg_policies
+              WHERE schemaname = 'public'
+                AND tablename IN (SELECT tablename FROM oczekiwane)) p
+    ON p.tablename = o.tablename AND p.policyname = o.policyname
+ WHERE o.policyname IS NULL OR p.policyname IS NULL;
 SQL
 )"
-if [ -n "$missing" ]; then
-  echo "Brakuje polityk czatu w stanie koncowym: $missing"
+if [ -n "$drift" ]; then
+  echo "Polityki czatu w stanie koncowym rozjechaly sie z kontraktem: $drift"
   exit 1
 fi
 echo "  OK   stan koncowy polityk czatu zgodny z kontraktem statycznym"

@@ -414,7 +414,7 @@ describe("pollBlockQueryOptions", () => {
         id: "ank-1",
         question_pl: "Pytanie",
         question_en: "Question",
-        options: [{ pl: "Tak", en: "Yes" }],
+        options: [{ label_pl: "Tak", label_en: "Yes" }],
         status: "open",
         ends_at: null,
       }),
@@ -425,6 +425,8 @@ describe("pollBlockQueryOptions", () => {
     expect(c.argsOf("eq")).toEqual(["id", "ank-1"]);
     // Szkic NIE MOŻE wyciec do treści publicznej - to jest cała rola tego ogniwa.
     expect(c.argsOf("in")).toEqual(["status", ["open", "closed"]]);
+    // Ankieta klubu czeka w wątku, który czytają członkowie, nie na stronie.
+    expect(c.argsOf("is")).toEqual(["club_thread_id", null]);
     expect(c.has("maybeSingle")).toBe(true);
   });
 

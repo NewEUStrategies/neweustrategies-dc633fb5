@@ -9,7 +9,6 @@ import { GroupCreateDialog } from "@/components/chat/GroupCreateDialog";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
 import type { ThreadShare } from "@/lib/clubs/threadChatShare";
 import { useThreadShareSend } from "@/lib/clubs/useThreadShareSend";
-import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 import "@/lib/i18n-chat";
 
 export function ClubThreadCircleDialog({
@@ -23,17 +22,15 @@ export function ClubThreadCircleDialog({
   share: ThreadShare;
   chatham: boolean;
 }) {
-  ensureExpertRequestI18n();
   const { t } = useTranslation();
   const { send } = useThreadShareSend();
 
   const onCreated = async (conversationId: string): Promise<void> => {
     const result = await send(conversationId, share.body);
     if (result.ok) toast.success(t("chat.threadShare.circleCreated"));
-    else if (result.kind === "refused") toast.error(t("chat.threadShare.refusedCircle"));
-    else if (result.kind === "generic") toast.error(t("chat.threadShare.circleSendError"));
-    // `rateLimited` ogłasza już `useSendMessage`. Krąg istnieje, więc otwiera się
-    // zawsze - poza odmową odnośnik czeka w polu wiadomości jako szkic.
+    else if (!result.announced) toast.error(t("chat.threadShare.circleSendError"));
+    // Krąg istnieje, więc otwiera się zawsze, a niewysłany odnośnik czeka
+    // w polu wiadomości jako szkic.
     openChatWindow({ conversationId });
   };
 
