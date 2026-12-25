@@ -572,4 +572,4 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [ ] Wdrożenie wpisów 0500-0505 wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Wpis 0502 zmienia zapisane daty, więc przed nim eksport bazy. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, mapa linków, pola SEO wydarzeń i profili oraz podsumowanie na e-mail są puste albo ukryte; panel o tym informuje.
 - [ ] Sprawdzić propozycje AI na środowisku z kluczem `LOVABLE_API_KEY`; w repozytorium testy używają atrapy modelu.
 - [ ] Po 28 i 84 dniach od wdrożenia 0501: odczytać kartę „Czy ocena przewiduje ruch" i zdecydować, czy wagi w `norms.ts` wymagają zmiany.
-- [x] Budżet paczki podniesiony decyzjami właściciela: razem 5700 -> 5810 -> 5830 KB, CSS 104 -> 105 KB. Pomiar: 5828,7 i 104,5, paczka publiczna 3026,5 przy 3030 - zapas na całość to 1,3 KB. Przyrost jest wyłącznie w panelu administratora.
+- [x] Budżet paczki podniesiony decyzjami właściciela: razem 5700 -> 5810 -> 5830 -> 5880 KB, CSS 104 -> 105 KB. Pomiar: 5871,0 i 104,5, paczka publiczna 3027,4 przy 3030. Przyrost jest prawie w całości w panelu administratora.

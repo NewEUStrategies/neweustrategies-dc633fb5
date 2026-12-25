@@ -2913,7 +2913,12 @@ const FROZEN_BUDGET_KB = {
   // Ratchet 5810 -> 5830 (2026-12-25, analiza treści), decyzją właściciela („Tak
   // podnieś"): gałąź zmierzona po całości 5820,3, czyli +81,3 nad bazą, z tego
   // 22,6 to ekran „Ocena i ruch" i sekcje edytora. Zapas 9,7 KB.
-  overall: 5830,
+  // Ratchet 5830 -> 5880 (2026-12-25, analiza treści), decyzją właściciela
+  // („Tak, podnieś"): przed tą częścią 5828,7, po niej 5871,0. Dochodzą mapa linków,
+  // edycja zbiorcza z CSV, pola SEO wydarzeń i profili, ocena obok tekstu
+  // i podpowiedzi AI. Prawie wszystko w panelu; spis modułów nie pokazał
+  // kodu wczytywanego podwójnie. `public` 3027,4 przy progu 3030. Zapas 9,0 KB.
+  overall: 5880,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).
