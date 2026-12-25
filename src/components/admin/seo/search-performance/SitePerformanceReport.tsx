@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { HintText } from "@/components/admin/seo/atoms/HintText";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSitePerformance } from "@/lib/analytics/gscPerformance.functions";
 import type { Opportunity, PageMovement, PageTotals } from "@/lib/analytics/gscPerformance";
@@ -70,11 +71,11 @@ function Opportunities({ items }: { items: readonly Opportunity[] }) {
                 <span className="font-medium tabular-nums">
                   {t("adminSearchPerformance.potential", { clicks: format.count(item.potential) })}
                 </span>
-                <span
-                  className="block text-xs text-muted-foreground"
-                  title={t(`adminSearchPerformance.kindHint.${item.kind}`)}
-                >
-                  {t(`adminSearchPerformance.kind.${item.kind}`)}
+                <span className="block text-xs text-muted-foreground">
+                  <HintText
+                    text={t(`adminSearchPerformance.kind.${item.kind}`)}
+                    hint={t(`adminSearchPerformance.kindHint.${item.kind}`)}
+                  />
                 </span>
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums">

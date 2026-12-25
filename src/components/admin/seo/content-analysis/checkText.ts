@@ -13,8 +13,10 @@ export function checkMessageKey(check: AnalysisCheck): string {
   return `${BASE}.${check.id}.${variant}`;
 }
 
-export function checkParams(check: AnalysisCheck): Record<string, string> {
-  const show = (n: number | undefined) => (n === undefined ? "" : String(n));
+/** `language` - język panelu: rozstrzyga o przecinku albo kropce w ułamku. */
+export function checkParams(check: AnalysisCheck, language: string): Record<string, string> {
+  const show = (n: number | undefined) =>
+    n === undefined ? "" : n.toLocaleString(language, { useGrouping: false });
   return {
     value: show(check.value),
     total: show(check.total),

@@ -155,13 +155,21 @@ beforeEach(async () => {
   h.outcomes = null;
 });
 
+/** Rozwija wszystko, co zwinięte - tekst zwiniętej karty nie istnieje w DOM. */
+const expandAll = (): number => {
+  const closed = screen.getAllByRole("button", { expanded: false });
+  for (const button of closed) fireEvent.click(button);
+  return closed.length;
+};
+
 describe("ocena treści", () => {
   it("słaba treść: wynik, kolejka poprawek z instrukcją i fragmentem tekstu", () => {
     renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
     expect(screen.getByText(/^: \d+ na 100$/)).toBeInTheDocument();
     expect(screen.getByText("Zacznij od tego")).toBeInTheDocument();
     openView("Wszystkie reguły");
-    const lead = screen.getByText("Odpowiedź w pierwszym akapicie").closest("details");
+    fireEvent.click(screen.getByRole("button", { name: /Odpowiedź w pierwszym akapicie/ }));
+    const lead = screen.getByText("Odpowiedź w pierwszym akapicie").closest("li");
     expect(within(lead as HTMLElement).getByText(/rozbiegówką/)).toBeInTheDocument();
     expect(within(lead as HTMLElement).getByText("Co zrobić")).toBeInTheDocument();
     expect(
@@ -181,8 +189,10 @@ describe("ocena treści", () => {
   it("żaden komunikat nie zostawia pustych parametrów ani gołych kluczy", () => {
     const { container } = renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
     openView("Wszystkie reguły");
+    expect(expandAll()).toBeGreaterThan(30);
     expect(container.textContent).not.toMatch(/\{\{|adminContentAnalysis|undefined|NaN/);
     openView("Strategia i normy");
+    expect(expandAll()).toBe(3);
     expect(container.textContent).not.toMatch(/\{\{|adminContentAnalysis|undefined|NaN/);
   });
 
@@ -359,8 +369,9 @@ describe("skutki zmian i czytania", () => {
     expect(screen.getByText(/Wskazówka, nie dowód/)).toBeInTheDocument();
     expect(screen.queryByText(/Za mało danych sprzed zmiany/)).toBeNull();
     // Te same liczby są w tabeli pod wykresem.
-    const table = screen.getByText("Pokaż liczby w tabeli").closest("details");
-    expect(within(table as HTMLElement).getAllByRole("row", { hidden: true })).toHaveLength(17);
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż liczby w tabeli" }));
+    const table = screen.getByRole("columnheader", { name: "Tydzień" }).closest("table");
+    expect(within(table as HTMLElement).getAllByRole("row")).toHaveLength(17);
   });
 
   it("baza bez migracji: panel mówi, czego brakuje, zamiast pokazać zera", async () => {

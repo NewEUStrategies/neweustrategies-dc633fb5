@@ -2,7 +2,8 @@
 // dobry albo słaby. Liczby pochodzą z `norms.ts` - przewodnik nie może rozejść
 // się z tym, co silnik naprawdę mierzy.
 import { useTranslation } from "react-i18next";
-import { ChevronDown } from "@/lib/lucide-shim";
+import { ExpandableCard } from "@/components/admin/seo/atoms/Expandable";
+import { Accordion } from "@/components/ui/accordion";
 import {
   CHECK_GROUPS,
   FUNNEL_STAGES,
@@ -33,20 +34,20 @@ function StageCard({ stage, current }: { stage: FunnelStage; current: boolean })
   const { t } = useTranslation();
   const norms = READABILITY_NORMS[stage];
   return (
-    <details open={current} className="group/stage rounded-[6px] border border-border bg-card">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-        {t(`adminContentAnalysis.stages.${stage}.title`)}
-        {current && (
-          <span className="inline-flex items-center rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-normal">
-            {t("adminContentAnalysis.guide.current")}
-          </span>
-        )}
-        <ChevronDown
-          className="ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/stage:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
-      <dl className="m-0 space-y-2.5 border-t border-border px-3 py-3 text-xs leading-relaxed">
+    <ExpandableCard
+      value={stage}
+      header={
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-medium">
+          {t(`adminContentAnalysis.stages.${stage}.title`)}
+          {current && (
+            <span className="inline-flex items-center rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-normal">
+              {t("adminContentAnalysis.guide.current")}
+            </span>
+          )}
+        </span>
+      }
+    >
+      <dl className="m-0 space-y-2.5">
         {STAGE_FIELDS.map((field) => (
           <div key={field}>
             <dt className="font-semibold">{t(`adminContentAnalysis.guide.${field}`)}</dt>
@@ -75,7 +76,7 @@ function StageCard({ stage, current }: { stage: FunnelStage; current: boolean })
           </dd>
         </div>
       </dl>
-    </details>
+    </ExpandableCard>
   );
 }
 
@@ -85,9 +86,16 @@ export function StrategyGuide({ stage }: { stage: FunnelStage }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <p className="m-0 text-sm">{t("adminContentAnalysis.guide.intro")}</p>
-        {FUNNEL_STAGES.map((item) => (
-          <StageCard key={`${item}-${item === stage}`} stage={item} current={item === stage} />
-        ))}
+        <Accordion
+          key={stage}
+          type="multiple"
+          defaultValue={[stage]}
+          className="flex flex-col gap-2"
+        >
+          {FUNNEL_STAGES.map((item) => (
+            <StageCard key={item} stage={item} current={item === stage} />
+          ))}
+        </Accordion>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         <Steps

@@ -119,7 +119,7 @@ export const analysisCopyEn: AnalysisCopy = {
       ok: "The keyphrase appears {{total}} times ({{value}}%).",
       missing: "The keyphrase never appears in the text.",
       many: "The keyphrase appears {{total}} times ({{value}}%) - above {{max}}% the text starts to sound artificial.",
-      few: "The keyphrase appears only {{total}} time(s) ({{value}}%).",
+      few: "Too few keyphrase uses: {{total}} ({{value}}%).",
     },
     keyphraseInConclusion: {
       title: "Topic in the conclusion",
@@ -274,7 +274,7 @@ export const analysisCopyEn: AnalysisCopy = {
       fix: "Enter {{min}}-{{max}} findings as full sentences - claims, not chapter names.",
       ok: "Takeaways: {{value}}.",
       missing: "No key takeaways.",
-      few: "Only {{value}} takeaway(s); {{min}}-{{max}} recommended.",
+      few: "Too few takeaways: {{value}}; {{min}}-{{max}} recommended.",
       many: "{{value}} takeaways; keep the {{max}} most important.",
     },
     statistics: {

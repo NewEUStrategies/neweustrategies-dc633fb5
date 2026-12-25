@@ -19,6 +19,38 @@ import { searchFormat, type PeriodChoice } from "./format";
 
 const COMPARE_MODES: readonly CompareMode[] = ["previous", "year"];
 
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  textOf,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  textOf: (option: T) => string;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <Select
+      value={value}
+      onValueChange={(v) => onChange(options.find((option) => option === v) ?? value)}
+    >
+      <SelectTrigger className="w-full sm:w-48" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option} value={option}>
+            {textOf(option)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function PeriodControls({
   value,
   onChange,
@@ -34,57 +66,29 @@ export function PeriodControls({
   const { date } = searchFormat(i18n.language);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select
+      <Choice
+        label={t("adminSearchPerformance.period")}
         value={String(value.days)}
-        onValueChange={(v) =>
+        options={PERIOD_DAYS.map(String)}
+        textOf={(days) => t(`adminSearchPerformance.days.${days}`)}
+        onChange={(v) =>
           onChange({ ...value, days: PERIOD_DAYS.find((d) => String(d) === v) ?? value.days })
         }
-      >
-        <SelectTrigger className="w-48" aria-label={t("adminSearchPerformance.period")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {PERIOD_DAYS.map((days) => (
-            <SelectItem key={days} value={String(days)}>
-              {t(`adminSearchPerformance.days.${days}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
+      />
+      <Choice
+        label={t("adminSearchPerformance.compare")}
         value={value.compare}
-        onValueChange={(v) =>
-          onChange({ ...value, compare: COMPARE_MODES.find((m) => m === v) ?? value.compare })
-        }
-      >
-        <SelectTrigger className="w-48" aria-label={t("adminSearchPerformance.compare")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {COMPARE_MODES.map((mode) => (
-            <SelectItem key={mode} value={mode}>
-              {t(`adminSearchPerformance.compareWith.${mode}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
+        options={COMPARE_MODES}
+        textOf={(mode) => t(`adminSearchPerformance.compareWith.${mode}`)}
+        onChange={(compare) => onChange({ ...value, compare })}
+      />
+      <Choice
+        label={t("adminSearchPerformance.market")}
         value={value.market}
-        onValueChange={(v) =>
-          onChange({ ...value, market: MARKETS.find((m) => m === v) ?? value.market })
-        }
-      >
-        <SelectTrigger className="w-48" aria-label={t("adminSearchPerformance.market")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {MARKETS.map((market) => (
-            <SelectItem key={market} value={market}>
-              {t(`adminSearchPerformance.markets.${market}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={MARKETS}
+        textOf={(market) => t(`adminSearchPerformance.markets.${market}`)}
+        onChange={(market) => onChange({ ...value, market })}
+      />
       {periods && (
         <p className="m-0 text-xs text-muted-foreground">
           {t("adminSearchPerformance.range", {

@@ -116,7 +116,7 @@ export const analysisCopyPl: AnalysisCopy = {
       ok: "Fraza pada {{total}} razy ({{value}}%).",
       missing: "Fraza nie pada w tekście ani razu.",
       many: "Fraza pada {{total}} razy ({{value}}%) - powyżej {{max}}% tekst zaczyna brzmieć sztucznie.",
-      few: "Fraza pada tylko {{total}} raz(y) ({{value}}%).",
+      few: "Za mało wystąpień frazy: {{total}} ({{value}}%).",
     },
     keyphraseInConclusion: {
       title: "Temat w zakończeniu",
@@ -269,7 +269,7 @@ export const analysisCopyPl: AnalysisCopy = {
       fix: "Wpisz {{min}}-{{max}} wniosków jako pełne zdania - tezy, a nie nazwy rozdziałów.",
       ok: "Punkty: {{value}}.",
       missing: "Brak kluczowych punktów.",
-      few: "Tylko {{value}} punkt(y); zalecane {{min}}-{{max}}.",
+      few: "Za mało punktów: {{value}}; zalecane {{min}}-{{max}}.",
       many: "Aż {{value}} punktów; zostaw {{max}} najważniejszych.",
     },
     statistics: {

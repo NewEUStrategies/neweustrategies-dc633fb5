@@ -2,6 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { TrendingUp } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { searchFormat } from "@/components/admin/seo/search-performance/format";
 import { useEntered } from "@/components/admin/seo/useEntered";
 import { seoGrade, type SeoGrade } from "@/lib/seo/contentStatus";
@@ -112,9 +113,15 @@ export function ScoreOverview({
               <li
                 key={group}
                 className="grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-2 text-xs"
-                title={t(`adminContentAnalysis.groups.${group}.hint`)}
               >
-                <span aria-hidden="true">{title}</span>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span aria-hidden="true">{title}</span>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">
+                    {t(`adminContentAnalysis.groups.${group}.hint`)}
+                  </TooltipContent>
+                </Tooltip>
                 <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   {value !== null && (
                     <span

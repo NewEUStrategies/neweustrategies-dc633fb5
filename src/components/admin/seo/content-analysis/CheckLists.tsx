@@ -1,5 +1,7 @@
 // Dwa widoki tych samych reguł: kolejka pracy i pełna lista według grup.
 import { useTranslation } from "react-i18next";
+import { ExpandableNote } from "@/components/admin/seo/atoms/Expandable";
+import { Accordion } from "@/components/ui/accordion";
 import {
   CHECK_GROUPS,
   prioritize,
@@ -25,11 +27,13 @@ export function FixFirstList({ analysis }: { analysis: ContentAnalysis }) {
       <p className="m-0 mt-0.5 text-xs text-muted-foreground">
         {t("adminContentAnalysis.ui.fixFirstHint")}
       </p>
-      <ol className="m-0 mt-3 list-none space-y-2 p-0">
-        {first.map((check) => (
-          <CheckRow key={check.id} check={check} />
-        ))}
-      </ol>
+      <Accordion type="multiple" asChild>
+        <ol className="m-0 mt-3 list-none space-y-2 p-0">
+          {first.map((check) => (
+            <CheckRow key={check.id} check={check} />
+          ))}
+        </ol>
+      </Accordion>
     </section>
   );
 }
@@ -50,22 +54,21 @@ export function AllChecks({ analysis }: { analysis: ContentAnalysis }) {
             <p className="m-0 mt-0.5 text-xs text-muted-foreground">
               {t(`adminContentAnalysis.groups.${group}.hint`)}
             </p>
-            <ul className="m-0 mt-3 list-none space-y-2 p-0">
-              {checks.sort(byStatus).map((check) => (
-                <CheckRow key={check.id} check={check} />
-              ))}
-            </ul>
+            <Accordion type="multiple" asChild>
+              <ul className="m-0 mt-3 list-none space-y-2 p-0">
+                {checks.sort(byStatus).map((check) => (
+                  <CheckRow key={check.id} check={check} />
+                ))}
+              </ul>
+            </Accordion>
           </section>
         );
       })}
       {skipped.length > 0 && (
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer font-medium">
-            {t("adminContentAnalysis.ui.notApplicable", { n: skipped.length })}
-          </summary>
-          <p className="m-0 mt-2">{t("adminContentAnalysis.ui.notApplicableHint")}</p>
+        <ExpandableNote label={t("adminContentAnalysis.ui.notApplicable", { n: skipped.length })}>
+          <p className="m-0">{t("adminContentAnalysis.ui.notApplicableHint")}</p>
           <p className="m-0 mt-1">{skipped.map((c) => t(checkKey(c, "title"))).join(", ")}</p>
-        </details>
+        </ExpandableNote>
       )}
     </div>
   );

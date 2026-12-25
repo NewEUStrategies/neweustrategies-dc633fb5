@@ -1,7 +1,9 @@
 // Molekuła: jedna reguła - stan, zdanie o pomiarze, a po rozwinięciu powód,
 // instrukcja, miejsca w tekście i źródło.
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Check, ChevronDown, ExternalLink, XCircle } from "@/lib/lucide-shim";
+import { ExpandableCard } from "@/components/admin/seo/atoms/Expandable";
+import { HintText } from "@/components/admin/seo/atoms/HintText";
+import { AlertTriangle, Check, ExternalLink, XCircle } from "@/lib/lucide-shim";
 import {
   ANALYSIS_SOURCES,
   CHECKS,
@@ -19,29 +21,33 @@ const STATUS: Record<ShownStatus, { icon: typeof Check; className: string }> = {
 };
 
 export function CheckRow({ check }: { check: AnalysisCheck }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (check.status === "na") return null;
   const { icon: Icon, className } = STATUS[check.status];
   const source = ANALYSIS_SOURCES[CHECKS[check.id].source];
-  const params = checkParams(check);
+  const params = checkParams(check, i18n.language);
   return (
     <li>
-      <details className="group/check rounded-[6px] border border-border bg-card transition-colors hover:border-foreground/30">
-        <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
-          <Icon className={`h-4 w-4 shrink-0 ${className}`} aria-hidden="true" />
-          <span className="sr-only">{t(`adminContentAnalysis.ui.status.${check.status}`)}: </span>
-          <span className="min-w-0 flex-1">
-            <span className="font-medium">{t(checkKey(check, "title"))}</span>
-            <span className="block text-xs leading-snug text-muted-foreground">
-              {t(checkMessageKey(check), params)}
+      <ExpandableCard
+        value={check.id}
+        header={
+          <>
+            <span className={`shrink-0 ${className}`}>
+              <Icon className="h-4 w-4" aria-hidden="true" />
             </span>
-          </span>
-          <ChevronDown
-            className="h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-open/check:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <dl className="motion-safe:group-open/check:animate-in fade-in-0 slide-in-from-top-1 m-0 space-y-2.5 border-t border-border px-3 py-3 text-xs leading-relaxed">
+            <span className="min-w-0 flex-1">
+              <span className="sr-only">
+                {t(`adminContentAnalysis.ui.status.${check.status}`)}:{" "}
+              </span>
+              <span className="text-sm font-medium">{t(checkKey(check, "title"))}</span>
+              <span className="block text-xs leading-snug text-muted-foreground">
+                {t(checkMessageKey(check), params)}
+              </span>
+            </span>
+          </>
+        }
+      >
+        <dl className="m-0 space-y-2.5">
           {check.status !== "ok" && (
             <div>
               <dt className="font-semibold">{t("adminContentAnalysis.ui.how")}</dt>
@@ -68,9 +74,10 @@ export function CheckRow({ check }: { check: AnalysisCheck }) {
           <div className="text-muted-foreground">
             <dt className="inline font-semibold">{t("adminContentAnalysis.ui.source")}: </dt>
             <dd className="m-0 inline">
-              <span title={t(`adminContentAnalysis.evidence.${check.evidence}.hint`)}>
-                {t(`adminContentAnalysis.evidence.${check.evidence}.label`)}
-              </span>
+              <HintText
+                text={t(`adminContentAnalysis.evidence.${check.evidence}.label`)}
+                hint={t(`adminContentAnalysis.evidence.${check.evidence}.hint`)}
+              />
               {", "}
               <a
                 href={source.url}
@@ -84,7 +91,7 @@ export function CheckRow({ check }: { check: AnalysisCheck }) {
             </dd>
           </div>
         </dl>
-      </details>
+      </ExpandableCard>
     </li>
   );
 }

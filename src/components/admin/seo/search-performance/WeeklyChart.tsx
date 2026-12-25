@@ -2,6 +2,7 @@
 // więc bez legendy; te same liczby stoją w tabeli pod wykresem.
 import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ExpandableNote } from "@/components/admin/seo/atoms/Expandable";
 import { useEntered } from "@/components/admin/seo/useEntered";
 import type { EffectMetric, WeekPoint } from "@/lib/analytics/contentEffect";
 import { searchFormat } from "./format";
@@ -75,11 +76,8 @@ export function WeeklyChart({
         <span>{format.date(weeks[0].start)}</span>
         <span>{format.date(weeks[weeks.length - 1].end)}</span>
       </div>
-      <details className="mt-2 text-xs">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-          {t("adminSearchPerformance.weekly.table")}
-        </summary>
-        <div className="mt-2 max-h-56 overflow-auto">
+      <ExpandableNote label={t("adminSearchPerformance.weekly.table")}>
+        <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="text-muted-foreground">
               <tr className="border-b border-border">
@@ -110,7 +108,7 @@ export function WeeklyChart({
             </tbody>
           </table>
         </div>
-      </details>
+      </ExpandableNote>
     </figure>
   );
 }

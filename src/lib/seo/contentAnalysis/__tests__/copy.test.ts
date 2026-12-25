@@ -84,7 +84,7 @@ describe("komunikaty z prawdziwych pomiarów", () => {
         if (check.status === "na") continue;
         const leaf = checkMessageKey(check).split(".").at(-1) ?? "";
         const messages: Record<string, string> = copy.checks[check.id];
-        const values: Record<string, string> = checkParams(check);
+        const values: Record<string, string> = checkParams(check, input.lang);
         expect(messages[leaf], `${check.id}.${leaf}`).toBeTruthy();
         const shown = check.status === "ok" ? [leaf, "why"] : [leaf, "why", "fix"];
         for (const part of shown) {
@@ -97,4 +97,10 @@ describe("komunikaty z prawdziwych pomiarów", () => {
       }
     },
   );
+
+  it("ułamek ma przecinek po polsku i kropkę po angielsku", () => {
+    const check = analyzeContent(FIXTURES[0]).checks[0];
+    expect(checkParams({ ...check, value: 0.3 }, "pl").value).toBe("0,3");
+    expect(checkParams({ ...check, value: 0.3 }, "en").value).toBe("0.3");
+  });
 });
