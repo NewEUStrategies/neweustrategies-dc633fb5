@@ -19,7 +19,6 @@ import { renderToReadableStream, renderToStaticMarkup, renderToString } from "re
 import * as Lucide from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import catalogIconNames from "@/lib/icons/iconNames.generated.json";
-import { isRetiredIconName } from "@/lib/icons/retiredIconNames";
 import * as BrandIcons from "@/lib/icons/brandIcons";
 import { LEGACY_BRAND_ICON_NODES } from "@/lib/icons/brandIconNodes.mjs";
 
@@ -34,8 +33,7 @@ const { contentIcon } = await import("../contentIcon");
 
 type IconComponent = ComponentType<Lucide.LucideProps>;
 
-/** Bez ikon wycofanych - te pilnuje `noSparklesIcons.gate.test.tsx`. */
-const CATALOG = (catalogIconNames as string[]).filter((name) => !isRetiredIconName(name));
+const CATALOG = catalogIconNames as string[];
 
 /** Zastępnik miejsca rozpoznawalny w HTML-u. */
 function Fallback(props: Lucide.LucideProps): ReactElement {

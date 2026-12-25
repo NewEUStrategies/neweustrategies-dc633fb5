@@ -11,15 +11,11 @@ import { DynamicIcon } from "../DynamicIcon";
 import iconNames from "../iconNames.generated.json";
 import { isRetiredIconName } from "../retiredIconNames";
 
-const SOURCES = import.meta.glob(
-  [
-    "/src/**/*.{ts,tsx}",
-    "!/src/**/__tests__/**",
-    "!/src/lib/icons/chunks/**",
-    "!/src/lib/icons/lucideIconNodes.generated.ts",
-  ],
-  { query: "?raw", import: "default", eager: true },
-) as Record<string, string>;
+const SOURCES = import.meta.glob(["/src/**/*.{ts,tsx}", "!/src/**/__tests__/**"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
 /** Komponent z rodziny albo jej nazwa jako cały napis (`icon: "sparkles"`). */
 const USE = /\b(?:\w*Sparkles?|Wand2)\b|["'`](?:[a-z]+-)?(?:sparkles?|wand-2)["'`]/;
@@ -41,10 +37,8 @@ describe("ikony sparkles", () => {
     expect(offered.filter(isRetiredIconName)).toEqual([]);
   });
 
-  it("rodzina obejmuje każdą taką ikonę katalogu i nic poza nią", () => {
-    expect((iconNames as string[]).filter(isRetiredIconName).sort()).toEqual(
-      (iconNames as string[]).filter((n) => /sparkle|^stars$|^wand-2$/.test(n)).sort(),
-    );
+  it("nie ma ich w katalogu ikon, a inne ikony zostają", () => {
+    expect((iconNames as string[]).filter((n) => /sparkle|^stars$|^wand-2$/.test(n))).toEqual([]);
     expect(["star", "wand", "zap", "Star"].filter(isRetiredIconName)).toEqual([]);
   });
 

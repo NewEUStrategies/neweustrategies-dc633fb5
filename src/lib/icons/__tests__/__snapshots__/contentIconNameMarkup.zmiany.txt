@@ -1,6 +1,6 @@
 ## divider (wariant z ikoną)
-nazwy katalogu z nowym HTML-em: 2100 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
-nazwy katalogu bez zmiany HTML (9): "broom-sparkles" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "star" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2100 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
+nazwy katalogu bez zmiany HTML (1): "star"
 inne nazwy z nowym HTML-em (12):
   "Bell" [sync lucide-bell]
   "FILE-TEXT" [sync lucide-file-text]
@@ -16,8 +16,8 @@ inne nazwy z nowym HTML-em (12):
   "none" [Suspense +brak-w-katalogu lucide-star]
 
 ## timeline (ikona wpisu)
-nazwy katalogu z nowym HTML-em: 2100 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
-nazwy katalogu bez zmiany HTML (9): "broom-sparkles" "file-text" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2100 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
+nazwy katalogu bez zmiany HTML (1): "file-text"
 inne nazwy z nowym HTML-em (13):
   " Star" [sync lucide-star]
   "-star" [sync lucide-star]
@@ -34,8 +34,8 @@ inne nazwy z nowym HTML-em (13):
   "star-" [sync lucide-star]
 
 ## timeline (ikona tytułu)
-nazwy katalogu z nowym HTML-em: 2101 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 161)
-nazwy katalogu bez zmiany HTML (8): "broom-sparkles" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2101 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 161)
+nazwy katalogu bez zmiany HTML (0): 
 inne nazwy z nowym HTML-em (17):
   " Star" [sync lucide-star]
   "-star" [sync lucide-star]
@@ -56,8 +56,8 @@ inne nazwy z nowym HTML-em (17):
   "star-" [sync lucide-star]
 
 ## hot-topic-bar
-nazwy katalogu z nowym HTML-em: 2100 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
-nazwy katalogu bez zmiany HTML (9): "broom-sparkles" "flame" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2100 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
+nazwy katalogu bez zmiany HTML (1): "flame"
 inne nazwy z nowym HTML-em (17):
   " Star" [sync lucide-star,lucide-arrow-right]
   "-star" [sync lucide-star,lucide-arrow-right]
@@ -78,8 +78,8 @@ inne nazwy z nowym HTML-em (17):
   "star-" [sync lucide-star,lucide-arrow-right]
 
 ## newsletter (wariant icon)
-nazwy katalogu z nowym HTML-em: 2100 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
-nazwy katalogu bez zmiany HTML (9): "broom-sparkles" "mail" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2100 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
+nazwy katalogu bez zmiany HTML (1): "mail"
 inne nazwy z nowym HTML-em (17):
   " Star" [sync lucide-star]
   "-star" [sync lucide-star]
@@ -100,8 +100,8 @@ inne nazwy z nowym HTML-em (17):
   "star-" [sync lucide-star]
 
 ## heading
-nazwy katalogu z nowym HTML-em: 2101 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 161)
-nazwy katalogu bez zmiany HTML (8): "broom-sparkles" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2101 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 161)
+nazwy katalogu bez zmiany HTML (0): 
 inne nazwy z nowym HTML-em (17):
   " Star" [sync lucide-star]
   "-star" [sync lucide-star]
@@ -122,8 +122,8 @@ inne nazwy z nowym HTML-em (17):
   "star-" [sync lucide-star]
 
 ## button
-nazwy katalogu z nowym HTML-em: 2101 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 161)
-nazwy katalogu bez zmiany HTML (8): "broom-sparkles" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2101 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 161)
+nazwy katalogu bez zmiany HTML (0): 
 inne nazwy z nowym HTML-em (17):
   " Star" [sync lucide-star]
   "-star" [sync lucide-star]
@@ -144,8 +144,8 @@ inne nazwy z nowym HTML-em (17):
   "star-" [sync lucide-star]
 
 ## alert-bar
-nazwy katalogu z nowym HTML-em: 2100 z 2109 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
-nazwy katalogu bez zmiany HTML (9): "broom-sparkles" "megaphone" "mop-sparkles" "pencil-sparkles" "sparkle" "sparkles" "square-sparkles" "toothbrush-sparkles" "wand-sparkles"
+nazwy katalogu z nowym HTML-em: 2100 z 2101 (porcja katalogu (Suspense): 1940, synchronicznie: zestaw kuratorowany albo eksport shimu: 160)
+nazwy katalogu bez zmiany HTML (1): "megaphone"
 inne nazwy z nowym HTML-em (15):
   " Star" [sync lucide-star,lucide-x]
   "-star" [sync lucide-star,lucide-x]
