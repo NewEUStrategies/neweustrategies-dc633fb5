@@ -35,27 +35,31 @@ export interface ExpertHydration {
 }
 
 export async function fetchExpertHydration(userId: string): Promise<ExpertHydration | null> {
-  const [{ data: prof, error: profErr }, adminRes, ownRes, publicRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select(
-        "id, slug, display_name, avatar_url, bio_pl, bio_en, twitter_url, linkedin_url, website_url",
-      )
-      .eq("id", userId)
-      .maybeSingle(),
-    adminGetAuthorProfile(userId).maybeSingle(),
-    supabase
-      .from("author_profiles")
-      .select("job_title, website_url, x_url, linkedin_url, full_bio_pl, full_bio_en")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabase
-      .from("author_profiles_public")
-      .select("job_title, website_url, x_url, linkedin_url, full_bio_pl, full_bio_en")
-      .eq("user_id", userId)
-      .maybeSingle(),
-  ]);
+  const [{ data: prof, error: profErr }, photoRes, adminRes, ownRes, publicRes] = await Promise.all(
+    [
+      supabase
+        .from("profiles")
+        .select("id, slug, display_name, bio_pl, bio_en, twitter_url, linkedin_url, website_url")
+        .eq("id", userId)
+        .maybeSingle(),
+      // Zdjęcie z widoku publicznego: treść strony czyta każdy, a widok pomija
+      // zdjęcie, które właściciel konta ukrył.
+      supabase.from("profiles_public").select("avatar_url").eq("id", userId).maybeSingle(),
+      adminGetAuthorProfile(userId).maybeSingle(),
+      supabase
+        .from("author_profiles")
+        .select("job_title, website_url, x_url, linkedin_url, full_bio_pl, full_bio_en")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("author_profiles_public")
+        .select("avatar_url, job_title, website_url, x_url, linkedin_url, full_bio_pl, full_bio_en")
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ],
+  );
   if (profErr) throw profErr;
+  if (photoRes.error) throw photoRes.error;
   if (adminRes.error && publicRes.error) throw adminRes.error;
   if (!prof) return null;
 
@@ -81,7 +85,7 @@ export async function fetchExpertHydration(userId: string): Promise<ExpertHydrat
   return {
     authorId: prof.id,
     authorSlug: prof.slug,
-    photo: pick(prof.avatar_url),
+    photo: pick(photoRes.data?.avatar_url, publicRes.data?.avatar_url),
     name: pick(prof.display_name),
     positionPl: pick(overlay.job_title),
     positionEn: pick(overlay.job_title),

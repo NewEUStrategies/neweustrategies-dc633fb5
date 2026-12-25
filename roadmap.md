@@ -6,15 +6,17 @@
 - [x] Reguły planów liczy jedna funkcja serwera: miejsca w organizacji mają czat i zapytania, wygasły plan ich nie otwiera, wyłącznik modułu działa w bazie. Decyzją właściciela Członek ma 1, a Pro 3 zapytania do ekspertów miesięcznie, jak w cenniku; flagi `chat_inmail_quota_2/5` usunięte (`20261224230000`).
 - [x] Pliki: do 30 plików i 50 MB w jednej wiadomości, także z telefonu; termin przechowywania ustawiany w panelu (domyślnie 90 dni, tylko nowe wiadomości), informacja o terminie w oknie i w dymku, sprzątanie przez API magazynu (`20261224230200`).
 - [x] Interfejs: album zdjęć, animacja wysłanej wiadomości, wyszukiwanie w rozmowie, media, kolory i pseudonimy widoczne tylko w rozmowie, minimalizowanie razem z dolnym paskiem, kolejność wiadomości napisanych bez sieci.
-- [x] Wyszukiwanie osób: dowolna kolejność słów, bez zablokowanych, własny kontakt mimo ukrytego profilu; ukryte zdjęcie profilowe nie wraca w żadnym spisie osób, także w programie wydarzenia, wśród prelegentów i na giełdzie spotkań (`20261224230500`, `230700`, `230800`).
+- [x] Wyszukiwanie osób: dowolna kolejność słów, bez zablokowanych, własny kontakt mimo ukrytego profilu; ukryte zdjęcie profilowe nie wraca w żadnym spisie osób, także w programie wydarzenia, wśród prelegentów i na giełdzie spotkań, a nowe karty autora i zespołu go nie kopiują (`20261224230500`, `230700`, `230800`).
+- [ ] Odświeżyć zapisane wcześniej karty autora i zespołu osób, które ukryły zdjęcie profilowe: kopia z dnia dodania karty zostaje w treści strony.
 - [x] Kluby: ankieta z zamkniętego klubu nie jest publiczna, pytanie do eksperta z wątku anonimowego nie zdradza pytającego (`20261224230600`).
 - [x] Przyciski, zakładki i etykiety mają domyślnie promień 6 px, a formularze wyszukiwania równą wysokość pola i przycisku.
 - [x] Bramka `plpgsql_check` sprawdzona lokalnie z rozszerzeniem: trzy wyzwalacze klubów z PR #565 czytały pola zależne od tabeli i oblałyby CI (`20261224230900`, działanie bez zmian).
 - [x] Budżet paczki `public` 2990 -> 3030 i `overall` 5665 -> 5680 decyzją właściciela, z pomiarem obu drzew w kronice `scripts/check-bundle-size.ts`.
-- [ ] Wdrożyć wpisy dziennika 0455-0464 (razem z wcześniejszymi oczekującymi) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 455`. Do tego czasu opisane luki prywatności są w produkcji otwarte.
+- [ ] Wdrożyć wpisy dziennika 0455-0464 razem z wcześniejszymi oczekującymi (0440-0454) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 440` (numer pierwszego wpisu, który `--pending` pokaże w dniu wdrożenia). Do tego czasu opisane luki prywatności są w produkcji otwarte.
 - [ ] Uzupełnić teksty prawne: czas przechowywania wiadomości i plików czatu (90 dni) w `privacy.ts` i `dataProcessing.ts`, uzasadnienie dla autora usuniętej wiadomości i odwołanie obiecane w `moderation.ts`.
 - [ ] Decyzje właściciela: czy osoba spoza kontaktów może dodać kogoś do kręgu, gdy ten pozwala pisać „każdemu w organizacji"; czy egzekwować limity liczby klubów w planach.
 - [ ] Sprawdzić na prawdziwych urządzeniach: aparat i HEIC, klawiatura ekranowa, Safari, powiadomienia push, magazyn i kanały na żywo Supabase.
+
 ## Audyt widgetów i wspólny panel CMS Elementor i CMS Gutenberg, PR #567 (2026-12-24)
 
 - [x] Oba edytory mają jeden lewy panel: menu widgetów, opcje w zakładkach Treść, Styl i Zaawansowane oraz strukturę, z tymi samymi polami, nazwami i skrótami (`src/components/admin/editor-panel`).

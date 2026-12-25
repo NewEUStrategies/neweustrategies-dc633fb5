@@ -794,7 +794,7 @@ function NetworkInner() {
       {typeof count === "number" && count > 0 && (
         <span
           className={cn(
-            "inline-flex h-4 min-w-4 items-center justify-center rounded-[6px] px-1 text-[10px] font-semibold",
+            "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold",
             key === "received"
               ? "bg-[var(--brand)] text-[var(--brand-foreground,white)]"
               : "bg-muted text-muted-foreground",

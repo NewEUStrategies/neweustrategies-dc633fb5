@@ -161,40 +161,46 @@ function ExpandableTabBase(props: ExpandableTabProps) {
     // w poprzedniej wersji. Aktywna zakładka dostaje je skokowo, a ruch,
     // który widać, robi rozwijana etykieta.
     active
-      ? // Żywa plakietka wystaje poza ikonę, więc etykieta odsuwa się o jej szerokość.
-        cn("gap-1.5 text-primary has-[[class*=badge]]:gap-3.5", compact ? "px-1" : "px-3")
+      ? cn("gap-1.5 text-primary", compact ? "px-1" : "px-3")
       : cn("gap-0 text-muted-foreground/80 hover:text-foreground", compact ? "px-1" : "px-2"),
   );
 
   const inner = (
     <>
-      <span
-        className={cn(
-          // Kafelek ikony: zawsze KWADRAT o promieniu 6px (nigdy koło).
-          "relative grid h-6 w-6 shrink-0 place-items-center rounded-[6px] transition-colors [&>svg]:h-4 [&>svg]:w-4",
-          // Aktywna zakładka wyróżnia się KOLOROWĄ ikoną bez wypełnionego
-          // kwadratu - tło zostaje na poziomie całej zakładki (::before).
-          // Nieaktywna pozostaje stonowana; Home na środku zachowuje delikatne
-          // wypełnienie, żeby wciąż wyglądał jak główny przycisk.
-          active
-            ? "text-primary"
-            : center
-              ? "bg-muted text-muted-foreground"
-              : "text-muted-foreground",
-        )}
-      >
-        {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
-        {iconName ? <DynamicIcon name={iconName} className="h-4 w-4" aria-hidden="true" /> : null}
-        {badgeSource ? <LiveTabBadge source={badgeSource} /> : null}
-        {badgeCount > 0 ? (
-          <span
-            aria-hidden="true"
-            data-dock-badge
-            className="absolute -right-1.5 -top-1.5 min-w-4 rounded-[6px] bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground dark:text-brand-foreground"
-          >
-            {badgeCount > 99 ? "99+" : badgeCount}
-          </span>
-        ) : null}
+      <span className="flex shrink-0">
+        <span
+          className={cn(
+            // Kafelek ikony: zawsze KWADRAT o promieniu 6px (nigdy koło).
+            "relative grid h-6 w-6 shrink-0 place-items-center rounded-[6px] transition-colors [&>svg]:h-4 [&>svg]:w-4",
+            // Aktywna zakładka wyróżnia się KOLOROWĄ ikoną bez wypełnionego
+            // kwadratu - tło zostaje na poziomie całej zakładki (::before).
+            // Nieaktywna pozostaje stonowana; Home na środku zachowuje delikatne
+            // wypełnienie, żeby wciąż wyglądał jak główny przycisk.
+            active
+              ? "text-primary"
+              : center
+                ? "bg-muted text-muted-foreground"
+                : "text-muted-foreground",
+          )}
+        >
+          {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
+          {iconName ? <DynamicIcon name={iconName} className="h-4 w-4" aria-hidden="true" /> : null}
+        </span>
+        {/* Gniazdo licznika leży na ikonie i samo nie zajmuje miejsca. Licznik wystaje
+          poza nią, więc przy rozwiniętej etykiecie robi sobie odstęp, ale tylko
+          wtedy, gdy naprawdę jest na ekranie. */}
+        <span className={cn("relative -ml-6 w-6", active && "[&:not(:empty)]:mr-3")}>
+          {badgeSource ? <LiveTabBadge source={badgeSource} /> : null}
+          {badgeCount > 0 ? (
+            <span
+              aria-hidden="true"
+              data-dock-badge
+              className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground dark:text-brand-foreground"
+            >
+              {badgeCount > 99 ? "99+" : badgeCount}
+            </span>
+          ) : null}
+        </span>
       </span>
       {/* Etykieta zostaje W DRZEWIE zawsze - i widoczna dla czytnika ekranu,
           bo to ONA jest nazwą dostępną zakładki. Poprzednia wersja montowała

@@ -416,6 +416,27 @@ describe("EventScheduleView", () => {
     expect(fullProfile.getAttribute("href")).toBe("/author/jan-kowalski");
   });
 
+  it("zdjęcie z konta ukryte po zapisaniu agendy nie wraca z jej treści", async () => {
+    const own = "https://cdn.example/storage/v1/object/public/media/t-1/users/u-1/avatar-1.jpg";
+    const typed = "https://cdn.example/storage/v1/object/public/media/t-1/team/jan.jpg";
+    const withPhoto = (photo: string): WidgetContent => {
+      const content = JSON.parse(JSON.stringify(scheduleContent()));
+      content.days[0].sessions[0].speakers[1].photo = photo;
+      return content;
+    };
+    db.rpc.get_public_speakers = [speakerRpcRow({ avatar_url: null })];
+
+    const hidden = renderWithClient(<EventScheduleView c={withPhoto(own)} lang="pl" />);
+    await screen.findByRole("button", { name: /Jan Kowalski/ });
+    expect(hidden.container.innerHTML).not.toContain("avatar-1.jpg");
+    hidden.unmount();
+
+    // Zdjęcie wgrane ręcznie do agendy zostaje.
+    const manual = renderWithClient(<EventScheduleView c={withPhoto(typed)} lang="pl" />);
+    await screen.findByRole("button", { name: /Jan Kowalski/ });
+    expect(manual.container.innerHTML).toContain("jan.jpg");
+  });
+
   it("pusta agenda: podpowiedz tylko w kanwie, na stronie nic", () => {
     const { container, unmount } = renderWithClient(
       <EventScheduleView c={{ days: [] }} lang="pl" />,

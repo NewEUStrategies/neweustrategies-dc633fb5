@@ -490,6 +490,16 @@ describe("ConnectButton - stan pending_in (do odpowiedzi)", () => {
     expect(screen.getByText(k("network.accept")).className).toContain("hidden");
   });
 
+  it("obie akcje mają tę samą wysokość, a na dotyku rząd mieści pełny cel", () => {
+    renderButton({ state: stateFor("pending_in") });
+    const [accept, decline] = ["network.accept", "network.decline"].map((key) =>
+      screen.getByRole("button", { name: `${k(key)}: ${PEER_NAME}` }),
+    );
+    expect(accept.className).toContain("h-8");
+    expect(decline.className).toContain("h-8");
+    expect(accept.parentElement?.className).toContain("pointer-coarse:min-h-11");
+  });
+
   it("mutacja w locie blokuje obie akcje", () => {
     h.respond = pendingMutation<RespondVars, void>();
     renderButton({ state: stateFor("pending_in") });

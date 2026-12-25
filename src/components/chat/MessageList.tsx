@@ -376,9 +376,11 @@ export function MessageList(props: MessageListProps) {
                       {firstUnreadId === message.id && unreadCount > 0 && (
                         <div
                           data-unread-divider
-                          className="flex items-center gap-2 py-2 text-[11px] font-semibold text-brand-ink before:h-px before:flex-1 before:bg-brand/40 after:h-px after:flex-1 after:bg-brand/40 dark:text-brand"
+                          className="flex items-center gap-2 py-2 text-[11px] font-semibold text-brand-ink dark:text-brand"
                         >
+                          <span aria-hidden className="h-px flex-1 bg-brand/40" />
                           {t("chat.unreadDivider", { count: unreadCount })}
+                          <span aria-hidden className="h-px flex-1 bg-brand/40" />
                         </div>
                       )}
                       {isGroup && !mine && groupStart && (

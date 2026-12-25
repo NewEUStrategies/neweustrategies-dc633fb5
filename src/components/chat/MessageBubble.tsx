@@ -66,8 +66,7 @@ export interface MessageBubbleProps extends MessageActionHandlers {
   onOpenPhoto?: MessageAttachmentsProps["onOpen"];
 }
 
-const TEXT =
-  "text-[14px] font-normal leading-5 tracking-normal pointer-coarse:text-[15px] pointer-coarse:leading-[21px]";
+const TEXT = "text-[14px] font-normal leading-5 tracking-normal pointer-coarse:text-[15px]";
 
 /** Szerokość dymka wyznaczają pliki: podpis i cytat łamią się do niej, zamiast ją rozpychać. */
 const FOLLOWS_MEDIA = "w-0 min-w-full";
@@ -109,7 +108,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   );
 
   // Godzina płynie w ostatniej linii tekstu, a gdy brakuje miejsca, schodzi niżej.
-  const trailingMeta = meta("relative top-[3px] float-right ml-2 mt-1 pointer-coarse:mt-[5px]");
+  const trailingMeta = meta("relative top-[3px] float-right ml-2 mt-1");
 
   const media = message.kind !== "text" && (
     <MessageAttachments message={message} mine={mine} onOpen={onOpenPhoto} />
@@ -170,11 +169,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           <div
             data-bubble-text
             className={cn(
-              TEXT,
+              emojis > 0 ? "text-[1.75rem] leading-[1.25] font-normal tracking-normal" : TEXT,
               "flow-root whitespace-pre-wrap [overflow-wrap:anywhere]",
               media && [FOLLOWS_MEDIA, "px-2 pb-0.5 pt-1.5"],
-              emojis > 0 &&
-                "text-[1.75rem] leading-[1.25] pointer-coarse:text-[1.75rem] pointer-coarse:leading-[1.25]",
             )}
           >
             <ChatMessageText

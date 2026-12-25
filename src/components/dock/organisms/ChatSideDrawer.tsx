@@ -290,7 +290,7 @@ export function ChatSideDrawer({
                 <Icon className="h-3.5 w-3.5" aria-hidden />
                 {label}
                 {badge > 0 ? (
-                  <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[6px] bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
+                  <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
                     {badge}
                   </span>
                 ) : null}

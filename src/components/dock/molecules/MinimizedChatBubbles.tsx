@@ -53,9 +53,8 @@ export function MinimizedChatBubbles({ chats, onOpenInbox }: MinimizedRailProps)
       role="group"
       aria-label={t("dock.chat.minimizedGroup")}
       data-mobile-minimized-chats
-      // Karta zgód zajmuje to samo miejsce nad paskiem i ma pierwszeństwo. Jej
-      // powłoka z serwera zostaje w drzewie ukryta, więc się nie liczy.
-      className="absolute bottom-full right-3 mb-2 flex items-center gap-3.5 sm:hidden [html:has([data-consent-card]:not([data-consent-shell]))_&]:hidden"
+      // Karta zgód zajmuje to samo miejsce nad paskiem i ma pierwszeństwo.
+      className="absolute bottom-full right-3 mb-2 flex items-center gap-3.5 sm:hidden [html[data-consent-open]_&]:hidden"
     >
       {visible.map((item) => {
         const label = t("dock.chat.restore", { name: item.name });

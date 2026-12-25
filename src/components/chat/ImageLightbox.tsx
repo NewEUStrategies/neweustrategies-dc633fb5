@@ -128,7 +128,10 @@ function Gallery({
   return (
     <>
       <DialogTitle className="sr-only">{name}</DialogTitle>
-      <div className="flex flex-wrap items-center gap-1 px-2.5 pb-1.5 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <div
+        className="flex flex-wrap items-center gap-1 px-2.5 pb-1.5"
+        style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}
+      >
         <span className="min-w-[140px] flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
         {total > 1 && (
           <span

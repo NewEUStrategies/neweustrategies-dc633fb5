@@ -449,7 +449,7 @@ function PeopleInner() {
                 {t("network.networkLink")}
                 {pendingInvites > 0 && (
                   <span
-                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-[6px] bg-[var(--brand)] px-1 text-[10px] font-semibold text-white"
+                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-semibold text-brand-foreground"
                     aria-label={t("network.pendingBadge", { count: pendingInvites })}
                   >
                     {pendingInvites}

@@ -85,7 +85,7 @@ function Tray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
   return (
     <section
       aria-label={t("chat.staging.label")}
-      className="rounded-[6px] bg-muted/60 px-2.5 py-2 text-[11px] pointer-coarse:pb-1 pointer-coarse:pt-0"
+      className="rounded-[6px] bg-muted/60 px-2.5 py-2 text-[11px] pointer-coarse:py-1"
     >
       <div className="mb-1.5 flex items-center gap-x-3 pointer-coarse:mb-0 pointer-coarse:gap-x-2.5">
         <span role="status" className="whitespace-nowrap tabular-nums">
@@ -122,18 +122,19 @@ function Tray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
               onEmptied();
             }}
             title={t("chat.staging.removeAll")}
+            aria-label={t("chat.staging.removeAll")}
             className="ml-auto flex min-w-9 items-center justify-center whitespace-nowrap rounded-[6px] px-1.5 py-1 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11"
           >
-            {/* Na 320 px napis zrzucałby cały rząd do dwóch wierszy. */}
-            <Trash2 className="hidden h-4 w-4 max-[22rem]:block" aria-hidden />
-            <span className="max-[22rem]:sr-only">{t("chat.staging.removeAll")}</span>
+            {/* Na telefonie napis zrzucałby cały rząd do dwóch wierszy. */}
+            <Trash2 className="h-4 w-4 sm:hidden" aria-hidden />
+            <span className="max-sm:hidden">{t("chat.staging.removeAll")}</span>
           </button>
         )}
       </div>
 
       <ul
         ref={listRef}
-        className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain pointer-coarse:flex-nowrap pointer-coarse:overflow-x-auto pointer-coarse:overflow-y-hidden pointer-coarse:pb-1"
+        className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain pointer-coarse:flex-nowrap"
       >
         {items.map((item, index) => (
           <StagedTile key={item.id} item={item} lang={lang} onRemove={() => remove(index)} />

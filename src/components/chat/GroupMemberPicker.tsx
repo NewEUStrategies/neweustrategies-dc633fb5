@@ -70,15 +70,12 @@ export function GroupMemberPicker({
           );
         }}
       />
-      <p
-        role="status"
-        className="text-[11px] text-muted-foreground [&:not(:empty)]:mt-1.5 [&>span]:break-words"
-      >
+      <p role="status" className="text-[11px] text-muted-foreground [&:not(:empty)]:pt-1.5">
         {selected.size > 0 && (
           <>
             {t("chat.group.selected", { count: selected.size })}
             {": "}
-            <span className="text-foreground">{[...selected.values()].join(", ")}</span>
+            <span className="break-words text-foreground">{[...selected.values()].join(", ")}</span>
           </>
         )}
         {full && <span className="block">{t("chat.group.tooMany")}</span>}

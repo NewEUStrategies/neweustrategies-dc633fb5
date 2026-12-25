@@ -428,7 +428,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           // narzędzi (emoji + załącznik po lewej, mikrofon/wyślij po prawej).
           <div
             className={cn(
-              "flex w-full gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground",
+              "flex w-full gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors focus-within:border-muted-foreground",
               landscape ? "items-end" : "flex-col",
               keyboard && "py-0",
             )}

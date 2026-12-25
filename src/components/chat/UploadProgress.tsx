@@ -53,7 +53,7 @@ export function UploadProgress({ messageId, percent, className }: UploadProgress
           strokeLinecap="round"
           strokeDasharray={LENGTH}
           strokeDashoffset={LENGTH * (1 - drawn)}
-          className="transition-[stroke-dashoffset] duration-200 motion-reduce:transition-none"
+          className="transition-all duration-200 motion-reduce:transition-none"
         />
       </svg>
       {!finishing && (

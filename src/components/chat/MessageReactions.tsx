@@ -97,8 +97,8 @@ function ReactionChip({
             "inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-[6px] bg-[var(--chat-peer-surface)] px-1.5 pointer-coarse:min-w-11",
             "text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.1)] transition-shadow focus-visible:outline-2 focus-visible:outline-ring",
             mine
-              ? "ring-[1.5px] ring-[var(--chat-user-to)]"
-              : "ring-1 ring-border/70 hover:ring-foreground/30",
+              ? "ring-2 ring-[var(--chat-user-to)]"
+              : "ring-1 ring-border/70 hover:ring-brand/30",
             pop && "chat-reaction-pop",
           )}
         >

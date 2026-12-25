@@ -4,7 +4,7 @@
 // w bazie), zależność od modułu czatu, status wydarzenia i osobny komunikat na
 // każdą odmowę.
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   NETWORK_IDS,
   failingMutation,
@@ -134,11 +134,11 @@ describe("EventGroupButton - tworzenie grupy", () => {
     ["events: host or staff role required", "network.eventGroupForbidden"],
     ["chat: module disabled", "chat.moduleDisabled"],
     ["permission denied", "network.eventGroupError"],
-  ])("odmowa „%s” ma własne zdanie i nigdzie nie przenosi", (error, text) => {
+  ])("odmowa „%s” ma własne zdanie i nigdzie nie przenosi", async (error, text) => {
     h.createGroup = failingMutation<string, string>(error);
     renderButton();
     fireEvent.click(screen.getByRole("button", { name: k("network.eventGroupOpen") }));
-    expect(h.toastError.mock.calls).toEqual([[k(text)]]);
+    await waitFor(() => expect(h.toastError.mock.calls).toEqual([[k(text)]]));
     expect(h.navigate).not.toHaveBeenCalled();
   });
 

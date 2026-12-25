@@ -404,7 +404,10 @@ function MessagesInner() {
                   <InboxFilters value={listFilter} onChange={setListFilter} />
                   {/* Dymki zminimalizowanych rozmów stoją na dole ekranu telefonu,
                       więc ostatni wiersz listy zostaje nad nimi. */}
-                  <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 max-sm:pb-[calc(var(--wd-panel-space,0px)+0.5rem)]">
+                  <div
+                    className="min-h-0 flex-1 overflow-y-auto px-1.5"
+                    style={{ paddingBottom: "calc(var(--wd-panel-space, 0px) + 0.5rem)" }}
+                  >
                     <ConversationList
                       inbox={inbox}
                       lang={lang}

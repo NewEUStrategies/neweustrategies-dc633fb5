@@ -40,14 +40,15 @@ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS polls_club_thread_idx ON public.polls (club_thread_id) WHERE club_thread_id IS NOT NULL;
 
--- Ankieta podpięta pod wątek i nieużywana we wpisie (`post_id`) należy do klubu.
+-- Ankieta podpięta pod wątek należy do klubu, także gdy ktoś wstawił ją do artykułu:
+-- odpowiadają na nią tylko członkowie, więc nie wolno jej pokazać publicznie.
 UPDATE public.polls p SET club_thread_id = x.thread_id
   FROM (SELECT poll_id, min(thread_id::text)::uuid AS thread_id
           FROM (SELECT tp.poll_id, tp.thread_id FROM public.club_thread_polls tp
                 UNION ALL
                 SELECT t.poll_id, t.id FROM public.club_threads t WHERE t.poll_id IS NOT NULL) a
          GROUP BY poll_id) x
- WHERE x.poll_id = p.id AND p.club_thread_id IS NULL AND p.post_id IS NULL;
+ WHERE x.poll_id = p.id AND p.club_thread_id IS NULL;
 
 CREATE OR REPLACE FUNCTION public.club_poll_thread_readable(p_thread_id uuid)
 RETURNS boolean

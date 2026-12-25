@@ -429,6 +429,15 @@ export function ConsentBanner({ configOverride, takeover, onReady }: ConsentBann
     save({ functional: draft.functional, analytics: false, marketing: false });
 
   const bannerEnabled = privacy.cookie_banner && banner.enabled;
+  // Karta zajmuje na telefonie miejsce nad dolnym paskiem: dymki zminimalizowanych
+  // rozmów ustępują jej po tym atrybucie (`:has()` w publicznym arkuszu odpada).
+  const cardShown = consentSurfaceVisible && bannerEnabled && !detailsOpen;
+  useEffect(() => {
+    if (!cardShown) return;
+    const root = document.documentElement;
+    root.setAttribute("data-consent-open", "");
+    return () => root.removeAttribute("data-consent-open");
+  }, [cardShown]);
   const styleVars = useMemo(() => bannerStyleVars(banner.colors), [banner.colors]);
   if (!mounted) return null;
   if (decided && !detailsOpen && !dismissing && !reopened) return null;

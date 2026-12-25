@@ -1,16 +1,15 @@
 // Krąg czatu dla uczestników wydarzenia. Zakłada go prowadzący albo redakcja;
 // kolejne kliknięcie otwiera ten sam krąg w /messages.
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useViewer } from "@/lib/network/useViewer";
-import { toastGroupError } from "@/lib/chat/groupRules";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useCreateEventGroup } from "@/lib/network/useConnections";
-import "@/lib/i18n-chat";
 import "@/lib/i18n-network";
 
 const REFUSALS: readonly (readonly [string, string])[] = [
@@ -20,6 +19,15 @@ const REFUSALS: readonly (readonly [string, string])[] = [
   ["no eligible members", "network.eventGroupEmpty"],
   ["role required", "network.eventGroupForbidden"],
 ];
+
+/** Słownik czatu dopiero przy odmowie: stronę wydarzenia otwierają też goście. */
+async function explainRefusal(t: TFunction, error: Error): Promise<void> {
+  const [{ toastGroupError }] = await Promise.all([
+    import("@/lib/chat/groupRules"),
+    import("@/lib/i18n-chat"),
+  ]);
+  toastGroupError(t, error, "network.eventGroupError");
+}
 
 export function EventGroupButton({
   eventId,
@@ -63,7 +71,7 @@ export function EventGroupButton({
             onError: (error) => {
               const refusal = REFUSALS.find(([needle]) => error.message.includes(needle));
               if (refusal) toast.error(t(refusal[1]));
-              else toastGroupError(t, error, "network.eventGroupError");
+              else void explainRefusal(t, error);
             },
           })
         }

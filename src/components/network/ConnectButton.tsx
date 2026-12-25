@@ -107,7 +107,7 @@ export function ConnectButton({
   const busy = send.isPending || respond.isPending || cancel.isPending || remove.isPending;
   const size = iconOnly ? "icon" : compact ? "sm" : "default";
   // Z podpisem ta sama wysokość, co „Napisz” z `DirectMessageButton` obok.
-  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel ? "h-8" : "";
+  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel || !compact ? "h-8" : "";
   const labelClass = cn(compact && !showLabel && "hidden sm:inline");
   // Na liście osób zaproszenie powtarza się przy większości wierszy - pełne
   // wypełnienie robiło z niej ścianę koloru, głośniejszą od samych nazwisk.
@@ -239,7 +239,7 @@ export function ConnectButton({
   if (resolved.status === "pending_in") {
     return (
       <>
-        <div className={cn("flex items-center gap-1.5", className)}>
+        <div className={cn("flex items-center gap-1.5 pointer-coarse:min-h-11", className)}>
           <Button
             type="button"
             size={size}

@@ -34,13 +34,18 @@ export function ReplyQuote(props: ReplyQuoteProps) {
       title={t("chat.jumpToReplied")}
       className={cn(
         "relative mb-1 block w-full min-w-0 overflow-hidden rounded-[6px] py-1 pl-3 pr-2 text-left text-xs leading-4 pointer-coarse:min-h-11",
-        "before:absolute before:inset-y-0 before:left-0 before:w-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current",
-        own
-          ? "bg-[var(--chat-user-inset)] before:bg-current"
-          : "bg-[var(--chat-peer-inset)] before:bg-[var(--chat-user-to)]",
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current",
+        own ? "bg-[var(--chat-user-inset)]" : "bg-[var(--chat-peer-inset)]",
         className,
       )}
     >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-0 left-0 w-[3px]",
+          own ? "bg-current" : "bg-[var(--chat-user-to)]",
+        )}
+      />
       <span className="block truncate font-semibold">{author}</span>
       <span className={cn("block truncate", !own && "text-muted-foreground")}>{snippet}</span>
     </button>

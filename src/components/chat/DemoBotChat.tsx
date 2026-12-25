@@ -519,7 +519,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
               e.preventDefault();
               send();
             }}
-            className="flex w-full items-end gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground"
+            className="flex w-full items-end gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors focus-within:border-muted-foreground"
           >
             <input
               ref={fileInputRef}
@@ -575,6 +575,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             />
             <button
               type="submit"
+              data-icon-inherit=""
               disabled={(input.trim().length === 0 && !staged) || botTyping}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--chat-user-to)] text-[color:var(--chat-user-foreground)] transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t("chat.send")}

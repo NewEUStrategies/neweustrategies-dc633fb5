@@ -159,7 +159,7 @@ export function ExpertRequestForm({
       </div>
 
       <div className="border-t border-border/60 px-4 py-3 sm:px-6">
-        <p role="alert" className="text-xs text-destructive empty:hidden [&:not(:empty)]:mb-2">
+        <p role="alert" className="mb-2 text-xs text-destructive empty:hidden">
           {alert}
         </p>
         <div className="flex gap-2 sm:justify-end">
@@ -217,7 +217,7 @@ function RepeatedFields({
               type="button"
               variant="ghost"
               size="icon"
-              className="mt-1 shrink-0"
+              className="shrink-0"
               aria-label={removeLabel(index + 1)}
               onClick={() => onChange(items.filter((_, i) => i !== index))}
             >

@@ -529,13 +529,13 @@ describe("fetchExpertHydration", () => {
         id: ANNA,
         slug: "anna",
         display_name: "Anna",
-        avatar_url: "a.png",
         bio_pl: "Bio PL",
         bio_en: "Bio EN",
         twitter_url: null,
         linkedin_url: null,
         website_url: null,
       }),
+      profiles_public: ok({ avatar_url: "a.png" }),
       author_profiles: ok(null),
       author_profiles_public: ok(null),
     };
@@ -564,6 +564,17 @@ describe("fetchExpertHydration", () => {
       bioPl: "Bio PL",
       bioEn: "Bio EN",
     });
+  });
+
+  it("ukryte zdjęcie konta nie trafia do treści strony", async () => {
+    planHydration({ profiles_public: ok({ avatar_url: null }) });
+    await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({ photo: null });
+    // Zdjęcie z opublikowanej karty autora jest jawne, więc zastępuje ukryte.
+    planHydration({
+      profiles_public: ok({ avatar_url: null }),
+      author_profiles_public: ok({ avatar_url: "autor.png" }),
+    });
+    await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({ photo: "autor.png" });
   });
 
   it("nakładka RPC admina WYGRYWA z tabelą i z projekcją publiczną", async () => {
