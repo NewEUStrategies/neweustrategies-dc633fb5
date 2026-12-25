@@ -160,7 +160,7 @@ export function MembersDirectoryPanel() {
                 aria-hidden="true"
               />
               <Input
-                className="h-12 rounded-[6px] pl-9"
+                className="pl-9"
                 placeholder={t("adminMembers.filters.search")}
                 aria-label={t("adminMembers.filters.search")}
                 value={search}
@@ -178,7 +178,7 @@ export function MembersDirectoryPanel() {
               }}
             >
               <SelectTrigger
-                className="h-12 w-[220px] rounded-[6px]"
+                className="h-(--form-field-height) w-[220px]"
                 aria-label={t("adminMembers.filters.tier")}
               >
                 <SelectValue placeholder={t("adminMembers.filters.allTiers")} />

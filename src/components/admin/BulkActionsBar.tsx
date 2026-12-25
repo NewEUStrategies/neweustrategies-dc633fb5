@@ -56,13 +56,13 @@ export function BulkActionsBar({
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-muted/40 border-b border-border text-sm">
       <span className="font-medium">{t("admin.bulk.selected", { count })}</span>
-      <Button size="sm" variant="ghost" onClick={onClear} className="h-7 px-2">
+      <Button variant="ghost" onClick={onClear} className="px-2">
         <X className="w-3.5 h-3.5 mr-1" /> {t("admin.list.clear")}
       </Button>
       <div className="mx-2 h-4 w-px bg-border" />
       <span className="text-muted-foreground">{t("admin.bulk.changeStatus")}</span>
       <Select value={status} onValueChange={(v) => setStatus(v as BulkStatus)}>
-        <SelectTrigger className="h-7 w-40">
+        <SelectTrigger className="h-(--form-field-height) w-40">
           <SelectValue placeholder={t("admin.bulk.pick")} />
         </SelectTrigger>
         <SelectContent>
@@ -73,35 +73,17 @@ export function BulkActionsBar({
           ))}
         </SelectContent>
       </Select>
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={apply}
-        disabled={!status || busy}
-        className="h-7"
-      >
+      <Button variant="secondary" onClick={apply} disabled={!status || busy}>
         <Check className="w-3.5 h-3.5 mr-1" /> {t("admin.bulk.apply")}
       </Button>
       <div className="ml-auto flex items-center gap-2">
         {onMigrateToBlocks && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onMigrateToBlocks()}
-            disabled={busy}
-            className="h-7"
-          >
+          <Button variant="outline" onClick={() => onMigrateToBlocks()} disabled={busy}>
             <Layers className="w-3.5 h-3.5 mr-1" />
             {t("admin.bulk.migrateToBlocks")}
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="destructive"
-          onClick={() => void onDelete()}
-          disabled={busy}
-          className="h-7"
-        >
+        <Button variant="destructive" onClick={() => void onDelete()} disabled={busy}>
           <Trash2 className="w-3.5 h-3.5 mr-1" />
           {t("admin.bulk.deleteSelected")}
         </Button>
