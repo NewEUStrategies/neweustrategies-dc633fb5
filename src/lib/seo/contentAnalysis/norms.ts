@@ -102,6 +102,12 @@ export const NORMS = {
 export const PILLAR_NORMS = { minInbound: 3, staleDays: 183 } as const;
 
 /**
+ * Od ilu punktów spadek oceny trafia do cotygodniowego podsumowania. Granica
+ * umowna: mniejsza różnica to zwykle jedno zdanie, a nie zepsuty tekst.
+ */
+export const DIGEST_MIN_DROP = 5;
+
+/**
  * Wskaźnik czytelności zależnie od etapu: tekst dla kogoś, kto dopiero poznaje
  * temat albo właśnie podejmuje decyzję, ma być łatwiejszy niż analiza dla
  * porównującego. FOG-PL: NIŻEJ = łatwiej; Flesch (EN): WYŻEJ = łatwiej.

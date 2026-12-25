@@ -1,7 +1,7 @@
 // Czyste widoki mapy linków: które treści i adresy pokazać w której zakładce.
 import type { LinkedItem, LinkReport } from "@/lib/server/linkReport.server";
-import type { LinkIssue } from "@/lib/seo/linkMap";
-import { PILLAR_NORMS } from "@/lib/seo/contentAnalysis/norms";
+import type { LinkIssue } from "./linkMap";
+import { PILLAR_NORMS } from "./contentAnalysis/norms";
 
 export const VIEWS = ["broken", "redirect", "orphans", "pillars", "all"] as const;
 export type LinkView = (typeof VIEWS)[number];

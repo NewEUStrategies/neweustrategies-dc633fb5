@@ -23821,6 +23821,39 @@ export type Database = {
           },
         ]
       }
+      seo_digest_subscriptions: {
+        Row: {
+          created_at: string
+          lang: string
+          last_week: string
+          tenant_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          lang: string
+          last_week?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          lang?: string
+          last_week?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_digest_subscriptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       series: {
         Row: {
           created_at: string
@@ -33163,6 +33196,17 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_seo_digests: {
+        Args: { p_limit?: number }
+        Returns: {
+          display_name: string
+          email: string
+          lang: string
+          tenant_id: string
+          user_id: string
+          week: string
+        }[]
+      }
       club_accept_rules: { Args: { p_club_id: string }; Returns: boolean }
       club_activity_feed: {
         Args: {
@@ -34876,6 +34920,16 @@ export type Database = {
       content_score_overview: {
         Args: { p_engine_version: number }
         Returns: Json
+      }
+      content_scores_since: {
+        Args: { p_since: string; p_tenant_id: string }
+        Returns: {
+          entity_id: string
+          entity_type: string
+          lang: string
+          previous: number
+          score: number
+        }[]
       }
       contribution_scores: {
         Args: { p_since: string }

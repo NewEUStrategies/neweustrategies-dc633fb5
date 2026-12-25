@@ -31,6 +31,7 @@ import { newsletterMeasurementMailScope } from "@/lib/privacy/measurementReconfi
 import type { NewsletterMeasurementMailResult } from "@/lib/privacy/measurementReconfirmMail.server";
 import type { ParticipantJobResult } from "@/lib/events/jobs/types";
 import type { ContentScanResult } from "@/lib/server/contentScan.server";
+import type { SeoDigestResult } from "@/lib/server/seoDigest.server";
 import { recordJobRun } from "@/lib/server/jobScheduler.server";
 import type { PendingTicketRevocationsResult } from "@/lib/events/ticketRevokedNotify.server";
 import type { WebhookSweepResult } from "@/lib/billing/webhookReplay.server";
@@ -152,6 +153,13 @@ export interface JobsTickResult {
     | { error: string };
   /** Ocena i linki opublikowanych treści; `due` = kolejka przed tą porcją. */
   contentScan: ContentScanResult | { error: string };
+  /**
+   * Cotygodniowe podsumowanie SEO dla zapisanych osób z redakcji. Porę
+   * (od poniedziałku 7:00 czasu polskiego) i jednokrotność trzyma baza, więc
+   * poza nią krok to jeden pusty odczyt. `empty` = nic do poprawy, wiadomość
+   * świadomie nie wyszła.
+   */
+  seoDigest: SeoDigestResult | { error: string };
   integrations: { claimed: number; delivered: number; failed: number } | { error: string };
   semanticIndex: { scanned: number; embedded: number; skipped?: string } | { error: string };
   /**
@@ -252,6 +260,8 @@ const JOBS_TICK_DEADLINE_MS = 25_000;
 /** Porcja oceniania treści: 15 co 5 minut to 180 na godzinę, 4320 na dobę. */
 const CONTENT_SCAN_BATCH = 15;
 const CONTENT_SCAN_WINDOW_MS = 4_000;
+/** Podsumowania po tym czasie wracają do kolejki i idą w następnym przebiegu. */
+const SEO_DIGEST_WINDOW_MS = 4_000;
 
 /**
  * Deadline drenu poczty w ramach ticku. Kolejka po awarii dostawcy potrafi mieć
@@ -614,6 +624,13 @@ export async function runJobsTick(
         });
       })
     : skipped;
+  // Po ocenianiu, żeby poniedziałkowa wiadomość opierała się na świeżych ocenach.
+  const seoDigest = everyNthMinute(5, tickTime)
+    ? await runJobStep(overBudget, async () => {
+        const { runSeoDigests } = await import("@/lib/server/seoDigest.server");
+        return runSeoDigests(admin, Date.now() + SEO_DIGEST_WINDOW_MS);
+      })
+    : skipped;
   // Dren outboxu integracji (D2): dostawy webhooków płyną cronem.
   const integrations = await runJobStep(overBudget, async () => {
     const { runIntegrationDispatch } = await import("@/lib/integrations/dispatch.functions");
@@ -776,6 +793,7 @@ export async function runJobsTick(
     walletPassRevocations,
     linkCheck,
     contentScan,
+    seoDigest,
     integrations,
     semanticIndex,
     profileIndex,

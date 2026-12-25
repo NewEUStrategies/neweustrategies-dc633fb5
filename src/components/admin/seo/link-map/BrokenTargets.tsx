@@ -7,7 +7,7 @@ import { Copy } from "@/lib/lucide-shim";
 import { contentKey } from "@/lib/seo/contentScores";
 import type { LinkedItem } from "@/lib/server/linkReport.server";
 import { EditorLink } from "./EditorLink";
-import type { LinkTarget } from "./linkViews";
+import type { LinkTarget } from "@/lib/seo/linkViews";
 
 export function BrokenTargets({
   targets,

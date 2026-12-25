@@ -16,7 +16,7 @@ import { linkReportKey } from "@/lib/seo/contentMeasurements";
 import type { LinkedItem, LinkReport } from "@/lib/server/linkReport.server";
 import { BrokenTargets } from "./BrokenTargets";
 import { LinkedContentTable } from "./LinkedContentTable";
-import { byTarget, countIn, itemsIn, VIEWS, type LinkView } from "./linkViews";
+import { byTarget, countIn, itemsIn, VIEWS, type LinkView } from "@/lib/seo/linkViews";
 
 const PAGE_SIZE = 20;
 

@@ -6,6 +6,13 @@ const pl = {
     title: "Ocena i ruch",
     subtitle:
       "Każda opublikowana treść z oceną i wynikiem w Google. Zacznij od tych, które ludzie już widzą, a które mają braki.",
+    digest: {
+      label: "Podsumowanie co poniedziałek na mój e-mail",
+      help: "Zepsute linki, spadki oceny, nowe teksty do dopracowania, treści filarowe i treści bez linków. Gdy nie ma nic do poprawy, wiadomość nie przychodzi. Danych z Google w niej nie ma, bo wymagają dodatkowego potwierdzenia tożsamości.",
+      on: "Włączone. Pierwsza wiadomość przyjdzie w najbliższy poniedziałek.",
+      off: "Podsumowanie wyłączone.",
+      error: "Nie udało się zapisać. Spróbuj ponownie.",
+    },
     language: "Wersja językowa",
     loadError: "Nie udało się wczytać listy treści i ocen.",
     notDeployed: "Oceny pojawią się po wdrożeniu migracji bazy danych. Ruch z Google już działa.",
@@ -140,6 +147,13 @@ const en: typeof pl = {
     title: "Score and traffic",
     subtitle:
       "Every published text with its score and its result in Google. Start with those people already see and that still have gaps.",
+    digest: {
+      label: "Summary to my e-mail every Monday",
+      help: "Broken links, score drops, new texts that need work, pillar content and content without links. When there is nothing to fix, no message is sent. It holds no Google data, because that requires an extra identity check.",
+      on: "Turned on. The first message arrives next Monday.",
+      off: "Summary turned off.",
+      error: "Could not save. Try again.",
+    },
     language: "Language version",
     loadError: "Could not load the list of content and scores.",
     notDeployed:

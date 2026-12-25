@@ -11,7 +11,7 @@ import type { LinkedItem } from "@/lib/server/linkReport.server";
 import { cn } from "@/lib/utils";
 import { EditorLink } from "./EditorLink";
 import { LinkSources } from "./LinkSources";
-import { pillarProblems } from "./linkViews";
+import { pillarProblems } from "@/lib/seo/linkViews";
 
 export function LinkedContentTable({
   items,
