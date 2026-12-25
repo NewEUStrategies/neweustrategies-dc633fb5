@@ -37,6 +37,8 @@ thin layers that never re-implement logic:
 | `serp.ts`                             | Pixel-width SERP metrics (Google truncates by px, not chars) for the admin preview                                    |
 | `zeroClick.ts`                        | Zero-click content rules + pure analyzer (lead length, question headings, FAQ block, takeaways) - see `ZERO_CLICK.md` |
 | `contentAnalysis/`                    | Content scoring engine: norms, 50 checks, PL/EN copy - see `CONTENT_ANALYSIS.md`                                      |
+| `contentScores.ts`                    | Stored scores joined with Google traffic: work queues and backlog of `/admin/seo/results`                             |
+| `contentMeasurements.ts`              | Reads and writes of scores, change log and reading outcomes (degrades when the migration is not deployed)             |
 | `serpText.ts`                         | The title and description Google gets for one language - shared by the SEO panel and the analysis                     |
 | `ogCard.ts` + `ogCardCanvas.ts`       | 1200x630 OG-card layout (pure) + browser canvas renderer/uploader                                                     |
 | `settings.ts`                         | Site-wide SEO settings schema (site_settings key `"seo"`) + AI-crawler policy                                         |

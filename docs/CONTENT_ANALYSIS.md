@@ -22,8 +22,15 @@ zaczyna się druga część: dane.
 | `lib/seo/contentAnalysis/targets.ts`                | Fraza, synonimy, etap lejka i zamiar (tabela `content_seo_targets`)                  |
 | `lib/analytics/gscPerformance.ts`                   | Okresy, szum a zmiana, oczekiwany CTR, okazje, rywalizacja stron, diagnoza           |
 | `lib/analytics/gscPerformance.functions.ts`         | Kwerendy do Google: rola admina i domena najemcy sprawdzane przed wywołaniem         |
+| `lib/analytics/gscCache.server.ts`                  | Pamięć gotowych raportów Google na godzinę, po kontroli roli i domeny                |
+| `lib/analytics/contentEffect.ts`                    | Efekt zmiany: ruch przed i po na tle reszty serwisu                                  |
+| `lib/analytics/scoreValidity.ts`                    | Czy ocena przewiduje ruch: korelacja rang z przedziałem ufności                      |
+| `lib/seo/contentAnalysis/source.ts`                 | Zapisana treść → wejście silnika. Wspólne dla edytora i oceniania wszystkich treści  |
+| `lib/seo/contentScores.ts`                          | Zapisane oceny obok ruchu: kolejki pracy, zaległości, sortowanie                     |
+| `lib/seo/contentMeasurements.ts`                    | Odczyt i zapis ocen, dziennika zmian i skutków czytania                              |
 | `components/admin/seo/content-analysis/`            | Panel w edytorach                                                                    |
 | `components/admin/seo/search-performance/`          | Kafle, okazje i ruchy wspólne z ekranem `/admin/seo/search-console`                  |
+| `components/admin/seo/content-results/`             | Ekran `/admin/seo/results`: wszystkie treści z oceną i ruchem                        |
 
 Silnik jest czysty: bez sieci, bez Reacta i bez zegara (`now` jest wejściem).
 Analizowany jest tylko dokument **aktywnego** edytora (`activeContent`), bo po
@@ -31,7 +38,12 @@ zmianie silnika treści w bazie zostaje też stara wersja.
 
 **Nowa reguła:** identyfikator w `types.ts`, wpis w `CHECKS` (grupa, waga, siła
 dowodu, źródło), próg w `NORMS`, funkcja w odpowiednim `*Checks.ts`, tekst w obu
-słownikach i test na słabym oraz dobrym przykładzie.
+słownikach i test na słabym oraz dobrym przykładzie. Po każdej zmianie, która
+może dać inny wynik tej samej treści (reguła, próg, waga), podnieś
+`ENGINE_VERSION` w `norms.ts`. Zapisane oceny zostaną wtedy oznaczone jako
+nieaktualne i trafią do ponownego policzenia, zamiast udawać porównywalne.
+
+**Teksty reguł** wczytuje `loadCopy.ts` tylko w języku panelu.
 
 ## Jak powstaje wynik
 
@@ -94,10 +106,12 @@ Każda reguła pokazuje w panelu jedno z trzech oznaczeń:
   źródeł. Nie dotyczy AI Overviews; na Perplexity efekt statystyk wyniósł +9%.
 - Badania Semrush i Ahrefs to korelacje. Obie firmy sprzedają narzędzia do
   mierzenia tego, co badają.
-- FOG-PL i Flesch liczą długość zdań i słów, nie sens. Nazwy instytucji
-  podnoszą FOG w tekstach o polityce, więc próg traktuj jako sygnał.
+- FOG-PL i Flesch liczą długość zdań i słów, nie sens. FOG pomija nazwy własne,
+  jak w definicji Gunninga [15], więc tekst pełen nazw instytucji ma wynik
+  niższy niż w narzędziach, które liczą każde długie słowo.
 - Analiza języka nie używa modelu: rdzenie są przybliżone, a strona bierna i
   nazwy własne rozpoznawane po wzorcach. Reguły oparte na nich mają niską wagę.
+  Udział strony biernej obejmuje też formy bezosobowe („podpisano umowę").
 
 ## Search Console
 
@@ -113,8 +127,18 @@ Każda reguła pokazuje w panelu jedno z trzech oznaczeń:
   mówi „brak danych", a nie „zero".
 - **Podział na markę (`brandedClassification`)** od 21 lutego 2026. Wzrost
   kliknięć z marką to zasługa rozpoznawalności, nie SEO.
+- **Discover (`type: discover`)**: wyświetlenia i kliknięcia, bez pozycji.
+- **AI i Discover według stron**, po 20 najczęściej pokazywanych.
+- **Rynek**: wszystkie kraje, Polska, UE bez Polski, spoza UE. Kraje idą jako
+  jedna lista w filtrze (`filterLists`) [11][16]. Suma rynków bywa mniejsza niż
+  wszystkie kraje, bo Google nie zna kraju części wyświetleń.
+- **Do 25 000 wierszy** na kwerendę, czyli tyle, ile Google zwraca naraz. Wiersze
+  przychodzą od największej liczby kliknięć, więc przy większym serwisie ginie
+  ogon bez kliknięć, a nie czołówka.
+- Gotowy raport zostaje w pamięci serwera przez godzinę. Raport niepełny (np. AI
+  się nie udało) nie jest zapamiętywany.
 - Jedna chwilowa awaria (429, 5xx) jest ponawiana. Sumy są konieczne; raport AI,
-  marka i rywalizacja stron mogą się nie udać bez utraty reszty.
+  Discover, marka i rywalizacja stron mogą się nie udać bez utraty reszty.
 
 ### Kiedy zmiana jest zmianą
 
@@ -148,8 +172,80 @@ Oczekiwany CTR pochodzi z danych serwisu (od 1000 wyświetleń i 5 zapytań na d
 pozycji), a gdzie ich brakuje, z Advanced Web Ranking [14]: pozycja 1 - 20,0%,
 2 - 10,4%, 3 - 3,9%. Przy AI Overview odpowiednio 9,7%, 3,7% i 1,7%. To
 Stany Zjednoczone i komputery, więc porównanie z nim jest orientacyjne.
-Pulpit BI (`gscInsights.ts`) używa starszej, wyższej tabeli (18% dla pozycji 1-3)
-i może ocenić ten sam CTR surowiej.
+Tę samą krzywą czyta pulpit BI (`gscInsights.ts`).
+
+## Czy to działa
+
+Ocena bez sprawdzenia na ruchu jest opinią. Trzy pomiary mają ją zweryfikować;
+wszystkie zaczynają zbierać dane od wdrożenia migracji `20261225113000`.
+
+### Historia ocen (`content_scores`)
+
+Jedna ocena na treść, język i dzień. Zapis robi panel edytora, gdy treść jest
+opublikowana i nie ma niezapisanych zmian, oraz przycisk „Oceń teraz" na
+`/admin/seo/results`, który liczy zaległe treści partiami w przeglądarce. Ocena
+jest nieaktualna, gdy po niej zmieniła się treść, cel albo wersja silnika.
+
+### Efekt zmiany (`content_changes`)
+
+Wyzwalacz bazy zapisuje dzień (czas pacyficzny, jak w Google) i pole: tytuł,
+opis, treść, adres, publikację. Dziennik nie sięga wstecz.
+
+Efekt to iloraz ilorazów: ruch strony po zmianie do ruchu sprzed zmiany,
+podzielony przez to samo dla **reszty serwisu**. Odejmuje to sezon, aktualizacje
+Google i zmianę popytu wspólną dla całego serwisu. Okna mają po 14-28 dni
+z każdej strony. Werdykt pada tylko wtedy, gdy 95-procentowy przedział nie
+obejmuje braku różnicy.
+
+To wskazówka, nie dowód: strona nie została wylosowana do zmiany, a w tym samym
+czasie mógł dojść link. Zwykle poprawia się teksty, które właśnie straciły ruch,
+więc część odbicia nastąpiłaby i tak (regresja do średniej). Gdy w oknie była
+druga zmiana, panel to dopisuje.
+
+### Trafność oceny
+
+Korelacja rang Spearmana między oceną a kliknięciami, osobno dla oceny ogólnej
+i pięciu grup, z przedziałem Bonetta i Wrighta [17]. Wchodzą tylko treści
+z aktualną oceną, niezmienione i opublikowane przed początkiem okresu; poniżej 20
+takich treści panel nie podaje wyniku. Trzy wnioski:
+
+- **idzie w parze z ruchem** - cały przedział powyżej zera; można używać oceny
+  do ustalania kolejności prac;
+- **nie rozstrzyga** - przedział obejmuje zero; najczęstszy wynik przy
+  kilkudziesięciu treściach;
+- **idzie w przeciwną stronę** - przejrzyj wagi w `norms.ts`, zanim zaczniesz
+  poprawiać teksty.
+
+Związek nie jest przyczyną: popularny temat zbiera ruch przy każdej ocenie.
+Sprawdzaj po 28 i 84 dniach; pięć grup naraz to pięć okazji do przypadkowego
+trafienia, więc pojedynczą grupę „na plus" potwierdź w drugim okresie.
+
+### Skutki czytania
+
+`admin_content_outcomes` liczy wizyty z tekstem oraz zapisy, formularze i przejścia
+do zakupu **w tej samej wizycie, po otwarciu tekstu**, a dla wpisów także
+czytelników, powroty innego dnia i medianę czasu czytania. Są to dane własne
+serwisu, tylko za zgodą na analitykę, więc liczby są niższe niż w Search Console
+i nie należy ich dzielić przez siebie. Przypisanie pokazuje, że tekst był na
+drodze do zapisu, a nie że go spowodował. Czas porównuj z długością tekstu
+(tempo z ustawień „Czas czytania").
+
+## Ekran „Ocena i ruch"
+
+`/admin/seo/results` łączy ocenę z ruchem po adresie i dzieli treści na kolejki.
+„Dużo wyświetleń" znaczy: co najmniej mediana tego serwisu w tym okresie.
+
+| Kolejka           | Warunek                           | Co zrobić                          |
+| ----------------- | --------------------------------- | ---------------------------------- |
+| Popraw najpierw   | ocena poniżej 80, dużo wyświetleń | Usuń braki z listy w edytorze      |
+| Tracą ruch        | istotny spadek kliknięć           | Data spadku, konkurencja, świeżość |
+| Podlinkuj         | ocena od 80, mało wyświetleń      | Linki z popularnych treści, kanały |
+| Niewidoczne       | zero wyświetleń                   | Indeksacja, noindex, linki         |
+| Za młode          | publikacja w trakcie okresu       | Poczekać cztery tygodnie           |
+| Bez pilnych zadań | reszta                            | Nie zmieniać bez powodu            |
+
+Ruch widzi administrator. Redaktor widzi i liczy oceny; autor tylko je widzi,
+bo baza pozwala mu zapisać ocenę wyłącznie własnych treści.
 
 ## Zapis celu
 
@@ -174,3 +270,6 @@ zostanie zapisany.
 12. Google. [Generative AI performance report](https://support.google.com/webmasters/answer/16984139).
 13. Google Search Central. [Debugging drops in Google Search traffic](https://developers.google.com/search/docs/monitor-debug/debugging-search-traffic-drops).
 14. Advanced Web Ranking. [Organic CTR](https://www.advancedwebranking.com/seo/organic-ctr). Lipiec 2026.
+15. Readability Formulas. [The Gunning Fog Index](https://readabilityformulas.com/the-gunnings-fog-index-or-fog-readability-formula/).
+16. Waisberg, Daniel, i in. [Search Analytics API update](https://developers.google.com/search/blog/2026/11/search-analytics-api-update). Google Search Central Blog, 16 listopada 2026.
+17. Bonett, Douglas G., i Thomas A. Wright. „Sample Size Requirements for Estimating Pearson, Kendall and Spearman Correlations". _Psychometrika_ 65 (2000): 23-28. [doi:10.1007/BF02294183](https://doi.org/10.1007/BF02294183).

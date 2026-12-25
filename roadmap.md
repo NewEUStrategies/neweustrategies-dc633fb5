@@ -551,6 +551,13 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] Silnik analizy: 50 reguł w pięciu grupach (SEO, AEO, GEO, czytelność, wiarygodność), PL i EN, wagi i normy zależne od etapu lejka, źródło i siła dowodu przy każdej regule. Panel „Analiza treści" w edytorze wpisu i strony.
 - [x] Search Console: sumy bez wymiarów, pełne tygodnie, porównanie z poprzednim okresem i rokiem, raport AI, podział na markę, okazje, strony walczące o jedno zapytanie, diagnoza treści z planem reakcji.
 - [x] Dokumentacja norm i źródeł: `docs/CONTENT_ANALYSIS.md`; poprawione nieaktualne wskazówki o FAQ.
-- [ ] Wdrożenie wpisu 0500 (`content_seo_targets`) wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Do tego czasu fraza, synonimy i etap działają tylko w otwartym edytorze, a panel o tym informuje.
-- [ ] Decyzja: czy pulpit BI (`gscInsights.ts`) ma przejść ze starej tabeli CTR (18% dla pozycji 1-3) na nową krzywą z `gscPerformance.ts`.
-- [ ] Decyzja właściciela: budżet paczki. Baza c4b1f236 już przekracza limity (5739,0 KB przy 5700, CSS 104,4 przy 104), analiza treści dokłada 58,7 KB w panelu administratora i 0,1 KB CSS (razem 5797,7 i 104,5). Paczka publiczna mieści się w limicie (3027,0 przy 3030).
+- [x] Pomiar języka: FOG bez nazw własnych, strona bierna z formami bezosobowymi, odmiana frazy bez fałszywych trafień.
+- [x] Ekran `/admin/seo/results` „Ocena i ruch": wszystkie treści z oceną i ruchem, kolejki pracy, ocenianie zaległych treści, sprawdzenie, czy ocena przewiduje ruch.
+- [x] W edytorze: poprzednia ocena, efekt zmian na tle reszty serwisu, zapisy, formularze, powroty i czas czytania.
+- [x] Search Console: AI i Discover według stron, wybór rynku, do 25 000 wierszy, raporty w pamięci serwera przez godzinę.
+- [x] Pulpit BI liczy oczekiwany CTR z tej samej krzywej co reszta panelu.
+- [x] `/api/public/track`: zdarzenia typu `conversion` (`form_submit`, `strategy_click`) były odrzucane po cichu; są zapisywane.
+- [ ] Wdrożenie wpisów 0500 (`content_seo_targets`) i 0501 (`content_measurements`) wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, efekt zmian i skutki czytania są puste; panel o tym informuje. Dziennik zmian liczy się od dnia wdrożenia.
+- [ ] Po 28 i 84 dniach od wdrożenia 0501: odczytać kartę „Czy ocena przewiduje ruch" i zdecydować, czy wagi w `norms.ts` wymagają zmiany.
+- [x] Budżet paczki podniesiony decyzją właściciela: razem 5700 -> 5810 KB, CSS 104 -> 105 KB. CSS mieści się (104,7), paczka publiczna też (3026,8 przy 3030).
+- [ ] Decyzja właściciela: paczka łączna ma 5820,3 KB, czyli 10,3 KB ponad uzgodnione 5810. Przyrost to ekran „Ocena i ruch" i nowe sekcje edytora, wyłącznie w panelu administratora. Do decyzji `check:bundle` jest czerwone (na bazie c4b1f236 też było: 5739,0 przy 5700).
