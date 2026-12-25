@@ -25,7 +25,6 @@ it("zapisuje regiony obu krajów, przywraca kolor automatyczny i zachowuje dane 
     const [data, set] = useState("");
     return (
       <MapFocusPicker
-        lang="pl"
         value="PL,DE"
         showDivisions
         onDivisionsChange={() => {}}

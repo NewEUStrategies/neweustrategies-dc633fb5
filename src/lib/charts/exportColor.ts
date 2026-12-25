@@ -65,6 +65,23 @@ function doOklab(r: number, g: number, b: number): [number, number, number] {
   ];
 }
 
+/**
+ * CIE Lab (biel D50) -> sRGB z gammą. Ten zapis dostają kolory motywu po budowie:
+ * `oklch(1 0 0)` z arkusza źródłowego strona oddaje jako `lab(100 0 0)`.
+ */
+function zLab(l: number, a: number, b: number): [number, number, number] {
+  const fy = (l + 16) / 116;
+  const [x, y, z] = [fy + a / 500, fy, fy - b / 200].map((f) =>
+    f > 6 / 29 ? f ** 3 : (116 * f - 16) / (24389 / 27),
+  );
+  const [xn, zn] = [x * 0.9642957, z * 0.8251046];
+  return [
+    zLiniowego(3.1341359 * xn - 1.6172206 * y - 0.4906857 * zn),
+    zLiniowego(-0.978795 * xn + 1.9162544 * y + 0.0334427 * zn),
+    zLiniowego(0.0719554 * xn - 0.2289768 * y + 1.4053861 * zn),
+  ];
+}
+
 /** Liniowy Display P3 -> liniowy sRGB. */
 function p3DoSrgb(r: number, g: number, b: number): [number, number, number] {
   return [
@@ -289,20 +306,21 @@ function parsuj(raw: string, zmienna: OdczytZmiennej | undefined, glebokosc: num
     if (r === null || g === null || b === null) return null;
     return [clamp01(r / 255), clamp01(g / 255), clamp01(b / 255), args.alfa];
   }
-  if (funkcja === "oklab") {
-    const l = skladowa(c1, 1);
-    const a = skladowa(c2, 0.4);
-    const b = skladowa(c3, 0.4);
+  const ok = funkcja.startsWith("ok");
+  const naSrgb = ok ? zOklab : zLab;
+  const l = skladowa(c1, ok ? 1 : 100);
+  if (funkcja === "oklab" || funkcja === "lab") {
+    const a = skladowa(c2, ok ? 0.4 : 125);
+    const b = skladowa(c3, ok ? 0.4 : 125);
     if (l === null || a === null || b === null) return null;
-    return [...zOklab(l, a, b), args.alfa];
+    return [...naSrgb(l, a, b), args.alfa];
   }
-  if (funkcja === "oklch") {
-    const l = skladowa(c1, 1);
-    const c = skladowa(c2, 0.4);
+  if (funkcja === "oklch" || funkcja === "lch") {
+    const c = skladowa(c2, ok ? 0.4 : 150);
     const h = kat(c3);
     if (l === null || c === null || h === null) return null;
     const rad = (h * Math.PI) / 180;
-    return [...zOklab(l, c * Math.cos(rad), c * Math.sin(rad)), args.alfa];
+    return [...naSrgb(l, c * Math.cos(rad), c * Math.sin(rad)), args.alfa];
   }
   return null;
 }

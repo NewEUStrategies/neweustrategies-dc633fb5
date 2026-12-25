@@ -43,13 +43,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
-    i18n: { language: "pl" },
-  }),
-  initReactI18next: { type: "3rdParty", init: () => {} },
-}));
+vi.mock("react-i18next", async () => (await import("@/test/i18nReal")).reactI18nextMock("pl"));
 
 function speaker(i: number, over: Record<string, unknown> = {}) {
   return {
@@ -257,12 +251,10 @@ describe("speakers widget - warianty językowe i gałęzie odmowy", () => {
     vi.unstubAllGlobals();
   });
 
-  it("PUSTA lista pokazuje stan 'brak prelegentów' w obu językach", () => {
-    const pl = renderSpeakers({ speakers: [] } as unknown as WidgetContent);
-    expect(pl.container.textContent).toContain("Brak prelegentów w tej kategorii.");
-    cleanup();
-    const en = renderSpeakers({ speakers: [] } as unknown as WidgetContent, "w-empty-en", "en");
-    expect(en.container.textContent).toContain("No speakers in this category.");
+  it("PUSTA lista nie zostawia na stronie szkieletu z komunikatem", () => {
+    const { container } = renderSpeakers({ speakers: [] } as unknown as WidgetContent);
+    expect(container.querySelector(".cms-speakers")).toBeNull();
+    expect(container.textContent).toBe("");
   });
 
   it("wersja EN nazywa licznik, paginację i plakietkę eksperta po angielsku", () => {
@@ -325,16 +317,15 @@ describe("speakers widget - warianty językowe i gałęzie odmowy", () => {
     expect(screen.getByText("Nie masz jeszcze zapisanych prelegentów.")).toBeTruthy();
   });
 
-  it.each([
-    [2, "sm:grid-cols-2"],
-    [4, "sm:grid-cols-2 lg:grid-cols-4"],
-  ])("liczba kolumn %s przekłada się na klasy siatki", (columns, expected) => {
+  it.each([2, 4])("siatka ma najwyżej tyle kolumn, ile wybrano: %s", (columns) => {
     const { container } = renderSpeakers(
       { columns, speakers: [speaker(1)] } as unknown as WidgetContent,
       `w-cols-${columns}`,
     );
-    const grid = container.querySelector("div.grid.grid-cols-1");
-    expect(grid?.className).toContain(expected);
+    expect(container.querySelector("[data-widget-grid]")).toHaveAttribute(
+      "data-widget-grid",
+      String(columns),
+    );
   });
 
   it("NIE-tablica w localStorage nie hydratuje zakładek ani nie wywraca widgetu", () => {
@@ -356,7 +347,15 @@ describe("speakers widget - warianty językowe i gałęzie odmowy", () => {
     ).toEqual(["sp-0"]);
   });
 
-  it("widget BEZ treści renderuje pusty stan zamiast się wywracać", () => {
+  it("niewypełniony wpis z palety nie daje na stronie pustej karty", () => {
+    const { container } = renderSpeakers({
+      speakers: [{ id: "sp-1", name: "", photo: "", role_pl: "", role_en: "", gigs: 0 }],
+    } as unknown as WidgetContent);
+    expect(container.querySelector("article")).toBeNull();
+    expect(container.textContent).toBe("");
+  });
+
+  it("widget BEZ treści nie wywraca strony i nic na niej nie zostawia", () => {
     const node = { id: "w-nocontent", kind: "widget", type: "speakers" } as unknown as WidgetNode;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(
@@ -364,7 +363,7 @@ describe("speakers widget - warianty językowe i gałęzie odmowy", () => {
         <WidgetView node={node} lang="pl" device="desktop" editable={false} />
       </QueryClientProvider>,
     );
-    expect(container.textContent).toContain("Brak prelegentów w tej kategorii.");
+    expect(container.textContent).toBe("");
   });
 
   it("wyłączona wyszukiwarka zostawia samo sortowanie i licznik", () => {

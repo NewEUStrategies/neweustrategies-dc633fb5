@@ -175,7 +175,7 @@ function AgendaSpeakerRow({
           >
             {speaker.displayName}
           </DirectoryPersonTrigger>
-          <span className="rounded-[4px] border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">
+          <span className="rounded-[6px] border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">
             {t(speakerRoleLabelKey(speaker.role))}
           </span>
         </span>

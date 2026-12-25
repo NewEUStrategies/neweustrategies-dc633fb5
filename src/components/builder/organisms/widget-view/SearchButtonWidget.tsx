@@ -12,12 +12,12 @@
 // funkcje serwerowe wyszukiwania semantycznego, schemat zod parametrów)
 // dopiero po otwarciu panelu albo pierwszym wpisie - patrz `cachedKit` niżej.
 // Statycznie zostaje słownik `@/lib/i18n-search`: zamknięty widget renderuje
-// jego napisy już w HTML serwera (etykieta pola bez `label`/`heading`,
+// jego napisy już w HTML serwera (etykieta pola bez `label`,
 // `aria-label` lupy, `aria-label`/`title` mikrofonu, „wyczyść" przy frazie z
 // `/search?q=`), a render hydratacji musi dać ten sam tekst - inaczej React 19
 // odrzuca HTML serwera wyspy i renderuje ją od nowa. Słownik i tak przychodzi
 // razem z chunkiem widgetu, czyli dokładnie wtedy, gdy wyspa ma się uwodnić.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,8 +47,9 @@ import type { Lang } from "./frame";
 import { StyleSink } from "@/components/theme/StyleSink";
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-search";
+import { revealRow } from "@/lib/search/revealRow";
 import { SEARCH_OPERATORS, SEARCH_OPERATORS_HEADING } from "@/lib/search/searchOperators";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 
 /**
  * Zestaw ładowany dynamicznym importem, raz na dokument (mapa modułów i tak
@@ -282,6 +283,40 @@ function SearchWidgetSheet() {
   return <StyleSink css={SEARCH_WIDGET_CSS} data-search-sheet="" />;
 }
 
+/** Odstęp panelu podpowiedzi od krawędzi, która by go ucięła. */
+const PANEL_GAP = 8;
+
+/**
+ * Panel ma do 720 px i zaczyna się przy lewej krawędzi pola, więc przy polu po prawej
+ * wychodził poza ekran. Zostaje w oknie, a w szufladzie menu i w wierszu paska czytania
+ * (przycinają w poziomie) - w nich: zwęża się i przesuwa tylko o tyle, ile brakuje.
+ * `min-width`, bo szuflada narzuca wszystkim potomkom `max-width: 100%`.
+ */
+function keepPanelInside(panel: HTMLDivElement | null) {
+  if (!panel) return undefined;
+  const place = () => {
+    const clip =
+      panel.closest("[data-mobile-drawer-scroller], [data-reading-row]") ??
+      document.documentElement;
+    const field = (panel.parentElement ?? panel).getBoundingClientRect();
+    const start = clip.getBoundingClientRect().left + PANEL_GAP;
+    const room = clip.clientWidth - 2 * PANEL_GAP;
+    const width = Math.min(room, Math.max(field.width, Math.min(720, window.innerWidth * 0.94)));
+    const left = Math.max(start, Math.min(field.left, start + room - width));
+    panel.style.minWidth = `${width}px`;
+    panel.style.left = `${left - field.left}px`;
+  };
+  place();
+  window.addEventListener("resize", place);
+  // Stopka jest osobną warstwą nad treścią strony, więc przykrywałaby panel otwarty tuż nad nią.
+  const main = panel.closest("main");
+  if (main) main.style.zIndex = "1";
+  return () => {
+    window.removeEventListener("resize", place);
+    if (main) main.style.zIndex = "";
+  };
+}
+
 interface BucketedItem {
   item: AutosuggestItem;
   bucket: SuggestBucket;
@@ -313,12 +348,12 @@ const NO_SUGGESTIONS: SuggestionGroups = {
   flat: [],
 };
 
-// Czysta projekcja lokalizacji routera -> fraza ?q= z /search (PL i /en).
+// Czysta projekcja lokalizacji routera -> fraza ?q= z /search (PL i /en); `null` poza /search.
 // Wydzielona, bo czyta ja zarowno inicjalizacja stanu (synchronicznie, bez
 // subskrypcji), jak i SearchUrlQSync (subskrypcja na nawigacje).
-function urlQFromLocation(location: { pathname: string; search: unknown }): string {
+function urlQFromLocation(location: { pathname: string; search: unknown }): string | null {
   const path = location.pathname || "";
-  if (!/(^|\/)search(\/?$|\?)/.test(path) && !path.endsWith("/search")) return "";
+  if (!/(^|\/)search(\/?$|\?)/.test(path) && !path.endsWith("/search")) return null;
   const sp = location.search as Record<string, unknown> | undefined;
   return sp && typeof sp.q === "string" ? sp.q : "";
 }
@@ -330,34 +365,30 @@ function urlQFromLocation(location: { pathname: string; search: unknown }): stri
  * pola wyszukiwania zamiast sie wywracac. Wzorzec "hook w dziecku" zamiast
  * warunkowego hooka - zgodny z rules-of-hooks.
  */
-function SearchUrlQSync({ onUrlQ }: { onUrlQ: (value: string) => void }) {
+function SearchUrlQSync({ onAddress }: { onAddress: (path: string, q: string | null) => void }) {
   const location = useRouterState({ select: (s) => s.location });
+  const { pathname } = location;
   const urlQ = urlQFromLocation(location);
   useEffect(() => {
-    onUrlQ(urlQ);
-  }, [urlQ, onUrlQ]);
+    onAddress(pathname, urlQ);
+  }, [pathname, urlQ, onAddress]);
   return null;
 }
 
 export function SearchButtonWidget({
   label,
-  heading,
   liveResults,
   limit,
   lang,
   height,
   radius,
-  fontSize: _fontSize,
 }: {
   label: string;
-  mode: "standalone" | "dropdown" | "fullscreen";
-  heading: string;
   liveResults: boolean;
   limit: number;
   lang: Lang;
   height: number;
   radius: number;
-  fontSize: number;
 }) {
   // warn:false - poza RouterProvider (testy jednostkowe, render izolowany)
   // router jest undefined, a widget dziala jako zwykle pole wyszukiwania;
@@ -367,22 +398,26 @@ export function SearchButtonWidget({
   // disagree. The subscription lives in <SearchUrlQSync> (rendered only with
   // a router); the initial value is read synchronously to avoid a first-frame
   // flash of an empty input on /search.
-  const [urlQ, setUrlQ] = useState(() => {
+  const [address, setAddress] = useState(() => {
     // Optional chaining az do location: poza aplikacja router bywa nie tylko
     // nieobecny, ale i CZESCIOWY (testy mockuja useRouter samym navigate).
     const location = router?.state?.location;
-    return location ? urlQFromLocation(location) : "";
+    return { path: location?.pathname, q: location ? urlQFromLocation(location) : null };
   });
-  const [q, setQ] = useState(urlQ);
+  const onAddress = useCallback((path: string, q: string | null) => {
+    setAddress((prev) => (prev.path === path && prev.q === q ? prev : { path, q }));
+  }, []);
+  const [q, setQ] = useState(address.q ?? "");
   const [items, setItems] = useState<AutosuggestItem[]>([]);
   // Model kubełków (zestaw na intencję) - ustawiany razem z pierwszymi
   // wynikami, więc `items` nigdy nie czekają na niego w renderze.
   const [facets, setFacets] = useState<SearchFacetKit | null>(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
-  const [focused, setFocused] = useState(false);
+  // "closed": Escape zamknął sam panel, a pole nadal ma fokus i wpisaną frazę.
+  const [focused, setFocused] = useState<boolean | "closed">(false);
   const [active, setActive] = useState(-1);
-  const [tab, setTab] = useState<SuggestBucket | "all">("all");
+  const [pickedTab, setTab] = useState<SuggestBucket | "all">("all");
   // Ostatnie wyszukiwania (localStorage) - pokazywane po fokusie przy pustym
   // polu, odświeżane przy każdym otwarciu popovera.
   const [recent, setRecent] = useState<string[]>([]);
@@ -458,12 +493,19 @@ export function SearchButtonWidget({
   // to avoid clobbering what the user is typing, and we mirror ONLY when a
   // router location exists as the source of truth - without it (isolated
   // render) there is no URL to mirror and wiping the input would be a bug.
+  // Merely leaving the field restores the phrase on the results page only;
+  // elsewhere a phrase that was typed but not sent yet stays.
   const hasRouterSync = Boolean(router?.state);
+  const mirrored = useRef(address);
   useEffect(() => {
-    if (!hasRouterSync || focused) return;
-    if (urlQ !== q) setQ(urlQ);
+    if (!hasRouterSync) return;
+    const navigated = mirrored.current !== address;
+    mirrored.current = address;
+    const phrase = address.q ?? "";
+    if (!focused && (navigated || address.q !== null) && phrase !== q) setQ(phrase);
+    // `q` z tego samego renderu, bez zależności: fraza wpisana przed hydratacją zostaje.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlQ, focused, hasRouterSync]);
+  }, [address, focused, hasRouterSync]);
 
   const runSearch = async (term: string) => {
     const t = term.trim();
@@ -596,7 +638,7 @@ export function SearchButtonWidget({
     });
   };
 
-  const placeholder = label || heading || t("search");
+  const placeholder = label || t("search");
   const hasQuery = q.trim().length >= 2;
 
   // Group + flatten while keeping a stable index used by keyboard navigation
@@ -620,13 +662,20 @@ export function SearchButtonWidget({
     return { order: facets.order, labels: facets.labels[lang], grouped: g, flat: flatList };
   }, [items, facets, lang]);
   const { order: bucketOrder, grouped, flat } = suggestions;
+  // Kategoria bez trafień w nowej frazie ustępuje „wszystkim": lista byłaby pusta.
+  const tab = pickedTab !== "all" && grouped.get(pickedTab)?.length ? pickedTab : "all";
 
   const showEmpty = hasQuery && !loading && searched && flat.length === 0;
   // Puste pole + historia = panel ostatnich wyszukiwań (kontrakt z
   // lib/search/recentSearches: "surfaced on focus when the query box is empty").
   const showRecent = focused && !hasQuery && recent.length > 0;
-  const showPopover = focused && (hasQuery || showRecent);
+  const showPopover = focused === true && (hasQuery || showRecent);
   const searchAllHref = `/search?q=${encodeURIComponent(q.trim())}`;
+  // Klawisze wskazują i otwierają tylko wiersze, które widać: bez innych kategorii,
+  // bez poprzednich wyników w trakcie szukania i przy zamkniętym panelu.
+  const listed = showPopover && hasQuery && !loading;
+  const rows = !listed ? [] : tab === "all" ? flat : (grouped.get(tab) ?? []);
+  const at = rows.findIndex((entry) => entry.index === active);
 
   // Otwarcie panelu to intencja wyszukiwania: rozgrzewa model kubełków, żeby
   // pierwsze wyniki nie czekały na jego chunk dłużej niż na RPC.
@@ -672,24 +721,22 @@ export function SearchButtonWidget({
     (lang === "pl" ? it.label_pl || it.label_en : it.label_en || it.label_pl) || "";
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => Math.min(i + 1, flat.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActive((i) => Math.max(i - 1, -1));
+      const to = e.key === "ArrowDown" ? Math.min(at + 1, rows.length - 1) : at - 1;
+      const next = rows[to]?.index ?? -1;
+      setActive(next);
+      setFocused(true);
+      revealRow(optionId(next));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (!liveResults) {
-        void runSearch(q);
-        setFocused(true);
-        return;
-      }
-      const chosen = active >= 0 ? flat[active] : undefined;
-      if (chosen) {
+      if (at >= 0) {
         addRecentSearch(q);
         setFocused(false);
-        navigateToHref(chosen.href);
+        navigateToHref(rows[at].href);
+      } else if (!liveResults) {
+        void runSearch(q);
+        setFocused(true);
       } else if (hasQuery) {
         addRecentSearch(q);
         setFocused(false);
@@ -702,8 +749,8 @@ export function SearchButtonWidget({
   const h = Math.max(28, Math.min(36, height || 36));
   const pad = Math.max(8, Math.round(h * 0.28));
 
-  // Trailing icon cluster width (X + Search + divider + Mic). Reserved as
-  // right padding so text never slides under the icons.
+  // Trailing icon cluster width (X + Search + divider + Mic), reserved through `--field-end`
+  // so neither the text nor the label slides under the icons.
   // REGRESJA CLS: rezerwa jest STAŁA i liczona z KOMPLETEM ikon. Wcześniej
   // odejmowała 27 px, gdy obsługa dyktowania była fałszem - a ta flaga jest
   // fałszem przy renderze serwerowym i w PIERWSZEJ klatce klienta, bo
@@ -718,11 +765,25 @@ export function SearchButtonWidget({
   return (
     <div
       ref={wrapRef}
+      onBlur={(e) => {
+        // Tab za ostatni element zamyka panel; bez celu (klik w tło, inna karta) zostaje.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !showPopover) return;
+        // Jeden Escape zamyka jedną warstwę: nasłuch okna zamykał razem z panelem całe menu.
+        e.stopPropagation();
+        inputRef.current?.focus();
+        setFocused("closed");
+      }}
       className="builder-search-widget relative flex w-full max-w-full flex-col items-center justify-center self-center my-auto min-w-[200px] sm:min-w-[240px]"
       style={
         {
           overflow: "visible",
+          // Arkusz daje każdej wyszukiwarce 40, a otwarty panel stoi nad następną w kolumnie.
+          zIndex: showPopover ? 41 : undefined,
           "--search-h": `${h}px`,
+          "--field-radius": `${Math.min(radius, 6)}px`,
           fontFamily:
             '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
         } as React.CSSProperties
@@ -730,7 +791,7 @@ export function SearchButtonWidget({
     >
       {/* Arkusz przed znacznikami pola - patrz komentarz przy SEARCH_WIDGET_CSS. */}
       <SearchWidgetSheet />
-      {router?.state ? <SearchUrlQSync onUrlQ={setUrlQ} /> : null}
+      {router?.state ? <SearchUrlQSync onAddress={onAddress} /> : null}
       {voiceKit ? (
         <VoiceSearchBridge
           kit={voiceKit}
@@ -742,19 +803,26 @@ export function SearchButtonWidget({
       ) : null}
       <div
         className="input-group"
-        style={{ height: `${h}px`, minHeight: `${h}px`, overflow: "visible" }}
+        style={
+          {
+            height: `${h}px`,
+            minHeight: `${h}px`,
+            overflow: "visible",
+            "--field-end": `${trailingPad}px`,
+          } as React.CSSProperties
+        }
       >
         {/* `type="text"`, nie `search`: ARIA in HTML dopuszcza na `type="search"`
             (bez `list`) wyłącznie rolę `searchbox`, a to pole jest comboboxem.
             Klawisz „Szukaj" na klawiaturach ekranowych dają `inputMode` i
-            `enterKeyHint`; Escape obsługuje nasłuch okna (zamknięcie + blur). */}
+            `enterKeyHint`; Escape przy zamkniętym panelu obsługuje nasłuch okna. */}
         <input
           ref={inputRef}
           type="text"
           role="combobox"
           aria-expanded={showPopover}
           aria-controls={listboxId}
-          aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+          aria-activedescendant={at >= 0 ? optionId(active) : undefined}
           aria-autocomplete="list"
           autoComplete="one-time-code"
           autoCorrect="off"
@@ -773,11 +841,12 @@ export function SearchButtonWidget({
             // Pierwszy wpis = intencja (także bez wcześniejszego `focus`).
             void loadSearchFacetKit();
             setQ(e.target.value);
+            setActive(-1);
             // Typing must always reopen the popover — some parents (header
             // scroll shadows, click-outside handlers on rerender) can clear
             // `focused` between keystrokes, which would otherwise hide the
             // real-time suggestions until the user re-clicks the input.
-            if (!focused) setFocused(true);
+            setFocused(true);
           }}
           onFocus={openFocus}
           onPointerDown={openFocus}
@@ -790,12 +859,9 @@ export function SearchButtonWidget({
           style={{
             height: `${h}px`,
             minHeight: `${h}px`,
-            borderRadius: `${Math.min(radius, 6)}px`,
             // Rozmiar pól formularzy jest ujednolicony globalnie (13px);
             // konfiguracja widgetu nie może rozjeżdżać typografii formularzy.
             fontSize: "16px",
-            paddingLeft: "0.9rem",
-            paddingRight: `${trailingPad}px`,
             textAlign: "left",
             direction: "ltr",
             unicodeBidi: "plaintext",
@@ -822,7 +888,7 @@ export function SearchButtonWidget({
                 setActive(-1);
                 inputRef.current?.focus();
               }}
-              className="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none focus:ring-0"
+              className="shrink-0 rounded-[6px] p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <LucideIcons.X className="w-3.5 h-3.5" />
             </button>
@@ -830,8 +896,8 @@ export function SearchButtonWidget({
           <button
             type="button"
             aria-label={t("search")}
-            onMouseDown={(e) => {
-              e.preventDefault();
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
               if (hasQuery) {
                 addRecentSearch(q);
                 setFocused(false);
@@ -840,7 +906,7 @@ export function SearchButtonWidget({
                 inputRef.current?.focus();
               }
             }}
-            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:outline-none`}
+            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground`}
           >
             <LucideIcons.Search className="w-[18px] h-[18px]" aria-hidden />
           </button>
@@ -876,7 +942,7 @@ export function SearchButtonWidget({
             data-voice-unsupported={voiceSupported ? undefined : ""}
             inert={hideVoice}
             style={hideVoice ? { visibility: "hidden" } : undefined}
-            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:outline-none`}
+            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground`}
           >
             {voiceListening && voiceKit ? (
               <voiceKit.VoiceListeningIndicator />
@@ -889,11 +955,13 @@ export function SearchButtonWidget({
 
       {showPopover && (
         <div
+          ref={keepPanelInside}
+          // Mysz nie zabiera polu fokusu; przyciski działają w `onClick`, więc i z klawiatury.
+          onMouseDown={(e) => e.preventDefault()}
           className="builder-search-megabox absolute left-0 right-0 top-[calc(100%+10px)] z-[70] origin-top overflow-hidden rounded-[14px] border border-border/80 bg-popover/95 text-popover-foreground shadow-[0_24px_70px_-18px_rgba(0,0,0,0.28),0_10px_30px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.06] backdrop-blur-2xl animate-in fade-in-0 zoom-in-[0.99] slide-in-from-top-1 duration-200"
           style={{
             fontFamily:
               '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
-            minWidth: "min(720px, 94vw)",
           }}
         >
           {/* ============= Tabs (mega-box category filter) ============= */}
@@ -901,7 +969,7 @@ export function SearchButtonWidget({
             <div
               role="tablist"
               aria-label={t("categories")}
-              className="flex items-center gap-1.5 border-b border-border/50 bg-muted/50 px-3 py-2"
+              className="flex flex-wrap items-center gap-1.5 border-b border-border/50 bg-muted/50 px-3 py-2"
             >
               {(["all", ...bucketOrder] as const).map((k) => {
                 const count =
@@ -915,12 +983,11 @@ export function SearchButtonWidget({
                     role="tab"
                     aria-selected={isActive}
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onClick={() => {
                       setTab(k);
                       setActive(-1);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-medium leading-none transition-all ${
+                    className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[10px] font-medium leading-none transition-all ${
                       isActive
                         ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
                         : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
@@ -942,7 +1009,10 @@ export function SearchButtonWidget({
             </div>
           )}
 
-          <div className="max-h-[min(520px,70vh)] overflow-y-auto overscroll-contain">
+          <div
+            data-search-results=""
+            className="max-h-[min(520px,70vh)] overflow-y-auto overscroll-contain"
+          >
             {/* ============= Ostatnie wyszukiwania (puste pole) ============= */}
             {showRecent && (
               <div className="border-b border-border/40 bg-muted/20 px-4 py-3">
@@ -953,10 +1023,10 @@ export function SearchButtonWidget({
                   </span>
                   <button
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onClick={() => {
                       clearRecentSearches();
                       setRecent([]);
+                      inputRef.current?.focus();
                     }}
                     className="shrink-0 text-[10px] font-medium text-muted-foreground transition-colors hover:text-[var(--brand)]"
                   >
@@ -968,14 +1038,13 @@ export function SearchButtonWidget({
                     <button
                       key={term}
                       type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
+                      onClick={() => {
                         setQ(term);
                         addRecentSearch(term);
                         setFocused(false);
                         navigateToHref(`/search?q=${encodeURIComponent(term)}`);
                       }}
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-1.5 text-[11px] leading-none text-foreground transition-all hover:border-[var(--brand)] hover:bg-[color-mix(in_oklab,var(--brand)_7%,transparent)] hover:text-[var(--brand-ink)]"
+                      className="group inline-flex items-center gap-1.5 rounded-[6px] border border-border/60 bg-background px-2.5 py-1.5 text-[11px] leading-none text-foreground transition-all hover:border-[var(--brand)] hover:bg-[color-mix(in_oklab,var(--brand)_7%,transparent)] hover:text-[var(--brand-ink)]"
                     >
                       <LucideIcons.Clock
                         className="w-3 h-3 shrink-0 text-muted-foreground/70 group-hover:text-[var(--brand)]"
@@ -1064,7 +1133,9 @@ export function SearchButtonWidget({
                                 aria-selected={isActive}
                                 tabIndex={-1}
                                 onClick={goToResult}
-                                onMouseEnter={() => setActive(i)}
+                                // Nie `mouseenter`: lista przewinięta strzałką jedzie pod
+                                // nieruchomą myszą, która cofałaby zaznaczenie do siebie.
+                                onMouseMove={() => setActive(i)}
                                 className={`group relative mx-1.5 flex items-center gap-3 rounded-[10px] px-3 py-2 text-[12px] leading-[1.45] transition-all ${
                                   isActive
                                     ? "bg-[color-mix(in_oklab,var(--brand)_10%,transparent)] text-foreground"
@@ -1079,53 +1150,45 @@ export function SearchButtonWidget({
                                   }`}
                                   style={{ backgroundColor: "var(--brand)" }}
                                 />
-                                {it.kind === "author" && it.id && authorAvatars[it.id] ? (
-                                  <img
-                                    src={buildAvatarSrc(authorAvatars[it.id] as string, 32)}
-                                    srcSet={
-                                      buildAvatarSrcSet(authorAvatars[it.id] as string, 32) ||
-                                      undefined
-                                    }
-                                    alt=""
-                                    aria-hidden
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-8 w-8 shrink-0 rounded-[9px] border border-border/60 object-cover"
-                                  />
-                                ) : (
-                                  <span
-                                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-all ${
-                                      isActive
-                                        ? "border-transparent"
-                                        : "border-border/60 bg-background/60 group-hover:border-border"
-                                    }`}
-                                    style={
-                                      isActive
-                                        ? {
-                                            backgroundColor:
-                                              "color-mix(in oklab, var(--brand) 16%, transparent)",
-                                          }
-                                        : undefined
-                                    }
-                                  >
-                                    <Icon
-                                      className="h-4 w-4"
-                                      aria-hidden
-                                      style={{
-                                        color: isActive
-                                          ? "var(--brand)"
-                                          : "var(--muted-foreground)",
-                                      }}
-                                    />
-                                  </span>
-                                )}
+                                <PersonPhoto
+                                  src={it.kind === "author" && it.id ? authorAvatars[it.id] : ""}
+                                  px={32}
+                                  className="h-8 w-8 shrink-0 rounded-[9px] border border-border/60 object-cover"
+                                  fallback={
+                                    <span
+                                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-all ${
+                                        isActive
+                                          ? "border-transparent"
+                                          : "border-border/60 bg-background/60 group-hover:border-border"
+                                      }`}
+                                      style={
+                                        isActive
+                                          ? {
+                                              backgroundColor:
+                                                "color-mix(in oklab, var(--brand) 16%, transparent)",
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      <Icon
+                                        className="h-4 w-4"
+                                        aria-hidden
+                                        style={{
+                                          color: isActive
+                                            ? "var(--brand)"
+                                            : "var(--muted-foreground)",
+                                        }}
+                                      />
+                                    </span>
+                                  }
+                                />
                                 <span className="min-w-0 flex-1 truncate font-medium">
                                   {itemLabel(it)}
                                 </span>
                                 {kindLabel && (
                                   <span
                                     data-typography-exempt
-                                    className={`search-kind-label hidden shrink-0 items-center rounded-full px-1.5 py-px font-semibold uppercase sm:inline-flex ${
+                                    className={`search-kind-label hidden shrink-0 items-center rounded-[6px] px-1.5 py-px font-semibold uppercase sm:inline-flex ${
                                       isActive ? "text-[var(--brand-ink)]" : "text-muted-foreground"
                                     }`}
                                     style={{
@@ -1198,8 +1261,7 @@ export function SearchButtonWidget({
                     type="button"
                     title={hint[lang]}
                     aria-label={`${label[lang]}: ${hint[lang]}`}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onClick={() => {
                       const el = inputRef.current;
                       if (!el) return;
                       const start = el.selectionStart ?? q.length;
@@ -1212,7 +1274,7 @@ export function SearchButtonWidget({
                         el.setSelectionRange(pos, pos);
                       });
                     }}
-                    className="search-operator-button inline-flex items-center rounded-full border border-border/60 bg-background px-2 py-0.5 font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    className="search-operator-button inline-flex items-center rounded-[6px] border border-border/60 bg-background px-2 py-0.5 font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
                   >
                     {label[lang]}
                   </button>

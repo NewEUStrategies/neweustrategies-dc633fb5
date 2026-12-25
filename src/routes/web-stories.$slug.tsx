@@ -224,7 +224,7 @@ function WebStorySinglePage() {
         )}
         <div className="absolute inset-0 bg-black/30" />
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="px-5 py-2 rounded-full bg-white text-black font-medium text-sm">
+          <span className="px-5 py-2 rounded-[6px] bg-white text-black font-medium text-sm">
             {lang === "en" ? "Play story" : "Odtwórz historię"}
           </span>
         </div>

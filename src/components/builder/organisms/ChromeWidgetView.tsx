@@ -44,10 +44,8 @@ import { WidgetView as ServerWidgetView } from "./WidgetView";
 import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
-import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss, safeUrl } from "@/lib/sanitizePure";
-import { useInView } from "@/hooks/use-in-view";
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { hoverCss } from "@/lib/builder/hoverCss";
+import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss } from "@/lib/sanitizePure";
+import { CURSOR_ONLY, hoverCss, inheritTextColorCss } from "@/lib/builder/hoverCss";
 import {
   cssAttributeValue,
   normalizeTypographyGapPx,
@@ -69,26 +67,37 @@ import { hashStyleInput, readStyleSnapshot } from "@/lib/theme/styleSnapshot";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 import { useLcpImage } from "@/lib/builder/aboveFold";
 import { resolveGlobalWidgetInstance, useGlobalWidgetNode } from "@/lib/builder/globalWidgets";
-import { processWidgetFootnotes } from "@/lib/footnotes";
+import { overlayWidgetFootnotes, type Footnote } from "@/lib/footnotes";
+import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
 import { useTheme } from "@/components/ThemeProvider";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
-import { AppLink } from "@/components/atoms/AppLink";
+import { LinkOrText } from "@/components/atoms/LinkOrText";
 import { asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
+import { besideText } from "@/lib/content-model/tileGrid";
+import { realHref } from "@/lib/content/linkAddress";
+import { BRAND, BRAND_INK, inkOn, readableForeground } from "@/lib/a11y/contrast";
+import { ownColor } from "@/lib/theme/ownColor";
 import {
   styleToCSS,
   getWidgetFrameStyle,
   hiddenOnDevice,
   COMPACT_WIDGET_TYPES,
+  FILL_COLUMN_WIDGETS,
+  MEDIA_WIDGETS,
+  WIDE_UNLESS_ALIGNED_WIDGETS,
+  keepsFullWidth,
   getStr,
   getNum,
+  NEWSLETTER_ICON_LABEL,
   normalizeNewsletterVariant,
 } from "./widget-view/frame";
-import { MOTION_INITIAL, MOTION_FINAL } from "./widget-view/motion";
+import { useEnterMotion } from "./widget-view/useEnterMotion";
 import {
   Editable,
   NewsletterForm as NewsletterFormLive,
   RichHtmlView,
 } from "./widget-view/lazyWidgets";
+import { NewsletterTrigger } from "./widget-view/NewsletterTrigger";
 import { MegaMenu, type MegaMenuConfig } from "@/components/megaMenu/MegaMenu";
 import { SiteMenu } from "@/components/menu/SiteMenu";
 import { renderSimpleWidget, ResizableBox } from "./widget-view/SimpleWidgets";
@@ -124,6 +133,24 @@ export interface WidgetViewProps {
  * `[data-newsletter-preview]`. Prop przekazujemy już teraz, bo jest opcjonalny,
  * więc typuje się i przed, i po scaleniu.
  */
+interface HeadingSize {
+  readonly fontSize: string;
+  readonly lineHeight: string | number;
+}
+
+/**
+ * Pole „Rozmiar" widgetu „Nagłówek": skala nagłówków z Opcji motywu. Styl stoi
+ * na elemencie, bo klasy rozmiaru przegrywają z regułami nagłówków z arkusza
+ * (`duży`, `bardzo duży` i `największy` dawały jeden rozmiar, mniejszy od średniego).
+ */
+const HEADING_SIZES: Readonly<Record<string, HeadingSize>> = {
+  sm: { fontSize: "var(--fs-h5, 18px)", lineHeight: "var(--lh-h5, 1.4)" },
+  md: { fontSize: "var(--fs-h3, 26px)", lineHeight: "var(--lh-h3, 1.25)" },
+  lg: { fontSize: "var(--fs-h2, 34px)", lineHeight: "var(--lh-h2, 1.2)" },
+  xl: { fontSize: "var(--fs-h1, 44px)", lineHeight: "var(--lh-h1, 1.15)" },
+  display: { fontSize: "calc(var(--fs-h1, 44px) * 1.4)", lineHeight: 1.1 },
+};
+
 type NewsletterLiveProps = React.ComponentProps<typeof NewsletterFormLive> & {
   previewMode?: boolean;
 };
@@ -132,31 +159,23 @@ const NewsletterFormPreviewable: React.ComponentType<NewsletterLiveProps> = News
 /**
  * Konfiguracja przekazywana do `NewsletterForm`.
  *
- * Panel newslettera ma DWA pola opisujące tę samą rzecz: `placeholder`
- * ("Placeholder pola email", stare) oraz `emailPlaceholder` ("Placeholder:
- * E-mail", z bloku pól). Formularz czyta wyłącznie to drugie, więc pierwsze
- * działało tylko w atrapie buildera. Mapujemy je jako fallback, dzięki czemu
- * ustawienie działa po obu stronach bez migracji dokumentów.
+ * Podpowiedź pola e-mail zapisywały kiedyś dwa ustawienia: `placeholder` i
+ * `emailPlaceholder`. Panel ma dziś jedno (drugie), a formularz czyta stary klucz,
+ * gdy nowego nie ma - strony sprzed zmiany nie wymagają migracji.
+ *
+ * Tytuł wpisany nowemu widgetowi to etykieta ikony. W formularzu nie jest niczyim
+ * wyborem, więc zostaje tam nagłówek z ustawień newslettera.
  */
 function newsletterFormConfig(content: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const cfg: Record<string, unknown> = { ...content };
   for (const lg of ["pl", "en"] as const) {
-    const explicit = asStr(cfg[`emailPlaceholder_${lg}`]).trim();
-    const legacy = asStr(cfg[`placeholder_${lg}`]).trim();
+    if (cfg[`title_${lg}`] === NEWSLETTER_ICON_LABEL[lg]) delete cfg[`title_${lg}`];
+    const explicit = asStr(content[`emailPlaceholder_${lg}`]).trim();
+    const legacy = asStr(content[`placeholder_${lg}`]).trim();
     if (!explicit && legacy) cfg[`emailPlaceholder_${lg}`] = legacy;
   }
   return cfg;
 }
-
-const EASING_MAP: Record<string, string> = {
-  ease: "ease",
-  "ease-in": "ease-in",
-  "ease-out": "ease-out",
-  "ease-in-out": "ease-in-out",
-  linear: "linear",
-  spring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-  bounce: "cubic-bezier(0.68, -0.55, 0.27, 1.55)",
-};
 
 /**
  * Nakładka WIDGETU GLOBALNEGO: żywy rekord (synchronizowany między stronami)
@@ -184,15 +203,31 @@ function useGlobalWidgetOverlay(instanceNode: WidgetNode, lang: Lang, editable: 
   // Overlay stomps the pre-processed snapshot with the raw live record, więc
   // [fn]…[/fn] w globalnym widgecie znika po hydratacji jeśli tu nie
   // przepuścimy tego przez ten sam silnik przypisów, którego używa
-  // prepareContentForRender. Numeracja jest per-widget (globalne widgety są
-  // reużywalne między stronami, więc nie mogą uczestniczyć w licznikach
-  // dokumentowych) - marker + tooltip w atrybucie title wystarczy do UX.
+  // prepareContentForRender. Noty pokazuje `GlobalWidgetFootnotes`.
   // Jeden `useMemo` na całość: węzeł zachowuje tożsamość między renderami,
   // więc `memo` leniwego dyspozytora niżej nie pęka przy każdym renderze.
   return useMemo(() => {
-    const overlaid = resolveGlobalWidgetInstance(instanceNode, globalData, editable);
-    return globalData && !editable ? processWidgetFootnotes(overlaid, lang).widget : overlaid;
+    const widget = resolveGlobalWidgetInstance(instanceNode, globalData, editable);
+    return globalData && !editable
+      ? overlayWidgetFootnotes(widget, instanceNode, lang)
+      : { widget, notes: [] };
   }, [instanceNode, globalData, editable, lang]);
+}
+
+const FootnoteTooltips = lazy(() =>
+  import("@/components/Footnotes").then((m) => ({ default: m.FootnoteTooltips })),
+);
+
+/** Dymki przypisów żywego rekordu; gdy ich moduł się nie pobierze, widget zostaje. */
+function GlobalWidgetFootnotes({ owner, notes }: { owner: string; notes: Footnote[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <RenderErrorBoundary label={`footnotes:${owner}`} fallback={null}>
+      <Suspense fallback={null}>
+        <FootnoteTooltips owner={owner} notes={notes} />
+      </Suspense>
+    </RenderErrorBoundary>
+  );
 }
 
 /**
@@ -299,41 +334,7 @@ export function useWidgetFrame({
   const baseStyle = styleToCSS(node.style, device, effectiveMode);
   const cls = sanitizeCssClass(node.advanced?.cssClass) ?? "";
   const htmlId = sanitizeHtmlId(node.advanced?.htmlId);
-  // prefers-reduced-motion disables enter animations entirely (final state
-  // renders immediately). The hook returns false during SSR + first client
-  // render, so hydration stays byte-identical and the flip happens one commit
-  // after mount - before the IntersectionObserver would have fired anyway.
-  const animation = node.advanced?.animation;
-  const hasAnimation = !!animation && animation !== "none";
-  const reducedMotion = usePrefersReducedMotion(hasAnimation);
-  const motion = !reducedMotion && hasAnimation ? animation : undefined;
-
-  const { ref: motionRef, inView } = useInView<HTMLDivElement>({
-    enabled: !!motion,
-    once: node.advanced?.animationOnce !== false,
-  });
-
-  const dur = node.advanced?.animationDuration ?? 600;
-  const delay = node.advanced?.animationDelay ?? 0;
-  const dist = node.advanced?.animationDistance ?? 24;
-  const ease = EASING_MAP[node.advanced?.animationEasing ?? "ease-out"] ?? "ease-out";
-  const motionStyle: CSSProperties = motion
-    ? (() => {
-        // Narrow transition/will-change to the properties this preset actually
-        // animates - a plain fade must not force filter/clip-path compositing
-        // layers on every widget, and will-change is released once revealed.
-        const initial = MOTION_INITIAL[motion]?.(dist) ?? {};
-        const props = ["opacity"];
-        if ("transform" in initial) props.push("transform");
-        if ("filter" in initial) props.push("filter");
-        if ("clipPath" in initial) props.push("clip-path");
-        return {
-          ...(inView ? MOTION_FINAL : initial),
-          transition: props.map((p) => `${p} ${dur}ms ${ease} ${delay}ms`).join(", "),
-          willChange: inView ? undefined : props.join(", "),
-        };
-      })()
-    : {};
+  const motion = useEnterMotion<HTMLDivElement>(node.advanced);
 
   const scopedCss = scopeCustomCss(node.advanced?.customCss, node.id);
   const hover = hoverCss(node.id, node.style, device, effectiveMode);
@@ -370,10 +371,7 @@ export function useWidgetFrame({
     const sel = `[data-w-id="${node.id}"]`;
     const rules: string[] = [];
     if (widgetTextColor) {
-      rules.push(
-        `${sel}, ${sel} *:not(svg):not(path):not([data-keep-color]) { color: ${widgetTextColor} !important; }`,
-      );
-      rules.push(`${sel} svg:not([data-keep-color]) { color: ${widgetTextColor}; }`);
+      rules.push(`${sel}{color:${widgetTextColor} !important}${inheritTextColorCss(sel)}`);
     }
     if (widgetBgColor) {
       rules.push(`${sel} { background: ${widgetBgColor} !important; }`);
@@ -388,11 +386,9 @@ export function useWidgetFrame({
     if (iconHover) {
       // Trigger on the closest interactive ancestor (a, button, [role=button])
       // or directly on the icon container.
+      const icon = ":is(svg,.cms-icon):not([data-keep-color])";
       rules.push(
-        `${sel} :is(a,button,[role="button"]):hover :is(svg,.cms-icon):not([data-keep-color]){color:${iconHover} !important;}`,
-      );
-      rules.push(
-        `${sel} :is(svg,.cms-icon):not([data-keep-color]):hover{color:${iconHover} !important;}`,
+        `${CURSOR_ONLY}{${sel} :is(a,button,[role="button"]):hover ${icon},${sel} ${icon}:hover{color:${iconHover} !important;}}`,
       );
     }
     if (iconActive) {
@@ -428,12 +424,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
   );
 
   const isImage = node.type === "image";
-  const isMedia =
-    isImage ||
-    node.type === "slider" ||
-    node.type === "video" ||
-    node.type === "gallery" ||
-    node.type === "map";
+  const isMedia = MEDIA_WIDGETS.has(node.type);
   const resolvedFrameHeight = getWidgetFrameStyle(node, device).height;
   const fillsExplicitFrameHeight =
     resolvedFrameHeight !== undefined && resolvedFrameHeight !== "auto";
@@ -463,6 +454,8 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           ? "flex-start"
           : undefined;
   const hasInnerShell = Boolean(innerMaxWidth || innerGap || innerAlignItems);
+  const fillsColumn = FILL_COLUMN_WIDGETS.has(node.type);
+  const wideUnlessAligned = WIDE_UNLESS_ALIGNED_WIDGETS.has(node.type);
   const innerShellStyle: CSSProperties | undefined = hasInnerShell
     ? {
         display: "flex",
@@ -472,7 +465,9 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         marginInline: advContentAlign === "center" ? "auto" : undefined,
         marginLeft: advContentAlign === "end" ? "auto" : undefined,
         marginRight: advContentAlign === "start" ? "auto" : undefined,
-        alignItems: innerAlignItems,
+        // Treść bez własnej szerokości wypełnia powłokę. Wyrównanie przesuwa
+        // samą powłokę (marginesy wyżej), inaczej mapa zwinęłaby się do zera.
+        alignItems: fillsColumn ? undefined : innerAlignItems,
         gap: innerGap,
         minWidth: 0,
         boxSizing: "border-box",
@@ -504,6 +499,10 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
   const isSearchButton = node.type === "search-button";
   const needsAlignShrinkWrap =
     Boolean(styleAlignItems) && !innerShellStyle && !isStructuralWidthWidget;
+  // Domyślna etykieta sekcji zagęszcza się według własnej szerokości (`.nes-kinetic-shell`),
+  // a kontener zapytań nie zna szerokości swojej treści. Zwinięta do treści miałaby zero pikseli,
+  // więc przy wybranym wyrównaniu mierzy za nią ramka widgetu.
+  const frameMeasuresLabel = node.type === "section-label" && needsAlignShrinkWrap;
   const alignShrinkWrapStyle: CSSProperties | undefined = needsAlignShrinkWrap
     ? {
         alignSelf: styleAlignItems,
@@ -511,11 +510,12 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         // with absolutely positioned children. Shrink-to-content collapses
         // that box until an image/text arrives, shifting everything below it.
         // Explicit contentMaxWidth is still handled by innerShellStyle above.
-        width: isSearchButton || isMedia ? "100%" : "auto",
+        width: keepsFullWidth(node.type) ? "100%" : "auto",
         maxWidth: "100%",
         minWidth: 0,
         display: "flex",
         flexDirection: "column",
+        ...(frameMeasuresLabel ? { "--nes-label-box": "normal" } : {}),
       }
     : undefined;
 
@@ -541,12 +541,20 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         // zdejmuje clip od pierwszej klatki (`@/lib/builder/searchOverflow`).
         data-search-overflow={searchOverflowAttr(isSearchButton)}
         data-typography-gap-active={typeof activeGapPx === "number" ? "1" : undefined}
-        ref={motion ? motionRef : undefined}
+        data-own-surface={widgetBgColor ? "" : undefined}
+        ref={motion.ref}
         className={`text-foreground ${cls}`.trim()}
         style={{
           display: "flex",
           flexDirection: "column",
-          alignItems: styleAlignItems ?? "center",
+          // Powłoka treści o ograniczonej szerokości też wymaga wyrównania.
+          alignItems:
+            styleAlignItems ??
+            (innerShellStyle || !(fillsColumn || wideUnlessAligned)
+              ? "var(--nes-col-align, center)"
+              : fillsColumn
+                ? "stretch"
+                : "var(--nes-col-align, stretch)"),
           justifyContent: isCompactWidget ? "center" : "flex-start",
           width: "100%",
           minWidth: 0,
@@ -555,6 +563,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           height: isMedia && !fillsExplicitFrameHeight ? "auto" : "100%",
           maxWidth: isImage ? "none" : "100%",
           boxSizing: "border-box",
+          containerType: frameMeasuresLabel ? "inline-size" : undefined,
           overflow: isImage || isMedia || allowsFloatingChrome ? "visible" : "hidden",
           position: allowsFloatingChrome ? "relative" : undefined,
           zIndex: allowsFloatingChrome ? 30 : undefined,
@@ -565,7 +574,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           ...baseStyle,
           marginTop: 0,
           marginBottom: 0,
-          ...motionStyle,
+          ...motion.style,
         }}
       >
         {innerShellStyle ? (
@@ -573,7 +582,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
             style={
               // When "Wyrównanie treści" (contentAlign) isn't set, let the top-level
               // "Wyrównanie" dropdown drive the inner shell alignment too.
-              innerAlignItems || !styleAlignItems
+              innerAlignItems || !styleAlignItems || fillsColumn
                 ? innerShellStyle
                 : { ...innerShellStyle, alignItems: styleAlignItems }
             }
@@ -644,14 +653,20 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       // (bez wysyłki do bazy).
       const tKey = `title_${lang}`;
       const title = pickI18n(c, "title", lang) || "Newsletter";
-      const variant = normalizeNewsletterVariant(getStr(c, "variant") || "icon");
+      const variant = normalizeNewsletterVariant(c.variant);
+      const dialogProps = {
+        title,
+        lang,
+        source: `widget:${node.id}`,
+        config: newsletterFormConfig(c),
+      };
       const iconName = getStr(c, "iconName") || "Mail";
       // Nazwa z wybieraka ikon (kebab-case) też się renderuje; pudełko `w-5 h-5`.
       const IconCmp = contentIcon(iconName, LucideIcons.Mail, 20);
 
       // Warianty kompaktowe nie mają formularza - to sam trigger. Tu inline
-      // edycja tytułu jest możliwa i zostaje. Publicznie trigger jest kotwicą,
-      // w kanwie zwykłym elementem (klik nie może nawigować po edytorze).
+      // edycja tytułu jest możliwa i zostaje. Publicznie trigger otwiera okienko
+      // z formularzem, w kanwie jest zwykłym elementem (klik zaznacza widget).
       if (variant === "minimal") {
         const minimalCls =
           "inline-flex items-center text-sm font-medium leading-none border-b border-dashed border-foreground/30";
@@ -665,13 +680,18 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
               className={minimalCls}
               placeholder="Newsletter…"
             />
-          ) : (
-            <span
-              style={compactRowStyle}
-              className={`${minimalCls} hover:border-brand transition cursor-pointer`}
-            >
+          ) : editable ? (
+            <span style={compactRowStyle} className={minimalCls}>
               {title}
             </span>
+          ) : (
+            <NewsletterTrigger
+              {...dialogProps}
+              style={compactRowStyle}
+              className={`${minimalCls} hover:border-brand transition`}
+            >
+              {title}
+            </NewsletterTrigger>
           ),
         );
       }
@@ -728,15 +748,14 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           );
         }
         return wrap(
-          <a
-            href="#newsletter"
+          <NewsletterTrigger
+            {...dialogProps}
             className={triggerCls}
             style={{ ...compactRowStyle, ...(withLabel ? {} : (tileStyle ?? {})) }}
-            title={title}
-            aria-label={withLabel ? undefined : title}
+            iconOnly={!withLabel}
           >
             {triggerInner}
-          </a>,
+          </NewsletterTrigger>,
         );
       }
 
@@ -745,8 +764,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         <NewsletterFormPreviewable
           lang={lang}
           variant={variant === "inline" ? "inline" : "card"}
-          source={`widget:${node.id}`}
-          widgetConfig={newsletterFormConfig(c)}
+          source={dialogProps.source}
+          widgetConfig={dialogProps.config}
           previewMode={editable}
         />
       );
@@ -776,34 +795,19 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const subtitle = pickI18n(c, "subtitle", lang);
       const tag = (getStr(c, "tag") || "h2") as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
       const variant = getStr(c, "variant") || "default";
-      // Rozróżniamy "user nic nie ustawił" od "user wybrał md" - fallback do
-      // globalnych ustawień Theme Design (superadmin) tylko gdy pole jest puste.
-      const sizePresetRaw = getStr(c, "sizePreset");
-      const sizePreset = sizePresetRaw || "md";
+      // Bez wyboru obowiązuje „Post title" z Theme Design, a nie rozmiar średni.
+      const preset = getStr(c, "sizePreset");
+      const presetSize = Object.hasOwn(HEADING_SIZES, preset) ? HEADING_SIZES[preset] : undefined;
       const sizePx = getNum(c, "sizePx", 0);
       const titleWeight = getStr(c, "titleWeight");
       const subtitleSizePx = getNum(c, "subtitleSizePx", 0);
       const subtitleWeight = getStr(c, "subtitleWeight");
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const iconName = getStr(c, "iconName");
       const iconPos = getStr(c, "iconPosition") || "left";
-      const usePx = sizePx > 0;
-      // Jeśli widget nie ma własnego sizePx ANI preset nie jest wybrany
-      // ręcznie, dziedziczymy globalny "Post title" z Theme Design.
-      const useGlobalTitle = !usePx && !sizePresetRaw;
-      const sizeCls =
-        usePx || useGlobalTitle
-          ? ""
-          : sizePreset === "sm"
-            ? "text-xl"
-            : sizePreset === "lg"
-              ? "text-4xl"
-              : sizePreset === "xl"
-                ? "text-5xl"
-                : sizePreset === "display"
-                  ? "text-6xl md:text-7xl"
-                  : "text-3xl";
+      const chosenSize: HeadingSize | undefined =
+        sizePx > 0 ? { fontSize: `${sizePx}px`, lineHeight: 1.1 } : presetSize;
       const gradientFrom = getStr(c, "gradientFrom");
       const gradientTo = getStr(c, "gradientTo");
       const gradientAngle = getNum(c, "gradientAngle", 90);
@@ -813,27 +817,31 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const variantCls =
         variant === "gradient"
           ? customGradient
-            ? "bg-clip-text text-transparent"
+            ? "bg-clip-text"
             : "text-gradient-brand"
           : variant === "outlined"
-            ? "[-webkit-text-stroke:1px_currentColor] text-transparent"
+            ? "[-webkit-text-stroke:1px_currentColor]"
             : variant === "highlight"
               ? `${highlightColor ? "" : "decoration-brand"} decoration-4 underline-offset-4 underline`
-              : variant === "uppercase"
-                ? "uppercase tracking-widest"
-                : variant === "serif"
-                  ? "font-serif"
-                  : "";
-      const headCls = `font-display ${sizeCls} ${variantCls}`.trim();
+              : variant === "serif"
+                ? "font-serif"
+                : "";
+      const headCls = `font-display ${variantCls}`.trim();
       const headStyle: React.CSSProperties = {
-        ...(usePx
-          ? { fontSize: `${sizePx}px`, lineHeight: 1.1 }
-          : useGlobalTitle
-            ? { fontSize: "var(--td-pt-size, 15px)", lineHeight: "var(--td-pt-lh, 1.3)" }
-            : {}),
+        ...(chosenSize
+          ? { ...chosenSize, ["--cms-heading-size" as string]: chosenSize.fontSize }
+          : { fontSize: "var(--td-pt-size, 15px)", lineHeight: "var(--td-pt-lh, 1.3)" }),
         fontWeight: (titleWeight
           ? titleWeight
           : "var(--td-pt-weight, 600)") as React.CSSProperties["fontWeight"],
+        // W stylu, nie klasą: reguły tytułów motywu ustawiają kolor i wielkość
+        // liter poza warstwami CSS, więc klasy narzędziowe przegrywały.
+        ...(variant === "gradient" || variant === "outlined"
+          ? { WebkitTextFillColor: "transparent" }
+          : {}),
+        ...(variant === "uppercase"
+          ? { textTransform: "uppercase" as const, letterSpacing: "0.1em" }
+          : {}),
         ...(customGradient
           ? {
               backgroundImage: `linear-gradient(${gradientAngle}deg, ${gradientFrom}, ${gradientTo})`,
@@ -870,9 +878,9 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       );
       const titleRow = (
         <span
-          className={`inline-flex items-center gap-2 ${iconPos === "right" ? "flex-row-reverse" : ""}`}
+          className={`inline-flex max-w-full items-center gap-2 ${iconPos === "right" ? "flex-row-reverse" : ""}`}
         >
-          {Icon && <Icon size={28} className="opacity-80" />}
+          {Icon && <Icon size={28} className="shrink-0 opacity-80" />}
           <span className="contents">{inner}</span>
         </span>
       );
@@ -886,22 +894,25 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           ? subtitleWeight
           : "var(--td-pe-weight, 400)") as React.CSSProperties["fontWeight"],
       };
+      // Bez treści nie ma czego publikować: pusty <h2> psuje spis nagłówków
+      // czytnika ekranu, a link bez nazwy jest nie do użycia.
+      const hasTitle = Boolean(text.trim() || Icon);
+      if (!canEdit && !hasTitle && !subtitle) return wrap(null);
       const block = (
-        <div className="space-y-1">
-          {href ? (
-            <AppLink
-              href={href}
-              target={target}
-              rel={target === "_blank" ? "noopener noreferrer" : undefined}
-              className="hover:opacity-80 transition"
-            >
+        <div className="max-w-full">
+          {href && hasTitle ? (
+            <LinkOrText href={href} target={target} className="hover:opacity-80 transition">
               {titleRow}
-            </AppLink>
-          ) : (
+            </LinkOrText>
+          ) : hasTitle || canEdit ? (
             titleRow
-          )}
+          ) : null}
           {subtitle && (
-            <p className="text-muted-foreground" style={subtitleStyle}>
+            <p
+              className="text-muted-foreground"
+              style={subtitleStyle}
+              data-typography-gap-target={hasTitle || canEdit ? "" : undefined}
+            >
               {subtitle}
             </p>
           )}
@@ -922,7 +933,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       // - marker na zewnątrz (list-style-position: outside) + pl-5 (marker poza kolumną tekstu, jedno spójne wcięcie)
       // - zagnieżdżone listy: bez dodatkowego pl (dziedziczą pl-5 z reguły ogólnej),
       //   zmienia się tylko kształt markera (circle/lower-alpha).
-      const proseCls = `cms-rich-content cms-elementor-richtext prose prose-sm max-w-none [&_*]:text-inherit [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 [&_h2]:font-semibold [&_h3]:font-semibold [&_a]:underline ${dropCap ? "first-letter:float-left first-letter:text-5xl first-letter:font-display first-letter:mr-2 first-letter:leading-none" : ""}`;
+      const proseCls = `cms-rich-content cms-elementor-richtext prose prose-sm max-w-full break-words [&_*]:text-inherit [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 [&_h2]:font-semibold [&_h3]:font-semibold [&_a]:underline ${cols > 1 ? "cms-text-columns" : ""} ${dropCap ? "first-letter:float-left first-letter:text-5xl first-letter:font-display first-letter:mr-2 first-letter:leading-none" : ""}`;
       const colStyle =
         cols > 1 ? ({ columnCount: cols, columnGap: "1.5rem" } as CSSProperties) : undefined;
       // Multi-paragraph HTML (po Enterze pojawia się kolejny <p>) MUSI zachować
@@ -950,7 +961,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
     case "button": {
       const key = `label_${lang}`;
       const label = pickI18n(c, "label", lang);
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const variant = getStr(c, "variant") || "primary";
       const size = getStr(c, "size") || "md";
@@ -970,7 +981,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           : variant === "ghost"
             ? "hover:bg-muted"
             : variant === "gradient"
-              ? "bg-gradient-brand text-white hover:opacity-90"
+              ? "bg-gradient-brand text-brand-foreground hover:opacity-90"
               : variant === "soft"
                 ? "bg-brand/10 text-brand hover:bg-brand/20"
                 : variant === "link"
@@ -983,7 +994,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           : size === "lg"
             ? "px-7 py-3 text-base"
             : "px-3.5 py-2 text-xs";
-      const cls = `inline-flex items-center justify-center gap-2 rounded-md font-medium leading-none transition ${fullWidth ? "w-full" : "w-auto"} h-full ${sizeCls} ${variantCls} ${iconPos === "right" ? "flex-row-reverse" : ""}`;
+      // `cms-button`: link-przycisk nie bierze koloru linków z treści artykułu.
+      const cls = `${variant === "link" ? "" : "cms-button "}inline-flex items-center justify-center gap-2 rounded-[6px] font-medium leading-none transition ${fullWidth ? "w-full" : "w-auto"} h-full ${sizeCls} ${variantCls} ${iconPos === "right" ? "flex-row-reverse" : ""}`;
       const btnGradFrom = getStr(c, "gradientFrom");
       const btnGradTo = getStr(c, "gradientTo");
       const btnGradAngle = getNum(c, "gradientAngle", 90);
@@ -993,18 +1005,23 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const btnStyle: React.CSSProperties = {};
       if (variant === "gradient" && btnGradFrom && btnGradTo) {
         btnStyle.backgroundImage = `linear-gradient(${btnGradAngle}deg, ${btnGradFrom}, ${btnGradTo})`;
+        btnStyle.color = readableForeground(btnGradFrom, "#ffffff");
       }
       if (btnBgColor && (variant === "primary" || variant === "soft" || variant === "outline")) {
         btnStyle.backgroundColor = btnBgColor;
+        // Bez wybranego koloru napis sam dobiera się do własnego tła; wariant „soft”
+        // zachowuje napis w kolorze marki. Obrys nie ma własnego koloru napisu.
+        if (variant !== "soft") {
+          btnStyle.color = inkOn(btnBgColor, variant === "primary" ? BRAND_INK : "");
+        }
       }
-      if (btnTextColor && variant !== "gradient") {
-        btnStyle.color = btnTextColor;
-      }
+      if (btnTextColor) btnStyle.color = btnTextColor;
       if (btnBorderColor && variant === "outline") {
         btnStyle.borderColor = btnBorderColor;
       }
       const hasBtnStyle = Object.keys(btnStyle).length > 0;
       const Icon = iconName ? contentIcon(iconName, null, 14) : null;
+      if (!canEdit && !label.trim() && !Icon) return wrap(null);
       const inner = canEdit ? (
         <span className={cls} style={hasBtnStyle ? btnStyle : undefined}>
           {Icon && <Icon size={14} />}
@@ -1016,16 +1033,16 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           />
         </span>
       ) : (
-        <AppLink
+        <LinkOrText
           href={href}
           target={target}
-          rel={target === "_blank" || href.startsWith("http") ? "noopener noreferrer" : undefined}
+          rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
           className={cls}
           style={hasBtnStyle ? btnStyle : undefined}
         >
           {Icon && <Icon size={14} />}
           {label}
-        </AppLink>
+        </LinkOrText>
       );
       const resizable = (
         <ResizableBox
@@ -1066,15 +1083,15 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
     case "nav-link": {
       const key = `label_${lang}`;
       const label = pickI18n(c, "label", lang);
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const variant = getStr(c, "variant") || "text";
       const iconName = getStr(c, "iconName");
       const variantCls =
         variant === "primary"
-          ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-brand text-brand-foreground hover:opacity-90"
+          ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-brand text-brand-foreground hover:opacity-90"
           : variant === "outline"
-            ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border hover:bg-muted"
+            ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] border border-border hover:bg-muted"
             : variant === "pill"
               ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/70"
               : variant === "underline"
@@ -1083,8 +1100,11 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const cls = `h-10 text-xs font-bold tracking-wider leading-none transition w-fit self-start justify-start ${variantCls}`;
       const iconEl = iconName ? <DynamicIcon name={iconName} size={14} /> : null;
       if (canEdit) {
+        // Znacznik jak na stronie (kolor odnośników z motywu), ale bez adresu:
+        // klik na kanwie służy do pisania.
+        const Tag = href ? "a" : "span";
         return wrap(
-          <span className={cls}>
+          <Tag className={cls}>
             {iconEl}
             <Editable
               as="span"
@@ -1092,19 +1112,20 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
               onCommit={(v) => commit(key, v)}
               placeholder="Etykieta…"
             />
-          </span>,
+          </Tag>,
         );
       }
+      if (!label.trim() && !iconEl) return wrap(null);
       return wrap(
-        <AppLink
+        <LinkOrText
           href={href}
           target={target}
-          rel={target === "_blank" || href.startsWith("http") ? "noopener noreferrer" : undefined}
+          rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
           className={cls}
         >
           {iconEl}
           {label}
-        </AppLink>,
+        </LinkOrText>,
       );
     }
     case "mega-menu": {
@@ -1126,12 +1147,12 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const title = pickI18n(c, "title", lang);
       const subtitle = pickI18n(c, "subtitle", lang);
       const cta = pickI18n(c, "cta", lang);
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const variant = getStr(c, "variant") || "default";
       const align = getStr(c, "align") || "between";
       const containerCls =
         variant === "gradient"
-          ? "bg-gradient-brand text-white rounded-xl p-8"
+          ? "bg-gradient-brand text-brand-foreground rounded-xl p-8"
           : variant === "bar"
             ? "bg-brand text-brand-foreground rounded-md py-3 px-5"
             : variant === "card"
@@ -1140,7 +1161,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const layoutCls =
         variant === "split"
           ? "flex flex-col items-start gap-4"
-          : `flex flex-col sm:flex-row gap-4 ${align === "left" ? "items-start sm:items-center" : align === "center" ? "items-center justify-center text-center" : "items-center justify-between"}`;
+          : `flex flex-wrap items-center gap-4 ${align === "left" ? "" : align === "center" ? "justify-center text-center" : "justify-between"}`;
+      const ctaTextStyle = variant === "split" ? undefined : besideText("14rem");
       const ctaWidthPx = getNum(c, "ctaWidthPx", 0);
       const ctaHeightPx = getNum(c, "ctaHeightPx", 0);
       const ctaBgFrom = getStr(c, "ctaBgFrom");
@@ -1155,12 +1177,25 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         containerStyle.backgroundImage = `linear-gradient(${ctaGradientAngle}deg, ${ctaBgFrom}, ${ctaBgTo})`;
       }
       if (variant !== "gradient" && ctaBgColor) containerStyle.backgroundColor = ctaBgColor;
-      if (ctaTextColor) containerStyle.color = ctaTextColor;
+      // Bez wybranego koloru tekst sam dobiera się do własnego tła.
+      const ownBg = variant === "gradient" ? ctaBgTo && ctaBgFrom : ctaBgColor;
+      const textColor =
+        ctaTextColor ||
+        (ownBg &&
+          readableForeground(
+            ownBg,
+            variant === "card" ? "var(--card-foreground)" : "var(--brand-foreground)",
+          ));
+      if (textColor) Object.assign(containerStyle, ownColor(textColor));
       const hasContainerStyle = Object.keys(containerStyle).length > 0;
-      const ctaBtnCls =
-        "inline-flex items-center justify-center w-full h-full bg-brand-foreground text-brand px-3.5 py-2 rounded font-medium text-xs leading-none";
+      // Rozmiar ustawiony uchwytem nosi opakowanie; bez niego przycisk ma szerokość napisu,
+      // a na telefonie całą. Rozciągnięty ściskał tytuł do kolumny po jednym słowie.
+      const ctaBtnCls = `inline-flex items-center justify-center ${canEdit || ctaWidthPx > 0 || ctaHeightPx > 0 ? "w-full h-full" : "w-full sm:w-auto sm:shrink-0"} bg-brand-foreground text-brand px-3.5 py-2 rounded-[6px] font-medium text-xs leading-none`;
       const ctaBtnStyle: React.CSSProperties = {};
-      if (ctaBtnBg) ctaBtnStyle.backgroundColor = ctaBtnBg;
+      if (ctaBtnBg) {
+        ctaBtnStyle.backgroundColor = ctaBtnBg;
+        ctaBtnStyle.color = inkOn(ctaBtnBg, BRAND);
+      }
       if (ctaBtnText) ctaBtnStyle.color = ctaBtnText;
       const hasBtnStyle = Object.keys(ctaBtnStyle).length > 0;
       const ctaInner = canEdit ? (
@@ -1173,19 +1208,21 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           placeholder="Etykieta…"
         />
       ) : (
-        <AppLink
+        <LinkOrText
           href={href}
           className={`${ctaBtnCls} hover:opacity-90 transition`}
           style={hasBtnStyle ? ctaBtnStyle : undefined}
         >
           {cta}
-        </AppLink>
+        </LinkOrText>
       );
       const ctaBtn = (
         <ResizableBox
           enabled={canEdit}
           widthPx={ctaWidthPx > 0 ? ctaWidthPx : undefined}
           heightPx={ctaHeightPx > 0 ? ctaHeightPx : undefined}
+          // Podgląd telefonu: cały wiersz, tak jak `w-full` na stronie.
+          fill={device === "mobile" && ctaHeightPx <= 0}
           onCommit={(w, h) => {
             onContentChange?.("ctaWidthPx", w);
             onContentChange?.("ctaHeightPx", h);
@@ -1195,9 +1232,13 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         </ResizableBox>
       );
       return wrap(
-        <div className={containerCls} style={hasContainerStyle ? containerStyle : undefined}>
+        <div
+          className={containerCls}
+          style={hasContainerStyle ? containerStyle : undefined}
+          data-own-color={variant !== "card" || textColor ? "" : undefined}
+        >
           <div className={layoutCls}>
-            <div className="space-y-1">
+            <div style={ctaTextStyle}>
               {canEdit ? (
                 <Editable
                   as="h3"
@@ -1207,11 +1248,18 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
                   placeholder={lang === "pl" ? "Nagłówek CTA…" : "CTA heading…"}
                 />
               ) : (
-                <h3 className="font-display text-2xl">{title}</h3>
+                title && <h3 className="font-display text-2xl">{title}</h3>
               )}
-              {subtitle && <p className="text-sm opacity-80">{subtitle}</p>}
+              {subtitle && (
+                <p
+                  className={`text-sm opacity-80 ${title || canEdit ? "mt-1" : ""}`.trim()}
+                  data-typography-gap-target={title || canEdit ? "" : undefined}
+                >
+                  {subtitle}
+                </p>
+              )}
             </div>
-            {ctaBtn}
+            {canEdit || cta.trim() ? ctaBtn : null}
           </div>
         </div>,
       );
@@ -1288,9 +1336,14 @@ const DeferredWidgetView = memo(function DeferredWidgetView(props: WidgetViewPro
 
 /** Instancja widgetu globalnego w pełnym dyspozytorze: nakładka POD granicą Suspense. */
 function GlobalFullWidgetView(props: WidgetViewProps) {
-  const node = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
+  const { widget, notes } = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
   const FullWidgetView = fullWidgetView();
-  return <FullWidgetView {...props} node={node} />;
+  return (
+    <>
+      <FullWidgetView {...props} node={widget} />
+      <GlobalWidgetFootnotes owner={widget.id} notes={notes} />
+    </>
+  );
 }
 
 interface FramedChromeWidgetViewProps extends WidgetViewProps {
@@ -1334,8 +1387,15 @@ function FramedChromeWidgetView({ instanceNode, ...props }: FramedChromeWidgetVi
  * (`GlobalFullWidgetView`).
  */
 function GlobalChromeWidgetView(props: WidgetViewProps) {
-  const node = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
-  return <FramedChromeWidgetView {...props} node={node} instanceNode={props.node} />;
+  const { widget, notes } = useGlobalWidgetOverlay(props.node, props.lang, props.editable === true);
+  return (
+    <>
+      <FramedChromeWidgetView {...props} node={widget} instanceNode={props.node} />
+      {!requiresFullWidgetView(widget.type) && (
+        <GlobalWidgetFootnotes owner={widget.id} notes={notes} />
+      )}
+    </>
+  );
 }
 
 export const ChromeWidgetView = memo(function ChromeWidgetView(props: WidgetViewProps) {

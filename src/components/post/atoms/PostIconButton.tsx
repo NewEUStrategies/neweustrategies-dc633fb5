@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 /** Wspólna geometria przycisku ikonowego paska. */
 export const POST_ICON_BUTTON_CLASS =
-  "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted transition disabled:opacity-60";
+  "inline-flex h-8 w-8 items-center justify-center rounded-[6px] hover:bg-muted transition disabled:opacity-60";
 
 export interface PostIconButtonProps {
   /**

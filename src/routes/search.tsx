@@ -15,7 +15,7 @@ import {
   SEARCH_SORTS,
   type SearchInput,
 } from "@/lib/search/searchParams";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Search as SearchIcon,
@@ -87,6 +87,7 @@ import {
   clearRecentSearches,
   getRecentSearches,
 } from "@/lib/search/recentSearches";
+import { revealRow } from "@/lib/search/revealRow";
 
 interface DateFilterPickerProps {
   label: string;
@@ -108,7 +109,7 @@ function DateFilterPicker({ label, value, placeholder, onSelect, lang }: DateFil
           <button
             type="button"
             className={cn(
-              "flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors",
+              "flex h-9 w-full items-center justify-between rounded-[6px] border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors",
               "hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               !date && "text-muted-foreground",
             )}
@@ -273,6 +274,9 @@ function SearchPage() {
     [suggestions, sugTab],
   );
   const activeSug = showSuggest && visibleSug.includes(sugIndex) ? sugIndex : -1;
+  useEffect(() => {
+    if (activeSug >= 0) revealRow(autosuggestOptionId(activeSug));
+  }, [activeSug]);
 
   useEffect(() => {
     setSugIndex(-1);
@@ -694,7 +698,7 @@ function SearchPage() {
           className="search-page-form relative z-40 mb-2"
           role="search"
         >
-          <div className="input-group" style={{ height: "40px" }}>
+          <div className="input-group" style={{ "--field-end": "84px" } as CSSProperties}>
             {/* `type="text"`: rola `combobox` jest niedozwolona na `type="search"`
                 bez `list` (ARIA in HTML); Escape obsługuje `onInputKeyDown`. */}
             <input
@@ -710,12 +714,6 @@ function SearchPage() {
               placeholder=" "
               aria-label={t("search.placeholder")}
               className="input"
-              style={{
-                height: "40px",
-                paddingLeft: "0.9rem",
-                paddingRight: "84px",
-                fontSize: "1rem",
-              }}
               name="site_search_query"
               autoComplete="one-time-code"
               autoCorrect="off"
@@ -870,7 +868,7 @@ function SearchPage() {
                         setDraft(p.q);
                         submitPhrase(p.q);
                       }}
-                      className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-foreground transition hover:bg-muted"
+                      className="rounded-[6px] border border-border bg-muted/40 px-3 py-1 text-xs text-foreground transition hover:bg-muted"
                     >
                       {p.q}
                     </button>

@@ -341,7 +341,10 @@ describe("ThemeFontSizesPane - edycja i zapis", () => {
     const { container } = await mountPane({});
     await waitFor(() => expect(numField(container, "Desktop").value).toBe("44"));
 
+    // Puste pole czeka na nową liczbę; minimum wchodzi dopiero po wyjściu z pola.
     fireEvent.change(numField(container, "Desktop"), { target: { value: "" } });
+    expect(numField(container, "Desktop").value).toBe("");
+    fireEvent.blur(numField(container, "Desktop"));
     expect(numField(container, "Desktop").value).toBe("10");
     expect(styleCss(container)).toContain("--fs-h1:10px;");
   });

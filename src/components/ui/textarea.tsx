@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 
 /**
  * Unified platform textarea. Shares the `.input` visual/behavior tokens with
@@ -9,7 +10,14 @@ import { cn } from "@/lib/utils";
  */
 const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
   ({ className, ...props }, ref) => {
-    return <textarea className={cn("input", className)} ref={ref} {...props} />;
+    return (
+      <textarea
+        className={cn("input", className)}
+        ref={ref}
+        {...props}
+        aria-labelledby={useFieldLabel(props)}
+      />
+    );
   },
 );
 Textarea.displayName = "Textarea";

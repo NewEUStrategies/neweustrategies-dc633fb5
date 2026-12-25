@@ -157,7 +157,7 @@ export function ClubBoardComposer({
           maxLength={CLUB_NOTICE_MAX_LENGTH * 2}
           placeholder={t(`club.network.board.placeholder.${kind}`)}
           aria-label={t(`club.network.board.placeholder.${kind}`)}
-          className="h-9 rounded-lg text-sm"
+          className="rounded-lg text-sm"
         />
         <p className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">
           {normalized.length} / {CLUB_NOTICE_MAX_LENGTH}
@@ -170,7 +170,7 @@ export function ClubBoardComposer({
         <Button
           type="button"
           size="sm"
-          className="h-8 flex-1 rounded-lg"
+          className="h-8 flex-1"
           disabled={!valid || create.isPending}
           onClick={submit}
         >
@@ -186,7 +186,7 @@ export function ClubBoardComposer({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-8 rounded-lg"
+            className="h-8"
             onClick={onDone}
             disabled={create.isPending}
           >
@@ -241,7 +241,7 @@ export function ClubBoardPanel({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 gap-1 rounded-lg px-1.5 text-[11px]"
+              className="h-6 gap-1 px-1.5 text-[11px]"
               onClick={() => setComposing((open) => !open)}
               aria-expanded={composing}
             >
@@ -346,7 +346,7 @@ export function ClubBoardPanel({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-7 rounded-lg px-1.5 text-[11px]"
+                        className="h-7 px-1.5 text-[11px]"
                         disabled={close.isPending}
                         onClick={() =>
                           close.mutate(row.id, {
@@ -372,7 +372,7 @@ export function ClubBoardPanel({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-6 rounded-lg px-1.5 text-[10px] text-muted-foreground"
+                        className="h-6 px-1.5 text-[10px] text-muted-foreground"
                         disabled={close.isPending}
                         onClick={() =>
                           close.mutate(row.id, {

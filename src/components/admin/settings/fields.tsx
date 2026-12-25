@@ -160,7 +160,7 @@ export function SaveBar({
         type="button"
         onClick={onSave}
         disabled={saving || disabled}
-        className="bg-brand text-brand-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+        className="h-(--form-field-height) bg-brand text-brand-foreground px-4 rounded-[6px] text-sm font-medium disabled:opacity-50"
       >
         {saving ? t("admin.saving") : t("admin.saveSettings")}
       </button>

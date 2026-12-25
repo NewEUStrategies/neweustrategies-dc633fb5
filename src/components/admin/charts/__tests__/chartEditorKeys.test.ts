@@ -14,8 +14,12 @@ import "@/lib/i18n-chart-data-editor";
 
 const KATALOG = "src/components/admin/charts";
 const INNE = [
-  "src/components/admin/blocks/edit/DataVizBlocks.tsx",
+  "src/components/admin/blocks/options/editors/chartControls.tsx",
+  "src/components/admin/blocks/options/forms/charts.ts",
   "src/components/admin/builder/ui/molecules/ChartDataSpreadsheetDialog.tsx",
+  "src/lib/charts/editorNotes.ts",
+  "src/lib/charts/sampleData.ts",
+  "src/lib/charts/valueLabels.ts",
 ];
 
 function zrodla(): string[] {

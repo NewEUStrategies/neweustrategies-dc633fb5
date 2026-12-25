@@ -21,10 +21,10 @@ export interface LayoutRegistryEntry {
 function P1({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 80" className={className} aria-hidden>
-      <rect width="120" height="80" fill="hsl(var(--muted))" opacity="0.3" />
-      <rect x="10" y="12" width="35" height="6" fill="hsl(var(--foreground))" opacity="0.7" />
-      <line x1="10" y1="26" x2="110" y2="26" stroke="hsl(var(--border))" />
-      <g fill="hsl(var(--foreground))" opacity="0.25">
+      <rect width="120" height="80" fill="var(--muted)" opacity="0.3" />
+      <rect x="10" y="12" width="35" height="6" fill="var(--foreground)" opacity="0.7" />
+      <line x1="10" y1="26" x2="110" y2="26" stroke="var(--border)" />
+      <g fill="var(--foreground)" opacity="0.25">
         <rect x="10" y="34" width="30" height="20" rx="2" />
         <rect x="45" y="34" width="30" height="20" rx="2" />
         <rect x="80" y="34" width="30" height="20" rx="2" />
@@ -38,13 +38,13 @@ function P1({ className = "" }: { className?: string }) {
 function P2({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 80" className={className} aria-hidden>
-      <rect width="120" height="80" fill="hsl(var(--muted))" opacity="0.3" />
-      <rect x="10" y="8" width="100" height="16" fill="hsl(var(--brand))" opacity="0.2" />
-      <rect x="14" y="12" width="30" height="4" fill="hsl(var(--foreground))" opacity="0.7" />
-      <g fill="hsl(var(--foreground))" opacity="0.25">
+      <rect width="120" height="80" fill="var(--muted)" opacity="0.3" />
+      <rect x="10" y="8" width="100" height="16" fill="var(--brand)" opacity="0.2" />
+      <rect x="14" y="12" width="30" height="4" fill="var(--foreground)" opacity="0.7" />
+      <g fill="var(--foreground)" opacity="0.25">
         <rect x="10" y="30" width="65" height="20" rx="2" />
         <rect x="10" y="52" width="65" height="20" rx="2" />
-        <rect x="80" y="30" width="30" height="42" rx="2" fill="hsl(var(--brand))" opacity="0.3" />
+        <rect x="80" y="30" width="30" height="42" rx="2" fill="var(--brand)" opacity="0.3" />
       </g>
     </svg>
   );
@@ -54,14 +54,14 @@ function P3({ className = "" }: { className?: string }) {
     <svg viewBox="0 0 120 80" className={className} aria-hidden>
       <defs>
         <linearGradient id="g3" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="hsl(var(--brand))" stopOpacity="0.3" />
-          <stop offset="1" stopColor="hsl(var(--brand))" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--brand)" stopOpacity="0.3" />
+          <stop offset="1" stopColor="var(--brand)" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <rect width="120" height="80" fill="hsl(var(--muted))" opacity="0.3" />
+      <rect width="120" height="80" fill="var(--muted)" opacity="0.3" />
       <rect x="0" y="0" width="120" height="24" fill="url(#g3)" />
-      <rect x="10" y="8" width="40" height="6" fill="hsl(var(--foreground))" opacity="0.7" />
-      <g fill="hsl(var(--foreground))" opacity="0.25">
+      <rect x="10" y="8" width="40" height="6" fill="var(--foreground)" opacity="0.7" />
+      <g fill="var(--foreground)" opacity="0.25">
         <rect x="10" y="30" width="55" height="42" rx="3" />
         <rect x="70" y="30" width="18" height="20" rx="2" />
         <rect x="92" y="30" width="18" height="20" rx="2" />
@@ -76,14 +76,14 @@ function P4({ className = "" }: { className?: string }) {
     <svg viewBox="0 0 120 80" className={className} aria-hidden>
       <defs>
         <radialGradient id="g4" cx="0.2" cy="0.3" r="0.6">
-          <stop offset="0" stopColor="hsl(var(--brand))" stopOpacity="0.5" />
-          <stop offset="1" stopColor="hsl(var(--brand))" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--brand)" stopOpacity="0.5" />
+          <stop offset="1" stopColor="var(--brand)" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="120" height="80" fill="hsl(var(--muted))" opacity="0.3" />
+      <rect width="120" height="80" fill="var(--muted)" opacity="0.3" />
       <rect x="0" y="0" width="120" height="34" fill="url(#g4)" />
-      <rect x="10" y="12" width="50" height="8" fill="hsl(var(--foreground))" opacity="0.7" />
-      <g fill="hsl(var(--foreground))" opacity="0.25">
+      <rect x="10" y="12" width="50" height="8" fill="var(--foreground)" opacity="0.7" />
+      <g fill="var(--foreground)" opacity="0.25">
         <rect x="10" y="42" width="30" height="30" rx="2" />
         <rect x="45" y="42" width="30" height="30" rx="2" />
         <rect x="80" y="42" width="30" height="30" rx="2" />
@@ -94,7 +94,7 @@ function P4({ className = "" }: { className?: string }) {
 function P5({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 80" className={className} aria-hidden>
-      <rect width="120" height="80" fill="hsl(var(--muted))" opacity="0.3" />
+      <rect width="120" height="80" fill="var(--muted)" opacity="0.3" />
       <rect x="0" y="0" width="120" height="30" fill="#0a0a0a" />
       <g stroke="#ffffff" strokeOpacity="0.15">
         <line x1="0" y1="10" x2="120" y2="10" />
@@ -104,7 +104,7 @@ function P5({ className = "" }: { className?: string }) {
         <line x1="90" y1="0" x2="90" y2="30" />
       </g>
       <rect x="10" y="10" width="40" height="6" fill="#ffffff" opacity="0.9" />
-      <g fill="hsl(var(--foreground))" opacity="0.25">
+      <g fill="var(--foreground)" opacity="0.25">
         <rect x="10" y="38" width="30" height="30" rx="2" />
         <rect x="45" y="38" width="30" height="30" rx="2" />
         <rect x="80" y="38" width="30" height="30" rx="2" />
@@ -115,10 +115,10 @@ function P5({ className = "" }: { className?: string }) {
 function P6({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 80" className={className} aria-hidden>
-      <rect width="120" height="80" fill="hsl(var(--muted))" opacity="0.3" />
-      <rect x="8" y="10" width="30" height="60" rx="3" fill="hsl(var(--brand))" opacity="0.15" />
-      <rect x="12" y="14" width="22" height="5" fill="hsl(var(--foreground))" opacity="0.7" />
-      <g fill="hsl(var(--foreground))" opacity="0.25">
+      <rect width="120" height="80" fill="var(--muted)" opacity="0.3" />
+      <rect x="8" y="10" width="30" height="60" rx="3" fill="var(--brand)" opacity="0.15" />
+      <rect x="12" y="14" width="22" height="5" fill="var(--foreground)" opacity="0.7" />
+      <g fill="var(--foreground)" opacity="0.25">
         <rect x="44" y="10" width="30" height="30" rx="2" />
         <rect x="78" y="10" width="34" height="20" rx="2" />
         <rect x="78" y="34" width="18" height="18" rx="2" />

@@ -210,7 +210,7 @@ function AdminBillingAudit() {
             onChange={(e) =>
               setSinceHours(Math.min(MAX_WINDOW_HOURS, Math.max(1, Number(e.target.value) || 1)))
             }
-            className="h-9 w-28 rounded-[6px] border border-border bg-background px-2 text-sm text-foreground"
+            className="w-28 rounded-[6px] border border-border bg-background px-2 text-sm text-foreground"
           />
         </label>
 
@@ -219,7 +219,7 @@ function AdminBillingAudit() {
           <input
             value={eventId}
             onChange={(e) => setEventId(e.target.value)}
-            className="h-9 w-72 rounded-[6px] border border-border bg-background px-2 text-sm text-foreground"
+            className="w-72 rounded-[6px] border border-border bg-background px-2 text-sm text-foreground"
           />
         </label>
 

@@ -1,57 +1,19 @@
 // Publiczne renderery dla Phase 4 batch 12 (data + social proof).
-import { htmlToPlainText, safeUrl } from "@/lib/sanitize";
+import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { fitColumns, tileGrid } from "@/lib/content-model/tileGrid";
+import { externalHref, linkHref } from "@/lib/content/linkAddress";
+import { htmlToPlainText } from "@/lib/sanitize";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
 import { AppLink } from "@/components/atoms/AppLink";
-import {
-  Star,
-  Zap,
-  Shield,
-  Rocket,
-  Heart,
-  Check,
-  Trophy,
-  Target,
-  Globe,
-  Lightbulb,
-  Sparkles,
-  Gauge,
-  Info,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Info, CheckCircle2, AlertTriangle, XCircle, X, type LucideIcon } from "lucide-react";
+import { blockIcon } from "./blockIcons";
 import "@/lib/i18n-public";
 
 /** Język treści bloku - napisy interfejsu idą w nim, nie w języku panelu. */
 type Lang = "pl" | "en";
-
-const FEATURE_ICON_MAP: Record<string, LucideIcon> = {
-  star: Star,
-  zap: Zap,
-  shield: Shield,
-  rocket: Rocket,
-  heart: Heart,
-  check: Check,
-  trophy: Trophy,
-  target: Target,
-  globe: Globe,
-  lightbulb: Lightbulb,
-  sparkles: Sparkles,
-  gauge: Gauge,
-};
-
-const COLS_CLS: Record<number, string> = {
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
-  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
-};
 
 // ===== Team Grid =====
 
@@ -86,19 +48,16 @@ export function TeamGridView({
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
       return {
-        name: String(o.name ?? ""),
-        role: String(o.role ?? ""),
-        bio: String(o.bio ?? ""),
-        avatar: String(o.avatar ?? ""),
-        href: String(o.href ?? ""),
-        // Link zewnętrzny z danych bloku: ten sam filtr schematu co logo
-        // (`safeUrl`) - `javascript:`/`data:` nie tworzą linku profilu.
-        social: safeUrl(String(o.social ?? ""), ""),
+        name: displayText(o.name),
+        role: displayText(o.role),
+        bio: displayText(o.bio),
+        avatar: displayText(o.avatar),
+        href: linkHref(o.href),
+        social: externalHref(o.social),
       };
     })
-    .filter((m) => m.name);
+    .filter(hasContent);
   if (list.length === 0) return null;
-  const gridCls = COLS_CLS[columns] ?? COLS_CLS[3];
 
   return (
     <section className={`space-y-6 ${cls ?? ""}`}>
@@ -107,7 +66,7 @@ export function TeamGridView({
           {title}
         </h2>
       ) : null}
-      <ul className={`grid gap-6 ${gridCls}`}>
+      <ul role="list" {...tileGrid(columns)} className="not-prose grid gap-6">
         {list.map((m, idx) => {
           const card = (
             <>
@@ -135,7 +94,9 @@ export function TeamGridView({
                 />
               )}
               <div className="mt-4 text-center space-y-1">
-                <div className="font-serif text-lg font-semibold text-foreground">{m.name}</div>
+                {m.name ? (
+                  <div className="font-serif text-lg font-semibold text-foreground">{m.name}</div>
+                ) : null}
                 {m.role ? (
                   <div className="text-xs uppercase tracking-wide text-primary">{m.role}</div>
                 ) : null}
@@ -184,7 +145,7 @@ export function TeamGridView({
 interface LogoLite {
   url: string;
   alt: string;
-  /** Adres po `safeUrl` - pusty, gdy brak albo schemat niedozwolony. */
+  /** Pusty, gdy brak adresu albo schemat jest niedozwolony - logo bez linku. */
   href: string;
 }
 
@@ -224,17 +185,10 @@ export function LogoGridView({
   const list: LogoLite[] = (Array.isArray(items) ? items : [])
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
-      // Ten sam filtr schematu co pozostałe linki bloków: `javascript:` z
-      // importu nie trafia do `href`, logo zostaje wtedy bez linku.
-      return {
-        url: String(o.url ?? ""),
-        alt: String(o.alt ?? ""),
-        href: safeUrl(String(o.href ?? ""), ""),
-      };
+      return { url: displayText(o.url), alt: displayText(o.alt), href: linkHref(o.href) };
     })
     .filter((l) => l.url);
   if (list.length === 0) return null;
-  const gridCls = COLS_CLS[columns] ?? COLS_CLS[5];
 
   return (
     <section className={`space-y-4 ${cls ?? ""}`}>
@@ -243,7 +197,11 @@ export function LogoGridView({
           {title}
         </h2>
       ) : null}
-      <ul className={`grid items-center gap-4 ${gridCls}`}>
+      <ul
+        role="list"
+        className="not-prose grid items-center gap-4"
+        style={fitColumns(columns, 112)}
+      >
         {list.map((l, idx) => {
           const img = (
             <img
@@ -321,15 +279,14 @@ export function FeatureGridView({
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
       return {
-        icon: String(o.icon ?? "star"),
-        title: String(o.title ?? ""),
-        description: String(o.description ?? ""),
-        href: String(o.href ?? ""),
+        icon: displayText(o.icon ?? "star"),
+        title: displayText(o.title),
+        description: displayText(o.description),
+        href: linkHref(o.href),
       };
     })
-    .filter((f) => f.title);
+    .filter((f) => f.title || f.description);
   if (list.length === 0) return null;
-  const gridCls = COLS_CLS[columns] ?? COLS_CLS[3];
   const itemCls =
     style === "card"
       ? "rounded-2xl border border-border bg-card p-6"
@@ -345,21 +302,27 @@ export function FeatureGridView({
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
           ) : null}
           {subtitle ? (
-            <p className="text-sm md:text-base text-muted-foreground">{subtitle}</p>
+            <p className="text-sm md:text-base text-muted-foreground whitespace-pre-line">
+              {subtitle}
+            </p>
           ) : null}
         </header>
       ) : null}
-      <ul className={`grid gap-6 ${gridCls}`}>
+      <ul role="list" {...tileGrid(columns)} className="not-prose grid gap-6">
         {list.map((f, idx) => {
-          const Icon = FEATURE_ICON_MAP[f.icon] ?? Star;
+          const Icon = blockIcon(f.icon);
           const inner = (
             <div className={`${itemCls} h-full flex flex-col gap-3`}>
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
                 <Icon className="w-6 h-6" aria-hidden />
               </div>
-              <div className="font-serif text-lg font-semibold text-foreground">{f.title}</div>
+              {f.title ? (
+                <div className="font-serif text-lg font-semibold text-foreground">{f.title}</div>
+              ) : null}
               {f.description ? (
-                <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                  {f.description}
+                </p>
               ) : null}
               {f.href ? (
                 <span className="mt-auto inline-block text-xs font-semibold text-primary group-hover:underline">
@@ -407,7 +370,7 @@ const ALERT_STYLES: Record<
   },
   warning: {
     bg: "bg-brand/10 dark:bg-brand/30",
-    text: "text-brand-ink dark:text-brand",
+    text: "text-foreground",
     border: "border-brand/25 dark:border-brand/50",
     icon: AlertTriangle,
   },
@@ -445,7 +408,7 @@ export function AlertBannerView({
 }: AlertProps) {
   const { t } = useTranslation();
   const [hidden, setHidden] = useState(false);
-  if (hidden) return null;
+  if (hidden || (!title && !message && !ctaLabel)) return null;
   const s = ALERT_STYLES[variant] ?? ALERT_STYLES.info;
   const Icon = s.icon;
 
@@ -467,11 +430,11 @@ export function AlertBannerView({
       ) : null}
       <div className="flex-1 min-w-0 space-y-1">
         {title ? <div className="font-semibold text-sm">{title}</div> : null}
-        {message ? <p className="text-sm leading-relaxed">{message}</p> : null}
+        {message ? <p className="text-sm leading-relaxed whitespace-pre-line">{message}</p> : null}
         {ctaLabel && ctaHref ? (
           <AppLink
             href={ctaHref}
-            className="inline-block mt-1 text-xs font-semibold underline underline-offset-2 hover:no-underline"
+            className="cms-button inline-block mt-1 text-xs font-semibold underline underline-offset-2 hover:no-underline"
           >
             {ctaLabel}
           </AppLink>
@@ -481,7 +444,7 @@ export function AlertBannerView({
         <button
           type="button"
           onClick={() => setHidden(true)}
-          className="shrink-0 -mr-1 -mt-1 p-1.5 rounded hover:bg-black/5 dark:hover:bg-white/10"
+          className="shrink-0 -mr-1 -mt-1 p-1.5 rounded-[6px] hover:bg-black/5 dark:hover:bg-white/10"
           aria-label={t("blocksUi.alertDismiss", { lng: lang })}
         >
           <X className="w-4 h-4" aria-hidden />

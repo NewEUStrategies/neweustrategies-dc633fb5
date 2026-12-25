@@ -36,9 +36,6 @@ const pl = {
     loadMore: "Wczytaj więcej",
     yourFollows: "Obserwujesz",
     unfollow: "Przestań obserwować: {{name}}",
-    categories: "Kategorie",
-    tags: "Tagi",
-    authors: "Autorzy",
     anonymousAuthor: "Anonim",
     recommendedEmpty:
       "Brak rekomendacji. Zaobserwuj kategorie lub przeczytaj kilka wpisów, abyśmy mogli dopasować propozycje.",
@@ -84,9 +81,6 @@ const en: typeof pl = {
     loadMore: "Load more",
     yourFollows: "You follow",
     unfollow: "Unfollow: {{name}}",
-    categories: "Categories",
-    tags: "Tags",
-    authors: "Authors",
     anonymousAuthor: "Anonymous",
     recommendedEmpty:
       "No recommendations yet. Follow some categories or read a few posts so we can tailor suggestions.",

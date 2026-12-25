@@ -102,7 +102,7 @@ export function ClubProse({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "mt-0.5 inline-flex shrink-0 items-center justify-center rounded-md",
+                      "mt-0.5 inline-flex shrink-0 items-center justify-center rounded-[6px]",
                       "bg-primary/12 font-semibold tabular-nums text-primary",
                       dense ? "h-[18px] min-w-[18px] px-1 text-[11px]" : "h-5 min-w-5 px-1 text-xs",
                     )}

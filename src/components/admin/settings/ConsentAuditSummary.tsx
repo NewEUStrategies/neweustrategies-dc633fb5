@@ -30,7 +30,7 @@ function formatDate(value: string | null, lang: string): string {
 function KeyChip({ label, tone }: { label: string; tone: "granted" | "denied" }) {
   return (
     <span
-      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+      className={`inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[11px] font-medium ${
         tone === "granted"
           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
           : "bg-destructive/10 text-destructive"
@@ -84,7 +84,7 @@ export function ConsentAuditSummary() {
             type="button"
             onClick={() => setDays(w)}
             aria-pressed={days === w}
-            className={`rounded-md border px-2 py-1 text-xs transition-colors ${
+            className={`rounded-[6px] border px-2 py-1 text-xs transition-colors ${
               days === w
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:bg-muted"
@@ -205,7 +205,7 @@ export function ConsentAuditSummary() {
                       <KeyChip key={`d-${k}`} label={k} tone="denied" />
                     ))}
                     {row.gpc && (
-                      <span className="inline-flex items-center rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                      <span className="inline-flex items-center rounded-[6px] bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
                         {t("adminConsentAudit.decisions.gpcActive")}
                       </span>
                     )}
@@ -235,7 +235,7 @@ export function ConsentAuditSummary() {
         <button
           type="button"
           onClick={() => setLimit((n) => Math.min(n + DECISIONS_PAGE, DECISIONS_MAX))}
-          className="mt-3 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+          className="mt-3 rounded-[6px] border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
         >
           {t("adminConsentAudit.decisions.more")}
         </button>

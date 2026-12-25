@@ -45,6 +45,7 @@ import { afterPrerendering } from "@/lib/prerender";
 import { sanitizeHtmlId, sanitizeCssClass, safeImageUrl } from "@/lib/sanitizePure";
 import { StyleSink } from "@/components/theme/StyleSink";
 import { columnOrderGate, cssOrder, mobileColumnOrderCss } from "@/lib/builder/columnOrderGate";
+import { columnSpan, rowShares } from "@/lib/builder/deviceValue";
 import {
   sectionWrapperStyle,
   sectionContainerStyle,
@@ -57,6 +58,11 @@ import {
   typographyAlign,
   INNER_SECTION_SAFE_AREA_PX,
   COLUMN_SAFE_AREA_PX,
+  backgroundHoverCss,
+  columnSpacing,
+  columnSpacingCss,
+  sectionCustomCss,
+  stretchHostStyle,
 } from "@/lib/builder/sectionStyles";
 import { UsedPostIdsProvider } from "@/lib/builder/usedPostIds";
 import { BlocksAuthoringProvider } from "@/components/blocks/renderer/authoring";
@@ -77,6 +83,8 @@ import { HydrationIsland, islandChunksFor } from "@/lib/performance/hydrationIsl
 import { firstFrameVideoSrc, useGatedVideoAutoplay } from "@/lib/performance/motionGate";
 import {
   createViewportDeviceSource,
+  getViewportDevice,
+  subscribeViewportDevice,
   useRendererDevice,
   type ViewportDeviceSource,
 } from "@/lib/performance/viewportDevice";
@@ -100,21 +108,13 @@ import {
 } from "@/lib/builder/sectionStreaming";
 import { initialSectionTabId, isRenderedWidget } from "@/lib/builder/sectionVisibility";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useEnterMotion } from "@/components/builder/organisms/widget-view/useEnterMotion";
 import {
   isSectionVisibleForAssignments,
   recordExperimentEvent,
   useExperimentAssignments,
   type AbVariant,
 } from "@/lib/builder/experiments";
-function resolveSpan(
-  span: ResponsiveValue<number> | undefined,
-  device: Device,
-  deskDefault: number,
-): number {
-  if (device === "mobile") return span?.mobile ?? 12;
-  if (device === "tablet") return span?.tablet ?? span?.desktop ?? deskDefault;
-  return span?.desktop ?? deskDefault;
-}
 
 function resolveOrder(
   order: ResponsiveValue<number> | undefined,
@@ -131,8 +131,8 @@ function resolveOrder(
 /**
  * Urządzenie INLINE geometrii siatki kolumn (F13 z diagnozy P0.5, K16).
  *
- * Telefon nie ma tu własnych wartości: układ jednej kolumny (i trzy kolumny
- * kart osób) narzucają reguły `!important` z `styles.css` - zarówno
+ * Telefon nie ma tu własnych wartości: układ jednej kolumny (i dwóch albo
+ * trzech kolumn kart osób, `--people-cols`) narzucają reguły `!important` z `styles.css` - zarówno
  * `@media (max-width: 767px)`, jak i `[data-builder-renderer][data-device=
  * "mobile"]` - dla KAŻDEGO `[data-columns-row]` i `[data-column-slot]`, więc
  * inline `grid-template-columns`/`grid-column` na telefonie nigdy nie
@@ -192,8 +192,9 @@ function hostsMobileHiddenNode(
   );
 }
 
-import { isPeopleSectionKind } from "@/lib/builder/sectionKind";
+import { peopleColsVar } from "@/lib/builder/sectionKind";
 import { childHostsSearchWidget, searchOverflowAttr } from "@/lib/builder/searchOverflow";
+import { ownColor } from "@/lib/theme/ownColor";
 
 interface Props {
   doc: BuilderDocument;
@@ -233,6 +234,14 @@ interface Props {
    * miejsce (`estimateChromeColumnHeight`) - patrz `ChromeReserveContext`.
    */
   chrome?: boolean;
+  /**
+   * TREŚĆ STRONY I POPUP: o urządzeniu decyduje okno, tymi samymi progami co
+   * `@media` i przełącznik urządzeń w kanwie. Kolumna artykułu ma 760-840 px,
+   * więc mierzona szerokość dawała na komputerze ustawienia tabletu albo telefonu:
+   * „Ukryj na komputerze" pokazywało element, a „Ukryj na tablecie" go chowało.
+   * Podglądy w panelu dalej mierzą swój kontener.
+   */
+  deviceFromWindow?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -274,6 +283,13 @@ export interface EmptyContainerPickerBoxProps {
 interface EmptyContainerPickerValue {
   readonly onPick: EmptyContainerPicker;
   readonly Box: ComponentType<EmptyContainerPickerBoxProps>;
+  /** Zakładka z elementem zaznaczonym w edytorze - ma być otwarta. */
+  readonly revealTab: BuilderRevealTab | null;
+}
+
+export interface BuilderRevealTab {
+  sectionId: string;
+  tabId: string;
 }
 
 const EmptyContainerPickerContext = createContext<EmptyContainerPickerValue | null>(null);
@@ -281,14 +297,19 @@ const EmptyContainerPickerContext = createContext<EmptyContainerPickerValue | nu
 export function BuilderEmptyPickerProvider({
   onPick,
   box,
+  revealTab = null,
   children,
 }: {
   onPick: EmptyContainerPicker;
   /** Komponent boksu - dostarcza go kanwa buildera, patrz `VisualCanvas`. */
   box: ComponentType<EmptyContainerPickerBoxProps>;
+  revealTab?: BuilderRevealTab | null;
   children: ReactNode;
 }) {
-  const value = useMemo<EmptyContainerPickerValue>(() => ({ onPick, Box: box }), [onPick, box]);
+  const value = useMemo<EmptyContainerPickerValue>(
+    () => ({ onPick, Box: box, revealTab }),
+    [onPick, box, revealTab],
+  );
   return (
     <EmptyContainerPickerContext.Provider value={value}>
       {children}
@@ -357,6 +378,7 @@ export function BuilderRenderer({
   editorPreview = false,
   chrome = false,
   lcpOwner = false,
+  deviceFromWindow = false,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   // Pierwszy render MUSI byc deterministyczny (desktop-first), inaczej SSR
@@ -427,15 +449,20 @@ export function BuilderRenderer({
       deviceSource.publish(device);
       return;
     }
-    const el = rootRef.current;
-    const updateWidth = (width: number) => {
-      const next = deviceForWidth(width);
+    const apply = (next: Device) => {
       // Wyspy sekcji dostają tę samą klasę z tego samego pomiaru; ich lustro
       // też idzie w przejściu, więc oba przejścia zatwierdzają się razem.
       deviceSource.publish(next);
       // Preserve pending SSR widget boundaries during viewport corrections.
       startTransition(() => setViewportDevice(next));
     };
+    const windowDevice = deviceFromWindow ? getViewportDevice() : null;
+    if (windowDevice) {
+      apply(windowDevice);
+      return subscribeViewportDevice(apply);
+    }
+    const el = rootRef.current;
+    const updateWidth = (width: number) => apply(deviceForWidth(width));
     // CSS handles the first responsive paint. Reading clientWidth after
     // React's DOM writes forced layout in every nested renderer. Observe the
     // computed size instead; this also handles narrow editor preview frames.
@@ -457,12 +484,12 @@ export function BuilderRenderer({
       window.removeEventListener("resize", onWindowResize);
       ro?.disconnect();
     };
-  }, [device, deviceSource]);
+  }, [device, deviceFromWindow, deviceSource]);
 
   const effectiveDevice = device ?? viewportDevice;
 
   return (
-    <UsedPostIdsProvider>
+    <UsedPostIdsProvider doc={safeDoc}>
       <ChromeReserveContext.Provider value={chrome}>
         <div
           ref={rootRef}
@@ -470,6 +497,7 @@ export function BuilderRenderer({
           data-builder-renderer
           data-debug={debug ? "1" : "0"}
           data-device={effectiveDevice}
+          style={stretchHostStyle(safeDoc, deviceFromWindow)}
           {...lcpRootAttributes(lcpRootId, lcpIds)}
         >
           <LcpCandidatesProvider widgetIds={lcpIds ?? NO_LCP_CANDIDATES}>
@@ -1240,6 +1268,16 @@ const RenderSection = memo(function RenderSection({
   }, [tabsEnabled, tabsCfg, activeTabId]);
 
   const emptyPicker = useContext(EmptyContainerPickerContext);
+  // Kanwa: element zaznaczony w strukturze bywa w innej zakładce niż otwarta.
+  const revealTabId =
+    emptyPicker?.revealTab?.sectionId === section.id ? emptyPicker.revealTab.tabId : null;
+  useEffect(() => {
+    if (!revealTabId) return;
+    if (tabTransitionTimerRef.current) clearTimeout(tabTransitionTimerRef.current);
+    setActiveTabId(revealTabId);
+    setDisplayTabId(revealTabId);
+    setTabPhase("in");
+  }, [revealTabId]);
   const allChildren = (Array.isArray(section.children) ? section.children : []).filter(
     (c): c is ColumnNode | InnerSectionNode =>
       !!c && !hiddenOnDevice(c.advanced, device) && evaluateAccess(c.advanced?.access, accessCtx),
@@ -1249,24 +1287,24 @@ const RenderSection = memo(function RenderSection({
     : allChildren;
   const showEmptyPicker = !!emptyPicker && visibleCols.length === 0;
   const layoutDevice = gridDevice(device);
-  const colsSum =
-    visibleCols.reduce(
-      (a, c) => a + (c.kind === "column" ? resolveSpan(c.span, layoutDevice, 12) : 12),
-      0,
-    ) || 12;
+  const shares = rowShares(
+    visibleCols.map((c) => (c.kind === "column" ? columnSpan(c.span, layoutDevice) : 12)),
+  );
+  const colsSum = shares.reduce((a, b) => a + b, 0) || 12;
   const Tag = (section.layout?.htmlTag ?? "section") as ElementType;
+  // Próg 0: sekcja bywa wyższa niż dziesięć ekranów i nie pokazałaby 10% naraz.
+  const motion = useEnterMotion<HTMLElement>(section.advanced, 0);
   const bgStyle = backgroundLayerStyle(section.background);
   const wrapStyle: CSSProperties = {
     ...sectionWrapperStyle(section),
     ...bgStyle,
     ...borderStyle(section.border),
     ...typographyAlign(section.typography, device),
+    ...motion.style,
   };
   const typoCss = typographyCss(section.id, section.typography);
-  const sectionKind = useMemo(
-    () => (isPeopleSectionKind(allChildren) ? "people" : ""),
-    [allChildren],
-  );
+  const hoverBgCss = backgroundHoverCss(section.id, section.backgroundHover);
+  const customCss = sectionCustomCss(section.id, section.advanced?.customCss);
   // Opakowania z `overflow-hidden` nad widgetem wyszukiwarki dostają znacznik
   // już w HTML-u SSR (`@/lib/builder/searchOverflow`) - zamiast `:has()`.
   // `visibleCols`: kolumna nieaktywnej zakładki nie renderuje widgetu.
@@ -1287,17 +1325,25 @@ const RenderSection = memo(function RenderSection({
   const orderGate = columnOrderGate(section.id, visibleCols);
 
   const preloadRef = useSectionPreload(section, lang);
+  const motionRef = motion.ref;
+  const setSectionRef = useCallback(
+    (node: HTMLElement | null) => {
+      preloadRef.current = node;
+      motionRef.current = node;
+    },
+    [preloadRef, motionRef],
+  );
 
   return (
     <Tag
-      ref={preloadRef as React.Ref<HTMLElement>}
+      ref={setSectionRef}
       id={sanitizeHtmlId(section.advanced?.htmlId)}
       data-sec-id={section.id}
       data-hide-on-mobile={hideOnMobileAttr(section.advanced)}
-      data-section-kind={sectionKind || undefined}
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       data-ab-experiment={section.advanced?.abTest?.experimentId}
       data-ab-variant={section.advanced?.abTest?.variant}
+      data-own-color={section.typography?.textColor ? "" : undefined}
       className={`min-w-0 max-w-full overflow-hidden ${sanitizeCssClass(section.advanced?.cssClass) ?? ""}`.trim()}
       style={wrapStyle}
     >
@@ -1313,6 +1359,8 @@ const RenderSection = memo(function RenderSection({
           zmienił - te bloki nie zależą od urządzenia. HTML serwera bez zmian
           (ten sam `hardenStyleCss`, ten sam napis). */}
       {typoCss && <StyleSink css={typoCss} />}
+      {hoverBgCss && <StyleSink css={hoverBgCss} />}
+      {customCss && <StyleSink css={customCss} />}
       {mobileHidden && <StyleSink css={HIDE_ON_MOBILE_CSS} />}
       {mobileOrderCss && <StyleSink css={mobileOrderCss} />}
       {/* Bramka kolejności: `hold` PRZED kolumnami, `release` w slocie kolumny domykającej (niżej). */}
@@ -1365,6 +1413,7 @@ const RenderSection = memo(function RenderSection({
             className="min-w-0 max-w-full overflow-hidden"
             style={{
               ...columnsRowStyle(section, colsSum),
+              ...peopleColsVar(visibleCols),
               flex:
                 tabsEnabled && (tabsCfg!.orientation ?? "horizontal") === "vertical"
                   ? 1
@@ -1393,9 +1442,8 @@ const RenderSection = memo(function RenderSection({
                 />
               </Suspense>
             ) : (
-              visibleCols.map((c) => {
-                const span = c.kind === "column" ? resolveSpan(c.span, layoutDevice, 12) : 12;
-                const gridColumn = `span ${span}`;
+              visibleCols.map((c, i) => {
+                const gridColumn = `span ${shares[i]}`;
                 const order = c.kind === "column" ? resolveOrder(c.order, device) : undefined;
                 const orderRelease = orderGate?.release.get(c.id);
                 return (
@@ -1459,21 +1507,26 @@ const RenderInner = memo(function RenderInner({
       !!c && !hiddenOnDevice(c.advanced, device) && evaluateAccess(c.advanced?.access, accessCtx),
   );
   const layoutDevice = gridDevice(device);
-  const colsSum = columns.reduce((a, c) => a + resolveSpan(c.span, layoutDevice, 6), 0) || 12;
-  const innerKind = isPeopleSectionKind(columns) ? "people" : "";
+  const shares = rowShares(columns.map((c) => columnSpan(c.span, layoutDevice, 6)));
+  const colsSum = shares.reduce((a, b) => a + b, 0) || 12;
   const searchScope = { device, accessCtx };
   const hostsSearch = columns.some((c) => childHostsSearchWidget(c, searchScope));
+  const motion = useEnterMotion<HTMLDivElement>(inner.advanced, 0);
+  const surface = backgroundLayerStyle(inner.background);
   return (
     <div
-      data-section-kind={innerKind || undefined}
+      ref={motion.ref}
+      id={sanitizeHtmlId(inner.advanced?.htmlId)}
+      data-own-surface={Object.keys(surface).length ? "" : undefined}
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       className={`min-w-0 max-w-full overflow-hidden ${sanitizeCssClass(inner.advanced?.cssClass) ?? ""}`.trim()}
       style={{
         ...sectionWrapperStyle(inner),
-        ...backgroundLayerStyle(inner.background),
+        ...surface,
         ...borderStyle(inner.border),
         paddingTop: `${INNER_SECTION_SAFE_AREA_PX}px`,
         paddingBottom: `${INNER_SECTION_SAFE_AREA_PX}px`,
+        ...motion.style,
       }}
     >
       {/* Boxed/full toggle applies here too - inner sections cap their columns
@@ -1486,16 +1539,16 @@ const RenderInner = memo(function RenderInner({
           data-columns-row
           data-search-overflow={searchOverflowAttr(hostsSearch)}
           className="min-w-0 max-w-full overflow-hidden"
-          style={columnsRowStyle(inner, colsSum)}
+          style={{ ...columnsRowStyle(inner, colsSum), ...peopleColsVar(columns) }}
         >
-          {columns.map((c) => (
+          {columns.map((c, i) => (
             <div
               key={c.id}
               data-column-slot
               data-hide-on-mobile={hideOnMobileAttr(c.advanced)}
               data-search-overflow={searchOverflowAttr(childHostsSearchWidget(c, searchScope))}
               className="min-w-0 max-w-full overflow-hidden"
-              style={{ gridColumn: `span ${resolveSpan(c.span, layoutDevice, 6)}` }}
+              style={{ gridColumn: `span ${shares[i]}` }}
             >
               <BuilderImageSlotContext.Provider
                 value={columnImageSlot(inner, c, columns, parentSlot)}
@@ -1529,6 +1582,9 @@ function columnColor(raw: unknown): { flat?: string; light?: string; dark?: stri
   }
   return { flat: safeWidgetColor(raw) || undefined };
 }
+
+/** Wyrównanie kolumny dochodzi do widgetów zmienną - ich ramki mają pełną szerokość. */
+const COLUMN_ALIGN_ITEMS = { start: "flex-start", center: "center", end: "flex-end" } as const;
 
 const RenderColumn = memo(function RenderColumn({
   column,
@@ -1585,6 +1641,9 @@ const RenderColumn = memo(function RenderColumn({
           ? "justify-stretch"
           : "justify-start";
 
+  // Pasek narzędzi zajmuje `justify-*` na oś poziomą, więc w pionie przesuwa go margines.
+  const toolbarPosition = va === "center" ? "my-auto" : va === "end" ? "mt-auto" : "";
+
   // Group consecutive widgets sharing inline flow into one row.
   const groups = useMemo(() => {
     const result: Array<{ inline: boolean; items: typeof visibleChildren }> = [];
@@ -1600,8 +1659,14 @@ const RenderColumn = memo(function RenderColumn({
     }
     return result;
   }, [visibleChildren, isToolbar]);
+  // Widget rozciągnięty na całą wysokość nie miałby dokąd się przesunąć.
   const onlyOneBlock =
-    !isToolbar && groups.length === 1 && !groups[0].inline && groups[0].items.length === 1;
+    !isToolbar &&
+    va !== "center" &&
+    va !== "end" &&
+    groups.length === 1 &&
+    !groups[0].inline &&
+    groups[0].items.length === 1;
 
   const handleWidgetContentChange = useCallback(
     (widgetId: string, key: string, value: string | number) => {
@@ -1611,23 +1676,40 @@ const RenderColumn = memo(function RenderColumn({
   );
   const onContentChange = inlineEdit ? handleWidgetContentChange : undefined;
 
+  const widgetMovesVertically = visibleChildren.some(
+    (w) => !!w.style?.selfAlign && w.style.selfAlign !== "auto" && w.style.selfAlign !== "start",
+  );
   const bg = columnColor(column.style?.bgColor);
   const fg = columnColor(column.style?.textColor);
+  const ownFg = fg.flat || fg.light;
+  const motion = useEnterMotion<HTMLDivElement>(column.advanced, 0);
+  const spacing = columnSpacing(column.style, device);
+  const spacingCss = columnSpacingCss(column.id, spacing);
 
   return (
     <div
+      ref={motion.ref}
+      id={sanitizeHtmlId(column.advanced?.htmlId)}
       data-col-id={column.id}
       className={`flex flex-col gap-2 min-w-0 max-w-full overflow-visible ${axisClass} ${vClass} ${sanitizeCssClass(column.advanced?.cssClass) ?? ""}`.trim()}
       style={{
-        padding: `${COLUMN_SAFE_AREA_PX}px`,
+        padding: spacing.padding ?? `${COLUMN_SAFE_AREA_PX}px`,
+        margin: spacing.margin,
+        textAlign: spacing.textAlign,
         boxSizing: "border-box",
         // Powłoka: kolumna nigdy nie jest niższa niż rezerwa szkieletu, więc
         // pusta granica Suspense leniwego widgetu nie zapada nagłówka.
         minHeight:
           column.style?.minHeight ??
           (chromeReserve ? estimateChromeColumnHeight(column, device) : undefined),
+        // Slot rozciąga siatka, a kolumna w nim jest tak wysoka jak treść - bez
+        // tego wyrównanie w pionie nie ma wolnego miejsca.
+        height: va === "start" && !widgetMovesVertically ? undefined : "100%",
         background: bg.flat,
-        color: fg.flat,
+        ...(fg.flat ? ownColor(fg.flat) : {}),
+        ...((column.contentAlign
+          ? { "--nes-col-align": COLUMN_ALIGN_ITEMS[column.contentAlign] }
+          : {}) as CSSProperties),
         ...((bg.light
           ? { "--nes-col-bg": bg.light, "--nes-col-bg-dark": bg.dark }
           : {}) as CSSProperties),
@@ -1635,10 +1717,14 @@ const RenderColumn = memo(function RenderColumn({
           ? { "--nes-col-fg": fg.light, "--nes-col-fg-dark": fg.dark }
           : {}) as CSSProperties),
         borderRadius: column.style?.borderRadius,
+        ...motion.style,
       }}
       data-col-bg={bg.light ? "" : undefined}
       data-col-fg={fg.light ? "" : undefined}
+      data-own-color={ownFg ? "" : undefined}
+      data-own-surface={!ownFg && (bg.flat || bg.light) ? "" : undefined}
     >
+      {spacingCss && <StyleSink css={spacingCss} />}
       {groups.map((g, gi) => {
         if (g.inline) {
           return (
@@ -1673,7 +1759,7 @@ const RenderColumn = memo(function RenderColumn({
               //
               // Grupy inline ZADEKLAROWANE przez autora (`advanced.layout`)
               // zachowują zawijanie zawsze - tam wiersz jest treścią, nie paskiem.
-              className={`flex flex-row ${isToolbar && chromeReserve ? "flex-nowrap" : "flex-wrap"} items-center gap-2 min-w-0 max-w-full ${axisClass}`}
+              className={`flex flex-row ${isToolbar && chromeReserve ? "flex-nowrap" : "flex-wrap"} items-center gap-2 min-w-0 max-w-full ${axisClass} ${isToolbar ? toolbarPosition : ""}`.trim()}
             >
               {g.items.map((w) => (
                 <BuilderWidgetNode

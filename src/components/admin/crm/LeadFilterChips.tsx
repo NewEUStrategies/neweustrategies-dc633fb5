@@ -306,7 +306,7 @@ export function LeadFilterChips({
         onClear={() => update({ company: null })}
       >
         <Input
-          className="h-8 text-[12px]"
+          className="text-[12px]"
           placeholder={t("Dokładna nazwa firmy", "Exact company name")}
           value={value.company ?? ""}
           onChange={(e) => update({ company: e.target.value.trim() ? e.target.value : null })}
@@ -377,9 +377,8 @@ export function LeadFilterChips({
       {!isDefaultLeadFilter(value) && (
         <Button
           variant="ghost"
-          size="sm"
           onClick={() => onChange(DEFAULT_LEAD_FILTER)}
-          className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
         >
           <RotateCcw className="h-3 w-3" aria-hidden />
           {t("Wyczyść filtry", "Clear filters")}
@@ -434,7 +433,7 @@ function TagsEditor({
               <button
                 type="button"
                 onClick={() => onChange(selected.filter((x) => x !== tag))}
-                className="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary"
+                className="inline-flex items-center gap-1 rounded-[6px] border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary"
                 aria-label={lc.filters.remove.replace("{{value}}", tag)}
               >
                 {tag}
@@ -452,7 +451,7 @@ function TagsEditor({
         }}
       >
         <Input
-          className="h-8 text-[12px]"
+          className="text-[12px]"
           placeholder={lc.filters.tagsPlaceholder}
           value={draft}
           aria-label={lc.filters.tags}
@@ -461,9 +460,8 @@ function TagsEditor({
         />
         <Button
           type="submit"
-          size="sm"
           variant="outline"
-          className="h-8 px-2 text-[11px]"
+          className="px-2 text-[11px]"
           disabled={!trimmed || tooLong || full}
         >
           {lc.filters.tagsAdd}
@@ -476,7 +474,7 @@ function TagsEditor({
               <button
                 type="button"
                 onClick={() => add(tag)}
-                className="rounded border border-border/70 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:border-border hover:text-foreground"
+                className="rounded-[6px] border border-border/70 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:border-border hover:text-foreground"
               >
                 {tag}
               </button>
@@ -507,7 +505,7 @@ function Chip({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`inline-flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-(--form-field-height) items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
             active
               ? "border-primary/40 bg-primary/10 text-primary"
               : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground"
@@ -527,7 +525,7 @@ function Chip({
                   e.stopPropagation();
                   onClear();
                 }}
-                className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded hover:bg-primary/20"
+                className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded-[6px] hover:bg-primary/20"
               >
                 <X className="h-2.5 w-2.5" aria-hidden />
               </span>

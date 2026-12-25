@@ -37,9 +37,6 @@ export const teamGridPl = {
       // Opis okna dla czytników ekranu, gdy osoba nie ma wpisanej roli.
       fallbackDescription: "Karta osoby z zespołu",
     },
-    // Puste stany widoczne wyłącznie w kanwie buildera - na stronie publicznej
-    // widget bez osób nie renderuje niczego (patrz komentarz w rendererze).
-    empty: "Dodaj osoby w panelu po prawej stronie.",
   },
 };
 
@@ -58,7 +55,6 @@ export const teamGridEn = {
       profileLink: "View full expert profile",
       fallbackDescription: "Team member card",
     },
-    empty: "Add people in the panel on the right.",
   },
 };
 

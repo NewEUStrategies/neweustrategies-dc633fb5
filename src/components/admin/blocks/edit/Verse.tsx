@@ -1,6 +1,9 @@
+import { blockClass } from "@/components/blocks/renderer/data";
 import type { Block } from "@/lib/blocks/types";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
-import { readText } from "./dataVizShared";
+import { displayText } from "@/lib/content-model/displayText";
+import { cn } from "@/lib/utils";
+import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
   block: Block;
@@ -9,14 +12,15 @@ interface Props {
 
 export function VerseBlock({ block, onChange }: Props) {
   const i18n = useBlocksI18n();
-  const text = readText(block.data.text);
+  const text = displayText(block.data.text);
   return (
-    <textarea
-      value={text}
-      placeholder={i18n.editor("verse", "textPh")}
-      rows={Math.max(4, text.split("\n").length)}
-      onChange={(e) => onChange({ ...block, data: { ...block.data, text: e.target.value } })}
-      className="w-full bg-transparent font-serif italic text-lg leading-relaxed whitespace-pre-wrap border-none outline-none focus:ring-0 resize-y"
-    />
+    <div className={cn("font-serif italic text-lg leading-relaxed", blockClass(block))}>
+      <AutoGrowTextarea
+        value={text}
+        placeholder={i18n.editor("verse", "textPh")}
+        onChange={(e) => onChange({ ...block, data: { ...block.data, text: e.target.value } })}
+        className="block w-full p-0"
+      />
+    </div>
   );
 }

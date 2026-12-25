@@ -13,6 +13,7 @@ import { useHistory } from "@/hooks/useHistory";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { AutosaveBar } from "@/components/admin/AutosaveBar";
+import { useFormHistoryShortcuts } from "@/components/admin/editor-panel/useFormHistoryShortcuts";
 import { Button } from "@/components/ui/button";
 import { isoToLocalInput, localInputToIso } from "@/lib/content/workflow";
 import { FloatingInput } from "@/components/ui/floating-input";
@@ -221,22 +222,7 @@ function EditPage() {
     loadForm(page);
   }, [page, loadForm]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const meta = e.ctrlKey || e.metaKey;
-      if (!meta) return;
-      const k = e.key.toLowerCase();
-      if (k === "z" && !e.shiftKey) {
-        e.preventDefault();
-        history.undo();
-      } else if ((k === "z" && e.shiftKey) || k === "y") {
-        e.preventDefault();
-        history.redo();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [history.undo, history.redo]);
+  useFormHistoryShortcuts(history.undo, history.redo);
 
   const saveFn = useCallback(
     async (snapshot: PageForm | null) => {
@@ -719,14 +705,14 @@ function EditPage() {
           <div className="hidden md:flex items-center gap-1 mr-2 text-xs">
             <button
               onClick={() => setStep("details")}
-              className={`px-2 py-1 rounded inline-flex items-center gap-1 ${step === "details" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
+              className={`px-2 py-1 rounded-[6px] inline-flex items-center gap-1 ${step === "details" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
             >
               <SettingsIcon className="w-3.5 h-3.5" /> 1. {t("admin.pages.step.details")}
             </button>
             <span className="text-muted-foreground">→</span>
             <button
               onClick={() => setStep("content")}
-              className={`px-2 py-1 rounded inline-flex items-center gap-1 ${step === "content" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
+              className={`px-2 py-1 rounded-[6px] inline-flex items-center gap-1 ${step === "content" ? "bg-brand text-brand-foreground" : "bg-muted hover:bg-muted/70"}`}
             >
               <FileText className="w-3.5 h-3.5" /> 2. {t("admin.pages.step.content")}
             </button>
@@ -743,12 +729,12 @@ function EditPage() {
             onDiscard={discardToSaved}
           />
 
-          <Button asChild variant="outline" size="sm" title={t("admin.pages.preview")}>
+          <Button asChild variant="outline" title={t("admin.pages.preview")}>
             <a href={previewHref} target="_blank" rel="noopener noreferrer">
               <Eye className="w-4 h-4 mr-1" /> {t("admin.preview")}
             </a>
           </Button>
-          <Button variant="ghost" size="sm" onClick={del}>
+          <Button variant="ghost" onClick={del}>
             <Trash2 className="w-4 h-4 mr-1 text-destructive" /> {t("admin.delete")}
           </Button>
           <Button onClick={save} disabled={busy}>
@@ -870,7 +856,7 @@ function EditPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          <PageBuilderPane form={form} set={set} />
+          <PageBuilderPane form={form} set={set} homepage={isHomepage} />
         </div>
       )}
     </div>
@@ -880,9 +866,11 @@ function EditPage() {
 function PageBuilderPane({
   form,
   set,
+  homepage,
 }: {
   form: { builder_data: BuilderDocument | null };
   set: (k: "builder_data", v: BuilderDocument) => void;
+  homepage: boolean;
 }) {
   // Seed the canvas language from the admin UI language so an English admin
   // does not land on the Polish content tab (and Polish editor chrome).
@@ -894,6 +882,7 @@ function PageBuilderPane({
       onChange={(v) => set("builder_data", v)}
       lang={lang}
       onLangChange={setLang}
+      homepage={homepage}
     />
   );
 }

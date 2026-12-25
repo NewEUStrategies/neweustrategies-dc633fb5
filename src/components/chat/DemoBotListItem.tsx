@@ -46,7 +46,7 @@ export function DemoBotListItem({ active, onOpen }: DemoBotListItemProps) {
               aria-label={t("chat.menu.pinnedBadge")}
             />
             <span
-              className="inline-flex items-center rounded-md border border-border/60 bg-muted px-1 py-[1px] text-[9px] font-medium uppercase tracking-wide text-muted-foreground"
+              className="inline-flex items-center rounded-[6px] border border-border/60 bg-muted px-1 py-[1px] text-[9px] font-medium uppercase tracking-wide text-muted-foreground"
               aria-hidden
             >
               {t("chat.demoBot.badge")}

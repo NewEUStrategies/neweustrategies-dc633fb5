@@ -72,7 +72,7 @@ export function ExpertHubDetails({ data, lang }: { data: ExpertHubData; lang: "p
                 key={a.id}
                 to="/experts"
                 search={{ area: a.slug }}
-                className="rounded-full border border-[var(--brand)]/30 bg-[var(--brand)]/5 px-3 py-1 text-sm text-foreground transition-colors hover:border-[var(--brand)]/60"
+                className="rounded-[6px] border border-[var(--brand)]/30 bg-[var(--brand)]/5 px-3 py-1 text-sm text-foreground transition-colors hover:border-[var(--brand)]/60"
               >
                 {lang === "en" ? a.name_en : a.name_pl}
               </Link>
@@ -130,7 +130,7 @@ export function ExpertHubDetails({ data, lang }: { data: ExpertHubData; lang: "p
                 {departments.map((d) => (
                   <span
                     key={d.id}
-                    className="rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-sm"
+                    className="rounded-[6px] border border-border/60 bg-muted/40 px-3 py-1 text-sm"
                   >
                     {lang === "en" ? d.name_en : d.name_pl}
                   </span>

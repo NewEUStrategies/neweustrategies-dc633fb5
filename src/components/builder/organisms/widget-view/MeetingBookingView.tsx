@@ -8,13 +8,15 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // Dane per-uzytkownik (booked_by_me/is_mine) - wylacznie po stronie klienta,
 // bez SSR-prefetchu i wspolnego cache (patrz naglowek meetingsQuery.ts).
 // i18n PL/EN, dark/light przez tokeny, 6px rounding, akcent --speakers-accent.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { useAuth } from "@/hooks/useAuth";
-import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { AppLink } from "@/components/atoms/AppLink";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { CalendarCheck, Clock, MapPin, Plus, Trash2, X } from "@/lib/lucide-shim";
 import {
   bookMeetingSlot,
@@ -29,6 +31,7 @@ import {
   type MeetingSlotRow,
 } from "@/lib/builder/meetingsQuery";
 import { SpeakerAvatar } from "@/components/events/SpeakerAvatar";
+import "@/lib/i18n-event-widgets";
 import { getBool, getStr, type Lang } from "./frame";
 
 function locStr(c: WidgetContent, base: string, lang: Lang): string {
@@ -113,7 +116,7 @@ function SlotChip({
             onClick={onDelete}
             disabled={pending}
             aria-label={lang === "pl" ? "Usuń slot" : "Delete slot"}
-            className="ml-0.5 rounded p-0.5 text-muted-foreground hover:text-destructive disabled:opacity-50"
+            className="ml-0.5 rounded-[6px] p-0.5 text-muted-foreground hover:text-destructive disabled:opacity-50"
           >
             <Trash2 aria-hidden className="h-3 w-3" />
           </button>
@@ -230,7 +233,7 @@ function HostManagePanel({
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             placeholder={lang === "pl" ? "np. stolik B2 lub link" : "e.g. table B2 or a link"}
-            className="h-9 rounded-[6px] border border-border/70 bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground/60"
+            className="rounded-[6px] border border-border/70 bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground/60"
           />
         </label>
         <button
@@ -247,14 +250,21 @@ function HostManagePanel({
   );
 }
 
-export function MeetingBookingView({ c, lang }: { c: WidgetContent; lang: Lang }) {
-  const inBuilder = useBuilderMode() !== null;
+export function MeetingBookingView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const qc = useQueryClient();
 
   const heading = locStr(c, "heading", lang);
   const intro = locStr(c, "intro", lang);
-  const accent = getStr(c, "accentColor");
   const allowHostManage = getBool(c, "allowHostManage", true);
   const showHost = getBool(c, "showHost", true);
   const input = meetingSlotsInput(c);
@@ -264,8 +274,7 @@ export function MeetingBookingView({ c, lang }: { c: WidgetContent; lang: Lang }
     ...meetingSlotsQueryOptions(c, user?.id ?? null),
     enabled: configured,
   });
-  const slots = slotsQ.data ?? [];
-  const days = useMemo(() => groupSlotsByDay(slots, lang), [slots, lang]);
+  const days = useMemo(() => groupSlotsByDay(slotsQ.data ?? [], lang), [slotsQ.data, lang]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["builder-meeting-slots"] });
   const onError = (e: unknown) => {
@@ -322,23 +331,10 @@ export function MeetingBookingView({ c, lang }: { c: WidgetContent; lang: Lang }
 
   const pending = bookM.isPending || cancelM.isPending || createM.isPending || deleteM.isPending;
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   if (!configured) {
-    if (inBuilder) {
-      return (
-        <section className="cms-meeting-booking">
-          <p className="rounded-[6px] border border-dashed border-border/70 p-8 text-center text-sm text-muted-foreground">
-            {lang === "pl"
-              ? "Wskaż hosta lub wydarzenie w panelu widgetu, aby wyświetlić sloty."
-              : "Pick a host or an event in the widget panel to show slots."}
-          </p>
-        </section>
-      );
-    }
-    return null;
+    return <CanvasHint>{t("builder.eventHints.meeting")}</CanvasHint>;
   }
 
   const canManage =
@@ -373,11 +369,28 @@ export function MeetingBookingView({ c, lang }: { c: WidgetContent; lang: Lang }
         />
       )}
 
+      {slotsQ.isError && !slotsQ.data ? (
+        <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>
+      ) : null}
+
       {slotsQ.isLoading ? (
         <div aria-hidden className="space-y-2">
           {[0, 1].map((i) => (
             <div key={i} className="h-16 animate-pulse rounded-[6px] bg-muted/60" />
           ))}
+        </div>
+      ) : slotsQ.isError && !slotsQ.data ? (
+        // „Brak terminow" przy awarii odczytu odsylal goscia z kwitkiem.
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-[6px] border border-dashed border-border/70 p-8 text-sm text-muted-foreground">
+          <p role="alert">{t("eventWidgets.slotsFailed", { lng: lang })}</p>
+          <button
+            type="button"
+            onClick={() => void slotsQ.refetch()}
+            disabled={slotsQ.isFetching}
+            className="rounded-[6px] border border-border/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          >
+            {t("eventWidgets.retry", { lng: lang })}
+          </button>
         </div>
       ) : days.length === 0 ? (
         <p className="rounded-[6px] border border-dashed border-border/70 p-8 text-center text-sm text-muted-foreground">

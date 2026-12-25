@@ -656,7 +656,7 @@ export function Paywall({
                           </span>
                         </div>
                         {p.trial_days > 0 && p.interval !== "one_time" && (
-                          <span className="mt-1 inline-block rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand-ink">
+                          <span className="mt-1 inline-block rounded-[6px] bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand-ink">
                             {t("paywall.trialBadge", { days: p.trial_days })}
                           </span>
                         )}

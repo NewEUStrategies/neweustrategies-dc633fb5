@@ -9,6 +9,7 @@ import type {
   Mode,
   WidgetTypography,
 } from "@/lib/builder/types";
+import { ownOnDevice, valueOnDevice } from "@/lib/builder/deviceValue";
 import { pickShared } from "@/lib/builder/themed";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 
@@ -20,6 +21,93 @@ export const DEFAULT_WIDGET_WIDTH_BY_DEVICE: Record<Device, string> = {
   mobile: "100%",
 };
 export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "divider"]);
+/**
+ * Treść widgetu jest domyślnie wyśrodkowana i tak szeroka, jak wymaga. Te typy
+ * wypełniają kolumnę, bo:
+ *  - akordeon, zakładki, metodologia, formularz krokowy i umawianie spotkań zmieniały
+ *    szerokość w użyciu, a mapa korytarzy mierzy ramkę, która sama czeka na mapę;
+ *  - siatki kafelków z szerokości kolumny liczą, ile kafelków się w niej mieści;
+ *  - pozostałe nie mają własnej szerokości (kadr o proporcjach, siatka
+ *    `minmax(0, 1fr)`, przewijany rząd, wykres, diagram albo karuzela, które mierzą
+ *    swoje miejsce). Mapa, galeria, okładka wpisu, karta osoby i karuzele zwijały się
+ *    do zera, a film z YouTube do domyślnych 300 px ramki.
+ */
+export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
+  "accordion",
+  "chart",
+  "circular-carousel",
+  "data-map",
+  "event-list",
+  "event-schedule",
+  "event-sponsors",
+  "feature-corridor-map",
+  "feature-methodology",
+  "feature-network",
+  "feature-sankey",
+  "gallery",
+  "interactive-circle",
+  "map",
+  "meeting-booking",
+  "onboarding-form",
+  "podcast-latest",
+  "post-cover",
+  "post-list",
+  "pricing",
+  "progress-carousel",
+  "speakers",
+  "tabs",
+  "tailored-must-reads",
+  "team-member",
+  "team-member-grid",
+  "video",
+  "web-stories-carousel",
+  "world-map",
+]);
+/**
+ * Widgety z własną ramką, siatką albo listą. Bez wybranego wyrównania zajmują całą kolumnę.
+ * Zwinięte do najdłuższego napisu dawały w sąsiednich kolumnach kafelki nierównej szerokości,
+ * a wezwanie do działania nie miało czym oddalić przycisku od tekstu. Wyrównanie wybrane
+ * w widgecie albo w kolumnie dalej zwęża je do treści i przesuwa.
+ */
+export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
+  "club-card",
+  "club-hub",
+  "club-threads",
+  "contact",
+  "contact-form",
+  "cta",
+  "dark-featured-card",
+  "donations",
+  "feature-compare",
+  "feature-indicator",
+  "feature-risk-matrix",
+  "feature-sources",
+  "feature-timeline",
+  "hot-topic-bar",
+  "join-us",
+  "post-author-card",
+  "purchase-confirmation",
+  "rated-list",
+  "testimonial",
+]);
+/** Kadr bierze szerokość z ramki, a wysokość z własnych proporcji. */
+export const MEDIA_WIDGETS: ReadonlySet<string> = new Set([
+  "image",
+  "slider",
+  "video",
+  "gallery",
+  "map",
+]);
+/**
+ * Treść zostaje na całą szerokość ramki także po wybraniu „Wyrównania
+ * zawartości”, więc to ustawienie przesuwa w niej najwyżej napisy.
+ */
+export const keepsFullWidth = (type: string): boolean =>
+  MEDIA_WIDGETS.has(type) ||
+  FILL_COLUMN_WIDGETS.has(type) ||
+  type === "search-button" ||
+  type === "divider" ||
+  type === "spacer";
 export const COMPACT_WIDGET_MIN_HEIGHT = 0;
 export const COMPACT_ICON_BOX_SIZE = 40;
 export const COMPACT_WIDGET_TYPES = new Set([
@@ -33,6 +121,7 @@ export const COMPACT_WIDGET_TYPES = new Set([
   "newsletter",
 ]);
 
+/** Odstępy i wyrównanie panel ustawia naraz na wszystkich urządzeniach. */
 const pick = <T>(
   rv: { desktop?: T; tablet?: T; mobile?: T } | undefined,
   device: Device,
@@ -105,22 +194,13 @@ type ResponsiveSize =
     }
   | undefined;
 
-function pickSize(value: ResponsiveSize, device: Device): ResponsiveSizeValue | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value === "number" || value === "auto" || typeof value === "string") return value;
-  return value[device] ?? value.desktop ?? value.tablet ?? value.mobile;
-}
-
-/**
- * Wysokość widgetu: desktop jest wiodący. Jeżeli użytkownik zapisał wartość
- * jedynie dla desktopu, ta sama liczba obowiązuje na tablecie i mobile
- * ("mobile responsywne do desktopu"). Osobne wartości per breakpoint mają
- * pierwszeństwo, jeśli zostały jawnie ustawione.
- */
-function pickHeight(value: ResponsiveSize, device: Device): number | "auto" | undefined {
-  const v = pickSize(value, device);
-  if (typeof v === "string" && v !== "auto") return undefined;
-  return v as number | "auto" | undefined;
+/** Wysokość widgetu na urządzeniu: piksele albo „auto" (tyle, ile treść). */
+export function widgetHeightOnDevice(
+  value: ResponsiveSize,
+  device: Device,
+): number | "auto" | undefined {
+  const height = valueOnDevice(value, device);
+  return typeof height === "number" || height === "auto" ? height : undefined;
 }
 
 function toCssSize(value: ResponsiveSizeValue | undefined): string | number | undefined {
@@ -134,14 +214,14 @@ export const getWidgetFrameStyle = (
 ): CSSProperties => {
   const adv = node.advanced as
     { width?: ResponsiveSize; height?: ResponsiveSize; layout?: "block" | "inline" } | undefined;
-  const wRaw = pickSize(adv?.width, device);
+  const wRaw = valueOnDevice(adv?.width, device);
   // Image widgets that declare an aspect ratio derive height from width;
   // an explicit advanced.height would clip the aspect-ratio wrapper and hide
   // the picture. Ratio wins - see WidgetProperties disabled height notice.
   const imageRatio =
     node.type === "image" ? (node.content?.ratio as string | undefined) : undefined;
   const ratioOwnsHeight = !!imageRatio && imageRatio !== "auto";
-  const hRaw = ratioOwnsHeight ? undefined : pickHeight(adv?.height, device);
+  const hRaw = ratioOwnsHeight ? undefined : widgetHeightOnDevice(adv?.height, device);
 
   const isInline = adv?.layout === "inline";
   const shouldAlwaysFillColumn = node.type === "post-list" || node.type === "carousel";
@@ -246,6 +326,63 @@ export const getWidgetFrameStyle = (
   return style;
 };
 
+/**
+ * Widgety, których treść ma własną szerokość, więc ramka może się do niej
+ * zwinąć. Reszta (karuzela, mapa, siatka wpisów) bierze szerokość od ramki
+ * i po zwinięciu zniknęłaby ze strony.
+ */
+export const FIT_CONTENT_WIDGETS: ReadonlySet<string> = new Set([
+  "heading",
+  "animated-heading",
+  "text",
+  "text-rotate",
+  "counter",
+  "button",
+  "icon",
+  "nav-link",
+  "account-link",
+  "social-icons",
+  "lang-switcher",
+  "theme-toggle",
+]);
+
+/**
+ * Szerokość i położenie w poziomie widgetu stojącego we własnym wierszu
+ * kolumny. Marginesy `auto`, nie `align-self`: arkusz telefonu wymusza na
+ * ramkach `align-self: stretch`. Treść w pełnej ramce stoi domyślnie na środku,
+ * więc „do lewej" też zwija ramkę do treści. Węższa ramka bez własnego wyboru
+ * słucha wyrównania kolumny.
+ */
+export function blockFrameHorizontal(
+  node: WidgetNode,
+  width: CSSProperties["width"],
+): CSSProperties {
+  const justify = node.style?.selfJustify;
+  const anchored = justify === "start" || justify === "center" || justify === "end";
+  const wrapped =
+    width === "auto" &&
+    FIT_CONTENT_WIDGETS.has(node.type) &&
+    (anchored || node.advanced?.width !== undefined);
+  const css: CSSProperties = { width: width === "auto" ? "100%" : width };
+  if (wrapped) css.width = "fit-content";
+  if (css.width === "100%") return { ...css, alignSelf: "stretch", justifySelf: "stretch" };
+  css.alignSelf = undefined;
+  if (justify === "center" || justify === "end") css.marginLeft = "auto";
+  if (justify === "start" || justify === "center") css.marginRight = "auto";
+  return css;
+}
+
+/**
+ * Szerokość ramki we własnym wierszu wybrana osobno dla telefonu. Arkusz
+ * telefonu rozciąga takie ramki na całą kolumnę i ustępuje tylko jej. Idzie
+ * zmienną CSS, bo pierwszy widok z serwera zna wyłącznie komputer.
+ */
+export function phoneFrameWidth(node: WidgetNode): CSSProperties["width"] {
+  if (ownOnDevice(node.advanced?.width, "mobile") === undefined) return undefined;
+  const { width } = blockFrameHorizontal(node, getWidgetFrameStyle(node, "mobile").width);
+  return width === "100%" ? undefined : width;
+}
+
 export const hiddenOnDevice = (a: AdvancedSettings | undefined, device: Device): boolean =>
   Boolean(a?.hideOn?.[device]);
 
@@ -284,17 +421,7 @@ export function getStrArr(c: WidgetContent, k: string): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-export function normalizeNewsletterVariant(value: string): string {
-  switch (value) {
-    case "sama ikona":
-      return "icon-only";
-    case "ikona + tekst":
-      return "icon";
-    case "inline (email + przycisk)":
-      return "inline";
-    case "karta z formularzem":
-      return "card";
-    default:
-      return value;
-  }
-}
+/** Etykieta, z którą powstaje widget „Newsletter" w wariantach z ikoną. */
+export const NEWSLETTER_ICON_LABEL = { pl: "Zapisz się", en: "Subscribe" } as const;
+
+export { normalizeNewsletterVariant } from "@/lib/builder/newsletterVariant";

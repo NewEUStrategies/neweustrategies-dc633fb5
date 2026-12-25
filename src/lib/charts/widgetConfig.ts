@@ -41,9 +41,9 @@ function i18n(c: Record<string, unknown>, base: string, lang: WidgetLang): strin
 }
 
 /**
- * Pole liczbowe NOWEGO klucza: liczba albo napis liczbowy (pole `text`
- * z przecinkiem dziesiętnym) przechodzi do parsera, który rozstrzyga zakres;
- * cokolwiek innego jest brakiem. Klucze sprzed modułu czytamy po staremu.
+ * Pole liczbowe: liczba albo napis liczbowy (cel, pasmo i środek skali były
+ * kiedyś polami tekstu z przecinkiem dziesiętnym) przechodzi do parsera, który
+ * rozstrzyga zakres; cokolwiek innego jest brakiem.
  */
 function numeric(c: Record<string, unknown>, key: string): Json {
   const v = c[key];
@@ -128,11 +128,11 @@ export function widgetChartConfig(content: Record<string, unknown>, lang: Widget
     direction: str(c, "direction"),
     provenance: str(c, "provenance"),
     band: {
-      min: str(c, "bandMin"),
-      max: str(c, "bandMax"),
+      min: numeric(c, "bandMin"),
+      max: numeric(c, "bandMax"),
       sourceId: hasBandSource ? "band" : "",
     },
-    target: str(c, "target"),
+    target: numeric(c, "target"),
     sources: [bandSource],
     accentSeries: numeric(c, "accentSeries"),
     accentCategory: numeric(c, "accentCategory"),
@@ -144,6 +144,8 @@ export function widgetChartConfig(content: Record<string, unknown>, lang: Widget
     demo: str(c, "demo") === "on",
     forecastFrom: forecastIndex(c, "forecastFrom"),
     forecastBandPct: numeric(c, "forecastBandPct"),
+    // Panel zapisuje procenty, silnik liczy w ułamku; brak = krzywizna domyślna.
+    smoothing: typeof c.smoothing === "number" ? c.smoothing / 100 : null,
   });
 }
 

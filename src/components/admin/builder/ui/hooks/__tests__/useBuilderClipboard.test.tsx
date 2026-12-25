@@ -7,13 +7,13 @@
 //  1. KLONOWANIE Z NOWYMI IDENTYFIKATORAMI. Wklejenie musi dać NOWE `id`,
 //     inaczej dwa węzły w dokumencie mają ten sam identyfikator i każda
 //     operacja (zaznaczenie, usunięcie, przesunięcie) trafia w losowy z nich.
-//  2. MIEJSCE WKLEJENIA zależne od zaznaczenia: sekcja ląduje ZA zaznaczoną,
-//     widget do kolumny w ognisku, kolumna do zaznaczonej sekcji (a bez
-//     zaznaczenia - do nowej sekcji).
-//  3. SANITYZACJĘ. Wklejenie przechodzi przez `safeParseBuilderDoc`, więc
-//     dokument z uszkodzoną strukturą nie wywala kanwy.
+//  2. MIEJSCE WKLEJENIA zależne od zaznaczenia: zaraz za elementem tego samego
+//     rodzaju, w którym stoi zaznaczenie, a bez zaznaczenia - na końcu
+//     dokumentu. Wklejenie nigdy nie kończy się ciszą.
+//  3. ODRZUCANIE śmiecia ze schowka. Oczyszczanie dokumentu razem z wklejoną
+//     treścią należy do `update` (useBuilderOperations.test.tsx).
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import type {
   BuilderDocument,
   ColumnNode,
@@ -57,19 +57,42 @@ function baseDoc(): BuilderDocument {
   };
 }
 
+const NOTHING: Selection = { kind: null, id: null };
+
 /** Gospodarz haka: trzyma dokument i stosuje mutacje jak kanwa. */
-function setup(selection: Selection, focused: ColumnNode | null = null, initial = baseDoc()) {
+function setup(
+  selection: Selection,
+  initial = baseDoc(),
+  multiSelection: ReadonlySet<string> = new Set(),
+) {
   const state = { doc: initial };
+  const setSelection = vi.fn();
   const update = vi.fn((mut: (d: BuilderDocument) => void) => {
     const next: BuilderDocument = JSON.parse(JSON.stringify(state.doc));
     mut(next);
     state.doc = next;
   });
   const { result } = renderHook(() =>
-    useBuilderClipboard({ doc: state.doc, selection, focusedColumn: focused, update }),
+    useBuilderClipboard({ doc: state.doc, selection, setSelection, multiSelection, update }),
   );
-  return { result, state, update };
+  return {
+    result,
+    state,
+    update,
+    setSelection,
+    copy: () => act(() => void result.current.copySelection()),
+    paste: () => act(() => result.current.pasteFromClipboard()),
+  };
 }
+
+/** Identyfikator węzła w schowku (koperta wielu widgetów ma ich listę). */
+const copiedId = () => {
+  const clip = readClipboard();
+  return clip && clip.kind !== "widgets" ? clip.node.id : null;
+};
+const childrenOf = (d: BuilderDocument, si: number) => d.sections[si].children;
+const widgetIds = (node: SectionChild | undefined) =>
+  ((node as ColumnNode | undefined)?.children ?? []).map((x) => x.id);
 
 const allIds = (d: BuilderDocument): string[] => {
   const out: string[] = [];
@@ -94,11 +117,9 @@ describe("useBuilderClipboard - kopiowanie", () => {
     ["kolumna", { kind: "column", id: "c1" }, "c1"],
     ["widget", { kind: "widget", id: "w1" }, "w1"],
   ] as const)("kopiuje %s wraz z rodzajem", (_label, selection, id) => {
-    const { result } = setup(selection);
-    result.current.copySelection();
-    const env = readClipboard();
-    expect(env?.kind).toBe(selection.kind);
-    expect(env?.node.id).toBe(id);
+    setup(selection).copy();
+    expect(readClipboard()?.kind).toBe(selection.kind);
+    expect(copiedId()).toBe(id);
   });
 
   it("nieudany zapis do schowka mówi o tym redaktorowi zamiast milczeć", () => {
@@ -107,7 +128,7 @@ describe("useBuilderClipboard - kopiowanie", () => {
       throw new DOMException("QuotaExceededError");
     });
     try {
-      setup({ kind: "widget", id: "w1" }).result.current.copySelection();
+      setup({ kind: "widget", id: "w1" }).copy();
     } finally {
       setItem.mockRestore();
     }
@@ -117,61 +138,73 @@ describe("useBuilderClipboard - kopiowanie", () => {
 
   it("udane kopiowanie nie pokazuje błędu", () => {
     toastError.mockClear();
-    setup({ kind: "widget", id: "w1" }).result.current.copySelection();
+    setup({ kind: "widget", id: "w1" }).copy();
     expect(toastError).not.toHaveBeenCalled();
   });
 
   it("bez zaznaczenia nie zapisuje niczego", () => {
-    const { result } = setup({ kind: null, id: null });
-    result.current.copySelection();
+    const { result, copy } = setup(NOTHING);
+    copy();
     expect(readClipboard()).toBeNull();
+    // Wynik mówi wycinaniu, że nie wolno niczego usunąć.
+    expect(result.current.copySelection()).toBe(false);
   });
 
   it("zaznaczenie wskazujące nieistniejący węzeł nie zapisuje niczego", () => {
-    const { result } = setup({ kind: "widget", id: "nie-ma" });
-    result.current.copySelection();
+    setup({ kind: "widget", id: "nie-ma" }).copy();
     // Cichy zapis `null` do schowka dałby potem wklejenie „niczego” bez
     // żadnego komunikatu.
     expect(readClipboard()).toBeNull();
   });
 
-  it("kopiowanie widgetu zapisuje sam widget, nie kolumnę", () => {
-    const { result } = setup({ kind: "widget", id: "iw1" });
-    result.current.copySelection();
-    expect(readClipboard()?.node.kind).toBe("widget");
+  it("kilka zaznaczonych widgetów kopiuje się razem, w kolejności dokumentu", () => {
+    // Zbiór pamięta kolejność KLIKANIA; na stronie liczy się kolejność treści.
+    setup(NOTHING, baseDoc(), new Set(["iw1", "w1"])).copy();
+    const clip = readClipboard();
+    expect(clip?.kind === "widgets" && clip.nodes.map((x) => x.id)).toEqual(["w1", "iw1"]);
+  });
+
+  it("po skopiowaniu „Wklej” przestaje być niedostępne", () => {
+    const { result, copy } = setup({ kind: "widget", id: "w1" });
+    expect(result.current.hasClipboard).toBe(false);
+    copy();
+    expect(result.current.hasClipboard).toBe(true);
   });
 });
 
 describe("useBuilderClipboard - wklejanie sekcji", () => {
-  it("wkleja sekcję ZA zaznaczoną", () => {
-    copyToClipboard({ kind: "section", node: sec("skopiowana", [col("kc", [])]) });
-    const { result, state } = setup({ kind: "section", id: "s1" });
-    result.current.pasteFromClipboard();
+  const clip = () => copyToClipboard({ kind: "section", node: sec("src", [col("src-c", [])]) });
+
+  it.each([
+    ["zaznaczoną sekcją", { kind: "section", id: "s1" }],
+    ["sekcją, w której stoi zaznaczony widget", { kind: "widget", id: "w1" }],
+  ] as const)("wkleja sekcję za %s", (_label, selection) => {
+    clip();
+    const { state, paste, setSelection } = setup(selection);
+    paste();
     expect(state.doc.sections).toHaveLength(3);
-    expect(state.doc.sections[1].id).not.toBe("skopiowana");
+    expect(state.doc.sections[0].id).toBe("s1");
     expect(state.doc.sections[2].id).toBe("s2");
+    // Wklejony element jest zaznaczony - widać, gdzie wylądował.
+    expect(setSelection).toHaveBeenCalledWith({ kind: "section", id: state.doc.sections[1].id });
   });
 
-  it("bez zaznaczonej sekcji dokłada na koniec", () => {
-    copyToClipboard({ kind: "section", node: sec("skopiowana", [col("kc", [])]) });
-    const { result, state } = setup({ kind: "widget", id: "w1" });
-    result.current.pasteFromClipboard();
-    expect(state.doc.sections).toHaveLength(3);
-    expect(state.doc.sections[2].children).toHaveLength(1);
-  });
-
-  it("zaznaczenie sekcji, której nie ma, dokłada na koniec", () => {
-    copyToClipboard({ kind: "section", node: sec("skopiowana", [col("kc", [])]) });
-    const { result, state } = setup({ kind: "section", id: "nie-ma" });
-    result.current.pasteFromClipboard();
+  it.each([
+    ["bez zaznaczenia", NOTHING],
+    ["po zniknięciu zaznaczonej sekcji", { kind: "section", id: "nie-ma" }],
+  ] as const)("%s dokłada na koniec", (_label, selection) => {
+    clip();
+    const { state, paste } = setup(selection);
+    paste();
+    expect(state.doc.sections.map((x) => x.id).slice(0, 2)).toEqual(["s1", "s2"]);
     expect(state.doc.sections).toHaveLength(3);
   });
 
   it("wklejona sekcja ma NOWE identyfikatory w całym poddrzewie", () => {
     const source = sec("src-s", [col("src-c", [w("src-w")])]);
     copyToClipboard({ kind: "section", node: source });
-    const { result, state } = setup({ kind: "section", id: "s1" });
-    result.current.pasteFromClipboard();
+    const { state, paste } = setup({ kind: "section", id: "s1" });
+    paste();
     const ids = allIds(state.doc);
     // Powtórzony identyfikator sprawia, że zaznaczenie i usuwanie trafiają
     // w losowy z dwóch węzłów - stąd klonowanie z nowymi `id`.
@@ -183,59 +216,40 @@ describe("useBuilderClipboard - wklejanie sekcji", () => {
 });
 
 describe("useBuilderClipboard - wklejanie widgetu", () => {
-  it("wkleja widget do kolumny w ognisku", () => {
+  it("wkleja widget zaraz ZA zaznaczonym", () => {
     copyToClipboard({ kind: "widget", node: w("src-w") });
-    const { result, state } = setup({ kind: "widget", id: "w1" }, col("c2", []));
-    result.current.pasteFromClipboard();
-    const target = state.doc.sections[1].children[0] as ColumnNode;
-    expect(target.children).toHaveLength(1);
-    expect(target.children[0].id).not.toBe("src-w");
+    const doc = { version: 1 as const, sections: [sec("s1", [col("c1", [w("w1"), w("w2")])])] };
+    const { state, paste } = setup({ kind: "widget", id: "w1" }, doc);
+    paste();
+    const ids = widgetIds(childrenOf(state.doc, 0)[0]);
+    expect(ids).toHaveLength(3);
+    expect([ids[0], ids[2]]).toEqual(["w1", "w2"]);
+    expect(ids[1]).not.toBe("src-w");
   });
 
-  it("bez kolumny w ognisku nie wkleja widgetu", () => {
-    copyToClipboard({ kind: "widget", node: w("src-w") });
-    const { result, state } = setup({ kind: "widget", id: "w1" }, null);
-    result.current.pasteFromClipboard();
-    // Widget nie ma gdzie wylądować - lepiej nie zrobić nic niż wstawić go
-    // w losowe miejsce dokumentu.
-    expect(allIds(state.doc)).toEqual(allIds(baseDoc()));
+  it("wkleja kilka widgetów naraz i zaznacza ostatni", () => {
+    copyToClipboard({ kind: "widgets", nodes: [w("a"), w("b")] });
+    const { state, paste, setSelection } = setup({ kind: "column", id: "c2" });
+    paste();
+    const ids = widgetIds(childrenOf(state.doc, 1)[0]);
+    expect(ids).toHaveLength(2);
+    expect(setSelection).toHaveBeenCalledWith({ kind: "widget", id: ids[1] });
   });
 
-  it("kolumna w ognisku, której nie ma w dokumencie, nie psuje dokumentu", () => {
+  it("na pustej stronie zakłada sekcję, zamiast nic nie zrobić", () => {
     copyToClipboard({ kind: "widget", node: w("src-w") });
-    const { result, state } = setup({ kind: "widget", id: "w1" }, col("nie-ma", []));
-    result.current.pasteFromClipboard();
-    expect(allIds(state.doc)).toEqual(allIds(baseDoc()));
+    const { state, paste } = setup(NOTHING, { version: 1, sections: [] });
+    paste();
+    expect(widgetIds(childrenOf(state.doc, 0)[0])).toHaveLength(1);
   });
 
-  it("wkleja widget, gdy ognisko niesie identyfikator SEKCJI WEWNĘTRZNEJ", () => {
-    // Kliknięcie w wyściółkę sekcji wewnętrznej daje zaznaczenie rodzaju
-    // „column" z identyfikatorem tej SEKCJI - `data-col-id` stoi bowiem na
-    // slocie dziecka sekcji, a dzieckiem bywa sekcja wewnętrzna. Wklejenie
-    // kończyło się wtedy ciszą; teraz celuje w pierwszą kolumnę tej sekcji,
-    // dokładnie tam, gdzie ląduje widget UPUSZCZONY na ten sam piksel.
-    //
-    // Ognisko podajemy TU jeszcze nierozwiązane, choć `useBuilderOperations`
-    // rozwiązuje je już u siebie: ta ścieżka ma stać o własnych siłach, a nie
-    // milczeć, gdy identyfikator z kanwy dotrze do niej surowy.
+  it("sekcja wewnętrzna przyjmuje widget także bez żadnej kolumny", () => {
     copyToClipboard({ kind: "widget", node: w("src-w") });
-    const ogniskoZKanwy: ColumnNode = { id: "i1", kind: "column", span: {}, children: [] };
-    const { result, state } = setup({ kind: "column", id: "i1" }, ogniskoZKanwy);
-    result.current.pasteFromClipboard();
-    const target = (state.doc.sections[0].children[1] as InnerSectionNode).columns[0];
-    expect(target.children).toHaveLength(2);
-    expect(target.children[1].id).not.toBe("src-w");
-  });
-
-  it("sekcja wewnętrzna BEZ kolumn nie ma gdzie przyjąć widgetu", () => {
-    // Resolwer jest czysty - nie zakłada kolumny, więc wklejenie po prostu nic
-    // nie robi, zamiast dopisywać kontener, którego nikt nie zamawiał.
-    copyToClipboard({ kind: "widget", node: w("src-w") });
-    const pusta: BuilderDocument = { version: 1, sections: [sec("s1", [inner("i1", [])])] };
-    const ogniskoZKanwy: ColumnNode = { id: "i1", kind: "column", span: {}, children: [] };
-    const { result, state } = setup({ kind: "column", id: "i1" }, ogniskoZKanwy, pusta);
-    result.current.pasteFromClipboard();
-    expect((state.doc.sections[0].children[0] as InnerSectionNode).columns).toEqual([]);
+    const empty: BuilderDocument = { version: 1, sections: [sec("s1", [inner("i1", [])])] };
+    const { state, paste } = setup({ kind: "inner-section", id: "i1" }, empty);
+    paste();
+    const [only] = (childrenOf(state.doc, 0)[0] as InnerSectionNode).columns;
+    expect(only.children).toHaveLength(1);
   });
 
   it("wkleja widget do kolumny z uszkodzoną listą dzieci", () => {
@@ -244,90 +258,78 @@ describe("useBuilderClipboard - wklejanie widgetu", () => {
       version: 1,
       sections: [sec("s1", [{ id: "c1", kind: "column", span: { desktop: 12 } } as ColumnNode])],
     };
-    const { result, state } = setup({ kind: "widget", id: "x" }, col("c1", []), broken);
-    result.current.pasteFromClipboard();
-    const target = state.doc.sections[0].children[0] as ColumnNode;
-    expect(target.children).toHaveLength(1);
+    const { state, paste } = setup({ kind: "column", id: "c1" }, broken);
+    paste();
+    expect(widgetIds(childrenOf(state.doc, 0)[0])).toHaveLength(1);
   });
 });
 
 describe("useBuilderClipboard - wklejanie kolumny i sekcji wewnętrznej", () => {
-  it("wkleja kolumnę do zaznaczonej sekcji", () => {
-    copyToClipboard({ kind: "column", node: col("src-c", [w("src-w")]) });
-    const { result, state } = setup({ kind: "section", id: "s2" });
-    result.current.pasteFromClipboard();
-    expect(state.doc.sections[1].children).toHaveLength(2);
+  const COLUMN = { kind: "column", node: col("src-c", [w("src-w")]) } as const;
+  const INNER = { kind: "inner-section", node: inner("src-i", [col("src-ic", [])]) } as const;
+
+  it.each([
+    ["kolumnę", COLUMN],
+    ["sekcję wewnętrzną", INNER],
+  ] as const)("wkleja %s na koniec zaznaczonej sekcji", (_label, clip) => {
+    copyToClipboard(clip);
+    const { state, paste } = setup({ kind: "section", id: "s2" });
+    paste();
+    const children = childrenOf(state.doc, 1);
+    expect(children).toHaveLength(2);
+    expect(children[1].kind).toBe(clip.kind);
   });
 
-  it("bez zaznaczonej sekcji tworzy dla kolumny NOWĄ sekcję", () => {
-    copyToClipboard({ kind: "column", node: col("src-c", []) });
-    const { result, state } = setup({ kind: "widget", id: "w1" });
-    result.current.pasteFromClipboard();
+  it.each([
+    ["kolumna", COLUMN],
+    ["sekcja wewnętrzna", INNER],
+  ] as const)("%s wchodzi za kolumnę, w której stoi zaznaczenie", (_label, clip) => {
+    copyToClipboard(clip);
+    const { state, paste } = setup({ kind: "widget", id: "w1" });
+    paste();
+    const children = childrenOf(state.doc, 0);
+    expect(children).toHaveLength(3);
+    expect([children[0].id, children[2].id]).toEqual(["c1", "i1"]);
+  });
+
+  it("kolumna wklejona w sekcji wewnętrznej zostaje w tej sekcji", () => {
+    copyToClipboard(COLUMN);
+    const { state, paste } = setup({ kind: "widget", id: "iw1" });
+    paste();
+    expect((childrenOf(state.doc, 0)[1] as InnerSectionNode).columns).toHaveLength(2);
+    expect(childrenOf(state.doc, 0)).toHaveLength(2);
+  });
+
+  it.each([
+    ["kolumna", COLUMN],
+    ["sekcja wewnętrzna", INNER],
+  ] as const)("%s bez zaznaczenia dostaje nową sekcję na końcu", (_label, clip) => {
+    copyToClipboard(clip);
+    const { state, paste } = setup(NOTHING);
+    paste();
     expect(state.doc.sections).toHaveLength(3);
-    expect(state.doc.sections[2].children).toHaveLength(1);
-  });
-
-  it("kolumna wklejona do sekcji, której nie ma, nie zmienia dokumentu", () => {
-    copyToClipboard({ kind: "column", node: col("src-c", []) });
-    const { result, state } = setup({ kind: "section", id: "nie-ma" });
-    result.current.pasteFromClipboard();
-    expect(allIds(state.doc)).toEqual(allIds(baseDoc()));
-  });
-
-  it("wkleja sekcję wewnętrzną do zaznaczonej sekcji", () => {
-    copyToClipboard({ kind: "inner-section", node: inner("src-i", [col("src-ic", [])]) });
-    const { result, state } = setup({ kind: "section", id: "s2" });
-    result.current.pasteFromClipboard();
-    expect(state.doc.sections[1].children).toHaveLength(2);
-    expect(state.doc.sections[1].children[1].kind).toBe("inner-section");
-  });
-
-  it("sekcja wewnętrzna bez zaznaczonej sekcji nie ma gdzie wylądować", () => {
-    copyToClipboard({ kind: "inner-section", node: inner("src-i", [col("src-ic", [])]) });
-    const { result, state } = setup({ kind: "widget", id: "w1" });
-    result.current.pasteFromClipboard();
-    expect(allIds(state.doc)).toEqual(allIds(baseDoc()));
-  });
-
-  it("sekcja wewnętrzna do sekcji, której nie ma, nie zmienia dokumentu", () => {
-    copyToClipboard({ kind: "inner-section", node: inner("src-i", [col("src-ic", [])]) });
-    const { result, state } = setup({ kind: "section", id: "nie-ma" });
-    result.current.pasteFromClipboard();
-    expect(allIds(state.doc)).toEqual(allIds(baseDoc()));
+    expect(childrenOf(state.doc, 2).map((x) => x.kind)).toEqual([clip.kind]);
   });
 });
 
 describe("useBuilderClipboard - pusty i uszkodzony schowek", () => {
   it("pusty schowek nie wywołuje zapisu dokumentu", () => {
-    const { result, update } = setup({ kind: "section", id: "s1" });
-    result.current.pasteFromClipboard();
+    const { update, paste } = setup({ kind: "section", id: "s1" });
+    paste();
     expect(update).not.toHaveBeenCalled();
   });
 
   it("schowek ze śmieciem jest ignorowany", () => {
     sessionStorage.setItem("builder.clipboard.v1", "{to nie jest json");
-    const { result, update } = setup({ kind: "section", id: "s1" });
-    result.current.pasteFromClipboard();
+    const { update, paste } = setup({ kind: "section", id: "s1" });
+    paste();
     expect(update).not.toHaveBeenCalled();
   });
 
   it("koperta bez rodzaju jest ignorowana", () => {
     sessionStorage.setItem("builder.clipboard.v1", JSON.stringify({ node: w("x") }));
-    const { result, update } = setup({ kind: "section", id: "s1" });
-    result.current.pasteFromClipboard();
+    const { update, paste } = setup({ kind: "section", id: "s1" });
+    paste();
     expect(update).not.toHaveBeenCalled();
-  });
-
-  it("wklejenie sanityzuje dokument przy okazji", () => {
-    copyToClipboard({ kind: "section", node: sec("src", [col("src-c", [])]) });
-    const broken: BuilderDocument = {
-      version: 1,
-      sections: [sec("s1", [col("c1", [])]), null as unknown as SectionNode],
-    };
-    const { result, state } = setup({ kind: "section", id: "s1" }, null, broken);
-    result.current.pasteFromClipboard();
-    // Uszkodzony wpis w dokumencie nie może przejść dalej - `safeParseBuilderDoc`
-    // odsiewa go przy każdym wklejeniu.
-    expect(state.doc.sections.every((s) => s !== null)).toBe(true);
   });
 });

@@ -27,6 +27,10 @@ import { WidgetProperties } from "../WidgetProperties";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -108,7 +112,7 @@ function renderPanel(style: WidgetNode["style"], startMode: Mode = "light") {
     );
   }
   renderWithQueryClient(<Host />);
-  fireEvent.click(screen.getByRole("tab", { name: /builder\.widgetProps\.tabStyle/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /editorPanel\.options\.style/ }));
   return {
     textColor: () => seen.at(-1)?.style?.textColor as unknown,
     style: () => seen.at(-1)?.style,
@@ -116,7 +120,7 @@ function renderPanel(style: WidgetNode["style"], startMode: Mode = "light") {
 }
 
 const switchMode = (mode: Mode) =>
-  fireEvent.click(screen.getByRole("button", { name: `builder.chrome.${mode}` }));
+  fireEvent.click(screen.getByRole("button", { name: `editorPanel.context.${mode}` }));
 
 /** Wiersz pola „kolor tekstu" w sekcji kolorów widgetu. */
 function textColorRow(): HTMLElement {
@@ -181,7 +185,7 @@ describe("WidgetProperties + ramka widgetu - kolor płaski w trybie ciemnym", ()
     // Pole nie udaje, że dark ma zapisany kolor jasny: jest puste, a
     // podpowiedź niesie to, co ramka naprawdę rysuje.
     expect(input.value).toBe("");
-    expect(input.placeholder).toContain("rgb(238, 238, 238)");
+    expect(input.placeholder).toContain("#eeeeee");
     expect(
       textColorRow().querySelector('button[title="builder.widgetProps.restoreGlobal"]'),
     ).toBeNull();

@@ -789,12 +789,7 @@ export function GscBiDashboard({ configured }: { configured: boolean }) {
             </SelectContent>
           </Select>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => queries.forEach((q) => q.refetch())}
-          className="h-9"
-        >
+        <Button variant="outline" onClick={() => queries.forEach((q) => q.refetch())}>
           <RefreshCw className="w-3.5 h-3.5 mr-2" /> {t("adminAnalytics.common.refresh")}
         </Button>
         {anyLoading ? (

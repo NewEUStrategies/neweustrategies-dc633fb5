@@ -74,6 +74,7 @@ describe("opis bibliograficzny - Chicago", () => {
 
   it("safeSourceUrl przepuszcza tylko http(s)", () => {
     expect(safeSourceUrl("https://example.org/a")).toBe("https://example.org/a");
+    expect(safeSourceUrl("example.org/raport")).toBe("https://example.org/raport");
     expect(safeSourceUrl("javascript:alert(1)")).toBeNull();
     expect(safeSourceUrl("nie adres")).toBeNull();
     expect(safeSourceUrl("")).toBeNull();

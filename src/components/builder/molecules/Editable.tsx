@@ -24,18 +24,10 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { normalizeBuilderRichHtmlDom } from "@/lib/builder/normalizeRichHtmlDom";
-// i18n-overlay-imports: pomijamy @/lib/i18n-builder (waga chunka - powód niżej)
-// BEZ side-effectowego `import "@/lib/i18n-builder"` - ta sama zasada, co w
-// `widget-view/resizeWrappers.tsx`. Moduł leży w EAGER-owej ścieżce publicznego
-// chrome (WidgetView <- BuilderRenderer <- Header/Footer), a słownik buildera
-// waży ~101 KB źródła. Dopóki ten import tu był, każdy anonimowy czytelnik
-// pobierał w chunku wejściowym komplet ciągów edytora, których nigdy nie
-// zobaczy: `Editable` renderuje się WYŁĄCZNIE przy `canEdit = editable &&
-// onContentChange` (WidgetView.tsx), czyli w kanwie buildera - a chunk kanwy
-// (Toolbar, WidgetProperties, Navigator, WidgetLibrary) rejestruje ten słownik
-// przy inicjalizacji modułu, zanim cokolwiek się wyrenderuje.
+import "@/lib/i18n-builder";
 
 interface Props {
   as?: ElementType;
@@ -52,7 +44,6 @@ type ExecCommand =
   | "bold"
   | "italic"
   | "underline"
-  | "createLink"
   | "unlink"
   | "removeFormat"
   | "insertUnorderedList"
@@ -89,6 +80,12 @@ function writeField(el: HTMLElement, value: string, html: boolean): string {
     el.textContent = value;
   }
   return readField(el, html);
+}
+
+function caretInList(field: HTMLElement | null): boolean {
+  const at = window.getSelection()?.anchorNode ?? null;
+  const item = (at instanceof Element ? at : at?.parentElement)?.closest("li");
+  return !!item && !!field?.contains(item);
 }
 
 export function Editable({
@@ -133,12 +130,8 @@ export function Editable({
     queueMicrotask(commit);
   };
 
-  const promptLink = () => {
-    const url = window.prompt(t("builder.editable.urlPrompt"), "https://");
-    if (!url) return;
-    // Basic protocol allow-list; sanitizeHtml on commit will strip anything unsafe.
-    if (!/^(https?:|mailto:|tel:|#|\/)/i.test(url)) return;
-    runCommand("createLink", url);
+  const editLink = async () => {
+    if (ref.current && (await editFieldLink(ref.current, t))) commit();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -168,12 +161,15 @@ export function Editable({
         runCommand("underline");
       } else if (k === "k") {
         e.preventDefault();
-        promptLink();
+        void editLink();
       } else if (k === "\\" || (k === "m" && e.shiftKey)) {
         e.preventDefault();
         runCommand("removeFormat");
       }
     }
+    // Na liście Enter dodaje punkt, a na pustym punkcie kończy listę - to robi
+    // sama przeglądarka. Bez tego lista z kanwy miała zawsze jeden punkt.
+    if (html && e.key === "Enter" && !e.shiftKey && caretInList(ref.current)) return;
     if (multiline && e.key === "Enter") {
       // Force a soft <br> instead of a new paragraph/div block on every Enter
       // (Shift+Enter also works, but plain Enter should not spawn a new column).
@@ -225,7 +221,8 @@ export function Editable({
   if (!showToolbar) return editableEl;
 
   return (
-    <span className="relative block w-full max-w-full">
+    // Bez `w-full`: krótki tekst ma stać tam, gdzie na stronie (domyślnie na środku).
+    <span className="relative block max-w-full">
       {editableEl}
       {focused && (
         <span
@@ -237,7 +234,7 @@ export function Editable({
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="absolute -top-9 left-0 z-40 flex items-center gap-0.5 rounded-md border border-border bg-background/95 px-1 py-0.5 text-xs shadow-md backdrop-blur"
+          className="absolute -top-9 left-0 z-40 flex items-center gap-0.5 rounded-[6px] border border-border bg-background/95 px-1 py-0.5 text-xs shadow-md backdrop-blur"
         >
           <FmtBtn
             label="B"
@@ -269,7 +266,11 @@ export function Editable({
             onClick={() => runCommand("insertOrderedList")}
           />
           <span className="mx-0.5 h-4 w-px bg-border" aria-hidden />
-          <FmtBtn label="🔗" title={t("builder.editable.insertLink")} onClick={promptLink} />
+          <FmtBtn
+            label="🔗"
+            title={t("builder.editable.insertLink")}
+            onClick={() => void editLink()}
+          />
           <FmtBtn
             label="⌫"
             title={t("builder.editable.unlink")}
@@ -307,7 +308,7 @@ function FmtBtn({
       title={title}
       aria-label={title}
       onClick={onClick}
-      className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1.5 text-[11px] leading-none text-foreground/80 hover:bg-accent hover:text-foreground ${bold ? "font-bold" : ""} ${italic ? "italic" : ""} ${underline ? "underline underline-offset-2" : ""}`}
+      className={`inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] px-1.5 text-[11px] leading-none text-foreground/80 hover:bg-accent hover:text-foreground ${bold ? "font-bold" : ""} ${italic ? "italic" : ""} ${underline ? "underline underline-offset-2" : ""}`}
     >
       {label}
     </button>

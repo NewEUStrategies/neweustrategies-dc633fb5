@@ -55,7 +55,8 @@ function text(raw: Json | undefined): string {
   return "";
 }
 
-function num(raw: Json | undefined): number | null {
+/** Liczba tak, jak czyta ją wykres i mapa - także zapis „1 234,5" z arkusza. */
+export function chartNumber(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
   if (typeof raw === "string" && raw.trim() !== "") {
     // Pola tekstowe panelu (cel, pasmo, środek skali mapy) przyjmują zapis
@@ -77,6 +78,19 @@ export function parseChartKind(raw: Json | undefined): ChartKind {
   return (CHART_KINDS as readonly string[]).includes(s) ? (s as ChartKind) : "bar";
 }
 
+/**
+ * Rodzaj wykresu zapisany w bloku.
+ *
+ * `variant` (szybkie przełączanie na pasku nad blokiem) ma pierwszeństwo nad
+ * `kind`, ale WYŁĄCZNIE gdy jest znanym rodzajem. To ogólny klucz wariantu
+ * STYLU, a inne bloki trzymają w nim wartości w rodzaju "minimal": wygrywając
+ * bez tego warunku, odziedziczony wariant zamieniał pierścień w kolumny, choć
+ * autor wybrał pierścień wprost.
+ */
+export function chartKindOf(data: Record<string, Json>): ChartKind {
+  return parseChartKind(isChartKind(data.variant) ? data.variant : data.kind);
+}
+
 export function parseChartSeries(raw: Json | undefined, categoriesCount: number): ChartSeries[] {
   if (!Array.isArray(raw)) return [];
   const out: ChartSeries[] = [];
@@ -84,11 +98,11 @@ export function parseChartSeries(raw: Json | undefined, categoriesCount: number)
     const o = asRecord(item);
     const valuesRaw = Array.isArray(o.values) ? o.values : [];
     const values: (number | null)[] = Array.from({ length: categoriesCount }, (_, i) =>
-      num(valuesRaw[i]),
+      chartNumber(valuesRaw[i]),
     );
-    const slotRaw = num(o.colorSlot);
+    const slotRaw = chartNumber(o.colorSlot);
     out.push({
-      name: String(o.name ?? ""),
+      name: text(o.name),
       values,
       colorSlot:
         slotRaw !== null && slotRaw >= 1 && slotRaw <= MAX_COLOR_SLOT
@@ -102,25 +116,11 @@ export function parseChartSeries(raw: Json | undefined, categoriesCount: number)
 export function parseChartConfig(data: Record<string, Json>): ChartConfig {
   const categories = (Array.isArray(data.categories) ? data.categories : [])
     .slice(0, MAX_CATEGORIES)
-    .map((c) => String(c ?? ""));
-  const heightRaw = num(data.height);
-  // `variant` (toolbar szybkiego przełączania w edytorze bloków) ma
-  // pierwszeństwo nad `kind`, ale WYŁĄCZNIE gdy jest znanym rodzajem wykresu.
-  //
-  // Wcześniej wygrywał każdy niepusty napis, a to jest defekt, bo `variant`
-  // NIE JEST kluczem tego bloku: to generyczne pole wariantu STYLU, którego
-  // inne rodzaje bloków używają na wartości w rodzaju "minimal". Blok wykresu
-  // z `kind: "donut"` i odziedziczonym `variant: "minimal"` szedł więc przez
-  // `parseChartKind("minimal")`, które degraduje nieznany zapis do słupków -
-  // i pierścień cicho zamieniał się w kolumny, choć autor wybrał go wprost.
-  //
-  // Warunek "znany rodzaj" naprawia to bez odbierania toolbarowi funkcji:
-  // gdy toolbar zapisze prawdziwy rodzaj, nadal wygrywa; gdy w polu siedzi
-  // cokolwiek innego, decyduje `kind`, czyli jawny wybór autora.
-  const kindSource = isChartKind(data.variant) ? data.variant : data.kind;
+    .map(text);
+  const heightRaw = chartNumber(data.height);
   const series = parseChartSeries(data.series, categories.length);
   return {
-    kind: parseChartKind(kindSource),
+    kind: chartKindOf(data),
     title: text(data.title),
     description: text(data.description),
     categories,
@@ -140,16 +140,16 @@ export function parseChartConfig(data: Record<string, Json>): ChartConfig {
     // wykresy zapisane przed wprowadzeniem tego pola dostają więc kształt
     // z nowej specyfikacji bez migracji danych - a autor, który świadomie
     // chce łamaną, zapisuje 0 i to zero jest respektowane.
-    smoothing: clamp01(num(data.smoothing) ?? SMOOTHING_DEFAULT),
+    smoothing: clamp01(chartNumber(data.smoothing) ?? SMOOTHING_DEFAULT),
     barStyle: parseBarStyle(data.barStyle),
     forecastFrom: parseForecastFrom(data.forecastFrom, categories.length),
     forecastFromDeclared: parseDeclaredForecastFrom(data.forecastFrom),
     valuesBeyondCategories: countValuesBeyondCategories(data.series, categories.length),
-    forecastBandPct: Math.max(0, Math.min(100, num(data.forecastBandPct) ?? 0)),
+    forecastBandPct: Math.max(0, Math.min(100, chartNumber(data.forecastBandPct) ?? 0)),
     // n: zero jest wartością nieprawdziwą dla liczby obserwacji, więc
     // traktujemy je jak brak - inaczej podpis twierdziłby "n = 0" o wykresie,
     // który coś rysuje.
-    sampleSize: positiveIntOrNull(num(data.sampleSize)),
+    sampleSize: positiveIntOrNull(chartNumber(data.sampleSize)),
     sourceDate: text(data.sourceDate),
     notesShows: text(data.notesShows),
     notesSurprising: text(data.notesSurprising),
@@ -177,7 +177,7 @@ export function parseChartConfig(data: Record<string, Json>): ChartConfig {
  * zachowaniem sprzed wprowadzenia pola, więc jest jedynym neutralnym wyborem.
  */
 export function parseAccentSeries(raw: Json | undefined, seriesCount: number): number {
-  const value = num(raw);
+  const value = chartNumber(raw);
   if (value === null) return 0;
   const index = Math.round(value);
   return index >= 0 && index < seriesCount ? index : 0;
@@ -189,7 +189,7 @@ export function parseAccentSeries(raw: Json | undefined, seriesCount: number): n
  * regułą rysunku, a nie wyborem, który trzeba by zapamiętać.
  */
 export function parseAccentCategory(raw: Json | undefined, categoriesCount: number): number | null {
-  const value = num(raw);
+  const value = chartNumber(raw);
   if (value === null) return null;
   const index = Math.round(value);
   return index >= 0 && index < categoriesCount ? index : null;
@@ -203,10 +203,10 @@ export function parseAccentCategory(raw: Json | undefined, categoriesCount: numb
  */
 export function parseChartBand(raw: Json | undefined): ChartBand | null {
   const o = asRecord(raw);
-  const a = num(o.min);
-  const b = num(o.max);
+  const a = chartNumber(o.min);
+  const b = chartNumber(o.max);
   if (a === null || b === null) return null;
-  const sourceId = String(o.sourceId ?? "").trim();
+  const sourceId = text(o.sourceId).trim();
   return {
     min: Math.min(a, b),
     max: Math.max(a, b),
@@ -217,7 +217,9 @@ export function parseChartBand(raw: Json | undefined): ChartBand | null {
 
 /** Linia celu: `{ value }` z bloku CMS albo sama liczba / napis liczbowy z widgetu. */
 export function parseChartTarget(raw: Json | undefined): ChartTarget | null {
-  const value = num(typeof raw === "number" || typeof raw === "string" ? raw : asRecord(raw).value);
+  const value = chartNumber(
+    typeof raw === "number" || typeof raw === "string" ? raw : asRecord(raw).value,
+  );
   return value === null ? null : { value };
 }
 
@@ -233,20 +235,20 @@ export function parseChartSources(raw: Json | undefined): ChartSource[] {
   const seen = new Set<string>();
   for (const item of raw.slice(0, MAX_CHART_SOURCES)) {
     const o = asRecord(item);
-    const title = String(o.title ?? "").trim();
-    const url = String(o.url ?? "").trim();
+    const title = text(o.title).trim();
+    const url = text(o.url).trim();
     if (title === "" && url === "") continue;
-    let id = String(o.id ?? "").trim() || `s${out.length + 1}`;
+    let id = text(o.id).trim() || `s${out.length + 1}`;
     while (seen.has(id)) id = `${id}-${out.length + 1}`;
     seen.add(id);
     out.push({
       id,
-      author: String(o.author ?? "").trim(),
+      author: text(o.author).trim(),
       title,
-      container: String(o.container ?? "").trim(),
-      publisher: String(o.publisher ?? "").trim(),
-      published: String(o.published ?? "").trim(),
-      accessed: String(o.accessed ?? "").trim(),
+      container: text(o.container).trim(),
+      publisher: text(o.publisher).trim(),
+      published: text(o.published).trim(),
+      accessed: text(o.accessed).trim(),
       url,
       reliability: isReliability(o.reliability) ? o.reliability : null,
     });
@@ -263,16 +265,16 @@ export function parseChartSources(raw: Json | undefined): ChartSource[] {
  */
 export function parseChartMetric(raw: Json | undefined): ChartMetric | null {
   const o = asRecord(raw);
-  const name = String(o.name ?? "").trim();
+  const name = text(o.name).trim();
   if (!name) return null;
   return {
     name,
-    expansion: String(o.expansion ?? "").trim(),
-    formula: String(o.formula ?? "").trim(),
-    measures: String(o.measures ?? "").trim(),
-    reading: String(o.reading ?? "").trim(),
-    levers: String(o.levers ?? "").trim(),
-    caution: String(o.caution ?? "").trim(),
+    expansion: text(o.expansion).trim(),
+    formula: text(o.formula).trim(),
+    measures: text(o.measures).trim(),
+    reading: text(o.reading).trim(),
+    levers: text(o.levers).trim(),
+    caution: text(o.caution).trim(),
   };
 }
 
@@ -310,7 +312,7 @@ function positiveIntOrNull(value: number | null): number | null {
  * użyteczną było porównaniem tej samej liczby.
  */
 function parseDeclaredForecastFrom(raw: Json | undefined): number | null {
-  const value = num(raw);
+  const value = chartNumber(raw);
   return value === null ? null : Math.round(value);
 }
 
@@ -340,7 +342,7 @@ function countValuesBeyondCategories(raw: Json | undefined, categoriesCount: num
  * Taki wykres autor opisuje jako prognozę w tytule, nie strefą.
  */
 function parseForecastFrom(raw: Json | undefined, categoriesCount: number): number | null {
-  const value = num(raw);
+  const value = chartNumber(raw);
   if (value === null) return null;
   const index = Math.round(value);
   if (index < 1 || index > categoriesCount - 1) return null;
@@ -356,7 +358,7 @@ export function parseMapValues(raw: Json | undefined): MapDatum[] {
   for (const item of raw) {
     const o = asRecord(item);
     const id = String(o.id ?? "").toUpperCase();
-    const value = num(o.value);
+    const value = chartNumber(o.value);
     if (!ISO2_RE.test(id) || value === null || seen.has(id)) continue;
     seen.add(id);
     out.push({ id, value });
@@ -388,7 +390,7 @@ export function parseMapRegion(raw: Json | undefined): MapRegion {
  * do 3..7: autor, który wpisał „2", prosił o klasy, a nie o skalę ciągłą.
  */
 export function parseMapClasses(raw: Json | undefined): number {
-  const value = num(raw);
+  const value = chartNumber(raw);
   if (value === null) return 0;
   const rounded = Math.round(value);
   if (rounded <= 0) return 0;
@@ -435,14 +437,14 @@ export function parseDataMapConfig(data: Record<string, Json>): DataMapConfig {
     scheme: isMapScheme(data.scheme) ? data.scheme : "blue",
     classes: parseMapClasses(data.classes),
     method: isMapMethod(data.method) ? data.method : "quantile",
-    midpoint: num(data.midpoint),
+    midpoint: chartNumber(data.midpoint),
     provenance: isProvenance(data.provenance) ? data.provenance : null,
     demo: data.demo === true,
     sources: parseChartSources(data.sources),
     caption: text(data.caption),
     sourceDate: text(data.sourceDate),
     // Ta sama reguła co przy wykresie: zero obserwacji nie jest podpisem.
-    sampleSize: positiveIntOrNull(num(data.sampleSize)),
+    sampleSize: positiveIntOrNull(chartNumber(data.sampleSize)),
     notesShows: text(data.notesShows),
     notesSurprising: text(data.notesSurprising),
     notesHidden: text(data.notesHidden),

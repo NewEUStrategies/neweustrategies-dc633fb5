@@ -1,7 +1,7 @@
 // Skanowanie nagłówków treści (pływający spis treści + widget spisu treści
 // buildera). Testowane bez montowania komponentów, bo `scanHeadings` jest
 // czystą funkcją nad DOM-em.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getArticleRoot, scanHeadings } from "./anchorScan";
 
 function mount(html: string): HTMLElement {
@@ -13,6 +13,7 @@ function mount(html: string): HTMLElement {
 
 beforeEach(() => {
   document.body.innerHTML = "";
+  window.location.hash = "";
 });
 
 describe("getArticleRoot", () => {
@@ -62,29 +63,40 @@ describe("scanHeadings", () => {
     expect(root.querySelector("h2")?.id).toBe("wyzwania-malych-firm");
   });
 
-  it("adds a hidden alias for the historical anchor of a newly-assigned id", () => {
+  it("nie dokłada węzłów do nagłówka, gdy adres nie pyta o dawną kotwicę", () => {
+    // Nagłówek może czekać na hydratację, a obcy węzeł kazałby Reactowi
+    // wyrzucić gotowy HTML całego fragmentu.
     const root = mount(`<h2>Wyzwania małych firm</h2>`);
+    window.location.hash = "#wyzwania-malych-firm";
     scanHeadings(root);
-    const alias = document.getElementById("wyzwania-ma-ych-firm");
-    expect(alias).not.toBeNull();
-    expect(alias?.dataset.anchorAlias).toBe("wyzwania-malych-firm");
-    expect(alias?.getAttribute("aria-hidden")).toBe("true");
-    // The alias must not change the heading's readable text.
+    expect(root.innerHTML).toBe(`<h2 id="wyzwania-malych-firm">Wyzwania małych firm</h2>`);
+  });
+
+  it("adres z dawną kotwicą dostaje ukryty cel w nagłówku, raz mimo wielu skanów", () => {
+    const root = mount(`<h2>Wyzwania małych firm</h2>`);
+    window.location.hash = "#wyzwania-ma-ych-firm";
+    scanHeadings(root);
+    scanHeadings(root);
+    const aliases = document.querySelectorAll<HTMLElement>("#wyzwania-ma-ych-firm");
+    expect(aliases).toHaveLength(1);
+    expect(aliases[0].dataset.anchorAlias).toBe("wyzwania-malych-firm");
+    expect(aliases[0].getAttribute("aria-hidden")).toBe("true");
     expect(root.querySelector("h2")?.textContent).toBe("Wyzwania małych firm");
   });
 
-  it("does not add aliases when the anchor never differed", () => {
-    const root = mount(`<h2>Hello World</h2>`);
-    scanHeadings(root);
-    expect(document.querySelectorAll("[data-anchor-alias]").length).toBe(0);
-  });
-
-  it("is idempotent - re-scanning does not duplicate aliases", () => {
+  it("klik w link do dawnej kotwicy na otwartej stronie przewija do nagłówka", () => {
     const root = mount(`<h2>Wyzwania małych firm</h2>`);
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
     scanHeadings(root);
-    scanHeadings(root);
-    scanHeadings(root);
-    expect(document.querySelectorAll("#wyzwania-ma-ych-firm").length).toBe(1);
+    expect(document.getElementById("wyzwania-ma-ych-firm")).toBeNull();
+
+    window.location.hash = "#wyzwania-ma-ych-firm";
+    window.dispatchEvent(new Event("hashchange"));
+
+    const alias = document.getElementById("wyzwania-ma-ych-firm");
+    expect(alias?.closest("h2")).toBe(root.querySelector("h2"));
+    expect(scroll.mock.contexts).toEqual([alias]);
+    scroll.mockRestore();
   });
 
   it("deduplicates from the base, not from the previous id", () => {
@@ -99,6 +111,19 @@ describe("scanHeadings", () => {
     expect(items[1].id).toBe("wnioski");
     expect(items[0].id).toBe("wnioski-2");
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+  });
+
+  it("powtórzone id: pierwszy nagłówek je zachowuje, kolejny dostaje własne", () => {
+    const root = mount(
+      `<h2 id="wnioski">Wnioski</h2><h2 id="wnioski">Wnioski</h2><h2 id="inne">Inne</h2>`,
+    );
+    const items = scanHeadings(root);
+    expect(items.map((item) => item.id)).toEqual(["wnioski", "wnioski-2", "inne"]);
+    const nodes = Array.from(root.querySelectorAll("h2"));
+    expect(items.map((item) => document.getElementById(item.id))).toEqual(nodes);
+    expect(nodes.map((node) => node.dataset.anchor)).toEqual([undefined, "wnioski", undefined]);
+    // Drugi skan (druga lista na stronie) widzi te same kotwice.
+    expect(scanHeadings(root)).toEqual(items);
   });
 
   it("produces unique ids for headings that collapse to the fallback", () => {
@@ -142,6 +167,12 @@ describe("scanHeadings - tytuł etykiety sekcji (h2.cms-sl)", () => {
     const root = mount(`${LABEL}<h2>Rozdział</h2>`);
     expect(scanHeadings(root, { selector: "h2, h3" }).map((i) => i.text)).toEqual(["Rozdział"]);
     expect(root.querySelector("h2.cms-sl")?.hasAttribute("id")).toBe(false);
+  });
+
+  it("tytuły pokazywane na zmianę (data-toc-skip) też nie trafiają do spisu", () => {
+    const root = mount(`<div data-toc-skip><h4>Pozycja 1</h4></div><h2>Rozdział</h2>`);
+    expect(scanHeadings(root).map((i) => i.text)).toEqual(["Rozdział"]);
+    expect(root.querySelector("h4")?.hasAttribute("id")).toBe(false);
   });
 
   it("etykieta o tej samej treści nie zajmuje kotwicy właściwego nagłówka", () => {
@@ -229,10 +260,10 @@ describe("scanHeadings - element pasujący do selektora, który nie jest nagłó
   });
 
   it("historyczna kotwica JUŻ obecna w dokumencie nie jest dublowana aliasem", () => {
-    // Gałąź `doc.getElementById(legacyId)` w `ensureLegacyAliases`. Serwerowy
-    // silnik bloków emituje te same aliasy; gdyby skaner kliencki dołożył
-    // drugi element o tym samym `id`, dokument miałby zduplikowany identyfikator
-    // i `#kotwica` skakałaby zawsze do pierwszego trafienia.
+    // Serwerowy silnik bloków emituje te same aliasy; gdyby skaner kliencki
+    // dołożył drugi element o tym samym `id`, dokument miałby zduplikowany
+    // identyfikator i `#kotwica` skakałaby zawsze do pierwszego trafienia.
+    window.location.hash = "#wyzwania-ma-ych-firm";
     const root = mount(`<h2>Wyzwania małych firm</h2>`);
     document.body.insertAdjacentHTML(
       "beforeend",

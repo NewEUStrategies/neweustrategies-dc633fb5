@@ -2,36 +2,32 @@
 // widget type isn't handled here - caller falls through to the main switch.
 import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import type { WidgetNode, WidgetTypography } from "@/lib/builder/types";
+import { galleryImages } from "@/lib/builder/galleryImages";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
-import { safeUrl, safeImageUrl } from "@/lib/sanitizePure";
+import { completeAddress, safeUrl, safeImageUrl } from "@/lib/sanitizePure";
 // Type-only z ciężkich modułów wariantów - runtime dociera lazy przez
 // lazyWidgets (slider ~53 KB i animowane nagłówki nie obciążają stron,
 // które ich nie renderują).
-import type { SliderVariant } from "@/lib/builder/sliderVariants";
-import { sliderUsesPostsSource } from "@/lib/builder/sliderPostsQuery";
 import type {
   AnimatedHeadingConfig,
   AnimatedHeadingMode,
   AnimatedHeadingShape,
 } from "@/lib/builder/animatedHeadingVariants";
 import { toAnimatedHeadingLink } from "@/lib/builder/animatedHeadingLinks";
-import {
-  SliderRender,
-  AnimatedHeadingRender,
-  AccordionWidget,
-  SectionLabelWidgetView,
-} from "./lazyWidgets";
+import { AnimatedHeadingRender, AccordionWidget, SectionLabelWidgetView } from "./lazyWidgets";
 import {
   COMPACT_ICON_BOX_SIZE,
   COMPACT_WIDGET_MIN_HEIGHT,
   getStr,
   getNum,
-  getStrArr,
   type Lang,
 } from "./frame";
+import { planGrid } from "@/lib/content-model/planGrid";
 import { asBool, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { linkAddress, realHref } from "@/lib/content/linkAddress";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { SOCIAL_OFFICIAL_COLOR } from "@/lib/builder/socialBrand";
 import { localizedPath } from "@/lib/i18n/localePath";
@@ -52,6 +48,7 @@ import {
   AccountMenuWidget,
   TeamMemberWidget,
   TeamMemberGridWidget,
+  TestimonialWidget,
   AuthorProfileCardWidget,
   SpeakersWidget,
   InteractiveCircleWidget,
@@ -61,6 +58,7 @@ import {
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { WidgetMediaImage } from "@/components/atoms/WidgetMediaImage";
 import { AppLink } from "@/components/atoms/AppLink";
+import { LinkOrText } from "@/components/atoms/LinkOrText";
 import {
   useGlobalSocialLinks,
   resolveSocialHref,
@@ -73,14 +71,12 @@ import {
   SB_ROW,
   SB_SEP,
   SB_TILE,
-  SOCIAL_HOUSE_TONES,
-  SOCIAL_HOVER_ICON_MODES,
   SOCIAL_OFFICIAL_COLORS,
-  SOCIAL_ROW_HOVER_MODES,
+  readableOn,
   socialHoverGradient,
   socialHoverIconColor,
+  socialHoverPlan,
   socialHoverStyle,
-  type SocialHoverPlan,
 } from "./socialHover";
 import { SocialMailIcon } from "./socialGlyphs";
 
@@ -93,14 +89,7 @@ import { LangSwitcherDropdown, ThemeToggleWidget } from "./chromeWidgets";
 import type { AccountMenuConfig } from "./AccountMenuWidget";
 // Eager swiadomie - patrz nota "text-rotate" w ./lazyWidgets.
 import { TextRotate } from "@/components/ui/text-rotate";
-import { AuthorByline } from "@/components/molecules/AuthorByline";
-import {
-  authorDisplayWithoutTitle,
-  hasAuthorByline,
-  resolveAuthorDisplay,
-  widgetAuthorDisplayDefaults,
-} from "@/lib/builder/authorDisplay";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import { siteYear } from "@/lib/i18n/format";
 import {
   firstFrameVideoSrc,
@@ -342,6 +331,7 @@ const DIVIDER_DEFAULT_THICKNESS = 2;
 // element, którego panel nigdy nie oferował.
 const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
 const TEXT_ROTATE_TAGS = [...HEADING_TAGS, "span"] as const;
+const SIDES = ["left", "center", "right"] as const;
 
 // Wpisy repeaterów (oś czasu, logo, plany) z importu albo ręcznej edycji JSON
 // mogą zawierać `null`/liczby - czytanie `entry.x` z takiego wpisu wywracało
@@ -385,7 +375,7 @@ export function renderSimpleWidget(
       const thickness = asNumInRange(c.thickness, DIVIDER_DEFAULT_THICKNESS, 1, 400);
       const color = safeWidgetColor(c.color);
       const widthPct = asNumInRange(c.widthPct, 100, 10, 100);
-      const align = asOneOf(c.align, ["left", "center", "right"] as const, "center");
+      const align = asOneOf(c.align, SIDES, "center");
       const alignStyle: CSSProperties =
         align === "center"
           ? { marginLeft: "auto", marginRight: "auto" }
@@ -407,7 +397,7 @@ export function renderSimpleWidget(
             ? "Rozdzielacz"
             : "Divider";
       const label = editable ? (
-        <span className="pointer-events-none absolute -top-2 left-2 px-1 text-[9px] uppercase tracking-wider text-muted-foreground bg-background rounded">
+        <span className="pointer-events-none absolute -top-2 left-2 px-1 text-[9px] uppercase tracking-wider text-muted-foreground bg-background rounded-[6px]">
           {spacerLabel}
         </span>
       ) : null;
@@ -495,11 +485,11 @@ export function renderSimpleWidget(
         );
       }
       if (variant === "wave") {
+        // Wysokość z proporcji rysunku: fala skaluje się razem z szerokością.
         return wrap(
           <svg
             viewBox="0 0 200 8"
-            preserveAspectRatio="none"
-            className={color ? "h-3" : "h-3 text-border"}
+            className={color ? "h-auto" : "h-auto text-border"}
             style={{ ...widthStyle, ...(color ? { color } : {}) }}
           >
             <path
@@ -555,7 +545,7 @@ export function renderSimpleWidget(
       const needsResponsive = hTablet !== hDesktop || hMobile !== hTablet;
       const responsiveCss = needsResponsive
         ? `@media (max-width:1023px){.${uid}{height:${hTablet}px !important;}}` +
-          `@media (max-width:640px){.${uid}{height:${hMobile}px !important;}}`
+          `@media (max-width:767px){.${uid}{height:${hMobile}px !important;}}`
         : "";
 
       const baseStyle: CSSProperties = {
@@ -602,8 +592,7 @@ export function renderSimpleWidget(
       const customColor = safeWidgetColor(c.customColor);
       const bgMode = asOneOf(c.bgMode, SOCIAL_BG_MODES, "none");
       const customBgColor = safeWidgetColor(c.customBgColor);
-      const shape = asStr(c.shape) || "md";
-      const themeAdapt = asStr(c.themeAdapt) || "auto";
+      const shape = asStr(c.shape) || "lg";
 
       const OFFICIAL: Record<string, string> = SOCIAL_OFFICIAL_COLOR;
 
@@ -674,17 +663,6 @@ export function renderSimpleWidget(
                   ? "rounded-none"
                   : "rounded-md";
 
-      const themeCls =
-        themeAdapt === "force-light"
-          ? "[color-scheme:light]"
-          : themeAdapt === "force-dark"
-            ? "[color-scheme:dark]"
-            : "";
-
-      // Jawny wybór koloru wygrywa z adaptacją motywu. `themeAdapt` opisuje, co
-      // robić z kolorem DZIEDZICZONYM (tryb "inherit"), a nie unieważniać wybór
-      // redakcji - przy domyślnym `auto` opcje "ciemne"/"jasne" były no-opem
-      // (zawsze currentColor), więc kontrolka wyglądała na zepsutą.
       // Per-platforma: redakcja może nadpisać kolor ikony pojedynczego wiersza
       // (klucz `colorFacebook`, `colorX`, ...). Pusty = wspólny `colorMode`.
       const capKey = (k: string): string => `${k.charAt(0).toUpperCase()}${k.slice(1)}`;
@@ -694,9 +672,11 @@ export function renderSimpleWidget(
       const resolveColor = (k: string): string | undefined => {
         const own = perPlatformColor(k);
         if (own) return own;
-        if (colorMode === "official") return OFFICIAL[k];
+        // Znak X jest czarny albo biały, zależnie od tła: bierze kolor tekstu.
+        if (colorMode === "official") return k === "x" ? undefined : OFFICIAL[k];
         if (colorMode === "custom") return customColor || undefined;
-        if (colorMode === "brand") return "var(--brand, currentColor)";
+        // Ikona w kolorze marki na kafelku w kolorze marki znikała.
+        if (colorMode === "brand" && bgMode !== "brand") return "var(--brand, currentColor)";
         if (colorMode === "dark") return "#0a0a0a";
         if (colorMode === "light") return "#ffffff";
         return undefined;
@@ -705,7 +685,8 @@ export function renderSimpleWidget(
       const resolveBg = (k: string, active: boolean): string | undefined => {
         if (!active && showEmpty) return undefined;
         if (bgMode === "none") return undefined;
-        if (bgMode === "subtle") return "var(--muted)";
+        // `--muted` ma w jasnym motywie barwę strony: kafelka nie było widać.
+        if (bgMode === "subtle") return "color-mix(in oklab, var(--foreground) 8%, transparent)";
         if (bgMode === "brand") return "var(--brand, currentColor)";
         if (bgMode === "official") return SOCIAL_OFFICIAL_COLORS[k];
         if (bgMode === "contrast") return "var(--foreground)";
@@ -733,16 +714,36 @@ export function renderSimpleWidget(
       // ikony należy do stanu HOVER (patrz socialHover.ts), nie do spoczynku.
       const chipStyle = (k: string, active: boolean): CSSProperties => {
         const bg = resolveBg(k, active);
-        const onContrast = bgMode === "official" && active;
+        // Newsletter nie ma koloru sieci: bez tła biała ikona znikała na stronie.
+        const onContrast = bgMode === "official" && active && Boolean(bg);
+        // Ikona bez własnej barwy ma kolor tekstu i zlewała się z kafelkiem, więc na
+        // kafelku w kolorze tekstu, marki albo własnym dostaje kolor czytelny na nim.
+        const inkOnBg = !bg
+          ? undefined
+          : bgMode === "contrast"
+            ? "var(--background)"
+            : bgMode === "brand"
+              ? "var(--brand-foreground)"
+              : bgMode === "custom"
+                ? readableOn(bg)
+                : undefined;
         return {
           ...linkStyle,
           // Na kontrastowym tle marki ikona musi być biała, żeby nie zniknęła.
           // Tryb „oficjalne kolory marek" daje kolor SUROWY - rozjaśniany
           // przestawał być kolorem YouTube'a czy Facebooka, a to obiecuje nazwa.
-          color: onContrast ? "#fff" : active ? resolveColor(k) : undefined,
+          color: onContrast ? "#fff" : active ? (resolveColor(k) ?? inkOnBg) : undefined,
           backgroundColor: bg,
         };
       };
+
+      // Własny kolor kafelka ma dojść do rysunku - bez znacznika motyw maluje
+      // go wspólnym kolorem ikon.
+      const inheritIcon = (style: CSSProperties): "" | undefined => (style.color ? "" : undefined);
+      // Kafelek w kolorze tekstu strony: w sekcji z własnym kolorem też nim zostaje,
+      // bo ikona na nim ma kolor tła strony.
+      const ownSurface = (style: CSSProperties): "" | undefined =>
+        bgMode === "contrast" && style.backgroundColor ? "" : undefined;
 
       const linksSource = asOneOf(c.linksSource, ["auto", "global", "own"] as const, "auto");
       const hrefOf = (
@@ -750,7 +751,9 @@ export function renderSimpleWidget(
         altKeys: string[] | undefined,
         globalLinks: GlobalSocialLinks,
       ): string => {
-        const own = getStr(c, k) || (altKeys?.map((ak) => getStr(c, ak)).find(Boolean) ?? "");
+        const own = completeAddress(
+          getStr(c, k) || (altKeys?.map((ak) => getStr(c, ak)).find(Boolean) ?? ""),
+        );
         return resolveSocialHref(own, globalLinks, k, linksSource);
       };
 
@@ -761,17 +764,8 @@ export function renderSimpleWidget(
       // `--sb-icon`/`--sb-off-tone` usunięte: po odejściu od `color-mix` nic ich nie czytało,
       // a każda arbitralna właściwość to reguła w arkuszu blokującym render.
 
-      // Ustawienia hovera czytamy BEZWARUNKOWO (tak jak `customColor`): działają
-      // w obu układach, a bramka wierności widzi je w każdej próbce.
-      const hoverPlan: SocialHoverPlan = {
-        mode: asOneOf(c.rowHover, SOCIAL_ROW_HOVER_MODES, "brand"),
-        tone: asOneOf(c.newsletterTone, SOCIAL_HOUSE_TONES, "amber"),
-        iconMode: asOneOf(c.hoverIconMode, SOCIAL_HOVER_ICON_MODES, "auto"),
-        rowColor: safeWidgetColor(c.rowHoverColor),
-        iconColor: safeWidgetColor(c.hoverIconColor),
-      };
-      // Arkusz o zasięgu instancji: jedna reguła obsługuje hover, fokus i
-      // wymuszony podgląd hovera w panelu buildera. Klasa narzędziowa nie
+      const hoverPlan = socialHoverPlan(c);
+      // Arkusz o zasięgu instancji obsługuje hover i fokus. Klasa narzędziowa nie
       // wystarczy - kafelek trzyma kolor w atrybucie `style`, więc kolor ikony
       // na hoverze musi iść z arkusza, z `!important`.
       const hoverSheet = socialHoverStyle(hoverPlan);
@@ -789,6 +783,12 @@ export function renderSimpleWidget(
       // samego, którego używa samodzielny widget „Newsletter".
       const MailIcon = SocialMailIcon;
 
+      // Bez własnego adresu - publiczna strona "Dołącz do newslettera"; wersja EN
+      // dostaje prefiks językowy tej samej strony.
+      const newsletterHref =
+        linkAddress(getStr(c, "newsletterUrl")) ||
+        localizedPath("/dolacz-do-newslettera", lang === "en" ? "en" : "pl");
+
       const renderSocials = (globalLinks: GlobalSocialLinks): ReactElement => {
         if (layout === "list") {
           // CTA są tłumaczone (PL/EN); pole w panelu nadal nadpisuje domyślną
@@ -803,11 +803,6 @@ export function renderSimpleWidget(
             newsletter: { pl: "Subskrybuj", en: "Subscribe" },
           };
 
-          // Domyślnie kierujemy na publiczną stronę "Dołącz do newslettera";
-          // wersja EN dostaje prefiks językowy tej samej strony.
-          const newsletterHref =
-            getStr(c, "newsletterUrl") ||
-            localizedPath("/dolacz-do-newslettera", lang === "en" ? "en" : "pl");
           const listItems: Array<{
             k: string;
             altKeys?: string[];
@@ -879,6 +874,8 @@ export function renderSimpleWidget(
                 >
                   <span
                     className={`${SB_CHIP} inline-flex items-center justify-center ${radiusCls} shrink-0 transition-colors`}
+                    data-icon-inherit={inheritIcon(chipStyle(k, Boolean(href)))}
+                    data-own-surface={ownSurface(chipStyle(k, Boolean(href)))}
                     style={chipStyle(k, Boolean(href))}
                   >
                     <Cmp size={size} />
@@ -887,18 +884,21 @@ export function renderSimpleWidget(
                     className={`${SB_SEP} mx-1 h-4 w-px shrink-0 bg-border/70 transition-colors`}
                     aria-hidden="true"
                   />
-                  <span
-                    className={`${SB_LABEL} flex-1 truncate text-sm font-medium text-foreground transition-colors`}
-                  >
-                    {label}
-                  </span>
-                  {cta && (
+                  {/* W wąskiej kolumnie wezwanie schodzi pod nazwę, zamiast ją ucinać. */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
                     <span
-                      className={`${SB_CTA} shrink-0 text-xs uppercase tracking-wide text-muted-foreground transition-colors`}
+                      className={`${SB_LABEL} grow text-sm font-medium text-foreground transition-colors`}
                     >
-                      {cta}
+                      {label}
                     </span>
-                  )}
+                    {cta && (
+                      <span
+                        className={`${SB_CTA} text-xs uppercase tracking-wide text-muted-foreground transition-colors`}
+                      >
+                        {cta}
+                      </span>
+                    )}
+                  </span>
                 </AppLink>
               );
             })
@@ -906,7 +906,7 @@ export function renderSimpleWidget(
           return (
             <>
               <div
-                className={`flex w-full flex-col text-foreground ${themeCls} ${hoverScope}`}
+                className={`flex w-full flex-col text-foreground ${hoverScope}`}
                 style={{ ...compactRowStyle, gap: `${gap}px` }}
               >
                 {rows}
@@ -920,9 +920,6 @@ export function renderSimpleWidget(
         // platformy społecznościowe: ten sam rozmiar, kształt, tło i hover.
         // Wcześniej rendrował się wyłącznie w układzie „lista", więc redakcja
         // musiała dokładać osobny widget newslettera, który wyglądał inaczej.
-        const rowNewsletterHref =
-          getStr(c, "newsletterUrl") ||
-          localizedPath("/dolacz-do-newslettera", lang === "en" ? "en" : "pl");
         const rowItems: Array<{
           k: string;
           altKeys?: string[];
@@ -936,15 +933,15 @@ export function renderSimpleWidget(
             k: "newsletter",
             Cmp: MailIcon,
             label: "Newsletter",
-            href: rowNewsletterHref,
-            external: /^https?:/i.test(rowNewsletterHref),
+            href: newsletterHref,
+            external: /^https?:/i.test(newsletterHref),
           });
         }
 
         return (
           <>
             <div
-              className={`flex flex-wrap items-center text-foreground ${themeCls} ${hoverScope}`}
+              className={`flex flex-wrap items-center text-foreground ${hoverScope}`}
               style={{ ...compactRowStyle, gap: `${gap}px` }}
             >
               {rowItems.map(({ k, altKeys, Cmp, label, href: fixedHref, external }) => {
@@ -973,6 +970,8 @@ export function renderSimpleWidget(
                     target={isExternal ? "_blank" : undefined}
                     rel={isExternal ? "noopener noreferrer" : undefined}
                     className={cls}
+                    data-icon-inherit={inheritIcon(style)}
+                    data-own-surface={ownSurface(style)}
                     style={style}
                   >
                     <Cmp size={size} />
@@ -1018,35 +1017,29 @@ export function renderSimpleWidget(
       return <AccountMenuWidget config={c as unknown as AccountMenuConfig} lang={lang} />;
     }
     case "search-button": {
-      const label = getStr(c, `label_${lang}`) || getStr(c, "label_pl") || "Szukaj";
-      const mode = (getStr(c, "mode") || "dropdown") as "standalone" | "dropdown" | "fullscreen";
-      const heading = getStr(c, `heading_${lang}`) || getStr(c, "heading_pl") || "";
+      const label = getStr(c, `label_${lang}`) || getStr(c, "label_pl");
       const liveResults = getStr(c, "liveResults") !== "off";
       const limit = getNum(c, "limit", 8);
-      const height = getNum(c, "height", 40);
+      const height = getNum(c, "height", 36);
       const radius = getNum(c, "radius", 6);
-      const fontSize = getNum(c, "fontSize", 14);
       return (
         <SearchButtonWidget
           label={label}
-          mode={mode}
-          heading={heading}
           liveResults={liveResults}
           limit={limit}
           lang={lang}
           height={height}
           radius={radius}
-          fontSize={fontSize}
         />
       );
     }
 
     case "copyright": {
       const txt = getStr(c, `text_${lang}`) || getStr(c, "text_pl");
-      const showYear = c.showYear !== false;
+      const showYear = asBool(c.showYear, true);
       const brand = getStr(c, "brand");
       return (
-        <div className="text-xs text-muted-foreground text-center">
+        <div className="text-xs text-muted-foreground text-center" data-typography-role="title">
           {/* Rok w STREFIE SERWISU, nie w strefie maszyny - patrz siteYear(). */}
           {showYear && `© ${siteYear()} `}
           {brand}
@@ -1090,8 +1083,10 @@ export function renderSimpleWidget(
       );
     }
     case "map": {
-      const q = getStr(c, "query") || "Warszawa";
-      const ratio = getStr(c, "ratio") || "16/9";
+      const q = getStr(c, "query").trim();
+      const ratioStyle = { aspectRatio: (getStr(c, "ratio") || "16/9").replace("/", " / ") };
+      // Bez adresu nie ma czego pokazać; mapa Warszawy udawała adres redakcji.
+      if (!q) return <EmptyWidgetHint reason="mapPick" style={ratioStyle} />;
       const src = `https://maps.google.com/maps?q=${encodeURIComponent(q)}&output=embed`;
       // Deferred mount: the Google Maps subframe used to load eagerly on every
       // page containing this widget; now it mounts only near the viewport.
@@ -1100,7 +1095,7 @@ export function renderSimpleWidget(
           src={src}
           title={q}
           className="rounded overflow-hidden"
-          style={{ aspectRatio: ratio.replace("/", " / ") }}
+          style={ratioStyle}
           placeholder={<LucideIcons.MapPin className="h-6 w-6" aria-hidden />}
         />
       );
@@ -1112,15 +1107,7 @@ export function renderSimpleWidget(
       const loop = getStr(c, "loop") === "on";
       const controls = getStr(c, "controls") !== "off";
       const ratioStyle: CSSProperties = { aspectRatio: ratio.replace("/", " / ") };
-      if (!url)
-        return (
-          <div
-            className="bg-muted rounded flex items-center justify-center text-xs text-muted-foreground"
-            style={ratioStyle}
-          >
-            brak wideo
-          </div>
-        );
+      if (!url) return <EmptyWidgetHint reason="videoPick" style={ratioStyle} />;
       const ytMatch = url.match(/(?:youtube\.com\/.*v=|youtu\.be\/)([\w-]+)/);
       if (ytMatch) {
         return (
@@ -1135,15 +1122,7 @@ export function renderSimpleWidget(
         );
       }
       const safe = safeImageUrl(url) || (url.startsWith("https://") ? url : "");
-      if (!safe)
-        return (
-          <div
-            className="bg-muted rounded flex items-center justify-center text-xs text-muted-foreground"
-            style={ratioStyle}
-          >
-            niedozwolony URL
-          </div>
-        );
+      if (!safe) return <EmptyWidgetHint reason="videoAddress" style={ratioStyle} />;
       return (
         <WidgetVideo
           src={safe}
@@ -1155,7 +1134,7 @@ export function renderSimpleWidget(
       );
     }
     case "gallery": {
-      const imgs = getStrArr(c, "images").map(safeImageUrl).filter(Boolean);
+      const imgs = galleryImages(c.images, lang);
       const cols = getNum(c, "columns", 3);
       const variant = getStr(c, "variant") || "grid";
       const gap = getStr(c, "gap") || "sm";
@@ -1169,12 +1148,7 @@ export function renderSimpleWidget(
               : gap === "lg"
                 ? "gap-6"
                 : "gap-2";
-      if (imgs.length === 0)
-        return (
-          <div className="bg-muted rounded h-24 flex items-center justify-center text-xs text-muted-foreground">
-            {lang === "pl" ? "brak zdjęć" : "no images"}
-          </div>
-        );
+      if (imgs.length === 0) return <EmptyWidgetHint reason="galleryEmpty" />;
       // Przełącznik "Lightbox" jest ustawieniem redakcji, a nie właściwością
       // wariantu: pełny ekran działa w siatce, masonry, polaroidzie i karuzeli
       // jednakowo. `GalleryLightboxZone` wnosi stan i overlay, a przez
@@ -1187,12 +1161,12 @@ export function renderSimpleWidget(
             if (variant === "carousel") {
               return (
                 <div className={`flex ${gapCls} overflow-x-auto snap-x pb-2`}>
-                  {imgs.map((src, i) =>
+                  {imgs.map(({ src, alt }, i) =>
                     trigger(
                       i,
                       <WidgetMediaImage
                         src={src}
-                        alt=""
+                        alt={alt}
                         frameClassName="relative block aspect-[4/3] w-full overflow-hidden rounded bg-muted"
                         sizes="(max-width: 640px) 80vw, (max-width: 1024px) 42vw, 30vw"
                       />,
@@ -1205,17 +1179,18 @@ export function renderSimpleWidget(
             if (variant === "masonry") {
               return (
                 <div
+                  data-widget-grid={cols}
                   style={{
                     columnCount: cols,
                     columnGap: gap === "lg" ? "1.5rem" : gap === "md" ? "1rem" : "0.5rem",
                   }}
                 >
-                  {imgs.map((src, i) =>
+                  {imgs.map(({ src, alt }, i) =>
                     trigger(
                       i,
                       <OptimizedImage
                         src={src}
-                        alt=""
+                        alt={alt}
                         responsive
                         sizes="(max-width: 767px) 100vw, 33vw"
                         className="block w-full rounded"
@@ -1229,17 +1204,17 @@ export function renderSimpleWidget(
             if (variant === "polaroid") {
               return (
                 <div
-                  data-widget-grid
+                  data-widget-grid={cols}
                   className={`grid ${gapCls}`}
                   style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
                 >
-                  {imgs.map((src, i) =>
+                  {imgs.map(({ src, alt }, i) =>
                     trigger(
                       i,
                       <span className="block bg-white p-2 pb-5 shadow-lg rotate-[-1deg] transition hover:rotate-0">
                         <WidgetMediaImage
                           src={src}
-                          alt=""
+                          alt={alt}
                           frameClassName="relative block aspect-[4/3] w-full overflow-hidden bg-muted"
                           sizes="(max-width: 767px) 100vw, 33vw"
                         />
@@ -1251,16 +1226,16 @@ export function renderSimpleWidget(
             }
             return (
               <div
-                data-widget-grid
+                data-widget-grid={cols}
                 className={`grid ${gapCls}`}
                 style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
               >
-                {imgs.map((src, i) =>
+                {imgs.map(({ src, alt }, i) =>
                   trigger(
                     i,
                     <WidgetMediaImage
                       src={src}
-                      alt=""
+                      alt={alt}
                       frameClassName="relative block aspect-[4/3] w-full overflow-hidden rounded bg-muted"
                       sizes="(max-width: 767px) 100vw, 33vw"
                     />,
@@ -1285,69 +1260,9 @@ export function renderSimpleWidget(
       );
     }
     case "slider": {
-      // Auto-route to posts source when explicitly set OR when all manual
-      // items are placeholders (no image, no post binding) so legacy
-      // "Pierwszy/Drugi slajd" defaults render real published posts. The
-      // predicate is shared with the SSR prefetch registry so the server
-      // warms exactly the query this branch will read.
-      if (sliderUsesPostsSource(c)) {
-        return <PostsSliderWidget c={c} lang={lang} typography={typography} lcp={lcp} />;
-      }
-
-      // Tu dochodzi tylko slider z co najmniej jednym wpisem-obiektem ze
-      // zdjęciem albo powiązanym wpisem - pusty (także w kanwie buildera)
-      // `sliderUsesPostsSource` kieruje wyżej do PostsSliderWidget. Dawne
-      // slajdy demo dla pustej kanwy były więc nieosiągalne i ważyły w eager
-      // chunku chrome; usunięte 2026-10-18.
-      const items = objectEntries(c.items).map((it) => ({
-        image: typeof it.image === "string" ? it.image : "",
-        title_pl: typeof it.title_pl === "string" ? it.title_pl : "",
-        title_en: typeof it.title_en === "string" ? it.title_en : "",
-        subtitle_pl: typeof it.subtitle_pl === "string" ? it.subtitle_pl : "",
-        subtitle_en: typeof it.subtitle_en === "string" ? it.subtitle_en : "",
-        href: typeof it.href === "string" ? it.href : "",
-        cta_pl: typeof it.cta_pl === "string" ? it.cta_pl : "",
-        cta_en: typeof it.cta_en === "string" ? it.cta_en : "",
-      }));
-      const cfg = {
-        variant: (getStr(c, "variant") || "classic") as SliderVariant,
-        ratio: (getStr(c, "ratio") || "16/9") as "16/9" | "4/3" | "1/1" | "21/9" | "3/2",
-        // Jawna wartość z inspektora wygrywa; brak = globalny default karuzeli
-        // (Motyw -> Karuzele), rozstrzygany w SliderRender.
-        autoplay: typeof c.autoplay === "boolean" ? c.autoplay : undefined,
-        intervalMs: typeof c.intervalMs === "number" ? c.intervalMs : undefined,
-        rounded: (getStr(c, "rounded") || "md") as "none" | "sm" | "md" | "lg" | "xl" | "full",
-        overlayOpacity: typeof c.overlayOpacity === "number" ? c.overlayOpacity : 0.45,
-        titleSizePx: typeof c.titleSizePx === "number" ? c.titleSizePx : undefined,
-        titleWeight: typeof c.titleWeight === "number" ? c.titleWeight : undefined,
-        subtitleSizePx: typeof c.subtitleSizePx === "number" ? c.subtitleSizePx : undefined,
-        subtitleWeight: typeof c.subtitleWeight === "number" ? c.subtitleWeight : undefined,
-        columns:
-          typeof c.columns === "number"
-            ? (Math.max(1, Math.min(4, c.columns)) as 1 | 2 | 3 | 4)
-            : undefined,
-        navSizePx: typeof c.navSizePx === "number" ? c.navSizePx : undefined,
-        navRoundedPx: typeof c.navRoundedPx === "number" ? c.navRoundedPx : undefined,
-        navBgColor: typeof c.navBgColor === "string" ? c.navBgColor : undefined,
-        navArrowColor: typeof c.navArrowColor === "string" ? c.navArrowColor : undefined,
-        navBgStyle: (typeof c.navBgStyle === "string" ? c.navBgStyle : undefined) as
-          "glass" | "solid" | "outline" | "soft" | "gradient" | "shadow" | undefined,
-        navPosition: (typeof c.navPosition === "string" ? c.navPosition : undefined) as
-          "mid" | "mid-outside" | "bottom" | "top" | undefined,
-        navArrowVariant: (typeof c.navArrowVariant === "string" ? c.navArrowVariant : undefined) as
-          | "chevron"
-          | "chevron-bold"
-          | "arrow"
-          | "arrow-long"
-          | "caret"
-          | "angle"
-          | "double-chevron"
-          | "arrow-tail"
-          | undefined,
-        navArrowStroke: typeof c.navArrowStroke === "number" ? c.navArrowStroke : undefined,
-        items,
-      };
-      return <SliderRender config={{ ...cfg, typography }} lang={lang} lcp={lcp} />;
+      return (
+        <PostsSliderWidget c={c} lang={lang} widgetId={node.id} typography={typography} lcp={lcp} />
+      );
     }
     case "animated-heading": {
       const rotateRaw = c[`rotateWords_${lang}`] ?? c.rotateWords_pl;
@@ -1372,7 +1287,7 @@ export function renderSimpleWidget(
         // nagłówka, a ten moduł siedzi w chunku wejściowym.
         shape: getStr(c, "shape") as AnimatedHeadingShape,
         tag: asOneOf(c.tag, HEADING_TAGS, "h2"),
-        align: (getStr(c, "align") || "left") as "left" | "center" | "right",
+        align: node.style?.align ? "inherit" : asOneOf(c.align, SIDES, "left"),
         textBefore: getStr(c, `textBefore_${lang}`) || getStr(c, "textBefore_pl"),
         textAfter: getStr(c, `textAfter_${lang}`) || getStr(c, "textAfter_pl"),
         highlight: getStr(c, `highlight_${lang}`) || getStr(c, "highlight_pl"),
@@ -1381,7 +1296,7 @@ export function renderSimpleWidget(
         accentColor: isDark && rawAccent ? autoInvertColor(rawAccent, "dark") : rawAccent,
         durationMs: getNum(c, "durationMs", 1600),
         delayMs: getNum(c, "delayMs", 200),
-        loop: c.loop !== false,
+        loop: asBool(c.loop, true),
         linkBefore: toAnimatedHeadingLink(c.linkBefore),
         linkWhole: toAnimatedHeadingLink(c.linkWhole),
         linkHighlight: toAnimatedHeadingLink(c.linkHighlight),
@@ -1400,7 +1315,7 @@ export function renderSimpleWidget(
               .filter(Boolean)
           : [];
       const trTag = asOneOf(c.tag, TEXT_ROTATE_TAGS, "h2");
-      const trAlign = (getStr(c, "align") || "left") as "left" | "center" | "right";
+      const trAlign = asOneOf(c.align, SIDES, "left");
       const splitBy = (getStr(c, "splitBy") || "characters") as "characters" | "words" | "lines";
       const staggerFrom = (getStr(c, "staggerFrom") || "first") as "first" | "last" | "center";
       const before = getStr(c, `before_${lang}`) || getStr(c, "before_pl");
@@ -1413,11 +1328,18 @@ export function renderSimpleWidget(
       const interval = getNum(c, "rotationInterval", 2200);
       const stagger = getNum(c, "staggerDurationMs", 30);
       const transitionMs = getNum(c, "transitionMs", 450);
-      const loop = c.loop !== false;
-      const auto = c.auto !== false;
+      const loop = asBool(c.loop, true);
+      const auto = asBool(c.auto, true);
       const Tag = trTag;
-      const alignCls =
-        trAlign === "center" ? "text-center" : trAlign === "right" ? "text-right" : "text-left";
+      // Motyw daje rozmiar H1-H6 tylko nagłówkom bez klasy `text-…`, więc bez `text-inherit`
+      // wybór wyrównania całej ramki powiększałby też tekst.
+      const alignCls = node.style?.align
+        ? "text-inherit"
+        : trAlign === "center"
+          ? "text-center"
+          : trAlign === "right"
+            ? "text-right"
+            : "text-left";
       const safeTexts = texts.length ? texts : [""];
       return (
         <Tag className={`m-0 font-semibold ${alignCls}`} style={color ? { color } : undefined}>
@@ -1440,7 +1362,13 @@ export function renderSimpleWidget(
     }
     case "contact":
       // Legacy alias: delegate to the full-featured contact-form renderer.
-      return <ContactFormView data={(node.content ?? {}) as Record<string, unknown>} lang={lang} />;
+      return (
+        <ContactFormView
+          data={(node.content ?? {}) as Record<string, unknown>}
+          lang={lang}
+          widgetId={node.id}
+        />
+      );
 
     case "accordion":
       // Lazy (AccordionWidget): jedyny konsument sanitizeHtml/DOMPurify w tym
@@ -1478,31 +1406,29 @@ export function renderSimpleWidget(
             const actorAvatar = safeImageUrl(strOf(entry.actorAvatar));
             const actorInitials = (strOf(entry.actorInitials) || "?").slice(0, 2).toUpperCase();
             // Pusty/niebezpieczny adres = autor bez linku (nie <a href="#">).
-            const actorHref = safeUrl(strOf(entry.actorHref), "");
+            const actorHref = realHref(entry.actorHref);
             const isLast = idx === entries.length - 1;
             return (
               <div key={idx} className="flex gap-x-3">
                 <div
-                  className={`relative ${isLast ? "" : "after:absolute after:top-7 after:bottom-0 after:start-3.5 after:-translate-x-[0.5px] after:border-s after:border-border"}`}
+                  className={`relative shrink-0 ${isLast ? "" : "after:absolute after:top-7 after:bottom-0 after:start-3.5 after:-translate-x-[0.5px] after:border-s after:border-border"}`}
                 >
                   <div className="relative z-10 size-7 flex justify-center items-center">
-                    {iconType === "avatar" && avatar ? (
-                      <img
-                        src={buildAvatarSrc(avatar, 28)}
-                        srcSet={buildAvatarSrcSet(avatar, 28) || undefined}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="shrink-0 size-7 rounded-[6px] object-cover border border-border"
-                      />
-                    ) : iconType === "lucide" && IconCmp ? (
+                    {iconType === "lucide" && IconCmp ? (
                       <span className="flex shrink-0 justify-center items-center size-7 bg-muted border border-border text-foreground rounded-[6px]">
                         <IconCmp className="size-4" />
                       </span>
                     ) : (
-                      <span className="flex shrink-0 justify-center items-center size-7 bg-muted border border-border text-[11px] font-semibold uppercase text-foreground rounded-[6px]">
-                        {initials}
-                      </span>
+                      <PersonPhoto
+                        src={iconType === "avatar" ? avatar : ""}
+                        px={28}
+                        className="shrink-0 size-7 rounded-[6px] object-cover border border-border"
+                        fallback={
+                          <span className="flex shrink-0 justify-center items-center size-7 bg-muted border border-border text-[11px] font-semibold uppercase text-foreground rounded-[6px]">
+                            {initials}
+                          </span>
+                        }
+                      />
                     )}
                   </div>
                 </div>
@@ -1520,20 +1446,16 @@ export function renderSimpleWidget(
                     (() => {
                       const inner = (
                         <>
-                          {actorAvatar ? (
-                            <img
-                              src={buildAvatarSrc(actorAvatar, 16)}
-                              srcSet={buildAvatarSrcSet(actorAvatar, 16) || undefined}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="shrink-0 size-4 rounded-[6px] object-cover border border-border"
-                            />
-                          ) : (
-                            <span className="flex shrink-0 justify-center items-center size-4 bg-muted border border-border text-[9px] font-semibold uppercase text-foreground rounded-[6px]">
-                              {actorInitials}
-                            </span>
-                          )}
+                          <PersonPhoto
+                            src={actorAvatar}
+                            px={16}
+                            className="shrink-0 size-4 rounded-[6px] object-cover border border-border"
+                            fallback={
+                              <span className="flex shrink-0 justify-center items-center size-4 bg-muted border border-border text-[9px] font-semibold uppercase text-foreground rounded-[6px]">
+                                {actorInitials}
+                              </span>
+                            }
+                          />
                           <span>{actorName}</span>
                         </>
                       );
@@ -1564,28 +1486,21 @@ export function renderSimpleWidget(
         .map((l) => ({
           src: safeImageUrl(strOf(l.src)),
           // Logo bez (bezpiecznego) adresu nie jest odnośnikiem do "#".
-          href: safeUrl(strOf(l.href), ""),
+          href: realHref(l.href),
           alt: strOf(l.alt) || strOf(l.label),
           label: strOf(l.label),
         }))
         .filter((l) => l.src || l.label);
       const rawSpeed = typeof c.speedSeconds === "number" ? c.speedSeconds : 40;
       const speed = Math.max(8, Math.min(180, rawSpeed));
-      const pauseOnHover = c.pauseOnHover !== false;
-      const fadeEdges = c.fadeEdges !== false;
-      const grayscale = c.grayscale !== false;
-      if (logos.length === 0) {
-        return (
-          <div className="w-full rounded-[6px] border border-dashed border-border bg-muted/20 py-6 text-center text-xs text-muted-foreground">
-            {lang === "pl"
-              ? "Dodaj logo w panelu właściwości."
-              : "Add logos in the properties panel."}
-          </div>
-        );
-      }
+      const pauseOnHover = asBool(c.pauseOnHover, true);
+      const fadeEdges = asBool(c.fadeEdges, true);
+      const grayscale = asBool(c.grayscale, true);
+      if (logos.length === 0) return <EmptyWidgetHint reason="logosEmpty" />;
       const doubled = [...logos, ...logos];
+      // Maska, a nie zasłony w kolorze strony: krawędź znika na każdym tle sekcji.
       const fadeCls = fadeEdges
-        ? "before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-[2] before:w-20 before:bg-[linear-gradient(to_right,var(--background),transparent)] after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-[2] after:w-20 after:bg-[linear-gradient(to_left,var(--background),transparent)]"
+        ? "[mask-image:linear-gradient(90deg,transparent,#000_5rem,#000_calc(100%-5rem),transparent)]"
         : "";
       return (
         <div className="w-full">
@@ -1642,56 +1557,8 @@ export function renderSimpleWidget(
         </div>
       );
     }
-    case "testimonial": {
-      const quote = getStr(c, `quote_${lang}`) || getStr(c, "quote_pl");
-      const author = getStr(c, "author");
-      const role = getStr(c, `role_${lang}`) || getStr(c, "role_pl");
-      const avatar = safeImageUrl(getStr(c, "avatar"));
-      const rating = getNum(c, "rating", 0);
-      const variant = getStr(c, "variant") || "card";
-      // Cytat nie ma tytułu: autor bierze rozmiar z panelu (już w HTML-u
-      // z serwera), a nie z nagłówka sąsiedniego widgetu.
-      const authorDisplay = authorDisplayWithoutTitle(
-        resolveAuthorDisplay(c, lang, widgetAuthorDisplayDefaults("testimonial", c)),
-      );
-      const showAuthor = hasAuthorByline(author, authorDisplay);
-      const containerCls =
-        variant === "minimal"
-          ? "space-y-3"
-          : variant === "quote"
-            ? "relative pl-10 space-y-3"
-            : variant === "centered"
-              ? "text-center space-y-4 max-w-xl mx-auto"
-              : "bg-muted/30 rounded-lg p-6 space-y-4";
-      const stars = rating > 0 && (
-        <div
-          className={`flex gap-0.5 text-brand ${variant === "centered" ? "justify-center" : ""}`}
-        >
-          {Array.from({ length: 5 }).map((_, i) => (
-            <LucideIcons.Star key={i} size={14} fill={i < rating ? "currentColor" : "none"} />
-          ))}
-        </div>
-      );
-      return (
-        <figure className={containerCls}>
-          {variant === "quote" && (
-            <LucideIcons.Quote className="absolute left-0 top-0 w-7 h-7 text-brand/40" />
-          )}
-          {stars}
-          <blockquote className="cms-post-excerpt italic">"{quote}"</blockquote>
-          {(showAuthor || role) && (
-            <figcaption
-              className={`flex flex-wrap items-center gap-3 ${variant === "centered" ? "justify-center" : ""}`}
-            >
-              {showAuthor && (
-                <AuthorByline name={author} avatarUrl={avatar} display={authorDisplay} />
-              )}
-              {role && <div className="cms-meta text-muted-foreground">{role}</div>}
-            </figcaption>
-          )}
-        </figure>
-      );
-    }
+    case "testimonial":
+      return <TestimonialWidget content={c} lang={lang} />;
     case "team-member": {
       // `editable` musi dojechać do komponentu - bez tego guard w
       // TeamMemberWidget (modal bio nie otwiera się w kanwie) był martwy.
@@ -1705,7 +1572,7 @@ export function renderSimpleWidget(
       return <AuthorProfileCardWidget node={node} lang={lang} />;
     }
     case "speakers": {
-      return <SpeakersWidget node={node} lang={lang} />;
+      return <SpeakersWidget node={node} lang={lang} mode={theme === "dark" ? "dark" : "light"} />;
     }
     case "interactive-circle": {
       return <InteractiveCircleWidget node={node} lang={lang} />;
@@ -1726,7 +1593,7 @@ export function renderSimpleWidget(
       }
       const plans = objectEntries(c.plans);
       return (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4" style={planGrid(plans.length)}>
           {plans.map((p, i) => {
             const name = textOf(p[`name_${lang}`]) || textOf(p.name_pl);
             const price = textOf(p.price);
@@ -1736,16 +1603,18 @@ export function renderSimpleWidget(
             const features = Array.isArray(featuresRaw)
               ? featuresRaw.filter((x): x is string => typeof x === "string")
               : [];
-            const cta = textOf(p[`cta_${lang}`]) || textOf(p.cta_pl) || "Wybierz";
-            const href = safeUrl(typeof p.href === "string" ? p.href : "#");
-            const featured = !!p.featured;
+            const cta =
+              textOf(p[`cta_${lang}`]) ||
+              textOf(p.cta_pl) ||
+              (lang === "en" ? "Choose" : "Wybierz");
+            const featured = asBool(p.featured, false);
             return (
               <div
                 key={i}
                 className={`rounded-lg border p-6 flex flex-col ${featured ? "border-brand bg-brand/5 shadow-lg" : "border-border bg-card"}`}
               >
                 <h3 className="cms-post-title mb-2">{name}</h3>
-                <div className="flex items-baseline gap-1 mb-4">
+                <div className="mb-4 flex flex-wrap items-baseline gap-x-1">
                   <span className="text-3xl font-bold">{price}</span>
                   <span className="cms-meta text-muted-foreground">
                     {currency}
@@ -1760,12 +1629,12 @@ export function renderSimpleWidget(
                     </li>
                   ))}
                 </ul>
-                <AppLink
-                  href={href}
-                  className={`text-center px-4 py-2 rounded font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border hover:bg-muted"}`}
+                <LinkOrText
+                  href={realHref(p.href)}
+                  className={`text-center px-4 py-2 rounded-[6px] font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border text-foreground hover:bg-muted"}`}
                 >
                   {cta}
-                </AppLink>
+                </LinkOrText>
               </div>
             );
           })}
@@ -1788,18 +1657,25 @@ export function renderSimpleWidget(
       const title = getStr(c, `title_${lang}`) || getStr(c, "title_pl");
       // Bez (bezpiecznego) adresu pasek nie jest linkiem - wcześniej fallback
       // "#" robił z każdego paska fokusowalny odnośnik na górę strony.
-      const href = safeUrl(getStr(c, "href"), "");
+      const href = realHref(c.href);
       const iconName = getStr(c, "iconName") || "Flame";
       const Icons = LucideIcons as Record<string, React.ComponentType<{ className?: string }>>;
       const Icon = contentIcon(iconName, LucideIcons.Flame, 14);
       const ArrowRight = Icons.ArrowRight;
       const inner = (
-        <div className="flex items-center gap-4 text-sm">
-          <span className="inline-flex items-center gap-2 bg-brand text-brand-foreground font-bold px-3 py-1 rounded text-xs uppercase tracking-wider shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span className="inline-flex items-center gap-2 bg-brand text-brand-foreground font-bold px-3 py-1 rounded-[6px] text-xs uppercase tracking-wider shrink-0">
             {Icon && <Icon className="w-3.5 h-3.5" />} {badge}
           </span>
-          <p className="truncate flex-1">{title}</p>
-          {ArrowRight && <ArrowRight className="w-4 h-4 text-brand shrink-0" />}
+          <div className="flex items-center gap-4" style={{ flex: "1 1 12rem" }}>
+            <p className="min-w-0 flex-1">
+              {title}
+              {/* Krótki tytuł liczy się jak 10rem, więc w pasku zwiniętym do treści (wybrane
+                  wyrównanie) nie schodzi pod etykietę. */}
+              <span aria-hidden className="block max-w-full" style={{ width: "10rem" }} />
+            </p>
+            {ArrowRight && <ArrowRight className="w-4 h-4 text-brand shrink-0" />}
+          </div>
         </div>
       );
       return (
@@ -1831,7 +1707,13 @@ export function renderSimpleWidget(
     case "search-form":
       return <DynamicTagWidget node={node} lang={lang} />;
     case "contact-form":
-      return <ContactFormView data={(node.content ?? {}) as Record<string, unknown>} lang={lang} />;
+      return (
+        <ContactFormView
+          data={(node.content ?? {}) as Record<string, unknown>}
+          lang={lang}
+          widgetId={node.id}
+        />
+      );
     case "counter":
       return <CounterWidget content={c} lang={lang} />;
     case "toc":

@@ -2,7 +2,7 @@
 // URL: /cookies. Treść dwujęzyczna (PL/EN) - lang wybierany przez activeLang().
 // Centrum preferencji jest już wdrożone w ConsentBanner; ta strona linkuje do
 // niego przez event OPEN_PREFS_EVENT i pokazuje aktualny stan zgód.
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { Cookie, ShieldCheck, Settings, BarChart3, Megaphone, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -167,11 +167,16 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
   },
 ];
 
+// Jedyna treść wspólna z head(): trafia do paczki startowej KAŻDEJ strony, więc
+// reszta tekstów (COPY, 10 KB) zostaje przy komponencie.
+const DESCRIPTION = {
+  pl: "Wyjaśniamy, jakich plików cookie i podobnych technologii używamy, jakie masz prawa i jak w każdej chwili zmienić swoje decyzje.",
+  en: "We explain which cookies and similar technologies we use, what your rights are and how to change your decisions at any time.",
+} as const;
+
 const COPY = {
   pl: {
     title: "Polityka plików cookies",
-    description:
-      "Wyjaśniamy, jakich plików cookie i podobnych technologii używamy, jakie masz prawa i jak w każdej chwili zmienić swoje decyzje.",
     intro:
       "Pliki cookie i podobne technologie (pamięć przeglądarki, piksele, skrypty pomiarowe) inne niż ściśle niezbędne do świadczenia usługi, o którą prosisz, uruchamiamy dopiero po Twojej zgodzie. Wymaga tego art. 399 ustawy Prawo komunikacji elektronicznej, wdrażający art. 5 ust. 3 dyrektywy ePrivacy, a dane z tych narzędzi przetwarzamy na podstawie zgody (art. 6 ust. 1 lit. a RODO). Pomiar odwiedzin prowadzony przez dostawcę hostingu bez plików cookie opisujemy w części „Pomiar bez plików cookie”. Niżej pokazujemy wszystkie kategorie, konkretne przykłady i pełną listę.",
     statusHeading: "Twoje aktualne wybory",
@@ -220,8 +225,6 @@ const COPY = {
   },
   en: {
     title: "Cookie policy",
-    description:
-      "We explain which cookies and similar technologies we use, what your rights are and how to change your decisions at any time.",
     intro:
       "We activate cookies and similar technologies (browser storage, pixels, measurement scripts) other than those strictly necessary for the service you request only after your consent. This is required by Article 399 of the Polish Electronic Communications Law, which implements Article 5(3) of the ePrivacy Directive, and we process data from these tools on the basis of consent (Article 6(1)(a) GDPR). Visit measurement run by the hosting provider without cookies is described under “Cookieless measurement”. Below you will find every category, concrete examples and the full list.",
     statusHeading: "Your current choices",
@@ -318,13 +321,12 @@ export const Route = createFileRoute("/cookies")({
   head: ({ loaderData }) => {
     const url = getRequestUrl() || "/cookies";
     const lang = activeLang(url);
-    const c = COPY[lang];
     const seo = pickStaticSeo(loaderData?.seo ?? null, lang, {
       title:
         lang === "en"
           ? "Cookie policy - New European Strategies"
           : "Polityka plików cookies - New European Strategies",
-      description: c.description,
+      description: DESCRIPTION[lang],
     });
     return buildContentHead({
       url,
@@ -343,7 +345,10 @@ function CookiesPage() {
   const url = typeof window !== "undefined" ? window.location.pathname : "/cookies";
   const lang = activeLang(url);
   const c = COPY[lang];
-  const { state, acceptAll, rejectAll } = useConsent();
+  const consent = useConsent();
+  const { acceptAll, rejectAll } = consent;
+  // Serwer nie zna decyzji zapisanej w przeglądarce: pierwsza klatka musi być taka jak jego HTML.
+  const state = useHydrated() ? consent.state : null;
 
   const openPrefs = () => {
     // Helper odkłada żądanie w stanie modułu, więc klik działa także zanim
@@ -354,12 +359,12 @@ function CookiesPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
       <header className="space-y-4">
-        <div className="inline-flex items-center gap-2 rounded-full bg-brand-ink/10 text-brand-ink px-3 py-1 text-xs font-medium ring-1 ring-brand-ink/30">
+        <div className="inline-flex items-center gap-2 rounded-[6px] bg-brand-ink/10 text-brand-ink px-3 py-1 text-xs font-medium ring-1 ring-brand-ink/30">
           <Cookie className="h-3.5 w-3.5" />
           {lang === "en" ? "Transparency" : "Transparentność"}
         </div>
         <h1 className="font-display text-3xl sm:text-4xl leading-tight">{c.title}</h1>
-        <p className="text-muted-foreground max-w-2xl">{c.description}</p>
+        <p className="text-muted-foreground max-w-2xl">{DESCRIPTION[lang]}</p>
         <p className="text-sm text-muted-foreground max-w-2xl">{c.intro}</p>
         <p className="text-xs text-muted-foreground">{c.updated}</p>
       </header>

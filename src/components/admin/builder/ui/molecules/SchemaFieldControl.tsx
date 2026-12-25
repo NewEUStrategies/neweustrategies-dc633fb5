@@ -1,17 +1,32 @@
 import "@/lib/i18n-builder";
 // Molecule: renders a single content field based on its declarative schema entry.
 // Used by ContentFields to drive simple widget editors from `WIDGET_SCHEMAS`.
-import { useId, useState } from "react";
+import { useId, type ChangeEvent, type ReactNode } from "react";
 import { toJson } from "@/lib/builder/types";
 import type { Json } from "@/lib/builder/types";
-import { asBool } from "@/lib/content-model/contentValue";
+import { asStrArray } from "@/lib/content-model/contentValue";
+import { displayText } from "@/lib/content-model/displayText";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import type {
   ContentPatch,
   SchemaField as SchemaFieldDef,
   SchemaFieldWarning,
 } from "@/lib/builder/schemas";
+import { shownOption } from "@/lib/builder/shownOption";
+import {
+  fieldNumber,
+  fieldSwitch,
+  oldValueKeys,
+  storedNumber,
+  storedValue,
+  withInherited,
+} from "@/lib/builder/schemaFieldValue";
+import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
+import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
+import { FieldNotes } from "@/components/admin/editor-panel/FieldNotes";
 import { Input } from "@/components/ui/input";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
+import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -22,28 +37,38 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { PropField } from "../atoms/PropField";
+import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
+import { decimalsOf } from "../atoms/numberPrecision";
 import { ImageSlot } from "../organisms/widget-properties/ImageSlot";
+import { ClubTopicPicker, MenuPicker } from "../organisms/widget-properties/ChoicePickers";
+import { ClubPicker } from "../organisms/widget-properties/ClubPicker";
 import { EventPicker } from "../organisms/widget-properties/EventPicker";
 import { LineListTextarea } from "../organisms/widget-properties/LineListTextarea";
+import { readLineList } from "../organisms/widget-properties/lineList";
+import { PostListPicker } from "../organisms/widget-properties/PostPicker";
+import { ProfilePicker } from "../organisms/widget-properties/ProfilePicker";
+import { TaxonomyPicker } from "../organisms/widget-properties/TaxonomyPicker";
 import { ChartDataSpreadsheetDialog } from "./ChartDataSpreadsheetDialog";
+import { DynamicTagInserter } from "./DynamicTagInserter";
+import { ExtraFormFields } from "./ExtraFormFields";
+import { FocalPointField } from "./FocalPointField";
 import { MapDataField } from "./MapDataField";
 // Pola wizualizacji danych (PR2) - każde ma własny komponent, bo zapis bywa
 // wielokluczowy (`setContentPatch`) i potrzebuje hooków (patrz `MapDataField`).
 import { ChartSeriesColorsField } from "@/components/admin/charts/ChartSeriesColorsField";
 import { ChartAccentField } from "@/components/admin/charts/ChartAccentField";
 import { ChartDataTextarea } from "@/components/admin/charts/ChartDataTextarea";
+import { MapFocusField } from "@/components/admin/charts/MapFocusField";
 import { MapSchemeField } from "@/components/admin/charts/MapSchemeField";
 // Region pola danych mapy idzie tym samym parserem, co render - porównanie
 // z dwoma literałami podawało skorowidzowi nazw Europę dla każdego regionu
 // spoza pary, więc kraje Azji wychodziły z importu jako NIEROZPOZNANE.
 import { parseMapRegion } from "@/lib/charts/parse";
-import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
 import { LucideIconPicker } from "./LucideIconPicker";
-import { PageUrlAutocomplete } from "./PageUrlAutocomplete";
 import { RichHtmlField } from "./RichHtmlField";
-import { AlertTriangle, Image as ImageIcon, FolderOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
+import { useLang } from "@/lib/i18n/useLang";
 import { newsletterConsentMentionsMeasurement } from "@/components/admin/newsletter/measurement/consentTextRules";
 
 interface Props {
@@ -62,8 +87,17 @@ interface Props {
 
 const asString = (v: unknown): string => (typeof v === "string" ? v : "");
 
-const asStringArray = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+/** Kierunki listy wyrównania albo `null`, gdy lista wybiera coś innego. */
+function alignOptions(field: SchemaFieldDef): Array<"left" | "center" | "right" | "full"> | null {
+  const values = field.options?.map((option) => option.value) ?? [];
+  const sides = values.filter(
+    (v) => v === "left" || v === "center" || v === "right" || v === "full",
+  );
+  return sides.length === values.length && sides.includes("center") ? sides : null;
+}
+
+/** Opcje zaczynają się wielką literą, jak w CMS Gutenberg. */
+const optionText = (text: string): string => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
 /**
  * Reguły ostrzeżeń pól (`SchemaField.warning`): test wartości i klucz napisu.
@@ -114,25 +148,26 @@ function schemaFieldWarningKey(
  * Kontrolka pola ze schematu + (opcjonalnie) ostrzeżenie liczone z wartości.
  * Notka stoi POD kontrolką, w tym samym bloku, i nie blokuje zapisu.
  */
-export function SchemaFieldControl(props: Props) {
-  const { t } = useTranslation();
+export function SchemaFieldControl({ field: schemaField, ...rest }: Props) {
+  const uiLang = useLang();
   const warningId = useId();
-  const { field, content } = props;
+  const { content } = rest;
+  const field = withInherited(schemaField, content);
+  const props = { field, ...rest };
   if (field.visibleWhen && !field.visibleWhen(content)) return null;
+  // Pole, które MOŻE mieć notkę, ma stałą ramkę: gdyby pojawiała się razem
+  // z notką, kontrolka montowałaby się od nowa i gubiła kursor w trakcie pisania.
+  if (!field.warning && !field.notes) return <SchemaFieldInput {...props} />;
   const warningKey = schemaFieldWarningKey(field, content);
-  if (!warningKey) return <SchemaFieldInput {...props} />;
   return (
     <div className="space-y-1">
-      <SchemaFieldInput {...props} describedBy={warningId} />
-      <p
-        id={warningId}
-        role="note"
-        data-field-warning={field.warning}
-        className="flex items-start gap-1 text-[10px] leading-snug text-destructive"
-      >
-        <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-        {t(warningKey)}
-      </p>
+      <SchemaFieldInput {...props} describedBy={warningKey ? warningId : undefined} />
+      <FieldNotes notes={field.notes?.(content, uiLang) ?? []} />
+      {warningKey && (
+        <div id={warningId} data-field-warning={field.warning}>
+          <FieldNotes notes={[{ key: warningKey }]} />
+        </div>
+      )}
     </div>
   );
 }
@@ -141,7 +176,7 @@ function SchemaFieldInput({
   field,
   lang,
   content,
-  setContent,
+  setContent: writeKey,
   setContentPatch,
   describedBy,
 }: Props & {
@@ -151,50 +186,55 @@ function SchemaFieldInput({
   const { t } = useTranslation();
   // Schema copy is authored in Polish; render it in the admin's UI language.
   const bl = useBuilderLabel();
-  const [urlPickerOpen, setUrlPickerOpen] = useState(false);
   if (field.visibleWhen && !field.visibleWhen(content)) return null;
 
   const langSuffix = lang.toUpperCase();
   const i18nKey = `${field.key}_${lang}`;
 
-  /**
-   * Odczyt wartości pola z uwzględnieniem kluczy HISTORYCZNYCH.
-   *
-   * Bez tego zmiana nazwy klucza w schemacie kosztowała cudzą treść: renderer
-   * dalej rozumiał stary klucz (alias), ale panel pokazywał PUSTE pole, więc
-   * redaktor widział "nieustawione" nad działającym ustawieniem - i pierwsza
-   * edycja czegokolwiek innego utrwalała tę pustkę. Zapisujemy WYŁĄCZNIE klucz
-   * kanoniczny, więc treść migruje sama przy pierwszej zmianie pola.
-   */
-  const read = (key: string): unknown => {
-    const primary = content[key];
-    if (primary !== undefined && primary !== null && primary !== "") return primary;
-    for (const legacy of field.legacyKeys ?? []) {
-      // Pole i18n ma klucz bazowy: alias dostaje ten sam sufiks języka.
-      const candidate = key === i18nKey ? `${legacy}_${lang}` : legacy;
-      const value = content[candidate];
-      if (value !== undefined && value !== null && value !== "") return value;
-    }
-    return primary;
-  };
+  const read = (key: string): unknown =>
+    storedValue(field, content, key === i18nKey ? lang : undefined);
   const label = bl(field.label);
   const hint = bl(field.hint);
   const placeholder = bl(field.placeholder);
   const patchContent =
     setContentPatch ??
     ((patch: ContentPatch) => {
-      for (const [key, value] of Object.entries(patch)) setContent(key, value ?? null);
+      for (const [key, value] of Object.entries(patch)) writeKey(key, value ?? null);
     });
+  const setContent = (key: string, value: Json) => {
+    // Bez tego wyczyszczone pole od razu pokazywało wartość ze starego klucza,
+    // więc nie dało się jej usunąć ani z panelu, ani ze strony.
+    const old = value === "" ? oldValueKeys(field, content, key) : [];
+    if (old.length === 0) writeKey(key, value);
+    else
+      patchContent({ [key]: value, ...Object.fromEntries(old.map((name) => [name, undefined])) });
+  };
+  /** Pole tekstu z przyciskiem wstawiania znaczników, gdy strona je rozumie. */
+  const withTags = (control: ReactNode, insert: (tag: string) => void) =>
+    field.dynamicTags ? (
+      <div className="flex items-start gap-1.5">
+        {control}
+        <DynamicTagInserter onInsert={insert} />
+      </div>
+    ) : (
+      control
+    );
+  /** Przełącznik i krótka liczba stoją w wierszu etykiety, jak w CMS Gutenberg. */
+  const inRow = (control: ReactNode) => (
+    <PropField label={label} hint={hint} inline>
+      {control}
+    </PropField>
+  );
 
   switch (field.type) {
     case "text":
       return (
         <PropField label={label} hint={hint}>
           <Input
-            value={asString(read(field.key))}
+            value={displayText(read(field.key))}
             placeholder={placeholder}
             onChange={(e) => setContent(field.key, e.target.value)}
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
       );
@@ -202,33 +242,12 @@ function SchemaFieldInput({
     case "url":
       return (
         <PropField label={label} hint={hint}>
-          <div className="flex flex-col gap-1.5">
-            <PageUrlAutocomplete
-              value={asString(read(field.key))}
-              onChange={(v) => setContent(field.key, v)}
-              placeholder={placeholder}
-              lang={lang}
-            />
-
-            <button
-              type="button"
-              onClick={() => setUrlPickerOpen(true)}
-              className="inline-flex h-8 items-center justify-center gap-1 rounded-[6px] border border-border px-2 text-[11px] text-muted-foreground hover:border-brand hover:bg-muted/30 hover:text-foreground"
-              title={t("builder.imageSlot.pickFromLibrary")}
-              aria-label={t("builder.imageSlot.pickFromLibrary")}
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("builder.imageSlot.mediaLibrary")}</span>
-            </button>
-          </div>
-          <MediaPickerDialog
-            open={urlPickerOpen}
-            onOpenChange={setUrlPickerOpen}
-            onPick={(url) => {
-              setContent(field.key, url);
-              setUrlPickerOpen(false);
-            }}
-            title={t("builder.imageSlot.pickFromLibrary")}
+          <AddressField
+            kind={field.address}
+            value={asString(read(field.key))}
+            onChange={(address) => setContent(field.key, address)}
+            placeholder={placeholder}
+            lang={lang}
           />
         </PropField>
       );
@@ -248,7 +267,6 @@ function SchemaFieldInput({
       return (
         <ImageSlot
           label={label}
-          icon={<ImageIcon className="w-3 h-3" />}
           value={asString(read(field.key))}
           onChange={(v) => setContent(field.key, v)}
           hint={hint}
@@ -273,27 +291,34 @@ function SchemaFieldInput({
         </PropField>
       );
 
-    case "i18nText":
+    case "i18nText": {
+      const TextField = field.rows ? Textarea : Input;
+      const text = displayText(read(i18nKey));
       return (
         <PropField label={`${label} (${langSuffix})`} hint={hint}>
-          <Input
-            value={asString(read(i18nKey))}
-            placeholder={placeholder}
-            onChange={(e) => setContent(i18nKey, e.target.value)}
-            className="h-8 text-xs"
-            // Nazwa dostępna jak w `i18nStringArray` (etykieta `PropField`
-            // nie jest powiązana z kontrolką) i notka ostrzeżenia jako opis.
-            aria-label={`${label} (${langSuffix})`}
-            aria-describedby={describedBy}
-          />
+          {withTags(
+            <TextField
+              rows={field.rows}
+              value={text}
+              placeholder={placeholder}
+              onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                setContent(i18nKey, e.target.value)
+              }
+              className="text-xs"
+              aria-describedby={describedBy}
+            />,
+            (tag) => setContent(i18nKey, [text.trimEnd(), tag].filter(Boolean).join(" ")),
+          )}
         </PropField>
       );
+    }
 
     case "i18nHtml":
       return (
         <PropField label={`${label} (${langSuffix})`} hint={hint}>
           <RichHtmlField
-            value={asString(read(i18nKey))}
+            // Zwykły tekst (import, stara treść) strona dzieli na akapity - edytor też.
+            value={richTextHtml(asString(read(i18nKey)))}
             onChange={(html: string) => setContent(i18nKey, html)}
             rows={field.rows ?? 4}
             ariaLabel={`${label} (${langSuffix})`}
@@ -322,7 +347,7 @@ function SchemaFieldInput({
               rows={field.rows ?? 6}
               value={asString(read(field.key))}
               onChange={(v) => setContent(field.key, v)}
-              className="text-xs font-mono"
+              className="font-mono text-xs"
               placeholder={t("builder.schemaField.chartDataPlaceholder")}
               // Wklejona tabela: kolory i akcent za nazwą serii, jedną łatką.
               content={content}
@@ -332,17 +357,9 @@ function SchemaFieldInput({
             />
             <ChartDataSpreadsheetDialog
               value={asString(read(field.key))}
-              onChange={(v) => setContent(field.key, v)}
-              kind={asString(content["kind"])}
-              unit={asString(content["unit"])}
-              title={asString(content[`title_${lang}`]) || asString(content["title_pl"])}
-              // Bez tego podgląd w arkuszu ignorował legendę, siatkę,
-              // skumulowanie i wysokość - czyli pokazywał INNY wykres niż
-              // kanwa, wbrew temu, co deklaruje nagłówek samego dialogu.
               content={content}
               lang={lang}
-              setContent={setContent}
-              setContentPatch={patchContent}
+              onPatch={patchContent}
             />
           </div>
         </PropField>
@@ -359,8 +376,6 @@ function SchemaFieldInput({
             placeholder={t("builder.schemaField.mapDataPlaceholder")}
             content={content}
             lang={lang}
-            setContent={setContent}
-            setContentPatch={patchContent}
           />
         </PropField>
       );
@@ -387,6 +402,17 @@ function SchemaFieldInput({
         />
       );
 
+    case "mapFocus":
+      return (
+        <MapFocusField
+          field={field}
+          content={content}
+          lang={lang}
+          setContent={setContent}
+          setContentPatch={patchContent}
+        />
+      );
+
     case "mapScheme":
       return (
         <MapSchemeField
@@ -399,56 +425,69 @@ function SchemaFieldInput({
       );
 
     case "number": {
-      const raw = read(field.key);
-      const hasValue = typeof raw === "number" && Number.isFinite(raw);
-      const display = hasValue
-        ? String(raw)
-        : typeof field.default === "number"
-          ? String(field.default)
-          : "";
-      return (
-        <PropField label={label} hint={hint}>
-          <Input
-            type="number"
-            min={field.min}
-            max={field.max}
-            step={field.step}
-            value={display}
-            placeholder={typeof field.default === "number" ? String(field.default) : undefined}
-            onChange={(e) => {
-              const s = e.target.value;
-              if (s === "") {
-                setContent(field.key, toJson(null));
-                return;
-              }
-              const n = Number(s);
-              if (Number.isFinite(n)) setContent(field.key, n);
-            }}
-            className="h-8 text-xs"
-          />
-        </PropField>
+      const fallback = typeof field.default === "number" ? field.default : undefined;
+      const stored = read(field.key);
+      return inRow(
+        <ClampedNumberInput
+          value={fieldNumber(field, stored) ?? (field.readNumber ? undefined : fallback)}
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          precision={field.precision ?? decimalsOf(field.step, fallback)}
+          allowEmpty
+          // Zapis, którego nie umiemy pokazać liczbą („1.2em”), zostaje widoczny.
+          placeholder={
+            field.unit === "px" && stored
+              ? displayText(stored)
+              : String(fallback ?? placeholder ?? "")
+          }
+          onCommit={(next) => setContent(field.key, storedNumber(field, next))}
+          className="w-24"
+        />,
       );
     }
 
     case "select": {
+      const answer = fieldSwitch(field);
+      if (answer) {
+        return inRow(
+          <Switch
+            checked={answer.isOn(read(field.key))}
+            onCheckedChange={(on) => setContent(field.key, answer.valueOf(on))}
+          />,
+        );
+      }
+      const shown = shownOption(field, read(field.key));
+      const sides = alignOptions(field);
+      if (sides && label) {
+        return (
+          <AlignField
+            label={label}
+            hint={hint}
+            value={shown}
+            options={sides}
+            onChange={(side) => setContent(field.key, side)}
+          />
+        );
+      }
       const EMPTY = "__default__";
-      const raw = asString(read(field.key));
-      const current = raw === "" ? EMPTY : raw || field.options?.[0]?.value || EMPTY;
       return (
         <PropField label={label} hint={hint}>
           <Select
-            value={current}
+            value={shown || EMPTY}
             onValueChange={(v) => setContent(field.key, v === EMPTY ? "" : v)}
           >
             <SelectTrigger className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {field.options?.map((o) => (
-                <SelectItem key={o.value || EMPTY} value={o.value === "" ? EMPTY : o.value}>
-                  {bl(o.label) ?? o.value}
-                </SelectItem>
-              ))}
+              {field.options
+                ?.filter((o) => !o.retired || o.value === shown)
+                .map((o) => (
+                  <SelectItem key={o.value || EMPTY} value={o.value || EMPTY}>
+                    {optionText(bl(o.label) ?? o.value)}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </PropField>
@@ -466,29 +505,134 @@ function SchemaFieldInput({
             allowTransparent={true}
             allowReset={true}
             inheritedValue={field.inheritedValue}
-            placeholder={field.placeholder ?? t("builder.schemaField.colorInherits")}
+            placeholder={placeholder ?? t("builder.schemaField.colorInherits")}
           />
         </PropField>
       );
     }
 
     case "bool": {
-      // Real booleans, never "0"/"1" strings: a string "0" is truthy, which is
-      // exactly how several auth-form toggles ended up being impossible to
-      // switch off. Readers still coerce via `asBool` for legacy content.
-      const checked = asBool(read(field.key), field.default === true);
-      return (
-        <PropField label={label} hint={hint}>
-          <div className="flex h-8 items-center">
-            <Switch
-              checked={checked}
-              onCheckedChange={(next) => setContent(field.key, next)}
-              aria-label={label}
-            />
-          </div>
-        </PropField>
+      // Prawdziwe true/false, nigdy "0"/"1": napis "0" jest w JS prawdziwy i tak
+      // właśnie kilku przełączników nie dało się wyłączyć.
+      const answer = fieldSwitch(field);
+      return inRow(
+        <Switch
+          checked={answer?.isOn(read(field.key))}
+          onCheckedChange={(on) => setContent(field.key, on)}
+        />,
       );
     }
+
+    case "date":
+      return (
+        <PropField label={label} hint={hint}>
+          <AdminDatePicker
+            value={asString(read(field.key))}
+            onChange={(date) => setContent(field.key, date ?? "")}
+            aria-label={label}
+          />
+        </PropField>
+      );
+
+    case "categories":
+    case "tags":
+      return (
+        <PropField label={label} hint={hint}>
+          <TaxonomyPicker
+            mode={field.type}
+            value={asString(read(field.key))}
+            onChange={(slugs) => setContent(field.key, slugs)}
+            placeholder={placeholder}
+          />
+        </PropField>
+      );
+
+    case "posts":
+      return (
+        <PropField label={label} hint={hint}>
+          <PostListPicker
+            ordered={field.ordered}
+            value={asString(read(field.key))}
+            onChange={(ids) => setContent(field.key, ids)}
+            lang={lang}
+          />
+        </PropField>
+      );
+
+    case "profile":
+      return (
+        <PropField label={label} hint={hint}>
+          <ProfilePicker
+            value={asString(read(field.key))}
+            onPick={(profile) => setContent(field.key, profile.id)}
+            onClear={() => setContent(field.key, "")}
+          />
+        </PropField>
+      );
+
+    case "topics":
+      return (
+        <PropField label={label} hint={hint}>
+          <TaxonomyPicker
+            mode="topics"
+            value={asStrArray(read(field.key)).join(",")}
+            onChange={(slugs) => setContent(field.key, slugs ? slugs.split(",") : [])}
+          />
+        </PropField>
+      );
+
+    case "club":
+      return (
+        <PropField label={label} hint={hint}>
+          <ClubPicker
+            value={asString(read(field.key))}
+            onChange={(slug) => setContent(field.key, slug)}
+            lang={lang}
+          />
+        </PropField>
+      );
+
+    case "clubTopic":
+      return (
+        <PropField label={label} hint={hint}>
+          <ClubTopicPicker
+            value={asString(read(field.key))}
+            onChange={(topic) => setContent(field.key, topic)}
+            lang={lang}
+          />
+        </PropField>
+      );
+
+    case "menu":
+      return (
+        <PropField label={label} hint={hint}>
+          <MenuPicker
+            value={asString(read(field.key)) || asString(field.default)}
+            onChange={(menu) => setContent(field.key, menu)}
+          />
+        </PropField>
+      );
+
+    case "focalPoint":
+      return (
+        <PropField label={label} hint={hint}>
+          <FocalPointField
+            image={asString(content[field.imageKey ?? ""])}
+            value={asString(read(field.key))}
+            onChange={(position) => setContent(field.key, position)}
+          />
+        </PropField>
+      );
+
+    case "formFields":
+      return (
+        <ExtraFormFields
+          label={label}
+          value={read(field.key)}
+          onChange={(items) => setContent(field.key, toJson(items))}
+          lang={lang}
+        />
+      );
 
     case "stringArray":
       return (
@@ -498,25 +642,29 @@ function SchemaFieldInput({
               pokazywało znormalizowaną listę i połykało je). */}
           <LineListTextarea
             rows={field.rows ?? 4}
-            value={asStringArray(read(field.key))}
+            value={asStrArray(read(field.key))}
             onChange={(next) => setContent(field.key, next)}
             className="text-xs font-mono"
           />
         </PropField>
       );
 
-    case "i18nStringArray":
+    case "i18nStringArray": {
+      const lines = readLineList(read(i18nKey));
       return (
         <PropField label={`${label} (${langSuffix})`} hint={hint}>
-          <LineListTextarea
-            rows={field.rows ?? 4}
-            value={asStringArray(read(i18nKey))}
-            onChange={(next) => setContent(i18nKey, next)}
-            className="text-xs font-mono"
-            aria-label={`${label} (${langSuffix})`}
-          />
+          {withTags(
+            <LineListTextarea
+              rows={field.rows ?? 4}
+              value={lines}
+              onChange={(next) => setContent(i18nKey, next)}
+              className="text-xs font-mono"
+            />,
+            (tag) => setContent(i18nKey, [...lines, tag]),
+          )}
         </PropField>
       );
+    }
 
     default: {
       // WYCZERPANIE UNII. Typ pola dopisany do `FieldType` bez gałęzi tutaj

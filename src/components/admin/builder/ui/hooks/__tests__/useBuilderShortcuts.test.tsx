@@ -1,38 +1,32 @@
 // Skróty klawiszowe kanwy buildera. Hak nie ma własnego stanu - jego CAŁA
 // treść to mapowanie klawiszy na akcje, więc test jest tabelą po klawiszach.
 //
-// Trzy reguły, które trzeba pilnować, bo ich naruszenie kosztuje redakcję
+// Cztery reguły, które trzeba pilnować, bo ich naruszenie kosztuje redakcję
 // utraconą pracę:
 //  1. COFANIE I ZAPIS DZIAŁAJĄ WSZĘDZIE, także w polu tekstowym panelu.
 //     Pozostałe skróty NIE MOGĄ przechwytywać pisania - Ctrl+C w polu tekstowym
 //     ma kopiować tekst, nie widget.
 //  2. ZAZNACZENIE WIELOKROTNE MA PIERWSZEŃSTWO. Gdy pasek pokazuje „5
 //     zaznaczonych”, Delete musi usunąć pięć widgetów, nie jeden „aktywny”.
-//  3. KAŻDY RODZAJ ZAZNACZENIA MA SWOJĄ AKCJĘ. Ctrl+D na kolumnie duplikuje
-//     kolumnę, nie sekcję.
+//  3. KLAWISZ UMIE TYLE, CO PRZYCISK: działa na tym samym opisie działań, z
+//     którego powstaje menu i nagłówek opcji - brak działania to brak reakcji.
+//  4. OKNO NAD EDYTOREM ZATRZYMUJE SKRÓTY. Ctrl+Z w oknie z treścią nie może
+//     cofać zmian na stronie pod spodem.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
-import type { Selection } from "../../organisms/builder";
 import { useBuilderShortcuts } from "../useBuilderShortcuts";
 
 type Params = Parameters<typeof useBuilderShortcuts>[0];
 
 function handlers() {
   return {
-    setSelection: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
     copySelection: vi.fn(),
     cutSelection: vi.fn(),
     pasteFromClipboard: vi.fn(),
-    duplicateSection: vi.fn(),
-    duplicateColumn: vi.fn(),
-    duplicateWidget: vi.fn(),
-    askRemoveSection: vi.fn(),
-    askRemoveColumn: vi.fn(),
-    askRemoveWidget: vi.fn(),
-    moveSection: vi.fn(),
+    onClearSelection: vi.fn(),
     onSave: vi.fn(),
     onToggleNavigator: vi.fn(),
     onBulkDelete: vi.fn(),
@@ -41,22 +35,29 @@ function handlers() {
   };
 }
 
-type Handlers = ReturnType<typeof handlers>;
+function elementActions() {
+  return {
+    duplicate: vi.fn(),
+    remove: vi.fn(),
+    moveUp: vi.fn(),
+    moveDown: vi.fn(),
+    canMoveUp: true,
+    canMoveDown: true,
+  };
+}
 
-function setup(
-  selection: Selection = { kind: "widget", id: "w1" },
-  extra: Partial<Params> = {},
-): Handlers {
+/** `actions: {}` w `extra` = nic nie jest zaznaczone. */
+function setup(extra: Partial<Params> = {}) {
   const h = handlers();
-  renderHook(() => useBuilderShortcuts({ selection, ...h, ...extra }));
-  return h;
+  const actions = elementActions();
+  const root = document.body.appendChild(document.createElement("div"));
+  renderHook(() => useBuilderShortcuts({ rootRef: { current: root }, ...h, actions, ...extra }));
+  return { ...h, ...actions, root };
 }
 
 /** Pole tekstowe w DOM - cel zdarzenia dla testów „nie przechwytuj pisania”. */
-function textInput(): HTMLInputElement {
-  const input = document.createElement("input");
-  document.body.appendChild(input);
-  return input;
+function textInput(parent: Element = document.body): HTMLInputElement {
+  return parent.appendChild(document.createElement("input"));
 }
 
 beforeEach(() => {
@@ -84,16 +85,15 @@ describe("useBuilderShortcuts - cofanie, ponawianie, zapis", () => {
     expect(h.undo).not.toHaveBeenCalled();
   });
 
-  it("Ctrl+S zapisuje", () => {
+  it("Ctrl+S zapisuje, a bez obsługi zapisu zostawia klawisz przeglądarce", () => {
     const h = setup();
     fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     expect(h.onSave).toHaveBeenCalledTimes(1);
   });
 
-  it("Ctrl+S bez obsługi zapisu nie robi nic", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { onSave: undefined });
-    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
-    expect(h.onSave).not.toHaveBeenCalled();
+  it("Ctrl+S bez obsługi zapisu nie blokuje przeglądarki", () => {
+    setup({ onSave: undefined });
+    expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(true);
   });
 
   it.each([
@@ -120,21 +120,19 @@ describe("useBuilderShortcuts - cofanie, ponawianie, zapis", () => {
 });
 
 describe("useBuilderShortcuts - schowek", () => {
-  it.each([
+  const CLIPBOARD = [
     ["Ctrl+C", "c", "copySelection"],
     ["Ctrl+X", "x", "cutSelection"],
     ["Ctrl+V", "v", "pasteFromClipboard"],
-  ] as const)("%s wywołuje swoją akcję", (_label, key, fn) => {
+  ] as const;
+
+  it.each(CLIPBOARD)("%s wywołuje swoją akcję", (_label, key, fn) => {
     const h = setup();
     fireEvent.keyDown(window, { key, ctrlKey: true });
     expect(h[fn]).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ["Ctrl+C", "c", "copySelection"],
-    ["Ctrl+X", "x", "cutSelection"],
-    ["Ctrl+V", "v", "pasteFromClipboard"],
-  ] as const)("%s w polu tekstowym NIE rusza widgetów", (_label, key, fn) => {
+  it.each(CLIPBOARD)("%s w polu tekstowym NIE rusza widgetów", (_label, key, fn) => {
     const h = setup();
     fireEvent.keyDown(textInput(), { key, ctrlKey: true });
     // Redaktor kopiujący fragment tekstu w panelu nie kopiuje widgetu.
@@ -152,178 +150,148 @@ describe("useBuilderShortcuts - schowek", () => {
   });
 });
 
-describe("useBuilderShortcuts - duplikowanie i usuwanie", () => {
-  it.each([
-    ["sekcja", "section", "duplicateSection"],
-    ["kolumna", "column", "duplicateColumn"],
-    ["widget", "widget", "duplicateWidget"],
-  ] as const)("Ctrl+D duplikuje właściwy rodzaj: %s", (_label, kind, fn) => {
-    const h = setup({ kind, id: "x1" });
-    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
-    expect(h[fn]).toHaveBeenCalledWith("x1");
+describe("useBuilderShortcuts - działania na zaznaczonym elemencie", () => {
+  const KEYS = [
+    ["Ctrl+D duplikuje", { key: "d", ctrlKey: true }, "duplicate"],
+    ["Delete pyta o usunięcie", { key: "Delete" }, "remove"],
+    ["Backspace pyta o usunięcie", { key: "Backspace" }, "remove"],
+    ["Alt+↑ przesuwa wcześniej", { key: "ArrowUp", altKey: true }, "moveUp"],
+    ["Alt+↓ przesuwa dalej", { key: "ArrowDown", altKey: true }, "moveDown"],
+  ] as const;
+
+  it.each(KEYS)("%s", (_label, event, fn) => {
+    const h = setup();
+    expect(fireEvent.keyDown(window, event)).toBe(false);
+    expect(h[fn]).toHaveBeenCalledTimes(1);
   });
 
-  it("Ctrl+D bez zaznaczenia nic nie duplikuje", () => {
-    const h = setup({ kind: null, id: null });
-    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
-    expect(h.duplicateSection).not.toHaveBeenCalled();
-    expect(h.duplicateWidget).not.toHaveBeenCalled();
+  it.each(KEYS)("bez zaznaczenia nic się nie dzieje: %s", (_label, event) => {
+    setup({ actions: {} });
+    // Klawisz zostaje przeglądarce - Alt+↑ czy Backspace mogą coś znaczyć.
+    expect(fireEvent.keyDown(window, event)).toBe(true);
   });
 
-  it("Ctrl+D na sekcji wewnętrznej nie ma akcji", () => {
-    const h = setup({ kind: "inner-section", id: "i1" });
-    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
-    expect(h.duplicateSection).not.toHaveBeenCalled();
-    expect(h.duplicateColumn).not.toHaveBeenCalled();
-    expect(h.duplicateWidget).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["sekcja", "section", "askRemoveSection"],
-    ["kolumna", "column", "askRemoveColumn"],
-    ["widget", "widget", "askRemoveWidget"],
-  ] as const)("Delete PYTA o usunięcie właściwego rodzaju: %s", (_label, kind, fn) => {
-    const h = setup({ kind, id: "x1" });
-    fireEvent.keyDown(window, { key: "Delete" });
-    // Skrót nie usuwa wprost - otwiera potwierdzenie. Usunięcie sekcji
-    // klawiszem bez pytania było najczęściej zgłaszaną utratą pracy.
-    expect(h[fn]).toHaveBeenCalledWith("x1");
-  });
-
-  it("Backspace działa jak Delete", () => {
-    const h = setup({ kind: "widget", id: "w1" });
-    fireEvent.keyDown(window, { key: "Backspace" });
-    expect(h.askRemoveWidget).toHaveBeenCalledWith("w1");
-  });
-
-  it("Delete bez zaznaczenia nic nie pyta", () => {
-    const h = setup({ kind: null, id: null });
-    fireEvent.keyDown(window, { key: "Delete" });
-    expect(h.askRemoveWidget).not.toHaveBeenCalled();
-  });
-
-  it("Delete na sekcji wewnętrznej nie ma akcji", () => {
-    const h = setup({ kind: "inner-section", id: "i1" });
-    fireEvent.keyDown(window, { key: "Delete" });
-    expect(h.askRemoveSection).not.toHaveBeenCalled();
-  });
-});
-
-describe("useBuilderShortcuts - przesuwanie i nawigator", () => {
-  it.each([
-    ["w górę", "ArrowUp", -1],
-    ["w dół", "ArrowDown", 1],
-  ])("Alt+strzałka przesuwa sekcję %s", (_label, key, dir) => {
-    const h = setup({ kind: "section", id: "s1" });
-    fireEvent.keyDown(window, { key, altKey: true });
-    expect(h.moveSection).toHaveBeenCalledWith("s1", dir);
-  });
-
-  it("Alt+strzałka na widgecie nie przesuwa sekcji", () => {
-    const h = setup({ kind: "widget", id: "w1" });
+  it("na skraju listy Alt+strzałka nie przesuwa", () => {
+    const actions = { ...elementActions(), canMoveUp: false };
+    setup({ actions });
     fireEvent.keyDown(window, { key: "ArrowUp", altKey: true });
-    expect(h.moveSection).not.toHaveBeenCalled();
+    expect(actions.moveUp).not.toHaveBeenCalled();
   });
 
   it("strzałka bez Alt nie przesuwa", () => {
-    const h = setup({ kind: "section", id: "s1" });
-    fireEvent.keyDown(window, { key: "ArrowUp" });
-    expect(h.moveSection).not.toHaveBeenCalled();
-  });
-
-  it("Ctrl+Shift+N przełącza nawigator", () => {
     const h = setup();
-    fireEvent.keyDown(window, { key: "n", ctrlKey: true, shiftKey: true });
-    expect(h.onToggleNavigator).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    expect(h.moveUp).not.toHaveBeenCalled();
   });
 
-  it("Ctrl+N bez Shift nie przełącza nawigatora", () => {
+  it("Ctrl+Shift+D zostaje przeglądarce (zakładki)", () => {
+    const h = setup();
+    fireEvent.keyDown(window, { key: "d", ctrlKey: true, shiftKey: true });
+    expect(h.duplicate).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+Shift+N przełącza strukturę, a Ctrl+N nie", () => {
     const h = setup();
     fireEvent.keyDown(window, { key: "n", ctrlKey: true });
     expect(h.onToggleNavigator).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "n", ctrlKey: true, shiftKey: true });
+    expect(h.onToggleNavigator).toHaveBeenCalledTimes(1);
   });
 
   it("Escape czyści zaznaczenie", () => {
     const h = setup();
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(h.setSelection).toHaveBeenCalledWith({ kind: null, id: null });
+    expect(h.onClearSelection).toHaveBeenCalledTimes(1);
   });
 
   it("nieobsługiwany klawisz nie robi nic", () => {
-    const h = setup();
+    const { root: _root, ...h } = setup();
     fireEvent.keyDown(window, { key: "q" });
-    expect(Object.values(h).every((fn) => fn.mock.calls.length === 0)).toBe(true);
+    for (const fn of Object.values(h)) {
+      if (typeof fn === "function") expect(fn).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe("useBuilderShortcuts - zaznaczenie wielokrotne ma pierwszeństwo", () => {
-  const multi = new Set(["w1", "w2", "w3"]);
+  const multiSelection = new Set(["w1", "w2", "w3"]);
 
-  it("Delete usuwa CAŁE zaznaczenie, nie pojedynczy widget", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { multiSelection: multi });
-    fireEvent.keyDown(window, { key: "Delete" });
-    expect(h.onBulkDelete).toHaveBeenCalledTimes(1);
+  it.each([
+    ["Delete", { key: "Delete" }, "onBulkDelete", "remove"],
+    ["Backspace", { key: "Backspace" }, "onBulkDelete", "remove"],
+    ["Ctrl+D", { key: "d", ctrlKey: true }, "onBulkDuplicate", "duplicate"],
+    ["Escape", { key: "Escape" }, "onClearMulti", "onClearSelection"],
+  ] as const)("%s dotyczy CAŁEGO zaznaczenia", (_label, event, bulk, single) => {
+    const h = setup({ multiSelection });
+    fireEvent.keyDown(window, event);
+    expect(h[bulk]).toHaveBeenCalledTimes(1);
     // To jest cała treść pierwszeństwa: pasek pokazuje 3, więc Delete nie może
     // usunąć jednego.
-    expect(h.askRemoveWidget).not.toHaveBeenCalled();
-  });
-
-  it("Backspace też usuwa całe zaznaczenie", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { multiSelection: multi });
-    fireEvent.keyDown(window, { key: "Backspace" });
-    expect(h.onBulkDelete).toHaveBeenCalledTimes(1);
-  });
-
-  it("Ctrl+D duplikuje całe zaznaczenie", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { multiSelection: multi });
-    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
-    expect(h.onBulkDuplicate).toHaveBeenCalledTimes(1);
-    expect(h.duplicateWidget).not.toHaveBeenCalled();
-  });
-
-  it("Escape czyści zaznaczenie wielokrotne, nie pojedyncze", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { multiSelection: multi });
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(h.onClearMulti).toHaveBeenCalledTimes(1);
-    expect(h.setSelection).not.toHaveBeenCalled();
-  });
-
-  it("puste zaznaczenie wielokrotne nie przechwytuje skrótów", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { multiSelection: new Set<string>() });
-    fireEvent.keyDown(window, { key: "Delete" });
-    expect(h.onBulkDelete).not.toHaveBeenCalled();
-    expect(h.askRemoveWidget).toHaveBeenCalledWith("w1");
+    expect(h[single]).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["usuwanie", { key: "Delete" }, "onBulkDelete", "askRemoveWidget"],
-    ["duplikowanie", { key: "d", ctrlKey: true }, "onBulkDuplicate", "duplicateWidget"],
-  ] as const)(
-    "bez obsługi masowej %s spada na akcję pojedynczą",
-    (_label, event, bulkKey, singleKey) => {
-      const h = setup(
-        { kind: "widget", id: "w1" },
-        { multiSelection: multi, [bulkKey]: undefined },
-      );
-      fireEvent.keyDown(window, event);
-      expect(h[bulkKey]).not.toHaveBeenCalled();
-      expect(h[singleKey]).toHaveBeenCalledWith("w1");
-    },
-  );
+    ["Delete", { key: "Delete" }, "onBulkDelete", "remove"],
+    ["Ctrl+D", { key: "d", ctrlKey: true }, "onBulkDuplicate", "duplicate"],
+    ["Escape", { key: "Escape" }, "onClearMulti", "onClearSelection"],
+  ] as const)("bez obsługi masowej %s spada na jeden element", (_label, event, bulk, single) => {
+    const h = setup({ multiSelection, [bulk]: undefined });
+    fireEvent.keyDown(window, event);
+    expect(h[single]).toHaveBeenCalledTimes(1);
+  });
 
-  it("bez obsługi czyszczenia Escape spada na czyszczenie pojedyncze", () => {
-    const h = setup(
-      { kind: "widget", id: "w1" },
-      { multiSelection: multi, onClearMulti: undefined },
-    );
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(h.setSelection).toHaveBeenCalledWith({ kind: null, id: null });
+  it("puste zaznaczenie wielokrotne nie przechwytuje skrótów", () => {
+    const h = setup({ multiSelection: new Set<string>() });
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(h.onBulkDelete).not.toHaveBeenCalled();
+    expect(h.remove).toHaveBeenCalledTimes(1);
   });
 
   it("zaznaczenie wielokrotne nie działa w polu tekstowym", () => {
-    const h = setup({ kind: "widget", id: "w1" }, { multiSelection: multi });
+    const h = setup({ multiSelection });
     fireEvent.keyDown(textInput(), { key: "Delete" });
     expect(h.onBulkDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe("useBuilderShortcuts - czyj jest klawisz", () => {
+  const undo = { key: "z", ctrlKey: true };
+
+  it("okno nad edytorem zatrzymuje skróty, także cofanie", () => {
+    const h = setup();
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("role", "dialog");
+    const field = textInput(dialog);
+    fireEvent.keyDown(field, undo);
+    fireEvent.keyDown(dialog, { key: "Delete" });
+    // Dotąd Ctrl+Z w oknie z treścią cofał zmianę na stronie pod spodem.
+    expect(h.undo).not.toHaveBeenCalled();
+    expect(h.remove).not.toHaveBeenCalled();
+  });
+
+  it("dymek otwarty z panelu (kolor, lista) nadal należy do edytora", () => {
+    const h = setup();
+    const popper = document.body.appendChild(document.createElement("div"));
+    popper.setAttribute("data-radix-popper-content-wrapper", "");
+    const content = popper.appendChild(document.createElement("div"));
+    content.setAttribute("role", "dialog");
+    fireEvent.keyDown(textInput(content), undo);
+    expect(h.undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("klawisz obsłużony wcześniej nie działa drugi raz", () => {
+    const h = setup();
+    const field = textInput();
+    field.addEventListener("keydown", (e) => e.preventDefault());
+    fireEvent.keyDown(field, undo);
+    expect(h.undo).not.toHaveBeenCalled();
+  });
+
+  it("edytor zasłonięty innym oknem milczy, nawet gdy fokus uciekł na stronę", () => {
+    const h = setup();
+    h.root.setAttribute("aria-hidden", "true");
+    fireEvent.keyDown(document.body, undo);
+    expect(h.undo).not.toHaveBeenCalled();
   });
 });
 
@@ -331,7 +299,7 @@ describe("useBuilderShortcuts - odmontowanie", () => {
   it("po odmontowaniu nasłuch jest zdjęty", () => {
     const h = handlers();
     const { unmount } = renderHook(() =>
-      useBuilderShortcuts({ selection: { kind: "widget", id: "w1" }, ...h }),
+      useBuilderShortcuts({ rootRef: { current: null }, actions: {}, ...h }),
     );
     unmount();
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });

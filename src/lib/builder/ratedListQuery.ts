@@ -47,6 +47,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
 import type { WidgetContent } from "@/lib/builder/types";
+import { RANDOM_POOL_SIZE, inIdOrder, randomPostIds } from "@/lib/builder/postSelection";
 import {
   postsConstrainedByTaxonomy,
   taxonomyConstraintsFromSlugs,
@@ -91,6 +92,8 @@ export type RatedListOrderBy = (typeof ORDER_BY)[number];
  * w widoku) i dynamicznego (wynik `queryFn`) - widok renderuje jedną pętlę.
  */
 export interface RatedListItem {
+  /** Id wpisu (tryb dynamiczny) - lista zgłasza nim pokazane wpisy. */
+  id?: string;
   title: string;
   excerpt: string;
   author: string;
@@ -292,16 +295,41 @@ async function fetchRatedListItems(input: RatedListInput): Promise<RatedListItem
   // Jedno zapytanie w dwóch wariantach kolumn: z osadzeniem strony-rodzica
   // (adres kanoniczny w tym samym odczycie) i - tylko gdy tamto odda błąd -
   // bez osadzenia. `columns: string` - powód w `postListQuery.ts`.
-  const read = (columns: string) => {
-    let q = postsConstrainedByTaxonomy(columns, constraints).eq("status", "published");
+  const matching = (columns: string, ids: readonly string[] | null) => {
+    let q = postsConstrainedByTaxonomy(columns, constraints)
+      .eq("status", "published")
+      .is("deleted_at", null);
 
     if (postFormat && postFormat !== "all") q = q.eq("post_format", postFormat);
-    if (postIds.length) q = q.in("id", postIds);
+    if (ids) q = q.in("id", [...ids]);
     if (authorIdFilter) q = q.in("author_id", authorIdFilter);
     if (excludePostIds.length) {
       q = q.not("id", "in", `(${Array.from(new Set(excludePostIds)).join(",")})`);
     }
+    return q;
+  };
 
+  let idFilter: string[] | null = postIds.length ? Array.from(new Set(postIds)) : null;
+  // Kolejność ustalana poza bazą; `null` = sortuje i stronicuje zapytanie.
+  let idOrder: readonly string[] | null = null;
+  if (orderBy === "random") {
+    const pool = idFilter;
+    idFilter = await randomPostIds((fromId) => {
+      const page = matching("id", pool);
+      return (fromId ? page.gte("id", fromId) : page)
+        .order("id", { ascending: true })
+        .limit(RANDOM_POOL_SIZE);
+    }, limit).catch((): string[] => []);
+    if (idFilter.length === 0) return [];
+    idOrder = idFilter;
+  } else if (idFilter && orderBy === "last_published") {
+    // Domyślne sortowanie ustępuje kolejności ułożonej przez redakcję.
+    idOrder = idFilter;
+  }
+
+  const read = (columns: string) => {
+    let q = matching(columns, idFilter);
+    if (idOrder) return q;
     if (orderBy === "title_asc") q = q.order(titleColumn, { ascending: true });
     else if (orderBy === "title_desc") q = q.order(titleColumn, { ascending: false });
     else q = q.order("published_at", { ascending: false });
@@ -310,7 +338,10 @@ async function fetchRatedListItems(input: RatedListInput): Promise<RatedListItem
   };
 
   const { data } = await readPostsWithParentPage(read, RATED_LIST_POST_PLAIN_COLUMNS);
-  let rows = (data ?? []) as unknown as PostRow[];
+  const fetched = (data ?? []) as unknown as PostRow[];
+  const rows = idOrder
+    ? inIdOrder(fetched, idOrder, orderBy === "random" ? 0 : offset, limit)
+    : fetched;
 
   const missingAuthorIds = Array.from(
     new Set(rows.map((r) => r.author_id).filter((x): x is string => !!x)),
@@ -324,7 +355,6 @@ async function fetchRatedListItems(input: RatedListInput): Promise<RatedListItem
       if (p.id && p.display_name) authorById.set(p.id, p);
     }
   }
-  if (orderBy === "random") rows = [...rows].sort(() => Math.random() - 0.5);
 
   return rows.map((r) => {
     const profile = r.author_id ? authorById.get(r.author_id) : undefined;
@@ -333,6 +363,7 @@ async function fetchRatedListItems(input: RatedListInput): Promise<RatedListItem
     // i strona po hydratacji mają ten sam odnośnik.
     const href = postHref(r);
     return {
+      id: r.id,
       title: (lang === "pl" ? r.title_pl : r.title_en) || r.title_pl,
       excerpt: (lang === "pl" ? r.excerpt_pl : r.excerpt_en) || r.excerpt_pl || "",
       author: profile?.display_name || "",

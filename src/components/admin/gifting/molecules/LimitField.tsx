@@ -54,7 +54,7 @@ export function LimitField({
         onChange={(e) => onChange(parseGiftAdminLimitInput(e.target.value))}
         aria-invalid={issue ? true : undefined}
         aria-describedby={messageId}
-        className={`h-10 w-40 rounded-[6px] border bg-background px-3 text-sm ${
+        className={`w-40 rounded-[6px] border bg-background px-3 text-sm ${
           issue ? "border-destructive focus-visible:outline-destructive" : "border-border"
         }`}
       />

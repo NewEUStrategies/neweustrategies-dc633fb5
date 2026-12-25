@@ -1,7 +1,7 @@
 // Czysty moduł domeny stanowisk państw członkowskich UE (explorer trackera).
 // Zero zależności od React/Supabase - kody ISO2 muszą pokrywać się z CHECK-iem
 // kolumny eu_policy_positions.country_code ORAZ z identyfikatorami krajów w
-// zasobie geometrii public/geo/europe-50m.v2.json (oba używają ISO 3166-1
+// zasobie geometrii public/geo/europe-50m.v3.json (oba używają ISO 3166-1
 // alpha-2), czego pilnuje test jednostkowy.
 
 export interface EuCountry {
@@ -73,9 +73,9 @@ export interface StanceMeta {
  * "Podzielone" bierze ochrę (slot 2) jako punkt środkowy skali - ten sam,
  * którym idzie środek macierzy ryzyka i środek skali Web Vitals, więc trzy
  * miejsca w repo mówią o "pośrodku" jednym kolorem. "Brak stanowiska" dostaje
- * kolor osi: neutralny, wyraźnie ciemniejszy niż kraje spoza UE
- * (`--secondary`), żeby mapa odróżniała "śledzimy, brak deklaracji" od "poza
- * zakresem".
+ * kolor osi: neutralny, wyraźnie ciemniejszy niż kraje spoza zestawienia
+ * (ton lądu z połową krycia), żeby mapa odróżniała "śledzimy, brak deklaracji"
+ * od "poza zakresem".
  *
  * `hex` jest awaryjną kopią wartości JASNEJ dla miejsc, które nie umieją
  * podać `var()` (kanwa, eksport PNG) - musi być zgodny z tokenem, więc przy

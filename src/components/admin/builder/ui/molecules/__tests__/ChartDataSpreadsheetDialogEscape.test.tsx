@@ -6,10 +6,8 @@
 // zostawał ze starą wartością. Zamknięcie najpierw zatwierdza szkic komórki,
 // potem wysyła odłożony zapis etykiet.
 import { describe, expect, it, vi } from "vitest";
-import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import type { ContentPatch } from "@/lib/builder/schemas";
-import { ChartDataSpreadsheetDialog } from "../ChartDataSpreadsheetDialog";
+import { fireEvent, screen } from "@testing-library/react";
+import { mountChartSheet, openChartSheet } from "@/test/builder/chartSheet";
 
 vi.mock("@/components/charts/Chart", () => ({
   Chart: () => <div data-testid="podglad" />,
@@ -23,24 +21,8 @@ vi.mock("@/components/ui/select", async () => {
 const CSV = "; Eksport; Import; Saldo\n2023; 1; 2; 3\n2024; 4; 5; 6";
 
 function zamontuj() {
-  const patches: ContentPatch[] = [];
-  function Host() {
-    const [content, setContent] = useState<Record<string, unknown>>({ data: CSV, kind: "bar" });
-    return (
-      <ChartDataSpreadsheetDialog
-        value={String(content.data ?? "")}
-        onChange={() => {}}
-        content={content}
-        lang="pl"
-        setContentPatch={(p) => {
-          patches.push(p);
-          setContent((c) => ({ ...c, ...p }));
-        }}
-      />
-    );
-  }
-  render(<Host />);
-  fireEvent.click(screen.getByRole("button", { name: "Otwórz arkusz" }));
+  const { patches } = mountChartSheet({ data: CSV, kind: "bar" });
+  openChartSheet();
   return { patches };
 }
 

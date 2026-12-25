@@ -9,14 +9,17 @@
 // fikcyjnego "Jana Kowalskiego", zmyślony tytuł i tagi "Przykład/CMS".
 // Teraz brak kontekstu poza edytorem = `null` (widget po prostu znika).
 import { createElement, type ComponentType, type ReactElement, type SVGProps } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-public";
+import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { AppLink } from "@/components/atoms/AppLink";
 import type { WidgetNode } from "@/lib/builder/types";
 import type { CurrentPostAuthor, CurrentPostCtx } from "@/lib/content-model/postContext";
 import { useCurrentPostCtxOrPreview } from "@/lib/content-model/postContextPreview";
 import { asBool, asNum, asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
-import { postViewCountQueryOptions } from "@/lib/builder/postViewCountQuery";
+import { besideText, cardWidth } from "@/lib/content-model/tileGrid";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
 import {
@@ -37,7 +40,7 @@ import {
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { formatDate, formatDateAttr } from "@/lib/i18n/format";
 import { useNowMs } from "@/lib/time/useNowMs";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import {
   authorDisplayWithoutTitle,
   authorLabelText,
@@ -149,14 +152,7 @@ function PostMetaWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
   // Hooki ZAWSZE przed wczesnym returnem - patrz komentarz niżej.
   const now = useNowMs();
   const wantsViews = asBool(c.showViews, false);
-  // Kontekst może już nieść licznik (kanwa buildera / trasa, która go policzyła).
-  // Jeśli nie - dociągamy realną wartość tenant-scoped RPC, ale WYŁĄCZNIE gdy
-  // redaktor faktycznie włączył licznik. Hooki zawsze przed wczesnym returnem.
-  const ctxViews = typeof ctx?.viewCount === "number" ? ctx.viewCount : null;
-  const { data: fetchedViews } = useQuery({
-    ...postViewCountQueryOptions(ctx?.id ?? ""),
-    enabled: wantsViews && ctxViews === null && !!ctx?.id,
-  });
+  const views = usePostViewCount(wantsViews);
   // Prezentacja autora (widoczność nazwiska/zdjęcia + oba rozmiary) rozstrzygana
   // wspólnym rezolwerem - ten sam kontrakt co w post-liście i sliderze. Pasek
   // metadanych nie ma własnego tytułu (H1 wpisu to inny widget), więc autor
@@ -167,7 +163,6 @@ function PostMetaWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
   if (!ctx) return null;
   const sep = strOr(c.separator, " · ");
   const dateFmt = asOneOf(c.dateFormat, DATE_FORMATS, "long");
-  const views = ctxViews ?? (typeof fetchedViews === "number" ? fetchedViews : null);
   const parts: ReactElement[] = [];
   const author = ctx.author;
   if (author && hasAuthorByline(author.name, authorDisplay)) {
@@ -240,8 +235,8 @@ function PostMetaWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
 function termClass(variant: TermVariant): string {
   if (variant === "text") return "text-sm hover:text-brand underline-offset-4 hover:underline";
   if (variant === "outline")
-    return "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border border-border hover:border-brand hover:text-brand transition";
-  return "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-muted hover:bg-brand hover:text-brand-foreground transition";
+    return "inline-flex items-center px-3 py-1 rounded-[6px] text-xs font-medium border border-border hover:border-brand hover:text-brand transition";
+  return "inline-flex items-center px-3 py-1 rounded-[6px] text-xs font-medium bg-muted hover:bg-brand hover:text-brand-foreground transition";
 }
 
 function PillList({
@@ -359,7 +354,7 @@ function AuthorSocialRow({ socials, lang }: { socials: AuthorSocial[]; lang: Lan
             rel="noopener noreferrer"
             title={s.label}
             aria-label={s.label}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-background border border-border text-muted-foreground hover:text-brand hover:border-brand transition"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-background border border-border text-muted-foreground hover:text-brand hover:border-brand transition"
           >
             {s.iconUrl ? (
               <img src={s.iconUrl} alt="" className="w-4 h-4 object-contain" />
@@ -398,7 +393,7 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
   // ma tytułu wpisu, więc obowiązuje rozmiar z panelu.
   if (variant === "inline") {
     return (
-      <aside className="flex items-start gap-3">
+      <aside className="flex items-start justify-center gap-3">
         <AuthorByline
           name={a.name}
           avatarUrl={a.avatarUrl}
@@ -412,7 +407,7 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
 
   const shellClass = centered
     ? "flex flex-col items-center text-center gap-3 py-4"
-    : "flex items-start gap-4 p-5 rounded-xl bg-muted/40 border border-border";
+    : "flex flex-wrap items-start gap-4 p-5 rounded-xl bg-muted/40 border border-border";
   // Karta to portret, nie byline: rozmiar bierzemy z ustawienia autora, ale
   // dopiero od wartości wyraźnie większej niż byline - inaczej domyślne 20 px
   // zamieniłoby kartę eksperta w miniaturkę.
@@ -420,6 +415,14 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
   // Ta sama zasada dla nazwiska: 12 px bylinu nie ma prawa zmniejszyć tytułu
   // karty, ale świadome podbicie rozmiaru w panelu już tak.
   const cardNamePx = Math.max(authorDisplay.nameSizePx, 18);
+  // Nazwisko wygląda jak tytuł (`.cms-post-title`, na samym odnośniku, żeby nie
+  // brało koloru linku), ale nim nie jest: byline w tym samym zakresie nie może
+  // brać z niego rozmiaru.
+  const nameProps = {
+    className: "cms-post-title",
+    style: { fontSize: `${cardNamePx}px` },
+    "data-author-title-ignore": "",
+  };
   return (
     <aside className={shellClass}>
       {authorDisplay.showAvatar && (
@@ -427,45 +430,27 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
           className="shrink-0 overflow-hidden rounded-full bg-muted ring-2 ring-background"
           style={{ width: cardAvatarPx, height: cardAvatarPx }}
         >
-          {a.avatarUrl ? (
-            <img
-              // Serwerowy resize do realnego boku (1x/2x/3x) - inaczej
-              // przeglądarka skaluje oryginał 1600 px i twarz robi się miękka.
-              src={buildAvatarSrc(safeImageUrl(a.avatarUrl), cardAvatarPx)}
-              srcSet={buildAvatarSrcSet(safeImageUrl(a.avatarUrl), cardAvatarPx) || undefined}
-              alt={a.name}
-              width={cardAvatarPx}
-              height={cardAvatarPx}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <UserIcon className="w-full h-full p-3 text-muted-foreground" />
-          )}
+          <PersonPhoto
+            src={safeImageUrl(a.avatarUrl)}
+            px={cardAvatarPx}
+            alt={a.name}
+            className="w-full h-full object-cover"
+            fallback={<UserIcon className="w-full h-full p-3 text-muted-foreground" />}
+          />
         </div>
       )}
-      <div className={centered ? "min-w-0" : "flex-1 min-w-0"}>
+      <div className="min-w-0" style={centered ? undefined : besideText("8rem")}>
         <div className="cms-meta uppercase tracking-wider mb-1">
           {authorLabelText(c, lang) || defaultAuthorLabel(lang)}
         </div>
-        {authorDisplay.showName && (
-          // Nazwisko w karcie wygląda jak tytuł (`.cms-post-title`), ale nim nie
-          // jest: byline w tym samym zakresie nie może brać z niego rozmiaru.
-          <div
-            className="cms-post-title"
-            style={{ fontSize: `${cardNamePx}px` }}
-            data-author-title-ignore
-          >
-            {authorHref ? (
-              <AppLink href={authorHref} className="hover:text-brand">
-                {a.name}
-              </AppLink>
-            ) : (
-              a.name
-            )}
-          </div>
-        )}
+        {authorDisplay.showName &&
+          (authorHref ? (
+            <AppLink href={authorHref} {...nameProps}>
+              {a.name}
+            </AppLink>
+          ) : (
+            <div {...nameProps}>{a.name}</div>
+          ))}
         {asBool(c.showBio, true) && bio && <p className="cms-post-excerpt mt-1.5">{bio}</p>}
         {socials.length > 0 && (
           <div className={centered ? "flex justify-center" : ""}>
@@ -481,7 +466,7 @@ function PostBreadcrumbsWidget({ node, lang }: { node: WidgetNode; lang: Lang })
   const ctx = useCtx();
   const c = node.content;
   const sep = asOneOf(c.separator, CRUMB_SEPARATORS, "/");
-  const items = ctx?.breadcrumbs ?? [];
+  const items = (ctx?.breadcrumbs ?? []).filter((b) => b.href !== "/");
   if (items.length === 0) return null;
   const list = asBool(c.showHome, true)
     ? [
@@ -489,11 +474,11 @@ function PostBreadcrumbsWidget({ node, lang }: { node: WidgetNode; lang: Lang })
           label: pickI18n(c, "home", lang) || (lang === "en" ? "Home" : "Start"),
           href: "/",
         },
-        ...items.filter((b) => b.href !== "/"),
+        ...items,
       ]
     : items;
   return (
-    <nav aria-label="Breadcrumb" className="cms-meta">
+    <nav aria-label={lang === "en" ? "Breadcrumb" : "Ścieżka nawigacji"} className="cms-meta">
       <ol className="flex flex-wrap items-center gap-1.5 list-none p-0 m-0">
         {list.map((b, i) => {
           const isLast = i === list.length - 1;
@@ -566,6 +551,7 @@ function PostExcerptWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
 }
 
 function ArchiveTitleWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
+  const { t } = useTranslation();
   const ctx = useCtx();
   const c = node.content;
   // Bez zaszytej próbki "Przykładowe archiwum / 12 wpisów": ta stała pokazywała
@@ -591,19 +577,27 @@ function ArchiveTitleWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
         <p className="text-muted-foreground max-w-2xl">{a.description}</p>
       )}
       {asBool(c.showCount, true) && typeof a.count === "number" && (
-        <div className="cms-meta">
-          {a.count} {lang === "en" ? "posts" : "wpisów"}
-        </div>
+        <div className="cms-meta">{t("widgetCounts.posts", { count: a.count, lng: lang })}</div>
       )}
     </header>
   );
 }
 
+/**
+ * Adres wysyłki formularza w języku strony. Natywny GET omija router, który
+ * linkom dopisuje prefiks języka sam, więc `/search` z EN otwierało polską
+ * wyszukiwarkę. Pusty, „#" i niebezpieczny adres spadają na `/search`.
+ */
+function searchAction(stored: string, lang: Lang): string {
+  const action = realHref(stored) || "/search";
+  if (!action.startsWith("/")) return action;
+  const [, path, rest] = /^([^?#]*)(.*)$/s.exec(action) ?? [];
+  return `${localizedPath(path ?? "/search", lang)}${rest ?? ""}`;
+}
+
 function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
   const c = node.content;
-  // Fallback "" (nie domyślne "#"): niebezpieczny/pusty adres ma spaść na
-  // "/search", a "#" wysyłał zapytanie na bieżącą stronę.
-  const action = safeUrl(asStr(c.action), "") || "/search";
+  const action = searchAction(asStr(c.action), lang);
   const placeholder =
     pickI18n(c, "placeholder", lang) || (lang === "en" ? "Search..." : "Szukaj...");
   const button = pickI18n(c, "button", lang) || (lang === "en" ? "Search" : "Szukaj");
@@ -612,21 +606,23 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
       action={action}
       method="get"
       role="search"
-      className="flex items-stretch gap-0 w-full max-w-xl"
+      className="flex flex-wrap items-stretch gap-2"
+      style={cardWidth("36rem")}
     >
-      <div className="relative flex-1">
+      <div className="relative min-w-0" style={{ flex: "999 1 10rem" }} data-own-surface="">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
         <input
           type="search"
           name="q"
           placeholder={placeholder}
           aria-label={placeholder}
-          className="icon-input w-full h-11 pr-3 rounded-l-md border border-r-0 border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+          className="icon-input w-full pr-3 rounded-[6px] border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-brand"
         />
       </div>
       <button
         type="submit"
-        className="h-11 px-5 rounded-r-md bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
+        className="grow px-5 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
+        style={{ minHeight: "var(--form-field-height)" }}
       >
         {button}
       </button>

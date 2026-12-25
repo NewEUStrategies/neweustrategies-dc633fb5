@@ -9,12 +9,13 @@
 //  2. USTAWIENIE DZIAŁAŁO TYLKO W JEDNYM UKŁADZIE - kafelek w układzie „rząd"
 //     nie dostawał nic z konfiguracji hovera.
 //  3. PODGLĄD W PANELU NIE POKAZYWAŁ HOVERU (miniatura nie ma kursora), więc
-//     kolory dobierało się na ślepo. Wymuszony stan MUSI iść tą samą regułą co
-//     `:hover`, inaczej podgląd kłamie.
+//     kolory dobierało się na ślepo. Wymuszony stan MUSI mieć te same deklaracje
+//     co `:hover`, inaczej podgląd kłamie.
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import type { WidgetContent, WidgetNode } from "@/lib/builder/types";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
+import { parseCssRules } from "@/test/cssRules";
 import { renderSimpleWidget } from "../SimpleWidgets";
 import {
   SB_CHIP,
@@ -27,6 +28,7 @@ import {
   SOCIAL_ROW_HOVER_MODES,
   socialHoverGradient,
   socialHoverIconColor,
+  socialHoverPreviewCss,
   socialHoverStyle,
   type SocialHoverPlan,
 } from "../socialHover";
@@ -151,12 +153,25 @@ describe("social-icons - hover jest ustawieniem, w obu układach", () => {
 });
 
 describe("social-icons - podgląd hovera w panelu używa tej samej reguły", () => {
-  it("dopisuje selektor wymuszonego stanu obok :hover i :focus-visible", () => {
-    const css = sheet(paint({ ...LINKS, layout: "list" }));
-    const { uid } = socialHoverStyle(plan())!;
-    expect(css).toContain(`.${uid} .${SB_ROW}:hover`);
-    expect(css).toContain(`.${uid} .${SB_ROW}:focus-visible`);
-    expect(css).toContain(`[${SOCIAL_HOVER_PREVIEW_ATTR}] .${uid} .${SB_ROW}`);
+  it("wymusza deklaracje fokusu ze strony i nie wychodzi poza podgląd", () => {
+    const page = socialHoverStyle(plan())!;
+    expect(sheet(paint({ ...LINKS, layout: "list" }))).toBe(page.css);
+    const rules = parseCssRules(page.css);
+    const scope = `[${SOCIAL_HOVER_PREVIEW_ATTR}] .${page.uid} `;
+    const forced = parseCssRules(socialHoverPreviewCss(page));
+    expect(forced.flatMap((rule) => rule.selectors).filter((s) => !s.startsWith(scope))).toEqual(
+      [],
+    );
+    for (const state of [":focus-visible", ":hover"]) {
+      const painted = rules.filter((rule) => rule.selectors.some((s) => s.includes(state)));
+      expect(painted).toHaveLength(5);
+      for (const rule of painted) {
+        const selectors = rule.selectors.map(
+          (s) => `[${SOCIAL_HOVER_PREVIEW_ATTR}] ${s.replace(state, "")}`,
+        );
+        expect(forced).toContainEqual({ context: [], selectors, declarations: rule.declarations });
+      }
+    }
   });
 
   it("nadaje kontenerowi klasę instancji, którą celują reguły", () => {

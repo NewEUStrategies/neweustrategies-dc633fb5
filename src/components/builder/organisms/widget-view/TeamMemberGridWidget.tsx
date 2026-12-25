@@ -35,12 +35,13 @@
 // twarzy, a hydratacja podmieniałaby inicjały na zdjęcia.
 import { useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { XIcon } from "@/components/atoms/XIcon";
 import { WidgetMediaImage } from "@/components/atoms/WidgetMediaImage";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import {
   Facebook,
   Linkedin,
@@ -55,10 +56,10 @@ import {
   ExternalLink,
 } from "@/lib/lucide-shim";
 import { getBool, getStr, type Lang } from "./frame";
+import { RichText } from "./RichText";
 import {
   TEAM_GRID_SOCIAL_LABEL,
   teamGridColumns,
-  teamGridColumnsClass,
   teamGridHeader,
   teamGridInitials,
   teamGridMembers,
@@ -138,20 +139,8 @@ export function TeamMemberGridWidget({
     ["--tg-accent" as string]: accent,
   };
 
-  if (members.length === 0) {
-    // Na stronie publicznej pusty zespół to brak sekcji, a nie pusta ramka.
-    // W kanwie redaktor musi wiedzieć, GDZIE wpisać osoby - stąd podpowiedź.
-    if (!editable) return null;
-    return (
-      <div
-        className="cms-team-grid rounded-[var(--tg-radius)] border border-dashed border-border/60 bg-muted/20 p-6 text-center text-xs text-muted-foreground"
-        style={rootStyle}
-        data-team-grid-empty
-      >
-        {t("teamGrid.empty")}
-      </div>
-    );
-  }
+  // Na stronie publicznej pusty zespół to brak sekcji, a nie pusta ramka.
+  if (members.length === 0) return <EmptyWidgetHint reason="teamEmpty" />;
 
   const openMember = (index: number, trigger: HTMLButtonElement) => {
     // W kanwie okno się nie otwiera - właściwości ustawia panel boczny (ten sam
@@ -179,8 +168,11 @@ export function TeamMemberGridWidget({
         </div>
       )}
 
+      {/* Linie siatki rysują krawędzie kart, nie tło: przy niepełnym wierszu
+          tło w kolorze linii zostawiało po prawej ciemniejsze, puste pole. */}
       <div
-        className={`mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-[var(--tg-radius)] border border-border bg-border ${teamGridColumnsClass(columns)}`}
+        {...tileGrid(columns)}
+        className="mt-10 grid overflow-hidden rounded-[var(--tg-radius)] border border-border bg-card"
       >
         {members.map((member, index) => (
           <TeamGridCard
@@ -248,7 +240,7 @@ function TeamGridCard({
 }) {
   const body = (
     <>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         {member.avatar ? (
           <WidgetMediaImage
             src={member.avatar}
@@ -268,7 +260,7 @@ function TeamGridCard({
             {teamGridInitials(member.name)}
           </span>
         )}
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex min-w-20 flex-1 flex-col items-start gap-1 break-words">
           {member.department && (
             <span className="inline-flex items-center rounded-[var(--tg-radius)] bg-secondary px-2.5 py-0.5 text-[10px] font-normal text-secondary-foreground">
               {member.department}
@@ -283,7 +275,7 @@ function TeamGridCard({
   );
 
   const base =
-    "cms-team-grid-card group flex flex-col gap-5 bg-card p-6 text-left transition-colors duration-200 sm:p-8";
+    "cms-team-grid-card group -mr-px -mb-px flex flex-col gap-5 border-r border-b border-border p-6 text-left transition-colors duration-200 sm:p-8";
 
   if (!interactive) {
     return (
@@ -400,19 +392,14 @@ function TeamMemberDialogBody({
           {(member.fullBio || member.bio) && (
             <TeamGridSection title={t("teamGrid.dialog.about")}>
               {member.fullBio ? (
-                <div
+                <RichText
+                  html={member.fullBio}
                   className="cms-post-content prose prose-sm max-w-none text-foreground/90"
-                  // Sanityzacja stoi TUTAJ, przy samym sinku, a nie w modelu:
-                  // `check:dangerous-html` wymaga dowodu w miejscu wstawienia,
-                  // bo odkażanie „gdzieś po drodze" nie daje się sprawdzić
-                  // statycznie i psuje się cicho przy drugim źródle pola.
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(member.fullBio) }}
                 />
               ) : (
                 // Skrót z kafelka jest WĘZŁEM TEKSTOWYM, nie HTML-em: pole
-                // `bio` nie przechodzi przez `sanitizeHtml`, więc wstawione
-                // przez `dangerouslySetInnerHTML` niosłoby surową treść pola
-                // prosto do DOM (i pokazywałoby markery przypisów dosłownie).
+                // `bio` nie ma formatowania, a markery przypisów pokazałyby się
+                // dosłownie.
                 <p className="text-sm leading-relaxed text-foreground/90">{member.bio}</p>
               )}
             </TeamGridSection>

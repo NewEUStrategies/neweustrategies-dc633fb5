@@ -258,7 +258,7 @@ function MemberActions({
       {view.actions.map((action) => {
         if (action.kind === "upgrade") {
           return (
-            <Button key={action.kind} asChild className="w-full rounded-lg">
+            <Button key={action.kind} asChild className="w-full">
               <Link to="/pricing" onClick={onPlanCta("upgrade")}>
                 {t(action.ctaKey, { plan })}
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
@@ -268,7 +268,7 @@ function MemberActions({
         }
         if (action.kind === "plans") {
           return (
-            <Button key={action.kind} asChild variant="outline" className="w-full rounded-lg">
+            <Button key={action.kind} asChild variant="outline" className="w-full">
               <Link to="/pricing" hash="plans" onClick={onPlanCta("plans")}>
                 {t(action.ctaKey)}
               </Link>
@@ -284,11 +284,7 @@ function MemberActions({
                   {t("clubGate.expertLead")}
                 </p>
               ) : null}
-              <Button
-                asChild
-                variant={action.muted ? "ghost" : "default"}
-                className="w-full rounded-lg"
-              >
+              <Button asChild variant={action.muted ? "ghost" : "default"} className="w-full">
                 <Link to="/club/$clubSlug/about" params={{ clubSlug: club.slug }}>
                   {t(action.ctaKey)}
                 </Link>
@@ -448,7 +444,7 @@ function GateSignupForm({ plan }: { plan: string }) {
         <p className="text-sm text-muted-foreground">
           {t("clubGate.sentBody", { email: values.email.trim().toLowerCase() })}
         </p>
-        <Button asChild variant="outline" className="w-full rounded-lg">
+        <Button asChild variant="outline" className="w-full">
           <Link to="/pricing">{t("clubGate.plansCta")}</Link>
         </Button>
       </div>
@@ -583,7 +579,7 @@ function GateSignupForm({ plan }: { plan: string }) {
         </label>
       ) : null}
 
-      <Button type="submit" className="w-full rounded-lg" disabled={busy}>
+      <Button type="submit" className="w-full" disabled={busy}>
         {busy ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
         ) : (

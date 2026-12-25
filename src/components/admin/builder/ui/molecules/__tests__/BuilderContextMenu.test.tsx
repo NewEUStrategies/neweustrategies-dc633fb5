@@ -153,10 +153,12 @@ describe("BuilderContextMenu - zamykanie", () => {
 });
 
 describe("BuilderContextMenu - pozycjonowanie", () => {
+  const panel = () => screen.getByRole("menu").parentElement as HTMLElement;
+
   it("staje w punkcie kursora, gdy się mieści", () => {
     stubMenuSize(200, 300);
     renderMenu({}, target("section", 100, 120));
-    const menu = screen.getByRole("menu");
+    const menu = panel();
     expect(menu.style.left).toBe("100px");
     expect(menu.style.top).toBe("120px");
     expect(menu.style.visibility).toBe("visible");
@@ -165,7 +167,7 @@ describe("BuilderContextMenu - pozycjonowanie", () => {
   it("odwraca się od prawej i dolnej krawędzi", () => {
     stubMenuSize(300, 400);
     renderMenu({}, target("section", window.innerWidth - 10, window.innerHeight - 10));
-    const menu = screen.getByRole("menu");
+    const menu = panel();
     expect(Number.parseInt(menu.style.left, 10)).toBe(window.innerWidth - 300 - 8);
     expect(Number.parseInt(menu.style.top, 10)).toBe(window.innerHeight - 400 - 8);
   });
@@ -173,7 +175,7 @@ describe("BuilderContextMenu - pozycjonowanie", () => {
   it("menu większe niż okno przykleja się do marginesu", () => {
     stubMenuSize(window.innerWidth + 500, window.innerHeight + 500);
     renderMenu({}, target("section", 50, 50));
-    const menu = screen.getByRole("menu");
+    const menu = panel();
     // Klamp na `pad` - inaczej menu wyjechałoby w ujemne współrzędne i jego
     // górna część byłaby nieklikalna.
     expect(menu.style.left).toBe("8px");
@@ -192,7 +194,7 @@ describe("BuilderContextMenu - akcje", () => {
         onClose={onClose}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(K("remove")) }));
+    fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(K("remove")) }));
     // Kolejność jest kontraktem: menu przypięte do usuniętego węzła zostawało
     // na ekranie i kolejny klik leciał w pustkę.
     expect(order).toEqual(["zamknięcie", "usunięcie"]);
@@ -201,7 +203,7 @@ describe("BuilderContextMenu - akcje", () => {
   it("właściwości otwierają panel", () => {
     const openProperties = vi.fn();
     renderMenu({ openProperties });
-    fireEvent.click(screen.getByRole("button", { name: K("properties") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: K("properties") }));
     expect(openProperties).toHaveBeenCalledTimes(1);
   });
 
@@ -219,7 +221,7 @@ describe("BuilderContextMenu - akcje", () => {
   ] as const)("wywołuje akcję: %s", (_label, key) => {
     const fn = vi.fn();
     renderMenu({ [key]: fn });
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(K(key)) }));
+    fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(K(key)) }));
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
@@ -232,7 +234,7 @@ describe("BuilderContextMenu - akcje", () => {
         onClose={vi.fn()}
       />,
     );
-    const item = () => screen.getByRole("button", { name: new RegExp(K("paste")) });
+    const item = () => screen.getByRole("menuitem", { name: new RegExp(K("paste")) });
     expect(item()).toBeDisabled();
     fireEvent.click(item());
     expect(paste).not.toHaveBeenCalled();
@@ -251,8 +253,8 @@ describe("BuilderContextMenu - akcje", () => {
     const moveUp = vi.fn();
     const moveDown = vi.fn();
     renderMenu({ moveUp, moveDown, canMoveUp: false, canMoveDown: true });
-    const up = screen.getByRole("button", { name: new RegExp(K("moveUp")) });
-    const down = screen.getByRole("button", { name: new RegExp(K("moveDown")) });
+    const up = screen.getByRole("menuitem", { name: new RegExp(K("moveUp")) });
+    const down = screen.getByRole("menuitem", { name: new RegExp(K("moveDown")) });
     // Pierwszy element listy nie ma „w górę”, ale ma „w dół” - jedna flaga na
     // oba kierunki blokowałaby przesuwanie w ogóle.
     expect(up).toBeDisabled();
@@ -264,12 +266,12 @@ describe("BuilderContextMenu - akcje", () => {
 
   it("brak flag przesuwania ukrywa oba przyciski", () => {
     renderMenu({ moveUp: vi.fn(), moveDown: vi.fn() });
-    expect(screen.queryByRole("button", { name: new RegExp(K("moveUp")) })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: new RegExp(K("moveUp")) })).toBeNull();
   });
 
   it("sama flaga „w dół” wystarcza, by pokazać przesuwanie", () => {
     renderMenu({ canMoveDown: true, moveDown: vi.fn() });
-    expect(screen.getByRole("button", { name: new RegExp(K("moveDown")) })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: new RegExp(K("moveDown")) })).toBeInTheDocument();
   });
 
   it.each([
@@ -278,7 +280,7 @@ describe("BuilderContextMenu - akcje", () => {
   ])("przełącznik widoczności dla elementu %s", (_label, hiddenOnDevice, key) => {
     const toggleHidden = vi.fn();
     renderMenu({ toggleHidden, hiddenOnDevice });
-    fireEvent.click(screen.getByRole("button", { name: K(key) }));
+    fireEvent.click(screen.getByRole("menuitem", { name: K(key) }));
     expect(toggleHidden).toHaveBeenCalledTimes(1);
   });
 
@@ -288,9 +290,9 @@ describe("BuilderContextMenu - akcje", () => {
     const endAbTestKeepBoth = vi.fn();
     renderMenu({ abVariant: "b", endAbTestKeepA, endAbTestKeepB, endAbTestKeepBoth });
     expect(screen.getByText(K("abVariantHeader") + "(variant=B)")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: K("endAbKeepA") }));
-    fireEvent.click(screen.getByRole("button", { name: K("endAbKeepB") }));
-    fireEvent.click(screen.getByRole("button", { name: K("endAbKeepBoth") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: K("endAbKeepA") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: K("endAbKeepB") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: K("endAbKeepBoth") }));
     expect(endAbTestKeepA).toHaveBeenCalledTimes(1);
     expect(endAbTestKeepB).toHaveBeenCalledTimes(1);
     expect(endAbTestKeepBoth).toHaveBeenCalledTimes(1);
@@ -300,26 +302,33 @@ describe("BuilderContextMenu - akcje", () => {
     renderMenu({ abVariant: "a" });
     // Zakończenia testu bez przekazanych funkcji - pozycja widoczna, ale
     // nieklikalna (rodzic wie, że nie umie ich obsłużyć).
-    expect(screen.getByRole("button", { name: K("endAbKeepA") })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: K("endAbKeepA") })).toBeDisabled();
   });
 
   it("usuwanie jest oznaczone jako groźne i ma skrót", () => {
     renderMenu({ remove: vi.fn() });
-    const item = screen.getByRole("button", { name: new RegExp(K("remove")) });
+    const item = screen.getByRole("menuitem", { name: new RegExp(K("remove")) });
     expect(item.className).toContain("text-destructive");
     expect(item.textContent).toContain("Del");
   });
 
-  it("skróty klawiszowe stoją przy operacjach schowka", () => {
+  it.each([
+    ["Win32", "Ctrl+"],
+    ["MacIntel", "⌘"],
+  ])("skróty przy operacjach schowka pasują do systemu: %s", (platform, mod) => {
+    const spy = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
     renderMenu({ duplicate: vi.fn(), copy: vi.fn(), cut: vi.fn(), paste: vi.fn() });
-    expect(screen.getByRole("button", { name: new RegExp(K("duplicate")) }).textContent).toContain(
-      "⌘D",
-    );
-    expect(screen.getByRole("button", { name: new RegExp(K("copy")) }).textContent).toContain("⌘C");
-    expect(screen.getByRole("button", { name: new RegExp(K("cut")) }).textContent).toContain("⌘X");
-    expect(screen.getByRole("button", { name: new RegExp(K("paste")) }).textContent).toContain(
-      "⌘V",
-    );
+    for (const [key, letter] of [
+      ["duplicate", "D"],
+      ["copy", "C"],
+      ["cut", "X"],
+      ["paste", "V"],
+    ]) {
+      expect(screen.getByRole("menuitem", { name: new RegExp(K(key)) })).toHaveTextContent(
+        `${mod}${letter}`,
+      );
+    }
+    spy.mockRestore();
   });
 
   it("zestaw akcji widgetu nie zawiera akcji kolumny", () => {
@@ -327,7 +336,71 @@ describe("BuilderContextMenu - akcje", () => {
       { openProperties: vi.fn(), duplicate: vi.fn(), saveAsGlobal: vi.fn(), remove: vi.fn() },
       target("widget"),
     );
-    expect(screen.queryByRole("button", { name: new RegExp(K("addColumn")) })).toBeNull();
-    expect(screen.getByRole("button", { name: new RegExp(K("saveAsGlobal")) })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: new RegExp(K("addColumn")) })).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: new RegExp(K("saveAsGlobal")) }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("BuilderContextMenu - klawiatura", () => {
+  const all = {
+    openProperties: vi.fn(),
+    duplicate: vi.fn(),
+    paste: vi.fn(),
+    hasClipboard: false,
+    remove: vi.fn(),
+  };
+  const focused = () => document.activeElement?.textContent ?? "";
+
+  it("po otwarciu fokus stoi na pierwszej pozycji, strzałki pomijają wyłączone", () => {
+    renderMenu(all);
+    expect(focused()).toContain(K("properties"));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(focused()).toContain(K("duplicate"));
+    // „Wklej" jest wyłączone przy pustym schowku.
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(focused()).toContain(K("remove"));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(focused()).toContain(K("properties"));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(focused()).toContain(K("remove"));
+  });
+
+  it("zamknięcie oddaje fokus elementowi, z którego menu otwarto", () => {
+    const origin = document.body.appendChild(document.createElement("button"));
+    origin.focus();
+    const { rerender } = render(
+      <BuilderContextMenu target={target()} actions={all} onClose={vi.fn()} />,
+    );
+    expect(document.activeElement).not.toBe(origin);
+    rerender(<BuilderContextMenu target={null} actions={all} onClose={vi.fn()} />);
+    expect(document.activeElement).toBe(origin);
+    origin.remove();
+  });
+
+  it("Escape nie dociera do skrótów edytora - zamyka tylko menu", () => {
+    const editor = vi.fn((e: KeyboardEvent) => e.defaultPrevented);
+    window.addEventListener("keydown", editor);
+    renderMenu(all);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    window.removeEventListener("keydown", editor);
+    expect(editor).toHaveReturnedWith(true);
+  });
+
+  it("menu zawiera wyłącznie pozycje menu, a zamknięcie stoi obok", () => {
+    renderMenu(all);
+    const menu = screen.getByRole("menu");
+    expect(menu.querySelectorAll("button:not([role=menuitem])")).toHaveLength(0);
+    expect(menu.contains(screen.getByLabelText(K("close")))).toBe(false);
+  });
+
+  it("kolumny leżą obok siebie, więc przesuwają się w lewo i w prawo", () => {
+    renderMenu(
+      { moveUp: vi.fn(), moveDown: vi.fn(), canMoveUp: true, canMoveDown: true },
+      target("column"),
+    );
+    expect(screen.getByRole("menuitem", { name: "editorPanel.actions.moveLeft" })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: "editorPanel.actions.moveRight" })).toBeEnabled();
   });
 });

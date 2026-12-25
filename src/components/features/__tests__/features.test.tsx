@@ -5,6 +5,7 @@
 // bezsieciowe widoki.
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { axeViolations, summarize } from "@/test/axe";
 import { Timeline } from "../Timeline";
 import { SankeyDiagram } from "../SankeyDiagram";
@@ -138,7 +139,8 @@ describe("IndicatorCard", () => {
   it("renders the value and delta", () => {
     render(<IndicatorCard config={config} />);
     expect(screen.getByText("72,4")).toBeTruthy();
-    expect(screen.getByText("+5,1")).toBeTruthy();
+    // Strzałka zmiany ma kolor liczby obok, a nie kolor ikon motywu.
+    expect(screen.getByText("+5,1")).toHaveAttribute("data-icon-inherit");
   });
   it("renders as a link when href is set", () => {
     const { container } = render(<IndicatorCard config={{ ...config, href: "/tracker" }} />);
@@ -262,24 +264,45 @@ describe("Interakcje cech", () => {
     groups: [],
   };
 
-  it("RelationNetwork: fokus i najechanie na węzeł przygaszają pozostałe, wyjście przywraca", () => {
+  it("RelationNetwork: wskazany węzeł zostawia czytelne swoje powiązania i podaje je w dymku", () => {
     const { container } = render(<RelationNetwork config={network} lang="pl" />);
     const nodes = Array.from(container.querySelectorAll<SVGGElement>("g.nes-network-node"));
-    const dimmed = () => nodes.filter((n) => n.hasAttribute("data-dim")).length;
+    const dimmed = () => nodes.map((n, i) => (n.hasAttribute("data-dim") ? "ABC"[i] : "")).join("");
+    const tip = () => container.querySelector(".neh-tooltip")?.textContent ?? "";
 
-    fireEvent.focus(nodes[0] as SVGGElement);
-    expect(dimmed()).toBe(2);
-    fireEvent.blur(nodes[0] as SVGGElement);
-    expect(dimmed()).toBe(0);
+    // A łączy się tylko z B, a B z obydwoma sąsiadami.
+    fireEvent.focus(nodes[0]);
+    expect(dimmed()).toBe("C");
+    expect(tip()).toBe("ABrel, siła 3");
+    fireEvent.blur(nodes[0]);
+    expect([dimmed(), tip()]).toEqual(["", ""]);
 
-    fireEvent.pointerEnter(nodes[1] as SVGGElement);
-    expect(dimmed()).toBe(2);
-    expect(nodes[1]?.hasAttribute("data-dim")).toBe(false);
-    fireEvent.pointerLeave(nodes[1] as SVGGElement);
-    expect(dimmed()).toBe(0);
+    fireEvent.pointerEnter(nodes[1]);
+    expect(dimmed()).toBe("");
+    fireEvent.pointerLeave(nodes[1]);
+    fireEvent.pointerEnter(container.querySelector(".nes-network-hit")!);
+    expect(dimmed()).toBe("C");
+    expect(tip()).toContain("A – B");
+    expect(nodes[1].getAttribute("aria-label")).toBe("B; A: rel, siła 3; C: siła 2");
+    expect(container.querySelector("svg title")).toBeNull();
   });
 
-  it("SankeyDiagram: najechanie na wstęgę wyróżnia ją i przygasza resztę", () => {
+  it("RelationNetwork: kolory grup mają legendę, a węzeł bez grupy nie udaje pierwszej z nich", () => {
+    const groups = [{ node: bi("A|A"), group: bi("Instytucje|Institutions") }];
+    const { container, getByText } = render(
+      <RelationNetwork config={{ ...network, groups }} lang="pl" />,
+    );
+    const fills = [...container.querySelectorAll(".nes-network-dot")].map((n) =>
+      n.getAttribute("fill"),
+    );
+    expect(fills[0]).toBe("var(--chart-1)");
+    expect(fills[1]).not.toContain("--chart-");
+    expect(fills[2]).toBe(fills[1]);
+    expect(getByText("Instytucje")).toBeTruthy();
+    expect(getByText("Pozostałe")).toBeTruthy();
+  });
+
+  it("SankeyDiagram: wskazanie pasma i węzła, a dymek po dotknięciu zostaje do dotknięcia obok", () => {
     const sankey = {
       title: "Przepływy",
       description: "",
@@ -290,15 +313,53 @@ describe("Interakcje cech", () => {
       flows: [
         { from: bi("A|A"), to: bi("C|C"), value: 10 },
         { from: bi("B|B"), to: bi("C|C"), value: 5 },
+        { from: bi("C|C"), to: bi("D|D"), value: 12 },
       ],
     };
     const { container } = render(<SankeyDiagram config={sankey} lang="pl" />);
     const bands = Array.from(container.querySelectorAll<SVGPathElement>("path.nes-sankey-band"));
-    fireEvent.pointerEnter(bands[0] as SVGPathElement);
-    expect(bands[0]?.getAttribute("data-active")).toBe("true");
-    expect(bands[1]?.getAttribute("data-dim")).toBe("true");
-    fireEvent.pointerLeave(bands[0] as SVGPathElement);
-    expect(bands.some((b) => b.hasAttribute("data-dim"))).toBe(false);
+    const lit = () => bands.map((band) => (band.hasAttribute("data-active") ? 1 : 0)).join("");
+    const tip = () => container.querySelector(".neh-tooltip")?.textContent ?? "";
+
+    fireEvent.pointerEnter(bands[0]);
+    expect(lit()).toBe("100");
+    expect(bands[1].hasAttribute("data-dim")).toBe(true);
+    expect(tip()).toContain("A → C");
+    expect(tip()).toContain("10 mld");
+    fireEvent.pointerLeave(bands[0]);
+    expect(bands.some((band) => band.hasAttribute("data-dim"))).toBe(false);
+
+    // Węzeł C zbiera 15, a oddaje 12.
+    const stage = [...container.querySelectorAll("rect.nes-sankey-node")][2].parentElement!;
+    fireEvent.pointerEnter(stage);
+    expect(lit()).toBe("111");
+    expect(tip()).toBe("CWpływa15 mldWypływa12 mld");
+    fireEvent.pointerLeave(stage);
+
+    // Podniesienie palca nie chowa dymka, dotknięcie pustego miejsca już tak.
+    fireEvent.pointerEnter(bands[1], { pointerType: "touch" });
+    fireEvent.click(bands[1]);
+    fireEvent.pointerLeave(bands[1], { pointerType: "touch" });
+    expect(tip()).toContain("B → C");
+    fireEvent.click(container.querySelector("svg.nes-sankey")!);
+    expect(tip()).toBe("");
+    fireEvent.click(bands[1]);
+    fireEvent.pointerDown(document.body);
+    expect(tip()).toBe("");
+  });
+
+  it("nazwy, które nie mieszczą się w wąskim miejscu, ma lista pod rysunkiem w HTML z serwera", () => {
+    const long = ["Konstantynopolitańczyk|", "Rada Unii Europejskiej|"].map(bi);
+    const html = renderToString(
+      <RelationNetwork
+        config={{ ...network, edges: [{ a: long[0], b: long[1], strength: 1, label: bi("") }] }}
+        lang="pl"
+      />,
+    );
+    // Szeroka kolumna pokazuje nazwy, telefon numery: rozstrzyga arkusz, nie skrypt.
+    expect(html).toContain("--k0:grid");
+    expect(html).toContain("--k6:none");
+    expect(html).toMatch(/<ol[^>]*nes-diagram-key/);
   });
 
   it("SourceLibrary: chipy typów filtrują, „Wszystkie” wraca, sortowanie od najnowszych", () => {

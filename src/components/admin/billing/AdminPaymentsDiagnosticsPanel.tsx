@@ -186,8 +186,6 @@ export function AdminPaymentsDiagnosticsPanel() {
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-9 rounded-[6px]"
               onClick={() => void diagQ.refetch()}
               disabled={diagQ.isFetching}
             >
@@ -284,8 +282,6 @@ export function AdminPaymentsDiagnosticsPanel() {
             </Select>
             <Button
               type="button"
-              size="sm"
-              className="h-9 rounded-[6px]"
               onClick={() => void runTestCheckout()}
               disabled={checkoutLoading || !testPlanId}
             >
@@ -330,7 +326,7 @@ export function AdminPaymentsDiagnosticsPanel() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 rounded-[6px]"
+            className="h-9"
             onClick={() => syncM.mutate()}
             disabled={syncM.isPending}
           >

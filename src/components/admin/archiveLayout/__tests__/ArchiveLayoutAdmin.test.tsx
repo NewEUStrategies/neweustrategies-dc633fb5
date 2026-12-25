@@ -75,6 +75,7 @@ vi.mock("@/components/admin/media/MediaPickerDialog", () => ({
   MediaPickerDialog: () => null,
 }));
 
+import "@/lib/i18n-admin-archive-layout";
 import "@/lib/i18n-archive-layout";
 import { ArchiveLayoutAdmin } from "../ArchiveLayoutAdmin";
 

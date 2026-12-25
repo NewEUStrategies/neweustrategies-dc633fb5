@@ -18,45 +18,20 @@ export type SliderAuthorDisplay = "avatar" | "label" | "none";
 export type SliderRatio = "16/9" | "4/3" | "1/1" | "21/9" | "3/2";
 export type SliderRounded = "none" | "sm" | "md" | "lg" | "xl" | "full";
 
-export type NavBgStyle = "glass" | "solid" | "outline" | "soft" | "gradient" | "shadow";
 export type NavPosition = "mid" | "mid-outside" | "bottom" | "top";
-export type NavArrowVariant =
-  | "chevron" // sharp V (default)
-  | "chevron-bold" // heavier V
-  | "arrow" // arrow with shaft
-  | "arrow-long" // long shaft, sharp head
-  | "caret" // filled triangle
-  | "angle" // thin single line
-  | "double-chevron" // >>
-  | "arrow-tail"; // arrow with feather tail
-
 /** Katalog wariantów pokazywany w panelu (etykiety PL -> labelsEn). */
 export const SLIDER_VARIANTS: { value: SliderVariant; label: string }[] = [
-  { value: "editorial-hero", label: "Editorial Hero" },
-  { value: "multi-card", label: "Karuzela kart (3-up)" },
-  { value: "cinematic-overlay", label: "Cinematic Overlay" },
-  { value: "split-feature", label: "Split Feature" },
-  { value: "minimal-strip", label: "Minimal + miniatury" },
-];
-
-export const NAV_ARROW_VARIANTS: { value: NavArrowVariant; label: string }[] = [
-  { value: "chevron", label: "Chevron (klasyczny V)" },
-  { value: "chevron-bold", label: "Chevron pogrubiony" },
-  { value: "arrow", label: "Strzałka (z trzonem)" },
-  { value: "arrow-long", label: "Strzałka długa" },
-  { value: "caret", label: "Caret (trójkąt wypełniony)" },
-  { value: "angle", label: "Angle (cienki kąt)" },
-  { value: "double-chevron", label: "Podwójny chevron »" },
-  { value: "arrow-tail", label: "Strzałka z ogonem" },
+  { value: "editorial-hero", label: "Tekst pod zdjęciem" },
+  { value: "multi-card", label: "Karuzela kart" },
+  { value: "cinematic-overlay", label: "Tekst na zdjęciu" },
+  { value: "split-feature", label: "Zdjęcie obok tekstu" },
+  { value: "minimal-strip", label: "Tekst na zdjęciu i miniatury" },
 ];
 
 /** Zamknięte zbiory dla `asOneOf` - jedyne źródło prawdy dla WSZYSTKICH miejsc
  *  wywołania slidera, dzięki czemu renderer nigdy nie dostaje wariantu,
  *  którego nie umie narysować, i nikt nie powtarza unii w rzutowaniu `as`. */
 export const SLIDER_VARIANT_VALUES: ReadonlyArray<SliderVariant> = SLIDER_VARIANTS.map(
-  (v) => v.value,
-);
-export const NAV_ARROW_VARIANT_VALUES: ReadonlyArray<NavArrowVariant> = NAV_ARROW_VARIANTS.map(
   (v) => v.value,
 );
 export const SLIDER_AUTHOR_DISPLAYS: ReadonlyArray<SliderAuthorDisplay> = [
@@ -72,13 +47,5 @@ export const SLIDER_ROUNDED_VALUES: ReadonlyArray<SliderRounded> = [
   "lg",
   "xl",
   "full",
-];
-export const NAV_BG_STYLES: ReadonlyArray<NavBgStyle> = [
-  "glass",
-  "solid",
-  "outline",
-  "soft",
-  "gradient",
-  "shadow",
 ];
 export const NAV_POSITIONS: ReadonlyArray<NavPosition> = ["mid", "mid-outside", "bottom", "top"];

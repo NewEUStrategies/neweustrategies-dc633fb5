@@ -328,7 +328,7 @@ function EnrollmentsContent({ journeyId, nodeId }: { journeyId: string; nodeId: 
                         {row.leadEmail}
                       </span>
                       {row.isTest ? (
-                        <span className="mt-0.5 inline-flex rounded-full border border-border px-1.5 text-[10px] font-medium">
+                        <span className="mt-0.5 inline-flex rounded-[6px] border border-border px-1.5 text-[10px] font-medium">
                           {t("adminJourneys.enrollments.test")}
                         </span>
                       ) : null}

@@ -50,8 +50,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 // Renderer dokumentu buildera ma własne testy - tu liczy się, CZY został użyty.
 vi.mock("@/components/builder/organisms/BuilderRenderer", () => ({
-  BuilderRenderer: ({ lang }: { lang: string }) => (
-    <div data-testid="dokument">
+  BuilderRenderer: ({ lang, deviceFromWindow }: { lang: string; deviceFromWindow?: boolean }) => (
+    <div data-testid="dokument" data-device-from={deviceFromWindow ? "okno" : "kontener"}>
       <a href="https://example.test/oferta">przejdz-do-oferty</a>
       <span>{lang}</span>
     </div>
@@ -411,6 +411,11 @@ describe("okno popupu", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(dialog.getAttribute("aria-label")).toBe("Powitalny");
+  });
+
+  it("urządzenie bierze z okna, a nie ze swojej szerokości", async () => {
+    await mountAndFire();
+    expect(screen.getByTestId("dokument")).toHaveAttribute("data-device-from", "okno");
   });
 
   it("renderuje dokument buildera w języku strony", async () => {

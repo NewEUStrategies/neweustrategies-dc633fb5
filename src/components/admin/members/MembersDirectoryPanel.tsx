@@ -129,19 +129,13 @@ export function MembersDirectoryPanel() {
           <Button
             type="button"
             variant="outline"
-            className="rounded-[6px]"
             onClick={() => void refetch()}
             disabled={isFetching}
           >
             <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
             {t("adminMembers.refresh")}
           </Button>
-          <Button
-            type="button"
-            className="rounded-[6px]"
-            onClick={() => crmSync.mutate()}
-            disabled={crmSync.isPending}
-          >
+          <Button type="button" onClick={() => crmSync.mutate()} disabled={crmSync.isPending}>
             <Users className="mr-2 h-4 w-4" aria-hidden="true" />
             {crmSync.isPending ? t("adminMembers.crm.syncing") : t("adminMembers.crm.sync")}
           </Button>
@@ -155,7 +149,7 @@ export function MembersDirectoryPanel() {
             aria-hidden="true"
           />
           <Input
-            className="h-12 rounded-[6px] pl-9"
+            className="rounded-[6px] pl-9"
             placeholder={t("adminMembers.filters.search")}
             aria-label={t("adminMembers.filters.search")}
             value={search}
@@ -271,19 +265,13 @@ export function MembersDirectoryPanel() {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="rounded-[6px]"
                           onClick={() => setExpanded(expanded === row.userId ? null : row.userId)}
                         >
                           {expanded === row.userId
                             ? t("adminMembers.details.hide")
                             : t("adminMembers.details.show")}
                         </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="rounded-[6px]"
-                          onClick={() => setEditing(row)}
-                        >
+                        <Button type="button" size="sm" onClick={() => setEditing(row)}>
                           {t("adminMembers.grant.open")}
                         </Button>
                       </div>
@@ -310,7 +298,6 @@ export function MembersDirectoryPanel() {
             type="button"
             variant="outline"
             size="sm"
-            className="rounded-[6px]"
             disabled={page <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
           >
@@ -321,7 +308,6 @@ export function MembersDirectoryPanel() {
             type="button"
             variant="outline"
             size="sm"
-            className="rounded-[6px]"
             disabled={page >= pages}
             onClick={() => setPage((value) => value + 1)}
           >

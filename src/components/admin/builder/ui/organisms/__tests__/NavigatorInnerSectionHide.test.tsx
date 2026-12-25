@@ -57,6 +57,7 @@ function renderNavigator(d: BuilderDocument, device: "desktop" | "mobile" = "des
       doc={d}
       selection={{ kind: null, id: null }}
       device={device}
+      lang="pl"
       onSelect={onSelect}
       onToggleHidden={onToggleHidden}
     />,
@@ -64,40 +65,33 @@ function renderNavigator(d: BuilderDocument, device: "desktop" | "mobile" = "des
   return { onSelect, onToggleHidden };
 }
 
-/** Wiersz drzewa po etykiecie (wiersz to rodzic napisu etykiety). */
-function row(label: string): HTMLElement {
-  const text = screen.getByText(label);
-  const found = text.parentElement;
-  if (!found) throw new Error(`test: brak wiersza ${label}`);
-  return found;
-}
+const row = (name: string) => screen.getByRole("treeitem", { name });
+const inner = () => row("builder.navigator.innerSection(n=1)");
+const eye = (of: HTMLElement) =>
+  within(of).getByRole("button", { name: /editorPanel\.structure\.(hide|show)Node/ });
+const ids = () =>
+  screen.getAllByRole("treeitem").map((item) => item.getAttribute("data-structure-row"));
 
 describe("Navigator - ukrywanie sekcji wewnętrznej", () => {
   it("„oko” sekcji wewnętrznej zgłasza jej id i rodzaj, bez zmiany zaznaczenia", () => {
     const { onToggleHidden, onSelect } = renderNavigator(doc());
-    const inner = row("builder.navigator.innerSection");
-    fireEvent.click(within(inner).getByTitle("builder.navigator.hide"));
+    fireEvent.click(eye(inner()));
     expect(onToggleHidden).toHaveBeenCalledWith("i1", "inner-section");
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("sekcja ukryta na bieżącym urządzeniu ma przełącznik „Pokaż”", () => {
-    renderNavigator(doc({ desktop: true }), "desktop");
-    const inner = row("builder.navigator.innerSection");
-    expect(within(inner).getByTitle("builder.navigator.show")).toBeTruthy();
-  });
-
-  it("ukrycie na INNYM urządzeniu nie zmienia stanu wiersza", () => {
-    renderNavigator(doc({ mobile: true }), "desktop");
-    const inner = row("builder.navigator.innerSection");
-    expect(within(inner).getByTitle("builder.navigator.hide")).toBeTruthy();
+  it.each([
+    ["na bieżącym urządzeniu - „Pokaż”", { desktop: true }, "showNode", "true"],
+    ["na INNYM urządzeniu - stan bez zmian", { mobile: true }, "hideNode", "false"],
+  ] as const)("ukrycie %s", (_label, hideOn, key, pressed) => {
+    renderNavigator(doc(hideOn), "desktop");
+    expect(eye(inner())).toHaveAttribute("aria-pressed", pressed);
+    expect(eye(inner()).title).toContain(`editorPanel.structure.${key}`);
   });
 
   it("„oko” widgetu w sekcji wewnętrznej zgłasza rodzaj widgetu", () => {
     const { onToggleHidden } = renderNavigator(doc());
-    const toggles = screen.getAllByTitle("builder.navigator.hide");
-    // Kolejność drzewa: sekcja, sekcja wewn., kolumna, widget, kolumna.
-    fireEvent.click(toggles[3]);
+    fireEvent.click(eye(row("Tekst")));
     expect(onToggleHidden).toHaveBeenCalledWith("w1", "widget");
   });
 });
@@ -105,23 +99,23 @@ describe("Navigator - ukrywanie sekcji wewnętrznej", () => {
 describe("Navigator - zwijanie niższych poziomów", () => {
   it("zwinięcie sekcji wewnętrznej chowa jej kolumny", () => {
     renderNavigator(doc());
-    const toggle = within(row("builder.navigator.innerSection")).getByRole("button", {
-      expanded: true,
-    });
-    expect(screen.getAllByText(/builder\.navigator\.column/)).toHaveLength(2);
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/builder\.navigator\.column/)).toBeNull();
+    expect(ids()).toEqual(["s1", "i1", "ic1", "w1", "ic2"]);
+    fireEvent.click(within(inner()).getByRole("button", { name: /collapseNode/ }));
+    expect(inner()).toHaveAttribute("aria-expanded", "false");
+    expect(ids()).toEqual(["s1", "i1"]);
   });
 
   it("zwinięcie kolumny chowa jej widgety, sąsiednia kolumna zostaje", () => {
     renderNavigator(doc());
-    const before = screen.getAllByTitle("builder.navigator.hide").length;
-    const firstColumn = screen.getAllByText(/builder\.navigator\.column/)[0].parentElement;
-    if (!firstColumn) throw new Error("test: brak wiersza kolumny");
-    fireEvent.click(within(firstColumn).getByRole("button", { expanded: true }));
-    // Zniknął dokładnie jeden wiersz (widget w1); obie kolumny są dalej w drzewie.
-    expect(screen.getAllByTitle("builder.navigator.hide")).toHaveLength(before - 1);
-    expect(screen.getAllByText(/builder\.navigator\.column/)).toHaveLength(2);
+    const firstColumn = row("builder.navigator.column(n=1,span=6)");
+    fireEvent.click(within(firstColumn).getByRole("button", { name: /collapseNode/ }));
+    expect(ids()).toEqual(["s1", "i1", "ic1", "ic2"]);
+  });
+
+  it("pusta kolumna nie udaje, że ma co rozwijać", () => {
+    renderNavigator(doc());
+    const empty = row("builder.navigator.column(n=2,span=6)");
+    expect(empty).not.toHaveAttribute("aria-expanded");
+    expect(within(empty).getAllByRole("button")).toEqual([eye(empty)]);
   });
 });

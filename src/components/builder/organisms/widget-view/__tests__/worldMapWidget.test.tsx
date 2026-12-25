@@ -61,7 +61,7 @@ describe("WorldMapWidgetView", () => {
     expect(screen.getByText("Nasza sieć")).toBeTruthy();
     expect(screen.getByText("Łączymy instytucje w całej Europie.")).toBeTruthy();
     // Etykiety to warstwa HTML nad SVG (jak w pierwowzorze), nie tekst SVG.
-    expect(container.querySelectorAll(".nes-world-map__chip").length).toBe(2);
+    expect(container.querySelectorAll(".nes-map-chip").length).toBe(2);
     expect(container.textContent).toContain("Bruksela");
     expect(container.textContent).toContain("Warszawa");
     // Kanał dostępności: pełne połączenie tekstem, nie tylko grafika.
@@ -186,26 +186,25 @@ describe("WorldMapWidgetView", () => {
     } as unknown as WidgetContent;
     const { container } = renderWidget(<WorldMapWidgetView c={c} lang="pl" />);
     expect(await screen.findByText("Analityczka polityki energetycznej")).toBeTruthy();
-    expect(container.querySelector(".nes-world-map__chip--rich img")?.getAttribute("src")).toBe(
+    expect(container.querySelector(".nes-map-chip--rich img")?.getAttribute("src")).toBe(
       "https://example.org/anna.jpg",
     );
   });
 
-  it("kadr `world` pokazuje całe płótno, a domyślny przybliża do połączeń", () => {
-    const world = renderWidget(
-      <WorldMapWidgetView
-        c={{ ...baseContent, fit: "world" } as unknown as WidgetContent}
-        lang="pl"
-      />,
-    );
-    expect(world.container.querySelector("svg")?.getAttribute("viewBox")).toBe(
-      "0.0 0.0 800.0 400.0",
-    );
-    cleanup();
-    const auto = renderWidget(<WorldMapWidgetView c={baseContent} lang="pl" />);
-    const box = auto.container.querySelector("svg")?.getAttribute("viewBox") ?? "";
-    expect(box).not.toBe("0.0 0.0 800.0 400.0");
-    expect(Number(box.split(" ")[2])).toBeLessThan(800);
+  it("domyślnie rysuje państwa: cały świat na życzenie, a przy samych stolicach - Europę", () => {
+    const drawn = (content: object) => {
+      const c = { ...baseContent, ...content } as unknown as WidgetContent;
+      const { container, unmount } = renderWidget(<WorldMapWidgetView c={c} lang="pl" />);
+      const svg = container.querySelector("svg.nes-world-map__land");
+      const land = svg?.querySelector("image")?.getAttribute("href") ?? "";
+      const box = svg?.getAttribute("viewBox");
+      unmount();
+      return { land, box };
+    };
+    expect(drawn({ fit: "world" }).box).toBe("0.0 0.0 960.0 433.0");
+    expect(drawn({ fit: "world" }).land).toContain("world-countries");
+    expect(drawn({}).land).toContain("europe-countries");
+    expect(drawn({ land: "dots" }).land).toContain("world-dots");
   });
 
   it("tryb ręczny nie odpytuje platformy o profile", () => {

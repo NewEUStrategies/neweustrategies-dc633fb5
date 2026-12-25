@@ -19,6 +19,8 @@ import {
   type ComponentProps,
   type ComponentType,
 } from "react";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-public";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { buildScaledImageUrl, isSupabaseStorageUrl } from "@/lib/cropSizes";
 import { reportPlatformError } from "@/lib/platform-error-reporting";
@@ -100,10 +102,13 @@ interface GalleryItem {
 
 interface Props {
   images: GalleryItem[];
+  /** Język treści - czytnik ekranu nazywa zdjęcia bez opisu w języku strony. */
+  lang: "pl" | "en";
   className?: string;
 }
 
-export function GalleryBlock({ images, className }: Props) {
+export function GalleryBlock({ images, lang, className }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   // Raz zamontowany i wczytany zostaje: zamknięcie przechodzi przez `open={false}`, żeby
@@ -127,7 +132,7 @@ export function GalleryBlock({ images, className }: Props) {
               setMounted(true);
             }}
             className="group relative block overflow-hidden rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label={img.alt || `Zdjęcie ${i + 1}`}
+            aria-label={img.alt || t("blocksUi.galleryImage", { n: i + 1, lng: lang })}
           >
             <OptimizedImage
               src={img.url}

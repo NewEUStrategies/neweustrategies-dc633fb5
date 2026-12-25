@@ -82,6 +82,17 @@ describe("legenda klas", () => {
     ]);
   });
 
+  it("opis podziału i punkt środkowy stoją za wszystkimi próbkami, nie między nimi", () => {
+    const scale = mapScale(WARTOSCI, "diverging", 4, "quantile", 50);
+    const { container } = legenda(scale, { showNoData: true });
+    const dzieci = [...(container.querySelector(".neh-map-legend")?.children ?? [])];
+    expect(dzieci.map((e) => e.textContent).slice(1)).toEqual([
+      "brak danych",
+      "Podział: kwantyle (równe liczebności)",
+      "Punkt środkowy: 50",
+    ]);
+  });
+
   it("pod listą stoi KANONICZNA nazwa metody podziału (PL i EN)", () => {
     const scale = mapScale(WARTOSCI, "blue", 4, "quantile", null);
     const pl = legenda(scale, { method: "quantile" });

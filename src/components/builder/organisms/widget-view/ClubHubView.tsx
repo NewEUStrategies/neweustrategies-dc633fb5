@@ -14,11 +14,13 @@
 // PUSTY STAN JEST CICHY. Brak konfiguracji, brak dostępu albo brak treści =
 // `null`, a nie ramka z komunikatem: karta „nie masz dostępu" na stronie
 // głównej ujawnia istnienie klubu zamkniętego dokładnie tym, przed kim jest
-// zamknięty. Redaktor widzi podpowiedź w panelu, czytelnik - nic.
+// zamknięty. Redaktor widzi powód w kanwie, czytelnik - nic.
 //
 // i18n PL/EN przez tablice napisów (bez `lang === "pl" ? …`), tokeny motywu
 // zamiast kolorów wprost, 6 px zaokrąglenia - jak w pozostałych widgetach.
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-public";
 import { AppLink } from "@/components/atoms/AppLink";
 import { MessagesSquare, Users, Heart, UserPlus } from "@/lib/lucide-shim";
 import type { WidgetContent } from "@/lib/builder/types";
@@ -37,6 +39,7 @@ import {
   formatClubHubDate,
 } from "@/lib/builder/clubHub";
 import { clubCoverObjectPosition } from "@/lib/clubs/coverFrame";
+import { ClubMissingHint } from "./ClubWidgets";
 import { getBool, getNum, getStr, type Lang } from "./frame";
 
 function locStr(c: WidgetContent, base: string, lang: Lang): string {
@@ -48,9 +51,6 @@ const T: Record<Lang, Record<string, string>> = {
     articles: "Artykuły",
     comments: "Komentarze",
     signups: "Zapisy",
-    members: "członków",
-    threads: "wątków",
-    replies: "odpowiedzi",
     join: "Dołącz do klubu",
     open: "Zobacz klub",
     joined: "dołączył(a)",
@@ -60,9 +60,6 @@ const T: Record<Lang, Record<string, string>> = {
     articles: "Articles",
     comments: "Comments",
     signups: "Sign-ups",
-    members: "members",
-    threads: "topics",
-    replies: "replies",
     join: "Join the club",
     open: "Open the club",
     joined: "joined",
@@ -82,7 +79,9 @@ function SectionShell({
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-semibold leading-snug">{title}</h3>
+        <h3 className="cms-block-heading text-foreground" style={{ marginBottom: 0 }}>
+          {title}
+        </h3>
         {action}
       </div>
       {children}
@@ -123,7 +122,9 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   // komentarzy - tego pilnuje `clubHubView.test.tsx:153` i to sie nie zmienia.
   const commentsHeading = locStr(c, "commentsTitle", lang) || t.comments;
 
-  const club = useQuery(clubCardQueryOptions(slug)).data ?? null;
+  const { t: tr } = useTranslation();
+  const clubQuery = useQuery(clubCardQueryOptions(slug));
+  const club = clubQuery.data ?? null;
   const clubId = club?.id ?? "";
 
   const articles =
@@ -142,7 +143,8 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
       enabled: showSignups && clubId !== "",
     }).data ?? [];
 
-  if (!club) return null;
+  if (clubQuery.isLoading) return null;
+  if (!club) return <ClubMissingHint slug={slug} failed={clubQuery.isError} />;
 
   const name = lang === "pl" ? club.name_pl || club.name_en : club.name_en || club.name_pl;
   const tagline =
@@ -182,11 +184,11 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                {club.member_count} {t.members}
+                {tr("widgetCounts.members", { count: club.member_count, lng: lang })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <MessagesSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                {club.thread_count} {t.threads}
+                {tr("widgetCounts.topics", { count: club.thread_count, lng: lang })}
               </span>
             </div>
           </header>
@@ -208,7 +210,7 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                     href={`${clubHref}/t/${row.slug}`}
                     className="block rounded-md border border-border p-3 transition-colors hover:border-primary/40"
                   >
-                    <span className="block text-sm font-semibold leading-snug">{row.title}</span>
+                    <p className="text-sm font-semibold leading-snug">{row.title}</p>
                     {row.excerpt !== null && row.excerpt !== "" ? (
                       <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">
                         {clubHubExcerpt(row.excerpt)}
@@ -225,7 +227,7 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                       ) : null}
                       <span className="inline-flex items-center gap-1">
                         <MessagesSquare className="h-3 w-3" aria-hidden="true" />
-                        {row.reply_count} {t.replies}
+                        {tr("widgetCounts.replies", { count: row.reply_count, lng: lang })}
                       </span>
                     </span>
                   </AppLink>
@@ -270,22 +272,24 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                     <p className="text-sm leading-relaxed text-foreground/90">
                       {clubHubExcerpt(row.body)}
                     </p>
-                    {row.thread_slug !== null &&
-                    row.thread_slug !== "" &&
-                    row.thread_title !== null ? (
-                      <AppLink
-                        href={`${clubHref}/t/${row.thread_slug}`}
-                        className="inline-block text-xs font-medium text-primary"
-                      >
-                        {row.thread_title}
-                      </AppLink>
-                    ) : null}
-                    {row.like_count > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <Heart className="h-3 w-3" aria-hidden="true" />
-                        {row.like_count}
-                      </span>
-                    ) : null}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {row.thread_slug !== null &&
+                      row.thread_slug !== "" &&
+                      row.thread_title !== null ? (
+                        <AppLink
+                          href={`${clubHref}/t/${row.thread_slug}`}
+                          className="text-xs font-medium text-primary"
+                        >
+                          {row.thread_title}
+                        </AppLink>
+                      ) : null}
+                      {row.like_count > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <Heart className="h-3 w-3" aria-hidden="true" />
+                          {row.like_count}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -331,11 +335,11 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  {memberTotal} {t.members}
+                  {tr("widgetCounts.members", { count: memberTotal, lng: lang })}
                 </span>
                 <AppLink
                   href={clubHref}
-                  className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  className="inline-flex items-center gap-2 rounded-[6px] bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   {joinLabel}

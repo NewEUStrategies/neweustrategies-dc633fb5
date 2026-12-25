@@ -174,7 +174,7 @@ function PodcastsIndex() {
             choć autodiscovery ogłaszało angielski. */}
         <a
           href={localizedPath("/podcast/rss.xml", lang)}
-          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-full border border-border hover:bg-muted"
+          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted"
         >
           <Rss className="w-4 h-4" />
           RSS

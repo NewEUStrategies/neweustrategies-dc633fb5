@@ -146,7 +146,7 @@ export function SeriesCard({ postId }: { postId: string }) {
                 part: Math.max(1, Math.min(999, Number(e.target.value) || 1)),
               })
             }
-            className="h-8 text-xs w-20"
+            className="text-xs w-20"
           />
         </div>
       )}
@@ -155,12 +155,11 @@ export function SeriesCard({ postId }: { postId: string }) {
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder={t("adminPostPanes.series.newPlaceholder")}
-          className="h-8 text-xs"
+          className="text-xs"
           maxLength={140}
         />
         <Button
           type="button"
-          size="sm"
           variant="outline"
           disabled={!newName.trim() || createM.isPending}
           onClick={() => createM.mutate()}

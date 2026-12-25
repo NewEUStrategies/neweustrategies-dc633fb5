@@ -226,8 +226,7 @@ function Authors() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-9 text-xs"
+              className="text-xs"
               onClick={() => {
                 setAreaSlug(null);
                 setProgramId(null);
@@ -314,7 +313,7 @@ function Authors() {
                     {ex.areas.slice(0, 3).map((area) => (
                       <span
                         key={area.id}
-                        className="rounded-full border border-[var(--brand)]/25 bg-[var(--brand)]/5 px-2 py-0.5 text-[11px] text-foreground/80"
+                        className="rounded-[6px] border border-[var(--brand)]/25 bg-[var(--brand)]/5 px-2 py-0.5 text-[11px] text-foreground/80"
                       >
                         {lang === "en" ? area.name_en : area.name_pl}
                       </span>

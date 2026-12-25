@@ -167,7 +167,7 @@ export function GiftArticleButton({ postId, title, url, lang, className, gated =
             // Mobile (393 px): polkolumna gridu jest wezsza niz etykieta PL,
             // wiec tekst MUSI miec prawo lamac sie na dwie linie - ani on,
             // ani ikona nie moga wychodzic poza ramke (min-w-0 + brak nowrap).
-            "inline-flex min-w-0 items-center justify-center gap-2 min-h-8 self-stretch px-3 py-1 rounded-[5px]",
+            "inline-flex min-w-0 items-center justify-center gap-2 min-h-8 self-stretch px-3 py-1 rounded-[6px]",
             "border border-border bg-background text-foreground",
             "text-[11.5px] font-semibold tracking-[-0.01em] whitespace-normal sm:whitespace-nowrap",
             "hover:bg-muted hover:text-brand transition-colors active:scale-[0.98]",
@@ -297,7 +297,7 @@ export function GiftArticleButton({ postId, title, url, lang, className, gated =
                 <button
                   type="button"
                   onClick={() => void stateQuery.refetch()}
-                  className="inline-flex items-center justify-center h-8 px-3 rounded-[5px] border border-border bg-background text-[12px] font-semibold hover:bg-muted transition"
+                  className="inline-flex items-center justify-center h-8 px-3 rounded-[6px] border border-border bg-background text-[12px] font-semibold hover:bg-muted transition"
                 >
                   {t("common.retry")}
                 </button>
@@ -333,7 +333,7 @@ export function GiftArticleButton({ postId, title, url, lang, className, gated =
                       mutation.reset();
                       mutation.mutate();
                     }}
-                    className="inline-flex items-center justify-center h-8 px-3 rounded-[5px] border border-border bg-background text-[12px] font-semibold hover:bg-muted transition"
+                    className="inline-flex items-center justify-center h-8 px-3 rounded-[6px] border border-border bg-background text-[12px] font-semibold hover:bg-muted transition"
                   >
                     {t("common.retry")}
                   </button>

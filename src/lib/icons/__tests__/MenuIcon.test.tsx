@@ -17,7 +17,7 @@
 // `menu_items`), którą wypełnia człowiek w panelu. Przy zachowaniu domyślnym
 // jedna literówka - albo jedna nazwa, której zestaw nie pokrywa - każe
 // przeglądarce KAŻDEGO ANONIMA pobrać porcję danych SVG (jedną z 4
-// `chunks/icons-N.json`, 23-25 KB gzip) na ścieżce renderu nagłówka. `MenuIcon`
+// `chunks/icons-N.ts`, 23-25 KB gzip) na ścieżce renderu nagłówka. `MenuIcon`
 // zamienia ten koszt na neutralne kółko i ostrzeżenie w konsoli dewelopera.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";

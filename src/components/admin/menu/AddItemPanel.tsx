@@ -246,7 +246,7 @@ function PickList({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={t("admin.menu.searchPlaceholder")}
-        className="h-8 text-xs"
+        className="text-xs"
       />
       <div className="max-h-56 overflow-y-auto border border-border rounded bg-background">
         {rows.map((r) => (
@@ -287,28 +287,20 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
           value={href}
           onChange={(e) => setHref(e.target.value)}
           placeholder="https://... lub /sciezka"
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </div>
       <div>
         <label className="text-[11px] font-medium text-muted-foreground">
           {t("admin.menu.labelPl")}
         </label>
-        <Input
-          value={labelPl}
-          onChange={(e) => setLabelPl(e.target.value)}
-          className="h-8 text-xs"
-        />
+        <Input value={labelPl} onChange={(e) => setLabelPl(e.target.value)} className="text-xs" />
       </div>
       <div>
         <label className="text-[11px] font-medium text-muted-foreground">
           {t("admin.menu.labelEn")}
         </label>
-        <Input
-          value={labelEn}
-          onChange={(e) => setLabelEn(e.target.value)}
-          className="h-8 text-xs"
-        />
+        <Input value={labelEn} onChange={(e) => setLabelEn(e.target.value)} className="text-xs" />
       </div>
       <Button
         size="sm"

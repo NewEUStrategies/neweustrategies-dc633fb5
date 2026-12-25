@@ -29,6 +29,7 @@ import {
 import { THEME_DESIGN_DEFAULTS, type ThemeDesign } from "@/lib/theme/themeDesign";
 import { CAROUSEL_DEFAULTS } from "@/lib/theme/carouselDefaults";
 import type { SectionEditorProps } from "../../../types";
+import { enterNumber } from "@/test/numberField";
 
 type SectionComponent = (props: SectionEditorProps) => ReactElement;
 
@@ -64,7 +65,7 @@ function inputInField(label: string): HTMLInputElement {
  * robi to redaktor.
  */
 function typeInField(label: string, value: string): void {
-  fireEvent.change(inputInField(label), { target: { value } });
+  enterNumber(inputInField(label), value);
 }
 
 describe("BlockHeadingSection - nagłówki bloków", () => {
@@ -344,9 +345,7 @@ describe("CarouselSection - domyślne ustawienia karuzeli", () => {
     // Puste pole daje `null`; bez zabezpieczenia karuzela dostałaby `undefined`
     // i przestała się przewijać.
     const { onChange } = renderCarousel();
-    fireEvent.change(screen.getAllByRole("spinbutton")[indeks as number], {
-      target: { value: "" },
-    });
+    enterNumber(screen.getAllByRole("spinbutton")[indeks as number], "");
 
     const next = onChange.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     expect(next[klucz as string]).toBe(minimum);

@@ -106,7 +106,7 @@ export function MeterBanner({ meter }: { meter: MeterState }) {
           <Link
             to="/pricing"
             onClick={measure("pricing")}
-            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[5px] border border-border bg-background px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted hover:text-brand"
+            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[6px] border border-border bg-background px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted hover:text-brand"
           >
             {t("paywall.meter.seePlans")}
           </Link>

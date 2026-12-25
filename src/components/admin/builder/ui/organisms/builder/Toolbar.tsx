@@ -1,8 +1,9 @@
-import { Monitor, Tablet, Smartphone, Undo, Redo, Sun, Moon } from "@/lib/lucide-shim";
+import { Monitor, Tablet, Smartphone, Sun, Moon } from "@/lib/lucide-shim";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import type { Device, Mode } from "@/lib/builder/types";
 import { EditorLangSwitch } from "@/components/admin/atoms/EditorLangSwitch";
+import { HistoryButtons } from "@/components/admin/editor-panel";
 
 export function Toolbar({
   lang,
@@ -29,10 +30,10 @@ export function Toolbar({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="border-b border-border p-2 flex items-center justify-between gap-2 bg-card">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card p-2">
       <EditorLangSwitch lang={lang} onLangChange={onLangChange} />
-      <div className="flex items-center gap-2">
-        <div className="flex gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1" role="group" aria-label={t("builder.chrome.previewDevice")}>
           {(
             [
               ["desktop", Monitor],
@@ -42,10 +43,13 @@ export function Toolbar({
           ).map(([d, Icon]) => (
             <button
               key={d}
+              type="button"
               onClick={() => setDevice(d)}
               data-active={device === d}
+              aria-pressed={device === d}
+              aria-label={t(`builder.visibility.${d}`)}
               className="cms-tb-btn"
-              title={d}
+              title={t(`builder.visibility.${d}`)}
             >
               <Icon />
             </button>
@@ -60,8 +64,10 @@ export function Toolbar({
           ).map(([m, Icon, title, label]) => (
             <button
               key={m}
+              type="button"
               onClick={() => setMode(m)}
               data-active={mode === m}
+              aria-pressed={mode === m}
               className="cms-mode-switch__btn"
               title={title}
             >
@@ -71,24 +77,7 @@ export function Toolbar({
           ))}
         </div>
       </div>
-      <div className="flex items-center gap-1">
-        <button
-          onClick={onUndo}
-          disabled={!canUndo}
-          className="cms-tb-btn"
-          title={t("builder.chrome.undo")}
-        >
-          <Undo />
-        </button>
-        <button
-          onClick={onRedo}
-          disabled={!canRedo}
-          className="cms-tb-btn"
-          title={t("builder.chrome.redo")}
-        >
-          <Redo />
-        </button>
-      </div>
+      <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
     </div>
   );
 }

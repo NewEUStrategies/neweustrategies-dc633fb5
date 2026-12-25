@@ -385,7 +385,7 @@ function ChartDataGridInner(
   ];
 
   const przycisk =
-    "inline-flex items-center gap-1.5 rounded border border-border px-2 py-1.5 text-xs hover:border-foreground/50 disabled:cursor-default disabled:opacity-40 disabled:hover:border-border";
+    "inline-flex items-center gap-1.5 rounded-[6px] border border-border px-2 py-1.5 text-xs hover:border-foreground/50 disabled:cursor-default disabled:opacity-40 disabled:hover:border-border";
 
   return (
     <div ref={rootRef} {...{ [CHART_GRID_ATTR]: "" }} className={cn("space-y-2", className)}>
@@ -594,7 +594,7 @@ function ChartDataGridInner(
       )}
       {probkiSerii?.some((p) => p !== null && p.role !== null) === true && (
         <p className="text-[10px] text-muted-foreground">
-          {t("chartEditor.colors.focusRoles")} {t("chartEditor.colors.customHint")}.
+          {t("chartEditor.colors.focusRoles")} {t("chartEditor.colors.customHint")}
         </p>
       )}
       {akcentSerii && eff !== "focus" && wyroznialne.length > 1 && (

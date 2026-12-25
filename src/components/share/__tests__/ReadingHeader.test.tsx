@@ -565,7 +565,6 @@ describe("ReadingHeader - język interfejsu", () => {
       renderHeader({ pinned: true, entityId: "post-1" });
 
       expect(h.search?.label).toBe(`share.header.search(lng=${expected})`);
-      expect(h.search?.heading).toBe(`share.header.search(lng=${expected})`);
       expect(h.search?.lang).toBe(expected);
       expect(h.reelLabel).toBe(`share.header.lang(lng=${expected})`);
       expect(h.dropdownLabel).toBe(`share.header.lang(lng=${expected})`);
@@ -583,12 +582,10 @@ describe("ReadingHeader - język interfejsu", () => {
     renderHeader({ pinned: true });
 
     expect(h.search).toMatchObject({
-      mode: "dropdown",
       liveResults: true,
       limit: 8,
       height: 24,
       radius: 6,
-      fontSize: 11,
     });
   });
 });

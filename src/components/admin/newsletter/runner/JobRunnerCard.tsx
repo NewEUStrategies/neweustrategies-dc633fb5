@@ -111,7 +111,7 @@ export function JobRunnerCard() {
             {t("adminRunner.fields.save")}
           </Button>
           {typeof window !== "undefined" && !effBaseUrl && (
-            <Button variant="ghost" size="sm" onClick={() => setBaseUrl(window.location.origin)}>
+            <Button variant="ghost" onClick={() => setBaseUrl(window.location.origin)}>
               {t("adminRunner.fields.useCurrentDomain")}
             </Button>
           )}

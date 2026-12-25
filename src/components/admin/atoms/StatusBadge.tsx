@@ -21,7 +21,7 @@ export function StatusBadge({ status, label, className, title }: StatusBadgeProp
     <span
       title={title ?? label}
       className={cn(
-        "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border",
+        "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border",
         tone.classes,
         className,
       )}

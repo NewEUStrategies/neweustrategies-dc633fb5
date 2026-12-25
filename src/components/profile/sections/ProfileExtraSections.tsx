@@ -114,7 +114,7 @@ function DeleteBtn({ onClick, label }: { onClick: () => void; label: string }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-destructive"
+      className="rounded-[6px] p-1 text-muted-foreground transition hover:bg-muted hover:text-destructive"
     >
       <Trash2 className="h-3.5 w-3.5" />
     </button>
@@ -517,7 +517,7 @@ export function SkillsSection({
                 type="button"
                 onClick={() => remove(s.id)}
                 aria-label={t("profile.actions.remove")}
-                className="rounded text-muted-foreground hover:text-destructive"
+                className="rounded-[6px] text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -537,9 +537,9 @@ export function SkillsSection({
               }
             }}
             placeholder={t("profile.forms.addSkill")}
-            className="h-8 text-xs"
+            className="text-xs"
           />
-          <Button size="sm" onClick={add} className="h-8 px-3 text-xs">
+          <Button onClick={add} className="px-3 text-xs">
             <Plus className="mr-1 h-3.5 w-3.5" />
             {t("profile.actions.add")}
           </Button>
@@ -924,7 +924,7 @@ export function CvSection({
                   <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{f.file_name}</span>
                   {f.is_current ? (
-                    <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
+                    <span className="rounded-[6px] bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
                       {t("profile.sections.cvCurrent")}
                     </span>
                   ) : null}
@@ -936,7 +936,7 @@ export function CvSection({
                       type="button"
                       onClick={() => markCurrent(f.id)}
                       aria-label={t("profile.sidebar.retakeTest")}
-                      className="rounded p-1 hover:bg-muted"
+                      className="rounded-[6px] p-1 hover:bg-muted"
                     >
                       <RotateCcw className="h-3 w-3" />
                     </button>
@@ -994,7 +994,7 @@ function MiniField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          className="h-7 text-xs"
+          className="text-xs"
         />
       )}
     </div>

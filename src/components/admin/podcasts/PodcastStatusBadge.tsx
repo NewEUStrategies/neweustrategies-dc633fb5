@@ -22,7 +22,7 @@ export function PodcastStatusBadge({ status }: { status: PodcastStatus }) {
     archived: t("adminPodcasts.status.archived"),
   };
   return (
-    <span className={`text-xs px-2 py-0.5 rounded font-medium ${map[status]}`}>
+    <span className={`text-xs px-2 py-0.5 rounded-[6px] font-medium ${map[status]}`}>
       {label[status]}
     </span>
   );

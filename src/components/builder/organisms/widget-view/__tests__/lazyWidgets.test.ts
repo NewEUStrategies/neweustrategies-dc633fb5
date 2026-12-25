@@ -72,6 +72,7 @@ const SPLIT_WIDGETS = [
   "AccountMenuWidget",
   "SpeakersWidget",
   "TeamMemberWidget",
+  "TestimonialWidget",
   "TeamMemberGridWidget",
   "AuthorProfileCardWidget",
   "TravelRouteCardView",
@@ -89,6 +90,9 @@ const SPLIT_WIDGETS = [
   //  * SectionLabelWidgetView - wariantownia z lib/builder/sectionLabelVariants.
   "AccordionWidget",
   "SectionLabelWidgetView",
+  // Okno zapisu otwierane z widgetu „Newsletter" w układzie ikony i linku -
+  // formularz pobiera się dopiero po kliknięciu.
+  "NewsletterDialog",
 ] as const;
 
 describe("lazyWidgets registry", () => {

@@ -184,7 +184,7 @@ export function CompanyFilterChips({ lang, value, onChange, countries, branches 
         <Input
           type="number"
           min={0}
-          className="h-8 text-[12px]"
+          className="text-[12px]"
           value={value.minLeads ?? ""}
           onChange={(e) => {
             const n = Number(e.target.value);
@@ -196,9 +196,8 @@ export function CompanyFilterChips({ lang, value, onChange, countries, branches 
       {!isDefaultFilter(value) && (
         <Button
           variant="ghost"
-          size="sm"
           onClick={() => onChange(DEFAULT_COMPANY_FILTER)}
-          className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
         >
           <RotateCcw className="h-3 w-3" aria-hidden />
           {t("Wyczyść filtry", "Clear filters")}
@@ -227,7 +226,7 @@ function Chip({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`inline-flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-(--form-field-height) items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
             active
               ? "border-primary/40 bg-primary/10 text-primary"
               : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground"
@@ -247,7 +246,7 @@ function Chip({
                   e.stopPropagation();
                   onClear();
                 }}
-                className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded hover:bg-primary/20"
+                className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded-[6px] hover:bg-primary/20"
               >
                 <X className="h-2.5 w-2.5" aria-hidden />
               </span>

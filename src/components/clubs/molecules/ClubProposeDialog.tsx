@@ -159,13 +159,12 @@ export function ClubProposeDialog({
         <DialogFooter className="flex-wrap gap-2">
           <Button
             variant="outline"
-            className="rounded-[6px]"
             disabled={propose.isPending}
             onClick={() => onOpenChange(false)}
           >
             {t("club.propose.cancel")}
           </Button>
-          <Button className="rounded-[6px]" disabled={propose.isPending} onClick={submit}>
+          <Button disabled={propose.isPending} onClick={submit}>
             {t("club.propose.submit")}
           </Button>
         </DialogFooter>

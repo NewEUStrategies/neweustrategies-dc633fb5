@@ -53,7 +53,7 @@ import { cn } from "@/lib/utils";
  * fokus z przycisku, który właśnie go miał, i klawiatura lądowała na <body>.
  */
 export const CLUB_FEED_DISCUSSION_ACTION = cn(
-  "inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-left",
+  "inline-flex min-h-7 items-center gap-1.5 rounded-[6px] px-1.5 text-left",
   "text-[length:var(--fs-button)] font-semibold leading-tight text-muted-foreground",
   "transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
   "disabled:pointer-events-none disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60",
@@ -370,7 +370,7 @@ export function ClubFeedDiscussionComposer({
         <Button
           type="button"
           size="sm"
-          className="h-10 shrink-0 gap-1.5 rounded-lg px-3"
+          className="h-10 shrink-0 gap-1.5 px-3"
           disabled={!canSubmit}
           onClick={() => {
             textareaRef.current?.focus();

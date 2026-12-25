@@ -110,9 +110,10 @@ describe("BuilderWidgetNode - link całego widgetu", () => {
     expect(screen.getByRole("link", { name: "/kontakt" })).toBeInTheDocument();
   });
 
-  it("adres javascript: z bazy nie staje się klikalnym skryptem", () => {
-    render(wezel({ widget: zLinkiem({ url: "javascript:alert(1)", ariaLabel: "Link" }) }));
-    expect(screen.getByRole("link", { name: "Link" }).getAttribute("href")).toBe("#");
+  it.each(["javascript:alert(1)", "#", " "])("z adresu %j nie powstaje martwy link", (url) => {
+    render(wezel({ widget: zLinkiem({ url, ariaLabel: "Link" }) }));
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByTestId("tresc-w")).toBeInTheDocument();
   });
 
   it("widget bez linku nie dostaje nakładki", () => {

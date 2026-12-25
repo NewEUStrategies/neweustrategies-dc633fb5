@@ -59,7 +59,7 @@ export function PostFeedback({ postId, lang }: { postId: string; lang: "pl" | "e
               type="button"
               disabled={state === "busy"}
               onClick={() => void vote(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted hover:text-brand transition disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-border px-3 py-1.5 text-xs hover:bg-muted hover:text-brand transition disabled:opacity-60"
             >
               <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
               {c("yes")}
@@ -68,7 +68,7 @@ export function PostFeedback({ postId, lang }: { postId: string; lang: "pl" | "e
               type="button"
               disabled={state === "busy"}
               onClick={() => void vote(false)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted transition disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-border px-3 py-1.5 text-xs hover:bg-muted transition disabled:opacity-60"
             >
               <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
               {c("no")}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GripVertical, Move } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import type { Device } from "@/lib/builder/types";
 import "@/lib/i18n-builder";
 
@@ -9,6 +9,8 @@ interface Props {
   containerRef: React.RefObject<HTMLElement | null>;
   /** Currently selected widget id (single-selection). */
   widgetId: string | null;
+  /** Nazwa widgetu na uchwycie przenoszenia. */
+  name: string;
   /** Active builder device breakpoint. */
   device: Device;
   /** Commit the new height (px) for the given widget on the active device. */
@@ -20,6 +22,8 @@ interface Rect {
   top: number;
   width: number;
   height: number;
+  /** Szerokość kanwy - decyduje, od której strony zakotwiczyć etykietę. */
+  canvas: number;
 }
 
 interface CanvasScale {
@@ -29,6 +33,9 @@ interface CanvasScale {
 
 const MIN_H = 8;
 const MAX_H = 4000;
+const LABEL_HEIGHT = 24;
+/** Miejsce na nazwę i wymiary; bliżej prawego brzegu etykieta rośnie w lewo. */
+const LABEL_ROOM = 280;
 
 function escapeSelectorValue(value: string): string {
   if (typeof CSS !== "undefined" && typeof CSS.escape === "function") return CSS.escape(value);
@@ -36,18 +43,36 @@ function escapeSelectorValue(value: string): string {
 }
 
 type HandleKind = "top" | "bottom";
+const EDGES: readonly HandleKind[] = ["top", "bottom"];
+
+/** Tryb szerokości, którego sama liczba pikseli nie zdradza: „100%", „50%", „auto". */
+function widthMode(el: HTMLElement | null, width: number, scale: number): string {
+  const inline = el?.style.width.trim() ?? "";
+  if (inline.endsWith("%")) return inline;
+  if (/^(auto|fit-content|max-content)$/.test(inline)) return "auto";
+  if (/px\)?$/.test(inline)) return "";
+  const parent = el?.parentElement?.getBoundingClientRect().width ?? 0;
+  return parent > 0 && width / (parent / scale) < 0.98 ? "auto" : "100%";
+}
+
+/** Zabiera zaznaczenie edytorowi treści, inaczej zamiast przeciągania zaznaczałby się tekst. */
+function releaseEditor(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  window.getSelection()?.removeAllRanges();
+}
 
 /**
- * Elementor-style resize handles rendered as an absolutely-positioned overlay
- * on top of the currently selected widget in the builder canvas. Drag = live
- * height preview via inline style, drop = commit to the widget document. Both
- * the top and bottom edges are draggable; the badge in the corner shows the
- * current height and updates live while dragging.
+ * Ramka zaznaczonego widgetu: nazwa z uchwytem przenoszenia, wymiary i dwa
+ * uchwyty wysokości. Przeciąganie maluje podgląd wprost w DOM, a dopiero
+ * upuszczenie zapisuje wysokość w dokumencie.
+ *
+ * Sama nakładka przykrywa całą kanwę, więc nie może przyjmować wskaźnika -
+ * `data-builder-chrome` (które go przywraca) stoi wyłącznie na uchwytach.
  */
-export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }: Props) {
+export function WidgetResizeOverlay({ containerRef, widgetId, name, device, onResize }: Props) {
   const { t } = useTranslation();
   const [rect, setRect] = useState<Rect | null>(null);
-  const targetRef = useRef<HTMLElement | null>(null);
+  const [target, setTarget] = useState<HTMLElement | null>(null);
   const draggingRef = useRef<{
     kind: HandleKind;
     startY: number;
@@ -56,19 +81,19 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
   const [liveH, setLiveH] = useState<number | null>(null);
   const scaleRef = useRef<CanvasScale>({ x: 1, y: 1 });
 
-  // Locate the selected widget element + track its box.
+  // Przeniesiony widget dostaje nowy element DOM, więc szukamy go po każdym
+  // renderze kanwy - ze starym ramka zostawała w rogu z wymiarami 0 × 0.
+  useEffect(() => {
+    const selector = widgetId && `[data-widget-id="${escapeSelectorValue(widgetId)}"]`;
+    setTarget(
+      selector ? (containerRef.current?.querySelector<HTMLElement>(selector) ?? null) : null,
+    );
+  });
+
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || !widgetId) {
-      targetRef.current = null;
-      setRect(null);
-      return;
-    }
-    const el = container.querySelector<HTMLElement>(
-      `[data-widget-id="${escapeSelectorValue(widgetId)}"]`,
-    );
-    targetRef.current = el;
-    if (!el) {
+    const el = target;
+    if (!container || !el) {
       setRect(null);
       return;
     }
@@ -85,6 +110,7 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
         top: (r.top - parent.top) / safeScaleY,
         width: r.width / safeScaleX,
         height: r.height / safeScaleY,
+        canvas: container.offsetWidth,
       });
     };
     measure();
@@ -98,12 +124,12 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
       window.removeEventListener("scroll", measure, true);
       window.removeEventListener("resize", measure);
     };
-  }, [containerRef, widgetId, device]);
+  }, [containerRef, target, device]);
 
   const beginDrag = (kind: HandleKind) => (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    const el = targetRef.current;
+    const el = target;
     if (!el) return;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
     draggingRef.current = {
@@ -116,7 +142,7 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const state = draggingRef.current;
-    const el = targetRef.current;
+    const el = target;
     if (!state || !el) return;
     const delta = (e.clientY - state.startY) / scaleRef.current.y;
     // Top handle shrinks/grows in the opposite direction so dragging up
@@ -136,13 +162,14 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
         top: (r.top - parent.top) / scaleRef.current.y,
         width: r.width / scaleRef.current.x,
         height: r.height / scaleRef.current.y,
+        canvas: container.offsetWidth,
       });
     }
   };
 
   const finish = (e: React.PointerEvent<HTMLDivElement>) => {
     const state = draggingRef.current;
-    const el = targetRef.current;
+    const el = target;
     draggingRef.current = null;
     if (!state || !el || !widgetId) {
       setLiveH(null);
@@ -162,60 +189,23 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
 
   if (!rect || !widgetId) return null;
 
-  const dragging = liveH !== null;
-  const displayH = liveH ?? Math.round(rect.height);
-  const displayW = Math.round(rect.width);
-  // Detect width mode from the target element to label full/%/wrapped/px.
-  let widthMode: "full" | "percent" | "auto" | "px" = "full";
-  let widthModeLabel = "100%";
-  const el = targetRef.current;
-  if (el) {
-    const inline = el.style.width?.trim();
-    const computed = inline || getComputedStyle(el).width;
-    if (inline?.endsWith("%")) {
-      widthMode = "percent";
-      widthModeLabel = inline;
-    } else if (inline === "auto" || inline === "fit-content" || inline === "max-content") {
-      widthMode = "auto";
-      widthModeLabel = "auto";
-    } else if (inline && /px\)?$/.test(inline)) {
-      widthMode = "px";
-      widthModeLabel = `${displayW}px`;
-    } else {
-      // Fallback: compare to parent width to infer full vs wrapped.
-      const parentW = el.parentElement?.getBoundingClientRect().width ?? 0;
-      const ratio = parentW > 0 ? rect.width / (parentW / scaleRef.current.x) : 1;
-      if (ratio >= 0.98) {
-        widthMode = "full";
-        widthModeLabel = "100%";
-      } else {
-        widthMode = "auto";
-        widthModeLabel = "auto";
-      }
-    }
-    void computed;
-  }
-  const widthBadgeBg =
-    widthMode === "full"
-      ? "var(--brand,#ff6a00)"
-      : widthMode === "percent"
-        ? "#0ea5e9"
-        : widthMode === "px"
-          ? "#6366f1"
-          : "#10b981";
-  const handleBase =
-    "absolute z-[70] bg-[color:var(--brand,#ff6a00)] text-white shadow-md rounded-[3px] " +
-    "flex items-center justify-center select-none pointer-events-auto";
+  const height = liveH ?? Math.round(rect.height);
+  const width = Math.round(rect.width);
+  const mode = widthMode(target, rect.width, scaleRef.current.x);
+  const right = rect.canvas - rect.left - rect.width;
+  const side =
+    rect.canvas > 0 && rect.left + LABEL_ROOM > rect.canvas
+      ? { right: Math.max(0, right) }
+      : { left: Math.max(0, rect.left) };
 
   return (
     <div
       aria-hidden
-      data-builder-chrome
       className="pointer-events-none absolute inset-0"
       style={{ zIndex: 65 }}
+      onClick={(e) => e.stopPropagation()}
     >
-      {/* Selection frame. Inset the stroke so it never changes the measured
-          footprint or visually spills into an adjacent widget. */}
+      {/* Obrys do środka: nie zmienia zmierzonych wymiarów i nie wchodzi na sąsiada. */}
       <div
         className="absolute rounded-[3px]"
         style={{
@@ -224,167 +214,53 @@ export function WidgetResizeOverlay({ containerRef, widgetId, device, onResize }
           width: rect.width,
           height: rect.height,
           boxShadow:
-            "inset 0 0 0 2px var(--brand, #ff6a00), 0 0 0 1px color-mix(in oklab, var(--background) 65%, transparent)",
+            "inset 0 0 0 2px var(--brand), 0 0 0 1px color-mix(in oklab, var(--background) 65%, transparent)",
         }}
       />
-      {/* Width label chip — reflects actual mode (100% / %  / px / auto) */}
       <div
-        className="absolute rounded text-white text-[10px] font-semibold px-1.5 py-0.5 shadow-md pointer-events-none"
-        style={{
-          left: rect.left,
-          top: Math.max(0, rect.top - 20),
-          backgroundColor: widthBadgeBg,
-          lineHeight: 1.2,
-          letterSpacing: "0.02em",
-        }}
-        title={t("builder.resize.widthTitle", { width: displayW, mode: widthModeLabel })}
+        className="absolute flex h-5 gap-1 whitespace-nowrap text-[11px] font-medium leading-5"
+        style={{ ...side, top: Math.max(0, rect.top - LABEL_HEIGHT) }}
       >
-        W: {displayW}px · {widthModeLabel}
-      </div>
-      {/* Height label chip — always visible, updates live */}
-      <div
-        className="absolute rounded bg-[color:var(--brand,#ff6a00)] text-white text-[10px] font-semibold px-1.5 py-0.5 shadow-md pointer-events-none"
-        style={{
-          left: Math.max(0, rect.left + rect.width - 62),
-          top: Math.max(0, rect.top - 20),
-          lineHeight: 1.2,
-          letterSpacing: "0.02em",
-        }}
-      >
-        H: {displayH}px
-      </div>
-
-      {/* Top (height) handle */}
-      <div
-        role="slider"
-        aria-orientation="vertical"
-        aria-label={t("builder.resize.heightTopAria")}
-        aria-valuenow={displayH}
-        title={t("builder.resize.heightTitle", { height: displayH })}
-        onPointerDown={beginDrag("top")}
-        onPointerMove={onPointerMove}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-        className={`${handleBase} cursor-ns-resize`}
-        style={{
-          left: rect.left + rect.width / 2 - 22,
-          top: rect.top - 6,
-          width: 44,
-          height: 12,
-        }}
-      >
-        <span className="text-[10px] leading-none font-bold">═</span>
-      </div>
-      {/* Bottom (height) handle */}
-      <div
-        role="slider"
-        aria-orientation="vertical"
-        aria-label={t("builder.resize.heightBottomAria")}
-        aria-valuenow={displayH}
-        title={t("builder.resize.heightTitle", { height: displayH })}
-        onPointerDown={beginDrag("bottom")}
-        onPointerMove={onPointerMove}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-        className={`${handleBase} cursor-ns-resize`}
-        style={{
-          left: rect.left + rect.width / 2 - 22,
-          top: rect.top + rect.height - 6,
-          width: 44,
-          height: 12,
-        }}
-      >
-        <span className="text-[10px] leading-none font-bold">═</span>
-      </div>
-      {/* Move handles - stable grips for HTML5 drag-and-drop repositioning.
-          Text/rich widgets often have contenteditable inside them, which
-          steals pointerdown for caret placement and blocks a body-drag.
-          These handles carry data-widget-id so VisualCanvas' native
-          dragstart listener treats them identically to a drag started on
-          the widget itself. onMouseDownCapture blurs any active editor so
-          the browser starts a drag instead of a text selection. */}
-      {(() => {
-        const stealFocus = (e: React.MouseEvent) => {
-          const active = document.activeElement as HTMLElement | null;
-          if (active && active !== e.currentTarget && typeof active.blur === "function") {
-            active.blur();
-          }
-          const sel = window.getSelection?.();
-          sel?.removeAllRanges?.();
-        };
-        return (
-          <>
-            {/* Top-left move badge (Elementor-style) */}
-            <div
-              data-widget-id={widgetId}
-              data-builder-chrome
-              draggable
-              role="button"
-              aria-label={t("builder.resize.moveWidget")}
-              title={t("builder.resize.moveWidget")}
-              onMouseDownCapture={stealFocus}
-              className={`${handleBase} cursor-grab active:cursor-grabbing gap-1 px-1.5`}
-              style={{
-                left: Math.max(0, rect.left - 6),
-                top: Math.max(0, rect.top - 20),
-                height: 18,
-                minWidth: 34,
-              }}
-            >
-              <Move className="w-3 h-3" strokeWidth={2.5} />
-            </div>
-            {/* Right-middle vertical grip bar */}
-            <div
-              data-widget-id={widgetId}
-              data-builder-chrome
-              draggable
-              role="button"
-              aria-label={t("builder.resize.moveWidget")}
-              title={t("builder.resize.moveWidget")}
-              onMouseDownCapture={stealFocus}
-              className={`${handleBase} cursor-grab active:cursor-grabbing`}
-              style={{
-                left: rect.left + rect.width - 8,
-                top: rect.top + rect.height / 2 - 28,
-                width: 16,
-                height: 56,
-              }}
-            >
-              <GripVertical className="w-3.5 h-3.5" strokeWidth={2.5} />
-            </div>
-            {/* Left-middle vertical grip bar (mirror, easier reach on wide widgets) */}
-            <div
-              data-widget-id={widgetId}
-              data-builder-chrome
-              draggable
-              role="button"
-              aria-label={t("builder.resize.moveWidget")}
-              title={t("builder.resize.moveWidget")}
-              onMouseDownCapture={stealFocus}
-              className={`${handleBase} cursor-grab active:cursor-grabbing`}
-              style={{
-                left: Math.max(0, rect.left - 8),
-                top: rect.top + rect.height / 2 - 28,
-                width: 16,
-                height: 56,
-              }}
-            >
-              <GripVertical className="w-3.5 h-3.5" strokeWidth={2.5} />
-            </div>
-          </>
-        );
-      })()}
-      {dragging && (
         <div
-          className="absolute pointer-events-none rounded bg-[color:var(--brand,#ff6a00)] text-white text-[11px] font-semibold px-2 py-0.5 shadow-md"
+          data-builder-chrome
+          data-drag-widget-id={widgetId}
+          draggable
+          title={t("builder.resize.moveWidget")}
+          onMouseDownCapture={releaseEditor}
+          className="flex cursor-grab items-center gap-1 rounded-[6px] bg-brand pl-1 pr-1.5 text-brand-foreground shadow-sm active:cursor-grabbing"
+        >
+          <GripVertical className="size-3" />
+          {name}
+        </div>
+        <span className="rounded-[6px] bg-foreground px-1.5 tabular-nums text-background shadow-sm">
+          {width} × {height} px{mode && ` · ${mode}`}
+        </span>
+      </div>
+      {EDGES.map((edge) => (
+        <div
+          key={edge}
+          data-builder-chrome
+          data-resize-edge={edge}
+          title={t("builder.resize.heightTitle", { height })}
+          onPointerDown={beginDrag(edge)}
+          onPointerMove={onPointerMove}
+          onPointerUp={finish}
+          onPointerCancel={finish}
+          className="absolute flex h-4 w-12 cursor-ns-resize touch-none items-center justify-center"
           style={{
-            left: rect.left + rect.width / 2 - 34,
-            top: rect.top + rect.height + 10,
-            width: 68,
-            textAlign: "center",
+            left: rect.left + rect.width / 2 - 24,
+            top: rect.top + (edge === "top" ? 0 : rect.height) - 8,
           }}
         >
-          {displayH} px
+          <span className="h-1.5 w-8 rounded-full border border-background bg-brand shadow-sm" />
+        </div>
+      ))}
+      {liveH !== null && (
+        <div
+          className="absolute -translate-x-1/2 rounded-[6px] bg-foreground px-2 text-[11px] font-medium leading-5 tabular-nums text-background shadow-sm"
+          style={{ left: rect.left + rect.width / 2, top: rect.top + rect.height + 12 }}
+        >
+          {height} px
         </div>
       )}
     </div>

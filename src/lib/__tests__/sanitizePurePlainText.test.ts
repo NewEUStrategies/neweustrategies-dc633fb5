@@ -18,4 +18,13 @@ describe("htmlToPlainText - encje liczbowe spoza zakresu nie wywracają renderu"
     expect(htmlToPlainText("<ul><li>jeden</li><li>dwa</li></ul>")).toBe("• jeden\n• dwa");
     expect(htmlToPlainText("linia<br>druga")).toBe("linia\ndruga");
   });
+
+  it("nierówność zostaje tekstem, a znaczniki i komentarze znikają", () => {
+    expect(htmlToPlainText("Wzrost < 5% & spadek > 3%")).toBe("Wzrost < 5% & spadek > 3%");
+    expect(htmlToPlainText("a<5, b>3")).toBe("a<5, b>3");
+    expect(htmlToPlainText('<!DOCTYPE html><!-- a > b --><img src=x onerror="f()">Tekst')).toBe(
+      "Tekst",
+    );
+    expect(htmlToPlainText("<script>f()</script><SVG/onload=f()>x</SVG>")).toBe("f()x");
+  });
 });

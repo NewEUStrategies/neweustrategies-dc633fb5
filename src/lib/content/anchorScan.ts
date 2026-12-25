@@ -29,6 +29,13 @@ export const HEADING_SELECTOR = "h1, h2, h3, h4, h5";
 export const SECTION_LABEL_TITLE_CLASS = "cms-sl";
 
 /**
+ * Nagłówki poza spisem: etykiety sekcji oraz tytuły w `[data-toc-skip]`, które
+ * czytelnik widzi na zmianę (środek interaktywnego koła). Link do takiego tytułu
+ * prowadziłby do tekstu, którego akurat nie widać.
+ */
+const SKIPPED = `.${SECTION_LABEL_TITLE_CLASS}, [data-toc-skip] *`;
+
+/**
  * Kanoniczna kotwica nagłówka. Re-eksport, żeby konsumenci skanera (i test
  * parytetu międzysilnikowego) nie musieli znać ścieżki do `anchorSlug`.
  */
@@ -65,27 +72,33 @@ export interface ScanHeadingsOptions {
  * kanoniczną kotwicę.
  *
  * Kontrakt:
- *  - istniejące `id` (z SSR: silnik richtext / bloków) jest ZAWSZE zachowywane,
- *    więc już opublikowane linki działają bez zmian;
+ *  - istniejące `id` (z SSR: silnik richtext / bloków) jest zachowywane, więc już
+ *    opublikowane linki działają bez zmian. Wyjątek: `id`, które wcześniej na
+ *    stronie ma inny element (dwa widgety z treścią i taki sam nagłówek w obu).
+ *    Link i tak prowadził do tamtego, więc nagłówek dostaje własne, a poprzednie
+ *    zostaje w `data-anchor` dla odnośników z tego samego dokumentu
+ *    (`useScopedAnchorClicks`);
  *  - nowo nadane `id` są kanoniczne i deduplikowane wspólnym alokatorem
  *    (`tytul`, `tytul-2`, `tytul-3` - bez dawnego narastania `tytul-2-2`);
  *  - nowo nadane `id` nigdy nie przejmują identyfikatora istniejącego GDZIE
  *    INDZIEJ w dokumencie (np. `<main id="main">`) - id wewnątrz korzenia są
  *    zarezerwowane wprost, więc każde trafienie `getElementById` to kolizja
  *    zewnętrzna i alokator wydaje kolejny sufiks;
- *  - dla nagłówka, którego kanoniczna kotwica różni się od historycznej,
- *    dokładamy pusty `<span id="…">` jako alias, żeby stare `#kotwica` nadal
- *    trafiały w cel (te same aliasy emituje serwerowy silnik bloków).
+ *  - stara `#kotwica` (sprzed ujednolicenia) nadal trafia w cel, patrz
+ *    `revealLegacyAnchor`. Skaner nie dokłada nic do nagłówków, o które adres
+ *    strony nie pyta: mogą leżeć we fragmencie, którego React jeszcze nie
+ *    przejął, a obcy węzeł każe mu wyrzucić gotowy HTML i narysować go od nowa.
  */
 export function scanHeadings(
   root: HTMLElement,
   options: ScanHeadingsOptions = {},
 ): ScannedHeading[] {
   const doc = root.ownerDocument;
+  followLegacyAnchors(doc);
   const skipText = options.skipText?.trim().toLowerCase() ?? "";
   const nodes = Array.from(
     root.querySelectorAll<HTMLElement>(options.selector ?? HEADING_SELECTOR),
-  ).filter((node) => !node.classList.contains(SECTION_LABEL_TITLE_CLASS));
+  ).filter((node) => !node.matches(SKIPPED));
   const allocator = createAnchorAllocator();
   // Najpierw rezerwujemy WSZYSTKIE istniejące id (także nagłówków wykluczonych
   // i pomijanych), żeby kotwica nadana nagłówkowi bez id nie przechwyciła
@@ -106,14 +119,15 @@ export function scanHeadings(
     if (level === null) continue;
 
     let id = node.id;
-    if (!id) {
+    if (!id || (doc.getElementById(id) ?? node) !== node) {
+      if (id) node.dataset.anchor = id;
       id = allocator.allocate(text);
       while (doc.getElementById(id)) id = allocator.allocate(text);
       node.id = id;
-      ensureLegacyAliases(node, text, id);
     }
     out.push({ id, text, level });
   }
+  revealLegacyAnchor(doc);
   return out;
 }
 
@@ -122,19 +136,44 @@ function headingLevel(tagName: string): HeadingLevel | null {
   return n === 1 || n === 2 || n === 3 || n === 4 || n === 5 ? n : null;
 }
 
-/**
- * Dokleja niewidoczne kotwice aliasowe dla historycznych identyfikatorów tego
- * nagłówka. Idempotentne - `MutationObserver` re-skanuje treść przy każdym
- * doładowaniu, więc aliasy nie mogą się mnożyć.
- */
-function ensureLegacyAliases(node: HTMLElement, text: string, canonicalId: string): void {
-  const doc = node.ownerDocument;
-  for (const legacyId of legacyAnchorVariants(text)) {
-    if (legacyId === canonicalId || doc.getElementById(legacyId)) continue;
-    const alias = doc.createElement("span");
-    alias.id = legacyId;
-    alias.dataset.anchorAlias = canonicalId;
-    alias.setAttribute("aria-hidden", "true");
-    node.prepend(alias);
+/** Fragment z adresu strony, odkodowany; pusty napis, gdy go nie ma. */
+function requestedAnchor(doc: Document): string {
+  const raw = doc.defaultView?.location.hash.slice(1) ?? "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
   }
+}
+
+/**
+ * Adres wskazuje kotwicę, której dokument nie zna, a dawniej miał ją któryś
+ * nagłówek: dokłada na jego początku niewidoczny cel. Te same aliasy emituje
+ * od razu serwerowy silnik bloków. Zwraca nowy cel albo `null`.
+ */
+function revealLegacyAnchor(doc: Document): HTMLElement | null {
+  const wanted = requestedAnchor(doc);
+  if (!wanted || doc.getElementById(wanted)) return null;
+  const heading = Array.from(doc.querySelectorAll<HTMLElement>(HEADING_SELECTOR)).find(
+    (node) =>
+      node.id !== "" &&
+      !node.matches(SKIPPED) &&
+      legacyAnchorVariants((node.textContent ?? "").trim()).includes(wanted),
+  );
+  if (!heading) return null;
+  const alias = doc.createElement("span");
+  alias.id = wanted;
+  alias.dataset.anchorAlias = heading.id;
+  alias.setAttribute("aria-hidden", "true");
+  heading.prepend(alias);
+  return alias;
+}
+
+const followed = new WeakSet<Document>();
+
+/** Klik w link do dawnej kotwicy na otwartej stronie; jeden nasłuch na dokument. */
+function followLegacyAnchors(doc: Document): void {
+  if (followed.has(doc)) return;
+  followed.add(doc);
+  doc.defaultView?.addEventListener("hashchange", () => revealLegacyAnchor(doc)?.scrollIntoView());
 }

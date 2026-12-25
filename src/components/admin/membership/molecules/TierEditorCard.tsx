@@ -157,11 +157,11 @@ export function TierEditorCard({
                     />
                   )}
                 </LabeledField>
-                <label className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-2 text-[10px]">
+                <label className="flex items-center gap-2 rounded-[6px] border border-border/60 px-2 py-2 text-[10px]">
                   <Switch checked={draft.active} onCheckedChange={(v) => set({ active: v })} />
                   {tm("fields.active")}
                 </label>
-                <label className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-2 text-[10px]">
+                <label className="flex items-center gap-2 rounded-[6px] border border-border/60 px-2 py-2 text-[10px]">
                   <Switch
                     checked={draft.is_default}
                     onCheckedChange={(v) => set({ is_default: v })}

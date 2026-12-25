@@ -8,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { WidgetContent } from "@/lib/builder/types";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
 import { edgeTtlCache } from "@/lib/ssrCache";
+import { asNumInRange } from "@/lib/content-model/contentValue";
+import { siteMidnightMs } from "@/lib/events/countdown";
 
 export type Lang = "pl" | "en";
 
@@ -28,6 +30,11 @@ export interface EventListRow {
   capacity: number | null;
   cover_url: string | null;
   visibility: string;
+}
+
+/** Wiersz dla kanwy: status mowi redaktorowi, czy gosc juz to wydarzenie widzi. */
+export interface CanvasEventRow extends EventListRow {
+  status: string;
 }
 
 const EVENT_LIST_COLUMNS =
@@ -51,11 +58,6 @@ export interface EventsListInput {
 }
 
 const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
-const numOf = (v: unknown, fallback: number): number => {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : fallback;
-};
-
 function safeScope(raw: string): EventScope {
   return raw === "past" || raw === "all" ? raw : "upcoming";
 }
@@ -71,20 +73,27 @@ export function eventsListInput(c: WidgetContent): EventsListInput {
   return {
     scope: safeScope(strOf(c.scope)),
     kind: safeKind(strOf(c.kind)),
-    limit: Math.max(1, Math.min(50, Math.round(numOf(c.limit, 6)))),
+    limit: Math.round(asNumInRange(c.limit, 6, 1, 50)),
   };
 }
 
+/**
+ * Warunek PostgREST „jeszcze sie nie skonczylo" / „juz sie skonczylo". Bez
+ * `ends_at` wydarzenie trwa do konca dnia startu w strefie serwisu - ta sama
+ * regula co `eventEndMs`, z ktorej widok liczy etykiete „Trwa teraz".
+ */
+function endFilter(scope: "upcoming" | "past", nowMs: number): string {
+  const op = scope === "upcoming" ? "gt" : "lte";
+  const startOp = scope === "upcoming" ? "gte" : "lt";
+  const nowIso = new Date(nowMs).toISOString();
+  const todayIso = new Date(siteMidnightMs(nowMs)).toISOString();
+  return `ends_at.${op}.${nowIso},and(ends_at.is.null,starts_at.${startOp}.${todayIso})`;
+}
+
 async function fetchEventsListRows(input: EventsListInput): Promise<EventListRow[]> {
-  const nowIso = new Date().toISOString();
   let q = supabase.from("events").select(EVENT_LIST_COLUMNS).eq("status", "published");
-  if (input.scope === "upcoming") {
-    q = q.gte("starts_at", nowIso).order("starts_at", { ascending: true });
-  } else if (input.scope === "past") {
-    q = q.lt("starts_at", nowIso).order("starts_at", { ascending: false });
-  } else {
-    q = q.order("starts_at", { ascending: false });
-  }
+  if (input.scope !== "all") q = q.or(endFilter(input.scope, Date.now()));
+  q = q.order("starts_at", { ascending: input.scope === "upcoming" });
   if (input.kind) q = q.eq("kind", input.kind);
   const { data, error } = await q.limit(input.limit);
   if (error) throw error;
@@ -134,14 +143,14 @@ async function fetchEventById(eventId: string): Promise<EventListRow | null> {
  * Dostęp i tak rozstrzyga RLS ("events staff read"): gościowi to zapytanie
  * zwróci `null`, więc nawet wywołane poza panelem niczego nie odsłania.
  */
-async function fetchEventByIdAnyStatus(eventId: string): Promise<EventListRow | null> {
+async function fetchEventByIdAnyStatus(eventId: string): Promise<CanvasEventRow | null> {
   const { data, error } = await supabase
     .from("events")
-    .select(EVENT_LIST_COLUMNS)
+    .select(`${EVENT_LIST_COLUMNS}, status`)
     .eq("id", eventId)
     .maybeSingle();
   if (error) throw error;
-  return (data ?? null) as EventListRow | null;
+  return (data ?? null) as CanvasEventRow | null;
 }
 
 export const eventByIdForCanvasQueryOptions = (eventId: string) =>

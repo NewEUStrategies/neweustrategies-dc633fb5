@@ -5,7 +5,7 @@
 //  • rotate: cycles through a list of words in the highlighted spot.
 // Colors are split into two: `color` (static text - non-animated) and
 // `accentColor` (animated text + the shape stroke - duo tone).
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { hardenStyleCss } from "@/lib/sanitize";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
@@ -49,7 +49,7 @@ export const ANIMATED_SHAPES: { value: AnimatedHeadingShape; label: string }[] =
   { value: "none", label: "Brak" },
   { value: "underline", label: "Podkreślenie" },
   { value: "double-underline", label: "Podwójne podkreślenie" },
-  { value: "squiggle", label: "Squiggle (hero)" },
+  { value: "squiggle", label: "Fala" },
   { value: "scribble", label: "Odręczne podkreślenie" },
   { value: "curly", label: "Falisty" },
   { value: "zigzag", label: "Zygzak" },
@@ -59,22 +59,22 @@ export const ANIMATED_SHAPES: { value: AnimatedHeadingShape; label: string }[] =
   { value: "double-strike", label: "Podwójne przekreślenie" },
   { value: "x", label: "X" },
   { value: "framed", label: "Ramka" },
-  { value: "hover-line-1", label: "Hover: rozwijana ze środka" },
-  { value: "hover-line-2", label: "Hover: ze środka w 2 strony" },
-  { value: "hover-line-3", label: "Hover: od krawędzi do środka" },
-  { value: "hover-line-4", label: "Hover: skok w bok" },
-  { value: "hover-line-5", label: "Hover: punkt + linia" },
-  { value: "hover-line-6", label: "Hover: dwa segmenty" },
-  { value: "hover-line-7", label: "Hover: sprężyna" },
-  { value: "hover-line-8", label: "Hover: snap środek" },
-  { value: "hover-allsides-1", label: "Allsides: rogi po przekątnej" },
-  { value: "hover-allsides-2", label: "Allsides: z dwóch rogów" },
-  { value: "hover-allsides-3", label: "Allsides: ze środka boków" },
-  { value: "hover-allsides-4", label: "Allsides: spiralnie" },
-  { value: "hover-allsides-5", label: "Allsides: skręt naprzemienny" },
-  { value: "hover-allsides-6", label: "Allsides: 4 rogi (krótkie)" },
-  { value: "hover-allsides-7", label: "Allsides: dół + prawo" },
-  { value: "hover-allsides-8", label: "Allsides: rogi-segmenty" },
+  { value: "hover-line-1", label: "Ze środka" },
+  { value: "hover-line-2", label: "Ze środka w dwie strony" },
+  { value: "hover-line-3", label: "Od krawędzi do środka" },
+  { value: "hover-line-4", label: "Skok w bok" },
+  { value: "hover-line-5", label: "Punkt i linia" },
+  { value: "hover-line-6", label: "Dwa odcinki" },
+  { value: "hover-line-7", label: "Sprężyna" },
+  { value: "hover-line-8", label: "Szybko ze środka" },
+  { value: "hover-allsides-1", label: "Rogi po przekątnej" },
+  { value: "hover-allsides-2", label: "Z dwóch rogów" },
+  { value: "hover-allsides-3", label: "Ze środka boków" },
+  { value: "hover-allsides-4", label: "Spiralnie" },
+  { value: "hover-allsides-5", label: "Na przemian" },
+  { value: "hover-allsides-6", label: "Cztery krótkie rogi" },
+  { value: "hover-allsides-7", label: "Dół i prawy bok" },
+  { value: "hover-allsides-8", label: "Same rogi" },
 ];
 
 const ANIMATED_SHAPE_VALUES: readonly AnimatedHeadingShape[] = ANIMATED_SHAPES.map((s) => s.value);
@@ -140,6 +140,9 @@ const HOVER_LINE_PADDING = "0 0 1px";
 // tekstu poziome i pionowe kreski trafiały na różne piksele i „przecinały się"
 // w rogach. Border jednego elementu ma zawsze idealny, zeszlifowany narożnik
 // 90 stopni, a maska tylko odsłania kolejne fragmenty tej samej ramki.
+// Warianty 4 i 5: pozycja przeskakuje natychmiast po dorysowaniu boku (tak jak w oryginale:
+// background-position 0s .5s), nie animuje się. Wariant 8: cztery oderwane segmenty (2 poziome
+// 20x3, 2 pionowe 3x20) wędrują bez rozciągania do przeciwległych rogów i tam się łączą.
 const HOVER_ALLSIDES_CSS = `
 .ah-as { cursor: pointer; --ah-bw: var(--cms-underline-thickness, 2px); --ah-t: 0.3s; }
 .ah-as::before {
@@ -195,8 +198,6 @@ const HOVER_ALLSIDES_CSS = `
   mask-size: var(--d, 0) var(--ah-bw), var(--ah-bw) var(--d, 0), var(--d, 0) var(--ah-bw), var(--ah-bw) var(--d, 0);
 }
 .allsides-4:hover::before { --d: 100%; --p: 0%; }
-/* Warianty 4 i 5: pozycja przeskakuje natychmiast po dorysowaniu boku
-   (tak jak w oryginale: background-position 0s .5s), nie animuje się. */
 .allsides-4::before, .allsides-5::before {
   transition:
     -webkit-mask-size var(--ah-t) ease-out,
@@ -231,9 +232,6 @@ const HOVER_ALLSIDES_CSS = `
   mask-size: var(--p, 50%) var(--ah-bw), var(--ah-bw) var(--d, 0), var(--p, 50%) var(--ah-bw), var(--ah-bw) var(--d, 0);
 }
 .allsides-7:hover::before { --d: 100%; --p: 100%; }
-/* Wariant 8: cztery oderwane segmenty (2 poziome 20x3, 2 pionowe 3x20)
-   wędrują - bez rozciągania - do przeciwległych rogów i tam się łączą.
-   Wszystkie animują pozycję w tym samym czasie. */
 .allsides-8::before {
   -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
   mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
@@ -250,10 +248,10 @@ const HOVER_ALLSIDES_CSS = `
 `;
 
 export const ANIMATED_MODES: { value: AnimatedHeadingMode; label: string }[] = [
-  { value: "highlight", label: "Wyróżnione słowo" },
-  { value: "rotate", label: "Rotujące słowa" },
-  { value: "hover-underline", label: "Hover - podkreślenie" },
-  { value: "hover-allsides", label: "Hover - ramka (allsides)" },
+  { value: "highlight", label: "rysowany kształt" },
+  { value: "rotate", label: "zmieniające się teksty" },
+  { value: "hover-underline", label: "podkreślenie po najechaniu" },
+  { value: "hover-allsides", label: "ramka po najechaniu" },
 ];
 
 export interface AnimatedHeadingConfig {
@@ -274,7 +272,8 @@ export interface AnimatedHeadingConfig {
   delayMs?: number; // initial delay
   loop?: boolean; // for shape: replay; for rotate: cycle infinitely
   tag?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-  align?: "left" | "center" | "right";
+  /** `inherit`: wiersze układa ramka widgetu („Wyrównanie zawartości”). */
+  align?: "left" | "center" | "right" | "inherit";
   // Hiperłącza per segment nagłówka (własny URL lub encja platformy:
   // wpis, strona, kategoria, tag, plik mediów).
   /** Link obejmujący cały nagłówek - wyklucza linki per segment. */
@@ -796,7 +795,11 @@ export function AnimatedHeadingRender({
 
   // Re-key the shape animation when the rotating word changes so the SVG
   // re-draws for each new word.
-  const animKey = mode === "rotate" ? `r-${wIdx}` : "h-0";
+  // Czas i pętla stoją w regułach `@keyframes`, a te są globalne dla strony:
+  // bez identyfikatora egzemplarza ostatni nagłówek narzucał tempo wszystkim.
+  const instanceId = useId().replace(/[^\w-]/g, "");
+  const wordKey = mode === "rotate" ? `r-${wIdx}` : "h-0";
+  const animKey = `${wordKey}-${instanceId}`;
 
   const animatedText = mode === "rotate" ? (words[wIdx] ?? "") : (config.highlight ?? "");
 
@@ -859,7 +862,7 @@ export function AnimatedHeadingRender({
         </span>
       ) : null}
       <span
-        key={animKey}
+        key={wordKey}
         ref={shapeHostRef}
         className={hoverClass}
         style={{

@@ -7,7 +7,6 @@ import i18n from "./i18n";
 
 export const memberProfilePl = {
   memberProfile: {
-    breadcrumb: "Osoby",
     gateTitle: "Profil widoczny po zalogowaniu",
     gateBody: "Profile członków społeczności widzą wyłącznie zalogowane osoby.",
     notFoundTitle: "Nie znaleziono profilu",
@@ -29,7 +28,6 @@ export const memberProfilePl = {
 
 export const memberProfileEn: typeof memberProfilePl = {
   memberProfile: {
-    breadcrumb: "People",
     gateTitle: "Profile visible after signing in",
     gateBody: "Community member profiles are visible to signed-in people only.",
     notFoundTitle: "Profile not found",

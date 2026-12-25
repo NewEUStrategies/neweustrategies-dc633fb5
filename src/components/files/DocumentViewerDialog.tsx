@@ -45,7 +45,7 @@ export function DocumentViewerDialog({
         {file !== null ? (
           <>
             <header className="flex shrink-0 items-center gap-3 border-b border-border bg-background/95 px-4 py-3 pr-12 sm:px-5">
-              <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+              <span className="shrink-0 rounded-[6px] bg-primary/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
                 {fileLabel(file.name, file.mime)}
               </span>
               <div className="min-w-0 flex-1">

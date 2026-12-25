@@ -3,7 +3,7 @@
 // social pobierane są z biblioteki (icon_library) z fallbackiem do Lucide.
 import { useRef, useState, type CSSProperties } from "react";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl, sanitizeHtml } from "@/lib/sanitize";
+import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AppLink } from "@/components/atoms/AppLink";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
@@ -11,7 +11,9 @@ import { XIcon } from "@/components/atoms/XIcon";
 import { Facebook, Linkedin, Globe, User as UserIcon, Instagram, Youtube } from "@/lib/lucide-shim";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
+import { asNum, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { getStr, type Lang } from "./frame";
+import { RichText } from "./RichText";
 
 type SocialKey = "x" | "facebook" | "linkedin" | "instagram" | "youtube" | "website";
 
@@ -33,13 +35,24 @@ const SOCIAL_LABEL: Record<SocialKey, string> = {
   website: "Website",
 };
 
+/**
+ * Kafelek dobiera treść do WŁASNEJ szerokości, nie do szerokości okna: karta na
+ * całą szerokość telefonu pokazuje tyle samo co karta w kolumnie na komputerze.
+ * Ekran dotykowy nie ma najechania, więc podpis stoi na nim od razu.
+ */
+const CARD_CSS =
+  ".cms-team-member{container-type:inline-size}" +
+  "@container (width<12rem){.cms-team-member [data-more]{display:none}" +
+  ".cms-team-member [data-who]{padding:6px 4px}" +
+  ".cms-team-member [data-who]>*{text-transform:none;letter-spacing:0;overflow-wrap:anywhere}}" +
+  "@media (hover:none){.cms-team-member [data-who]{opacity:1;translate:none;background:linear-gradient(transparent,rgb(0 0 0/.75))}}";
+
 function localized(c: Record<string, unknown>, key: string, lang: Lang): string {
-  const v =
-    (c[`${key}_${lang}`] as unknown) ??
-    (c[`${key}_pl`] as unknown) ??
-    (c[`${key}_en`] as unknown) ??
-    c[key];
-  return typeof v === "string" ? v : "";
+  // Klucz bez języka to najstarsze zapisy; pola dwujęzyczne mają pierwszeństwo,
+  // także wyczyszczone.
+  return c[`${key}_pl`] === undefined && c[`${key}_en`] === undefined
+    ? asStr(c[key])
+    : pickI18n(c, key, lang);
 }
 
 export function TeamMemberWidget({
@@ -58,13 +71,14 @@ export function TeamMemberWidget({
 
   const photo = safeImageUrl(getStr(c, "photo") || getStr(c, "image"));
   const name = getStr(c, "name");
+  const cardName = name || (lang === "pl" ? "Członek zespołu" : "Team member");
   const position = localized(cRaw, "position", lang);
   const programLabel = localized(cRaw, "programLabel", lang);
-  const bio = sanitizeHtml(localized(cRaw, "bio", lang));
+  const bio = localized(cRaw, "bio", lang);
   const email = getStr(c, "email");
   const phone = getStr(c, "phone");
   const authorSlug = getStr(c, "authorSlug");
-  const overlayAlpha = Math.min(1, Math.max(0, Number(cRaw.overlayAlpha) || 0.55));
+  const overlayAlpha = Math.min(1, Math.max(0, asNum(cRaw.overlayAlpha, 0.55)));
   const accent = getStr(c, "accentColor") || "var(--brand)";
 
   const socials: Array<{ key: SocialKey; url: string }> = (
@@ -96,11 +110,12 @@ export function TeamMemberWidget({
 
   return (
     <>
+      <style>{CARD_CSS}</style>
       <button
         ref={triggerRef}
         type="button"
         onClick={openModal}
-        aria-label={name || "Team member"}
+        aria-label={cardName}
         className="cms-team-member group relative block w-full overflow-hidden rounded-xl border border-border/40 bg-[color:var(--surface-2,#0b1220)] text-white text-left aspect-[3/4] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/60"
         style={cardStyle}
         data-team-member-id={node.id}
@@ -124,45 +139,57 @@ export function TeamMemberWidget({
         {!photo && (
           <span
             aria-hidden
+            data-icon-inherit=""
             className="absolute inset-0 flex items-center justify-center text-white/30"
           >
             <UserIcon className="h-16 w-16" />
           </span>
         )}
         {programLabel && (
-          <span className="absolute inset-x-0 top-4 hidden text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85 sm:block">
+          <span
+            data-more
+            className="absolute inset-x-0 top-4 px-2 text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85"
+          >
             {programLabel}
           </span>
         )}
-        {/* Hover-only identity block: name, position, social icons */}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 sm:gap-2 p-2 sm:p-4 text-center opacity-0 translate-y-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0">
+        {/* Podpis: imię, stanowisko, ikony profili - po najechaniu, a na ekranie dotykowym zawsze. */}
+        <span
+          data-who
+          className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4 text-center opacity-0 translate-y-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0"
+        >
           {name && (
-            <span className="block font-display text-[10px] sm:text-lg font-bold uppercase leading-tight tracking-wide">
+            <span
+              className="block font-display font-bold uppercase leading-tight tracking-wide"
+              style={{ fontSize: "clamp(10px, 8cqi, 18px)" }}
+            >
               {name}
             </span>
           )}
           {position && (
             <span
-              className="hidden text-xs font-semibold uppercase tracking-widest sm:block"
+              data-more
+              className="text-xs font-semibold uppercase tracking-widest"
               style={{ color: accent }}
             >
               {position}
             </span>
           )}
           {socials.length > 0 && (
-            <span className="mt-0.5 sm:mt-1 hidden sm:flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+            <span data-more className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
               {socials.map(({ key }) => {
                 const Fallback = SOCIAL_FALLBACK[key];
                 return (
                   <span
                     key={key}
                     aria-hidden
-                    className="inline-flex h-5 w-5 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-white/15 backdrop-blur-sm text-white"
+                    data-icon-inherit=""
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-white/15 backdrop-blur-sm text-white"
                   >
                     <BrandIcon
                       name={key}
                       fallback={Fallback}
-                      className="h-3 w-3 sm:h-3.5 sm:w-3.5"
+                      className="h-3.5 w-3.5"
                       alt={SOCIAL_LABEL[key]}
                     />
                   </span>
@@ -184,7 +211,7 @@ export function TeamMemberWidget({
             triggerRef.current?.focus();
           }}
         >
-          <DialogTitle className="sr-only">{name || "Team member"}</DialogTitle>
+          <DialogTitle className="sr-only">{cardName}</DialogTitle>
           <DialogDescription className="sr-only">
             {position || (lang === "pl" ? "Karta osoby" : "Team member card")}
           </DialogDescription>
@@ -263,7 +290,7 @@ export function TeamMemberWidget({
                         target="_blank"
                         rel="noreferrer noopener"
                         aria-label={SOCIAL_LABEL[key]}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground/80 transition-colors hover:border-[color:var(--brand)]/50 hover:text-[color:var(--brand)]"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-border bg-muted/60 text-foreground/80 transition-colors hover:border-[color:var(--brand)]/50 hover:text-[color:var(--brand)]"
                       >
                         <BrandIcon
                           name={key}
@@ -278,9 +305,9 @@ export function TeamMemberWidget({
               )}
 
               {bio && (
-                <div
+                <RichText
+                  html={bio}
                   className="cms-post-content prose prose-sm max-w-none text-foreground/90"
-                  dangerouslySetInnerHTML={{ __html: bio }}
                 />
               )}
 

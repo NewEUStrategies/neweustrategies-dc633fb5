@@ -1107,7 +1107,7 @@ describe("ThemeOptionsPane - przyciski i pola tekstowe", () => {
     expect(doc.text_fields).toEqual({
       style: "filled",
       radius: 0,
-      height: 40,
+      height: 35,
       border_width: 2,
       focus_ring: "none",
       focus_ring_width: 0,

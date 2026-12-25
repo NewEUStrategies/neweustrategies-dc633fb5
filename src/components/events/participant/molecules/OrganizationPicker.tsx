@@ -298,7 +298,6 @@ export function OrganizationPicker({ value, companyId, onChange, label }: Props)
                 org.logo_url.trim() !== "" ? (
                   <Button
                     type="button"
-                    size="sm"
                     variant="ghost"
                     onClick={() => setOrg((prev) => ({ ...prev, logo_url: "" }))}
                   >

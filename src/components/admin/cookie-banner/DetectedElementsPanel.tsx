@@ -44,7 +44,7 @@ export function DetectedElementsPanel() {
         <button
           type="button"
           onClick={scan}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border text-xs hover:bg-muted transition-colors"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] border border-border text-xs hover:bg-muted transition-colors"
         >
           <RefreshCw className="size-3.5" aria-hidden />
           {t("adminCookieBanner.detected.rescan")}
@@ -85,7 +85,7 @@ export function DetectedElementsPanel() {
                         <td className="px-3 py-2 [overflow-wrap:anywhere]">
                           {item.name}
                           {item.auto && (
-                            <span className="ml-1 rounded bg-brand/15 px-1 py-0.5 font-sans text-[9px] uppercase text-brand">
+                            <span className="ml-1 rounded-[6px] bg-brand/15 px-1 py-0.5 font-sans text-[9px] uppercase text-brand">
                               {t("adminCookieBanner.detected.autoBadge")}
                             </span>
                           )}

@@ -544,7 +544,7 @@ function PagesList() {
               type="date"
               value={trashFrom}
               onChange={(e) => setTrashFrom(e.target.value)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
           <div className="flex flex-col">
@@ -555,7 +555,7 @@ function PagesList() {
               type="date"
               value={trashTo}
               onChange={(e) => setTrashTo(e.target.value)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
         </div>

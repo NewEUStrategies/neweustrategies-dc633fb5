@@ -137,14 +137,14 @@ export function TimeRangeFilter({ value, onChange, className }: TimeRangeFilterP
 
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
-      <div className="inline-flex rounded-md border border-border bg-background p-0.5">
+      <div className="inline-flex rounded-[6px] border border-border bg-background p-0.5">
         {PRESETS.map((p) => (
           <button
             key={p.id}
             type="button"
             onClick={() => onChange(buildPresetRange(p.id))}
             className={cn(
-              "px-2.5 h-7 text-xs font-medium rounded-sm transition-colors",
+              "px-2.5 h-7 text-xs font-medium rounded-md transition-colors",
               value.presetId === p.id
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted",

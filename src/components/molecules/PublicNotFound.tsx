@@ -67,10 +67,10 @@ export function PublicNotFound() {
         </div>
 
         <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
-          <Button asChild className="rounded-[6px]">
+          <Button asChild>
             <a href={href.home}>{copy.goHome}</a>
           </Button>
-          <Button asChild variant="outline" className="rounded-[6px]">
+          <Button asChild variant="outline">
             <a href={href.contact}>{copy.contactSupport}</a>
           </Button>
         </div>

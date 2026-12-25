@@ -1,9 +1,6 @@
 // Jedno źródło prawdy dla kolorystyki widgetu „Ikony social".
 //
-// Te same wartości zasilają:
-//  - renderer (podgląd w builderze ORAZ strona publiczna - ten sam komponent),
-//  - panel właściwości, który pokazuje FAKTYCZNIE użyty kolor zamiast pustego
-//    pola „dziedziczy z global colors" (osobno dla light i dark mode).
+// Czyta je renderer - ten sam komponent w edytorze i na stronie publicznej.
 //
 // To są kolory MAREK ZEWNĘTRZNYCH - świadomie nie są tokenami naszego motywu.
 
@@ -18,21 +15,6 @@ export const SOCIAL_OFFICIAL_COLOR: Record<string, string> = {
   instagram: "#E4405F",
   linkedin: "#0A66C2",
   spotify: "#1DB954",
-};
-
-/**
- * Kolor ikony realnie wyrenderowany w stanie spoczynku, per tryb.
- * Light mode rozjaśnia kolor marki (czytelność na jasnym tle), dark mode
- * zostawia surowy kolor. Newsletter to nasza marka - token `--brand`.
- */
-export const SOCIAL_IDLE_ICON_COLOR: Record<string, { light: string; dark: string }> = {
-  facebook: { light: "#7BB0F8", dark: "#1877F2" },
-  x: { light: "#9E9E9E", dark: "#FFFFFF" },
-  youtube: { light: "#FF9E99", dark: "#FF0000" },
-  instagram: { light: "#F09BAA", dark: "#E4405F" },
-  linkedin: { light: "#74AAE3", dark: "#0A66C2" },
-  spotify: { light: "#87E3AC", dark: "#1DB954" },
-  newsletter: { light: "var(--brand)", dark: "#FFFFFF" },
 };
 
 /** Stopnie gradientu hoveru per platforma (od / do). */
@@ -72,11 +54,4 @@ export function socialBrandGradient(key: string): string | undefined {
     return `linear-gradient(135deg, ${stops.from} 0%, color-mix(in oklab, var(--brand) 40%, #0F0C0A) 52%, ${stops.to} 100%)`;
   }
   return `linear-gradient(135deg, ${stops.from} 0%, ${stops.to} 100%)`;
-}
-
-/** Podpis „faktyczny kolor" pokazywany w panelu (light / dark). */
-export function socialIdleColorHint(key: string): string {
-  const tone = ownEntry(SOCIAL_IDLE_ICON_COLOR, key);
-  if (!tone) return "";
-  return `light: ${tone.light} - dark: ${tone.dark}`;
 }

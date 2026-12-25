@@ -13,7 +13,6 @@ export const directMessagePl = {
     tooltipEnabled: "Rozpocznij bezpośrednią rozmowę",
     tooltipLocked: "Wymaga wyższego planu subskrypcji",
     tooltipBusy: "Otwieram rozmowę…",
-    signInRequired: "Zaloguj się, aby napisać do tej osoby.",
     startError: "Nie udało się otworzyć rozmowy. Spróbuj ponownie.",
 
     upgrade: {
@@ -40,7 +39,6 @@ export const directMessageEn = {
     tooltipEnabled: "Start a direct conversation",
     tooltipLocked: "Requires a higher subscription plan",
     tooltipBusy: "Opening chat…",
-    signInRequired: "Sign in to message this person.",
     startError: "Could not open the conversation. Please try again.",
 
     upgrade: {

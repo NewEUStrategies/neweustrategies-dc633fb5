@@ -75,7 +75,7 @@ export function TierMarketingCard({
     <Card
       className={`overflow-hidden rounded-md border transition-colors ${
         draft.highlight
-          ? "border-primary/60 shadow-[0_10px_30px_-20px_hsl(var(--primary)/0.6)] ring-1 ring-primary/25"
+          ? "border-primary/60 shadow-[0_10px_30px_-20px_var(--primary)] ring-1 ring-primary/25"
           : "border-border/70"
       }`}
     >

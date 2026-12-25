@@ -1,4 +1,6 @@
 // Publiczne renderery dla Phase 4 batch 10 (prezentacyjne).
+import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { linkHref } from "@/lib/content/linkAddress";
 import { htmlToPlainText } from "@/lib/sanitize";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -6,51 +8,16 @@ import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
 import { useRevealOnScroll, type RevealState } from "@/hooks/useRevealOnScroll";
 import { AppLink } from "@/components/atoms/AppLink";
-import {
-  Star,
-  Heart,
-  Zap,
-  Shield,
-  Trophy,
-  Rocket,
-  Sparkles,
-  Check,
-  Clock,
-  Globe,
-  Users,
-  Award,
-  Gem,
-  Flame,
-  Leaf,
-  Target,
-  ChevronRight,
-  type LucideIcon,
-} from "lucide-react";
+import { Star, Check, ChevronRight } from "lucide-react";
 import { clampAnimationMs, STATS_COUNTER_DURATION_RANGE } from "@/lib/blocks/animationRanges";
+import { planGrid } from "@/lib/content-model/planGrid";
+import { fitColumns, tileGrid } from "@/lib/content-model/tileGrid";
+import { blockIcon } from "./blockIcons";
 import { BlockSliderArrow } from "./BlockSliderArrow";
 import "@/lib/i18n-public";
 
 /** Język treści bloku - napisy interfejsu idą w nim, nie w języku panelu. */
 type Lang = "pl" | "en";
-
-const ICON_MAP: Record<string, LucideIcon> = {
-  star: Star,
-  heart: Heart,
-  zap: Zap,
-  shield: Shield,
-  trophy: Trophy,
-  rocket: Rocket,
-  sparkles: Sparkles,
-  check: Check,
-  clock: Clock,
-  globe: Globe,
-  users: Users,
-  award: Award,
-  gem: Gem,
-  flame: Flame,
-  leaf: Leaf,
-  target: Target,
-};
 
 // ===== Icon Box =====
 
@@ -73,7 +40,9 @@ export function IconBoxView({
   align = "center",
   cls,
 }: IconBoxProps) {
-  const Icon = ICON_MAP[icon] ?? Star;
+  const hasLink = href && linkLabel;
+  if (!title && !description && !hasLink) return null;
+  const Icon = blockIcon(icon);
   const isCenter = align === "center";
   return (
     <div
@@ -93,9 +62,11 @@ export function IconBoxView({
       </div>
       {title ? <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3> : null}
       {description ? (
-        <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+        <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+          {description}
+        </p>
       ) : null}
-      {href && linkLabel ? (
+      {hasLink ? (
         <AppLink
           href={href}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary mt-3 hover:underline"
@@ -216,26 +187,26 @@ export function StatsCounterView({
   const durationMs = clampAnimationMs(duration, STATS_COUNTER_DURATION_RANGE);
   const parsed: StatItemLite[] = useMemo(() => {
     if (!Array.isArray(items)) return [];
-    return items.map((i) => {
-      const o = (i ?? {}) as Record<string, Json>;
-      const value = String(o.value ?? "");
-      return {
-        value,
-        label: String(o.label ?? ""),
-        suffix: String(o.suffix ?? ""),
-        countable: parseCountable(value),
-      };
-    });
+    return items
+      .map((i) => {
+        const o = (i ?? {}) as Record<string, Json>;
+        const value = displayText(o.value);
+        return {
+          value,
+          label: displayText(o.label),
+          suffix: displayText(o.suffix),
+          countable: parseCountable(value),
+        };
+      })
+      .filter(hasContent);
   }, [items]);
   const { ref, state } = useRevealOnScroll<HTMLDivElement>(true);
   if (parsed.length === 0) return null;
   return (
     <div
       ref={ref}
-      className={[
-        "grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 text-center",
-        cls ?? "",
-      ].join(" ")}
+      className={`grid gap-6 text-center ${cls ?? ""}`}
+      style={fitColumns(Math.min(4, parsed.length), 140)}
     >
       {parsed.map((it, idx) => {
         const c = it.countable;
@@ -278,16 +249,18 @@ interface TestimonialLite {
 
 function parseTestimonials(items: Json[] | undefined): TestimonialLite[] {
   if (!Array.isArray(items)) return [];
-  return items.map((i) => {
-    const o = (i ?? {}) as Record<string, Json>;
-    return {
-      quote: String(o.quote ?? ""),
-      author: String(o.author ?? ""),
-      role: String(o.role ?? ""),
-      avatar: String(o.avatar ?? ""),
-      rating: Math.max(0, Math.min(5, Number(o.rating ?? 0))),
-    };
-  });
+  return items
+    .map((i) => {
+      const o = (i ?? {}) as Record<string, Json>;
+      return {
+        quote: displayText(o.quote),
+        author: displayText(o.author),
+        role: displayText(o.role),
+        avatar: displayText(o.avatar),
+        rating: Math.max(0, Math.min(5, Number(o.rating ?? 0) || 0)),
+      };
+    })
+    .filter(hasContent);
 }
 
 function TestimonialCard({ t, ratingLabel }: { t: TestimonialLite; ratingLabel: string }) {
@@ -310,7 +283,7 @@ function TestimonialCard({ t, ratingLabel }: { t: TestimonialLite; ratingLabel: 
           ))}
         </div>
       ) : null}
-      <blockquote className="text-sm text-foreground leading-relaxed flex-1">
+      <blockquote className="text-sm text-foreground leading-relaxed flex-1 whitespace-pre-line">
         {t.quote ? `"${t.quote}"` : null}
       </blockquote>
       {t.author || t.avatar ? (
@@ -389,7 +362,7 @@ export function TestimonialsView({ items, layout = "grid", lang = "pl", cls }: T
   }
 
   return (
-    <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${cls ?? ""}`}>
+    <div {...tileGrid(Math.min(3, parsed.length), 208)} className={`grid gap-4 ${cls ?? ""}`}>
       {parsed.map((t, i) => (
         <TestimonialCard key={i} t={t} ratingLabel={ratingLabel(t.rating)} />
       ))}
@@ -424,34 +397,22 @@ function readFeatures(raw: Json | undefined): string[] {
 
 function parsePlans(raw: Json[] | undefined): PricingPlanLite[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((i) => {
-    const o = (i ?? {}) as Record<string, Json>;
-    const feats = readFeatures(o.features);
-    return {
-      name: String(o.name ?? ""),
-      price: String(o.price ?? ""),
-      period: String(o.period ?? ""),
-      description: String(o.description ?? ""),
-      features: feats,
-      ctaLabel: String(o.ctaLabel ?? ""),
-      ctaHref: String(o.ctaHref ?? ""),
-      featured: o.featured === true,
-    };
-  });
+  return raw
+    .map((i) => {
+      const o = (i ?? {}) as Record<string, Json>;
+      return {
+        name: displayText(o.name),
+        price: displayText(o.price),
+        period: displayText(o.period),
+        description: displayText(o.description),
+        features: readFeatures(o.features),
+        ctaLabel: displayText(o.ctaLabel),
+        ctaHref: linkHref(o.ctaHref),
+        featured: o.featured === true,
+      };
+    })
+    .filter(hasContent);
 }
-
-/**
- * Kolumny siatki cennika jako PEŁNE literały. Tailwind generuje tylko klasy,
- * które znajdzie dosłownie w źródłach - `md:grid-cols-${n}` składane w runtime
- * działało wyłącznie dlatego, że te same klasy przypadkiem stały gdzieś
- * indziej w kodzie; ich usunięcie tam po cichu łamałoby cennik.
- */
-const PRICING_COLS_CLS: Record<number, string> = {
-  1: "md:grid-cols-1",
-  2: "md:grid-cols-2",
-  3: "md:grid-cols-3",
-  4: "md:grid-cols-4",
-};
 
 interface PricingProps {
   plans?: Json[];
@@ -463,9 +424,8 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
   const { t } = useTranslation();
   const parsed = useMemo(() => parsePlans(plans), [plans]);
   if (parsed.length === 0) return null;
-  const colsCls = PRICING_COLS_CLS[Math.min(parsed.length, 4)];
   return (
-    <div className={`grid gap-4 ${colsCls} ${cls ?? ""}`}>
+    <div className={`grid gap-4 ${cls ?? ""}`} style={planGrid(parsed.length)}>
       {parsed.map((p, idx) => {
         const featured = p.featured;
         return (
@@ -473,18 +433,18 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
             key={idx}
             className={[
               "relative rounded-2xl border p-6 flex flex-col bg-card transition-shadow",
-              featured ? "border-primary shadow-lg md:scale-[1.03]" : "border-border",
+              featured ? "border-primary shadow-lg" : "border-border",
             ].join(" ")}
           >
             {featured ? (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold uppercase tracking-wide">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-[6px] bg-primary text-primary-foreground text-[10px] font-semibold uppercase tracking-wide">
                 {t("blocksUi.pricingFeatured", { lng: lang })}
               </div>
             ) : null}
             {p.name ? (
               <div className="text-sm font-semibold text-muted-foreground">{p.name}</div>
             ) : null}
-            <div className="mt-3 flex items-baseline gap-1">
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-1">
               <span className="text-3xl font-bold text-foreground">{p.price}</span>
               {p.period ? <span className="text-sm text-muted-foreground">{p.period}</span> : null}
             </div>
@@ -494,7 +454,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
               </p>
             ) : null}
             {p.features.length > 0 ? (
-              <ul className="mt-4 space-y-2 text-sm text-foreground flex-1">
+              <ul role="list" className="not-prose mt-4 space-y-2 text-sm text-foreground flex-1">
                 {p.features.map((f, i) => (
                   <li key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 mt-0.5 text-primary shrink-0" aria-hidden />
@@ -509,7 +469,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
               <AppLink
                 href={p.ctaHref}
                 className={[
-                  "mt-6 inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+                  "cms-button mt-6 inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-colors",
                   featured
                     ? "bg-primary text-primary-foreground hover:bg-primary/90"
                     : "border border-border text-foreground hover:bg-muted",
@@ -556,18 +516,23 @@ const TIMELINE_DATE_CLS = "block text-xs font-semibold uppercase tracking-wide t
 export function TimelineView({ items, cls }: TimelineProps) {
   const parsed: TimelineLite[] = useMemo(() => {
     if (!Array.isArray(items)) return [];
-    return items.map((i) => {
-      const o = (i ?? {}) as Record<string, Json>;
-      return {
-        date: String(o.date ?? ""),
-        title: String(o.title ?? ""),
-        description: String(o.description ?? ""),
-      };
-    });
+    return items
+      .map((i) => {
+        const o = (i ?? {}) as Record<string, Json>;
+        return {
+          date: displayText(o.date),
+          title: displayText(o.title),
+          description: displayText(o.description),
+        };
+      })
+      .filter(hasContent);
   }, [items]);
   if (parsed.length === 0) return null;
   return (
-    <ol className={`relative border-l-2 border-border ml-3 space-y-6 ${cls ?? ""}`}>
+    <ol
+      role="list"
+      className={`not-prose relative border-l-2 border-border ml-3 space-y-6 ${cls ?? ""}`}
+    >
       {parsed.map((it, idx) => (
         <li key={idx} className="ml-5">
           <span

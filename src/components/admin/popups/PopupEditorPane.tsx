@@ -22,7 +22,12 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Save } from "@/lib/lucide-shim";
 import type { BuilderDocument } from "@/lib/builder/types";
-import { usePopupEditor, type PopupSettings, type PopupStatus } from "@/lib/builder/popups";
+import {
+  POPUP_WIDTH_PX,
+  usePopupEditor,
+  type PopupSettings,
+  type PopupStatus,
+} from "@/lib/builder/popups";
 import { useAdminLang } from "@/lib/builder/labelsEn";
 
 export function PopupEditorPane({ popupId }: { popupId: string }) {
@@ -115,7 +120,7 @@ export function PopupEditorPane({ popupId }: { popupId: string }) {
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-9 w-64 font-medium"
+            className="w-64 font-medium"
             placeholder={t("admin.popups.namePlaceholder")}
           />
         </div>
@@ -150,6 +155,7 @@ export function PopupEditorPane({ popupId }: { popupId: string }) {
             onLangChange={setLang}
             hideChrome
             scope="popup"
+            frameWidth={POPUP_WIDTH_PX[settings.width]}
           />
         </TabsContent>
         <TabsContent value="settings" className="mt-3">

@@ -148,6 +148,7 @@ export function SeatingPanel({
                       {t("adminEventSeating.list.open")}
                     </Button>
                     <Button
+                      className="h-7 w-7"
                       size="icon"
                       variant="ghost"
                       aria-label={t("adminEventSeating.list.edit", { name: row.name })}
@@ -156,6 +157,7 @@ export function SeatingPanel({
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </Button>
                     <Button
+                      className="h-7 w-7"
                       size="icon"
                       variant="ghost"
                       aria-label={t("adminEventSeating.list.delete", { name: row.name })}

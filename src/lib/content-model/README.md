@@ -57,15 +57,20 @@ kolumnach, widgetach ani blokach.
 
 > Jeśli moduł zna `WidgetNode` albo `Block` - należy do silnika, nie tutaj.
 
-| plik                  | co zawiera                                                                     |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `json.ts`             | `Json`, `toJson`, `newId`, `newBlockId` - jedna definicja zamiast dwóch kopii  |
-| `contentValue.ts`     | kanoniczna koercja swobodnego JSON-a (`asBool`/`asNum`/`pickI18n`/…) - czysta  |
-| `editorCanvas.tsx`    | znacznik "render dzieje się w kanwie edytora" + wymuszony tryb light/dark      |
-| `postContext.tsx`     | kontekst bieżącego wpisu/archiwum dla tagów dynamicznych + próbka builder-only |
-| `formFields.ts`       | model pól formularza (kontakt / newsletter / auth) - wspólny dla obu silników  |
-| `authFormSettings.ts` | ustawienia formularzy logowania/rejestracji czytane z treści widgetu i bloku   |
-| `profileCardStyle.ts` | mapowanie ustawień karty profilu autora na styl design systemu                 |
+| plik                   | co zawiera                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `json.ts`              | `Json`, `toJson`, `newId`, `newBlockId` - jedna definicja zamiast dwóch kopii           |
+| `contentValue.ts`      | kanoniczna koercja swobodnego JSON-a (`asBool`/`asNum`/`pickI18n`/…) - czysta           |
+| `editorCanvas.tsx`     | znacznik "render dzieje się w kanwie edytora" + wymuszony tryb light/dark               |
+| `postContext.tsx`      | kontekst bieżącego wpisu/archiwum dla tagów dynamicznych + próbka builder-only          |
+| `formFields.ts`        | model pól formularza (kontakt / newsletter / auth) - wspólny dla obu silników           |
+| `authFormSettings.ts`  | ustawienia formularzy logowania/rejestracji czytane z treści widgetu i bloku            |
+| `accountLinks.ts`      | adresy logowania i rejestracji zapisane w treści, z przekładem dawnych martwych ścieżek |
+| `elementCategories.ts` | wspólne kategorie i ich kolejność w bibliotece obu edytorów                             |
+| `elementSearch.ts`     | wyszukiwanie elementu po nazwie i słowach kluczowych (bez polskich znaków, z literówką) |
+| `elementExcerpt.ts`    | skrót treści elementu w strukturze strony i w nagłówku opcji                            |
+| `displayText.ts`       | tekst z dowolnego JSON-a treści i pytanie, czy jest w nim co pokazać                    |
+| `profileCardStyle.ts`  | mapowanie ustawień karty profilu autora na styl design systemu                          |
 
 ## Konwencja importu
 

@@ -203,7 +203,6 @@ export function ClubExpertsScreen({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-lg"
                 disabled={page === 0}
                 onClick={() => setPage((current) => Math.max(0, current - 1))}
               >
@@ -216,7 +215,6 @@ export function ClubExpertsScreen({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-lg"
                 disabled={page + 1 >= pages}
                 onClick={() => setPage((current) => current + 1)}
               >

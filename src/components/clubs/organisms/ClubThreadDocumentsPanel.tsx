@@ -123,7 +123,7 @@ export function ClubThreadDocumentsPanel({
         )}
 
         {canContribute && !formOpen ? (
-          <Button size="sm" onClick={() => setAdding(true)}>
+          <Button onClick={() => setAdding(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             {t("club.workspace.documents.add")}
           </Button>

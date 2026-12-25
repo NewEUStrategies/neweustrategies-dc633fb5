@@ -17,7 +17,7 @@ import type { Json } from "@/lib/content-model/json";
 import { parseChartConfig } from "@/lib/charts/parse";
 import { PIE_MAX_SLICES } from "@/lib/charts/types";
 import { SLOT_SEQUENCE } from "@/lib/charts/palette";
-import { pieModel } from "../pieModel";
+import { pieModel } from "@/lib/charts/pieModel";
 
 function model(values: (number | null)[], extra: Record<string, Json> = {}) {
   return pieModel(

@@ -52,7 +52,7 @@ export interface SeoEcosystemPanelProps {
 function LangBadge({ lang }: { lang: "pl" | "en" | null }) {
   if (!lang) return null;
   return (
-    <span className="ml-1.5 inline-flex items-center rounded border border-border px-1 text-[10px] font-medium uppercase leading-4 text-muted-foreground">
+    <span className="ml-1.5 inline-flex items-center rounded-[6px] border border-border px-1 text-[10px] font-medium uppercase leading-4 text-muted-foreground">
       {lang}
     </span>
   );
@@ -107,7 +107,7 @@ export function SeoEcosystemPanel({ settings, onChange, host }: SeoEcosystemPane
                 <td className="px-3 py-2 text-muted-foreground align-top">
                   {hint(entry)}
                   {entry.inRobots && (
-                    <span className="ml-2 inline-flex items-center rounded border border-brand/40 px-1 text-[10px] font-medium leading-4 text-brand">
+                    <span className="ml-2 inline-flex items-center rounded-[6px] border border-brand/40 px-1 text-[10px] font-medium leading-4 text-brand">
                       {t("adminSiteIdentity.inRobots")}
                     </span>
                   )}

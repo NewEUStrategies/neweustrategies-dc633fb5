@@ -131,7 +131,7 @@ export function ClubThreadExpertsPanel({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-7 rounded-lg px-2 text-[11px]"
+                      className="h-7 px-2 text-[11px]"
                       disabled={ping.isPending}
                       onClick={() =>
                         ping.mutate(row.user_id, {

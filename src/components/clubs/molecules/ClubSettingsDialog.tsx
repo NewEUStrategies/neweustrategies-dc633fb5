@@ -276,15 +276,10 @@ export function ClubSettingsDialog({
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
-          <Button
-            variant="outline"
-            className="rounded-[6px]"
-            disabled={save.isPending}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="outline" disabled={save.isPending} onClick={() => onOpenChange(false)}>
             {t("club.settings.cancel")}
           </Button>
-          <Button className="rounded-[6px]" disabled={save.isPending} onClick={submit}>
+          <Button disabled={save.isPending} onClick={submit}>
             {t("club.settings.submit")}
           </Button>
         </DialogFooter>

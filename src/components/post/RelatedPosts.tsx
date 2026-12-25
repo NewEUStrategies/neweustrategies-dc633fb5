@@ -434,7 +434,7 @@ function RelatedCards({ posts, cfg, lang, sourcePostId }: ViewProps) {
             )}
             <div className="flex flex-1 flex-col gap-2 p-4">
               <div
-                className={`inline-flex w-fit items-center gap-1.5 rounded-full ${a.bgClass} ${a.textClass} px-2 py-0.5 text-xs font-medium`}
+                className={`inline-flex w-fit items-center gap-1.5 rounded-[6px] ${a.bgClass} ${a.textClass} px-2 py-0.5 text-xs font-medium`}
               >
                 <a.Icon className="h-3 w-3" />
                 {lang === "en" ? "Recommended" : "Polecane"}
@@ -505,7 +505,7 @@ function RelatedMagazine({ posts, cfg, lang, sourcePostId }: ViewProps) {
         )}
         <div className="absolute bottom-0 left-0 right-0 p-5 space-y-2">
           <div
-            className={`inline-flex w-fit items-center gap-1.5 rounded-full ${heroAccent.bgClass} ${heroAccent.textClass} px-2.5 py-1 text-xs font-medium ring-1 ${heroAccent.borderClass}`}
+            className={`inline-flex w-fit items-center gap-1.5 rounded-[6px] ${heroAccent.bgClass} ${heroAccent.textClass} px-2.5 py-1 text-xs font-medium ring-1 ${heroAccent.borderClass}`}
           >
             <heroAccent.Icon className="h-3.5 w-3.5" />
             {lang === "en" ? "Featured" : "Wyróżnione"}

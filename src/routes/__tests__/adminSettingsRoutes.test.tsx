@@ -2534,7 +2534,7 @@ describe("admin.settings.design - tokeny marki, kolory globalne, dodatkowe kolor
 
   it("BRAK promienia renderuje pole PUSTE z podpowiedzią, nie `undefined`", async () => {
     await mountDesign();
-    const radius = textInputs().find((input) => input.placeholder === "8px");
+    const radius = textInputs().find((input) => input.placeholder === "6px");
     expect(radius).toBeTruthy();
     expect(radius?.value).toBe("");
   });

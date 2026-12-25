@@ -149,11 +149,11 @@ export function visibleIndices(count: number, step: number): number[] {
   for (let i = 0; i < count; i += Math.max(1, step)) out.push(i);
   const last = count - 1;
   if (out[out.length - 1] !== last) {
-    // Ostatnia rysowana i koniec osi muszą być od siebie oddalone o co
-    // najmniej pół kroku, inaczej napisy się zderzą. Poświęcamy tylko
-    // etykietę pośrednią - przy jednym elemencie na liście tym elementem
-    // jest zero, a zera nie oddajemy.
-    if (out.length > 1 && last - out[out.length - 1] < Math.max(1, step) / 2) out.pop();
+    // Krok to najmniejszy odstęp, przy którym napisy się nie zderzają, więc
+    // obowiązuje też przed końcem osi (pół kroku kładło „2023" na „2024").
+    // Poświęcamy tylko etykietę pośrednią - przy jednym elemencie na liście
+    // tym elementem jest zero, a zera nie oddajemy.
+    if (out.length > 1 && last - out[out.length - 1] < step) out.pop();
     out.push(last);
   }
   return out;

@@ -122,7 +122,6 @@ import {
   type HeatmapScaleType,
 } from "@/lib/charts/kinds/heatmap";
 import {
-  CATEGORY_LABEL_MAX_WIDTH,
   FONT_AXIS,
   MIN_INNER_H,
   MIN_INNER_W,
@@ -133,7 +132,9 @@ import {
   cascadeStepMs,
 } from "@/lib/charts/geometry";
 import { cellAddress, pointerToPlot, type CellAddress } from "@/lib/charts/plot";
-import { CHAR_WIDTH_RATIO, estimateMaxLabelWidth } from "@/lib/charts/measureText";
+import { estimateMaxLabelWidth } from "@/lib/charts/measureText";
+import { axisName, clipToWidth, labelColumnMax } from "@/lib/charts/pointLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
@@ -198,6 +199,9 @@ const COLUMN_AXIS_H = PAD_BOTTOM;
 const LEGEND_H = 44;
 const LEGEND_BAND_H = 10;
 const LEGEND_HEAD_GAP = 6;
+
+/** Każdy kolejny wiersz nagłówka legendy, gdy w wąskiej kolumnie jest ich kilka. */
+const LEGEND_ROW_H = 14;
 
 /** Odstęp etykiety wiersza od lewej krawędzi pola rysunku. */
 const ROW_LABEL_GAP = 8;
@@ -390,17 +394,6 @@ function thinLabels(
   return { step, keep };
 }
 
-/**
- * Przycięcie etykiety do budżetu znaków, z pełną treścią w `<title>`.
- * Wielokropek bez dostępu do pełnego napisu jest zakazany (sekcja 4), a przy
- * mapie ciepła etykieta osi jest WARTOŚCIĄ PARAMETRU - jej utrata znaczy, że
- * nie wiadomo, czego dotyczy cały wiersz albo cała kolumna.
- */
-function clipLabel(label: string, budget: number): { text: string; full: string | null } {
-  if (budget >= label.length) return { text: label, full: null };
-  return { text: `${label.slice(0, Math.max(1, budget - 1))}…`, full: label };
-}
-
 interface HeatmapChartProps {
   config: ChartConfig;
   lang: ChartLang;
@@ -452,7 +445,7 @@ export function HeatmapChart({
   // WARTOŚĆ W KOMÓRCE FORMATUJE JĘZYK I JEDNOSTKA, a formatowanie wstrzykuje
   // render, bo model nie zna ani locale, ani `config.unit`. Ten sam napis
   // jedzie potem do tabeli i do dymka, więc liczba w tabeli nie może różnić
-  // się od liczby na rysunku niczym poza jednostką (patrz `valueInCell`).
+  // się od liczby na rysunku niczym poza jednostką (patrz `cellTexts`).
   const model: HeatmapModel = useMemo(
     () =>
       heatmapModelFromConfig(config, {
@@ -463,6 +456,38 @@ export function HeatmapChart({
   const height = config.height;
   const rows = model.rows;
   const columns = model.columns;
+  const boundaries = useMemo(() => boundariesOf(model), [model]);
+
+  // NAPISY LEGENDY przed geometrią, bo to one decydują, ile wierszy zajmie:
+  // tytuł z licznikiem i próbka luki stoją w jednym, dopóki mieszczą się obok
+  // siebie na szerokości rysunku.
+  const textWidth = useTextWidth();
+  const right = width - PAD_SIDE;
+  const unit = config.unit.trim();
+  const legendTitle = unit ? `${t("heatmap.legend.title")} (${unit})` : t("heatmap.legend.title");
+  // `n` MAPY CIEPŁA TO LICZBA WYPEŁNIONYCH KOMÓREK, nie rozmiar siatki
+  // (sekcja 8: podaj n). Siatka 8 na 9 z dwiema policzonymi parami wygląda
+  // tak samo jak siatka wypełniona, a znaczy co innego, więc liczba stoi
+  // w legendzie, a nie w dymku - dymka nie ma ani w druku, ani na zrzucie.
+  const nameWidth = (text: string): number => textWidth(text, FONT_AXIS);
+  const shortTitle = clipToWidth(legendTitle, right, nameWidth);
+  const count = `${t("heatmap.table.count")} ${formatChartValue(model.filled, lang, "")}`;
+  const gapW =
+    model.gaps > 0 ? nameWidth(t("heatmap.legend.empty")) + LEGEND_BAND_H + 3 * LABEL_AIR : 0;
+  const rowsOf = (lines: string[]): number =>
+    lines.length + (nameWidth(lines[lines.length - 1]) + gapW > right ? 1 : 0);
+  // W najniższym wykresie na trzeci wiersz legendy brakuje miejsca: licznik zostaje w tabeli.
+  const spare = height - PAD_TOP - COLUMN_AXIS_H - LEGEND_H - MIN_INNER_H;
+  const legendHead = legendTitle + ADDRESS_SEP + count;
+  const legendLines =
+    nameWidth(legendHead) <= right
+      ? [legendHead]
+      : (rowsOf([shortTitle, count]) - 1) * LEGEND_ROW_H <= spare
+        ? [shortTitle, count]
+        : [shortTitle];
+  const lineWidths = legendLines.map(nameWidth);
+  const lastRowW = lineWidths[lineWidths.length - 1] + gapW;
+  const legendRows = rowsOf(legendLines);
 
   // `useTapAwayDismiss` MUSI stać przed jakimkolwiek wczesnym wyjściem - hooki
   // nie mogą się warunkowo pomijać, a wyjście "pusta macierz" jest niżej.
@@ -471,23 +496,26 @@ export function HeatmapChart({
 
   const geometry = useMemo(() => {
     // ETYKIETY WIERSZY WYZNACZAJĄ LEWY MARGINES (sekcja 4: mierz, potem
-    // układaj), z sufitem `CATEGORY_LABEL_MAX_WIDTH` - inaczej jedna długa
+    // układaj), z sufitem `labelColumnMax` - inaczej jedna długa
     // nazwa scenariusza zjadłaby połowę pola rysunku, a macierz zwęziłaby się
     // do paska.
     const labelW = estimateMaxLabelWidth(model.rowAxis.labels, FONT_AXIS);
     const padLeft = Math.min(
-      CATEGORY_LABEL_MAX_WIDTH,
+      labelColumnMax(width),
       Math.max(PAD_LEFT_CATEGORY_MIN, Math.ceil(labelW) + PAD_SIDE),
     );
     const innerW = Math.max(MIN_INNER_W, width - padLeft - PAD_SIDE);
-    const innerH = Math.max(MIN_INNER_H, height - PAD_TOP - COLUMN_AXIS_H - LEGEND_H);
+    const innerH = Math.max(
+      MIN_INNER_H,
+      height - PAD_TOP - COLUMN_AXIS_H - LEGEND_H - (legendRows - 1) * LEGEND_ROW_H,
+    );
     // Skalar komórki jest tą samą liczbą co `cell.w`/`cell.h` z modelu
     // (siatka mapy ciepła jest równomierna z definicji), ale progi pomiarowe
     // trzeba znać PRZED pętlą po komórkach.
     const cellW = columns > 0 ? innerW / columns : 0;
     const cellH = rows > 0 ? innerH / rows : 0;
     return { padLeft, innerW, innerH, cellW, cellH };
-  }, [model.rowAxis.labels, columns, rows, width, height]);
+  }, [model.rowAxis.labels, columns, rows, width, height, legendRows]);
 
   const { padLeft, innerW, innerH, cellW, cellH } = geometry;
   const plotBottom = PAD_TOP + innerH;
@@ -499,13 +527,29 @@ export function HeatmapChart({
     () => buildRamp(model.scale.type, model.scale.slot ?? 1),
     [model.scale.type, model.scale.slot],
   );
-  const boundaries = useMemo(() => boundariesOf(model), [model]);
   const cascade = cascadeStepMs(rows);
 
   // LICZBY W KOMÓRKACH: model liczy gęstość siatki, render zna piksele.
   // Gdy oba się rozejdą, obowiązuje POMIAR - i dlatego pomiar jedzie tu
-  // z `cellW`/`cellH`, a nie z progu na liczbę komórek.
-  const valueLabelsFit = heatmapValueLabelFit(model, { cellWidth: cellW, cellHeight: cellH });
+  // z `cellW`/`cellH`, a nie z progu na liczbę komórek. Liczba szersza od swojej
+  // komórki leżałaby na sąsiedniej, więc wtedy wszystkie przechodzą na zapis
+  // skrócony jak na legendzie („1,3 mln"), a gdy i on się nie mieści - znikają.
+  //
+  // BEZ JEDNOSTKI, choć `cell.text` ją nosi. Jednostka należy do SKALI, nie do
+  // każdej z siedemdziesięciu komórek: powtórzona przy każdej liczbie jest
+  // szumem i jest dokładnie tym, przez co liczba przestaje się mieścić. Stoi
+  // więc raz, w nagłówku legendy.
+  const cellTexts = useMemo(() => {
+    if (!heatmapValueLabelFit(model, { cellWidth: cellW, cellHeight: cellH })) return null;
+    // Bez prześwitu sąsiednie liczby czytają się jak jedna; skróconą kończy słowo.
+    const written = (format: typeof formatAxisTick, air: number): string[] | null => {
+      const texts = model.cells.map((cell) =>
+        cell.value === null ? "-" : format(cell.value, lang),
+      );
+      return texts.every((text) => textWidth(text, FONT_AXIS, 600) + air <= cellW) ? texts : null;
+    };
+    return written(formatChartValue, LABEL_AIR) ?? written(formatAxisTick, LABEL_AIR / 2);
+  }, [model, cellW, cellH, lang, textWidth]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     // WYBÓR Z KLAWIATURY stoi PRZED pozostałymi gałęziami i kończy obsługę.
@@ -591,27 +635,6 @@ export function HeatmapChart({
   const num = (value: number | null): string =>
     value === null ? "-" : formatChartValue(value, lang, config.unit);
 
-  /**
-   * Liczba wpisywana W KOMÓRKĘ - bez jednostki, choć `cell.text` ją nosi.
-   * Jednostka należy do SKALI, nie do każdej z siedemdziesięciu komórek:
-   * powtórzona przy każdej liczbie jest szumem i jest dokładnie tym, przez co
-   * liczba przestaje się mieścić. Stoi więc raz, w nagłówku legendy.
-   */
-  const valueInCell = (cell: HeatmapCell): string =>
-    cell.value === null ? "-" : formatChartValue(cell.value, lang, "");
-
-  const unit = config.unit.trim();
-  const legendTitle = unit ? `${t("heatmap.legend.title")} (${unit})` : t("heatmap.legend.title");
-  // `n` MAPY CIEPŁA TO LICZBA WYPEŁNIONYCH KOMÓREK, nie rozmiar siatki
-  // (sekcja 8: podaj n). Siatka 8 na 9 z dwiema policzonymi parami wygląda
-  // tak samo jak siatka wypełniona, a znaczy co innego, więc liczba stoi
-  // w legendzie, a nie w dymku - dymka nie ma ani w druku, ani na zrzucie.
-  const legendHead = `${legendTitle}${ADDRESS_SEP}${t("heatmap.table.count")} ${formatChartValue(
-    model.filled,
-    lang,
-    "",
-  )}`;
-
   // Pasek skali rysujemy tylko wtedy, gdy JEST co skalować. Przy macierzy
   // z samych luk próbki obiecywałyby klasy, których żadna komórka nie zajmuje.
   const showBand = model.filled > 0;
@@ -621,39 +644,39 @@ export function HeatmapChart({
   const flatScale = !(boundaries[boundaries.length - 1] > boundaries[0]);
   const bandSteps = flatScale ? [ramp[Math.floor(ramp.length / 2)]] : ramp;
   const bandBounds = flatScale ? [boundaries[0]] : boundaries;
-  const swatchW = ramp.length > 0 ? innerW / ramp.length : 0;
   const legendTop = plotBottom + COLUMN_AXIS_H;
   const legendHeadY = legendTop + FONT_AXIS;
-  const bandY = legendHeadY + LEGEND_HEAD_GAP;
+  const lastHeadY = legendHeadY + (legendRows - 1) * LEGEND_ROW_H;
+  const bandY = lastHeadY + LEGEND_HEAD_GAP;
   const boundY = bandY + LEGEND_BAND_H + FONT_AXIS;
 
   // Przerzedzanie granic: punkt neutralny rampy rozbieżnej jest nienaruszalny,
   // bo to jedyna granica, która niesie ZNAK, a nie tylko wielkość.
-  const boundThin = thinLabels(
-    bandBounds.length,
-    estimateMaxLabelWidth(
-      bandBounds.map((b) => formatAxisTick(b, lang)),
-      FONT_AXIS,
-    ) + LABEL_AIR,
-    swatchW,
-    model.scale.type === "diverging" ? [DIVERGING_BUCKETS / 2] : [],
+  const keptBounds = model.scale.type === "diverging" ? [DIVERGING_BUCKETS / 2] : [];
+  const boundW = Math.max(...bandBounds.map((b) => textWidth(formatAxisTick(b, lang), FONT_AXIS)));
+  // LEGENDA STOI POD POLEM RYSUNKU, a gdy jej napisy się pod nim nie mieszczą
+  // (telefon, wąska kolumna), zaczyna się dalej w lewo, pod nazwami wierszy.
+  const legendNeed = Math.max(
+    ...lineWidths,
+    legendRows > legendLines.length ? gapW : lastRowW,
+    (2 + keptBounds.length) * (boundW + LABEL_AIR),
   );
+  const legendX = Math.max(0, Math.min(padLeft, right - legendNeed));
+  const swatchW = ramp.length > 0 ? (right - legendX) / ramp.length : 0;
+  // Skrajna granica stoi przy krawędzi pasa CAŁĄ szerokością, więc do sąsiedniej
+  // potrzeba półtorej szerokości napisu.
+  const boundThin = thinLabels(bandBounds.length, boundW * 1.5 + LABEL_AIR, swatchW, keptBounds);
 
   const columnThin = thinLabels(
     columns,
     estimateMaxLabelWidth(model.columnAxis.labels, FONT_AXIS) + LABEL_AIR,
     cellW,
   );
-  const columnBudget = Math.max(
-    1,
-    Math.floor((columnThin.step * cellW - LABEL_AIR) / (FONT_AXIS * CHAR_WIDTH_RATIO)),
-  );
   const rowThin = thinLabels(rows, FONT_AXIS + 2, cellH);
-  const rowBudget = Math.max(
-    1,
-    Math.floor((padLeft - ROW_LABEL_GAP) / (FONT_AXIS * CHAR_WIDTH_RATIO)),
-  );
-
+  // SKRÓCONA NAZWA MA PEŁNĄ TREŚĆ W `<title>`. Wielokropek bez dostępu do
+  // pełnego napisu jest zakazany (sekcja 4), a przy mapie ciepła etykieta osi
+  // jest WARTOŚCIĄ PARAMETRU - jej utrata znaczy, że nie wiadomo, czego dotyczy
+  // cały wiersz albo cała kolumna.
   const table = heatmapTable(model);
 
   // DYMEK DAJE TO, CZEGO KOLOR DAĆ NIE MOŻE: dokładną liczbę i przedział
@@ -868,8 +891,8 @@ export function HeatmapChart({
                 Otok w kolorze płyty pod literą (patrz nagłówek pliku): dzięki
                 niemu jeden tusz obsługuje całą rampę, także jej półtony, gdzie
                 ani ciemny, ani jasny nie sięgnąłby progu tekstowego. */}
-            {valueLabelsFit &&
-              model.cells.map((cell) => (
+            {cellTexts !== null &&
+              model.cells.map((cell, i) => (
                 <text
                   key={`v${cell.row}-${cell.column}`}
                   x={padLeft + cell.x * innerW + (cell.w * innerW) / 2}
@@ -884,7 +907,7 @@ export function HeatmapChart({
                   data-role="cell-value"
                   data-state={cell.state}
                 >
-                  {valueInCell(cell)}
+                  {cellTexts[i]}
                 </text>
               ))}
           </g>
@@ -913,7 +936,7 @@ export function HeatmapChart({
               czytelne te, które zostały. */}
           {model.rowAxis.labels.map((label, r) => {
             if (!rowThin.keep.has(r)) return null;
-            const clipped = clipLabel(label, rowBudget);
+            const name = clipToWidth(label, padLeft - ROW_LABEL_GAP, nameWidth);
             return (
               <text
                 key={`r${r}`}
@@ -925,22 +948,27 @@ export function HeatmapChart({
                 data-role="row-label"
                 data-row={r}
               >
-                {clipped.text}
-                {clipped.full !== null && <title>{clipped.full}</title>}
+                {name}
+                {name !== label && <title>{label}</title>}
               </text>
             );
           })}
 
-          {/* OŚ KOLUMN - ta sama drabina przerzedzania, tylko budżet znaków
-              rośnie razem z krokiem: etykieta pokazana co trzecią kolumnę ma
-              do dyspozycji trzy szerokości komórki. */}
+          {/* OŚ KOLUMN - ta sama drabina przerzedzania, tylko miejsce rośnie
+              razem z krokiem: etykieta pokazana co trzecią kolumnę ma do
+              dyspozycji trzy szerokości komórki. */}
           {model.columnAxis.labels.map((label, c) => {
             if (!columnThin.keep.has(c)) return null;
-            const clipped = clipLabel(label, columnBudget);
+            const half = (columnThin.step * cellW - LABEL_AIR / 2) / 2;
+            const name = axisName(
+              label,
+              { x: padLeft + (c + 0.5) * cellW, half, width },
+              nameWidth,
+            );
             return (
               <text
                 key={`c${c}`}
-                x={padLeft + (c + 0.5) * cellW}
+                x={name.x}
                 y={plotBottom + LABEL_BASELINE}
                 textAnchor="middle"
                 fontSize={FONT_AXIS}
@@ -948,8 +976,8 @@ export function HeatmapChart({
                 data-role="column-label"
                 data-column={c}
               >
-                {clipped.text}
-                {clipped.full !== null && <title>{clipped.full}</title>}
+                {name.text}
+                {name.text !== label && <title>{label}</title>}
               </text>
             );
           })}
@@ -960,7 +988,7 @@ export function HeatmapChart({
               o przydziale - legenda z ładną podziałką mówiłaby o innym
               przydziale niż ten narysowany. ===== */}
           <text
-            x={padLeft}
+            x={legendX}
             y={legendHeadY}
             textAnchor="start"
             fontSize={FONT_AXIS}
@@ -968,14 +996,19 @@ export function HeatmapChart({
             className="tabular-nums"
             data-role="legend-head"
           >
-            {legendHead}
+            {legendLines.map((line, i) => (
+              <tspan key={i} x={legendX} dy={i === 0 ? 0 : LEGEND_ROW_H}>
+                {line}
+              </tspan>
+            ))}
+            {shortTitle !== legendTitle && <title>{legendTitle}</title>}
           </text>
 
           {showBand &&
             bandSteps.map((step, i) => (
               <rect
                 key={`s${step.index}`}
-                x={padLeft + i * swatchW}
+                x={legendX + i * swatchW}
                 y={bandY}
                 width={Math.max(0, swatchW)}
                 height={LEGEND_BAND_H}
@@ -994,7 +1027,7 @@ export function HeatmapChart({
               return (
                 <text
                   key={`b${i}`}
-                  x={padLeft + i * swatchW}
+                  x={legendX + i * swatchW}
                   y={boundY}
                   // Pierwsza i ostatnia granica są kotwiczone do wnętrza pola:
                   // wyśrodkowana wystawałaby za płytę i zostałaby ucięta.
@@ -1018,8 +1051,8 @@ export function HeatmapChart({
           {model.gaps > 0 && (
             <g data-role="legend-gap">
               <rect
-                x={padLeft + innerW - LEGEND_BAND_H}
-                y={legendHeadY - LEGEND_BAND_H + 1}
+                x={right - LEGEND_BAND_H}
+                y={lastHeadY - LEGEND_BAND_H + 1}
                 width={LEGEND_BAND_H}
                 height={LEGEND_BAND_H}
                 fill={`url(#${gapId})`}
@@ -1028,8 +1061,8 @@ export function HeatmapChart({
                 data-role="legend-gap-swatch"
               />
               <text
-                x={padLeft + innerW - LEGEND_BAND_H - LABEL_AIR}
-                y={legendHeadY}
+                x={right - LEGEND_BAND_H - LABEL_AIR}
+                y={lastHeadY}
                 textAnchor="end"
                 fontSize={FONT_AXIS}
                 fill="var(--chart-ink3)"

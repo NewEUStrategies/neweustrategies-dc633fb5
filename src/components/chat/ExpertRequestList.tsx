@@ -89,29 +89,15 @@ export function ExpertRequestList({
             {row.status === "pending" && (
               <div className="mt-2 flex flex-wrap justify-end gap-1.5">
                 {box === "sent" ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-[6px]"
-                    onClick={() => setPendingCancel(row)}
-                  >
+                  <Button size="sm" variant="outline" onClick={() => setPendingCancel(row)}>
                     {t("expertRequest.actions.cancel")}
                   </Button>
                 ) : (
                   <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-[6px]"
-                      onClick={() => void act(row, "decline")}
-                    >
+                    <Button size="sm" variant="outline" onClick={() => void act(row, "decline")}>
                       {t("expertRequest.actions.decline")}
                     </Button>
-                    <Button
-                      size="sm"
-                      className="rounded-[6px]"
-                      onClick={() => void act(row, "approve")}
-                    >
+                    <Button size="sm" onClick={() => void act(row, "approve")}>
                       {t("expertRequest.actions.approve")}
                     </Button>
                   </>

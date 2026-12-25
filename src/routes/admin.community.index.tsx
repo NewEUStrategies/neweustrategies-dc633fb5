@@ -404,7 +404,7 @@ function NetworkPanel() {
                     <p className="text-sm font-medium">
                       {r.reporter_name ?? t("adminCommunity.overview.reporterHidden")} →{" "}
                       {r.reported_name}
-                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                      <span className="ml-2 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                         {r.reason}
                       </span>
                     </p>

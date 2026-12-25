@@ -266,8 +266,10 @@ describe("ChoroplethMap - płótno i cykl życia zasobu geometrii", () => {
     h.geo = null;
     const { container } = await mapa({ ...EUROPA, region: "south-america" }, { awaitSvg: false });
     const box = container.querySelector<HTMLElement>(".skeleton-shimmer")?.parentElement;
-    const oczekiwana = Math.round(720 * REGION_ASPECT_FALLBACK["south-america"]);
-    expect(box?.style.height).toBe(`${oczekiwana}px`);
+    expect(Number.parseFloat(box?.style.aspectRatio ?? "")).toBeCloseTo(
+      1 / REGION_ASPECT_FALLBACK["south-america"],
+      3,
+    );
   });
 
   it("viewBox przychodzi Z ZASOBU - mapa nie zakłada własnej projekcji", async () => {
@@ -716,6 +718,23 @@ describe("ChoroplethMap - legenda sekwencyjna", () => {
     ).toEqual(["10", "90"]);
     expect(container.querySelector("[data-note='outside']")?.textContent).toBe(
       "Poza mapą tego regionu (tylko w tabeli): XX",
+    );
+  });
+
+  it("państwa spoza mapy są w nocie i w tabeli z nazwy, nie z kodu", async () => {
+    const { container } = await mapa({
+      region: "europe",
+      values: [
+        { id: "PL", value: 10 },
+        { id: "BR", value: 3 },
+      ],
+    });
+    expect(container.querySelector("[data-note='outside']")?.textContent).toBe(
+      "Poza mapą tego regionu (tylko w tabeli): Brazylia",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż dane" }));
+    expect([...container.querySelectorAll("tbody th")].map((th) => th.textContent)).toContain(
+      "Brazylia",
     );
   });
 

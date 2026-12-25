@@ -80,7 +80,7 @@ export function DatePickerField({
             variant="outline"
             disabled={disabled}
             className={cn(
-              "platform-field w-full justify-start text-left font-normal rounded-[6px]",
+              "platform-field w-full justify-start text-left font-normal",
               heightCls,
               !value && "text-muted-foreground",
             )}
@@ -107,7 +107,7 @@ export function DatePickerField({
                 type="time"
                 value={timeValue}
                 onChange={(e) => handleTimeChange(e.target.value)}
-                className="h-8 flex-1 rounded-[6px] border bg-background px-2 text-[13px]"
+                className="flex-1 text-[13px]"
               />
             </div>
           )}

@@ -17,6 +17,7 @@ import { parseChartConfig } from "@/lib/charts/parse";
 import type { ChartConfig } from "@/lib/charts/types";
 import { HistogramChart } from "../HistogramChart";
 import { Chart } from "../Chart";
+import { atWidth, labelRect, overlappingLabels } from "./svgLabels";
 
 function cfg(data: Record<string, Json>): ChartConfig {
   return parseChartConfig(data);
@@ -115,6 +116,29 @@ describe("HistogramChart - oś pozioma jest CIĄGŁA, nie pasmowa", () => {
   });
 });
 
+describe("HistogramChart - liczby pod osią nie wchodzą na siebie", () => {
+  // „18,5 tys." jest szersze od stałych 34 px, a maksimum stoi KOŃCEM na swojej
+  // krawędzi, więc najbliższa mu liczba pośrednia leżała pod nim zawsze.
+  const TYSIACE = [18_500, ...Array.from({ length: 56 }, (_, i) => 45_000 + i * 420), 96_200];
+  const CONFIG = cfg({
+    ...BAZA,
+    categories: TYSIACE.map((_, i) => `obs-${i + 1}`),
+    series: [{ name: "Płaca", values: TYSIACE }],
+  });
+
+  it.each([720, 260, 134])("przy szerokości %i px", (width) => {
+    atWidth(width, () => {
+      const { container } = render(<HistogramChart config={CONFIG} lang="pl" />);
+      const height = num(container.querySelector("svg") as Element, "height");
+      const krawedzie = all(container, "text").filter((e) => num(e, "y") > height - 10);
+      expect(overlappingLabels(krawedzie)).toEqual([]);
+      // Zakres rysunku zostaje podpisany z obu stron.
+      const napisy = krawedzie.map((e) => labelRect(e).text);
+      expect([napisy[0], napisy[napisy.length - 1]]).toEqual(["18,5 tys.", "96,2 tys."]);
+    });
+  });
+});
+
 describe("HistogramChart - oś wartości", () => {
   it("ZAWSZE zaczyna się od zera, bez opcji", () => {
     // Histogram koduje liczebność DŁUGOŚCIĄ słupka, więc ucięta oś
@@ -151,6 +175,23 @@ describe("HistogramChart - dymek odpowiada na pytanie, którego histogram nie um
     expect(dymek).toContain("Liczebność");
     expect(dymek).toContain("Udział");
     expect(dymek).toMatch(/obs-\d+/);
+  });
+
+  it("liczby pisze tak jak strona, a z długiej listy nazw podaje osiem i resztę liczbą", () => {
+    const data = {
+      ...BAZA,
+      categories: DWADZIESCIA.map((_, i) => `obs-${i + 1}`),
+      series: [{ name: "Zarobki", values: DWADZIESCIA.map((v) => (v < 4 ? 10_000 : 90_000)) }],
+      unit: " zł",
+    };
+    const { container } = render(<HistogramChart config={cfg(data)} lang="pl" />);
+    const hit = container.querySelector(".neh-hit") as Element;
+    stubPlotRect(hit, 600, 200);
+    fireEvent.pointerMove(hit, { clientX: 599, clientY: 100, pointerType: "mouse" });
+    const dymek = (container.querySelector(".neh-tooltip")?.textContent ?? "").replace(/\s/g, " ");
+    expect(dymek).toContain("90 000 zł");
+    expect(dymek).toContain("70%");
+    expect(dymek).toContain("obs-14 +6");
   });
 
   it("nie pokazuje wiersza gęstości przy przedziałach RÓWNYCH", () => {

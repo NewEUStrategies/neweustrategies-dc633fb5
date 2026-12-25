@@ -300,7 +300,7 @@ function RedirectsAdmin() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("admin.redirects.searchPlaceholder")}
-              className="max-w-xs h-8 text-xs"
+              className="max-w-xs text-xs"
             />
             <Select
               value={statusFilter}
@@ -352,7 +352,7 @@ function RedirectsAdmin() {
                     </td>
                     <td className="p-2 text-center">
                       <span
-                        className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-medium ${isGoneCode(row.status_code) ? "bg-destructive/10 text-destructive" : "bg-muted"}`}
+                        className={`inline-block rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium ${isGoneCode(row.status_code) ? "bg-destructive/10 text-destructive" : "bg-muted"}`}
                       >
                         {row.status_code}
                       </span>

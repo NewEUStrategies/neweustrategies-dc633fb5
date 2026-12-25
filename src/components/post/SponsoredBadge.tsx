@@ -47,7 +47,7 @@ export function SponsoredBadge({
   return (
     <span
       data-sponsored-badge={disclosure.kind ?? "affiliate"}
-      className={`sponsor-label inline-flex items-center rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${className ?? ""}`}
+      className={`sponsor-label inline-flex items-center rounded-[6px] border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${className ?? ""}`}
     >
       {label}
     </span>

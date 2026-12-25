@@ -3,9 +3,25 @@
 // Complex list-style widgets (accordion, tabs, pricing) keep custom editors.
 import type { Json, WidgetType } from "./types";
 import { asBool } from "@/lib/content-model/contentValue";
-import { SOCIAL_IDLE_ICON_COLOR } from "./socialBrand";
-// Próg czytelności zgód (RODO art. 7 ust. 2) - to samo minimum co edytor rozmiarów.
-import { CONSENT_MIN_FONT_PX } from "@/lib/forms/consentTypography";
+import type { FieldNote } from "@/lib/content-model/fieldNote";
+import { CLUB_HUB_DEFAULTS } from "./clubHub";
+import { SOCIAL_ICONS_SCHEMA } from "./socialIconsSchema";
+import {
+  CONTACT_FORM_SCHEMA,
+  JOIN_US_SCHEMA,
+  LOGIN_FORM_SCHEMA,
+  LOST_PASSWORD_FORM_SCHEMA,
+  NEWSLETTER_SCHEMA,
+  REGISTER_FORM_SCHEMA,
+  RESET_PASSWORD_FORM_SCHEMA,
+} from "./formSchemas";
+import {
+  ANIMATED_HEADING_SCHEMA,
+  SECTION_LABEL_SCHEMA,
+  TEXT_ROTATE_SCHEMA,
+} from "./headingSchemas";
+import { postListSchema } from "./postListSchema";
+import { RATED_LIST_SCHEMA } from "./ratedListSchema";
 import { MAP_REGION_OPTIONS } from "./dataVizSchemas/shared";
 import { CHART_WIDGET_SCHEMA } from "./dataVizSchemas/chart";
 import { DATA_MAP_WIDGET_SCHEMA } from "./dataVizSchemas/dataMap";
@@ -48,8 +64,10 @@ const PROMO_CARD_RATIO_OPTIONS: ReadonlyArray<{ value: string; label: string }> 
  * przykładowych widget bez kontekstu wpisu renderuje `null` poza kanwą
  * buildera - redaktor musi to wiedzieć, zanim wstawi go do nagłówka.
  */
-const POST_CTX_HINT =
-  "Widget czyta dane bieżącego wpisu. Poza stroną wpisu (np. w nagłówku lub stopce) pozostaje ukryty - nigdy nie pokazuje danych przykładowych.";
+const POST_CTX_HINT = "Widget pokazuje dane otwartego wpisu. Na innych stronach jest ukryty.";
+
+export const IMAGE_ALT_HINT =
+  "Co widać na obrazie - dla czytników ekranu i wyszukiwarek. Zostaw puste tylko przy obrazie ozdobnym.";
 
 export type FieldType =
   | "text" // single-line, language-agnostic
@@ -68,12 +86,24 @@ export type FieldType =
   | "stringArray" // textarea with one item per line
   | "i18nStringArray" // textarea with one item per line, stored as `${key}_pl|_en`
   | "eventPicker" // select wydarzenia z WEWNĘTRZNEGO modułu wydarzeń (zapisuje id)
+  | "date" // data "RRRR-MM-DD" z kalendarza
+  | "categories" // kategorie wpisów, adresy po przecinku (puste = wszystkie)
+  | "tags" // tagi wpisów, adresy po przecinku (puste = wszystkie)
+  | "posts" // wpisy wybierane po tytule, identyfikatory po przecinku
+  | "profile" // osoba z serwisu (zapisuje identyfikator)
+  | "topics" // kategorie i tagi do wyboru przez czytelnika, lista adresów
+  | "club" // klub dyskusyjny (zapisuje końcówkę adresu)
+  | "clubTopic" // temat klubów (puste = wszystkie)
+  | "menu" // menu z Wygląd → Menu (zapisuje klucz)
+  | "focalPoint" // punkt obrazu, który zostaje w kadrze (`object-position`)
+  | "formFields" // własne pola formularza: lista obiektów, dawniej wiersze JSON
   // Pola widgetów wizualizacji danych (PR2). Każde rysuje WŁASNY komponent
   // z `src/components/admin/charts/*` (propsy `SchemaFieldEditorProps` niżej),
   // bo zapis bywa wielokluczowy (`setContentPatch`) i potrzebuje hooków.
   | "chartSeriesColors" // kolory serii wykresu, napis pozycyjny "3;4;8"
   | "chartAccent" // seria (albo kategoria) wyróżniona akcentem palety ról
-  | "mapScheme"; // schemat barw kartogramu
+  | "mapScheme" // schemat barw kartogramu
+  | "mapFocus"; // państwa pokazane zamiast całego regionu mapy
 
 /**
  * Zmiana WIELU kluczy treści widgetu w jednym zapisie - jeden krok historii
@@ -97,18 +127,43 @@ export interface SchemaField {
   placeholder?: string;
   /**
    * Kolor FAKTYCZNIE użyty, gdy pole jest puste - panel pokazuje go jako
-   * próbkę zamiast pustego kwadratu („dziedziczy z global colors").
+   * próbkę zamiast pustego kwadratu („z motywu").
    */
   inheritedValue?: string;
   /** For number fields. */
   min?: number;
   max?: number;
   step?: number;
+  /** Miejsca po przecinku w polu liczby; bez wpisu wynikają ze `step`. */
+  precision?: number;
+  /** Odczyt liczby, którą starsza treść trzyma jako napis; `null` = brak. */
+  readNumber?: (stored: unknown) => number | null;
+  /**
+   * Zapis liczby inny niż liczba w polu: `px` = tekst („16px”), `%` = ułamek
+   * 0-1. Zakres i krok podaje się w jednostce pola.
+   */
+  unit?: "px" | "%";
   /** Optional default value used when content has no value yet. */
   default?: number | string | boolean;
-  /** For select fields. */
-  options?: ReadonlyArray<{ value: string; label?: string }>;
-  /** For textarea fields. */
+  /** Domyślna wartość albo dziedziczony kolor, gdy zależą od innych ustawień. */
+  inherited?: (
+    content: Record<string, unknown>,
+  ) => Partial<Pick<SchemaField, "default" | "inheritedValue">>;
+  /** Dla `posts`: kolejność na liście ma znaczenie. */
+  ordered?: true;
+  /** Dla tekstów: przycisk wstawiania znaczników, które strona zamienia na dane. */
+  dynamicTags?: true;
+  /**
+   * Dokąd prowadzi pole `url`; bez wpisu - do strony serwisu. Adresom pliku
+   * i stronom zewnętrznym panel nie podpowiada podstron.
+   */
+  address?: "file" | "external";
+  /**
+   * Dla list wyboru. `retired` = zapis, którego lista już nie proponuje (rysuje
+   * to samo co inna opcja), ale pokazuje go, gdy widget go ma.
+   */
+  options?: ReadonlyArray<{ value: string; label?: string; retired?: boolean }>;
+  /** Wysokość pola wielowierszowego; pole `i18nText` z `rows` też jest wielowierszowe. */
   rows?: number;
   /** Optional hint shown under the control. */
   hint?: string;
@@ -126,8 +181,20 @@ export interface SchemaField {
   recommendedSize?: (content: Record<string, unknown>) => { width: number; height: number } | null;
   /** Show only when this predicate returns true (against full content object). */
   visibleWhen?: (content: Record<string, unknown>) => boolean;
+  /** `style` = jak widget wygląda. Bez wpisu pole należy do treści - jak w `blockFields`. */
+  tab?: "style";
   /** Optional group label to visually cluster related fields in the editor. */
   group?: string;
+  /**
+   * Nazwa rzeczy, której dotyczy pole (np. pole formularza „Telefon"). Pola z tą
+   * samą nazwą stoją w grupie w jednym zwijanym wierszu, więc ich etykiety mogą
+   * być krótkie („Wymagane", „Etykieta").
+   */
+  row?: string;
+  /** `show` = przełącznik całego wiersza, `require` = dopisek „wymagane" przy nazwie. */
+  rowRole?: "show" | "require";
+  /** Dla `focalPoint`: klucz obrazu, na którym wskazuje się punkt. */
+  imageKey?: string;
   /**
    * Ostrzeżenie LICZONE z wartości pola (pole i18n: oba języki) - panel
    * pokazuje notkę pod kontrolką, zapisu nie blokuje (decyzja należy do
@@ -135,6 +202,8 @@ export interface SchemaField {
    * tylko ją wskazuje - jak `type` wskazuje kontrolkę.
    */
   warning?: SchemaFieldWarning;
+  /** Uwagi pod polem LICZONE z treści; `uiLang` zapisuje w nich liczby. Zapisu nie blokują. */
+  notes?: (content: Record<string, unknown>, uiLang: "pl" | "en") => readonly FieldNote[];
 }
 
 /**
@@ -151,7 +220,7 @@ export type SchemaFieldWarning = "newsletterConsentMentionsMeasurement";
 
 /**
  * Propsy komponentu, który rysuje pole o typie spoza zestawu podstawowego
- * (`chartSeriesColors`, `chartAccent`, `mapScheme`). `SchemaFieldControl`
+ * (`chartSeriesColors`, `chartAccent`, `mapScheme`, `mapFocus`). `SchemaFieldControl`
  * przekazuje je bez zmian, a `setContentPatch` pochodzi od wołającego panelu
  * i zapisuje kilka kluczy jako JEDEN krok historii.
  */
@@ -163,77 +232,87 @@ export interface SchemaFieldEditorProps {
   setContentPatch: (patch: ContentPatch) => void;
 }
 
-/**
- * Platformy widgetu „Ikony social" - jedno źródło prawdy dla pola koloru ikony
- * per platforma. Renderer czyta te same klucze (`colorFacebook`, `colorX`, ...).
- *
- * Gradient i ton ikony na hoverze NIE mają tu osobnych pól: maluje je arkusz
- * instancji sterowany polami `rowHover` / `rowHoverColor` / `hoverIconMode` /
- * `hoverIconColor` / `newsletterTone` (patrz socialHover.ts). Równoległy zestaw
- * `hoverMode` / `hoverFrom*` był martwy - panel go oferował, renderer nie czytał.
- */
-const SOCIAL_PLATFORMS: ReadonlyArray<{ key: string; label: string }> = [
-  { key: "Facebook", label: "Facebook" },
-  { key: "X", label: "X" },
-  { key: "Youtube", label: "YouTube" },
-  { key: "Instagram", label: "Instagram" },
-  { key: "Linkedin", label: "LinkedIn" },
-  { key: "Spotify", label: "Spotify" },
-  { key: "Newsletter", label: "Newsletter" },
-];
+const readsCustomText = (c: Record<string, unknown>): boolean => c.source === "custom";
 
-const SOCIAL_PLATFORM_COLOR_FIELDS: ReadonlyArray<SchemaField> = SOCIAL_PLATFORMS.map(
-  ({ key, label }) => {
-    const idle = SOCIAL_IDLE_ICON_COLOR[key.toLowerCase()];
-    return {
-      key: `color${key}`,
-      type: "color" as const,
-      label: `${label} - kolor ikony`,
-      group: "Kolory platform",
-      inheritedValue: idle?.light,
-      placeholder: idle?.light,
-      hint: "Puste = kolor tekstu motywu (ciemny w light, jasny w dark) - jak na stronie publicznej.",
-    };
+/** Ustawienia darowizn, które rysuje tylko część wariantów (`DonationsWidgetView`). */
+const DONATIONS_VARIANTS_WITH: Readonly<Record<string, ReadonlyArray<string>>> = {
+  subtitle: ["hero", "progress", "stats-strip", "compact-card", "thermometer"],
+  goalCents: ["hero", "progress", "thermometer"],
+  showMonth: ["hero", "progress", "stats-strip", "compact-card"],
+  showCount: ["hero", "progress", "stats-strip", "inline-bar"],
+  showRecent: ["thermometer"],
+};
+
+function donationsVariantShows(key: string): (content: Record<string, unknown>) => boolean {
+  return (c) => DONATIONS_VARIANTS_WITH[key].includes(String(c.variant || "hero"));
+}
+
+/** Widgety „Kategorie" i „Tagi": ta sama lista linków do archiwów. */
+const taxonomyListFields = (limit: string): ReadonlyArray<SchemaField> => [
+  {
+    key: "order",
+    type: "select",
+    label: "Kolejność",
+    options: [
+      { value: "added", label: "od najstarszych" },
+      { value: "name", label: "alfabetycznie" },
+    ],
+    default: "added",
   },
-);
+  {
+    key: "limit",
+    type: "number",
+    label: limit,
+    min: 0,
+    max: 100,
+    default: 0,
+    hint: "0 = wszystkie.",
+  },
+];
 
 // Empty schemas mean "use the custom editor branch" or "no editable fields".
 export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaField>>> = {
   heading: [
     { key: "text", type: "i18nText", label: "Tekst" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł (opcjonalny)" },
+    { key: "subtitle", type: "i18nText", label: "Podtytuł" },
     {
       key: "tag",
       type: "select",
-      label: "Tag (SEO)",
+      default: "h2",
+      label: "Poziom",
       options: ["h1", "h2", "h3", "h4", "h5", "h6"].map((v) => ({ value: v })),
+      hint: "H2 dzieli stronę na części, H3-H6 dzielą te części dalej.",
     },
     {
       key: "variant",
       type: "select",
+      default: "default",
       label: "Wariant",
       options: [
         { value: "default", label: "klasyczny" },
         { value: "gradient", label: "gradient" },
         { value: "outlined", label: "obrysowany" },
-        { value: "highlight", label: "podkreślenie" },
+        { value: "highlight", label: "podkreślony" },
         { value: "uppercase", label: "wersaliki" },
-        { value: "serif", label: "serif" },
+        { value: "serif", label: "krój szeryfowy" },
       ],
+      tab: "style",
     },
     {
       key: "gradientFrom",
       type: "color",
       label: "Gradient - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "gradientTo",
       type: "color",
       label: "Gradient - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "gradientAngle",
@@ -244,41 +323,50 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 90,
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "highlightColor",
       type: "color",
       label: "Kolor podkreślenia",
       visibleWhen: (c) => c.variant === "highlight",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "outlineColor",
       type: "color",
       label: "Kolor obrysu",
       visibleWhen: (c) => c.variant === "outlined",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "sizePreset",
       type: "select",
-      label: "Rozmiar (preset)",
+      label: "Rozmiar",
       options: [
-        { value: "sm", label: "S" },
-        { value: "md", label: "M (domyślny)" },
-        { value: "lg", label: "L" },
-        { value: "xl", label: "XL" },
-        { value: "display", label: "Display" },
+        { value: "", label: "z motywu (jak tytuły wpisów)" },
+        { value: "sm", label: "mały" },
+        { value: "md", label: "średni" },
+        { value: "lg", label: "duży" },
+        { value: "xl", label: "bardzo duży" },
+        { value: "display", label: "największy" },
       ],
+      tab: "style",
+      group: "Rozmiary tekstu",
     },
     {
       key: "sizePx",
       type: "number",
-      label: "Rozmiar tytułu (px)",
+      label: "Tytuł (px)",
       min: 8,
       max: 200,
-      hint: "Wpisz dokładny rozmiar w pikselach (np. 28, 32). Nadpisuje preset i działa identycznie na każdym urządzeniu.",
+      hint: "Ma pierwszeństwo przed polem „Rozmiar”. Na telefonie duży nagłówek zmniejsza się, żeby zmieścić się na ekranie.",
+      tab: "style",
+      group: "Rozmiary tekstu",
+      placeholder: "auto",
     },
     {
       key: "titleWeight",
@@ -294,14 +382,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "800", label: "800" },
         { value: "900", label: "900" },
       ],
+      tab: "style",
+      group: "Rozmiary tekstu",
     },
     {
       key: "subtitleSizePx",
       type: "number",
-      label: "Rozmiar podtytułu (px)",
+      label: "Podtytuł (px)",
       min: 8,
       max: 120,
-      hint: "Działa identycznie na desktopie, tablecie i mobile.",
+      hint: "Taki sam na każdym ekranie.",
+      tab: "style",
+      group: "Rozmiary tekstu",
+      placeholder: "auto",
     },
     // Uwaga: `authorSizePx` / `authorAvatarSizePx` NIE należą do nagłówka.
     // Były skopiowane ze schematu slidera (jedyny czytelnik: sliderVariants),
@@ -318,54 +411,68 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "600", label: "600" },
         { value: "700", label: "700" },
       ],
+      tab: "style",
+      group: "Rozmiary tekstu",
     },
-    { key: "href", type: "url", label: "Link (opcjonalny)", placeholder: "/o-nas lub https://…" },
+    {
+      key: "href",
+      type: "url",
+      label: "Link",
+      group: "Link i ikona",
+    },
     {
       key: "target",
       type: "select",
-      label: "Otwórz link w",
+      default: "self",
+      label: "Otwieraj w nowej karcie",
       options: [
-        { value: "self", label: "tym samym oknie" },
-        { value: "blank", label: "nowej karcie" },
+        { value: "self", label: "nie" },
+        { value: "blank", label: "tak" },
       ],
       visibleWhen: (c) => typeof c.href === "string" && c.href.length > 0,
+      group: "Link i ikona",
     },
     {
       key: "iconName",
       type: "icon",
-      label: "Ikona (opcjonalna)",
-      placeholder: "Star, Sparkles, ArrowRight…",
-      hint: "Nazwa ikony Lucide. Zostaw puste, aby ukryć.",
+      label: "Ikona",
+      group: "Link i ikona",
     },
     {
       key: "iconPosition",
       type: "select",
+      default: "left",
       label: "Pozycja ikony",
       options: [
         { value: "left", label: "po lewej" },
         { value: "right", label: "po prawej" },
       ],
       visibleWhen: (c) => typeof c.iconName === "string" && c.iconName.length > 0,
+      tab: "style",
     },
   ],
   text: [
-    { key: "html", type: "i18nHtml", label: "HTML", rows: 6 },
+    { key: "html", type: "i18nHtml", label: "Treść", rows: 6 },
     {
       key: "columns",
       type: "number",
-      label: "Kolumny tekstu",
+      label: "Liczba kolumn",
       min: 1,
       max: 4,
-      hint: "Podział tekstu na kolumny (CSS multi-column).",
+      hint: "Tekst układa się w kolumny jak w gazecie. Na telefonie zawsze jedna, na tablecie najwyżej dwie.",
+      tab: "style",
+      default: 1,
     },
     {
       key: "dropCap",
       type: "select",
-      label: "Inicjał",
+      default: "off",
+      label: "Duża pierwsza litera",
       options: [
-        { value: "off", label: "wyłączony" },
-        { value: "on", label: "włączony" },
+        { value: "off", label: "nie" },
+        { value: "on", label: "tak" },
       ],
+      tab: "style",
     },
   ],
   image: [
@@ -375,29 +482,34 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "useSiteLogo",
       type: "select",
-      label: "Użyj logo witryny",
+      label: "Logo serwisu",
       options: [
-        { value: "", label: "nie - własna grafika poniżej" },
-        { value: "main", label: "logo główne" },
-        { value: "mobile", label: "logo mobilne" },
-        { value: "transparent", label: "logo na przezroczystym tle" },
+        { value: "", label: "nie - obraz wybrany tutaj" },
+        { value: "main", label: "główne" },
+        { value: "mobile", label: "na telefon" },
+        { value: "transparent", label: "na przezroczystym tle" },
       ],
       default: "",
-      hint: "Bierze logo z Wygląd → Opcje motywu (wraz z wersją dark). Wtedy pola URL poniżej są ignorowane.",
+      hint: "Logo ustawia się w Wygląd → Opcje motywu. Obraz wybrany tutaj pokaże się tylko wtedy, gdy serwis nie ma logo.",
     },
-    { key: "src", type: "url", label: "URL obrazka", placeholder: "https://..." },
+    { key: "src", type: "url", label: "Obraz", placeholder: "https://..." },
     {
       key: "srcDark",
       type: "url",
-      label: "URL obrazka (dark mode)",
-      placeholder: "opcjonalnie - pusty = używa głównej grafiki",
-      hint: "Osobna grafika dla trybu ciemnego. Pozostaw puste, aby użyć tej samej.",
+      label: "Obraz w trybie ciemnym",
+      hint: "Puste = ten sam co w trybie jasnym.",
     },
-    { key: "alt", type: "i18nText", label: "Alt" },
-    { key: "caption", type: "i18nText", label: "Podpis (opcjonalny)" },
+    {
+      key: "alt",
+      type: "i18nText",
+      label: "Opis obrazu",
+      hint: IMAGE_ALT_HINT,
+    },
+    { key: "caption", type: "i18nText", label: "Podpis" },
     {
       key: "variant",
       type: "select",
+      default: "default",
       label: "Wariant",
       options: [
         { value: "default", label: "domyślny" },
@@ -405,75 +517,83 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "circle", label: "okrąg" },
         { value: "polaroid", label: "polaroid" },
         { value: "shadow", label: "z cieniem" },
-        { value: "frame", label: "ramka" },
-        { value: "zoom-hover", label: "zoom przy hover" },
+        { value: "frame", label: "w ramce" },
+        { value: "zoom-hover", label: "powiększany po najechaniu" },
       ],
+      tab: "style",
     },
     {
       key: "objectFit",
       type: "select",
-      label: "Dopasowanie",
+      default: "cover",
+      label: "Dopasowanie obrazu",
       options: [
-        { value: "cover", label: "cover" },
-        { value: "contain", label: "contain" },
-        { value: "fill", label: "fill" },
-        { value: "none", label: "none" },
+        { value: "cover", label: "wypełnij kadr (przytnij)" },
+        { value: "contain", label: "zmieść w całości" },
+        { value: "fill", label: "rozciągnij do kadru" },
+        { value: "none", label: "rozmiar oryginalny" },
       ],
+      tab: "style",
     },
     {
       key: "ratio",
       type: "select",
+      default: "auto",
       label: "Proporcje",
       options: [
-        { value: "auto", label: "auto" },
+        { value: "auto", label: "jak w pliku" },
         { value: "1/1", label: "1:1" },
         { value: "4/3", label: "4:3" },
         { value: "16/9", label: "16:9" },
         { value: "3/4", label: "3:4" },
         { value: "9/16", label: "9:16" },
       ],
+      tab: "style",
     },
   ],
   button: [
-    { key: "label", type: "i18nText", label: "Etykieta", group: "Treść" },
-    { key: "href", type: "url", label: "Link (docelowy URL)", group: "Treść" },
+    { key: "label", type: "i18nText", label: "Napis na przycisku" },
+    { key: "href", type: "url", label: "Link" },
     {
       key: "target",
       type: "select",
-      label: "Otwórz w",
+      default: "self",
+      label: "Otwieraj w nowej karcie",
       options: [
-        { value: "self", label: "tym samym oknie" },
-        { value: "blank", label: "nowej karcie" },
+        { value: "self", label: "nie" },
+        { value: "blank", label: "tak" },
       ],
-      group: "Treść",
     },
     {
       key: "variant",
       type: "select",
+      default: "primary",
       label: "Wariant",
       options: [
-        { value: "primary", label: "primary" },
-        { value: "outline", label: "outline" },
-        { value: "ghost", label: "ghost" },
+        { value: "primary", label: "wypełniony" },
+        { value: "outline", label: "z obramowaniem" },
+        { value: "ghost", label: "sam tekst" },
         { value: "gradient", label: "gradient" },
-        { value: "soft", label: "soft" },
+        { value: "soft", label: "na jasnym tle" },
         { value: "link", label: "link" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "gradientFrom",
       type: "color",
       label: "Gradient - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "gradientTo",
       type: "color",
       label: "Gradient - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "gradientAngle",
@@ -484,7 +604,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 90,
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "btnBgColor",
@@ -492,60 +613,63 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Kolor tła",
       visibleWhen: (c) =>
         c.variant === "primary" || c.variant === "soft" || c.variant === "outline",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "btnTextColor",
       type: "color",
       label: "Kolor tekstu",
-      visibleWhen: (c) => c.variant !== "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "btnBorderColor",
       type: "color",
       label: "Kolor obramowania",
       visibleWhen: (c) => c.variant === "outline",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "size",
       type: "select",
+      default: "md",
       label: "Rozmiar",
       options: [
         { value: "sm", label: "mały" },
         { value: "md", label: "średni" },
         { value: "lg", label: "duży" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "fullWidth",
       type: "select",
-      label: "Szerokość",
+      default: "auto",
+      label: "Na całą szerokość",
       options: [
-        { value: "auto", label: "automatyczna" },
-        { value: "full", label: "100%" },
+        { value: "auto", label: "nie" },
+        { value: "full", label: "tak" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "iconName",
       type: "icon",
-      label: "Ikona (Lucide)",
-      placeholder: "ArrowRight…",
-      group: "Ikona",
+      label: "Ikona",
     },
     {
       key: "iconPosition",
       type: "select",
+      default: "left",
       label: "Pozycja ikony",
       options: [
         { value: "left", label: "po lewej" },
         { value: "right", label: "po prawej" },
       ],
       visibleWhen: (c) => typeof c.iconName === "string" && c.iconName.length > 0,
-      group: "Ikona",
+      tab: "style",
     },
   ],
 
@@ -553,10 +677,11 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "line",
       label: "Wariant",
       options: [
         { value: "line", label: "linia" },
-        { value: "dashed", label: "przerywana" },
+        { value: "dashed", label: "kreskowana" },
         { value: "dotted", label: "kropkowana" },
         { value: "double", label: "podwójna" },
         { value: "gradient", label: "gradient" },
@@ -564,12 +689,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "wave", label: "fala" },
         { value: "space", label: "tylko odstęp (bez linii)" },
       ],
+      tab: "style",
     },
     {
       key: "iconName",
       type: "icon",
-      label: "Ikona (dla wariantu z ikoną)",
+      label: "Ikona",
       visibleWhen: (c) => c.variant === "icon",
+      tab: "style",
     },
     {
       key: "thickness",
@@ -578,7 +705,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 1,
       max: 400,
       default: 2,
-      hint: 'Dla wariantu „tylko odstęp" wartość określa wysokość pustej przestrzeni.',
+      hint: "W wariancie „tylko odstęp” to wysokość pustego miejsca.",
+      visibleWhen: (c) => c.variant !== "wave",
+      tab: "style",
     },
     {
       key: "widthPct",
@@ -588,8 +717,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 100,
       step: 5,
       default: 100,
-      hint: "Szerokość linii względem kontenera (10-100%).",
       visibleWhen: (c) => c.variant !== "space",
+      tab: "style",
     },
     {
       key: "align",
@@ -602,64 +731,73 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
       default: "center",
       visibleWhen: (c) => c.variant !== "space" && Number(c.widthPct ?? 100) < 100,
+      tab: "style",
     },
     {
       key: "color",
       type: "color",
       label: "Kolor",
-      hint: "Pozostaw puste, aby użyć koloru motywu (border).",
+      hint: "Puste = kolor linii z motywu.",
       visibleWhen: (c) => c.variant !== "space" && c.variant !== "gradient",
+      tab: "style",
     },
     {
       key: "gradientFrom",
       type: "color",
       label: "Gradient - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "gradientTo",
       type: "color",
       label: "Gradient - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "iconColor",
       type: "color",
       label: "Kolor ikony",
       visibleWhen: (c) => c.variant === "icon",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
   ],
   spacer: [
     {
       key: "height",
       type: "number",
-      label: "Wysokość - desktop (px)",
+      label: "Komputer (px)",
       min: 1,
       max: 800,
       default: 32,
+      tab: "style",
       group: "Wysokość",
     },
     {
       key: "heightTablet",
       type: "number",
-      label: "Wysokość - tablet (px, 0 = dziedziczy)",
+      label: "Tablet (px)",
       min: 0,
       max: 800,
       default: 0,
+      tab: "style",
       group: "Wysokość",
-      hint: "0 oznacza użycie wartości z desktopu.",
+      hint: "0 = jak na komputerze.",
     },
     {
       key: "heightMobile",
       type: "number",
-      label: "Wysokość - mobile (px, 0 = dziedziczy)",
+      label: "Telefon (px)",
       min: 0,
       max: 800,
       default: 0,
+      tab: "style",
       group: "Wysokość",
+      hint: "0 = jak na tablecie.",
     },
     {
       key: "widthPct",
@@ -668,93 +806,132 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 10,
       max: 100,
       default: 100,
-      group: "Szerokość",
+      tab: "style",
     },
     {
       key: "align",
       type: "select",
+      default: "left",
       label: "Wyrównanie",
       options: [
         { value: "left", label: "Lewo" },
         { value: "center", label: "Środek" },
         { value: "right", label: "Prawo" },
       ],
-      group: "Szerokość",
+      tab: "style",
     },
     {
       key: "bgColor",
       type: "color",
-      label: "Kolor tła (opcjonalny)",
-      hint: "Zostaw puste dla przezroczystego odstępu.",
-      group: "Wygląd",
+      label: "Kolor tła",
+      hint: "Puste = przezroczysty.",
+      tab: "style",
     },
     {
       key: "showLabel",
       type: "select",
-      label: "Etykieta w edytorze",
+      label: "Pokaż wymiary w edytorze",
       options: [
         { value: "show", label: "Pokaż" },
         { value: "hide", label: "Ukryj" },
       ],
       default: "show",
-      group: "Wygląd",
+      tab: "style",
+      group: "Wysokość",
     },
   ],
   counter: [
-    { key: "value", type: "number", label: "Wartość docelowa", min: 0, max: 1000000 },
-    { key: "from", type: "number", label: "Wartość początkowa", min: 0, max: 1000000 },
-    { key: "durationMs", type: "number", label: "Czas animacji (ms)", min: 200, max: 10000 },
-    { key: "prefix", type: "text", label: "Prefiks" },
-    { key: "suffix", type: "text", label: "Sufiks" },
+    { key: "value", type: "number", label: "Liczba", min: 0, max: 1000000, default: 0 },
+    { key: "from", type: "number", label: "Licz od", min: 0, max: 1000000, default: 0 },
+    {
+      key: "durationMs",
+      type: "number",
+      label: "Czas liczenia (ms)",
+      min: 200,
+      max: 10000,
+      tab: "style",
+      default: 2000,
+    },
+    { key: "prefix", type: "text", label: "Znak przed liczbą" },
+    { key: "suffix", type: "text", label: "Znak po liczbie" },
     { key: "delimiter", type: "text", label: "Separator tysięcy" },
-    { key: "label_pl", type: "text", label: "Etykieta (PL)" },
-    { key: "label_en", type: "text", label: "Etykieta (EN)" },
+    { key: "label", type: "i18nText", label: "Etykieta" },
+
     {
       key: "align",
       type: "select",
+      default: "center",
       label: "Wyrównanie",
       options: [
         { value: "left", label: "Lewa" },
         { value: "center", label: "Środek" },
         { value: "right", label: "Prawa" },
       ],
+      tab: "style",
     },
-    { key: "accentColor", type: "text", label: "Kolor liczby (hex)" },
-    { key: "numberSize", type: "number", label: "Rozmiar liczby (px)", min: 20, max: 200 },
-    { key: "labelSize", type: "number", label: "Rozmiar etykiety (px)", min: 10, max: 40 },
+    { key: "accentColor", type: "color", label: "Kolor liczby", tab: "style" },
+    {
+      key: "numberSize",
+      type: "number",
+      label: "Rozmiar liczby (px)",
+      min: 20,
+      max: 200,
+      tab: "style",
+      default: 72,
+    },
+    {
+      key: "labelSize",
+      type: "number",
+      label: "Rozmiar etykiety (px)",
+      min: 10,
+      max: 40,
+      tab: "style",
+      default: 14,
+    },
   ],
   video: [
-    { key: "url", type: "url", label: "URL (YouTube lub MP4)" },
+    {
+      key: "url",
+      type: "url",
+      label: "Adres filmu",
+      address: "file",
+      hint: "YouTube albo plik MP4.",
+    },
     {
       key: "autoplay",
       type: "select",
-      label: "Autoodtwarzanie",
+      default: "off",
+      label: "Odtwarzaj automatycznie",
       options: [
-        { value: "off", label: "wyłączone" },
-        { value: "on", label: "włączone (wymaga mute)" },
+        { value: "off", label: "nie" },
+        { value: "on", label: "tak" },
       ],
+      hint: "Przeglądarki pozwalają na to tylko bez dźwięku.",
     },
     {
       key: "loop",
       type: "select",
-      label: "Pętla",
+      default: "off",
+      label: "Odtwarzaj w pętli",
       options: [
-        { value: "off", label: "wyłączona" },
-        { value: "on", label: "włączona" },
+        { value: "off", label: "nie" },
+        { value: "on", label: "tak" },
       ],
     },
     {
       key: "controls",
       type: "select",
-      label: "Kontrolki",
+      default: "on",
+      label: "Pokaż przyciski odtwarzacza",
       options: [
-        { value: "on", label: "widoczne" },
-        { value: "off", label: "ukryte" },
+        { value: "on", label: "tak" },
+        { value: "off", label: "nie" },
       ],
     },
     {
       key: "ratio",
       type: "select",
+      default: "16/9",
       label: "Proporcje",
       options: [
         { value: "16/9", label: "16:9" },
@@ -763,65 +940,86 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "21/9", label: "21:9" },
         { value: "9/16", label: "9:16 (pion)" },
       ],
+      tab: "style",
     },
   ],
   gallery: [
     {
-      key: "images",
-      type: "stringArray",
-      rows: 5,
-      label: "Obrazki (po jednym URL na linię)",
+      key: "columns",
+      type: "number",
+      label: "Liczba kolumn",
+      hint: "Na telefonie zawsze jedna, na tablecie najwyżej dwie.",
+      min: 1,
+      max: 6,
+      default: 3,
+      // Karuzela ma stałą szerokość kadru, więc liczba kolumn jej nie zmienia.
+      visibleWhen: (c) => c.variant !== "carousel",
+      tab: "style",
     },
-    { key: "columns", type: "number", label: "Kolumny", min: 1, max: 6 },
     {
       key: "variant",
       type: "select",
+      default: "grid",
       label: "Wariant",
       options: [
         { value: "grid", label: "siatka" },
-        { value: "masonry", label: "masonry" },
+        { value: "masonry", label: "mozaika (różne wysokości)" },
         { value: "carousel", label: "karuzela" },
         { value: "polaroid", label: "polaroid" },
       ],
+      tab: "style",
     },
     {
       key: "gap",
       type: "select",
+      default: "sm",
       label: "Odstęp",
       options: [
         { value: "none", label: "brak" },
-        { value: "xs", label: "XS" },
-        { value: "sm", label: "S" },
-        { value: "md", label: "M" },
-        { value: "lg", label: "L" },
+        { value: "xs", label: "bardzo mały" },
+        { value: "sm", label: "mały" },
+        { value: "md", label: "średni" },
+        { value: "lg", label: "duży" },
       ],
+      tab: "style",
     },
     {
       key: "lightbox",
       type: "bool",
-      label: "Lightbox",
+      label: "Powiększaj zdjęcia po kliknięciu",
       default: false,
-      hint: "Kliknięcie zdjęcia otwiera je na pełnym ekranie (Esc zamyka, strzałki przewijają).",
+      hint: "Zdjęcie otwiera się na pełnym ekranie. Strzałki przewijają, Esc zamyka.",
     },
   ],
   icon: [
-    { key: "name", type: "icon", label: "Nazwa ikony", placeholder: "Star, Heart, Mail..." },
-    { key: "size", type: "number", label: "Rozmiar (px)", min: 8, max: 256 },
+    { key: "name", type: "icon", label: "Ikona" },
+    {
+      key: "size",
+      type: "number",
+      label: "Rozmiar (px)",
+      min: 8,
+      max: 256,
+      tab: "style",
+      default: 32,
+    },
     {
       key: "variant",
       type: "select",
+      default: "plain",
       label: "Wariant",
       options: [
-        { value: "plain", label: "domyślna" },
+        { value: "plain", label: "sama ikona" },
         { value: "circle", label: "kółko" },
         { value: "square", label: "kwadrat" },
-        { value: "soft", label: "soft" },
+        { value: "soft", label: "na jasnym tle" },
         { value: "outlined", label: "obrysowana" },
       ],
+      tab: "style",
     },
     {
       key: "spin",
       type: "select",
+      default: "none",
       label: "Animacja ciągła",
       options: [
         { value: "none", label: "brak" },
@@ -829,19 +1027,22 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "pulse", label: "pulsowanie" },
         { value: "bounce", label: "skakanie" },
       ],
+      tab: "style",
     },
   ],
   map: [
-    { key: "query", type: "text", label: "Adres / zapytanie" },
+    { key: "query", type: "text", label: "Adres albo nazwa miejsca" },
     {
       key: "ratio",
       type: "select",
+      default: "16/9",
       label: "Proporcje",
       options: [
         { value: "16/9", label: "16:9" },
         { value: "4/3", label: "4:3" },
         { value: "1/1", label: "1:1" },
       ],
+      tab: "style",
     },
   ],
   chart: CHART_WIDGET_SCHEMA,
@@ -851,25 +1052,48 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   // dorysowuje pod nim w sekcji „Pozostałe ustawienia".
   "world-map": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "subtitle", type: "i18nText", label: "Podtytuł" },
+    {
+      key: "land",
+      type: "select",
+      default: "countries",
+      label: "Rysunek lądu",
+      options: [
+        { value: "countries", label: "państwa" },
+        { value: "dots", label: "kropki" },
+      ],
+      hint: "Na mapie państw wskazany kraj podświetla się razem z konturem.",
+      tab: "style",
+    },
     {
       key: "fit",
       type: "select",
+      default: "auto",
       label: "Kadr mapy",
       options: [
         { value: "auto", label: "dopasuj do połączeń" },
         { value: "europe", label: "Europa" },
         { value: "world", label: "cały świat" },
       ],
-      hint: "Dopasowanie przybliża mapę do punktów, żeby łuki wypełniły kadr zamiast tonąć w oceanie.",
+      hint: "Dopasowanie przybliża mapę do punktów. Gdy któryś leży w Europie, widać ją całą z otoczeniem.",
+      tab: "style",
     },
     {
       key: "showLabels",
       type: "bool",
-      label: "Etykiety przy punktach",
-      hint: "Wyłączone: na mapie zostają same znaczniki, a nazwy niesie lista dostępności.",
+      default: true,
+      label: "Pokaż nazwy przy punktach",
+      hint: "Nazwy nie nachodzą na siebie. Na małej mapie część z nich widać dopiero po wskazaniu kropki.",
+      tab: "style",
     },
-    { key: "animate", type: "bool", label: "Animacja rysowania łuków" },
+    {
+      key: "animate",
+      type: "bool",
+      default: true,
+      label: "Animuj rysowanie łuków",
+      tab: "style",
+      group: "Animacja",
+    },
     {
       key: "animationDuration",
       type: "number",
@@ -877,20 +1101,26 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0.4,
       max: 10,
       step: 0.1,
-      visibleWhen: (c) => c.animate !== false,
+      visibleWhen: (c) => asBool(c.animate, true),
+      tab: "style",
+      group: "Animacja",
+      default: 2,
     },
     {
       key: "loop",
       type: "bool",
+      default: true,
       label: "Powtarzaj w pętli",
       hint: "Wyłączone: łuki rysują się raz i zostają.",
-      visibleWhen: (c) => c.animate !== false,
+      visibleWhen: (c) => asBool(c.animate, true),
+      tab: "style",
+      group: "Animacja",
     },
   ],
   // ---- NES Digital Features ----
   "feature-timeline": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "description", type: "i18nText", label: "Opis" },
     {
       key: "data",
       type: "textarea",
@@ -901,40 +1131,53 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
-      label: "Animacja wejścia",
+      default: "on",
+      label: "Animuj pojawianie się",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-sankey": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "description", type: "i18nText", label: "Opis" },
     {
       key: "data",
       type: "textarea",
       label: "Przepływy",
       rows: 8,
-      hint: 'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0.',
+      hint: 'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0. Nazwa użyta raz jako cel, a raz jako źródło jest etapem pośrednim.',
     },
-    { key: "unit", type: "text", label: "Jednostka (np. mld m³)" },
-    { key: "height", type: "number", label: "Wysokość (px)", min: 160, max: 640, step: 10 },
+    { key: "unit", type: "text", label: "Jednostka", placeholder: "np. mld m³" },
+    {
+      key: "height",
+      type: "number",
+      label: "Wysokość (px)",
+      min: 160,
+      max: 640,
+      step: 10,
+      tab: "style",
+      default: 340,
+    },
     {
       key: "animate",
       type: "select",
-      label: "Animacja wejścia",
+      default: "on",
+      label: "Animuj pojawianie się",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-compare": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "description", type: "i18nText", label: "Opis" },
     {
       key: "data",
       type: "textarea",
@@ -945,25 +1188,29 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "highlight",
       type: "number",
-      label: "Wyróżniona kolumna (0 = pierwsza)",
+      label: "Wyróżniona kolumna",
       min: 0,
       max: 20,
-      hint: "Indeks kolumny do podświetlenia akcentem marki. Puste = brak.",
+      hint: "0 = pierwsza kolumna z danymi. Puste = bez wyróżnienia.",
+      tab: "style",
+      placeholder: "brak",
     },
     {
       key: "showBars",
       type: "select",
-      label: "Paski w komórkach",
+      default: "on",
+      label: "Pokaż paski w komórkach",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-risk-matrix": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "description", type: "i18nText", label: "Opis" },
     {
       key: "data",
       type: "textarea",
@@ -976,23 +1223,26 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
-      label: "Animacja wejścia",
+      default: "on",
+      label: "Animuj pojawianie się",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-indicator": [
-    { key: "label", type: "i18nText", label: "Etykieta wskaźnika" },
-    { key: "value", type: "text", label: "Wartość (np. 72,4)" },
-    { key: "unit", type: "text", label: "Jednostka (np. /100, %)" },
-    { key: "delta", type: "text", label: "Zmiana (np. +5,1)" },
-    { key: "deltaLabel", type: "i18nText", label: "Opis zmiany (np. r/r)" },
+    { key: "label", type: "i18nText", label: "Nazwa wskaźnika" },
+    { key: "value", type: "text", label: "Wartość", placeholder: "np. 72,4" },
+    { key: "unit", type: "text", label: "Jednostka", placeholder: "np. /100, %" },
+    { key: "delta", type: "text", label: "Zmiana", placeholder: "np. +5,1" },
+    { key: "deltaLabel", type: "i18nText", label: "Opis zmiany", placeholder: "np. r/r" },
     {
       key: "deltaArrow",
       type: "select",
+      default: "none",
       label: "Strzałka zmiany",
       options: [
         { value: "up", label: "w górę" },
@@ -1003,26 +1253,27 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "deltaTone",
       type: "select",
-      label: "Ton zmiany (kolor)",
+      default: "neutral",
+      label: "Ocena zmiany",
       options: [
-        { value: "positive", label: "pozytywny (zielony)" },
-        { value: "negative", label: "negatywny (czerwony)" },
-        { value: "neutral", label: "neutralny" },
+        { value: "positive", label: "korzystna (zielony)" },
+        { value: "negative", label: "niekorzystna (czerwony)" },
+        { value: "neutral", label: "neutralna (szary)" },
       ],
     },
     {
       key: "spark",
       type: "textarea",
-      label: "Sparkline (opcjonalny)",
+      label: "Mały wykres",
       rows: 2,
-      hint: 'Liczby rozdzielone ";" lub nowymi liniami, np. "58; 61; 60; 64".',
+      hint: 'Liczby rozdzielone średnikiem albo w nowych wierszach, np. "58; 61; 60; 64".',
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
-    { key: "href", type: "url", label: "Link (opcjonalny)", placeholder: "/tracker lub https://…" },
+    { key: "href", type: "url", label: "Link" },
   ],
   "feature-network": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "description", type: "i18nText", label: "Opis" },
     {
       key: "edges",
       type: "textarea",
@@ -1035,59 +1286,91 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "textarea",
       label: "Grupy węzłów (kolory)",
       rows: 5,
-      hint: 'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor.',
+      hint: 'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor i pozycja legendy; węzły bez grupy to „Pozostałe”.',
     },
-    { key: "height", type: "number", label: "Wysokość (px)", min: 240, max: 720, step: 20 },
+    {
+      key: "height",
+      type: "number",
+      label: "Wysokość (px)",
+      min: 240,
+      max: 720,
+      step: 20,
+      tab: "style",
+      default: 420,
+    },
     {
       key: "animate",
       type: "select",
-      label: "Animacja wejścia",
+      default: "on",
+      label: "Animuj pojawianie się",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-corridor-map": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
-    { key: "region", type: "select", label: "Region", options: MAP_REGION_OPTIONS },
+    { key: "description", type: "i18nText", label: "Opis" },
+    {
+      key: "region",
+      type: "select",
+      default: "europe",
+      label: "Region",
+      options: MAP_REGION_OPTIONS,
+    },
     {
       key: "corridors",
       type: "textarea",
       label: "Korytarze",
       rows: 6,
-      hint: 'Jeden wiersz na korytarz: "Nazwa|Name; slot 1-8; lat,lon > lat,lon > ...". Węzły rozdziela ">".',
+      hint: 'Jeden wiersz na korytarz: "Nazwa|Name; slot 1-8; lat,lon Miasto|City > lat,lon Miasto|City > ...". Przystanki rozdziela ">". Nazwa po współrzędnych pokazuje się na mapie i w tabeli.',
     },
     {
       key: "markers",
       type: "textarea",
       label: "Markery (węzły)",
       rows: 5,
-      hint: 'Jeden wiersz na marker: "lat,lon; Etykieta|Label".',
+      hint: 'Jeden wiersz na węzeł: "lat,lon; Etykieta|Label". Węzeł ma większą kropkę niż przystanek trasy.',
     },
     {
       key: "highlightCountries",
       type: "text",
-      label: "Podświetlone kraje (ISO-2)",
+      label: "Podświetlone kraje",
       placeholder: "PL; DE; AT",
-      hint: "Kody ISO-2 rozdzielone przecinkiem lub średnikiem.",
+      hint: "Dwuliterowe kody krajów rozdzielone przecinkiem albo średnikiem.",
+    },
+    {
+      key: "labels",
+      type: "select",
+      default: "all",
+      label: "Nazwy miejscowości",
+      options: [
+        { value: "all", label: "węzły i przystanki" },
+        { value: "nodes", label: "tylko węzły" },
+        { value: "none", label: "po wskazaniu kropki" },
+      ],
+      hint: "Nazwy nie nachodzą na siebie. Na małej mapie część z nich widać dopiero po wskazaniu kropki.",
+      tab: "style",
     },
     {
       key: "animate",
       type: "select",
-      label: "Animacja wejścia",
+      default: "on",
+      label: "Animuj pojawianie się",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-sources": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+    { key: "description", type: "i18nText", label: "Opis" },
     {
       key: "entries",
       type: "textarea",
@@ -1098,6 +1381,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "sort",
       type: "select",
+      default: "authored",
       label: "Sortowanie",
       options: [
         { value: "authored", label: "kolejność wpisów" },
@@ -1107,49 +1391,62 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showSearch",
       type: "select",
-      label: "Pole wyszukiwania",
+      default: "on",
+      label: "Pokaż wyszukiwarkę",
       options: [
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
     },
-    { key: "source", type: "i18nText", label: "Źródło danych (podpis)" },
+    { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
   "feature-methodology": [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "version", type: "text", label: "Wersja (np. 1.0)" },
-    { key: "updated", type: "text", label: "Aktualizacja (np. 2026-07)" },
+    { key: "version", type: "text", label: "Wersja", placeholder: "np. 1.0" },
+    { key: "updated", type: "text", label: "Aktualizacja", placeholder: "np. 2026-07" },
     {
       key: "defaultOpen",
       type: "select",
-      label: "Domyślnie rozwinięta",
+      default: "0",
+      label: "Rozwinięte od razu",
       options: [
         { value: "0", label: "nie" },
         { value: "1", label: "tak" },
       ],
     },
-    { key: "html", type: "i18nHtml", label: "Treść (HTML)", rows: 6 },
+    { key: "html", type: "i18nHtml", label: "Treść", rows: 6 },
   ],
+  // Głos, model i wgrane nagranie należą do WPISU (edytor wpisu, Ustawienia
+  // czytania). Własny tekst z głosem i modelem zostaje tylko w widgetach, które
+  // już go mają: syntezę dowolnego tekstu serwer robi wyłącznie dla redakcji.
   tts: [
     {
       key: "source",
       type: "select",
+      default: "post",
       label: "Źródło tekstu",
       options: [
         { value: "post", label: "Treść wpisu (automatycznie)" },
         { value: "custom", label: "Własny tekst" },
       ],
+      visibleWhen: readsCustomText,
     },
     {
       key: "text",
       type: "i18nText",
-      label: "Własny tekst (jeśli wybrane)",
-      visibleWhen: (c) => c.source === "custom",
+      label: "Własny tekst",
+      visibleWhen: readsCustomText,
     },
-    { key: "label", type: "i18nText", label: "Etykieta przycisku" },
+    {
+      key: "label",
+      type: "i18nText",
+      label: "Napis na przycisku",
+      hint: "Przycisk czyta wpis, w którym stoi. Głos ustawisz w edytorze wpisu albo w ustawieniach czytania.",
+    },
     {
       key: "voiceId",
       type: "select",
+      default: "JBFqnCBsd6RMkjVDRZzb",
       label: "Głos",
       options: [
         // LISTA MUSI BYĆ PODZBIOREM `TTS_VOICES` z `lib/audio/ttsCanonical`.
@@ -1169,99 +1466,58 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "pFZP5JQG7iQjIQuC4Bku", label: "Lily (kobiecy, EN)" },
         { value: "onwK4e9ZLuTAKqWW03F9", label: "Daniel (męski, EN)" },
       ],
+      visibleWhen: readsCustomText,
     },
     {
       key: "model",
       type: "select",
+      default: "eleven_multilingual_v2",
       label: "Model",
       options: [
         { value: "eleven_multilingual_v2", label: "Multilingual v2 (PL/EN, najlepsza jakość)" },
         { value: "eleven_turbo_v2_5", label: "Turbo v2.5 (szybszy)" },
       ],
+      visibleWhen: readsCustomText,
     },
   ],
-  // "post-list" i "carousel" NIE MAJA tu schematu i to jest celowe:
-  // `WidgetProperties.ContentFields` obsluguje oba typy dedykowanym edytorem
-  // (`PostListEditor`) i wraca z niego zanim dojdzie do renderu schematu.
-  // Deklaracje, ktore tu wczesniej stały, byly martwe - nikt ich nie renderowal
-  // (a pole `carousel.autoplay` bylo martwe podwojnie: takze niekonsumowane
-  // przez widok). Ustawienia obu widgetow, z autoodtwarzaniem karuzeli wlacznie,
-  // zyja w `PostListEditor` + `postListCarousel.ts`.
-  newsletter: [
-    { key: "title", type: "i18nText", label: "Tytuł" },
-    {
-      key: "variant",
-      type: "select",
-      label: "Wariant",
-      options: [
-        { value: "icon-only", label: "sama ikona" },
-        { value: "icon", label: "ikona + tekst" },
-        { value: "inline", label: "inline (email + przycisk)" },
-        { value: "card", label: "karta z formularzem" },
-        { value: "minimal", label: "minimalny" },
-      ],
-    },
-    {
-      key: "iconName",
-      type: "icon",
-      label: "Ikona (Lucide)",
-      placeholder: "Mail, Send, BellRing, Inbox…",
-      hint: "Nazwa ikony Lucide. Domyślnie: Mail.",
-      visibleWhen: (c) => {
-        const v = typeof c.variant === "string" ? c.variant : "icon";
-        return v === "icon" || v === "icon-only";
-      },
-    },
-    {
-      // Renderer honoruje `size` od zawsze (kafelek koperty dzieli rysunek
-      // i geometrię z widgetem „Ikony social"), ale panel go nie oferował -
-      // ustawienie było osiągalne tylko przez ręczną edycję dokumentu.
-      // Ta sama bramka widoczności co `iconName`: pozostałe warianty nie mają
-      // kafelka, więc rozmiar ikony byłby w nich martwym polem.
-      key: "size",
-      type: "number",
-      label: "Rozmiar ikony (px)",
-      min: 10,
-      max: 64,
-      default: 14,
-      visibleWhen: (c) => {
-        const v = typeof c.variant === "string" ? c.variant : "icon";
-        return v === "icon" || v === "icon-only";
-      },
-    },
-    { key: "placeholder", type: "i18nText", label: "Placeholder pola email" },
-    { key: "cta", type: "i18nText", label: "Etykieta przycisku" },
-  ],
+  "post-list": postListSchema("post-list"),
+  carousel: postListSchema("carousel"),
+  "rated-list": RATED_LIST_SCHEMA,
+  newsletter: NEWSLETTER_SCHEMA,
   cta: [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł (opcjonalny)" },
-    { key: "cta", type: "i18nText", label: "CTA" },
-    { key: "href", type: "url", label: "Link" },
+    { key: "subtitle", type: "i18nText", label: "Opis" },
+    { key: "cta", type: "i18nText", label: "Napis na przycisku" },
+    { key: "href", type: "url", label: "Link przycisku" },
     {
       key: "variant",
       type: "select",
+      default: "default",
       label: "Wariant",
       options: [
         { value: "default", label: "domyślny" },
         { value: "gradient", label: "gradient" },
-        { value: "split", label: "split (dwa rzędy)" },
+        { value: "split", label: "w dwóch rzędach" },
         { value: "bar", label: "wąski pasek" },
         { value: "card", label: "karta z cieniem" },
       ],
+      tab: "style",
     },
     {
       key: "ctaBgFrom",
       type: "color",
       label: "Tło - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "ctaBgTo",
       type: "color",
       label: "Tło - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "ctaGradientAngle",
@@ -1272,192 +1528,218 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 135,
       visibleWhen: (c) => c.variant === "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "ctaBgColor",
       type: "color",
       label: "Kolor tła",
       visibleWhen: (c) => c.variant !== "gradient",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "ctaTextColor",
       type: "color",
       label: "Kolor tekstu",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "ctaBtnBg",
       type: "color",
       label: "Przycisk - tło",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "ctaBtnText",
       type: "color",
       label: "Przycisk - tekst",
-      group: "Kolory wariantu",
+      tab: "style",
+      group: "Kolory",
     },
     {
       key: "align",
       type: "select",
+      default: "between",
       label: "Wyrównanie",
       options: [
-        { value: "left", label: "lewo" },
-        { value: "center", label: "środek" },
-        { value: "between", label: "rozsunięte" },
+        { value: "left", label: "do lewej" },
+        { value: "center", label: "do środka" },
+        { value: "between", label: "tekst i przycisk po bokach" },
       ],
+      tab: "style",
     },
   ],
   donations: [
     {
       key: "variant",
       type: "select",
+      default: "hero",
       label: "Wariant",
       options: [
-        { value: "hero", label: "hero (duża liczba + CTA)" },
-        { value: "progress", label: "pasek celu (goal bar)" },
-        { value: "stats-strip", label: "pasek statystyk (3 pola)" },
-        { value: "compact-card", label: "karta boczna (kompakt)" },
-        { value: "inline-bar", label: "wąski pasek inline" },
-        { value: "thermometer", label: "termometr pionowy" },
+        { value: "hero", label: "duża kwota i przycisk" },
+        { value: "progress", label: "pasek celu" },
+        { value: "stats-strip", label: "pasek z trzema liczbami" },
+        { value: "compact-card", label: "mała karta" },
+        { value: "inline-bar", label: "wąski pasek" },
+        { value: "thermometer", label: "termometr" },
       ],
+      tab: "style",
     },
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł / opis" },
-    { key: "cta", type: "i18nText", label: "Etykieta CTA" },
+    {
+      key: "subtitle",
+      type: "i18nText",
+      label: "Podtytuł",
+      visibleWhen: donationsVariantShows("subtitle"),
+    },
+    { key: "cta", type: "i18nText", label: "Napis na przycisku" },
     {
       key: "href",
       type: "url",
-      label: "Link CTA",
+      label: "Link przycisku",
       placeholder: "/support",
-      hint: "Domyślnie /support (strona darowizn).",
+      hint: "Puste = strona darowizn.",
+      visibleWhen: (c) => c.mode !== "quick" && c.mode !== "form",
     },
     {
       key: "goalCents",
       type: "number",
-      label: "Cel zbiórki (grosze)",
+      label: "Cel zbiórki (w groszach)",
       min: 0,
       step: 10000,
-      hint: "0 = bez celu (dla wariantów progress/thermometer wymagane >0).",
-    },
-    {
-      key: "currency",
-      type: "select",
-      label: "Waluta",
-      options: [
-        { value: "PLN", label: "PLN (zł)" },
-        { value: "EUR", label: "EUR (€)" },
-      ],
+      hint: "0 = bez celu. Cel jest w tej samej walucie co wpłaty.",
+      visibleWhen: donationsVariantShows("goalCents"),
+      default: 0,
     },
     {
       key: "showMonth",
       type: "select",
+      default: "true",
       label: "Pokaż sumę miesięczną",
+      visibleWhen: donationsVariantShows("showMonth"),
       options: [
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
       ],
+      group: "Co pokazać",
     },
     {
       key: "showCount",
       type: "select",
+      default: "true",
       label: "Pokaż liczbę darczyńców",
+      visibleWhen: donationsVariantShows("showCount"),
       options: [
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
       ],
+      group: "Co pokazać",
     },
     {
       key: "showRecent",
       type: "select",
-      label: "Pokaż ostatnie kwoty (anonimowo)",
+      default: "false",
+      label: "Pokaż ostatnie kwoty",
+      visibleWhen: donationsVariantShows("showRecent"),
       options: [
         { value: "false", label: "nie" },
-        { value: "true", label: "tak - do 5 ostatnich" },
+        { value: "true", label: "tak" },
       ],
-      hint: "Wyświetla wyłącznie kwoty (bez adresów e-mail i wiadomości).",
+      hint: "Najwyżej 5 ostatnich kwot - bez nazwisk, adresów i wiadomości.",
+      group: "Co pokazać",
     },
     {
       key: "accent",
       type: "color",
-      label: "Kolor akcentu (opcjonalny)",
+      label: "Kolor akcentu",
+      tab: "style",
     },
     {
       key: "mode",
       type: "select",
-      label: "Tryb akcji",
-      group: "Darowizna",
+      default: "link",
+      label: "Dokąd prowadzi przycisk",
       options: [
-        { value: "link", label: "link do /support" },
-        { value: "quick", label: "bezpośredni link do zbiórki (zrzutka.pl)" },
+        { value: "link", label: "na stronę z pola „Link przycisku”" },
+        { value: "quick", label: "od razu do wpłaty" },
       ],
-      hint: "Wpłaty obsługuje zewnętrzna zbiórka (zrzutka.pl) - CTA nigdy nie otwiera checkoutu operatora płatności.",
     },
   ],
-  // Legacy "contact" alias - same fields as the new "contact-form" widget.
-  // Actual array is attached after WIDGET_SCHEMAS is constructed (see bottom of file).
-  contact: [],
+  // Dawna nazwa formularza kontaktowego: stare strony mają te same ustawienia.
+  contact: CONTACT_FORM_SCHEMA,
 
   menu: [
     {
       key: "menu_key",
-      type: "text",
-      label: "Klucz menu",
-      placeholder: "main",
-      hint: "Klucz menu zdefiniowanego w Wygląd → Menu (domyślnie: main).",
+      type: "menu",
+      label: "Menu",
+      hint: "Menu układa się w Wygląd → Menu.",
+      default: "main",
     },
   ],
 
   "nav-link": [
-    { key: "label", type: "i18nText", label: "Etykieta" },
-    { key: "href", type: "url", label: "Docelowy URL", placeholder: "/about lub https://…" },
+    { key: "label", type: "i18nText", label: "Tekst linku" },
+    { key: "href", type: "url", label: "Link" },
     {
       key: "target",
       type: "select",
-      label: "Otwórz w",
+      default: "self",
+      label: "Otwieraj w nowej karcie",
       options: [
-        { value: "self", label: "tym samym oknie" },
-        { value: "blank", label: "nowej karcie" },
+        { value: "self", label: "nie" },
+        { value: "blank", label: "tak" },
       ],
     },
     {
       key: "variant",
       type: "select",
-      label: "Wygląd",
+      default: "text",
+      label: "Wariant",
       options: [
         { value: "text", label: "tekst" },
         { value: "underline", label: "podkreślony" },
         { value: "pill", label: "pigułka" },
-        { value: "primary", label: "przycisk primary" },
-        { value: "outline", label: "przycisk obrysowany" },
+        { value: "primary", label: "przycisk wypełniony" },
+        { value: "outline", label: "przycisk z obramowaniem" },
       ],
+      tab: "style",
     },
     {
       key: "iconName",
       type: "icon",
-      label: "Ikona (opcjonalna)",
-      placeholder: "ChevronRight, ExternalLink…",
-      hint: "Nazwa ikony Lucide. Zostaw puste, aby ukryć.",
+      label: "Ikona",
     },
   ],
   testimonial: [
-    { key: "quote", type: "i18nHtml", label: "Cytat", rows: 3 },
-    { key: "author", type: "text", label: "Autor" },
-    { key: "role", type: "i18nText", label: "Rola" },
-    { key: "avatar", type: "url", label: "Avatar (URL)" },
-    { key: "rating", type: "number", label: "Ocena (0–5)", min: 0, max: 5 },
+    { key: "quote", type: "i18nHtml", label: "Treść opinii", rows: 3 },
+    { key: "author", type: "text", label: "Imię i nazwisko" },
+    { key: "role", type: "i18nText", label: "Stanowisko" },
+    { key: "avatar", type: "image", label: "Zdjęcie" },
+    {
+      key: "rating",
+      type: "number",
+      label: "Gwiazdki (0 = bez oceny)",
+      min: 0,
+      max: 5,
+      default: 0,
+    },
     {
       key: "variant",
       type: "select",
+      default: "card",
       label: "Wariant",
       options: [
         { value: "card", label: "karta" },
         { value: "minimal", label: "minimalny" },
         { value: "quote", label: "z dużym cudzysłowem" },
-        { value: "centered", label: "wycentrowany" },
+        { value: "centered", label: "wyśrodkowany" },
       ],
+      tab: "style",
     },
   ],
   "team-member": [
@@ -1465,30 +1747,83 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "photo",
       type: "image",
       label: "Zdjęcie",
-      hint: "Wgraj lub wybierz z biblioteki mediów.",
     },
     { key: "name", type: "text", label: "Imię i nazwisko" },
-    { key: "position", type: "i18nText", label: "Pozycja / stanowisko" },
+    { key: "position", type: "i18nText", label: "Stanowisko" },
     {
       key: "programLabel",
       type: "i18nText",
-      label: "Etykieta programu (nad kartą)",
+      label: "Napis nad kartą",
       placeholder: "np. RADA FUNDACJI",
     },
-    { key: "bio", type: "i18nHtml", label: "Bio", rows: 6 },
-    { key: "email", type: "text", label: "Email", placeholder: "osoba@domena.pl" },
-    { key: "phone", type: "text", label: "Telefon", placeholder: "+48 …" },
-    { key: "x", type: "url", label: "X", placeholder: "https://x.com/…" },
-    { key: "facebook", type: "url", label: "Facebook", placeholder: "https://facebook.com/…" },
-    { key: "linkedin", type: "url", label: "LinkedIn", placeholder: "https://linkedin.com/in/…" },
-    { key: "instagram", type: "url", label: "Instagram", placeholder: "https://instagram.com/…" },
-    { key: "youtube", type: "url", label: "YouTube", placeholder: "https://youtube.com/…" },
-    { key: "website", type: "url", label: "Strona www", placeholder: "https://…" },
+    { key: "bio", type: "i18nHtml", label: "O osobie", rows: 6 },
+    {
+      key: "email",
+      type: "text",
+      label: "E-mail",
+      placeholder: "osoba@domena.pl",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "phone",
+      type: "text",
+      label: "Telefon",
+      placeholder: "+48 …",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "x",
+      type: "url",
+      label: "Profil w X",
+      placeholder: "https://x.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "facebook",
+      type: "url",
+      label: "Profil na Facebooku",
+      placeholder: "https://facebook.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "linkedin",
+      type: "url",
+      label: "Profil w LinkedIn",
+      placeholder: "https://linkedin.com/in/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "instagram",
+      type: "url",
+      label: "Profil na Instagramie",
+      placeholder: "https://instagram.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "youtube",
+      type: "url",
+      label: "Kanał w YouTube",
+      placeholder: "https://youtube.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "website",
+      type: "url",
+      label: "Strona WWW",
+      address: "external",
+      group: "Kontakt i profile",
+    },
     {
       key: "accentColor",
       type: "color",
-      label: "Kolor akcentu (pozycja)",
-      hint: "Puste = kolor brand.",
+      label: "Kolor stanowiska",
+      hint: "Puste = kolor główny.",
+      tab: "style",
     },
     {
       key: "overlayAlpha",
@@ -1497,14 +1832,18 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0,
       max: 1,
       step: 0.05,
+      tab: "style",
+      default: 0.55,
     },
     {
       key: "cardMaxWidth",
       type: "number",
-      label: "Maks. szerokość karty (px)",
+      label: "Największa szerokość (px)",
       min: 120,
       max: 1000,
-      hint: "Puste = pełna szerokość kolumny. Ustaw, aby ujednolicić rozmiar karty w układach o różnej liczbie kolumn (np. 300 px = ten sam rozmiar w 3 i 4 kolumnach).",
+      hint: "Puste = cała szerokość kolumny. Ta sama liczba daje karty jednakowej wielkości w układach o różnej liczbie kolumn.",
+      tab: "style",
+      placeholder: "brak",
     },
   ],
   // Karta trasy: mapa w tle, tytuł + autor, wielki dystans, polubienie.
@@ -1513,37 +1852,36 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "image",
       type: "image",
-      label: "Okładka (tło karty)",
+      label: "Okładka",
       hint: "Kadr pionowy lub kwadratowy. Puste = sama płaszczyzna w kolorze nakładki.",
+      group: "Obraz",
     },
     {
       key: "imageAlt",
       type: "i18nText",
-      label: "Tekst alternatywny okładki",
-      hint: "Puste = okładka jest dekoracją i znika z drzewa dostępności. Wypełnij, jeśli obraz niesie własną informację.",
+      label: "Opis obrazu",
+      hint: IMAGE_ALT_HINT,
+      group: "Obraz",
     },
-    { key: "title", type: "i18nText", label: "Tytuł karty" },
+    { key: "title", type: "i18nText", label: "Tytuł" },
     { key: "excerpt", type: "i18nText", label: "Zajawka" },
     {
       key: "date",
-      type: "text",
-      label: "Data (RRRR-MM-DD)",
-      placeholder: "np. 2022-10-10",
-      hint: "Jedna data dla obu języków - napis dla czytelnika powstaje w języku widoku.",
+      type: "date",
+      label: "Data",
     },
     { key: "showDate", type: "bool", label: "Pokaż datę" },
     {
       key: "href",
       type: "url",
-      label: "Adres tytułu",
-      placeholder: "https://…",
-      hint: "Puste = tytuł nie jest odnośnikiem.",
+      label: "Link",
+      hint: "Puste = tytuł nie jest linkiem.",
     },
     {
       key: "clampLines",
       type: "number",
-      label: "Wiersze zajawki",
-      group: "Prezentacja",
+      label: "Najwięcej wierszy zajawki",
+      tab: "style",
       min: 1,
       max: 6,
       step: 1,
@@ -1553,15 +1891,15 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayColor",
       type: "color",
       label: "Kolor nakładki",
-      group: "Prezentacja",
+      tab: "style",
       inheritedValue: "#111827",
-      hint: "Puste = grafit wzorca. Nakładka daje kontrast dla białego tekstu nad zdjęciem.",
+      hint: "Przyciemnienie sprawia, że biały tekst na zdjęciu da się przeczytać.",
     },
     {
       key: "overlayAlphaTop",
       type: "number",
       label: "Krycie nakładki u góry (0-1)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1571,7 +1909,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayAlphaBottom",
       type: "number",
       label: "Krycie nakładki u dołu (0-1)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1581,7 +1919,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "mediaMinHeight",
       type: "number",
       label: "Wysokość kadru nad treścią (px)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 720,
       step: 8,
@@ -1591,7 +1929,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "radius",
       type: "number",
       label: "Zaokrąglenie (px)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 48,
       step: 1,
@@ -1600,19 +1938,20 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "maxWidth",
       type: "number",
-      label: "Maksymalna szerokość (px)",
-      group: "Prezentacja",
+      label: "Największa szerokość (px)",
+      tab: "style",
       min: 0,
       max: 1200,
       step: 8,
       default: 0,
-      hint: "0 = pełna szerokość kolumny.",
+      hint: "0 = cała szerokość kolumny.",
     },
     {
       key: "hoverLift",
       type: "bool",
-      label: "Podświetl cień na hoverze",
-      group: "Prezentacja",
+      default: true,
+      label: "Cień po najechaniu",
+      tab: "style",
     },
   ],
   // Karta promocyjna: okładka pod nakładką, tytuł/podtytuł i przycisk CTA.
@@ -1621,8 +1960,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "image",
       type: "image",
-      label: "Okładka (tło karty)",
-      hint: "Puste = sama płaszczyzna w kolorze nakładki. W trybie wydarzenia puste pole bierze okładkę wydarzenia.",
+      label: "Okładka",
+      hint: "Puste = sam kolor nakładki, a przy wydarzeniu jego okładka.",
       // Rekomendacja liczy się z WYBRANEGO kadru i szerokości karty, więc
       // zmiana proporcji od razu zmienia liczbę pokazaną przy polu.
       recommendedSize: (c) =>
@@ -1631,27 +1970,30 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
           typeof c.maxWidth === "number" ? c.maxWidth : PROMO_CARD_DEFAULTS.maxWidth,
           typeof c.heightPx === "number" ? c.heightPx : PROMO_CARD_DEFAULTS.heightPx,
         ),
+      group: "Obraz",
     },
     {
       key: "imageAlt",
       type: "i18nText",
-      label: "Tekst alternatywny okładki",
-      hint: "Puste = okładka jest dekoracją i znika z drzewa dostępności. Wypełnij, jeśli obraz niesie własną informację.",
+      label: "Opis obrazu",
+      hint: IMAGE_ALT_HINT,
+      group: "Obraz",
     },
     {
       key: "title",
       type: "i18nText",
-      label: "Tytuł karty",
-      hint: "Puste w trybie wydarzenia = tytuł wydarzenia.",
+      label: "Tytuł",
+      hint: "Puste przy wydarzeniu = tytuł wydarzenia.",
     },
     { key: "subtitle", type: "i18nText", label: "Podtytuł" },
     {
       key: "mode",
       type: "select",
-      label: "Źródło przycisku",
+      default: "link",
+      label: "Dokąd prowadzi przycisk",
       options: [
-        { value: "link", label: "ręczny adres" },
-        { value: "event", label: "wydarzenie z kreatora" },
+        { value: "link", label: "pod wpisany adres" },
+        { value: "event", label: "do wydarzenia" },
       ],
     },
     {
@@ -1659,7 +2001,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "eventPicker",
       label: "Wydarzenie",
       visibleWhen: (c) => c.mode === "event",
-      hint: "Przycisk prowadzi na stronę wydarzenia, a puste pola karty biorą z niego tytuł, okładkę i termin.",
+      hint: "Puste pola karty biorą z wydarzenia tytuł, okładkę i termin.",
     },
     {
       key: "showEventMeta",
@@ -1670,61 +2012,66 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "href",
       type: "url",
-      label: "Adres przycisku",
-      placeholder: "https://…",
-      hint: "W trybie wydarzenia puste = strona wydarzenia. Wpisany adres ma pierwszeństwo.",
+      label: "Link przycisku",
+      hint: "Puste przy wydarzeniu = strona wydarzenia.",
     },
     {
       key: "buttonText",
       type: "i18nText",
-      label: "Etykieta przycisku",
-      hint: "Puste = etykieta domyślna dla wybranego źródła.",
+      label: "Napis na przycisku",
     },
-    { key: "newTab", type: "bool", label: "Otwórz w nowej karcie" },
+    { key: "newTab", type: "bool", label: "Otwieraj w nowej karcie" },
     {
       key: "ratio",
       type: "select",
+      default: "16:9",
       label: "Proporcje kadru",
-      group: "Kadr zdjęcia",
+      group: "Obraz",
       options: PROMO_CARD_RATIO_OPTIONS,
+      tab: "style",
     },
     {
       key: "heightPx",
       type: "number",
       label: "Wysokość kadru (px)",
-      group: "Kadr zdjęcia",
+      group: "Obraz",
       min: 80,
       max: 1200,
       step: 8,
       default: 288,
       visibleWhen: (c) => c.ratio === "auto",
+      tab: "style",
     },
     {
       key: "maxWidth",
       type: "number",
-      label: "Maksymalna szerokość (px)",
-      group: "Kadr zdjęcia",
+      label: "Największa szerokość (px)",
+      group: "Obraz",
       min: 0,
       max: 1600,
       step: 8,
       default: 512,
-      hint: "0 = pełna szerokość kolumny. Ta liczba steruje też rekomendacją rozmiaru okładki.",
+      hint: "0 = cała szerokość kolumny. Od tej liczby zależy zalecany rozmiar okładki.",
+      tab: "style",
     },
     {
       key: "fit",
       type: "select",
-      label: "Dopasowanie zdjęcia",
-      group: "Kadr zdjęcia",
+      default: "cover",
+      label: "Dopasowanie obrazu",
+      group: "Obraz",
       options: [
         { value: "cover", label: "wypełnij kadr (przytnij)" },
         { value: "contain", label: "zmieść w całości" },
       ],
+      tab: "style",
     },
     {
       key: "imagePosition",
       type: "select",
-      label: "Punkt kadrowania",
-      group: "Kadr zdjęcia",
+      default: "center",
+      label: "Część, która zostaje w kadrze",
+      group: "Obraz",
       options: [
         { value: "center", label: "środek" },
         { value: "top", label: "góra" },
@@ -1732,20 +2079,21 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "left", label: "lewo" },
         { value: "right", label: "prawo" },
       ],
+      tab: "style",
     },
     {
       key: "overlayColor",
       type: "color",
       label: "Kolor nakładki",
-      group: "Prezentacja",
+      tab: "style",
       inheritedValue: "#0B1220",
-      hint: "Nakładka daje kontrast dla jasnego tekstu nad zdjęciem.",
+      hint: "Przyciemnienie sprawia, że biały tekst na zdjęciu da się przeczytać.",
     },
     {
       key: "overlayAlphaTop",
       type: "number",
       label: "Krycie nakładki u góry (0-1)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1755,7 +2103,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayAlphaBottom",
       type: "number",
       label: "Krycie nakładki u dołu (0-1)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1765,7 +2113,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "radius",
       type: "number",
       label: "Zaokrąglenie (px)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 48,
       step: 1,
@@ -1774,8 +2122,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "align",
       type: "select",
+      default: "left",
       label: "Wyrównanie treści",
-      group: "Prezentacja",
+      tab: "style",
       options: [
         { value: "left", label: "do lewej" },
         { value: "center", label: "do środka" },
@@ -1785,28 +2134,28 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "textColor",
       type: "color",
       label: "Kolor tekstu",
-      group: "Prezentacja",
+      tab: "style",
       inheritedValue: "#FFFFFF",
-      hint: "Puste = biel nad nakładką.",
     },
     {
       key: "buttonBg",
       type: "color",
       label: "Tło przycisku",
-      group: "Prezentacja",
-      hint: "Puste = kolor marki.",
+      tab: "style",
+      hint: "Puste = kolor główny.",
     },
     {
       key: "buttonTextColor",
       type: "color",
       label: "Kolor tekstu przycisku",
-      group: "Prezentacja",
+      tab: "style",
     },
     {
       key: "hover",
       type: "select",
-      label: "Reakcja na kursor",
-      group: "Prezentacja",
+      default: "zoom-in",
+      label: "Okładka po najechaniu",
+      tab: "style",
       options: [
         { value: "zoom-in", label: "zbliżenie okładki" },
         { value: "zoom-out", label: "oddalenie okładki" },
@@ -1814,19 +2163,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "shadow", label: "cień" },
         { value: "none", label: "bez reakcji" },
       ],
-      hint: "Żaden wariant nie przesuwa karty ani jej treści - zmienia się wyłącznie okładka w kadrze, nakładka albo cień.",
     },
     {
       key: "entrance",
       type: "select",
-      label: "Animacja wejścia",
-      group: "Prezentacja",
+      default: "fade",
+      label: "Pojawianie się",
+      tab: "style",
       options: [
         { value: "fade", label: "przenikanie" },
         { value: "zoom", label: "przenikanie + zbliżenie" },
         { value: "none", label: "bez animacji" },
       ],
-      hint: "Efekt jest wyłączany przez systemowe ograniczenie animacji (prefers-reduced-motion).",
+      hint: "Osoby, które wyłączyły animacje w systemie, zobaczą kartę od razu.",
     },
   ],
   "travel-route-card": [
@@ -1834,27 +2183,29 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "image",
       type: "image",
       label: "Mapa / zdjęcie w tle",
-      hint: "Kadr poziomy. Puste = sama płaszczyzna w kolorze nakładki.",
+      hint: "Kadr poziomy. Puste = sam kolor nakładki.",
+      group: "Obraz",
     },
     {
       key: "imageAlt",
       type: "i18nText",
-      label: "Tekst alternatywny tła",
-      hint: "Puste = mapa jest dekoracją i znika z drzewa dostępności. Wypełnij, jeśli obraz niesie własną informację.",
+      label: "Opis obrazu",
+      hint: IMAGE_ALT_HINT,
+      group: "Obraz",
     },
-    { key: "title", type: "i18nText", label: "Tytuł trasy" },
+    { key: "title", type: "i18nText", label: "Tytuł" },
     {
       key: "author",
       type: "i18nText",
-      label: "Autor / podpis",
+      label: "Autor",
       placeholder: "np. Trasa Pawła",
     },
     {
       key: "distance",
       type: "text",
-      label: "Dystans (duża liczba)",
+      label: "Dystans",
       placeholder: "np. 12K",
-      hint: "Bez jednostki - jednostkę wpisz w podpisie poniżej, żeby nie tłumaczyć jej razem z liczbą.",
+      hint: "Sama liczba - jednostkę wpisz w podpisie.",
     },
     {
       key: "distanceCaption",
@@ -1865,45 +2216,46 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "href",
       type: "url",
-      label: "Adres karty",
-      placeholder: "https://…",
-      hint: "Puste = karta nie jest linkiem. Przycisk polubienia działa niezależnie od odnośnika.",
+      label: "Link",
+      hint: "Puste = karta nie jest linkiem.",
     },
     {
       key: "showLikes",
       type: "bool",
+      default: true,
       label: "Pokaż polubienia",
-      hint: "Polubienie zapisuje się TYLKO w przeglądarce odwiedzającego - nie sumuje się między osobami.",
+      hint: "Polubienie zapamiętuje tylko przeglądarka czytelnika - nie sumuje się między osobami.",
+      group: "Polubienia",
     },
     {
       key: "likes",
       type: "number",
-      label: "Liczba polubień na starcie",
+      label: "Liczba na starcie",
       min: 0,
       max: 100000000,
       step: 1,
       default: 0,
-      hint: "Powyżej tysiąca licznik skraca się do K/M (1527 -> 1.5K).",
+      group: "Polubienia",
     },
     {
       key: "likeAccentColor",
       type: "color",
       label: "Kolor po polubieniu",
       inheritedValue: "#ef4444",
-      hint: "Puste = czerwień domyślna.",
+      tab: "style",
     },
     {
       key: "overlayColor",
       type: "color",
       label: "Kolor nakładki",
-      group: "Prezentacja",
-      hint: "Puste = kolor marki. Nakładka daje kontrast dla białego tekstu nad zdjęciem.",
+      tab: "style",
+      hint: "Puste = kolor główny. Przyciemnienie sprawia, że biały tekst na zdjęciu da się przeczytać.",
     },
     {
       key: "overlayAlpha",
       type: "number",
       label: "Krycie nakładki (0-1)",
-      group: "Prezentacja",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1913,7 +2265,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "minHeight",
       type: "number",
       label: "Wysokość karty (px)",
-      group: "Prezentacja",
+      tab: "style",
       min: 120,
       max: 720,
       step: 8,
@@ -1922,48 +2274,48 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "maxWidth",
       type: "number",
-      label: "Maks. szerokość karty (px)",
-      group: "Prezentacja",
+      label: "Największa szerokość (px)",
+      tab: "style",
       min: 0,
       max: 1200,
       step: 8,
       default: 448,
-      hint: "0 = pełna szerokość kolumny.",
+      hint: "0 = cała szerokość kolumny.",
     },
     {
       key: "radius",
       type: "number",
-      label: "Zaokrąglenie rogów (px)",
-      group: "Prezentacja",
+      label: "Zaokrąglenie (px)",
+      tab: "style",
       min: 0,
       max: 48,
       step: 1,
       default: 6,
-      hint: "6 px to zaokrąglenie platformy. Wzorzec karty używał 16 px.",
     },
     {
       key: "distanceSizePx",
       type: "number",
-      label: "Rozmiar liczby dystansu (px)",
-      group: "Prezentacja",
+      label: "Rozmiar dystansu (px)",
+      tab: "style",
       min: 24,
       max: 200,
       step: 2,
       default: 96,
-      hint: "Liczba jest wyłączona z globalnej typografii widgetu - rozmiar tytułu i opisu ustawiasz w zakładce Styl.",
+      hint: "Rozmiar tytułu i opisu ustawisz w zakładce Styl.",
     },
     {
       key: "animate",
       type: "bool",
-      label: "Animuj wejście karty",
-      group: "Prezentacja",
-      hint: "Wyłączone również przy systemowym ograniczeniu animacji.",
+      default: true,
+      label: "Animuj pojawianie się",
+      tab: "style",
     },
     {
       key: "hoverLift",
       type: "bool",
-      label: "Powiększ kartę pod kursorem",
-      group: "Prezentacja",
+      default: true,
+      label: "Powiększaj po najechaniu",
+      tab: "style",
     },
   ],
   // Karta profilu autora: prezentacja współdzielona z wariantem `profile`
@@ -1973,65 +2325,110 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "photo",
       type: "image",
       label: "Zdjęcie",
-      hint: "Portret 3:4. Wgraj lub wybierz z biblioteki mediów.",
+      hint: "Najlepiej portret 3:4.",
     },
     { key: "name", type: "text", label: "Imię i nazwisko" },
-    { key: "position", type: "i18nText", label: "Stanowisko / rola" },
+    { key: "position", type: "i18nText", label: "Stanowisko" },
     {
       key: "eyebrow",
       type: "i18nText",
-      label: "Etykieta nad nazwiskiem",
+      label: "Napis nad nazwiskiem",
       placeholder: "np. EKSPERT",
     },
-    { key: "description", type: "i18nText", label: "Opis / bio", rows: 4 },
-    { key: "email", type: "text", label: "Email", placeholder: "osoba@domena.pl" },
-    { key: "x", type: "url", label: "X", placeholder: "https://x.com/…" },
-    { key: "linkedin", type: "url", label: "LinkedIn", placeholder: "https://linkedin.com/in/…" },
-    { key: "facebook", type: "url", label: "Facebook", placeholder: "https://facebook.com/…" },
-    { key: "instagram", type: "url", label: "Instagram", placeholder: "https://instagram.com/…" },
-    { key: "youtube", type: "url", label: "YouTube", placeholder: "https://youtube.com/…" },
-    { key: "website", type: "url", label: "Strona www", placeholder: "https://…" },
+    { key: "description", type: "i18nText", label: "O osobie", rows: 4 },
+    {
+      key: "email",
+      type: "text",
+      label: "E-mail",
+      placeholder: "osoba@domena.pl",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "x",
+      type: "url",
+      label: "Profil w X",
+      placeholder: "https://x.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "linkedin",
+      type: "url",
+      label: "Profil w LinkedIn",
+      placeholder: "https://linkedin.com/in/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "facebook",
+      type: "url",
+      label: "Profil na Facebooku",
+      placeholder: "https://facebook.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "instagram",
+      type: "url",
+      label: "Profil na Instagramie",
+      placeholder: "https://instagram.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "youtube",
+      type: "url",
+      label: "Kanał w YouTube",
+      placeholder: "https://youtube.com/…",
+      address: "external",
+      group: "Kontakt i profile",
+    },
+    {
+      key: "website",
+      type: "url",
+      label: "Strona WWW",
+      address: "external",
+      group: "Kontakt i profile",
+    },
     {
       key: "showSocials",
       type: "bool",
-      label: "Pokaż ikony social",
-      hint: "Wyłączenie ukrywa całą listę odnośników.",
+      label: "Pokaż profile społecznościowe",
     },
     {
       key: "showProfileLink",
       type: "bool",
-      label: "Linkuj nazwisko do profilu publicznego",
-      hint: "Działa po powiązaniu osoby z katalogu ekspertów.",
+      label: "Nazwisko prowadzi do profilu",
+      hint: "Działa po wybraniu osoby z bazy.",
     },
     // --- Prezentacja: te same klucze steruja wariantem `profile` bloku
     // `author-bio` w block editorze (patrz PROFILE_CARD_STYLE_KEYS). ---
     {
       key: "imageSize",
       type: "number",
-      label: "Bok zdjęcia (px)",
-      group: "Prezentacja",
+      label: "Zdjęcie (px)",
+      tab: "style",
       min: 200,
       max: 720,
       step: 10,
       default: 470,
-      hint: "Kwadratowy portret na desktopie. Na węższych ekranach zdjęcie kurczy się proporcjonalnie.",
+      hint: "Najwyżej 46% szerokości karty: w wąskiej kolumnie większa wartość nic nie zmienia.",
     },
     {
       key: "overlap",
       type: "number",
-      label: "Nałożenie karty na zdjęcie (px)",
-      group: "Prezentacja",
+      label: "Nachodzenie karty na zdjęcie (px)",
+      tab: "style",
       min: 0,
       max: 200,
       step: 5,
       default: 80,
-      hint: "0 = karta styka się ze zdjęciem bez nakładki.",
     },
     {
       key: "cardMaxWidth",
       type: "number",
-      label: "Maks. szerokość układu (px)",
-      group: "Prezentacja",
+      label: "Największa szerokość (px)",
+      tab: "style",
       min: 480,
       max: 1600,
       step: 20,
@@ -2040,8 +2437,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "shadow",
       type: "select",
-      label: "Cień karty",
-      group: "Prezentacja",
+      label: "Cień",
+      tab: "style",
       options: [
         { value: "none", label: "brak" },
         { value: "sm", label: "delikatny" },
@@ -2054,19 +2451,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "socialStyle",
       type: "select",
-      label: "Styl przycisków social",
-      group: "Prezentacja",
+      label: "Wygląd ikon",
+      tab: "style",
       options: [
-        { value: "solid", label: "wypełnione (ikona w kontrze)" },
-        { value: "outline", label: "obrys" },
+        { value: "solid", label: "wypełnione" },
+        { value: "outline", label: "same ramki" },
       ],
       default: "solid",
     },
     {
       key: "socialSize",
       type: "number",
-      label: "Bok przycisku social (px)",
-      group: "Prezentacja",
+      label: "Ikony profili (px)",
+      tab: "style",
       min: 28,
       max: 72,
       step: 2,
@@ -2075,21 +2472,20 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "mobileAlign",
       type: "select",
-      label: "Wyrównanie treści (mobile)",
-      group: "Prezentacja",
+      label: "Wyrównanie na telefonie",
+      tab: "style",
       options: [
         { value: "center", label: "wyśrodkowane" },
         { value: "left", label: "do lewej" },
       ],
       default: "center",
-      hint: "Na desktopie karta zawsze wyrównuje treść do lewej.",
     },
     {
       key: "animate",
       type: "bool",
-      label: "Animuj wejście karty",
-      group: "Prezentacja",
-      hint: "Wyłączane automatycznie przy systemowym „ogranicz ruch” (prefers-reduced-motion).",
+      default: true,
+      label: "Animuj pojawianie się",
+      tab: "style",
     },
   ],
   // "Speakers" ma dedykowany edytor (SpeakersEditor) - schema pusta, żeby
@@ -2109,84 +2505,118 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   // Potwierdzenie zakupu: treść nagłówka/opisu + przełączniki bloków.
   // Dane (data końca dostępu, portal klienta) pochodzą z konta kupującego.
   "purchase-confirmation": [
-    { key: "heading", type: "i18nText", label: "Nagłówek", placeholder: "Dziękujemy za zakup" },
+    {
+      key: "heading",
+      type: "i18nText",
+      label: "Tytuł",
+      placeholder: "Dziękujemy za zakup",
+    },
     {
       key: "body",
       type: "i18nText",
       label: "Opis",
       placeholder: "Dostęp jest już aktywny na Twoim koncie.",
+      hint: "Tytuł i opis widzi kupujący z aktywnym dostępem.",
     },
+    {
+      key: "pendingHeading",
+      type: "i18nText",
+      label: "Tytuł",
+      placeholder: "Czekamy na potwierdzenie płatności",
+      group: "Płatność w toku",
+    },
+    { key: "pendingBody", type: "i18nText", label: "Opis", group: "Płatność w toku" },
+    {
+      key: "guestHeading",
+      type: "i18nText",
+      label: "Tytuł",
+      placeholder: "Zaloguj się, aby zobaczyć swój zakup",
+      group: "Osoba niezalogowana",
+    },
+    { key: "guestBody", type: "i18nText", label: "Opis", group: "Osoba niezalogowana" },
     {
       key: "showAccessEnd",
       type: "select",
+      default: "true",
       label: "Data końca dostępu",
       options: [
-        { value: "true", label: "pokaż" },
-        { value: "false", label: "ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
-      hint: "Dla subskrypcji pokazuje datę odnowienia, dla zakupu jednorazowego - datę wygaśnięcia.",
+      hint: "Przy subskrypcji to data odnowienia, przy jednorazowym zakupie - koniec dostępu.",
+      group: "Co pokazać",
     },
     {
       key: "showPortalLink",
       type: "select",
-      label: "Portal klienta",
+      default: "true",
+      label: "Przycisk do faktur i płatności",
       options: [
-        { value: "true", label: "pokaż" },
-        { value: "false", label: "ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
-      hint: "Przycisk otwiera portal operatora płatności (faktury, metoda płatności, anulowanie).",
+      hint: "Otwiera stronę operatora płatności: faktury, zmiana karty, rezygnacja.",
+      group: "Co pokazać",
     },
     {
       key: "showOrdersLink",
       type: "select",
+      default: "true",
       label: "Link do historii zamówień",
       options: [
-        { value: "true", label: "pokaż" },
-        { value: "false", label: "ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
+      group: "Co pokazać",
     },
     {
       key: "showReference",
       type: "select",
+      default: "true",
       label: "Numer transakcji",
       options: [
-        { value: "true", label: "pokaż" },
-        { value: "false", label: "ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
+      group: "Co pokazać",
     },
     {
       key: "showSecureNote",
       type: "select",
-      label: "Nota o bezpieczeństwie płatności",
+      default: "true",
+      label: "Informacja o bezpiecznej płatności",
       options: [
-        { value: "true", label: "pokaż" },
-        { value: "false", label: "ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
+      group: "Co pokazać",
     },
-    { key: "accentColor", type: "color", label: "Kolor akcentu" },
-    { key: "href", type: "url", label: "Dodatkowy przycisk - adres" },
-    { key: "ctaLabel", type: "i18nText", label: "Dodatkowy przycisk - etykieta" },
+    { key: "accentColor", type: "color", label: "Kolor akcentu", tab: "style" },
+    { key: "href", type: "url", label: "Link przycisku", group: "Dodatkowy przycisk" },
+    { key: "ctaLabel", type: "i18nText", label: "Napis na przycisku", group: "Dodatkowy przycisk" },
   ],
   // Networking 1-1 i sponsorzy - dedykowane edytory (MeetingBookingEditor /
   // SponsorsEditor).
   "onboarding-form": [
-    { key: "heading", type: "i18nText", label: "Nagłówek", placeholder: "Brief projektu" },
+    { key: "heading", type: "i18nText", label: "Tytuł", placeholder: "Brief projektu" },
     { key: "intro", type: "i18nText", label: "Wstęp" },
-    { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku wysyłki" },
-    { key: "accentColor", type: "color", label: "Kolor akcentu" },
+    { key: "submitLabel", type: "i18nText", label: "Napis na przycisku" },
+    { key: "accentColor", type: "color", label: "Kolor akcentu", tab: "style" },
     {
       key: "showStepIndicator",
       type: "select",
-      label: "Licznik kroków",
+      default: "true",
+      label: "Pokaż licznik kroków",
       options: [
-        { value: "true", label: "pokaż" },
-        { value: "false", label: "ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
     },
     {
       key: "requireConsent",
       type: "select",
-      label: "Wymagana zgoda na kontakt",
+      default: "true",
+      label: "Wymagaj zgody",
       options: [
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
@@ -2201,21 +2631,24 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "ratio",
       type: "select",
+      default: "16/9",
       label: "Proporcje",
       options: [
-        { value: "16/9", label: "16:9 - baner poziomy" },
-        { value: "21/9", label: "21:9 - ultrawide cinematic" },
-        { value: "3/2", label: "3:2 - fotografia" },
-        { value: "4/3", label: "4:3 - klasyczny" },
-        { value: "1/1", label: "1:1 - kwadrat" },
+        { value: "16/9", label: "16:9 (wideo)" },
+        { value: "21/9", label: "21:9 (panorama)" },
+        { value: "3/2", label: "3:2 (foto)" },
+        { value: "4/3", label: "4:3" },
+        { value: "1/1", label: "1:1 (kwadrat)" },
       ],
-      hint: "Proporcje kadru slajdu na mobile i tablecie.",
+      hint: "Kształt obrazu na telefonie i tablecie.",
+      tab: "style",
     },
     {
       key: "accentColor",
       type: "color",
-      label: "Kolor akcentu (opcjonalny)",
-      hint: "Kolor paska postępu. Puste = kolor marki.",
+      label: "Kolor akcentu",
+      hint: "Kolor paska postępu. Puste = kolor główny.",
+      tab: "style",
     },
   ],
   // Lista kart ma własny edytor (CircularCarouselEditor); te pola czyta
@@ -2224,36 +2657,37 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "visibleCount",
       type: "number",
-      label: "Widoczne karty (3-7, nieparzyste)",
+      label: "Liczba widocznych kart",
       min: 3,
       max: 7,
       default: 5,
-      group: "Wygląd",
+      tab: "style",
+      hint: "Nieparzysta, od 3 do 7.",
     },
     {
       key: "radiusX",
       type: "number",
-      label: "Promień poziomy (px)",
+      label: "Szerokość kręgu (px)",
       min: 40,
       max: 600,
       default: 220,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "radiusY",
       type: "number",
-      label: "Promień pionowy (px)",
+      label: "Wysokość kręgu (px)",
       min: 40,
       max: 600,
       default: 100,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "accentColor",
       type: "color",
-      label: "Kolor akcentu (opcjonalny)",
-      hint: "Ramka aktywnej karty, licznik i kropki. Puste = kolor marki.",
-      group: "Wygląd",
+      label: "Kolor akcentu",
+      hint: "Ramka wybranej karty, licznik i kropki. Puste = kolor główny.",
+      tab: "style",
     },
   ],
   "meeting-booking": [],
@@ -2262,64 +2696,93 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   "club-card": [
     {
       key: "clubSlug",
-      type: "text",
-      label: "Adres klubu",
-      placeholder: "bezpieczenstwo-europy-srodkowo-wschodniej",
-      hint: "Fragment adresu po /club/. Pusty = widget nic nie pokazuje (i nie pyta bazy).",
+      type: "club",
+      label: "Klub",
+      hint: "Bez klubu czytelnicy nie zobaczą tego widgetu.",
     },
     {
       key: "showStats",
       type: "bool",
-      label: "Pokaż liczniki",
-      hint: "Liczba członków i wątków. Obie pochodzą z denormalizacji, więc nie kosztują dodatkowego zapytania.",
-      group: "Wygląd",
+      label: "Pokaż liczbę członków i wątków",
     },
-    { key: "ctaLabel", type: "i18nText", label: "Etykieta przycisku", group: "Wygląd" },
+    { key: "ctaLabel", type: "i18nText", label: "Tekst linku" },
   ],
   "club-threads": [
-    { key: "heading", type: "i18nText", label: "Nagłówek", placeholder: "Dyskusje w klubach" },
+    { key: "heading", type: "i18nText", label: "Tytuł", placeholder: "Dyskusje w klubach" },
     {
       key: "sort",
       type: "select",
-      label: "Porządek",
+      default: "hot",
+      label: "Kolejność",
       options: [
-        { value: "hot", label: "Gorące" },
-        { value: "new", label: "Najnowsze" },
+        { value: "hot", label: "najgorętsze" },
+        { value: "new", label: "najnowsze" },
       ],
-      group: "Dane",
     },
     {
       key: "policyArea",
-      type: "text",
-      label: "Obszar polityki",
-      hint: "Zawężenie do jednego obszaru. Puste = wszystkie kluby, do których wołający ma dostęp.",
-      group: "Dane",
+      type: "clubTopic",
+      label: "Temat",
     },
-    { key: "limit", type: "number", label: "Liczba wątków", min: 1, max: 12, group: "Dane" },
+    { key: "limit", type: "number", label: "Liczba wątków", min: 1, max: 12, default: 4 },
   ],
   "club-hub": [
     {
       key: "clubSlug",
-      type: "text",
-      label: "Adres klubu",
-      placeholder: "bezpieczenstwo-europy-srodkowo-wschodniej",
-      hint: "Fragment adresu po /club/. Pusty = widget nic nie pokazuje (i nie pyta bazy).",
+      type: "club",
+      label: "Klub",
+      hint: "Bez klubu czytelnicy nie zobaczą tego widgetu.",
     },
-    { key: "showHeader", type: "bool", label: "Pokaż nagłówek klubu", group: "Sekcje" },
-    { key: "showCover", type: "bool", label: "Pokaż okładkę", group: "Sekcje" },
-    { key: "showArticles", type: "bool", label: "Sekcja: artykuły", group: "Sekcje" },
-    { key: "showComments", type: "bool", label: "Sekcja: komentarze", group: "Sekcje" },
-    { key: "showSignups", type: "bool", label: "Sekcja: zapisy", group: "Sekcje" },
-    { key: "articlesTitle", type: "i18nText", label: "Tytuł sekcji artykułów", group: "Sekcje" },
-    { key: "commentsTitle", type: "i18nText", label: "Tytuł sekcji komentarzy", group: "Sekcje" },
-    { key: "signupsTitle", type: "i18nText", label: "Tytuł sekcji zapisów", group: "Sekcje" },
+    { key: "showHeader", type: "bool", label: "Pokaż nagłówek klubu" },
+    { key: "showCover", type: "bool", label: "Pokaż okładkę" },
+    {
+      key: "showArticles",
+      type: "bool",
+      label: "Pokaż artykuły",
+      group: "Części klubu",
+      row: "Artykuły",
+      rowRole: "show",
+    },
+    {
+      key: "showComments",
+      type: "bool",
+      label: "Pokaż komentarze",
+      group: "Części klubu",
+      row: "Komentarze",
+      rowRole: "show",
+    },
+    {
+      key: "showSignups",
+      type: "bool",
+      label: "Pokaż zapisy",
+      group: "Części klubu",
+      row: "Zapisy",
+      rowRole: "show",
+    },
+    {
+      key: "articlesTitle",
+      type: "i18nText",
+      label: "Tytuł",
+      group: "Części klubu",
+      row: "Artykuły",
+    },
+    {
+      key: "commentsTitle",
+      type: "i18nText",
+      label: "Tytuł",
+      group: "Części klubu",
+      row: "Komentarze",
+    },
+    { key: "signupsTitle", type: "i18nText", label: "Tytuł", group: "Części klubu", row: "Zapisy" },
     {
       key: "articlesLimit",
       type: "number",
       label: "Liczba artykułów",
       min: 1,
       max: 12,
-      group: "Dane",
+      group: "Części klubu",
+      row: "Artykuły",
+      default: CLUB_HUB_DEFAULTS.articlesLimit,
     },
     {
       key: "commentsLimit",
@@ -2327,7 +2790,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Liczba komentarzy",
       min: 1,
       max: 12,
-      group: "Dane",
+      group: "Części klubu",
+      row: "Komentarze",
+      default: CLUB_HUB_DEFAULTS.commentsLimit,
     },
     {
       key: "signupsLimit",
@@ -2335,22 +2800,30 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Liczba zapisów",
       min: 1,
       max: 12,
-      group: "Dane",
+      group: "Części klubu",
+      row: "Zapisy",
+      default: CLUB_HUB_DEFAULTS.signupsLimit,
     },
-    { key: "joinLabel", type: "i18nText", label: "Etykieta przycisku zapisu", group: "Wygląd" },
+    {
+      key: "joinLabel",
+      type: "i18nText",
+      label: "Napis na przycisku",
+      group: "Części klubu",
+      row: "Zapisy",
+    },
   ],
   "event-list": [
-    { key: "heading", type: "i18nText", label: "Nagłówek", placeholder: "Nadchodzące wydarzenia" },
+    { key: "heading", type: "i18nText", label: "Tytuł", placeholder: "Nadchodzące wydarzenia" },
     {
       key: "scope",
       type: "select",
-      label: "Zakres",
+      default: "upcoming",
+      label: "Które wydarzenia",
       options: [
-        { value: "upcoming", label: "Nadchodzące" },
-        { value: "past", label: "Minione" },
-        { value: "all", label: "Wszystkie" },
+        { value: "upcoming", label: "nadchodzące" },
+        { value: "past", label: "minione" },
+        { value: "all", label: "wszystkie" },
       ],
-      group: "Dane",
     },
     {
       key: "kind",
@@ -2365,66 +2838,69 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "in_person", label: "Stacjonarne" },
         { value: "hybrid", label: "Hybrydowe" },
       ],
-      group: "Dane",
     },
-    { key: "limit", type: "number", label: "Liczba wydarzeń", min: 1, max: 50, group: "Dane" },
+    { key: "limit", type: "number", label: "Liczba wydarzeń", min: 1, max: 50, default: 6 },
     {
       key: "variant",
       type: "select",
+      default: "cards",
       label: "Wariant",
       options: [
         { value: "cards", label: "Karty" },
         { value: "list", label: "Lista" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "columns",
       type: "number",
-      label: "Kolumny (karty)",
+      label: "Liczba kolumn",
+      hint: "Na telefonie zawsze jedna, na tablecie najwyżej dwie.",
       min: 2,
       max: 4,
       default: 3,
       visibleWhen: (c) => (typeof c.variant === "string" ? c.variant : "cards") === "cards",
-      group: "Wygląd",
+      tab: "style",
     },
-    { key: "accentColor", type: "color", label: "Kolor akcentu", group: "Wygląd" },
+    { key: "accentColor", type: "color", label: "Kolor akcentu", tab: "style" },
     {
       key: "showCountdown",
       type: "select",
-      label: "Chip odliczania (za X dni)",
+      default: "true",
+      label: "Pokaż „za X dni”",
       options: [
-        { value: "true", label: "Tak" },
-        { value: "false", label: "Nie" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
-      group: "Opcje",
+      group: "Co pokazać",
     },
     {
       key: "showKindBadge",
       type: "select",
-      label: "Badge rodzaju",
+      default: "true",
+      label: "Pokaż rodzaj wydarzenia",
       options: [
-        { value: "true", label: "Tak" },
-        { value: "false", label: "Nie" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
-      group: "Opcje",
+      group: "Co pokazać",
     },
     {
       key: "showRsvpCount",
       type: "select",
-      label: "Licznik zapisanych (RSVP)",
+      default: "false",
+      label: "Pokaż liczbę zapisanych",
       options: [
-        { value: "false", label: "Nie" },
-        { value: "true", label: "Tak" },
+        { value: "false", label: "nie" },
+        { value: "true", label: "tak" },
       ],
-      group: "Opcje",
+      group: "Co pokazać",
     },
     {
       key: "emptyText",
       type: "i18nText",
-      label: "Tekst pustej listy",
+      label: "Tekst, gdy nie ma wydarzeń",
       placeholder: "Brak zaplanowanych wydarzeń.",
-      group: "Opcje",
     },
   ],
   // Chrome (nagłówek / stopka). Te trzy widgety miały konsumowane ustawienia
@@ -2438,7 +2914,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "bool",
       label: "Pokaż rok",
       default: true,
-      hint: "Dopisuje znak © i bieżący rok przed nazwą marki.",
+      hint: "Znak © i bieżący rok przed nazwą marki.",
     },
   ],
   "lang-switcher": [
@@ -2447,100 +2923,87 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "i18nText",
       label: "Etykieta",
       placeholder: "Zmień język",
-      hint: "Opis dla czytników ekranu (aria-label). Na stronie widoczne są wyłącznie flagi PL/EN.",
+      hint: "Dla czytników ekranu. Na stronie widać tylko flagi PL i EN.",
     },
   ],
+  categories: taxonomyListFields("Liczba kategorii"),
+  tags: taxonomyListFields("Liczba tagów"),
   "search-form": [
     {
       key: "action",
-      type: "text",
-      label: "Adres wyników wyszukiwania",
+      type: "url",
+      label: "Strona wyników",
       placeholder: "/search",
-      hint: "Formularz wysyła metodą GET parametr q pod ten adres.",
+      hint: "Puste = wyszukiwarka serwisu.",
     },
-    { key: "placeholder", type: "i18nText", label: "Placeholder", placeholder: "Szukaj..." },
-    { key: "button", type: "i18nText", label: "Etykieta przycisku", placeholder: "Szukaj" },
+    { key: "placeholder", type: "i18nText", label: "Podpowiedź w polu", placeholder: "Szukaj..." },
+    { key: "button", type: "i18nText", label: "Napis na przycisku", placeholder: "Szukaj" },
   ],
   "search-button": [
-    { key: "label", type: "i18nText", label: "Placeholder", placeholder: "Szukaj" },
-    // Renderer obsługiwał trzy tryby i własny nagłówek panelu wyników, ale
-    // panel nie dawał na nie ŻADNEJ kontrolki - jedynym dostępnym trybem był
-    // domyślny "dropdown".
-    {
-      key: "mode",
-      type: "select",
-      label: "Tryb wyszukiwania",
-      options: [
-        { value: "dropdown", label: "rozwijany panel pod polem" },
-        { value: "standalone", label: "samo pole (wyniki na stronie)" },
-        { value: "fullscreen", label: "pełny ekran" },
-      ],
-      default: "dropdown",
-    },
-    {
-      key: "heading",
-      type: "i18nText",
-      label: "Nagłówek panelu wyników",
-      hint: "Puste = bez nagłówka. Gdy placeholder jest pusty, nagłówek staje się jego zamiennikiem.",
-    },
+    { key: "label", type: "i18nText", label: "Podpowiedź w polu", placeholder: "Szukaj" },
     {
       key: "height",
       type: "number",
       label: "Wysokość pola (px)",
-      min: 24,
-      max: 120,
-      default: 40,
-      hint: "Domyślnie 40 px.",
+      min: 28,
+      max: 36,
+      default: 36,
+      hint: "Pole stoi w pasku nagłówka, dlatego zostaje niskie.",
+      tab: "style",
     },
-    { key: "radius", type: "number", label: "Zaokrąglenie (px)", min: 0, max: 60, default: 8 },
     {
-      key: "fontSize",
+      key: "radius",
       type: "number",
-      label: "Rozmiar tekstu (px)",
-      min: 10,
-      max: 32,
-      default: 14,
+      label: "Zaokrąglenie (px)",
+      min: 0,
+      max: 6,
+      default: 6,
+      tab: "style",
     },
-    { key: "limit", type: "number", label: "Limit wyników", min: 1, max: 20, default: 8 },
+    { key: "limit", type: "number", label: "Liczba wyników", min: 1, max: 20, default: 8 },
     {
       key: "liveResults",
       type: "select",
-      label: "Wyniki na żywo",
+      default: "on",
+      label: "Pokazuj wyniki w trakcie pisania",
       options: [
-        { value: "on", label: "włączone" },
-        { value: "off", label: "wyłączone" },
+        { value: "on", label: "tak" },
+        { value: "off", label: "nie" },
       ],
     },
   ],
 
   // ---------- Home-page building blocks ----------
-  "section-label": [
-    { key: "label", type: "i18nText", label: "Etykieta sekcji" },
-    // `variant` and `color`/`accentColor` are rendered by a custom visual picker
-    // (SectionLabelEditor) - not by the generic schema renderer.
-    { key: "action", type: "i18nText", label: "Tekst linku (opcjonalny)", placeholder: "więcej" },
-    { key: "href", type: "url", label: "URL linku (opcjonalny)", placeholder: "/kategoria/..." },
-  ],
+  "section-label": SECTION_LABEL_SCHEMA,
+  "animated-heading": ANIMATED_HEADING_SCHEMA,
+  "text-rotate": TEXT_ROTATE_SCHEMA,
   toc: [
     {
       key: "variant",
       type: "select",
+      default: "list",
       label: "Wariant",
       options: [
-        { value: "list", label: "Lista pionowa (klasyczna)" },
-        { value: "grid", label: "Grid dwukolumnowy" },
-        { value: "sidebar", label: "Sidebar (kompaktowy)" },
+        { value: "list", label: "lista" },
+        { value: "grid", label: "dwie kolumny" },
+        { value: "sidebar", label: "w kolumnie bocznej" },
       ],
+      tab: "style",
     },
     { key: "title", type: "i18nText", label: "Tytuł", placeholder: "Spis treści" },
-    { key: "showNumbers", type: "bool", label: "Numeracja", default: true },
-    { key: "showProgress", type: "bool", label: "Pasek postępu czytania", default: false },
+    { key: "showNumbers", type: "bool", label: "Numeruj pozycje", default: true, tab: "style" },
+    {
+      key: "showProgress",
+      type: "bool",
+      label: "Pokaż postęp czytania",
+      default: false,
+    },
     {
       key: "sticky",
       type: "bool",
-      label: "Sticky (desktop)",
+      label: "Widoczny podczas przewijania",
       default: false,
-      hint: "Zalecane przy układzie sidebarowym / w wąskiej kolumnie bocznej.",
+      hint: "Tylko na szerokim ekranie. Najlepiej w wąskiej kolumnie bocznej.",
     },
     {
       // i18nStringArray, NIE stringArray: renderer czyta `items_pl` / `items_en`
@@ -2549,340 +3012,131 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       // nigdy nie trafiały do widgetu.
       key: "items",
       type: "i18nStringArray",
-      label: "Pozycje (opcjonalne)",
-      hint: "Zostaw puste, aby TOC zaczytał się automatycznie z nagłówków H2/H3 strony. Ręcznie: jedna pozycja per linia. Format: `Tekst` (H2) lub `-- Tekst` (H3). Opcjonalny id: `#moj-id | Tekst`.",
+      label: "Własne pozycje",
+      hint: "Puste = nagłówki H2 i H3 strony. Własne pozycje wpisz po jednej w wierszu; „-- ” na początku robi podpunkt, a „#kotwica | Tekst” prowadzi do wskazanego miejsca.",
     },
   ],
   "hot-topic-bar": [
-    { key: "badge", type: "i18nText", label: "Etykieta (badge)" },
+    { key: "badge", type: "i18nText", label: "Etykieta" },
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "href", type: "url", label: "Link (opcjonalny)" },
+    { key: "href", type: "url", label: "Link" },
     {
       key: "iconName",
       type: "icon",
-      label: "Ikona (Lucide)",
-      placeholder: "Flame, Zap, AlertTriangle…",
-      hint: "Nazwa ikony Lucide. Domyślnie: Flame.",
+      label: "Ikona",
     },
   ],
   "dark-featured-card": [
-    { key: "badge", type: "i18nText", label: "Etykieta (badge)" },
+    { key: "badge", type: "i18nText", label: "Etykieta" },
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "excerpt", type: "i18nText", label: "Zajawka (opcjonalna)" },
-    { key: "image", type: "image", label: "Obrazek", hint: "Wklej URL lub wgraj plik z dysku." },
+    { key: "excerpt", type: "i18nText", label: "Zajawka" },
+    { key: "image", type: "image", label: "Obraz" },
     {
       key: "imageHover",
       type: "select",
-      label: "Animacja obrazka (hover)",
+      default: "zoom-in",
+      label: "Obraz po najechaniu",
       options: [
-        { value: "zoom-in", label: "Zoom in (przybliżenie)" },
-        { value: "zoom-out", label: "Zoom out (oddalenie)" },
-        { value: "fade", label: "Przyciemnienie" },
-        { value: "brighten", label: "Rozjaśnienie" },
-        { value: "tilt", label: "Lekkie przechylenie" },
-        { value: "none", label: "Brak" },
+        { value: "zoom-in", label: "przybliżenie" },
+        { value: "zoom-out", label: "oddalenie" },
+        { value: "fade", label: "przyciemnienie" },
+        { value: "brighten", label: "rozjaśnienie" },
+        { value: "tilt", label: "lekkie przechylenie" },
+        { value: "none", label: "bez zmiany" },
       ],
-      hint: "Efekt po najechaniu kursorem na obrazek.",
+      tab: "style",
     },
-    { key: "href", type: "url", label: "Link (opcjonalny)" },
-  ],
-  "social-icons": [
+    { key: "href", type: "url", label: "Link" },
     {
-      key: "linksSource",
+      key: "badgeVariant",
       type: "select",
-      label: "Źródło linków",
+      default: "solid-red",
+      label: "Wariant",
       options: [
-        { value: "auto", label: "własne, a gdy puste - globalne" },
-        { value: "global", label: "globalne (Opcje motywu → Ikony social)" },
-        { value: "own", label: "tylko wpisane poniżej" },
+        { value: "solid-red", label: "pełny czerwony" },
+        { value: "solid-brand", label: "pełny w kolorze marki" },
+        { value: "solid-dark", label: "pełny ciemny" },
+        { value: "outline", label: "obrys" },
+        { value: "ghost", label: "półprzezroczysty" },
+        { value: "gradient", label: "gradient" },
       ],
-      hint: "Globalne linki do mediów społecznościowych ustawia się raz w Admin → Wygląd → Opcje motywu → „Ikony social” (/admin/theme-options). Widgety zaciągają je automatycznie.",
+      tab: "style",
+      group: "Etykieta",
     },
     {
-      key: "facebook",
-      type: "url",
-      label: "Facebook URL",
-      placeholder: "https://facebook.com/...",
-    },
-    {
-      key: "x",
-      legacyKeys: ["twitter"],
-      type: "url",
-      label: "X (URL)",
-      placeholder: "https://x.com/...",
-    },
-    { key: "youtube", type: "url", label: "YouTube URL", placeholder: "https://youtube.com/..." },
-    {
-      key: "instagram",
-      type: "url",
-      label: "Instagram URL",
-      placeholder: "https://instagram.com/...",
-    },
-    {
-      key: "linkedin",
-      type: "url",
-      label: "LinkedIn URL",
-      placeholder: "https://linkedin.com/in/...",
-    },
-    {
-      key: "spotify",
-      type: "url",
-      label: "Spotify URL",
-      placeholder: "https://open.spotify.com/...",
-    },
-    {
-      key: "showEmpty",
+      key: "badgeSize",
       type: "select",
-      label: "Puste platformy",
+      default: "xs",
+      label: "Rozmiar",
       options: [
-        { value: "hide", label: "ukryj (tylko z linkiem)" },
-        { value: "show", label: "pokaż wyszarzone" },
+        { value: "xs", label: "mały" },
+        { value: "sm", label: "średni" },
+        { value: "md", label: "duży" },
       ],
-      hint: "Czy pokazywać ikony bez linku.",
-    },
-    { key: "size", type: "number", label: "Rozmiar ikony (px)", min: 10, max: 64 },
-    {
-      key: "gap",
-      type: "number",
-      label: "Odstęp między ikonami (px)",
-      min: 0,
-      max: 32,
-      hint: "Odległość między poszczególnymi ikonami.",
+      tab: "style",
+      group: "Etykieta",
     },
     {
-      key: "colorMode",
+      key: "badgeRadius",
       type: "select",
-      label: "Kolory ikon",
-      options: [
-        { value: "inherit", label: "domyślne (dziedziczone)" },
-        { value: "brand", label: "kolor brand" },
-        { value: "official", label: "oficjalne kolory marek" },
-        { value: "custom", label: "własny kolor" },
-        { value: "dark", label: "ciemne (czarne)" },
-        { value: "light", label: "jasne (białe)" },
-      ],
-      hint: "Jawny kolor ma pierwszeństwo przed adaptacją dark / light.",
-    },
-    {
-      key: "customColor",
-      type: "text",
-      label: "Własny kolor",
-      placeholder: "#1877F2 lub var(--brand)",
-      visibleWhen: (c) => c.colorMode === "custom",
-    },
-    {
-      key: "bgMode",
-      type: "select",
-      label: "Tło ikony",
-      options: [
-        { value: "none", label: "brak" },
-        { value: "subtle", label: "delikatne (muted)" },
-        { value: "brand", label: "brand" },
-        { value: "official", label: "oficjalne (marka)" },
-        { value: "contrast", label: "kontrastowe (fg/bg)" },
-        { value: "custom", label: "własne" },
-      ],
-    },
-    {
-      key: "customBgColor",
-      type: "text",
-      label: "Własny kolor tła",
-      placeholder: "#000000",
-      visibleWhen: (c) => c.bgMode === "custom",
-    },
-    {
-      key: "shape",
-      type: "select",
+      default: "lg",
       label: "Zaokrąglenie",
       options: [
-        { value: "none", label: "brak (kant)" },
-        { value: "sm", label: "małe" },
-        { value: "md", label: "średnie" },
-        { value: "lg", label: "duże" },
-        { value: "full", label: "pełne (koło)" },
-        { value: "square", label: "kwadrat" },
-      ],
-    },
-    {
-      key: "themeAdapt",
-      type: "select",
-      label: "Adaptacja dark / light",
-      options: [
-        { value: "auto", label: "automatyczna (dostosuj się)" },
-        { value: "force-light", label: "wymuś jasny styl" },
-        { value: "force-dark", label: "wymuś ciemny styl" },
-        { value: "off", label: "wyłączona" },
-      ],
-      hint: "Dotyczy kolorów dziedziczonych - nie nadpisuje jawnego wyboru w polu „Kolory ikon”.",
-    },
-    {
-      key: "layout",
-      type: "select",
-      label: "Układ",
-      options: [
-        { value: "row", label: "Ikony w rzędzie" },
-        { value: "list", label: "Lista (ikona + nazwa + CTA)" },
-      ],
-      hint: "Lista renderuje każdą platformę jako osobny wiersz z etykietą i CTA (Like / Follow / Subscribe).",
-    },
-    {
-      key: "rowHover",
-      type: "select",
-      label: "Podświetlenie po najechaniu",
-      options: [
-        { value: "brand", label: "gradient marki platformy" },
-        { value: "house", label: "firmowy pomarańcz (jeden dla wszystkich)" },
-        { value: "soft", label: "delikatne (ton marki)" },
-        { value: "outline", label: "tylko obramowanie" },
-        { value: "custom", label: "własny kolor" },
         { value: "none", label: "brak" },
+        { value: "sm", label: "małe (2 px)" },
+        { value: "md", label: "średnie (4 px)" },
+        { value: "lg", label: "standardowe (6 px)" },
+        { value: "full", label: "pełne" },
       ],
-      hint: "Działa w obu układach: w liście maluje cały wiersz, w rzędzie - kafelek ikony.",
+      tab: "style",
+      group: "Etykieta",
     },
     {
-      key: "rowHoverColor",
-      type: "text",
-      label: "Własny kolor podświetlenia",
-      placeholder: "#B85410 lub var(--brand)",
-      visibleWhen: (c) => c.rowHover === "custom",
-      hint: "Z koloru budowany jest gradient; kolor tekstu dobiera się automatycznie do jego jasności. Dla zapisów, których jasności nie da się policzyć (var(--...), oklch, transparent), tekst bierze kolor motywu.",
+      key: "badgeBg",
+      type: "color",
+      label: "Kolor tła",
+      hint: "Własny kolor zastępuje kolor wariantu.",
+      tab: "style",
+      group: "Etykieta",
     },
-    {
-      key: "hoverIconMode",
-      type: "select",
-      label: "Ikony po najechaniu",
-      options: [
-        { value: "auto", label: "automatycznie (jasne na ciemnym tle)" },
-        { value: "light", label: "jasne (białe)" },
-        { value: "brand", label: "kolor brand" },
-        { value: "official", label: "oficjalne kolory marek" },
-        { value: "custom", label: "własny kolor" },
-        { value: "keep", label: "bez zmiany" },
-      ],
-      hint: "Na gradiencie marki i firmowym tryb automatyczny rozjaśnia ikonę także w jasnym motywie.",
-    },
-    {
-      key: "hoverIconColor",
-      type: "text",
-      label: "Własny kolor ikony (hover)",
-      placeholder: "#ffffff",
-      visibleWhen: (c) => c.hoverIconMode === "custom",
-    },
-    {
-      key: "newsletterTone",
-      type: "select",
-      label: "Tonacja firmowego gradientu",
-      options: [
-        { value: "amber", label: "Bursztyn (domyślna)" },
-        { value: "cognac", label: "Koniak" },
-        { value: "ember", label: "Żar" },
-        { value: "sunset", label: "Zachód słońca" },
-      ],
-      visibleWhen: (c) =>
-        c.rowHover === "house" || (c.layout === "list" && c.showNewsletter !== "0"),
-      hint: "Tonacja wiersza newslettera oraz całej listy w trybie „firmowy pomarańcz”. Wszystkie rampy trzymają kontrast bieli na poziomie AA.",
-    },
-    {
-      key: "ctaFacebook",
-      type: "i18nText",
-      label: "CTA Facebook",
-      placeholder: "Polub to / Like",
-      visibleWhen: (c) => c.layout === "list",
-    },
-    {
-      key: "ctaX",
-      type: "i18nText",
-      label: "CTA X",
-      placeholder: "Obserwuj / Follow",
-      visibleWhen: (c) => c.layout === "list",
-    },
-    {
-      key: "ctaYoutube",
-      type: "i18nText",
-      label: "CTA YouTube",
-      placeholder: "Subskrybuj / Subscribe",
-      visibleWhen: (c) => c.layout === "list",
-    },
-    {
-      key: "ctaInstagram",
-      type: "i18nText",
-      label: "CTA Instagram",
-      placeholder: "Obserwuj / Follow",
-      visibleWhen: (c) => c.layout === "list",
-    },
-    {
-      key: "ctaLinkedin",
-      type: "i18nText",
-      label: "CTA LinkedIn",
-      placeholder: "Obserwuj / Follow",
-      visibleWhen: (c) => c.layout === "list",
-    },
-    {
-      key: "ctaSpotify",
-      type: "i18nText",
-      label: "CTA Spotify",
-      placeholder: "Obserwuj / Follow",
-      visibleWhen: (c) => c.layout === "list",
-    },
-    {
-      key: "showNewsletter",
-      type: "select",
-      label: "Wiersz newslettera",
-      options: [
-        { value: "1", label: "pokaż" },
-        { value: "0", label: "ukryj" },
-      ],
-      visibleWhen: (c) => c.layout === "list",
-      hint: "Newsletter renderuje się jak pozostałe platformy (ikona + nazwa + CTA).",
-    },
-    {
-      key: "newsletterUrl",
-      type: "text",
-      label: "Newsletter URL",
-      placeholder: "/newsletter",
-      visibleWhen: (c) => c.layout === "list" && c.showNewsletter !== "0",
-    },
-    {
-      key: "ctaNewsletter",
-      type: "i18nText",
-      label: "CTA Newsletter",
-      placeholder: "Subskrybuj / Subscribe",
-      visibleWhen: (c) => c.layout === "list" && c.showNewsletter !== "0",
-    },
-    ...SOCIAL_PLATFORM_COLOR_FIELDS,
+    { key: "badgeText", type: "color", label: "Kolor tekstu", tab: "style", group: "Etykieta" },
   ],
+  "social-icons": SOCIAL_ICONS_SCHEMA,
 
   "trending-now": [
     {
       key: "badge",
       type: "i18nText",
-      label: "Etykieta (badge)",
+      label: "Etykieta",
       placeholder: "Warte przeczytania / Worth reading",
     },
-    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30 },
+    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30, default: 10 },
     {
       key: "intervalSec",
       type: "number",
       label: "Co ile sekund zmieniać wpis",
       min: 2,
       max: 60,
+      default: 5,
     },
     {
       key: "pauseOnHover",
       type: "select",
-      label: "Pauza po najechaniu",
+      default: "true",
+      label: "Zatrzymuj po najechaniu",
       options: [
-        { value: "true", label: "Tak" },
-        { value: "false", label: "Nie" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
     },
     {
       key: "showIndex",
       type: "select",
-      label: "Numer pozycji",
+      default: "true",
+      label: "Pokaż numery",
       options: [
-        { value: "true", label: "Pokaż" },
-        { value: "false", label: "Ukryj" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
     },
     // `showAuthor` NIE jest polem schematu: widoczność autora ma wspólna
@@ -2891,19 +3145,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     // Rezolwer nadal czyta ten klucz z dokumentów sprzed ujednolicenia.
     {
       key: "categoriesCsv",
-      type: "text",
-      label: "Kategorie (slugi, po przecinku)",
-      placeholder: "polityka, gospodarka",
-      hint: "Pozostaw puste = wszystkie.",
+      type: "categories",
+      label: "Kategorie",
     },
     {
       key: "uniqueOnPage",
       type: "select",
+      default: "false",
       label: "Nie powtarzaj wpisów",
       options: [
-        { value: "false", label: "Wyłączone" },
-        { value: "true", label: "Pomiń wpisy widoczne w innych widgetach" },
+        { value: "false", label: "nie" },
+        { value: "true", label: "tak" },
       ],
+      hint: "Pomija wpisy, które pokazały już wcześniejsze widgety na tej stronie.",
     },
   ],
 
@@ -2912,443 +3166,145 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "badge",
       type: "i18nText",
-      label: "Etykieta (badge)",
+      label: "Etykieta",
       placeholder: "Najnowsze / Latest",
     },
     {
       key: "direction",
       type: "select",
-      label: "Kierunek animacji",
+      default: "vertical",
+      label: "Przewijanie",
       options: [
-        { value: "vertical", label: "Pionowy (slide)" },
-        { value: "horizontal", label: "Poziomy (marquee)" },
+        { value: "vertical", label: "pionowo, po jednym wpisie" },
+        { value: "horizontal", label: "poziomo, bez przerwy" },
       ],
     },
-    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30 },
+    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30, default: 10 },
     {
       key: "speedSeconds",
       type: "number",
-      label: "Tempo (sekundy na pętlę)",
+      label: "Czas całego przebiegu (s)",
       min: 10,
       max: 180,
-      hint: "Im większa wartość, tym wolniejsze przewijanie.",
+      hint: "Im więcej, tym wolniej.",
+      default: 40,
     },
     {
       key: "pauseOnHover",
       type: "select",
-      label: "Pauza po najechaniu",
+      default: "true",
+      label: "Zatrzymuj po najechaniu",
       options: [
-        { value: "true", label: "Tak" },
-        { value: "false", label: "Nie" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
     },
-    { key: "separator", type: "text", label: "Separator", placeholder: "•" },
+    {
+      key: "separator",
+      type: "text",
+      label: "Znak między wpisami",
+      placeholder: "•",
+      // Układ pionowy pokazuje jeden wpis naraz - nie ma czego rozdzielać.
+      visibleWhen: (c) => c.direction === "horizontal",
+    },
     {
       key: "categoriesCsv",
-      type: "text",
-      label: "Kategorie (slugi, po przecinku)",
-      placeholder: "polityka, gospodarka",
-      hint: "Pozostaw puste = wszystkie.",
+      type: "categories",
+      label: "Kategorie",
     },
     {
       key: "uniqueOnPage",
       type: "select",
+      default: "false",
       label: "Nie powtarzaj wpisów",
       options: [
-        { value: "false", label: "Wyłączone" },
-        { value: "true", label: "Pomiń wpisy widoczne w innych widgetach" },
+        { value: "false", label: "nie" },
+        { value: "true", label: "tak" },
       ],
-      hint: "Wyklucza wpisy już wyrenderowane przez wcześniejsze widgety na tej stronie.",
+      hint: "Pomija wpisy, które pokazały już wcześniejsze widgety na tej stronie.",
     },
   ],
   "podcast-latest": [
     {
       key: "variant",
       type: "select",
+      default: "grid",
       label: "Wariant",
       options: [
         { value: "grid", label: "Siatka" },
         { value: "list", label: "Lista" },
         { value: "featured", label: "Wyróżniony odcinek" },
       ],
+      tab: "style",
     },
-    { key: "limit", type: "number", label: "Liczba odcinków", min: 1, max: 24 },
+    { key: "limit", type: "number", label: "Liczba odcinków", min: 1, max: 24, default: 4 },
     {
       key: "columns",
       type: "number",
-      label: "Kolumny (siatka)",
+      label: "Liczba kolumn",
+      hint: "Na telefonie zawsze jedna, na tablecie najwyżej dwie.",
       min: 1,
       max: 4,
-      hint: "Tylko dla wariantu „Siatka”.",
+      visibleWhen: (c) => (c.variant || "grid") === "grid",
+      tab: "style",
+      default: 2,
     },
     {
       key: "showPlayer",
       type: "select",
+      default: "true",
       label: "Pokaż odtwarzacz",
       options: [
-        { value: "true", label: "Tak" },
-        { value: "false", label: "Nie" },
+        { value: "true", label: "tak" },
+        { value: "false", label: "nie" },
       ],
+      visibleWhen: (c) => c.variant !== "list",
     },
   ],
   "web-stories-carousel": [
     {
       key: "variant",
       type: "select",
+      default: "carousel",
       label: "Wariant",
       options: [
         { value: "carousel", label: "Karuzela" },
         { value: "grid", label: "Siatka" },
       ],
+      tab: "style",
     },
-    { key: "limit", type: "number", label: "Liczba historii", min: 2, max: 20 },
+    { key: "limit", type: "number", label: "Liczba historii", min: 2, max: 20, default: 8 },
     {
       key: "aspect",
       type: "select",
-      label: "Proporcje kafla",
+      default: "9/16",
+      label: "Proporcje",
       options: [
         { value: "9/16", label: "Pionowy 9:16" },
         { value: "3/4", label: "3:4" },
         { value: "1/1", label: "Kwadrat" },
       ],
+      tab: "style",
     },
   ],
-  "join-us": [
-    {
-      key: "variant",
-      type: "select",
-      label: "Wariant",
-      options: [
-        { value: "card", label: "karta" },
-        { value: "split", label: "split (lewo: korzyści, prawo: formularz)" },
-        {
-          value: "split-image",
-          label: "split z grafiką (lewo: obraz + korzyści, prawo: formularz)",
-        },
-        { value: "inline", label: "inline" },
-      ],
-    },
-
-    // ----- Wygląd / tło (domyślnie: global colors, dopuszcza transparent) -----
-    {
-      key: "bgLight",
-      type: "color",
-      label: "Tło (light mode)",
-      hint: "Puste = przezroczyste. Możesz wpisać var(--card) lub dowolny kolor.",
-    },
-    {
-      key: "bgDark",
-      type: "color",
-      label: "Tło (dark mode)",
-      hint: "Puste = przezroczyste. Możesz wpisać var(--card) lub dowolny kolor.",
-    },
-    {
-      key: "perkIconColor",
-      type: "color",
-      label: "Kolor ikony ✓ (bulletpointy)",
-      hint: 'Ikona Lucide „Check" - zmienia się tylko kolor, kształt pozostaje bez zmian. Puste = brand (lub biały w wariancie split-image).',
-    },
-
-    // --- Obszar grafiki (aktywny w wariancie "split-image")
-    {
-      key: "imageUrl",
-      type: "image",
-      label: "Grafika: obraz (wgraj plik lub wklej URL)",
-      hint: "Wgraj plik z dysku (trafi do biblioteki mediów) albo wklej pełny URL. Puste = użyty zostanie gradient fallback.",
-    },
-    { key: "imageAlt", type: "text", label: "Grafika: alt (PL) - opis dla dostępności / SEO" },
-    {
-      key: "imageAltEn",
-      type: "text",
-      label: "Grafika: alt (EN) - accessibility / SEO description",
-    },
-
-    {
-      key: "imageGradient",
-      type: "text",
-      label: "Grafika: gradient/kolor fallback (CSS `background`, np. linear-gradient(...))",
-    },
-    {
-      key: "imageOverlay",
-      type: "number",
-      label: "Grafika: przyciemnienie (0-100%)",
-      min: 0,
-      max: 100,
-      step: 5,
-    },
-    {
-      key: "imagePosition",
-      type: "text",
-      label: "Grafika: focal point / object-position (np. center, top, 50% 30%)",
-    },
-    {
-      key: "imageAspect",
-      type: "select",
-      label: "Grafika: proporcje kadru (aspect-ratio)",
-      options: [
-        { value: "auto", label: "auto (dopasuj do kolumny obok)" },
-        { value: "16/9", label: "16:9 - baner poziomy" },
-        { value: "4/3", label: "4:3 - klasyczny" },
-        { value: "3/2", label: "3:2 - fotografia" },
-        { value: "1/1", label: "1:1 - kwadrat" },
-        { value: "4/5", label: "4:5 - portret social" },
-        { value: "3/4", label: "3:4 - portret" },
-        { value: "2/3", label: "2:3 - plakat" },
-        { value: "9/16", label: "9:16 - pionowy / mobile story" },
-        { value: "21/9", label: "21:9 - ultrawide cinematic" },
-      ],
-    },
-    {
-      key: "imageFit",
-      type: "select",
-      label: "Grafika: dopasowanie w kadrze (object-fit)",
-      options: [
-        { value: "cover", label: "cover - wypełnij kadr (może przyciąć)" },
-        { value: "contain", label: "contain - zmieść cały obraz (może zostać tło)" },
-      ],
-    },
-
-    {
-      key: "showInterests",
-      type: "select",
-      label: "Pokaż wybór zainteresowań",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "interestsDisplay",
-      type: "select",
-      label: "Zainteresowania: sposób wyboru",
-      options: [
-        { value: "chips", label: "chipsy (widoczne wszystkie)" },
-        { value: "droplist", label: "droplist (multiselect)" },
-      ],
-    },
-    {
-      key: "requireInterests",
-      type: "select",
-      label: "Zainteresowania: wymagane?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak (min. 1)" },
-      ],
-    },
-    {
-      key: "interestSlugs",
-      type: "stringArray",
-      rows: 6,
-      label: "Lista tematów do pokazania (po jednym slug na linię; puste = wszystkie z katalogu)",
-    },
-
-    // Copy overrides
-    { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł" },
-    { key: "perk1", type: "i18nText", label: "Korzyść 1" },
-    { key: "perk2", type: "i18nText", label: "Korzyść 2" },
-    { key: "perk3", type: "i18nText", label: "Korzyść 3" },
-    { key: "interestsLabel", type: "i18nText", label: "Nagłówek zainteresowań" },
-    { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
-    { key: "submittingLabel", type: "i18nText", label: "Etykieta podczas wysyłki" },
-    {
-      key: "consentText",
-      type: "i18nText",
-      label: "Tekst zgody / stopka",
-      warning: "newsletterConsentMentionsMeasurement",
-    },
-    { key: "successText", type: "i18nText", label: "Komunikat sukcesu" },
-    { key: "namePlaceholder", type: "i18nText", label: "Placeholder: Imię (pojedyncze pole)" },
-    { key: "emailPlaceholder", type: "i18nText", label: "Placeholder: E-mail" },
-    // Optional extra fields (+ per-field "wymagane" toggle)
-    {
-      key: "showFirstName",
-      type: "select",
-      label: "Pole: Imię (rozdzielone)",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requireFirstName",
-      type: "select",
-      label: "Imię: wymagane?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "firstNamePlaceholder", type: "i18nText", label: "Placeholder: Imię" },
-    {
-      key: "showLastName",
-      type: "select",
-      label: "Pole: Nazwisko",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requireLastName",
-      type: "select",
-      label: "Nazwisko: wymagane?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "lastNamePlaceholder", type: "i18nText", label: "Placeholder: Nazwisko" },
-    {
-      key: "requireEmail",
-      type: "select",
-      label: "E-mail: wymagany?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "showPosition",
-      type: "select",
-      label: "Pole: Stanowisko (LinkedIn)",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requirePosition",
-      type: "select",
-      label: "Stanowisko: wymagane?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "positionPlaceholder", type: "i18nText", label: "Placeholder: Stanowisko" },
-    {
-      key: "showLinkedin",
-      type: "select",
-      label: "Pole: Profil LinkedIn",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requireLinkedin",
-      type: "select",
-      label: "LinkedIn: wymagany?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "linkedinPlaceholder", type: "i18nText", label: "Placeholder: LinkedIn URL" },
-    {
-      key: "showPhone",
-      type: "select",
-      label: "Pole: Telefon",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requirePhone",
-      type: "select",
-      label: "Telefon: wymagany?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "phonePlaceholder", type: "i18nText", label: "Placeholder: Telefon" },
-    {
-      key: "showCompany",
-      type: "select",
-      label: "Pole: Firma",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requireCompany",
-      type: "select",
-      label: "Firma: wymagana?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "companyPlaceholder", type: "i18nText", label: "Placeholder: Firma" },
-    {
-      key: "showCountry",
-      type: "select",
-      label: "Pole: Kraj",
-      options: [
-        { value: "0", label: "ukryj" },
-        { value: "1", label: "pokaż" },
-      ],
-    },
-    {
-      key: "requireCountry",
-      type: "select",
-      label: "Kraj: wymagany?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    { key: "countryPlaceholder", type: "i18nText", label: "Placeholder: Kraj" },
-
-    // ----- Rozmiary czcionek (px) -----
-    { key: "titleSize", type: "number", label: "Rozmiar tytułu (px)", min: 10, max: 96 },
-    { key: "descriptionSize", type: "number", label: "Rozmiar opisu (px)", min: 8, max: 48 },
-    { key: "perkSize", type: "number", label: "Rozmiar bulletpointów (px)", min: 8, max: 32 },
-    // Renderer czyta `iconSize` (ikona ✓ przy bulletpointach) i honoruje go w
-    // edycji inline na kanwie, ale panel nie miał na to kontrolki.
-    {
-      key: "iconSize",
-      type: "number",
-      label: "Rozmiar ikony ✓ (px)",
-      min: 8,
-      max: 40,
-      hint: "Puste = rozmiar dobierany do tekstu bulletpointu.",
-    },
-    { key: "labelSize", type: "number", label: "Rozmiar etykiet (px)", min: 8, max: 24 },
-    {
-      key: "placeholderSize",
-      type: "number",
-      label: "Rozmiar placeholderów / pól (px)",
-      min: 8,
-      max: 24,
-    },
-    { key: "buttonSize", type: "number", label: "Rozmiar przycisku (px)", min: 8, max: 28 },
-    {
-      key: "consentSize",
-      type: "number",
-      label: "Rozmiar zgód / stopki (px)",
-      min: CONSENT_MIN_FONT_PX,
-      max: 20,
-    },
-  ],
+  "join-us": JOIN_US_SCHEMA,
 
   "customize-interests": [
     {
       key: "variant",
       type: "select",
+      default: "full",
       label: "Wariant",
       options: [
         { value: "full", label: "pełny" },
         { value: "compact", label: "kompaktowy" },
       ],
+      tab: "style",
     },
     {
       key: "showHeader",
       type: "select",
+      default: "1",
       label: "Pokaż nagłówek",
       options: [
         { value: "1", label: "tak" },
@@ -3356,312 +3312,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
     },
   ],
-  "contact-form": [
-    {
-      key: "variant",
-      type: "select",
-      label: "Wariant",
-      options: [
-        { value: "card", label: "Karta" },
-        { value: "flat", label: "Płaski" },
-      ],
-    },
-    { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł" },
-    {
-      key: "iconUrl",
-      type: "image",
-      label: "Ikona nagłówka",
-      hint: "Rekomendowane 128x128 px (PNG/SVG, kwadrat)",
-    },
-    // ----- Pola formularza (+ per-field "wymagane") -----
-    {
-      key: "showFirstName",
-      type: "select",
-      label: "Pole: Imię",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireFirstName",
-      type: "select",
-      label: "Imię: wymagane?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "showLastName",
-      type: "select",
-      label: "Pole: Nazwisko",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireLastName",
-      type: "select",
-      label: "Nazwisko: wymagane?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "showEmail",
-      type: "select",
-      label: "Pole: E-mail",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireEmail",
-      type: "select",
-      label: "E-mail: wymagany?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "showPhone",
-      type: "select",
-      label: "Pole: Telefon",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requirePhone",
-      type: "select",
-      label: "Telefon: wymagany?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    {
-      key: "showCompany",
-      type: "select",
-      label: "Pole: Firma",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireCompany",
-      type: "select",
-      label: "Firma: wymagana?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    {
-      key: "showSubject",
-      type: "select",
-      label: "Pole: Temat",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireSubject",
-      type: "select",
-      label: "Temat: wymagany?",
-      options: [
-        { value: "0", label: "nie" },
-        { value: "1", label: "tak" },
-      ],
-    },
-    {
-      key: "showMessage",
-      type: "select",
-      label: "Pole: Wiadomość",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireMessage",
-      type: "select",
-      label: "Wiadomość: wymagana?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-
-    {
-      key: "requireConsent",
-      type: "select",
-      label: "Wymagaj zgody (RODO)",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "consentText",
-      type: "i18nText",
-      label: "Treść zgody (RODO)",
-      hint: "Możesz użyć składni [tekst linku](https://adres.pl) aby wstawić inline hiperłącze.",
-    },
-    {
-      key: "showNewsletterOptIn",
-      type: "select",
-      label: "Pole: Zapis do newslettera",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-
-    {
-      key: "newsletterLabel",
-      type: "i18nText",
-      label: "Etykieta zapisu do newslettera",
-      warning: "newsletterConsentMentionsMeasurement",
-    },
-    // ----- Layout & przycisk -----
-    {
-      key: "columns",
-      type: "select",
-      label: "Kolumny",
-      options: [
-        { value: "1", label: "1" },
-        { value: "2", label: "2" },
-        { value: "3", label: "3" },
-      ],
-    },
-    { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
-    // Formularz czyta `successMsg_${lang}` od zawsze, a panel nie miał na to
-    // ŻADNEGO pola: komunikat po wysłaniu był zaszyty ("Wysłano!" / "Sent!").
-    {
-      key: "successMsg",
-      type: "i18nText",
-      label: "Komunikat po wysłaniu",
-      placeholder: "Wysłano!",
-      hint: "Widoczny po udanym wysłaniu formularza. Puste = tekst domyślny.",
-    },
-    {
-      key: "buttonPosition",
-      type: "select",
-      label: "Pozycja przycisku",
-      options: [
-        { value: "bottom", label: "pod formularzem" },
-        { value: "inline-right", label: "obok pól (po prawej)" },
-      ],
-    },
-    {
-      key: "buttonAlign",
-      type: "select",
-      label: "Wyrównanie przycisku",
-      options: [
-        { value: "left", label: "lewa" },
-        { value: "center", label: "środek" },
-        { value: "right", label: "prawa" },
-        { value: "full", label: "pełna szerokość" },
-      ],
-    },
-    {
-      key: "buttonVariant",
-      type: "select",
-      label: "Wariant przycisku",
-      options: [
-        { value: "solid", label: "wypełniony" },
-        { value: "outline", label: "obrysowany" },
-        { value: "ghost", label: "ghost" },
-        { value: "gradient", label: "gradient" },
-      ],
-    },
-    {
-      key: "buttonSize",
-      type: "select",
-      label: "Rozmiar przycisku",
-      options: [
-        { value: "sm", label: "S" },
-        { value: "md", label: "M" },
-        { value: "lg", label: "L" },
-      ],
-    },
-    // ----- Wygląd / tło -----
-    { key: "bgLight", type: "color", label: "Tło (light mode)" },
-    { key: "bgDark", type: "color", label: "Tło (dark mode)" },
-    { key: "textColor", type: "color", label: "Kolor tekstu" },
-    { key: "borderColor", type: "color", label: "Kolor obramowania" },
-    { key: "radiusPx", type: "number", label: "Zaokrąglenie (px)", min: 0, max: 64, step: 1 },
-    {
-      key: "paddingPx",
-      type: "number",
-      label: "Padding wewnętrzny (px)",
-      min: 0,
-      max: 96,
-      step: 2,
-    },
-    {
-      key: "bgImage",
-      type: "image",
-      label: "Obraz tła (desktop)",
-      hint: "Rekomendowane 1600x900 px (lub 2400x1200 dla hero)",
-    },
-    {
-      key: "bgImageMobile",
-      type: "image",
-      label: "Obraz tła (mobile)",
-      hint: "Rekomendowane 800x1000 px (portret)",
-    },
-    {
-      key: "bgOverlay",
-      type: "number",
-      label: "Przyciemnienie obrazu tła (%)",
-      min: 0,
-      max: 100,
-      step: 5,
-    },
-    {
-      key: "recipient",
-      type: "text",
-      label: "E-mail odbiorcy (override)",
-      placeholder: "kontakt@firma.pl",
-    },
-
-    // ----- Rozmiary czcionek (px, puste = domyślne) -----
-    { key: "titleSize", type: "number", label: "Rozmiar tytułu (px)", min: 10, max: 96 },
-    {
-      key: "descriptionSize",
-      type: "number",
-      label: "Rozmiar opisu / podtytułu (px)",
-      min: 8,
-      max: 48,
-    },
-    { key: "labelSize", type: "number", label: "Rozmiar etykiet pól (px)", min: 8, max: 24 },
-    {
-      key: "placeholderSize",
-      type: "number",
-      label: "Rozmiar placeholderów / pól (px)",
-      min: 8,
-      max: 24,
-    },
-    { key: "buttonFontSize", type: "number", label: "Rozmiar przycisku (px)", min: 8, max: 28 },
-    {
-      key: "consentSize",
-      type: "number",
-      label: "Rozmiar zgód / newsletter (px)",
-      min: CONSENT_MIN_FONT_PX,
-      max: 20,
-    },
-  ],
+  "contact-form": CONTACT_FORM_SCHEMA,
 
   // ---------------------------------------------------------------------------
   // Widgety dynamiczne (kontekst wpisu / archiwum).
@@ -3676,13 +3327,13 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "tag",
       type: "select",
-      label: "Tag (SEO)",
+      label: "Poziom",
       hint: POST_CTX_HINT,
       options: ["h1", "h2", "h3", "h4", "h5", "h6", "p"].map((v) => ({ value: v })),
       default: "h1",
     },
-    { key: "linkToPost", type: "bool", label: "Linkuj do wpisu", default: false },
-    { key: "fallback", type: "i18nText", label: "Tekst zastępczy (gdy brak tytułu)" },
+    { key: "linkToPost", type: "bool", label: "Tytuł prowadzi do wpisu", default: false },
+    { key: "fallback", type: "i18nText", label: "Tekst, gdy wpis nie ma tytułu" },
   ],
   "post-meta": [
     // `showAuthor` NIE jest polem schematu: widoczność (i rozmiar) autora ma
@@ -3694,11 +3345,11 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "dateFormat",
       type: "select",
-      label: "Format daty",
+      label: "Zapis daty",
       options: [
-        { value: "long", label: "pełny" },
-        { value: "short", label: "skrócony" },
-        { value: "relative", label: "względny" },
+        { value: "long", label: "pełna data" },
+        { value: "short", label: "krótka data" },
+        { value: "relative", label: "ile czasu temu" },
       ],
       default: "long",
       visibleWhen: (c) => asBool(c.showDate, true),
@@ -3707,11 +3358,11 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showViews",
       type: "bool",
-      label: "Pokaż liczbę odsłon",
+      label: "Pokaż liczbę wyświetleń",
       default: false,
-      hint: "Realna liczba odsłon wpisu, liczona po stronie serwera w obrębie tenanta. Kanwa buildera pokazuje wartość przykładową.",
+      hint: "W edytorze widać liczbę przykładową.",
     },
-    { key: "separator", type: "text", label: "Separator", placeholder: " · " },
+    { key: "separator", type: "text", label: "Znak między pozycjami", placeholder: " · " },
   ],
   "post-tags-dyn": [
     {
@@ -3720,11 +3371,12 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Wariant",
       hint: POST_CTX_HINT,
       options: [
-        { value: "pill", label: "pigułki" },
-        { value: "outline", label: "obrys" },
-        { value: "text", label: "tekst" },
+        { value: "pill", label: "z tłem" },
+        { value: "outline", label: "z obramowaniem" },
+        { value: "text", label: "sam tekst" },
       ],
       default: "pill",
+      tab: "style",
     },
     { key: "showLabel", type: "bool", label: "Pokaż etykietę", default: true },
     {
@@ -3741,13 +3393,21 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Wariant",
       hint: POST_CTX_HINT,
       options: [
-        { value: "pill", label: "pigułki" },
-        { value: "outline", label: "obrys" },
-        { value: "text", label: "tekst" },
+        { value: "pill", label: "z tłem" },
+        { value: "outline", label: "z obramowaniem" },
+        { value: "text", label: "sam tekst" },
       ],
       default: "pill",
+      tab: "style",
     },
-    { key: "limit", type: "number", label: "Limit (0 = bez limitu)", min: 0, max: 20, default: 0 },
+    {
+      key: "limit",
+      type: "number",
+      label: "Ile kategorii (0 = wszystkie)",
+      min: 0,
+      max: 20,
+      default: 0,
+    },
   ],
   "post-author-card": [
     {
@@ -3757,34 +3417,41 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: POST_CTX_HINT,
       options: [
         { value: "card", label: "karta" },
-        { value: "inline", label: "w linii" },
+        { value: "inline", label: "w jednym wierszu" },
         { value: "centered", label: "wyśrodkowany" },
       ],
       default: "card",
+      tab: "style",
     },
     // `showAvatar` przeszło do wspólnej kontrolki autora (oś „Zdjęcie autora”).
     // Rezolwer czyta stary klucz jako wartość domyślną tej osi.
-    { key: "showBio", type: "bool", label: "Pokaż biogram", default: true },
-    { key: "showSocial", type: "bool", label: "Pokaż linki społecznościowe", default: true },
+    { key: "showBio", type: "bool", label: "Pokaż opis osoby", default: true },
+    {
+      key: "showSocial",
+      type: "bool",
+      label: "Pokaż profile społecznościowe",
+      default: true,
+      visibleWhen: (c) => c.variant !== "inline",
+    },
   ],
   "post-breadcrumbs": [
     {
       key: "showHome",
       type: "bool",
-      label: "Pokaż stronę główną",
+      label: "Zacznij od strony głównej",
       default: true,
       hint: POST_CTX_HINT,
     },
     {
       key: "home",
       type: "i18nText",
-      label: "Etykieta strony głównej",
+      label: "Nazwa strony głównej",
       visibleWhen: (c) => asBool(c.showHome, true),
     },
     {
       key: "separator",
       type: "select",
-      label: "Separator",
+      label: "Znak między pozycjami",
       options: [
         { value: "/", label: "ukośnik" },
         { value: ">", label: "strzałka" },
@@ -3798,15 +3465,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "select",
       label: "Proporcje",
       hint: POST_CTX_HINT,
-      options: ["16/9", "4/3", "3/2", "1/1", "21/9"].map((v) => ({ value: v })),
+      options: ["16/9", "4/3", "3/2", "1/1", "21/9"].map((v) => ({
+        value: v,
+        label: v.replace("/", ":"),
+      })),
       default: "16/9",
+      tab: "style",
     },
-    { key: "rounded", type: "bool", label: "Zaokrąglone rogi", default: true },
+    { key: "rounded", type: "bool", label: "Zaokrąglone rogi", default: true, tab: "style" },
     { key: "showCaption", type: "bool", label: "Pokaż podpis", default: false },
     {
       key: "caption",
       type: "i18nText",
-      label: "Podpis pod okładką",
+      label: "Podpis",
       visibleWhen: (c) => asBool(c.showCaption, false),
     },
   ],
@@ -3814,7 +3485,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "maxChars",
       type: "number",
-      label: "Maksymalna liczba znaków (0 = bez limitu)",
+      label: "Najwięcej znaków (0 = bez limitu)",
       min: 0,
       max: 2000,
       default: 240,
@@ -3827,366 +3498,60 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "bool",
       label: "Pokaż opis",
       default: true,
-      hint: "Widget czyta dane archiwum (kategoria / tag). Poza stroną archiwum pozostaje ukryty.",
+      hint: "Widget pokazuje dane otwartej kategorii albo tagu. Na innych stronach jest ukryty.",
     },
     { key: "showCount", type: "bool", label: "Pokaż liczbę wpisów", default: true },
   ],
-};
-
-// -----------------------------------------------------------------------------
-// Form-field editor extensions (Tura A):
-// - Every form widget now exposes per-field: show / require / label / placeholder
-// - Every form widget gets a `customFields` JSON array editor (hybrid mode)
-// -----------------------------------------------------------------------------
-
-/** Generates {label, placeholder} i18nText pairs for a field key. */
-const labelPh = (key: string, labelBase: string): SchemaField[] => [
-  { key: `${key}Label`, type: "i18nText", label: `Etykieta: ${labelBase}` },
-  { key: `${key}Placeholder`, type: "i18nText", label: `Placeholder: ${labelBase}` },
-];
-
-/**
- * Full editor block for one form field: show + require + label + placeholder.
- *
- * `placeholder: false` pomija kontrolkę placeholdera dla pól, które renderer
- * rysuje BEZ podpowiedzi - inaczej panel oferowałby martwe ustawienie.
- */
-const fieldBlock = (
-  key: string,
-  labelBase: string,
-  opts: { defaultShow?: "0" | "1"; defaultRequire?: "0" | "1"; placeholder?: boolean } = {},
-): SchemaField[] => [
-  {
-    key: `show${key.charAt(0).toUpperCase()}${key.slice(1)}`,
-    type: "select",
-    label: `Pole: ${labelBase} - widoczne?`,
-    options: [
-      { value: "1", label: "pokaż" },
-      { value: "0", label: "ukryj" },
-    ],
-    default: opts.defaultShow ?? "1",
-  },
-  {
-    key: `require${key.charAt(0).toUpperCase()}${key.slice(1)}`,
-    type: "select",
-    label: `${labelBase} - wymagane?`,
-    options: [
-      { value: "1", label: "tak" },
-      { value: "0", label: "nie" },
-    ],
-    default: opts.defaultRequire ?? "0",
-  },
-  ...labelPh(key, labelBase).filter(
-    (f) => opts.placeholder !== false || f.key !== `${key}Placeholder`,
-  ),
-];
-
-/**
- * Custom-fields JSON editor. Users add own fields on top of predefined ones.
- * Format (JSON array of objects, one per line-lite; stored as JSON):
- * [{ "id":"unique","type":"text|email|tel|textarea|select|checkbox",
- *    "labelPl":"", "labelEn":"", "placeholderPl":"", "placeholderEn":"",
- *    "required":false, "options":[{"value":"","labelPl":"","labelEn":""}] }]
- */
-const customFieldsField: SchemaField = {
-  key: "customFields",
-  type: "stringArray",
-  rows: 8,
-  label: "Dodatkowe pola (JSON, po jednym obiekcie na linię)",
-  hint: 'Przykład: {"id":"branza","type":"select","labelPl":"Branża","labelEn":"Industry","required":true,"options":[{"value":"fintech","labelPl":"Fintech","labelEn":"Fintech"}]}',
-};
-
-// --- Push i18n label editors into existing join-us / contact-form schemas ---
-const pushLabelsFor = (widgetType: WidgetType, fields: Array<[string, string]>) => {
-  const arr = WIDGET_SCHEMAS[widgetType] as SchemaField[] | undefined;
-  if (!arr) return;
-  const existingKeys = new Set(arr.map((f) => f.key));
-  for (const [key, labelBase] of fields) {
-    for (const f of labelPh(key, labelBase)) {
-      if (!existingKeys.has(f.key)) arr.push(f);
-    }
-  }
-  if (!existingKeys.has("customFields")) arr.push(customFieldsField);
-};
-
-/**
- * `join-us` NIE dostaje pary etykieta+placeholder.
- *
- * Formularz "Dołącz do nas" jest zbudowany na `FloatingInput`: pływająca
- * etykieta JEST placeholderem, więc na pole przypada jeden widoczny napis.
- * `pushLabelsFor` dokładał tu drugą kontrolkę (`${key}Label`) na każde z 9 pól -
- * 18 kluczy, których formularz nigdy nie czytał. Redakcja wpisywała tekst,
- * zapisywała i nic się nie zmieniało. Placeholdery są już w schemacie wyżej,
- * więc widgetowi brakuje wyłącznie edytora pól dodatkowych.
- *
- * `contact-form` zostaje przy parze: tam etykieta i placeholder to dwa różne,
- * realnie czytane napisy.
- */
-(WIDGET_SCHEMAS["join-us"] as SchemaField[]).push(customFieldsField);
-
-pushLabelsFor("contact-form", [
-  ["firstName", "Imię"],
-  ["lastName", "Nazwisko"],
-  ["email", "E-mail"],
-  ["phone", "Telefon"],
-  ["company", "Firma"],
-  ["subject", "Temat"],
-  ["message", "Wiadomość"],
-]);
-
-// --- Extend newsletter widget with per-field editors + custom fields ---
-//
-// Bloki idą w kolejności pól `NewsletterForm` (imię, nazwisko, firma,
-// stanowisko, telefon, e-mail). Domyślne "pokaż" odpowiada rendererowi: od
-// ujednolicenia formularzy KAŻDA instancja ma pełny zestaw pól jak formularz
-// pod artykułem (`boolCfg(cfg, "show…", true)`, rejestr zapisuje "1"), a jawne
-// "0" pole chowa. Wcześniejsze `defaultShow: "0"` opisywało stan, którego
-// renderer już nie ma.
-//
-// Stanowisko i telefon renderer czytał już wcześniej (show/require/etykieta),
-// ale w widgetach z buildera były domyślnie ukryte, a panel nie miał dla nich
-// kontrolek. Od ujednolicenia widać je w każdej instancji, więc bez tych pól
-// redakcja nie mogłaby ich ani schować, ani uczynić wymaganymi (bramka
-// wierności: "USTAWIENIA UKRYTE").
-//
-// Oba dostają blok BEZ placeholdera: formularz rysuje te pola bez podpowiedzi
-// (`FieldWrap` wstawia tylko spacer pływającej etykiety), więc
-// `positionPlaceholder` / `phonePlaceholder` byłyby martwymi kontrolkami.
-// Bramka wierności by ich nie złapała - renderer przekazuje całą treść przez
-// `{...content}` (RENDERER_ENUMERATES_CONTENT), więc każdy klucz próbki liczy
-// się jako czytany.
-(WIDGET_SCHEMAS.newsletter as SchemaField[]).push(
-  ...fieldBlock("firstName", "Imię"),
-  ...fieldBlock("lastName", "Nazwisko"),
-  ...fieldBlock("company", "Firma"),
-  ...fieldBlock("position", "Stanowisko", { placeholder: false }),
-  ...fieldBlock("phone", "Telefon", { placeholder: false }),
-  ...labelPh("email", "E-mail"),
-  {
-    key: "requireEmail",
-    type: "select",
-    label: "E-mail - wymagany?",
-    options: [
-      { value: "1", label: "tak" },
-      { value: "0", label: "nie" },
-    ],
-    default: "1",
-  },
-  {
-    key: "showInterests",
-    type: "select",
-    label: "Droplista tematów (zainteresowania)?",
-    options: [
-      { value: "1", label: "tak" },
-      { value: "0", label: "nie" },
-    ],
-    default: "1",
-  },
-  customFieldsField,
-);
-
-// --- Auth form widgets: login / register / lost-password / reset-password ---
-//
-// Wszystkie przełączniki tych czterech widgetów są typu `bool` (prawdziwe
-// `true`/`false`). Historycznie były to selecty "0"/"1", a renderery czytały je
-// idiomem `data.showX !== false`; string "0" jest prawdziwy, więc wyłączenie
-// pola NIE DZIAŁAŁO. Czytelnicy przechodzą przez `asBool`, więc dokumenty
-// zapisane starym panelem nadal znaczą to samo.
-
-/** Wariant powłoki formularza auth - komponent rysuje realnie każdą z opcji. */
-const authVariantField = (): SchemaField => ({
-  key: "variant",
-  type: "select",
-  label: "Wariant",
-  options: [
-    { value: "card", label: "Karta" },
-    { value: "flat", label: "Płaski" },
-    { value: "inline", label: "Inline" },
+  "login-form": LOGIN_FORM_SCHEMA,
+  "register-form": REGISTER_FORM_SCHEMA,
+  "lost-password-form": LOST_PASSWORD_FORM_SCHEMA,
+  "reset-password-form": RESET_PASSWORD_FORM_SCHEMA,
+  "tailored-must-reads": [
+    {
+      key: "label",
+      type: "i18nText",
+      label: "Tytuł",
+      hint: "{name} wstawia imię w wołaczu (Igor → Igorze), a {name.nominative} w mianowniku.",
+    },
+    {
+      key: "fallback",
+      type: "i18nText",
+      label: "Tytuł dla niezalogowanych",
+    },
+    { key: "kicker", type: "i18nText", label: "Napis nad tytułem" },
+    // Przełączniki jako prawdziwe booleany: string "0" jest w JS prawdziwy, więc
+    // select "1"/"0" gubił wyłączone ustawienia. Czytelnicy używają `asBool`,
+    // więc treść zapisana wcześniej jako "0"/"1" działa dalej.
+    { key: "showKicker", type: "bool", label: "Pokaż napis nad tytułem", default: true },
+    { key: "showExcerpt", type: "bool", label: "Pokaż zajawkę", default: true },
+    // Autor: wspólna kontrolka panelu (widoczność nazwiska i zdjęcia osobno +
+    // oba rozmiary). Klucz `showAuthor` zostaje czytany jako wartość historyczna.
+    { key: "limit", type: "number", label: "Liczba wpisów", min: 1, max: 9, default: 3 },
+    {
+      key: "columns",
+      type: "select",
+      label: "Liczba kolumn",
+      hint: "Na telefonie zawsze jedna, na tablecie najwyżej dwie.",
+      options: [
+        { value: "1", label: "1" },
+        { value: "2", label: "2" },
+        { value: "3", label: "3" },
+        { value: "4", label: "4" },
+      ],
+      default: "3",
+      tab: "style",
+    },
+    {
+      key: "audience",
+      type: "select",
+      label: "Kto widzi widget",
+      hint: "Polecane wpisy wynikają z zainteresowań, obserwowanych tematów i historii czytania.",
+      options: [
+        { value: "auth", label: "tylko zalogowani (zalecane)" },
+        { value: "all", label: "wszyscy (goście widzą najnowsze wpisy)" },
+        { value: "guest", label: "tylko niezalogowani" },
+      ],
+      default: "auth",
+    },
   ],
-  default: "card",
-});
-
-/** Pojedynczy przełącznik on/off widgetu auth. */
-const authToggle = (key: string, label: string, defaultOn: boolean): SchemaField => ({
-  key,
-  type: "bool",
-  label,
-  default: defaultOn,
-});
-
-/**
- * Blok edytora jednego pola formularza auth: widoczność + wymagalność jako
- * `bool`, plus dwujęzyczna etykieta i placeholder. Odpowiednik `fieldBlock`,
- * ale bez selectów "0"/"1".
- */
-const authFieldBlock = (
-  key: string,
-  labelBase: string,
-  opts: { show: boolean; require: boolean },
-): SchemaField[] => [
-  authToggle(
-    `show${key.charAt(0).toUpperCase()}${key.slice(1)}`,
-    `Pole: ${labelBase} - widoczne?`,
-    opts.show,
-  ),
-  authToggle(
-    `require${key.charAt(0).toUpperCase()}${key.slice(1)}`,
-    `${labelBase} - wymagane?`,
-    opts.require,
-  ),
-  ...labelPh(key, labelBase),
-];
-
-(WIDGET_SCHEMAS as Record<string, ReadonlyArray<SchemaField>>)["login-form"] = [
-  authVariantField(),
-  { key: "title", type: "i18nText", label: "Tytuł" },
-  { key: "subtitle", type: "i18nText", label: "Podtytuł" },
-  { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
-  ...labelPh("email", "E-mail"),
-  ...labelPh("password", "Hasło"),
-  // "Zapamiętaj mnie" to checkbox - ma widoczność i etykietę, ale nie ma
-  // sensownego "wymagane?" ani placeholdera (oba były martwe).
-  authToggle("showRemember", "Pole: Zapamiętaj mnie - widoczne?", true),
-  { key: "rememberLabel", type: "i18nText", label: "Etykieta: Zapamiętaj mnie" },
-  authToggle("showShowPassword", "Pokaż przycisk pokaż hasło?", true),
-  authToggle("showForgot", "Pokaż link zapomniałem hasła?", true),
-  authToggle("showRegister", "Pokaż link załóż konto?", true),
-  authToggle("showOAuthGoogle", "Pokaż logowanie Google?", true),
-  { key: "redirectTo", type: "text", label: "Po zalogowaniu przekieruj do", placeholder: "/" },
-  { key: "registerHref", type: "text", label: "URL do rejestracji", placeholder: "/register" },
-  {
-    key: "forgotHref",
-    type: "text",
-    label: "URL do odzyskiwania hasła",
-    placeholder: "/lost-password",
-  },
-  // Bez `customFields`: logowanie tylko uwierzytelnia, więc dodatkowe pola nie
-  // miałyby dokąd trafić - były cichym śmieciem w panelu.
-];
-
-(WIDGET_SCHEMAS as Record<string, ReadonlyArray<SchemaField>>)["register-form"] = [
-  authVariantField(),
-  { key: "title", type: "i18nText", label: "Tytuł" },
-  { key: "subtitle", type: "i18nText", label: "Podtytuł" },
-  { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
-  ...authFieldBlock("firstName", "Imię", { show: true, require: true }),
-  ...authFieldBlock("lastName", "Nazwisko", { show: true, require: true }),
-  // E-mail i hasło są strukturalne (Supabase signUp ich wymaga), więc mają
-  // tylko etykietę i placeholder - przełączniki byłyby kłamstwem.
-  ...labelPh("email", "E-mail"),
-  ...authFieldBlock("phone", "Telefon", { show: false, require: false }),
-  ...authFieldBlock("company", "Firma", { show: false, require: false }),
-  ...authFieldBlock("job", "Stanowisko", { show: false, require: false }),
-  ...authFieldBlock("linkedin", "LinkedIn", { show: false, require: false }),
-  ...labelPh("password", "Hasło"),
-  ...authFieldBlock("passwordConfirm", "Powtórz hasło", { show: false, require: false }),
-  authToggle("showShowPassword", "Pokaż przycisk pokaż hasło?", true),
-  authToggle("requireConsent", "Wymagaj zgody RODO?", true),
-  { key: "consentText", type: "i18nText", label: "Treść zgody (RODO)" },
-  authToggle("newsletterOptIn", "Pokaż zapis do newslettera?", true),
-  {
-    key: "newsletterLabel",
-    type: "i18nText",
-    label: "Etykieta zapisu do newslettera",
-    warning: "newsletterConsentMentionsMeasurement",
-  },
-  authToggle("showOAuthGoogle", "Pokaż rejestrację Google?", true),
-  { key: "redirectTo", type: "text", label: "Po rejestracji przekieruj do", placeholder: "/" },
-  { key: "loginHref", type: "text", label: "URL logowania", placeholder: "/login" },
-  customFieldsField,
-];
-
-(WIDGET_SCHEMAS as Record<string, ReadonlyArray<SchemaField>>)["lost-password-form"] = [
-  authVariantField(),
-  { key: "title", type: "i18nText", label: "Tytuł" },
-  { key: "subtitle", type: "i18nText", label: "Podtytuł" },
-  { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
-  ...labelPh("email", "E-mail"),
-  { key: "loginHref", type: "text", label: "URL powrotu do logowania", placeholder: "/login" },
-  // Adres w linku wysyłanym mailem. Renderer czytał `redirectTo` od zawsze
-  // (`resetPasswordForEmail({ redirectTo })`), a panel go nie wystawiał - jedyną
-  // opcją była zaszyta wartość `/reset-password`.
-  {
-    key: "redirectTo",
-    type: "text",
-    label: "Adres w linku z maila",
-    placeholder: "/reset-password",
-    hint: "Strona, na którą prowadzi link resetu hasła. Musi renderować widget „Ustaw nowe hasło”.",
-  },
-  { key: "successText", type: "i18nText", label: "Komunikat po wysłaniu" },
-];
-
-(WIDGET_SCHEMAS as Record<string, ReadonlyArray<SchemaField>>)["reset-password-form"] = [
-  authVariantField(),
-  { key: "title", type: "i18nText", label: "Tytuł" },
-  { key: "subtitle", type: "i18nText", label: "Podtytuł" },
-  { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
-  ...labelPh("password", "Nowe hasło"),
-  ...authFieldBlock("passwordConfirm", "Powtórz nowe hasło", { show: true, require: true }),
-  authToggle("showShowPassword", "Pokaż przycisk pokaż hasło?", true),
-  {
-    key: "minLength",
-    type: "number",
-    label: "Minimalna długość hasła",
-    min: 6,
-    max: 128,
-    step: 1,
-    default: 8,
-  },
-  { key: "redirectTo", type: "text", label: "Po zapisaniu przekieruj do", placeholder: "/login" },
-  { key: "successText", type: "i18nText", label: "Komunikat po zapisaniu" },
-];
-
-// Alias legacy "contact" widget schema to the new "contact-form" schema so any
-// page still referencing the old type gets the full property panel.
-(WIDGET_SCHEMAS as Record<string, ReadonlyArray<SchemaField> | undefined>).contact =
-  WIDGET_SCHEMAS["contact-form"];
-
-(WIDGET_SCHEMAS as Record<string, ReadonlyArray<SchemaField>>)["tailored-must-reads"] = [
-  {
-    key: "label",
-    type: "i18nText",
-    label: "Nagłówek (użyj {name} dla imienia)",
-    hint: "Token {name} jest automatycznie odmieniany do wołacza w PL (np. Igor → Igorze). Możesz też użyć {name.nominative}.",
-  },
-  {
-    key: "fallback",
-    type: "i18nText",
-    label: "Nagłówek dla niezalogowanych",
-    hint: "Widoczny gdy odbiorca nie jest zalogowany.",
-  },
-  { key: "kicker", type: "i18nText", label: "Kicker (mały nadtytuł)" },
-  // Przełączniki jako prawdziwe booleany: string "0" jest w JS prawdziwy, więc
-  // select "1"/"0" gubił wyłączone ustawienia. Czytelnicy używają `asBool`,
-  // więc treść zapisana wcześniej jako "0"/"1" działa dalej.
-  { key: "showKicker", type: "bool", label: "Pokaż kicker", default: true },
-  { key: "showExcerpt", type: "bool", label: "Pokaż opis (zajawkę)", default: true },
-  // Autor: wspólna kontrolka panelu (widoczność nazwiska i zdjęcia osobno +
-  // oba rozmiary). Klucz `showAuthor` zostaje czytany jako wartość historyczna.
-  { key: "limit", type: "number", label: "Liczba wpisów", min: 1, max: 9, default: 3 },
-  {
-    key: "columns",
-    type: "select",
-    label: "Kolumny",
-    hint: "Na telefonie zawsze jedna kolumna, od tabletu dwie, wybrana liczba od dużego ekranu.",
-    options: [
-      { value: "1", label: "1" },
-      { value: "2", label: "2" },
-      { value: "3", label: "3" },
-      { value: "4", label: "4" },
-    ],
-    default: "3",
-  },
-  {
-    key: "audience",
-    type: "select",
-    label: "Widoczność (dla kogo)",
-    hint: "Domyślnie widget wyświetla się wyłącznie zalogowanym użytkownikom - rekomendacje bazują na ich zainteresowaniach, obserwacjach i historii czytania.",
-    options: [
-      { value: "auth", label: "Tylko zalogowani (zalecane)" },
-      { value: "all", label: "Wszyscy (goście widzą generyczny nagłówek)" },
-      { value: "guest", label: "Tylko niezalogowani" },
-    ],
-    default: "auth",
-  },
-];
+};

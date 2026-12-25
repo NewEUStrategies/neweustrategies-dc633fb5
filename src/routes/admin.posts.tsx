@@ -396,7 +396,7 @@ function PostsList() {
         </div>
         <div className="flex items-center gap-2">
           <Link to="/admin/import-wordpress">
-            <Button size="sm" variant="outline" className="h-8 text-xs">
+            <Button size="sm" variant="outline" className="text-xs">
               {t("admin.posts.import_wp")}
             </Button>
           </Link>
@@ -441,7 +441,7 @@ function PostsList() {
             setLangFilter(PARITY_GAP_FILTERS.lang);
             setPage(PARITY_GAP_FILTERS.page);
           }}
-          className="mb-3 inline-flex items-center gap-2 rounded-md border border-brand/40 bg-brand/10 px-3 py-1.5 text-xs text-brand-ink dark:text-brand hover:bg-brand/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="mb-3 inline-flex items-center gap-2 rounded-[6px] border border-brand/40 bg-brand/10 px-3 py-1.5 text-xs text-brand-ink dark:text-brand hover:bg-brand/20 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
@@ -481,7 +481,7 @@ function PostsList() {
               type="date"
               value={trashFrom}
               onChange={(e) => setTrashFrom(e.target.value)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
           <div className="flex flex-col">
@@ -492,7 +492,7 @@ function PostsList() {
               type="date"
               value={trashTo}
               onChange={(e) => setTrashTo(e.target.value)}
-              className="h-8 text-xs"
+              className="text-xs"
             />
           </div>
         </div>

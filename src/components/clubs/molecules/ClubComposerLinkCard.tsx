@@ -154,7 +154,7 @@ export function ClubComposerLinkCard({
         onClick={onDismiss}
         aria-label={t("club.comments.link.dismiss")}
         data-testid="club-composer-link-dismiss"
-        className="m-1 grid h-7 w-7 shrink-0 place-items-center self-start rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="m-1 grid h-7 w-7 shrink-0 place-items-center self-start rounded-[6px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

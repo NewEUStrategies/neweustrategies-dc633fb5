@@ -8,7 +8,7 @@ import {
 } from "@/lib/blocks/clipboard";
 import { isBlocksDoc, safeParseBlocks } from "@/lib/blocks/schema";
 import { blockRange, toggleInSelection } from "@/lib/blocks/selection";
-import { flattenBlockTree, blockSnippet } from "@/lib/blocks/tree";
+import { blockSnippet } from "@/lib/blocks/tree";
 import { validateFootnotes } from "@/lib/blocks/footnoteValidation";
 import { collectFootnoteOrigins, updateFootnoteAtOrigin } from "@/lib/blocks/footnoteOrigins";
 import { isTextEntryBlockType } from "@/lib/blocks/focus";
@@ -583,7 +583,7 @@ describe("selection - zakres i przełączanie", () => {
   });
 });
 
-describe("tree - spłaszczenie dokumentu", () => {
+describe("tree - skrót treści bloku", () => {
   it("skrót bloku bez treści jest pusty", () => {
     expect(blockSnippet(mk("separator"))).toBe("---");
     expect(blockSnippet(mk("paragraph", { html: "" }))).toBe("");
@@ -600,60 +600,9 @@ describe("tree - spłaszczenie dokumentu", () => {
     expect(blockSnippet(mk("paragraph", { html: "krótko" }))).toBe("krótko");
   });
 
-  it("skrót bierze tylko PIERWSZY wiersz", () => {
-    expect(blockSnippet(mk("list", { items: ["A", "B"] }))).toBe("- A");
-  });
-
-  it("pusty dokument daje zero wierszy", () => {
-    expect(flattenBlockTree([])).toEqual([]);
-  });
-
-  it("bloki top-level są na głębokości 0 i same są swoim korzeniem", () => {
-    const rows = flattenBlockTree([mk("paragraph", { html: "a" })]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].depth).toBe(0);
-    expect(rows[0].rootId).toBe(rows[0].id);
-  });
-
-  it.each(["children", "left", "right"])("dzieci pod kluczem %s są wcięte o poziom", (key) => {
-    const parent = mk("group", {
-      [key]: [{ id: "b_child", type: "paragraph", data: { html: "c" } }],
-    });
-    const rows = flattenBlockTree([parent]);
-    expect(rows.map((r) => r.depth)).toEqual([0, 1]);
-    expect(rows[1].rootId).toBe(parent.id);
-  });
-
-  it("kolumny oddają dzieci lewej PRZED prawą", () => {
-    const parent = mk("columns", {
-      left: [{ id: "b_l", type: "paragraph", data: { html: "L" } }],
-      right: [{ id: "b_r", type: "paragraph", data: { html: "R" } }],
-    });
-    expect(flattenBlockTree([parent]).map((r) => r.id)).toEqual([parent.id, "b_l", "b_r"]);
-  });
-
-  it("klucz dzieci nie-tablicowy jest ignorowany", () => {
-    expect(flattenBlockTree([mk("group", { children: "nie tablica" })])).toHaveLength(1);
-  });
-
-  it("wpis dziecka bez id/type jest ignorowany", () => {
-    const rows = flattenBlockTree([mk("group", { children: [{ foo: 1 }, null, "x"] })]);
-    expect(rows).toHaveLength(1);
-  });
-
-  it("zagnieżdżenie DWUPOZIOMOWE zachowuje korzeń top-level", () => {
-    const parent = mk("group", {
-      children: [
-        {
-          id: "b_mid",
-          type: "group",
-          data: { children: [{ id: "b_deep", type: "paragraph", data: { html: "d" } }] },
-        },
-      ],
-    });
-    const rows = flattenBlockTree([parent]);
-    expect(rows.map((r) => r.depth)).toEqual([0, 1, 2]);
-    expect(rows.every((r) => r.rootId === parent.id)).toBe(true);
+  it("skrót bierze tylko PIERWSZY wiersz, bez znacznika listy", () => {
+    expect(blockSnippet(mk("list", { items: ["A", "B"] }))).toBe("A");
+    expect(blockSnippet(mk("list", { ordered: true, items: ["A", "B"] }))).toBe("A");
   });
 });
 

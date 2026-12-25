@@ -887,7 +887,7 @@ export function PredicateRow(props: PredicateRowProps) {
           type="button"
           variant="ghost"
           size="icon"
-          className="h-9 w-9 shrink-0"
+          className="shrink-0"
           disabled={disabled || props.removeDisabled}
           aria-label={t("adminJourneys.predicateRow.remove", { number })}
           onClick={props.onRemove}

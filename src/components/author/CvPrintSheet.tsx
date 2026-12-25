@@ -76,7 +76,7 @@ export function CvDownloadButton({ identity }: { identity: CvPrintIdentity }) {
     <button
       type="button"
       onClick={print}
-      className="no-print inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand hover:text-brand"
+      className="no-print inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand hover:text-brand"
       title={t("authorCv.print.buttonTitle")}
     >
       <FileDown className="h-3.5 w-3.5" aria-hidden />

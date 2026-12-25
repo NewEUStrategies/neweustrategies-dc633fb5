@@ -18,6 +18,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
+import { parseCssRules } from "@/test/cssRules";
 import { CompareSlider } from "../CompareSlider";
 import { CodeBlockView } from "../CodeBlockView";
 import { FaqBlockView } from "../FaqBlockView";
@@ -40,12 +41,28 @@ describe("CompareSlider", () => {
   }
 
   it("startuje w połowie, a obrazy mają etykiety jako tekst alternatywny", () => {
-    const { el, getByAltText } = slider();
+    const { el, getByAltText, getByText } = slider();
     expect(el.getAttribute("aria-valuenow")).toBe("50");
     expect(el.getAttribute("aria-valuemin")).toBe("0");
     expect(el.getAttribute("aria-valuemax")).toBe("100");
     expect(getByAltText("2020").getAttribute("src")).toBe(IMG_A);
     expect(getByAltText("2025").getAttribute("src")).toBe(IMG_B);
+    // Na telefonie `max-width: 100%` z arkusza artykułu ściskało uchwyt do
+    // szerokości linii (2 px); `max-w-none` jest z tej reguły wyłączone.
+    expect(getByText("⇆")).toHaveClass("max-w-none");
+  });
+
+  it("podpisy dzielą zdjęcie na połowy, a na wąskim stoją w przeciwległych rogach", () => {
+    const { el } = slider();
+    const css = document.querySelector('style[data-href="nes-compare"]')?.textContent ?? "";
+    const [half, narrow, second] = parseCssRules(css).filter((rule) =>
+      el.querySelector(rule.selectors[0]),
+    );
+    expect(half.declarations.get("max-width")).toBe("calc(50% - .75rem)");
+    expect(narrow.context).toEqual(["@container (max-width:16rem)"]);
+    expect(narrow.declarations.get("text-overflow")).toBe("ellipsis");
+    expect(el.querySelector(second.selectors[0])).toHaveTextContent("2025");
+    expect(second.declarations.get("bottom")).toBe(".5rem");
   });
 
   it("strzałki przesuwają o 2 punkty i zatrzymują się na krańcach 0 i 100", () => {
@@ -68,9 +85,24 @@ describe("CompareSlider", () => {
     expect((getByAltText("2020").parentElement as HTMLElement).style.width).toBe("25%");
     fireEvent.pointerMove(el, { clientX: 400 });
     expect(el.getAttribute("aria-valuenow")).toBe("100");
-    fireEvent.pointerUp(el);
+    fireEvent.pointerUp(el, { clientX: 400 });
     fireEvent.pointerMove(el, { clientX: 120 });
     expect(el.getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("palec, który tylko przewija stronę, nie rusza suwaka; stuknięcie i gest poziomy tak", () => {
+    const { el } = slider();
+    const touch = { pointerType: "touch", pointerId: 1 };
+    fireEvent.pointerDown(el, { ...touch, clientX: 150 });
+    // Przeglądarka przejmuje pionowy gest i anuluje wskaźnik.
+    fireEvent.pointerCancel(el, touch);
+    expect(el.getAttribute("aria-valuenow")).toBe("50");
+    fireEvent.pointerDown(el, { ...touch, clientX: 150 });
+    fireEvent.pointerUp(el, { ...touch, clientX: 150 });
+    expect(el.getAttribute("aria-valuenow")).toBe("25");
+    fireEvent.pointerDown(el, { ...touch, clientX: 150 });
+    fireEvent.pointerMove(el, { ...touch, clientX: 250 });
+    expect(el.getAttribute("aria-valuenow")).toBe("75");
   });
 
   it("anulowanie wskaźnika kończy przeciąganie, a ruch bez wciśnięcia nic nie zmienia", () => {
@@ -236,15 +268,18 @@ describe("FaqBlockView", () => {
   });
 
   it("otwiera jedną odpowiedź naraz, a kliknięcie otwartej ją zwija", () => {
-    const { getAllByRole, queryByText } = render(<FaqBlockView items={ITEMS} />);
+    const { getAllByRole, getByText } = render(<FaqBlockView items={ITEMS} />);
     const [first, second] = getAllByRole("button");
     fireEvent.click(second);
     expect(first.getAttribute("aria-expanded")).toBe("false");
     expect(second.getAttribute("aria-expanded")).toBe("true");
-    expect(queryByText("Think-tankiem.")).toBeNull();
+    // Zwinięta odpowiedź zostaje w HTML-u: opisują ją dane FAQPage tej strony.
+    expect(getByText("Think-tankiem.")).not.toBeVisible();
+    expect(getByText(/Warszawie/)).toBeVisible();
+    expect(second.getAttribute("aria-controls")).toBe(getByText(/Warszawie/).id);
     fireEvent.click(second);
     expect(second.getAttribute("aria-expanded")).toBe("false");
-    expect(queryByText(/Warszawie/)).toBeNull();
+    expect(getByText(/Warszawie/)).not.toBeVisible();
   });
 
   it("JSON-LD FAQPage niesie tekst bez znaczników i nie zamyka elementu <script>", () => {

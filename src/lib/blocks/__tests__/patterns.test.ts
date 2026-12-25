@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BLOCK_PATTERNS, instantiatePattern, filterPatterns } from "@/lib/blocks/patterns";
+import { BLOCK_PATTERNS, instantiatePattern } from "@/lib/blocks/patterns";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 // `blocks.*` żyje w nakładce edytora bloków, nie w rdzeniu `locale/*.ts`.
 import { blocksCorePl as pl, blocksCoreEn as en } from "@/lib/i18n-admin-blocks";
@@ -54,23 +54,5 @@ describe("BLOCK_PATTERNS", () => {
       expect(enEntry?.name, `en name: ${pattern.key}`).toBeTruthy();
       expect(enEntry?.desc, `en desc: ${pattern.key}`).toBeTruthy();
     }
-  });
-});
-
-describe("filterPatterns", () => {
-  const label = (p: { key: string }) => (p.key === "data-table" ? "Tabela z danymi" : p.key);
-  const desc = () => "";
-
-  it("returns all patterns for an empty query", () => {
-    expect(filterPatterns(BLOCK_PATTERNS, "", label, desc)).toHaveLength(BLOCK_PATTERNS.length);
-  });
-
-  it("filters by label and key, case-insensitively", () => {
-    expect(filterPatterns(BLOCK_PATTERNS, "tabela", label, desc).map((p) => p.key)).toEqual([
-      "data-table",
-    ]);
-    expect(filterPatterns(BLOCK_PATTERNS, "EXPERT", label, desc).map((p) => p.key)).toContain(
-      "expert-quote",
-    );
   });
 });

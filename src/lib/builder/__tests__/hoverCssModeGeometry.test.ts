@@ -7,6 +7,8 @@
 //  * light/dark różnią WYŁĄCZNIE kolory - zaokrąglenie, cień, ruch i typografia
 //    hoveru są wspólne (reguła z AGENTS.md o wspólnej geometrii widgetów), także
 //    dla dokumentów z dawnym zapisem `{ light: HoverStyle, dark: HoverStyle }`;
+//  * najechanie wygrywa ze zwykłym wyglądem ramki, który stoi w stylu inline
+//    albo ma `!important` (tło, zaokrąglenie, cień, kolor tekstu);
 //  * hover bez efektu nie produkuje bloku (zero pustych `<style>` w HTML-u).
 //
 // Moduł jest czysty (bez I/O) - nie ma granic do mockowania; asercje idą po
@@ -18,8 +20,15 @@ import type { CommonStyle, HoverStyle } from "../types";
 /** Styl widgetu z hoverem w dowolnym (także historycznym) kształcie. */
 const withHover = (hover: unknown): CommonStyle => ({ hover }) as unknown as CommonStyle;
 
-/** Deklaracje reguły `:hover` jako mapa własność -> wartość. */
+/** Deklaracje reguły `:hover` ramki jako mapa własność -> wartość, bez przejścia. */
 function hoverDecls(css: string): Record<string, string> {
+  const { transition: _, ...decls } = rawHoverDecls(css);
+  return Object.fromEntries(
+    Object.entries(decls).map(([prop, value]) => [prop, value.replace(" !important", "")]),
+  );
+}
+
+function rawHoverDecls(css: string): Record<string, string> {
   const body = /:hover\{([^}]*)\}/.exec(css)?.[1] ?? "";
   return Object.fromEntries(
     body
@@ -53,7 +62,8 @@ describe("hoverCss - zasięg instancji i przejście", () => {
   it("przejście siedzi na widgecie, deklaracje na jego `:hover`", () => {
     const css = hoverCss("w-1_a", withHover({ bgColor: "#111" }), "desktop");
     expect(css).toBe(
-      '[data-w-id="w-1_a"]{transition: all 200ms ease-out}[data-w-id="w-1_a"]:hover{background: #111}',
+      '[data-w-id="w-1_a"]{transition: all 200ms ease-out}@media (hover: hover){[data-w-id="w-1_a"]:hover' +
+        "{background: #111 !important; transition: all 200ms ease-out !important}}",
     );
   });
 
@@ -66,6 +76,46 @@ describe("hoverCss - zasięg instancji i przejście", () => {
   it("`transitionMs: 0` wyłącza animację zamiast wracać do 200 ms", () => {
     const css = hoverCss("w1", withHover({ bgColor: "#111", transitionMs: 0 }), "desktop");
     expect(css).toContain("{transition: all 0ms ease-out}");
+  });
+});
+
+describe("hoverCss - najechanie wygrywa ze zwykłym wyglądem", () => {
+  it("tło, tekst, zaokrąglenie, cień i ruch mają `!important`, jak zwykłe ustawienia ramki", () => {
+    const css = hoverCss(
+      "w1",
+      withHover({
+        bgColor: "#111",
+        textColor: "#fff",
+        borderRadius: "20px",
+        shadow: "0 8px 24px #000",
+        translateY: "-4px",
+        scale: 1.05,
+      }),
+      "desktop",
+    );
+    const decls = rawHoverDecls(css);
+    expect(Object.keys(decls).sort()).toEqual([
+      "background",
+      "border-radius",
+      "box-shadow",
+      "color",
+      "transform",
+      "transition",
+    ]);
+    for (const [prop, value] of Object.entries(decls)) {
+      expect(value, prop).toMatch(/ !important$/);
+    }
+  });
+
+  it("kolor tekstu obejmuje nagłówki, odnośniki, przyciski i ikony, a nie samą ramkę", () => {
+    const frame = '[data-w-id="w1"]:hover';
+    const css = hoverCss("w1", withHover({ textColor: "#fff" }), "desktop");
+    expect(css).toContain(
+      `${frame} *:not(svg):not(path):not([data-keep-color]){color:inherit !important}`,
+    );
+    expect(css).toContain(`${frame} svg:not([data-keep-color]){color:inherit}`);
+    // Bez koloru tekstu najechanie nie rusza kolorów treści.
+    expect(hoverCss("w1", withHover({ bgColor: "#111" }), "desktop")).not.toContain("inherit");
   });
 });
 
@@ -115,15 +165,15 @@ describe("hoverCss - light/dark różnią tylko kolory", () => {
 });
 
 describe("hoverCss - typografia i ruch", () => {
-  it("rozmiar czcionki: wartość urządzenia, potem desktop, tablet, mobile", () => {
+  it("rozmiar czcionki: wartość urządzenia, potem komputera, nigdy odwrotnie", () => {
     const size = (fontSize: Record<string, string>, device: "desktop" | "tablet" | "mobile") =>
       hoverDecls(
         hoverCss("w1", withHover({ typography: { fontSize } as HoverStyle["typography"] }), device),
       )["font-size"];
     expect(size({ desktop: "20px", mobile: "14px" }, "mobile")).toBe("14px");
     expect(size({ desktop: "20px" }, "tablet")).toBe("20px");
-    expect(size({ tablet: "16px", mobile: "12px" }, "desktop")).toBe("16px");
-    expect(size({ mobile: "12px" }, "tablet")).toBe("12px");
+    expect(size({ tablet: "16px", mobile: "12px" }, "desktop")).toBeUndefined();
+    expect(size({ mobile: "12px" }, "tablet")).toBeUndefined();
   });
 
   it("każde pole typografii trafia do swojej własności CSS", () => {

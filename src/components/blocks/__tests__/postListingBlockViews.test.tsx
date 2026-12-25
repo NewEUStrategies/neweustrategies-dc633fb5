@@ -16,9 +16,11 @@ import { render, cleanup, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/postContext";
+import { DEFAULT_MEGA_CONFIG, type MenuItemRow } from "@/lib/menus/types";
 
 const h = vi.hoisted(() => ({
   nav: [] as unknown[],
+  menu: null as unknown,
   neighbor: null as unknown,
   loop: [] as unknown[],
   latest: [] as unknown[],
@@ -31,6 +33,13 @@ vi.mock("@tanstack/react-router", async () => {
   const { RouterLinkStub } = await import("@/test/routerLinkStub");
   return { Link: RouterLinkStub, useRouter: () => ({ navigate: () => undefined }) };
 });
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ session: null }) }));
+vi.mock("@/lib/menus/queries", () => ({
+  menuWithItemsQueryOptions: (key: string) => ({
+    queryKey: ["menu", key],
+    queryFn: async () => h.menu,
+  }),
+}));
 vi.mock("@/lib/queries/blocks", () => {
   const opts = (name: string, input: unknown, value: () => unknown) => {
     (h.inputs[name] ??= []).push(input);
@@ -42,6 +51,7 @@ vi.mock("@/lib/queries/blocks", () => {
     };
   };
   return {
+    navigationMenuKey: (stored: string) => (stored === "primary" ? "" : stored),
     blockNavigationQueryOptions: () => opts("nav", null, () => h.nav),
     postNeighborQueryOptions: (i: unknown) =>
       opts("neighbor", i, () => {
@@ -121,15 +131,54 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("NavigationView", () => {
-  it("kategorie stają się nawigacją nazwaną kluczem menu, z adresami /category/<slug>", async () => {
+  const item = (over: Partial<MenuItemRow>): MenuItemRow => ({
+    id: "i",
+    menu_id: "m",
+    parent_id: null,
+    position: 0,
+    item_type: "custom",
+    ref_id: null,
+    label_pl: "",
+    label_en: "",
+    href: "",
+    target: "_self",
+    css_class: "",
+    visibility: "all",
+    icon: "",
+    mega_enabled: false,
+    mega_config: DEFAULT_MEGA_CONFIG,
+    ...over,
+  });
+
+  it("wybrane menu serwisu: nazwa, podmenu, nowa karta i pozycje tylko dla uprawnionych", async () => {
+    h.menu = {
+      id: "m",
+      key: "stopka",
+      name: "Stopka",
+      items: [
+        item({ id: "a", label_pl: "O nas", label_en: "About", href: "/o-nas" }),
+        item({ id: "b", parent_id: "a", label_pl: "Zespół", href: "/zespol", target: "_blank" }),
+        item({ id: "c", position: 1, label_pl: "Tematy" }),
+        item({ id: "d", position: 2, label_pl: "Konto", href: "/konto", visibility: "auth" }),
+      ],
+    };
+    view(<NavigationView menuKey="stopka" layout="horizontal" lang="pl" cls="" />);
+    await screen.findByRole("navigation", { name: "Stopka" });
+    expect(linkNames()).toEqual(["O nas", "Zespół"]);
+    expect(screen.getByRole("link", { name: "Zespół" })).toHaveAttribute("target", "_blank");
+    // Pozycja bez adresu to nagłówek grupy, a nie odnośnik do „#".
+    expect(screen.getByText("Tematy").closest("a")).toBeNull();
+    expect(h.inputs.nav).toBeUndefined();
+  });
+
+  it("bez wybranego menu pokazuje kategorie z adresami /category/<slug>", async () => {
     h.nav = [
       { id: "c1", slug: "analizy", name_pl: "Analizy", name_en: "Analyses" },
       { id: "c2", slug: "raporty", name_pl: "Raporty", name_en: null },
       { id: "c3", slug: "pusta", name_pl: null, name_en: null },
     ];
     view(<NavigationView menuKey="primary" layout="vertical" lang="en" cls="" />);
-    const nav = await screen.findByRole("navigation", { name: "primary" });
-    expect(nav).toBeTruthy();
+    await screen.findByRole("navigation", { name: "Categories" });
     // Brak tłumaczenia -> nazwa polska; brak obu nazw -> pozycja pominięta.
     expect(linkNames()).toEqual(["Analyses", "Raporty"]);
     expect(screen.getByRole("link", { name: "Raporty" })).toHaveAttribute(
@@ -137,6 +186,14 @@ describe("NavigationView", () => {
       "/category/raporty",
     );
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("klucz, pod którym nie ma menu, pokazuje kategorie, a nie pustkę", async () => {
+    h.menu = null;
+    h.nav = [{ id: "c1", slug: "analizy", name_pl: "Analizy", name_en: "Analyses" }];
+    view(<NavigationView menuKey="wpisane-recznie" layout="horizontal" lang="pl" cls="" />);
+    await screen.findByRole("navigation", { name: "Kategorie" });
+    expect(linkNames()).toEqual(["Analizy"]);
   });
 
   it("PUSTE menu nie renderuje pustego landmarku nawigacji", async () => {

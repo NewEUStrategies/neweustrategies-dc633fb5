@@ -86,7 +86,7 @@ function PrivacyPage() {
           <button
             type="button"
             onClick={openBannerPreferences}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
           >
             <Cookie className="h-3.5 w-3.5" aria-hidden />
             {t("profile.privacy.openBanner")}

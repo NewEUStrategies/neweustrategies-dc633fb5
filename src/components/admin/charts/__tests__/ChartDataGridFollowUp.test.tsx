@@ -194,7 +194,7 @@ describe("seria wyróżniona w obu paletach", () => {
     });
     expect(stan().accentSeries).toBe(1);
     expect(
-      screen.getByText(/W palecie kategorialnej seria wyróżniona zachowuje swój kolor/),
+      screen.getByText(/seria wyróżniona zachowuje swój kolor\. Wyróżnia ją ciągła linia/),
     ).toBeInTheDocument();
     // Ta sama możliwość w menu kolumny - i powrót do pierwszej serii.
     fireEvent.click(screen.getByRole("button", { name: "Działania na serii Eksport" }));
@@ -214,7 +214,7 @@ describe("seria wyróżniona w obu paletach", () => {
 
   it("zdanie o palecie ról mówi o tle porównania, nie o odcieniach neutralnych", () => {
     zamontuj();
-    expect(screen.getByText(/pozostałe jako tło porównania/)).toBeInTheDocument();
+    expect(screen.getByText(/pozostałe są tłem porównania/)).toBeInTheDocument();
     expect(screen.queryByText(/odcieniach neutralnych/)).toBeNull();
   });
 });

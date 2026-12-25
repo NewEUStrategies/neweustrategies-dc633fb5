@@ -162,7 +162,7 @@ function LiveIndex() {
                 >
                   <div className="flex items-center gap-2 text-xs">
                     {live ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/10 px-2.5 py-1 font-semibold uppercase tracking-wide text-red-600">
+                      <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-red-600/10 px-2.5 py-1 font-semibold uppercase tracking-wide text-red-600">
                         <span className="relative flex h-2 w-2">
                           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
                           <span className="relative inline-flex h-2 w-2 rounded-full bg-red-600" />
@@ -170,7 +170,7 @@ function LiveIndex() {
                         {L("Na żywo", "Live")}
                       </span>
                     ) : (
-                      <span className="rounded-full bg-muted px-2.5 py-1 font-medium uppercase tracking-wide text-muted-foreground">
+                      <span className="rounded-[6px] bg-muted px-2.5 py-1 font-medium uppercase tracking-wide text-muted-foreground">
                         {L("Zakończona", "Ended")}
                       </span>
                     )}

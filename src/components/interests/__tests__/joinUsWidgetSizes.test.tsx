@@ -207,39 +207,20 @@ describe("widget join-us - węzeł bez domyślnych rejestru", () => {
     expect(container.textContent ?? "").not.toContain("undefined");
   });
 
-  // DEFEKT: MARTWY FALLBACK `?? "1"` GASI DOMYSLNA WYMAGALNOSC ADRESU E-MAIL.
-  //
-  // WEJSCIE: widget "join-us" w dokumencie, ktory NIE MA klucza `requireEmail`
-  //   (dokument sprzed wprowadzenia pola, import tresci, duplikat programowy).
-  // CO PSUJE: `requireEmail={(getStr(c, "requireEmail") ?? "1") === "1"}`
-  //   (WidgetView.tsx:1141). `getStr` (widget-view/frame.ts:260) NIGDY nie
-  //   zwraca undefined - dla brakujacego klucza oddaje PUSTY NAPIS - wiec
-  //   fallback `?? "1"` jest martwy, a wynik porownania to `"" === "1"`, czyli
-  //   false. Zapisane w kodzie "domyslnie wymagany" nie dziala.
-  // KONSEKWENCJA: pole e-mail traci atrybut `required` i `aria-required`, znika
-  //   gwiazdka przy etykiecie, a walidacja `if (requireEmail && ...)` w
-  //   JoinUsForm przepuszcza zgloszenie BEZ adresu. Formularz zapisu na liste
-  //   zbiera wtedy rekordy, z ktorymi nie da sie nic zrobic. Kazda inna
-  //   implementacja tego samego pola w repo domyslnie WYMAGA adresu:
-  //   `JoinUsForm` (`requireEmail = true`), `NewsletterForm`
-  //   (`boolCfg(cfg,"requireEmail",true)`), `ContactFormView`
-  //   (`bool(data,"requireEmail",true)`) - WidgetView jest jedynym wyjatkiem.
-  // WYMAGANA POPRAWKA: czytac wartosc tak, zeby BRAK klucza znaczyl "wymagany",
-  //   np. `getBool(c, "requireEmail", true)` (helper juz istnieje w frame.ts)
-  //   albo jawnie `getStr(c, "requireEmail") !== "0"`. To samo dotyczy
-  //   pozostalych `(getStr(...) ?? "…")` w tym bloku (linie 1139-1147, 1062, 1172).
-  it.fails("DEFEKT: BEZ klucza requireEmail pole e-mail powinno pozostać wymagane", async () => {
+  it("bez klucza requireEmail pole e-mail jest wymagane", async () => {
     const { container } = await renderJoinUsRaw({ variant: "card" });
     const email = container.querySelector('input[type="email"]');
     expect(email).not.toBeNull();
     expect(email?.hasAttribute("required")).toBe(true);
   });
 
-  it("jawne wyłączenie wymagalności adresu zdejmuje atrybut required", async () => {
+  // Serwer nie przyjmuje zapisu bez adresu, więc dawne „0" w treści nie może
+  // zdjąć wymagalności: formularz wysyłał wtedy zgłoszenie skazane na błąd.
+  it("dawne wyłączenie wymagalności adresu nie działa - adres jest wymagany zawsze", async () => {
     const { container } = await renderJoinUsRaw({ variant: "card", requireEmail: "0" });
     const email = container.querySelector('input[type="email"]');
     expect(email).not.toBeNull();
-    expect(email?.hasAttribute("required")).toBe(false);
+    expect(email?.hasAttribute("required")).toBe(true);
   });
 
   it("jawne włączenie wymagalności adresu dokłada natywne required (bez zbędnego aria-required)", async () => {

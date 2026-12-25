@@ -246,7 +246,7 @@ function AuditReadError({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-md border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/10"
+        className="rounded-[6px] border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/10"
       >
         {t("adminWidgetI18nAudit.retry")}
       </button>

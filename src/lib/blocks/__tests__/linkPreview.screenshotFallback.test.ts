@@ -58,8 +58,16 @@ describe("normalizacja wejścia redakcji", () => {
     ["mailto:redakcja@a.pl", ""],
     ["  HTTPS://A.pl/x  ", "HTTPS://A.pl/x"],
     ["a.pl", "https://a.pl"],
+    // Własna podstrona: wychodziło z niej `https:///kontakt`.
+    ["/kontakt", "/kontakt"],
   ])("normalizeUrl(%j) -> %j", (raw, expected) => {
     expect(normalizeUrl(raw)).toBe(expected);
+  });
+
+  it("własna podstrona nie prosi o zrzut ekranu, bo usługa jej nie otworzy", () => {
+    const data = normalizeLinkPreviewData({ items: [{ labelPl: "Kontakt", url: "/kontakt" }] });
+    expect(data.items[0].url).toBe("/kontakt");
+    expect(previewImageUrl(data.items[0], data)).toBe("");
   });
 
   it("etykieta bez tekstu w obu językach pokazuje adres, a nie pusty link", () => {

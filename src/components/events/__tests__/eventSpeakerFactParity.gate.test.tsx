@@ -283,7 +283,7 @@ function codeOf(file: string): string {
 /** Pliki produkcyjne, które WOŁAJĄ zapytanie o prelegentów - liczone z drzewa. */
 function speakerQueryConsumers(): string[] {
   return walk(SCAN_ROOT, [])
-    .filter((file) => /\bspeakersQueryOptions\s*\(/.test(codeOf(file)))
+    .filter((file) => /\bspeakers(?:Widget)?QueryOptions\s*\(/.test(codeOf(file)))
     .sort();
 }
 

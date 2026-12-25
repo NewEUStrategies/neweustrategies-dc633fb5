@@ -54,7 +54,7 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
           {question}
         </h2>
         {closed && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <span className="rounded-[6px] bg-muted px-2 py-0.5 text-xs text-muted-foreground">
             {t("community.polls.closed")}
           </span>
         )}
@@ -73,7 +73,7 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
                 type="button"
                 onClick={() => canVote && voteM.mutate(idx)}
                 disabled={!canVote || voteM.isPending}
-                className={`relative w-full overflow-hidden rounded-md border px-4 py-3 text-left text-sm transition-colors ${
+                className={`relative w-full overflow-hidden rounded-[6px] border px-4 py-3 text-left text-sm transition-colors ${
                   mine ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"
                 } ${!canVote ? "cursor-default" : "cursor-pointer"}`}
                 role="radio"

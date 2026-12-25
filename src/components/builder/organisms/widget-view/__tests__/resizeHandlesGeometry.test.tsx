@@ -1,4 +1,4 @@
-// Uchwyty zmiany rozmiaru w kanwie buildera (ResizableBox, ResizableImageWrap):
+// Uchwyty zmiany rozmiaru w kanwie buildera (ResizableBox, ResizableImage):
 // DOKŁADNA geometria zapisu, nie sam fakt wywołania.
 //
 // Co udowadniamy i dlaczego: uchwyt zapisuje do treści widgetu liczby, które
@@ -13,11 +13,12 @@
 // -> stały prostokąt (happy-dom nie liczy układu).
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
-import { ResizableBox, ResizableImageWrap } from "../resizeWrappers";
+import { CANVAS_TOOLS } from "@/components/admin/builder/ui/organisms/builder/canvasTools";
+import { InlineEditProvider } from "@/components/builder/inlineEditContext";
+import { ResizableBox, ResizableImage } from "@/components/builder/molecules/ResizeHandles";
+import * as onPage from "../resizeWrappers";
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (k: string) => k, i18n: { language: "pl" } }),
-}));
+vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 
 function stubRect(width: number, height: number) {
   return vi
@@ -41,7 +42,7 @@ describe("ResizableBox - zapis szerokości i wysokości", () => {
     stubRect(100.4, 40.4);
     const onCommit = vi.fn();
     const { getByRole } = render(
-      <ResizableBox enabled widthPx={100} heightPx={40} onCommit={onCommit}>
+      <ResizableBox widthPx={100} heightPx={40} onCommit={onCommit}>
         <button type="button">CTA</button>
       </ResizableBox>,
     );
@@ -53,7 +54,7 @@ describe("ResizableBox - zapis szerokości i wysokości", () => {
     stubRect(100, 40);
     const onCommit = vi.fn();
     const { getByRole } = render(
-      <ResizableBox enabled minW={50} minH={30} onCommit={onCommit}>
+      <ResizableBox minW={50} minH={30} onCommit={onCommit}>
         <span>x</span>
       </ResizableBox>,
     );
@@ -65,7 +66,7 @@ describe("ResizableBox - zapis szerokości i wysokości", () => {
     stubRect(100, 40);
     const onCommit = vi.fn();
     const { getByRole } = render(
-      <ResizableBox enabled onCommit={onCommit}>
+      <ResizableBox onCommit={onCommit}>
         <span>x</span>
       </ResizableBox>,
     );
@@ -81,7 +82,7 @@ describe("ResizableBox - zapis szerokości i wysokości", () => {
     const onSelect = vi.fn();
     const { getByRole } = render(
       <div onClick={onSelect}>
-        <ResizableBox enabled onCommit={() => {}}>
+        <ResizableBox onCommit={() => {}}>
           <span>x</span>
         </ResizableBox>
       </div>,
@@ -91,14 +92,14 @@ describe("ResizableBox - zapis szerokości i wysokości", () => {
   });
 });
 
-describe("ResizableImageWrap - zapis szerokości obrazu", () => {
+describe("ResizableImage - zapis szerokości obrazu", () => {
   it("zachowuje proporcje: większy z przyrostów, oś Y przez proporcję obrazu", () => {
     stubRect(200, 100); // proporcja 2:1
     const onCommit = vi.fn();
     const { getByRole } = render(
-      <ResizableImageWrap enabled currentPx={200} onCommit={onCommit}>
+      <ResizableImage currentPx={200} onCommit={onCommit}>
         <img src="https://cdn.example/i.png" alt="" />
-      </ResizableImageWrap>,
+      </ResizableImage>,
     );
     const handle = getByRole("slider", { name: "builder.chrome.resizeImage" });
     // dx=10, dy=50 -> max(10, 50 * 2) = 100 -> 300 px.
@@ -115,9 +116,9 @@ describe("ResizableImageWrap - zapis szerokości obrazu", () => {
     const onSelect = vi.fn();
     const { getByRole } = render(
       <div onClick={onSelect}>
-        <ResizableImageWrap enabled currentPx={undefined} onCommit={onCommit}>
+        <ResizableImage currentPx={undefined} onCommit={onCommit}>
           <img src="https://cdn.example/i.png" alt="" />
-        </ResizableImageWrap>
+        </ResizableImage>
       </div>,
     );
     drag(getByRole("slider"), -400, -400);
@@ -125,13 +126,37 @@ describe("ResizableImageWrap - zapis szerokości obrazu", () => {
     fireEvent.click(getByRole("slider"));
     expect(onSelect).not.toHaveBeenCalled();
   });
+});
 
-  it("wyłączony wrapper nie dodaje uchwytu", () => {
-    const { queryByRole } = render(
-      <ResizableImageWrap enabled={false} currentPx={100} onCommit={() => {}}>
-        <img src="https://cdn.example/i.png" alt="" />
-      </ResizableImageWrap>,
+describe("bramka uchwytów w widoku widgetu", () => {
+  const image = <img src="https://cdn.example/i.png" alt="" />;
+  const views = (enabled: boolean) => (
+    <>
+      <onPage.ResizableImageWrap enabled={enabled} currentPx={100} onCommit={() => {}}>
+        {image}
+      </onPage.ResizableImageWrap>
+      <onPage.ResizableBox enabled={enabled} widthPx={120} heightPx={40} onCommit={() => {}}>
+        <span>CTA</span>
+      </onPage.ResizableBox>
+    </>
+  );
+  const onCanvas = (enabled: boolean) =>
+    render(
+      <InlineEditProvider onContentChange={() => {}} tools={CANVAS_TOOLS}>
+        {views(enabled)}
+      </InlineEditProvider>,
     );
-    expect(queryByRole("slider")).toBeNull();
+
+  it("kanwa daje uchwyty tylko widgetom, które wolno zmieniać", () => {
+    expect(onCanvas(true).queryAllByRole("slider")).toHaveLength(2);
+    cleanup();
+    expect(onCanvas(false).queryAllByRole("slider")).toHaveLength(0);
+  });
+
+  it("strona bez narzędzi kanwy rysuje sam zapisany wymiar", () => {
+    const { queryAllByRole, getByText } = render(views(true));
+    expect(queryAllByRole("slider")).toHaveLength(0);
+    const box = getByText("CTA").parentElement;
+    expect([box?.style.width, box?.style.height]).toEqual(["120px", "40px"]);
   });
 });

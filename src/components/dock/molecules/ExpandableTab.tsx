@@ -155,7 +155,7 @@ function ExpandableTabBase(props: ExpandableTabProps) {
   const prefetch = useCallback(() => onPrefetch?.(id), [onPrefetch, id]);
 
   const className = cn(
-    "wd-tab flex min-w-0 items-center justify-center rounded-md py-1 text-xs font-medium no-underline",
+    "wd-tab flex min-w-0 items-center justify-center rounded-[6px] py-1 text-xs font-medium no-underline",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     // Wcięcia i przerwa NIE są animowane - to były najdroższe własności
     // w poprzedniej wersji. Aktywna zakładka dostaje je skokowo, a ruch,

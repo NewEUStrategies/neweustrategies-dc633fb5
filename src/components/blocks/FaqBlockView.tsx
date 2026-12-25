@@ -1,6 +1,7 @@
 // FAQ block - accordion + schema.org FAQPage JSON-LD.
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { htmlToPlainText } from "@/lib/sanitizePure";
 import { safeJsonLd } from "@/lib/seo/jsonld";
 
 interface Item {
@@ -13,11 +14,8 @@ interface Props {
   lang?: "pl" | "en";
 }
 
-function stripHtml(s: string): string {
-  return s.replace(/<[^>]+>/g, "");
-}
-
 export function FaqBlockView({ items, title, lang = "pl" }: Props) {
+  const uid = useId();
   const [open, setOpen] = useState<number | null>(0);
   const L =
     lang === "pl"
@@ -31,8 +29,8 @@ export function FaqBlockView({ items, title, lang = "pl" }: Props) {
     "@type": "FAQPage",
     mainEntity: valid.map((it) => ({
       "@type": "Question",
-      name: stripHtml(it.q),
-      acceptedAnswer: { "@type": "Answer", text: stripHtml(it.a) },
+      name: htmlToPlainText(it.q),
+      acceptedAnswer: { "@type": "Answer", text: htmlToPlainText(it.a) },
     })),
   };
 
@@ -41,7 +39,7 @@ export function FaqBlockView({ items, title, lang = "pl" }: Props) {
       <header className="px-4 py-3 border-b border-border bg-muted/40">
         <h3 className="text-sm font-semibold m-0">{title || L.fallback}</h3>
       </header>
-      <ul className="divide-y divide-border">
+      <ul role="list" className="divide-y divide-border">
         {valid.map((it, i) => {
           const isOpen = open === i;
           return (
@@ -51,17 +49,22 @@ export function FaqBlockView({ items, title, lang = "pl" }: Props) {
                 onClick={() => setOpen(isOpen ? null : i)}
                 className="w-full flex items-center justify-between gap-3 text-left px-4 py-3 hover:bg-accent/50"
                 aria-expanded={isOpen}
+                aria-controls={`${uid}-${i}`}
               >
                 <span className="font-medium text-sm">{it.q}</span>
                 <ChevronDown
                   className={`w-4 h-4 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
                 />
               </button>
-              {isOpen && (
-                <div className="px-4 pb-4 text-sm text-muted-foreground whitespace-pre-line">
-                  {it.a}
-                </div>
-              )}
+              {/* Odpowiedź zwiniętego pytania też jest w HTML-u: dane FAQPage
+                  opisują treść, którą da się na tej stronie znaleźć. */}
+              <div
+                id={`${uid}-${i}`}
+                hidden={!isOpen}
+                className="px-4 pb-4 text-sm text-muted-foreground whitespace-pre-line"
+              >
+                {it.a}
+              </div>
             </li>
           );
         })}

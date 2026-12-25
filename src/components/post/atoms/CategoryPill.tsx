@@ -17,7 +17,7 @@ export interface CategoryPillProps {
 
 /** Wspólna geometria pigułki. */
 export const CATEGORY_PILL_CLASS =
-  "inline-flex items-center rounded-sm px-3 py-1 text-xs font-semibold uppercase tracking-wide shadow-sm transition";
+  "inline-flex items-center rounded-[6px] px-3 py-1 text-xs font-semibold uppercase tracking-wide shadow-sm transition";
 
 export function CategoryPill({ slug, name_pl, name_en, color, lang }: CategoryPillProps) {
   const label = categoryLabel({ name_pl, name_en }, lang);

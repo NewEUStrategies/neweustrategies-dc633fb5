@@ -20,7 +20,6 @@ export const profileIntentPl = {
     openToLabel: "Jestem otwarty na",
     openToHint: "Wybierz do {{max}} intencji. Pojawią się jako filtr w katalogu osób.",
     openToLimit: "Maksymalnie {{max}} intencje - odznacz jedną, żeby dodać inną.",
-    openToEmpty: "Nie wybrano żadnej intencji.",
     openTo: {
       consortium: "Konsorcja projektowe (Horizon, Interreg, LIFE)",
       partnership: "Partnerstwo instytucjonalne lub biznesowe",
@@ -45,14 +44,12 @@ export const profileIntentPl = {
       investment: "Kapitał",
       media: "Media",
     },
-    seekingLabel: "Czego szukam",
     seekingLabelPl: "Czego szukam (PL)",
     seekingLabelEn: "Czego szukam (EN)",
     seekingPlaceholder:
       "np. Szukam partnerów do konsorcjum Horizon w obszarze CBAM - potrzebny partner z Europy Południowej.",
     seekingHint:
       "Konkret znajduje się sam: nazwy programów, instrumentów i regionów działają najlepiej. Minimum {{min}} znaków, żeby ten wpis liczył się do kompletności.",
-    offeringLabel: "Co oferuję",
     offeringLabelPl: "Co oferuję (PL)",
     offeringLabelEn: "Co oferuję (EN)",
     offeringPlaceholder:
@@ -65,7 +62,6 @@ export const profileIntentPl = {
     saveError: "Nie udało się zapisać intencji",
     save: "Zapisz",
     cancel: "Anuluj",
-    emptyPublic: "Ta osoba nie opisała jeszcze, czego szuka.",
     semanticHint:
       "Od {{score}} pkt kompletności Twój profil jest znajdowany także semantycznie - po znaczeniu, nie po dosłownej frazie.",
   },
@@ -109,7 +105,6 @@ export const profileIntentEn = {
     openToLabel: "I am open to",
     openToHint: "Pick up to {{max}} intents. They become a filter in the people directory.",
     openToLimit: "Up to {{max}} intents - unselect one to add another.",
-    openToEmpty: "No intent selected.",
     openTo: {
       consortium: "Project consortia (Horizon, Interreg, LIFE)",
       partnership: "Institutional or business partnership",
@@ -134,14 +129,12 @@ export const profileIntentEn = {
       investment: "Capital",
       media: "Press",
     },
-    seekingLabel: "What I am looking for",
     seekingLabelPl: "What I am looking for (PL)",
     seekingLabelEn: "What I am looking for (EN)",
     seekingPlaceholder:
       "e.g. Looking for Horizon consortium partners on CBAM - need a partner from Southern Europe.",
     seekingHint:
       "Specifics find themselves: programme names, instruments and regions work best. At least {{min}} characters for this to count towards completeness.",
-    offeringLabel: "What I offer",
     offeringLabelPl: "What I offer (PL)",
     offeringLabelEn: "What I offer (EN)",
     offeringPlaceholder:
@@ -154,7 +147,6 @@ export const profileIntentEn = {
     saveError: "Could not save your intent",
     save: "Save",
     cancel: "Cancel",
-    emptyPublic: "This person has not described what they are looking for yet.",
     semanticHint:
       "From {{score}} completeness points your profile is also found semantically - by meaning, not by a literal phrase.",
   },

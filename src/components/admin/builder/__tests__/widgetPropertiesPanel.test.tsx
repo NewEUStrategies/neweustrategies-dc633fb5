@@ -19,16 +19,21 @@
 //  4. WIDGET GLOBALNY dostaje baner z możliwością odłączenia instancji.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
-import { act, screen, fireEvent } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
+import { fail, ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { WidgetNode } from "@/lib/builder/types";
 import { WIDGETS, makeWidget } from "@/lib/builder/registry";
-import { themedColorStyle } from "@/test/builder/panels";
+import { selectWithOption, themedColorStyle } from "@/test/builder/panels";
 import { WidgetProperties } from "../WidgetProperties";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -170,29 +175,6 @@ describe("WidgetProperties - nagłówek panelu", () => {
     expect(preview.dataset.mode).toBe("light");
   });
 
-  it("nagłówek panelu idzie za językiem panelu", () => {
-    const pl = renderPanel(widgetOf(), { lang: "pl" });
-    expect(screen.getByText("Ustawienia widgetu")).toBeInTheDocument();
-    pl.unmount();
-    renderPanel(widgetOf(), { lang: "en" });
-    expect(screen.getByText("Widget settings")).toBeInTheDocument();
-  });
-
-  it("przełącznik blok/inline zapisuje układ i czyści go", () => {
-    const { node } = renderPanel(widgetOf({ advanced: { layout: "inline" } }));
-    const group = screen.getByRole("group", {
-      name: "builder.widgetProps.block / builder.widgetProps.inline",
-    });
-    const [blockBtn, inlineBtn] = Array.from(group.querySelectorAll("button"));
-    expect(inlineBtn.dataset.active).toBe("true");
-    fireEvent.click(blockBtn);
-    // Układ blokowy to BRAK klucza, nie `"block"` - inaczej każdy widget
-    // nosiłby ustawienie domyślne.
-    expect(node()?.advanced?.layout).toBeUndefined();
-    fireEvent.click(inlineBtn);
-    expect(node()?.advanced?.layout).toBe("inline");
-  });
-
   it("instancja widgetu globalnego ma baner z odłączeniem", () => {
     const { node } = renderPanel(widgetOf({ globalId: "g-1" }));
     const unlink = screen.getByRole("button", { name: /builder.widgetProps.unlink/ });
@@ -212,23 +194,23 @@ describe("WidgetProperties - nagłówek panelu", () => {
 describe("WidgetProperties - zakładki", () => {
   it("startuje na zakładce treści", () => {
     renderPanel();
-    expect(tab("builder.widgetProps.tabContent")).toHaveAttribute("data-state", "active");
+    expect(tab("editorPanel.options.content")).toHaveAttribute("data-state", "active");
   });
 
   it.each([
-    ["styl", "builder.widgetProps.tabStyle"],
-    ["zaawansowane", "builder.widgetProps.tabAdvanced"],
+    ["styl", "editorPanel.options.style"],
+    ["zaawansowane", "editorPanel.options.advanced"],
   ])("przełącza na zakładkę %s", (_label, key) => {
     renderPanel();
     fireEvent.click(tab(key));
     expect(tab(key)).toHaveAttribute("data-state", "active");
-    expect(tab("builder.widgetProps.tabContent")).toHaveAttribute("data-state", "inactive");
+    expect(tab("editorPanel.options.content")).toHaveAttribute("data-state", "inactive");
   });
 
   it("zakładka nieaktywna nie montuje swoich pól", () => {
     renderPanel();
     const contentControls = document.querySelectorAll("input, select, textarea").length;
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     const styleControls = document.querySelectorAll("input, select, textarea").length;
     // Zakładka stylu ma inny zestaw kontrolek - gdyby obie były montowane
     // jednocześnie, liczba by się nie zmieniła.
@@ -238,7 +220,7 @@ describe("WidgetProperties - zakładki", () => {
 
 describe("WidgetProperties - kolory tematyczne", () => {
   function openStyle() {
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
   }
 
   it("zapisuje kolor tła dla trybu jasnego", () => {
@@ -254,7 +236,7 @@ describe("WidgetProperties - kolory tematyczne", () => {
       widgetOf({ style: themedColorStyle({ bgColor: { light: "#ffffff" } }) }),
     );
     openStyle();
-    fireEvent.click(screen.getByRole("button", { name: "builder.chrome.dark" }));
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.context.dark" }));
     fireEvent.change(colorFields()[0], { target: { value: "#000000" } });
     // Dwa tryby, dwie wartości w JEDNYM kluczu - to jest cały sens Themed<T>.
     expect(node()?.style?.bgColor).toEqual({ light: "#ffffff", dark: "#000000" });
@@ -300,16 +282,16 @@ describe("WidgetProperties - kolory tematyczne", () => {
   it("przełącznik trybu przekazuje zmianę wyżej i wraca na jasny", () => {
     renderPanel();
     openStyle();
-    fireEvent.click(screen.getByRole("button", { name: "builder.chrome.dark" }));
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.context.dark" }));
     expect(screen.getByTestId("podglad").dataset.mode).toBe("dark");
-    fireEvent.click(screen.getByRole("button", { name: "builder.chrome.light" }));
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.context.light" }));
     expect(screen.getByTestId("podglad").dataset.mode).toBe("light");
   });
 });
 
 describe("WidgetProperties - rozmiary per urządzenie", () => {
   function openAdvanced() {
-    fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
+    fireEvent.click(tab("editorPanel.options.advanced"));
   }
 
   it("szerokość zapisuje się dla bieżącego urządzenia", () => {
@@ -334,6 +316,52 @@ describe("WidgetProperties - rozmiary per urządzenie", () => {
     const width = node()?.advanced?.width as Record<string, unknown> | undefined;
     expect(width?.desktop).toBe("100%");
     expect(width?.mobile).toBeDefined();
+  });
+
+  const pressed = (group: string) =>
+    Array.from(
+      screen
+        .getByRole("group", { name: `builder.widgetProps.${group}` })
+        .querySelectorAll('[aria-pressed="true"]'),
+    ).map((button) => button.textContent);
+  const choose = (option: string) =>
+    fireEvent.click(screen.getByRole("button", { name: `builder.widgetProps.${option}` }));
+
+  it("tablet bez własnych rozmiarów mówi „jak na komputerze” i wraca do tego jednym kliknięciem", () => {
+    const { node } = renderPanel(
+      widgetOf({ advanced: { width: { desktop: "50%" }, height: { desktop: 200, tablet: 90 } } }),
+      { device: "tablet" },
+    );
+    openAdvanced();
+    expect(pressed("widgetWidth")).toEqual(["builder.widgetProps.asOnDesktop"]);
+    expect(pressed("dimensions")).toEqual(["builder.widgetProps.dimensionsFixed"]);
+    const height = screen.getByRole("group", { name: "builder.widgetProps.dimensions" });
+    fireEvent.click(within(height).getByText("builder.widgetProps.asOnDesktop"));
+    expect(node()?.advanced?.height).toEqual({ desktop: 200 });
+    choose("widthPercent");
+    expect(node()?.advanced?.width).toEqual({ desktop: "50%", tablet: "50%" });
+  });
+
+  it("widget we własnym wierszu zajmuje na telefonie całą kolumnę, dopóki nie ma własnej szerokości", () => {
+    renderPanel(widgetOf({ advanced: { width: { desktop: "50%" } } }), { device: "mobile" });
+    openAdvanced();
+    expect(pressed("widgetWidth")).toEqual(["builder.widgetProps.widthFull"]);
+  });
+
+  it("widget obok innego dziedziczy na telefonie szerokość z komputera", () => {
+    renderPanel(widgetOf({ advanced: { layout: "inline", width: { desktop: "50%" } } }), {
+      device: "mobile",
+    });
+    openAdvanced();
+    expect(pressed("widgetWidth")).toEqual(["builder.widgetProps.asOnDesktop"]);
+  });
+
+  it("kliknięcie wybranej już opcji niczego nie zapisuje", () => {
+    const { seen } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
+    openAdvanced();
+    choose("dimensionsFixed");
+    choose("widthFull");
+    expect(seen).toHaveLength(0);
   });
 });
 
@@ -383,14 +411,14 @@ describe("WidgetProperties - przejazd po WSZYSTKICH typach widgetów", () => {
 
   it.each(TYPES)("zakładka stylu renderuje się dla widgetu %s", (type) => {
     const { container } = renderPanel(makeWidget(type));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     expect(container.textContent).not.toContain("undefined");
     expect(container.textContent).not.toContain("NaN");
   });
 
   it.each(TYPES)("zakładka zaawansowana renderuje się dla widgetu %s", (type) => {
     const { container } = renderPanel(makeWidget(type));
-    fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
+    fireEvent.click(tab("editorPanel.options.advanced"));
     expect(container.textContent).not.toContain("undefined");
     expect(container.textContent).not.toContain("NaN");
   });
@@ -415,9 +443,9 @@ describe("WidgetProperties - przejazd po WSZYSTKICH typach widgetów", () => {
   it.each(SAMPLE)("każda kontrolka widgetu %s zapisuje wartość zdefiniowaną", (type) => {
     const { container, seen } = renderPanel(makeWidget(type));
     for (const key of [
-      "builder.widgetProps.tabContent",
-      "builder.widgetProps.tabStyle",
-      "builder.widgetProps.tabAdvanced",
+      "editorPanel.options.content",
+      "editorPanel.options.style",
+      "editorPanel.options.advanced",
     ]) {
       fireEvent.click(tab(key));
       for (const field of container.querySelectorAll<HTMLInputElement>("input, textarea")) {
@@ -426,7 +454,9 @@ describe("WidgetProperties - przejazd po WSZYSTKICH typach widgetów", () => {
           fireEvent.click(field);
           continue;
         }
-        fireEvent.change(field, { target: { value: field.type === "number" ? "8" : "wartość" } });
+        fireEvent.change(field, {
+          target: { value: field.getAttribute("role") === "spinbutton" ? "8" : "wartość" },
+        });
       }
       for (const select of container.querySelectorAll<HTMLSelectElement>("select")) {
         const options = Array.from(select.querySelectorAll("option"));
@@ -502,24 +532,24 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     return input;
   };
 
-  it("bez nadpisania pokazuje ZMIERZONY rozmiar jako podpowiedź i znacznik auto", async () => {
+  it("bez nadpisania pokazuje ZMIERZONY rozmiar jako podpowiedź", async () => {
     mountCanvasWidget({ descriptionSize: "13px" });
     renderPanel(widgetOf({ type: "join-us" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     // Redaktor musi widzieć DZIAŁAJĄCĄ wartość, nawet gdy nic nie nadpisał -
     // inaczej wpisuje w pustkę i nadpisuje działające ustawienie.
     expect(sizeInput("descriptionSize").placeholder).toBe("13");
-    expect(screen.getAllByText("auto").length).toBeGreaterThan(0);
+    expect(sizeInput("descriptionSize").value).toBe("");
   });
 
   it("plus liczy od zmierzonego rozmiaru, nie od zera", async () => {
     mountCanvasWidget({ descriptionSize: "13px" });
     const { node } = renderPanel(widgetOf({ type: "join-us" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     const field = document.querySelector<HTMLElement>('[data-field-key="descriptionSize"]');
-    const plus = field?.querySelectorAll("button")[1];
+    const plus = field?.querySelectorAll("button")[0];
     if (!plus) throw new Error("test: brak przycisku zwiększania");
     fireEvent.click(plus);
     expect(node()?.content.descriptionSize).toBe(14);
@@ -528,10 +558,10 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
   it("minus też startuje od zmierzonego rozmiaru", async () => {
     mountCanvasWidget({ descriptionSize: "13px" });
     const { node } = renderPanel(widgetOf({ type: "join-us" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     const field = document.querySelector<HTMLElement>('[data-field-key="descriptionSize"]');
-    const minus = field?.querySelectorAll("button")[0];
+    const minus = field?.querySelectorAll("button")[1];
     if (!minus) throw new Error("test: brak przycisku zmniejszania");
     fireEvent.click(minus);
     expect(node()?.content.descriptionSize).toBe(12);
@@ -540,11 +570,11 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
   it("wpisana wartość zapisuje się, a wyczyszczenie USUWA klucz", async () => {
     mountCanvasWidget({ descriptionSize: "13px" });
     const { node } = renderPanel(widgetOf({ type: "join-us", content: { descriptionSize: 20 } }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     fireEvent.change(sizeInput("descriptionSize"), { target: { value: "26" } });
     expect(node()?.content.descriptionSize).toBe(26);
-    fireEvent.change(sizeInput("descriptionSize"), { target: { value: "" } });
+    enterNumber(sizeInput("descriptionSize"), "");
     // Puste pole to powrót do rozmiaru dziedziczonego, a nie zero.
     expect(node()?.content.descriptionSize).toBeUndefined();
     expect(node()?.content && "descriptionSize" in node()!.content).toBe(false);
@@ -553,7 +583,7 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
   it("najechanie na pole podświetla element na kanwie", async () => {
     const widget = mountCanvasWidget({ descriptionSize: "13px" });
     renderPanel(widgetOf({ type: "join-us" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     const row = sizeInput("descriptionSize").parentElement;
     if (!row) throw new Error("test: brak wiersza kontrolki");
@@ -567,14 +597,14 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
   it("mostek z belki kanwy otwiera zakładkę stylu i wskazuje pole", async () => {
     mountCanvasWidget({ descriptionSize: "13px" });
     renderPanel(widgetOf({ type: "join-us" }));
-    expect(tab("builder.widgetProps.tabContent")).toHaveAttribute("data-state", "active");
+    expect(tab("editorPanel.options.content")).toHaveAttribute("data-state", "active");
     await act(async () => {
       window.dispatchEvent(
         new CustomEvent("cms:focus-size-field", { detail: { key: "descriptionSize" } }),
       );
     });
     await pumpFrame();
-    expect(tab("builder.widgetProps.tabStyle")).toHaveAttribute("data-state", "active");
+    expect(tab("editorPanel.options.style")).toHaveAttribute("data-state", "active");
     const field = document.querySelector<HTMLElement>('[data-field-key="descriptionSize"]');
     expect(field?.classList.contains("cms-panel-field-focus")).toBe(true);
   });
@@ -584,12 +614,12 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     await act(async () => {
       window.dispatchEvent(new CustomEvent("cms:focus-size-field", { detail: {} }));
     });
-    expect(tab("builder.widgetProps.tabContent")).toHaveAttribute("data-state", "active");
+    expect(tab("editorPanel.options.content")).toHaveAttribute("data-state", "active");
   });
 
   it("widget bez pól formularza nie dostaje tej sekcji", () => {
     renderPanel(widgetOf({ type: "heading" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     expect(screen.queryByText("builder.widgetProps.formSizes")).toBeNull();
   });
 });
@@ -598,7 +628,7 @@ describe("WidgetProperties - kolory dziedziczone z kanwy", () => {
   it("pickery kolorów pokazują wartość odziedziczoną z wyrenderowanego widgetu", async () => {
     mountCanvasWidget();
     const { container } = renderPanel(widgetOf({ type: "heading" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     // Kolory globalne kaskadują na widget - panel musi pokazać, co widget
     // MA teraz, a nie pustkę sugerującą brak koloru.
@@ -607,23 +637,96 @@ describe("WidgetProperties - kolory dziedziczone z kanwy", () => {
 
   it("bez widgetu na kanwie panel nie zgaduje kolorów", async () => {
     const { container } = renderPanel(widgetOf({ type: "heading" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     expect(container.innerHTML).not.toContain("rgb(1, 2, 3)");
   });
 });
 
+describe("WidgetProperties - wspólne ustawienia tylko tam, gdzie coś zmienią", () => {
+  /** Widget na kanwie narysowany z podanego HTML; zwraca jego ramkę. */
+  const draw = (html: string): HTMLElement => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div data-visual-canvas><div data-widget-id="w1"><div data-w-id="w1">${html}</div></div></div>`,
+    );
+    return document.querySelector<HTMLElement>("[data-visual-canvas] [data-w-id]")!;
+  };
+  const openStyleTab = () => fireEvent.click(tab("editorPanel.options.style"));
+  const ICON = '<svg stroke="currentColor"></svg>';
+  const TYPOGRAPHY = "builder.widgetProps.typography";
+  const TEXT_COLOR = "builder.widgetProps.text";
+  const ICON_COLOR = "builder.widgetProps.iconDefault";
+  const ICON_ACTIVE = "builder.widgetProps.iconActive";
+  const visible = () =>
+    [TYPOGRAPHY, TEXT_COLOR, ICON_COLOR, ICON_ACTIVE].filter((key) => screen.queryByText(key));
+
+  it.each([
+    ["obraz bez podpisu", '<img alt="">', []],
+    ["sam napis", "<p>napis</p>", [TYPOGRAPHY, TEXT_COLOR]],
+    ["sama ikona", ICON, [ICON_COLOR]],
+    ["ikona w odnośniku", `<a>${ICON}</a>`, [ICON_COLOR, ICON_ACTIVE]],
+  ])("%s", (_name, html, expected) => {
+    draw(html);
+    renderPanel(widgetOf({ type: "image" }));
+    openStyleTab();
+    expect(visible()).toEqual(expected);
+  });
+
+  it("pola wracają, gdy widget dorysuje napis", async () => {
+    const frame = draw('<img alt="">');
+    renderPanel(widgetOf({ type: "image" }));
+    openStyleTab();
+    expect(visible()).toEqual([]);
+    frame.insertAdjacentHTML("beforeend", "<figcaption>podpis</figcaption>");
+    await pumpFrame();
+    await pumpFrame();
+    expect(visible()).toEqual([TYPOGRAPHY, TEXT_COLOR]);
+  });
+
+  it("zapisane ustawienie zostaje widoczne, żeby dało się je zdjąć", () => {
+    draw('<img alt="">');
+    renderPanel(
+      widgetOf({
+        type: "image",
+        style: {
+          textColor: "#111111",
+          iconActiveColor: "#222222",
+          typography: { fontWeight: "700" },
+        },
+      }),
+    );
+    openStyleTab();
+    expect(visible()).toEqual([TYPOGRAPHY, TEXT_COLOR, ICON_COLOR, ICON_ACTIVE]);
+  });
+
+  it("widget bez elementu na kanwie pokazuje wszystkie ustawienia", () => {
+    renderPanel(widgetOf({ type: "image" }));
+    openStyleTab();
+    expect(visible()).toEqual([TYPOGRAPHY, TEXT_COLOR, ICON_COLOR, ICON_ACTIVE]);
+  });
+
+  it("kolor tekstu po najechaniu znika razem z napisem i ikonami", () => {
+    const hover = { transitionMs: 200 };
+    const frame = draw('<img alt="">');
+    const { unmount } = renderPanel(widgetOf({ type: "image", style: { hover } }));
+    openStyleTab();
+    expect(screen.queryByText("builder.hover.text")).toBeNull();
+    expect(screen.getByText("builder.hover.bg")).toBeTruthy();
+    unmount();
+    frame.innerHTML = ICON;
+    renderPanel(widgetOf({ type: "image", style: { hover } }));
+    openStyleTab();
+    expect(screen.getByText("builder.hover.text")).toBeTruthy();
+  });
+});
+
 describe("WidgetProperties - sekcje zależne od typu widgetu", () => {
-  it("karta wyróżniona ma pełne ustawienia plakietki", () => {
+  it("karta wyróżniona ma ustawienia plakietki w zakładce „Styl”", () => {
     const { node } = renderPanel(widgetOf({ type: "dark-featured-card" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
-    expect(screen.getByText("builder.widgetProps.badgeLabel")).toBeTruthy();
-    const selects = Array.from(document.querySelectorAll<HTMLSelectElement>("select"));
-    const withOption = (value: string) =>
-      selects.find((sel) => sel.querySelector(`option[value="${value}"]`));
-    const variant = withOption("solid-brand");
-    if (!variant) throw new Error("test: brak listy wariantu plakietki");
-    fireEvent.change(variant, { target: { value: "gradient" } });
+    expect(document.querySelector('option[value="solid-brand"]')).toBeNull();
+    fireEvent.click(tab("editorPanel.options.style"));
+    fireEvent.change(selectWithOption("solid-brand"), { target: { value: "gradient" } });
     expect(node()?.content.badgeVariant).toBe("gradient");
   });
 
@@ -631,7 +734,7 @@ describe("WidgetProperties - sekcje zależne od typu widgetu", () => {
     const { node } = renderPanel(
       widgetOf({ type: "dark-featured-card", content: { badgeBg: "#111111" } }),
     );
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     const colors = colorFields();
     const badgeBg = colors.find((input) => input.value === "#111111");
     if (!badgeBg) throw new Error("test: brak pola tła plakietki");
@@ -661,7 +764,7 @@ describe("WidgetProperties - sekcje zależne od typu widgetu", () => {
 });
 
 describe("WidgetProperties - zakładka zaawansowana", () => {
-  const openAdvanced = () => fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
+  const openAdvanced = () => fireEvent.click(tab("editorPanel.options.advanced"));
   const buttonByText = (text: string): HTMLButtonElement => {
     const found = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
       (b) => b.textContent?.trim() === text,
@@ -685,23 +788,30 @@ describe("WidgetProperties - zakładka zaawansowana", () => {
     openAdvanced();
     fireEvent.click(buttonByText("builder.widgetProps.widthPixels"));
     const input = fieldInput("builder.widgetProps.widthPixelValue");
-    fireEvent.change(input, { target: { value: "99999" } });
+    enterNumber(input, "99999");
     // Bez przycięcia widget wyjeżdżałby poza dokument.
     expect(node()?.advanced?.width).toEqual({ desktop: 4000 });
-    fireEvent.change(input, { target: { value: "1" } });
+    enterNumber(input, "1");
     expect(node()?.advanced?.width).toEqual({ desktop: 8 });
   });
 
   it("układ w wierszu zapisuje się, a powrót do bloku czyści klucz", () => {
     const { node } = renderPanel();
     openAdvanced();
-    fireEvent.click(buttonByText("builder.widgetProps.inlineRow"));
+    const inline = buttonByText("builder.widgetProps.inlineRow");
+    const block = buttonByText("builder.widgetProps.blockFull");
+    expect(block).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(inline);
     expect(node()?.advanced?.layout).toBe("inline");
-    fireEvent.click(buttonByText("builder.widgetProps.blockFull"));
+    expect(inline).toHaveAttribute("aria-pressed", "true");
+    // Układ blokowy to BRAK klucza, nie `"block"` - inaczej każdy widget
+    // nosiłby ustawienie domyślne.
+    fireEvent.click(block);
     expect(node()?.advanced?.layout).toBeUndefined();
   });
 
   it.each([
+    ["builder.common.left", "start"],
     ["builder.common.center", "center"],
     ["builder.common.right", "end"],
   ])("wyrównanie treści %s zapisuje się", (label, expected) => {
@@ -711,10 +821,10 @@ describe("WidgetProperties - zakładka zaawansowana", () => {
     expect(node()?.advanced?.contentAlign).toBe(expected);
   });
 
-  it("wyrównanie do lewej czyści klucz (to wartość domyślna)", () => {
+  it("„Auto” czyści wyrównanie treści - bez wyboru treść stoi na środku, nie z lewej", () => {
     const { node } = renderPanel(widgetOf({ advanced: { contentAlign: "center" } }));
     openAdvanced();
-    fireEvent.click(buttonByText("builder.common.left"));
+    fireEvent.click(buttonByText("builder.common.autoAlign"));
     expect(node()?.advanced?.contentAlign).toBeUndefined();
   });
 
@@ -751,13 +861,12 @@ describe("WidgetProperties - zakładka zaawansowana", () => {
 });
 
 describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
-  const openStyleTab = () => fireEvent.click(tab("builder.widgetProps.tabStyle"));
+  const openStyleTab = () => fireEvent.click(tab("editorPanel.options.style"));
 
   it("włączenie hoveru zakłada domyślny czas przejścia", () => {
     const { node } = renderPanel();
     openStyleTab();
-    const enable = screen.getByText("builder.hover.enable").querySelector("input");
-    if (!enable) throw new Error("test: brak przełącznika hoveru");
+    const enable = screen.getByRole("switch", { name: "builder.hover.enable" });
     fireEvent.click(enable);
     expect(node()?.style?.hover?.transitionMs).toBe(200);
     fireEvent.click(enable);
@@ -780,7 +889,7 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
     };
     fireEvent.change(hoverBg(), { target: { value: "#ffffff" } });
     expect(node()?.style?.hover?.bgColor).toBe("#ffffff");
-    fireEvent.click(screen.getByRole("button", { name: "builder.chrome.dark" }));
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.context.dark" }));
     fireEvent.change(hoverBg(), { target: { value: "#000000" } });
     // Jeden klucz, dwie wartości - to jest cały sens Themed<T> także w hoverze.
     expect(node()?.style?.hover?.bgColor).toEqual({ light: "#ffffff", dark: "#000000" });
@@ -806,7 +915,7 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
     );
     openStyleTab();
     const label = Array.from(document.querySelectorAll<HTMLElement>("label")).find(
-      (el) => el.textContent?.trim() === "Border radius (hover)",
+      (el) => el.textContent?.trim() === "builder.hover.radius",
     );
     const input = label?.parentElement?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("test: brak pola zaokrąglenia hoveru");
@@ -837,11 +946,9 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
   it("widget ikon społecznościowych ma trzy stany koloru ikony", () => {
     const { node } = renderPanel(widgetOf({ type: "social-icons" }));
     openStyleTab();
-    // Etykiety tej sekcji są w kodzie wprost (nie przez słownik) - tak jak
-    // widzi je redakcja.
-    expect(screen.getByText("Domyślny")).toBeTruthy();
-    expect(screen.getByText("Po najechaniu")).toBeTruthy();
-    expect(screen.getByText("Aktywny (bieżąca strona)")).toBeTruthy();
+    for (const key of ["iconDefault", "iconHover", "iconActive"]) {
+      expect(screen.getByText(`builder.widgetProps.${key}`)).toBeTruthy();
+    }
     const inputs = colorFields();
     // Trzy stany to trzy osobne klucze - jeden wspólny gubiłby stan aktywny.
     fireEvent.change(inputs[inputs.length - 1]!, { target: { value: "#0f0f0f" } });
@@ -866,46 +973,40 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
   });
 
   it.each([
-    ["automatyczna", "builder.widgetProps.dimensionsAuto", undefined],
-    ["dopasowana do treści", "builder.widgetProps.dimensionsHug", "auto"],
-    ["stała", "builder.widgetProps.dimensionsFixed", 480],
-  ])("wysokość %s zapisuje się", (_label, buttonText, expected) => {
-    const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
-    fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
-    const button = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-      (b) => b.textContent?.trim() === buttonText,
-    );
-    if (!button) throw new Error(`test: brak przycisku ${buttonText}`);
-    fireEvent.click(button);
-    const height = node()?.advanced?.height;
-    const desktop = typeof height === "object" && height !== null ? height.desktop : height;
-    expect(desktop).toBe(expected === 480 ? 200 : expected);
+    ["automatyczna", "dimensionsAuto", 200, undefined],
+    ["dopasowana do treści", "dimensionsHug", 200, { desktop: "auto" }],
+    ["stała", "dimensionsFixed", "auto", { desktop: 480 }],
+  ] as const)("wysokość %s zapisuje się", (_label, option, before, expected) => {
+    const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: before } } }));
+    fireEvent.click(tab("editorPanel.options.advanced"));
+    fireEvent.click(screen.getByRole("button", { name: `builder.widgetProps.${option}` }));
+    expect(node()?.advanced?.height).toEqual(expected);
   });
 
-  it("stała wysokość ma suwak z granicami 40-2400 px", () => {
+  it("stała wysokość ma granice 40-2400 px i strzałki co 10 px", () => {
     const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
-    fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
-    fireEvent.click(screen.getByLabelText("builder.widgetProps.increaseHeight"));
+    fireEvent.click(tab("editorPanel.options.advanced"));
+    const input = fieldInput("builder.widgetProps.dimensionsPx");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
     const read = () => {
       const height = node()?.advanced?.height;
       return typeof height === "object" && height !== null ? height.desktop : height;
     };
     expect(read()).toBe(210);
-    fireEvent.click(screen.getByLabelText("builder.widgetProps.decreaseHeight"));
+    fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(read()).toBe(200);
-    const input = fieldInput("builder.widgetProps.dimensionsDesktopPx");
-    fireEvent.change(input, { target: { value: "99999" } });
+    enterNumber(input, "99999");
     // Widget wyższy niż dokument to nie ustawienie, to pomyłka.
     expect(read()).toBe(2400);
-    fireEvent.change(input, { target: { value: "1" } });
+    enterNumber(input, "1");
     expect(read()).toBe(40);
-    fireEvent.change(input, { target: { value: "" } });
+    enterNumber(input, "");
     expect(read()).toBe(40);
   });
 
   it("obrazek z proporcjami blokuje wysokość i mówi dlaczego", () => {
     renderPanel(widgetOf({ type: "image", content: { ratio: "16/9" } }));
-    fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
+    fireEvent.click(tab("editorPanel.options.advanced"));
     // Wysokość i proporcje to dwa sprzeczne źródła prawdy - panel musi wybrać
     // jedno i powiedzieć o tym redaktorowi.
     expect(screen.getByText(/builder\.widgetProps\.dimensionsRatioLock/)).toBeTruthy();
@@ -913,14 +1014,14 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
 
   it("obrazek bez proporcji ma wysokość odblokowaną", () => {
     renderPanel(widgetOf({ type: "image", content: { ratio: "auto" } }));
-    fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
+    fireEvent.click(tab("editorPanel.options.advanced"));
     expect(screen.queryByText(/builder\.widgetProps\.dimensionsRatioLock/)).toBeNull();
   });
 });
 
 describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
-  const openStyleTab = () => fireEvent.click(tab("builder.widgetProps.tabStyle"));
-  const openAdvancedTab = () => fireEvent.click(tab("builder.widgetProps.tabAdvanced"));
+  const openStyleTab = () => fireEvent.click(tab("editorPanel.options.style"));
+  const openAdvancedTab = () => fireEvent.click(tab("editorPanel.options.advanced"));
   const labelled = (text: string): HTMLElement => {
     const found = Array.from(document.querySelectorAll<HTMLElement>("label")).find(
       (el) => el.textContent?.trim() === text,
@@ -981,8 +1082,8 @@ describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
   });
 
   it.each([
-    ["identyfikator HTML", "HTML ID", "htmlId"],
-    ["klasa CSS", "CSS class", "cssClass"],
+    ["identyfikator HTML", "builder.widgetProps.htmlId", "htmlId"],
+    ["klasa CSS", "builder.widgetProps.cssClass", "cssClass"],
   ] as const)("%s zapisuje się i czyści", (_label, labelKey, key) => {
     const { node } = renderPanel();
     openAdvancedTab();
@@ -1014,7 +1115,7 @@ describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
     if (!percent) throw new Error("test: brak trybu procentowego");
     fireEvent.click(percent);
     const before = seen.length;
-    const input = document.querySelector<HTMLInputElement>('input[type="number"]');
+    const input = document.querySelector<HTMLInputElement>('input[role="spinbutton"]');
     if (!input) throw new Error("test: brak suwaka");
     fireEvent.change(input, { target: { value: "" } });
     // Puste pole w trakcie pisania nie może zapisać NaN do dokumentu.
@@ -1028,7 +1129,7 @@ describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
   ] as const)("%s zapisuje się jako wartość płaska (wspólna dla trybów)", (_l, labelKey, key) => {
     const { node } = renderPanel();
     openStyleTab();
-    const field = Array.from(document.querySelectorAll<HTMLElement>("h4,label")).find((el) =>
+    const field = Array.from(document.querySelectorAll<HTMLElement>("h3,label")).find((el) =>
       el.textContent?.includes(labelKey),
     );
     if (!field) throw new Error(`test: brak sekcji ${labelKey}`);
@@ -1052,15 +1153,28 @@ describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
     expect(node()?.style?.borderStyle).toBeUndefined();
   });
 
-  it("slot reklamowy bez danych pokazuje pustą listę", async () => {
+  it("slot reklamowy: wczytywanie i pusta lista to dwa różne komunikaty", async () => {
     db.current.setResponse("ad_slots", ok(null));
     renderPanel(widgetOf({ type: "ad-slot" }));
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    // Brak danych to pusta lista, a nie wywalony panel.
-    expect(screen.getByText("builder.widgetProps.adSlot")).toBeTruthy();
+    expect(screen.getByText("builder.widgetProps.slotsLoading")).toBeTruthy();
+    expect(screen.queryByText("builder.widgetProps.noSlots")).toBeNull();
+    expect(await screen.findByText("builder.widgetProps.noSlots")).toBeTruthy();
+  });
+
+  it("slot reklamowy: awaria listy jest nazwana i daje się ponowić", async () => {
+    db.current.setResponse("ad_slots", fail("permission denied", "42501"));
+    renderPanel(widgetOf({ type: "ad-slot" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "builder.widgetProps.slotsFailed",
+    );
+    expect(screen.queryByText("builder.widgetProps.noSlots")).toBeNull();
+    db.current.setResponse(
+      "ad_slots",
+      ok([{ id: "s1", name: "Belka", kind: "banner", status: "active" }]),
+    );
+    fireEvent.click(screen.getByText("builder.widgetProps.slotsRetry"));
+    await waitFor(() => expect(document.querySelector('option[value="s1"]')).not.toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("wstrzymany slot jest oznaczony na liście", async () => {
@@ -1088,7 +1202,7 @@ describe("WidgetProperties - wpisy odrzucane i angielski panel", () => {
     canvas.appendChild(widget);
     document.body.appendChild(canvas);
     const { node, seen } = renderPanel(widgetOf({ type: "join-us" }));
-    fireEvent.click(tab("builder.widgetProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     await act(async () => {
       await new Promise((r) => requestAnimationFrame(() => r(null)));
     });
@@ -1103,24 +1217,17 @@ describe("WidgetProperties - wpisy odrzucane i angielski panel", () => {
     expect(node()?.content.descriptionSize).toBeUndefined();
   });
 
-  it("pole schematu poza własnym edytorem trafia do sekcji nadwyżkowej", () => {
-    // Własny edytor widgetu obsługuje wybrane pola schematu; te, których NIE
-    // obsłuży, muszą wylądować w sekcji zbiorczej - inaczej pole istniałoby
-    // w schemacie i w rendererze, a w panelu byłoby nieedytowalne.
-    renderPanel(makeWidget("world-map"));
-    expect(screen.getByText("Pozostałe ustawienia")).toBeTruthy();
-  });
-
-  it("lista typów z sekcją nadwyżkową jest pilnowana", () => {
-    // Ta lista to nie ozdoba: każdy NOWY typ, który tu wskoczy, znaczy, że
-    // ktoś dopisał pole do schematu i zapomniał o edytorze.
+  it("żaden własny edytor nie zostawia pól schematu w sekcji zbiorczej", () => {
+    // Sekcja jest siatką bezpieczeństwa: pole, którego edytor nie rysuje, dalej
+    // da się ustawić. Typ, który tu wskoczy, znaczy, że ktoś dopisał pole do
+    // schematu i zapomniał o edytorze.
     const withLeftovers = WIDGETS.filter((w) => {
       const view = renderPanel(makeWidget(w.type));
-      const found = !!screen.queryByText("Pozostałe ustawienia");
+      const found = !!screen.queryByText("builder.widgetProps.otherSettings");
       view.unmount();
       return found;
     }).map((w) => w.type);
-    expect(withLeftovers).toEqual(["world-map"]);
+    expect(withLeftovers).toEqual([]);
     // Jawny limit: ten jeden test montuje panel treści dla KAŻDEGO typu
     // widgetu (ponad sto renderów). Pod pełną suitą przekraczał domyślne 5 s.
   }, 30_000);

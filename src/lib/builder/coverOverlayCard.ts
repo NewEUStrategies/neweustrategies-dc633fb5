@@ -10,11 +10,11 @@
 
 /** Wartości domyślne prezentacji - te same liczby siedzą w `WIDGET_SCHEMAS`. */
 export const COVER_OVERLAY_CARD_DEFAULTS = {
-  /** `from-gray-900/50` ze wzorca (dół gradientu). */
+  /** Dół gradientu, 50% jak we wzorcu. */
   overlayAlphaBottom: 0.5,
-  /** `to-gray-900/25` ze wzorca (góra gradientu). */
+  /** Góra gradientu, 25% jak we wzorcu. */
   overlayAlphaTop: 0.25,
-  /** `pt-32 sm:pt-48 lg:pt-64` -> jedna, sterowalna wysokość kadru. */
+  /** Jedna, sterowalna wysokość kadru zamiast trzech progów odstępu ze wzorca. */
   mediaMinHeight: 256,
   /** Platformowe 6 px zamiast `rounded-lg` - patrz komentarz molekuły. */
   radius: 6,

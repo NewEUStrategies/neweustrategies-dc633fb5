@@ -72,7 +72,7 @@ export function MediaUsageList({ isLoading, error, items, truncated }: MediaUsag
                 {it.where.map((a) => (
                   <span
                     key={a}
-                    className="text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground uppercase tracking-wide"
+                    className="text-[9px] px-1.5 py-0.5 rounded-[6px] bg-muted text-muted-foreground uppercase tracking-wide"
                   >
                     {areaLabel(a)}
                   </span>

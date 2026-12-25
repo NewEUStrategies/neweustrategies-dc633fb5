@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 
 /**
  * Unified platform input.
@@ -23,6 +24,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         className={cn("input pointer-coarse:min-h-11", className)}
         ref={ref}
         {...props}
+        aria-labelledby={useFieldLabel(props)}
       />
     );
   },

@@ -33,6 +33,7 @@ describe("StepListView", () => {
   const items: Json[] = [
     { title: "Rejestracja", description: "<p>Załóż <b>konto</b></p>" },
     { description: "bez tytułu" },
+    { title: "", description: "" },
     { title: "Płatność" },
   ];
   /** [numer, reszta tekstu kroku] w kolejności listy (numer to pierwszy węzeł). */
@@ -45,7 +46,7 @@ describe("StepListView", () => {
       });
 
   it.each(["vertical", "horizontal"] as const)(
-    "%s: numeracja ciągła po pominięciu kroku bez tytułu, opis jako tekst",
+    "%s: numeracja ciągła po pominięciu pustego kroku, opis jako tekst",
     (orientation) => {
       const { container } = render(
         <StepListView title="Jak to działa" items={items} orientation={orientation} />,
@@ -53,17 +54,17 @@ describe("StepListView", () => {
       expect(screen.getByRole("heading", { name: "Jak to działa" })).toBeInTheDocument();
       expect(steps()).toEqual([
         ["1", "RejestracjaZałóż konto"],
-        ["2", "Płatność"],
+        ["2", "bez tytułu"],
+        ["3", "Płatność"],
       ]);
       expect(container.querySelector("b")).toBeNull();
-      expect(screen.queryByText("bez tytułu")).toBeNull();
     },
   );
 
   it("styl numeru „plain” nie zmienia numeracji; brak kroków = brak bloku", () => {
     const { container, rerender } = render(<StepListView items={items} numberStyle="plain" />);
-    expect(steps().map(([n]) => n)).toEqual(["1", "2"]);
-    rerender(<StepListView title="Pusto" items={[{ description: "x" }]} />);
+    expect(steps().map(([n]) => n)).toEqual(["1", "2", "3"]);
+    rerender(<StepListView title="Pusto" items={[{ title: "", description: "" }]} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -151,17 +152,23 @@ describe("BannerImageView", () => {
     expect(screen.getByText("Najważniejsze liczby")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pobierz" })).toHaveAttribute("href", "/raport");
     expect(overlay(container)).toBe("rgba(0,0,0,0.35)");
+    // Chromium: tylko ta para pozwala sekcji z proporcją urosnąć razem z tekstem.
+    expect(container.firstElementChild).toHaveClass("grid", "overflow-clip");
   });
 
   it("przyciemnienie przycięte do 0..90%, jasny motyw rozjaśnia; CTA bez adresu znika", () => {
-    const strong = render(<BannerImageView overlay={150} ctaLabel="Bez adresu" />);
+    const strong = render(<BannerImageView title="T" overlay={150} ctaLabel="Bez adresu" />);
     expect(overlay(strong.container)).toBe("rgba(0,0,0,0.9)");
     expect(screen.queryByRole("link")).toBeNull();
     // Bez obrazu - dekoracyjne tło, żadnego `<img>` bez źródła.
     expect(screen.queryByRole("img")).toBeNull();
     strong.unmount();
-    const light = render(<BannerImageView overlay={-10} theme="light" />);
+    const light = render(<BannerImageView title="T" overlay={-10} theme="light" />);
     expect(overlay(light.container)).toBe("rgba(255,255,255,0)");
+  });
+
+  it("przed wypełnieniem nie zostawia na stronie pustej ramki", () => {
+    expect(render(<BannerImageView title="" overlay={35} />).container).toBeEmptyDOMElement();
   });
 });
 
@@ -169,7 +176,7 @@ describe("VideoHeroView - treść i tło", () => {
   /** Krycie czarnej nakładki (jedyny element z inline `opacity`). */
   const dim = (root: HTMLElement) => (root.querySelector("[style]") as HTMLElement).style.opacity;
 
-  it("tytuł jako h1, podtytuł i CTA; przyciemnienie przycięte do 90%", () => {
+  it("tytuł jako h2 (H1 to tytuł wpisu), podtytuł i CTA; przyciemnienie przycięte do 90%", () => {
     const { container } = render(
       <VideoHeroView
         src="https://cdn/v.mp4"
@@ -182,7 +189,7 @@ describe("VideoHeroView - treść i tło", () => {
         autoplay={false}
       />,
     );
-    expect(screen.getByRole("heading", { level: 1, name: "Nowa Europa" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Nowa Europa" })).toBeInTheDocument();
     expect(screen.getByText("Analizy i strategie")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dołącz" })).toHaveAttribute("href", "/dolacz");
     expect(dim(container)).toBe("0.9");
@@ -201,5 +208,9 @@ describe("VideoHeroView - treść i tło", () => {
     const bare = render(<VideoHeroView title="Samo tło" ctaLabel="Bez adresu" />);
     expect(bare.container.querySelector("img, video")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("przed wypełnieniem nie zostawia na stronie pustej ramki", () => {
+    expect(render(<VideoHeroView title="" overlay={45} />).container).toBeEmptyDOMElement();
   });
 });

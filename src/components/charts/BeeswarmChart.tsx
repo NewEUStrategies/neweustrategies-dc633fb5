@@ -100,7 +100,6 @@ import {
 } from "@/lib/charts/kinds/beeswarm";
 import {
   CATEGORY_LABEL_MAX_CHARS,
-  CATEGORY_LABEL_MAX_WIDTH,
   FONT_AXIS,
   MIN_INNER_H,
   MIN_INNER_W,
@@ -111,7 +110,9 @@ import {
   valueTickTarget,
 } from "@/lib/charts/geometry";
 import { nearestPointInCloud, pointerToPlot, type PlotPoint } from "@/lib/charts/plot";
-import { estimateMaxLabelWidth } from "@/lib/charts/measureText";
+import { CHAR_WIDTH_RATIO } from "@/lib/charts/measureText";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
+import { labelColumnMax, lastTickPad, spacedTicks } from "@/lib/charts/pointLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -269,10 +270,8 @@ const READING_KEYS: Record<BeeswarmFormAdvice, string | null> = {
 
 /** Ucięcie etykiety grupy; pełną treść niesie `<title>`, bo sekcja 4 zabrania
  *  wielokropka bez podpowiedzi. */
-function clipLabel(label: string): string {
-  return label.length > CATEGORY_LABEL_MAX_CHARS
-    ? `${label.slice(0, CATEGORY_LABEL_MAX_CHARS - 1)}…`
-    : label;
+function clipLabel(label: string, maxChars: number): string {
+  return label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
 }
 
 export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: BeeswarmChartProps) {
@@ -287,6 +286,11 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
     onMount: true,
   });
   const [active, setActive] = useState<number | null>(null);
+  const textWidth = useTextWidth();
+  const tickWidth = useCallback(
+    (tick: number): number => textWidth(formatAxisTick(tick, lang), FONT_AXIS),
+    [textWidth, lang],
+  );
   const baseId = useId();
   const hintId = `${baseId}-hint`;
   const noteId = `${baseId}-note`;
@@ -309,20 +313,51 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
     // płac od zera zepchnęłoby cały rozkład w jeden pasek u prawej krawędzi.
     const scale = niceScale(extent.min, extent.max, valueTickTarget(height, true));
 
-    const labelW = estimateMaxLabelWidth(
-      probe.swarms.map((s) => clipLabel(s.label)),
-      FONT_AXIS,
-    );
-    // MIERZ, POTEM UKŁADAJ (sekcja 4): margines lewy wychodzi z szerokości
-    // podpisów, nie odwrotnie - inaczej nazwa grupy zostaje ucięta krawędzią
-    // płyty, a ucięta etykieta to wymaganie bezwzględne złamane.
-    const padLeft = Math.min(
-      CATEGORY_LABEL_MAX_WIDTH,
-      Math.max(PAD_LEFT_CATEGORY_MIN, labelW + PAD_SIDE),
-    );
-    const innerW = Math.max(MIN_INNER_W, width - padLeft - PAD_SIDE);
     const innerH = Math.max(MIN_INNER_H, height - PAD_TOP - PAD_BOTTOM);
     const bandH = probe.swarms.length > 0 ? innerH / probe.swarms.length : innerH;
+
+    // MIERZ, POTEM UKŁADAJ (sekcja 4): margines lewy wychodzi z szerokości
+    // podpisów, nie odwrotnie - inaczej nazwa grupy zostaje ucięta krawędzią
+    // płyty, a ucięta etykieta to wymaganie bezwzględne złamane. Stoją w nim
+    // nazwy rojów, ich liczebności i nazwa osi przed pierwszą liczbą podziałki.
+    const widest = (texts: string[]): number =>
+      Math.max(0, ...texts.map((text) => textWidth(text, FONT_AXIS, 600)));
+    const maxPad = labelColumnMax(width);
+    const maxChars = Math.max(
+      3,
+      Math.min(
+        CATEGORY_LABEL_MAX_CHARS,
+        Math.floor((maxPad - LABEL_GAP_PX) / (FONT_AXIS * CHAR_WIDTH_RATIO)),
+      ),
+    );
+    const twoLines = bandH >= CAPTION_TWO_LINE_MIN_PX;
+    const names = probe.swarms.map((s) => {
+      const name = clipLabel(s.label, maxChars);
+      return twoLines ? name : `${name} (${formatChartValue(s.n, lang, "")})`;
+    });
+    // „Obserwacje 24", dopóki rysunkowi zostaje cztery piąte szerokości;
+    // na telefonie i w kolumnie „n = 24".
+    const longCounts = probe.swarms.map(
+      (s) => `${t("beeswarm.summary.n")} ${formatChartValue(s.n, lang, "")}`,
+    );
+    const counts =
+      widest(longCounts) + PAD_SIDE <= width / 5
+        ? longCounts
+        : probe.swarms.map((s) =>
+            t("caption.sampleSize", { count: formatChartValue(s.n, lang, "") }),
+          );
+    const axisName = clipLabel(t("beeswarm.axis.value"), maxChars);
+    const firstTickHalf = tickWidth(scale.ticks[0]) / 2;
+    const padLeft = Math.min(
+      maxPad,
+      Math.max(
+        PAD_LEFT_CATEGORY_MIN,
+        widest(twoLines ? [...names, ...counts] : names) + PAD_SIDE,
+        widest([axisName]) + LABEL_GAP_PX + firstTickHalf,
+      ),
+    );
+    const padRight = lastTickPad(tickWidth(scale.ticks[scale.ticks.length - 1]), width);
+    const innerW = Math.max(MIN_INNER_W, width - padLeft - padRight);
 
     const przelicz = (r: number): BeeswarmModel =>
       beeswarmModelFromConfig(config, {
@@ -400,15 +435,18 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
       padLeft,
       innerW,
       innerH,
-      bandH,
       along,
       dots,
       plotPoints: dots.map((d) => d.plot),
+      twoLines,
+      names,
+      counts,
+      axisName,
+      axisNameX: Math.min(padLeft, along(scale.ticks[0]) - firstTickHalf) - LABEL_GAP_PX,
     };
-  }, [config, height, width]);
+  }, [config, height, width, lang, t, textWidth, tickWidth]);
 
-  const { model, scale, radius, padLeft, innerW, innerH, bandH, along, dots, plotPoints } =
-    geometry;
+  const { model, scale, radius, padLeft, innerW, innerH, along, dots, plotPoints } = geometry;
 
   // `useTapAwayDismiss` MUSI stać przed jakimkolwiek wczesnym wyjściem - hooki
   // nie mogą się warunkowo pomijać, a wyjście "brak obserwacji" jest niżej.
@@ -674,7 +712,7 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
             strokeWidth={1}
           />
 
-          {scale.ticks.map((tick) => (
+          {spacedTicks(scale.ticks, tickWidth, along(scale.max) - along(scale.min)).map((tick) => (
             <text
               key={tick}
               x={along(tick)}
@@ -693,14 +731,14 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
               musi być nazwana na rysunku - inaczej czytelnik zrzutu ekranu
               wie tylko, że coś rośnie w prawo. */}
           <text
-            x={padLeft - LABEL_GAP_PX}
+            x={geometry.axisNameX}
             y={PAD_TOP + innerH + 16}
             textAnchor="end"
             fontSize={FONT_AXIS}
             fill="var(--chart-ink3)"
             className="neh-bee-axis"
           >
-            {clipLabel(t("beeswarm.axis.value"))}
+            {geometry.axisName}
             <title>{t("beeswarm.axis.value")}</title>
           </text>
 
@@ -708,11 +746,9 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
               (sekcja 8) i musi stać przy grupie, a nie tylko w podpisie pod
               całym wykresem: przy dwóch rojach o różnej liczebności jedno
               wspólne `n` mówiłoby o próbie, której nie ma. */}
-          {model.swarms.map((s) => {
+          {model.swarms.map((s, i) => {
             const cy = px(PAD_TOP + s.center * innerH, PAD_TOP + innerH / 2);
-            const dwuwiersz = bandH >= CAPTION_TWO_LINE_MIN_PX;
-            const licznosc = formatChartValue(s.n, lang, "");
-            const nazwa = clipLabel(s.label);
+            const dwuwiersz = geometry.twoLines;
             return (
               <g key={s.index}>
                 <text
@@ -723,8 +759,8 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
                   fill="var(--foreground)"
                   className={dwuwiersz ? "neh-bee-label" : "neh-bee-label neh-bee-n tabular-nums"}
                 >
-                  {dwuwiersz ? nazwa : `${nazwa} (${licznosc})`}
-                  <title>{`${s.label}. ${t("beeswarm.summary.n")} ${licznosc}`}</title>
+                  {geometry.names[i]}
+                  <title>{`${s.label}. ${t("beeswarm.summary.n")} ${formatChartValue(s.n, lang, "")}`}</title>
                 </text>
                 {dwuwiersz && (
                   <text
@@ -735,7 +771,7 @@ export function BeeswarmChart({ config, lang, ariaLabel: nazwaZadana }: Beeswarm
                     fill="var(--chart-ink3)"
                     className="neh-bee-n tabular-nums"
                   >
-                    {`${t("beeswarm.summary.n")} ${licznosc}`}
+                    {geometry.counts[i]}
                   </text>
                 )}
               </g>

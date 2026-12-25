@@ -2,10 +2,13 @@
 // real WidgetView (which also exercises the wrap/style/animation layer) and
 // asserts the actual DOM each widget produces: tags, sanitisation, link
 // safety, i18n fallback and the major per-widget variant branches.
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { parseCssRules } from "@/test/cssRules";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
+import { FILL_COLUMN_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
 import { __openMotionGateForTests, __resetMotionGateForTests } from "@/lib/performance/motionGate";
 import type {
   WidgetNode,
@@ -136,10 +139,41 @@ describe("heading", () => {
     expect(container.textContent).toContain("TylkoPL");
   });
 
+  // Rozmiar stoi w stylu elementu, bo klasa rozmiaru przegrywa z regułami
+  // nagłówków z arkusza: „duży", „bardzo duży" i „największy" były równe.
+  it("każda pozycja pola „Rozmiar” daje większy nagłówek niż poprzednia", () => {
+    const theme: Record<string, number> = { h1: 44, h2: 34, h3: 26, h5: 18 };
+    const sizes = ["sm", "md", "lg", "xl", "display"].map((sizePreset) => {
+      const { container, unmount } = renderNode("heading", { text_pl: "Rozmiar", sizePreset });
+      const { style } = container.querySelector("h2")!;
+      expect(style.getPropertyValue("--cms-heading-size")).toBe(style.fontSize);
+      const [, level, times = "1"] = /var\(--fs-(h\d), \d+px\)(?: \* ([\d.]+))?/.exec(
+        style.fontSize,
+      )!;
+      unmount();
+      return theme[level] * Number(times);
+    });
+    expect(sizes).toEqual([...new Set(sizes)].sort((a, b) => a - b));
+  });
+
+  // Tytuły widgetów miały na telefonie 20-23 px zamiast 12-18 px z komputera,
+  // a rozmiary z motywu nie działały.
+  it("telefon zmniejsza tylko rozmiar wybrany w widgecie „Nagłówek”", () => {
+    const limits = parseCssRules(readFileSync("src/styles.css", "utf8")).filter(
+      ({ declarations }) => /vw/.test(declarations.get("font-size") ?? ""),
+    );
+    const headings = limits
+      .flatMap(({ selectors }) => selectors)
+      .filter((s) => / h[1-3]\b/.test(s));
+    expect(headings).toHaveLength(6);
+    for (const selector of headings) expect(selector).toContain('[style*="--cms-heading-size"]');
+  });
+
   it("supports a custom pixel size + weight", () => {
     const { container } = renderNode("heading", { text_pl: "Big", sizePx: 48, titleWeight: "800" });
     const h = container.querySelector("h2");
-    expect(h?.getAttribute("style")).toContain("48px");
+    expect(h?.style.fontSize).toBe("48px");
+    expect(h?.style.getPropertyValue("--cms-heading-size")).toBe("48px");
   });
 });
 
@@ -160,13 +194,22 @@ describe("text", () => {
     });
     expect(container.textContent).toContain("Kolumny");
   });
+
+  // Klasa podpina limit kolumn z arkusza: trzy kolumny na telefonie miały po 100 px.
+  it.each([
+    [1, 0],
+    [3, 1],
+  ])("%i kolumn(y): limit kolumn na telefonie %i raz(y)", (columns, count) => {
+    const { container } = renderNode("text", { html_pl: "<p>Kolumny</p>", columns });
+    expect(container.querySelectorAll(".cms-text-columns")).toHaveLength(count);
+  });
 });
 
 describe("button", () => {
-  it("neutralizes javascript: hrefs to the safe fallback", () => {
-    renderNode("button", { label_pl: "Klik", href: "javascript:alert(1)" });
-    const link = screen.getByRole("link", { name: /Klik/ });
-    expect(link.getAttribute("href")?.toLowerCase().startsWith("javascript")).toBe(false);
+  it.each(["javascript:alert(1)", "#", ""])("adres %j nie tworzy linku", (href) => {
+    renderNode("button", { label_pl: "Klik", href });
+    expect(screen.getByText("Klik")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("keeps a safe href and opens external targets with rel=noopener", () => {
@@ -461,14 +504,14 @@ describe("video", () => {
     );
   });
 
-  it("shows a placeholder when no url is set", () => {
+  it("shows readers nothing when no url is set", () => {
     const { container } = renderNode("video", { url: "" });
-    expect(container.textContent).toContain("brak wideo");
+    expect(container.textContent).toBe("");
   });
 });
 
 describe("gallery", () => {
-  it("renders images across layout variants and a placeholder when empty", () => {
+  it("renders images across layout variants and shows readers nothing when empty", () => {
     for (const variant of ["grid", "carousel", "masonry", "polaroid"]) {
       const { container } = renderNode("gallery", {
         images: ["https://cdn.example.com/a.jpg", "https://cdn.example.com/b.jpg"],
@@ -479,7 +522,7 @@ describe("gallery", () => {
       expect(container.querySelectorAll("img").length).toBeGreaterThan(0);
     }
     const { container: empty } = renderNode("gallery", { images: [] });
-    expect(empty.textContent).toContain("brak zdjęć");
+    expect(empty.textContent).toBe("");
   });
 });
 
@@ -541,6 +584,21 @@ describe("section-label", () => {
   });
 });
 
+describe("section-label z wybranym wyrównaniem", () => {
+  // Etykieta zagęszcza się według własnej szerokości, a kontener zapytań w ramce zwiniętej do
+  // treści miał zero pikseli: widać było same kreski, a przy wyrównaniu do prawej nic.
+  const box = (style?: WidgetNode["style"]) => {
+    const { container } = renderNode("section-label", { label_pl: "Najnowsze" }, { style });
+    const frame = container.querySelector<HTMLElement>("[data-w-id]");
+    return [frame?.style.containerType, frame?.innerHTML.includes("--nes-label-box: normal")];
+  };
+
+  it("szerokość mierzy ramka, a bez wyrównania sama etykieta", () => {
+    expect(box({ align: { desktop: "right" } })).toEqual(["inline-size", true]);
+    expect(box()).toEqual(["", false]);
+  });
+});
+
 describe("hot-topic-bar", () => {
   it("renders badge + title linking to the target", () => {
     const { container } = renderNode("hot-topic-bar", {
@@ -550,6 +608,97 @@ describe("hot-topic-bar", () => {
       iconName: "Flame",
     });
     expect(container.textContent).toContain("Temat dnia");
+  });
+});
+
+describe("widget bez własnej szerokości wypełnia kolumnę", () => {
+  // Treść ramki jest wyśrodkowana i zwinięta do zawartości. Kadr o proporcjach,
+  // siatka i mapa zawartości nie mają, więc miały zero pikseli szerokości.
+  const TYPES = [
+    // zmieniają rozmiar w użyciu
+    "accordion",
+    "feature-methodology",
+    "feature-corridor-map",
+    "meeting-booking",
+    "onboarding-form",
+    "tabs",
+    // liczą kafelki z szerokości kolumny
+    "event-list",
+    "event-schedule",
+    "event-sponsors",
+    "podcast-latest",
+    "post-list",
+    "pricing",
+    "speakers",
+    "tailored-must-reads",
+    "team-member-grid",
+    // nie mają własnej szerokości
+    "chart",
+    "circular-carousel",
+    "data-map",
+    "feature-network",
+    "feature-sankey",
+    "gallery",
+    "interactive-circle",
+    "map",
+    "post-cover",
+    "progress-carousel",
+    "team-member",
+    "video",
+    "web-stories-carousel",
+    "world-map",
+  ] as const;
+
+  it("lista typów jest pełna", () => {
+    expect([...FILL_COLUMN_WIDGETS].sort()).toEqual([...TYPES].sort());
+  });
+
+  it.each(TYPES)("%s bez wyrównania", (type) => {
+    const { container } = renderNode(type, {});
+    const shell = container.querySelector<HTMLElement>("[data-w-id]");
+    expect(shell?.style.alignItems).toBe("stretch");
+  });
+
+  it.each(TYPES)("%s z wyrównaniem do środka", (type) => {
+    const { container } = renderNode(type, {}, { style: { align: { desktop: "center" } } });
+    const content = container.querySelector<HTMLElement>("[data-w-id] > div");
+    expect(content?.style.width).toBe("100%");
+  });
+
+  it.each(TYPES)("%s w powłoce o ograniczonej szerokości", (type) => {
+    const { container } = renderNode(
+      type,
+      {},
+      { advanced: { contentMaxWidth: 480, contentAlign: "end" } },
+    );
+    const inner = container.querySelector<HTMLElement>("[data-w-id] > div");
+    expect(inner?.style.maxWidth).toBe("480px");
+    expect(inner?.style.marginLeft).toBe("auto");
+    // Wyrównanie przesuwa powłokę; treść w środku zostaje na jej całej szerokości.
+    expect(inner?.style.alignItems).toBe("");
+  });
+
+  it("napisy i przyciski dalej mają szerokość treści", () => {
+    const { container } = renderNode("heading", { text_pl: "Tytuł" });
+    const shell = container.querySelector<HTMLElement>("[data-w-id]");
+    expect(shell?.style.alignItems).toBe("var(--nes-col-align, center)");
+  });
+
+  // Lista ocen, formularz czy wezwanie do działania miały szerokość najdłuższego
+  // napisu, więc te same widgety w sąsiednich kolumnach nie były równe.
+  describe.each(["rated-list", "cta", "contact-form"] as const)("%s", (type) => {
+    it("bez wyrównania zajmuje całą kolumnę, chyba że wyrównuje ją kolumna", () => {
+      const { container } = renderNode(type, {});
+      const shell = container.querySelector<HTMLElement>("[data-w-id]");
+      expect(shell?.style.alignItems).toBe("var(--nes-col-align, stretch)");
+    });
+
+    it("z wyrównaniem zwęża się do treści i przesuwa", () => {
+      const { container } = renderNode(type, {}, { style: { align: { desktop: "right" } } });
+      const content = container.querySelector<HTMLElement>("[data-w-id] > div");
+      expect(content?.style.alignSelf).toBe("flex-end");
+      expect(content?.style.width).toBe("auto");
+    });
   });
 });
 
@@ -568,6 +717,20 @@ describe("accordion / testimonial / pricing (rich blocks)", () => {
       role_pl: "CEO",
     });
     expect(container.textContent).toContain("Świetne narzędzie.");
+    expect(container.textContent).toContain("Anna");
+  });
+
+  it("cytat zachowuje formatowanie z edytora, a znaczniki nie są treścią", () => {
+    const { container } = renderNode("testimonial", {
+      quote_pl: "<p>Cytat z <strong>pogrubieniem</strong></p>",
+    });
+    const quote = container.querySelector("blockquote");
+    expect(quote?.innerHTML).toBe('<p>"Cytat z <strong>pogrubieniem</strong>"</p>');
+  });
+
+  it("opinia bez cytatu nie zostawia pustego cudzysłowu", () => {
+    const { container } = renderNode("testimonial", { quote_pl: "<p></p>", author: "Anna" });
+    expect(container.querySelector("blockquote")).toBeNull();
     expect(container.textContent).toContain("Anna");
   });
 
@@ -596,6 +759,10 @@ describe("accordion / testimonial / pricing (rich blocks)", () => {
     });
     expect(container.textContent).toContain("Start");
     expect(container.textContent).toContain("Pro");
+    // Dwa plany w trzech kolumnach zostawiały puste miejsce z boku.
+    expect(container.querySelector<HTMLElement>(".grid")?.style.gridTemplateColumns).toContain(
+      "100% / 2 ",
+    );
   });
 });
 
@@ -611,6 +778,55 @@ describe("cta", () => {
       });
       expect(container.textContent).toContain("Działajmy");
     }
+  });
+});
+
+describe("samo tło bez koloru napisu", () => {
+  // Napis miał stały kolor wariantu, więc na wybranym tle bywał niewidoczny.
+  it.each([
+    ["button", { label_pl: "NAPIS", variant: "primary", btnBgColor: "#101010" }, "#ffffff"],
+    ["button", { label_pl: "NAPIS", variant: "outline", btnBgColor: "#ffffff" }, "#000000"],
+    ["button", { label_pl: "NAPIS", variant: "primary", btnBgColor: "#ffffff" }, ""],
+    ["cta", { title_pl: "T", cta_pl: "NAPIS", href: "/a", ctaBtnBg: "#ffffff" }, "#000000"],
+    ["dark-featured-card", { title_pl: "T", badge_pl: "NAPIS", badgeBg: "#ffffff" }, "#000000"],
+    [
+      "interactive-circle",
+      { items: [{ label_pl: "a" }, { label_pl: "NAPIS" }], itemBg: "#ffffff" },
+      "#000000",
+    ],
+  ] as [WidgetType, WidgetContent, string][])("%s %o", (type, content, ink) => {
+    renderNode(type, content);
+    expect(screen.getByText("NAPIS").style.color).toBe(ink);
+  });
+
+  it("wybrany kolor napisu wygrywa", () => {
+    renderNode("button", { label_pl: "NAPIS", btnBgColor: "#101010", btnTextColor: "#c02040" });
+    expect(screen.getByText("NAPIS").style.color).toMatch(/#c02040|rgb\(192, 32, 64\)/);
+  });
+});
+
+describe("przycisk wezwania do działania", () => {
+  const button = (content: WidgetContent, editable = false) => {
+    renderNode(
+      "cta",
+      { title_pl: "Tytuł", cta_pl: "Kontakt", href: "/a", ...content },
+      { editable },
+    );
+    return screen.getByText("Kontakt");
+  };
+
+  // Rozciągnięty na cały wiersz ściskał tytuł do kolumny po jednym słowie.
+  it("ma na komputerze szerokość napisu i nie daje się ścisnąć", () => {
+    const classes = [...button({}).classList];
+    expect(classes).toEqual(expect.arrayContaining(["sm:w-auto", "sm:shrink-0"]));
+    expect(classes).not.toContain("h-full");
+  });
+
+  it("wypełnia opakowanie o wybranej szerokości", () => {
+    const link = button({ ctaWidthPx: 240 });
+    expect([...link.classList]).toEqual(expect.arrayContaining(["w-full", "h-full"]));
+    expect(link.parentElement?.style.width).toBe("240px");
+    expect(link.parentElement?.style.flexShrink).toBe("0");
   });
 });
 
@@ -653,6 +869,29 @@ describe("newsletter (static variants)", () => {
 });
 
 describe("WidgetView style + advanced layers", () => {
+  // Kolor tekstu wpisany wprost każdemu elementowi obejmował też okrąg w ikonie,
+  // więc lupa z osobnym kolorem ikony miała uchwyt w jednym kolorze, a szkło w drugim.
+  it("kolor tekstu idzie z ramki dziedziczeniem, więc cała ikona ma swój kolor", () => {
+    const { container } = renderNode(
+      "icon",
+      { name: "search" },
+      { style: { textColor: "#ff0000", iconColor: "#0000ff" } },
+    );
+    const rules = parseCssRules(
+      [...container.querySelectorAll("style")].map((style) => style.textContent).join("\n"),
+    ).filter((rule) => rule.declarations.has("color"));
+    const icon = container.querySelector("svg")!;
+    const shapes = [...icon.children];
+    expect(shapes.some((shape) => shape.tagName.toLowerCase() === "circle")).toBe(true);
+    const colorsOf = (element: Element) =>
+      rules
+        .filter((rule) => rule.selectors.some((selector) => element.matches(selector)))
+        .map((rule) => rule.declarations.get("color"));
+    expect(colorsOf(icon)).toContain("#0000ff !important");
+    for (const shape of shapes) expect(colorsOf(shape)).not.toContain("#ff0000 !important");
+    expect(colorsOf(container.querySelector("[data-w-id]")!)).toContain("#ff0000 !important");
+  });
+
   it("applies id/class, scoped css, color overrides, typography and motion", () => {
     const { container } = renderNode(
       "heading",

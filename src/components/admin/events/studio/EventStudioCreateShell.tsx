@@ -98,7 +98,7 @@ export function EventStudioCreateShell({
             </p>
             <span
               aria-current="page"
-              className="flex items-center rounded-md bg-brand/10 px-2 py-1.5 text-[13px] font-medium text-brand"
+              className="flex items-center rounded-[6px] bg-brand/10 px-2 py-1.5 text-[13px] font-medium text-brand"
             >
               {t("adminEvents.studio.sections.general")}
             </span>

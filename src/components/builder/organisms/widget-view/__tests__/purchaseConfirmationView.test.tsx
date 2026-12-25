@@ -4,12 +4,13 @@
 // karcie + błąd -> toast), deterministyczny podgląd w builderze oraz przełącz-
 // niki treści widgetu (portal/orders/reference/secure/CTA własne).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
 const state = vi.hoisted(() => ({
   session: null as null | { user: { id: string } },
+  authLoading: false,
   subscription: null as unknown,
   orders: [] as unknown[],
   portalResult: {} as { url?: string; overviewUrl?: string },
@@ -28,9 +29,10 @@ vi.mock("@tanstack/react-router", async (orig) => {
     ...actual,
     Link: ({
       to,
+      search: _search,
       children,
       ...rest
-    }: { to?: unknown; children?: unknown } & Record<string, unknown>) => (
+    }: { to?: unknown; search?: unknown; children?: unknown } & Record<string, unknown>) => (
       <a href={typeof to === "string" ? to : "#"} {...rest}>
         {children as never}
       </a>
@@ -38,7 +40,7 @@ vi.mock("@tanstack/react-router", async (orig) => {
   };
 });
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ session: state.session }),
+  useAuth: () => ({ session: state.session, loading: state.authLoading }),
 }));
 vi.mock("@/lib/billing/subscriptionQueries", () => ({
   fetchMyStripeSubscription: async () => state.subscription,
@@ -95,6 +97,7 @@ const paidOrder = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   state.session = null;
+  state.authLoading = false;
   state.subscription = null;
   state.orders = [];
   state.portalResult = {};
@@ -105,10 +108,45 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("PurchaseConfirmationView - stany danych", () => {
-  it("asks anonymous visitors to sign in and hides access details", () => {
-    renderView();
-    expect(screen.getByText("Zaloguj się, aby zobaczyć szczegóły dostępu.")).toBeInTheDocument();
+  it("gość widzi prośbę o zalogowanie, a nie podziękowanie i aktywny dostęp", () => {
+    renderView({ heading_pl: "Dzięki!", body_pl: "Masz dostęp." });
+    expect(screen.getByText("Zaloguj się, aby zobaczyć swój zakup")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
+    expect(document.body.textContent).not.toMatch(/Dzięki|Masz dostęp|Dostęp jest już aktywny/);
     expect(screen.queryByText("Dostęp")).not.toBeInTheDocument();
+    expect(screen.queryByText("Historia zamówień")).not.toBeInTheDocument();
+  });
+
+  it("dopóki nie wiadomo, kto czyta, strona niczego nie obiecuje", () => {
+    state.authLoading = true;
+    renderView();
+    expect(screen.getByText("Sprawdzamy Twój zakup")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/aktywny|Zaloguj/);
+  });
+
+  it("płatność w toku to nie aktywny dostęp, a teksty stanu są edytowalne", async () => {
+    state.session = { user: { id: "u1" } };
+    state.orders = [paidOrder({ status: "processing" })];
+    renderView({ pendingHeading_pl: "Chwila cierpliwości", heading_pl: "Dzięki!" });
+    expect(await screen.findByText("Chwila cierpliwości")).toBeInTheDocument();
+    expect(screen.queryByText("Dzięki!")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Dostęp do|bezterminowy/)).not.toBeInTheDocument();
+  });
+
+  it("dostęp pojawia się sam, gdy operator potwierdzi płatność", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      state.session = { user: { id: "u1" } };
+      renderView();
+      await screen.findByText("Czekamy na potwierdzenie płatności");
+      state.orders = [paidOrder()];
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(await screen.findByText("Dziękujemy za zakup")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the renewing subscription with date, days-left and reference", async () => {
@@ -149,7 +187,8 @@ describe("PurchaseConfirmationView - stany danych", () => {
   it("shows the pending-payment panel when no purchase is resolvable yet", async () => {
     state.session = { user: { id: "u1" } };
     renderView();
-    expect(await screen.findByText("Potwierdzamy płatność")).toBeInTheDocument();
+    expect(await screen.findByText("Czekamy na potwierdzenie płatności")).toBeInTheDocument();
+    expect(screen.queryByText(/Dostęp jest już aktywny/)).not.toBeInTheDocument();
   });
 });
 
@@ -250,13 +289,14 @@ describe("PurchaseConfirmationView - builder i przełączniki treści", () => {
     expect(screen.queryByText(/Metoda płatności, faktury/)).not.toBeInTheDocument();
   });
 
-  it("hides the secure note on demand and masks the reference", async () => {
+  it("hides the secure note and the whole reference row on demand", async () => {
     state.session = { user: { id: "u1" } };
     state.orders = [paidOrder()];
     renderView({ showSecureNote: "0", showReference: "0" });
 
     expect(await screen.findByText("Zakup jednorazowy")).toBeInTheDocument();
-    expect(screen.getByText("-")).toBeInTheDocument();
+    expect(screen.queryByText("Numer transakcji")).not.toBeInTheDocument();
+    expect(screen.queryByText("-")).not.toBeInTheDocument();
     expect(screen.queryByText(/certyfikowany operator/)).not.toBeInTheDocument();
   });
 });

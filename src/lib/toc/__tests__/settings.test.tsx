@@ -213,9 +213,9 @@ describe("extractHeadingsFromBlocks - nagłówki z dokumentu blokowego", () => {
     expect(items[0].text).toBe("Sekcja");
   });
 
-  it("zachowuje kolejność dokumentu i poziomy", () => {
+  it("zachowuje kolejność dokumentu i poziomy, które nagłówki mają na stronie (H2-H5)", () => {
     const items = extractHeadingsFromBlocks(headingLadderDoc());
-    expect(items.map((i) => i.level)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(items.map((i) => i.level)).toEqual([2, 2, 3, 4, 5, 5]);
     expect(items[0].text).toBe("Tytuł główny");
   });
 
@@ -230,11 +230,9 @@ describe("extractHeadingsFromBlocks - nagłówki z dokumentu blokowego", () => {
     expect(items[0].text).toBe("Realny");
   });
 
-  it("poziom poza 1..6 jest przycinany do zakresu", () => {
+  it("poziom spoza zakresu jest przycinany tak samo jak na stronie", () => {
     const doc = blocksDoc(headingBlock(0, "Za nisko"), headingBlock(9, "Za wysoko"));
-    const items = extractHeadingsFromBlocks(doc);
-    expect(items[0].level).toBe(1);
-    expect(items[1].level).toBe(6);
+    expect(extractHeadingsFromBlocks(doc).map((i) => i.level)).toEqual([2, 5]);
   });
 
   it("brak pola `level` degraduje do H2, nie do NaN", () => {
@@ -287,7 +285,7 @@ describe("countHeadings / countPostHeadings", () => {
   it("liczy per poziom i sumuje", () => {
     const counts = countHeadings(extractHeadingsFromBlocks(headingLadderDoc()));
     expect(counts.total).toBe(6);
-    expect(counts).toMatchObject({ h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1 });
+    expect(counts).toMatchObject({ h1: 0, h2: 2, h3: 1, h4: 1, h5: 2, h6: 0 });
   });
 
   it("pusta lista daje zera na każdym poziomie", () => {

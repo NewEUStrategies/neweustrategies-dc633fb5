@@ -213,7 +213,7 @@ export function EventSpeakerCardDialog({
                     size="sm"
                     variant={previewLang === code ? "secondary" : "ghost"}
                     aria-pressed={previewLang === code}
-                    className="h-6 rounded-[6px] px-2 text-[11px]"
+                    className="h-6 px-2 text-[11px]"
                     onClick={() => setPreviewLang(code)}
                   >
                     {t(

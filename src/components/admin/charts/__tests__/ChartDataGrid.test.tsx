@@ -239,7 +239,9 @@ describe("kolory i seria wyróżniona", () => {
       .map((el) => el.style.background)
       .filter((c) => c !== "");
     expect(probki[0]).toBe(ROLE.acc);
-    expect(screen.getByText(/Kolory własne działają w palecie kategorialnej/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Własne kolory działają przy palecie „Osobny kolor każdej serii”/),
+    ).toBeInTheDocument();
   });
 
   it("pod paletą kategorialną kolor wybiera się z próbek, a wybór zapisuje slot serii", () => {

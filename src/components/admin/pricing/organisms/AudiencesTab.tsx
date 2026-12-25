@@ -166,7 +166,7 @@ export function AudiencesTab({
                   <span className="flex min-w-0 items-center gap-2">
                     <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     <span className="truncate font-mono text-sm">{audience.key}</span>
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal">
+                    <span className="shrink-0 rounded-[6px] bg-muted px-1.5 py-0.5 text-[11px] font-normal">
                       {ta("audiences.tiersCount", { count: assigned })}
                     </span>
                   </span>

@@ -11,11 +11,15 @@
 //  2. KOLORY SĄ PER TRYB - dokładnie jak w panelu widgetu.
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { ColumnNode, Mode } from "@/lib/builder/types";
 import { themedColorStyle } from "@/test/builder/panels";
 import { ColumnProperties } from "../ColumnProperties";
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -70,8 +74,14 @@ const field = (key: string) => screen.getByLabelText(`builder.columnProps.${key}
 
 describe("ColumnProperties - rozpiętość", () => {
   it("pokazuje rozpiętość bieżącego urządzenia", () => {
-    renderPanel(columnOf({ span: { desktop: 12, mobile: 6 } }), "mobile");
+    renderPanel(columnOf({ span: { desktop: 12, tablet: 6 } }), "tablet");
     expect((field("width") as HTMLInputElement).value).toBe("6");
+  });
+
+  it("na telefonie mówi, że kolumna zajmuje cały wiersz, zamiast pytać o szerokość", () => {
+    renderPanel(columnOf({ span: { desktop: 6, mobile: 4 } }), "mobile");
+    expect(screen.queryByLabelText("builder.columnProps.width")).toBeNull();
+    expect(screen.getByText("builder.columnProps.widthPhone")).toBeTruthy();
   });
 
   it("bez wartości dla urządzenia pokazuje desktopową", () => {
@@ -87,9 +97,9 @@ describe("ColumnProperties - rozpiętość", () => {
   });
 
   it("zapis rozpiętości nie rusza pozostałych urządzeń", () => {
-    const { node } = renderPanel(columnOf({ span: { desktop: 12, tablet: 6 } }), "mobile");
+    const { node } = renderPanel(columnOf({ span: { desktop: 12, mobile: 6 } }), "tablet");
     fireEvent.change(field("width"), { target: { value: "4" } });
-    expect(node()?.span).toEqual({ desktop: 12, tablet: 6, mobile: 4 });
+    expect(node()?.span).toEqual({ desktop: 12, mobile: 6, tablet: 4 });
   });
 
   it("rozpiętość jest klampowana do zakresu siatki", () => {
@@ -137,29 +147,38 @@ describe("ColumnProperties - wyrównanie zawartości", () => {
     expect(screen.getByText(`builder.columnProps.${key}`)).toBeInTheDocument();
   });
 
-  it("wybór wyrównania zapisuje się w stylu kolumny", () => {
-    const { seen } = renderPanel();
-    const buttons = screen
-      .getAllByRole("button")
-      .filter((b) => /builder.columnProps.(start|center|end|stretch)/.test(b.textContent ?? ""));
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const b of buttons) fireEvent.click(b);
-    expect(seen.length).toBeGreaterThan(0);
-    // Każde wyrównanie zapisuje wartość, nie `undefined` - inaczej kolumna
-    // cicho wracałaby do domyślnego układu.
-    for (const node of seen) expect(JSON.stringify(node.style ?? {})).not.toContain("undefined");
+  const option = (group: string, label: string) =>
+    within(screen.getByRole("group", { name: `builder.columnProps.${group}` })).getByRole(
+      "button",
+      { name: label },
+    );
+
+  it("bez wyboru zaznaczone jest „Auto”, a nie „Lewo” - treść stoi wtedy na środku", () => {
+    renderPanel();
+    expect(option("hAlign", "builder.common.autoAlign")).toHaveAttribute("aria-pressed", "true");
+    expect(option("hAlign", "builder.common.left")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("wyrównanie zapisuje się w kolumnie, a „Auto” je zdejmuje", () => {
+    const { node } = renderPanel();
+    fireEvent.click(option("hAlign", "builder.common.left"));
+    expect(node()?.contentAlign).toBe("start");
+    fireEvent.click(option("vAlign", "builder.common.bottom"));
+    expect(node()?.verticalAlign).toBe("end");
+    fireEvent.click(option("hAlign", "builder.common.autoAlign"));
+    expect(node()?.contentAlign).toBeUndefined();
   });
 });
 
 describe("ColumnProperties - zakładki i tryb", () => {
   it("startuje na zakładce układu", () => {
     renderPanel();
-    expect(tab("builder.columnProps.tabLayout")).toHaveAttribute("data-state", "active");
+    expect(tab("editorPanel.options.layout")).toHaveAttribute("data-state", "active");
   });
 
   it.each([
-    ["styl", "builder.columnProps.tabStyle"],
-    ["zaawansowane", "builder.columnProps.tabAdvanced"],
+    ["styl", "editorPanel.options.style"],
+    ["zaawansowane", "editorPanel.options.advanced"],
   ])("przełącza na zakładkę %s", (_label, key) => {
     renderPanel();
     fireEvent.click(tab(key));
@@ -170,8 +189,8 @@ describe("ColumnProperties - zakładki i tryb", () => {
     const { node } = renderPanel(
       columnOf({ style: themedColorStyle({ bgColor: { light: "#ffffff" } }) }),
     );
-    fireEvent.click(tab("builder.columnProps.tabStyle"));
-    const dark = screen.getByRole("button", { name: "builder.columnProps.modeDark" });
+    fireEvent.click(tab("editorPanel.options.style"));
+    const dark = screen.getByRole("button", { name: "editorPanel.context.dark" });
     fireEvent.click(dark);
     const colorInput = document.querySelector<HTMLInputElement>("input.font-mono");
     if (!colorInput) throw new Error("test: brak pola koloru");
@@ -185,7 +204,7 @@ describe("ColumnProperties - zakładki i tryb", () => {
         style: themedColorStyle({ bgColor: { light: "#ffffff", dark: "#000000" } }),
       }),
     );
-    fireEvent.click(tab("builder.columnProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     const reset = document.querySelector<HTMLButtonElement>(
       'button[title="builder.columnProps.resetGlobal"]',
     );
@@ -196,39 +215,37 @@ describe("ColumnProperties - zakładki i tryb", () => {
 
   it("bez nadpisania nie ma przycisku resetu", () => {
     renderPanel();
-    fireEvent.click(tab("builder.columnProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     expect(document.querySelector('button[title="builder.columnProps.resetGlobal"]')).toBeNull();
   });
 
-  it("zakładka stylu ma odstępy, wymiary i identyfikatory", () => {
+  it("zakładka stylu ma odstępy i zaokrąglenie", () => {
     const { node } = renderPanel();
-    fireEvent.click(tab("builder.columnProps.tabStyle"));
+    fireEvent.click(tab("editorPanel.options.style"));
     expect(screen.getByText("builder.columnProps.spacing")).toBeInTheDocument();
-    expect(screen.getByText("builder.columnProps.dimensions")).toBeInTheDocument();
-
-    const radius = screen.getByText("Border radius").parentElement?.querySelector("input");
-    if (!radius) throw new Error("test: brak pola promienia");
-    fireEvent.change(radius, { target: { value: "12px" } });
+    fireEvent.change(screen.getByLabelText("builder.widgetProps.radiusPx"), {
+      target: { value: "12px" },
+    });
     expect(JSON.stringify(node()?.style ?? {})).toContain("12px");
   });
 
   it("identyfikator HTML i klasa CSS zapisują się w węźle", () => {
     const { node } = renderPanel();
-    fireEvent.click(tab("builder.columnProps.tabAdvanced"));
-    expect(screen.getByText("builder.columnProps.identifiers")).toBeInTheDocument();
-    const htmlId = screen.getByText("HTML ID").parentElement?.querySelector("input");
-    const cssClass = screen.getByText("CSS class").parentElement?.querySelector("input");
-    if (!htmlId || !cssClass) throw new Error("test: brak pól identyfikatorów");
-    fireEvent.change(htmlId, { target: { value: "kolumna-hero" } });
-    fireEvent.change(cssClass, { target: { value: "moja-klasa" } });
+    fireEvent.click(tab("editorPanel.options.advanced"));
+    fireEvent.change(screen.getByLabelText("builder.widgetProps.htmlId"), {
+      target: { value: "kolumna-hero" },
+    });
+    fireEvent.change(screen.getByLabelText("builder.widgetProps.cssClass"), {
+      target: { value: "moja-klasa" },
+    });
     // Identyfikator i klasa idą do znacznika kolumny - to jedyny sposób, żeby
     // redakcja przypięła własny arkusz do konkretnej kolumny.
     const json = JSON.stringify(node() ?? {});
     expect(json).toContain("moja-klasa");
   });
 
-  it("etykieta urządzenia jedzie w nagłówku zakładki układu", () => {
+  it("panel mówi, dla którego urządzenia zapisuje układ", () => {
     renderPanel(columnOf(), "mobile");
-    expect(screen.getByText("builder.columnProps.editing(device=mobile)")).toBeInTheDocument();
+    expect(screen.getByText("editorPanel.context.mobile")).toBeInTheDocument();
   });
 });

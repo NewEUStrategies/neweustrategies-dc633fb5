@@ -36,6 +36,13 @@
       "source": "src/lib/builder/sliderVariants.tsx (arkusz `nes-slider-shared-v1`)"
     },
     {
+      "id": "css-typed-attr",
+      "type": "error",
+      "message": "^CSS: “order”: Parse Error\\.$",
+      "reason": "Fałszywy alarm silnika CSS vnu: `attr(width type(<number>))` (CSS Values and Units Level 5) przeglądarki z obsługą rozumieją, pozostałe pomijają całą regułę przez `@supports`. Walidator nie zna tego zapisu i zgłasza właściwość z warunku; `order` stoi z `attr()` tylko w tym jednym miejscu.",
+      "source": "src/components/ContentAreaStyle.tsx (limit wysokości obrazu)"
+    },
+    {
       "id": "css-view-transition-name",
       "type": "error",
       "message": "^CSS: “view-transition-name”: Property “view-transition-name” doesn't exist\\.$",

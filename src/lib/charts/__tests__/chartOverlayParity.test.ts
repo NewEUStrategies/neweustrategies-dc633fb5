@@ -20,6 +20,7 @@ import i18n from "@/lib/i18n";
 import "@/lib/i18n-charts-map";
 import "@/lib/i18n-map-editor";
 import "@/lib/i18n-chart-data-editor";
+import "@/lib/i18n-block-forms";
 
 const KORZENIE = ["chartsMap", "mapEditor", "chartEditor"] as const;
 const JEZYKI = ["pl", "en"] as const;
@@ -114,11 +115,17 @@ describe("nakładki PR2 - parytet PL/EN", () => {
 
 describe("nakładki PR2 - nazwy kanoniczne schematów i metod", () => {
   it.each(JEZYKI)("czytelnik i edytor mapy mówią tymi samymi nazwami (%s)", (jezyk) => {
-    for (const korzen of ["chartsMap", "mapEditor"] as const) {
-      const g = galaz(jezyk, korzen);
-      expect(g.schemes, `${korzen}.schemes (${jezyk})`).toEqual(KANON[jezyk].schemes);
-      expect(g.methods, `${korzen}.methods (${jezyk})`).toEqual(KANON[jezyk].methods);
-    }
+    const czytelnik = galaz(jezyk, "chartsMap");
+    expect(czytelnik.schemes).toEqual(KANON[jezyk].schemes);
+    expect(czytelnik.methods).toEqual(KANON[jezyk].methods);
+    expect(galaz(jezyk, "mapEditor").schemes).toEqual(KANON[jezyk].schemes);
+    // Lista metody w opcjach; CMS Elementor ma te same nazwy (`editorFieldParity`).
+    const { methodQuantiles, methodEqual, continuousScale } = galaz(jezyk, "blockForm");
+    const zWielkiej = (napis: string) => napis.charAt(0).toUpperCase() + napis.slice(1);
+    const { quantile, equal, continuous } = KANON[jezyk].methods;
+    expect([methodQuantiles, methodEqual, continuousScale]).toEqual(
+      [quantile, equal, continuous].map(zWielkiej),
+    );
   });
 
   it("kanon sam nie łamie zasady łącznika - test nie może przepuścić własnej pomyłki", () => {

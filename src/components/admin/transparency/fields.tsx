@@ -64,7 +64,6 @@ export function TextField({
         maxLength={maxLength}
         inputMode={inputMode}
         required={required}
-        className="h-9"
       />
     </FieldFrame>
   );
@@ -139,7 +138,6 @@ export function DateField({
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9"
       />
     </FieldFrame>
   );

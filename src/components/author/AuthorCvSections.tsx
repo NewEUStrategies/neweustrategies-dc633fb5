@@ -292,7 +292,7 @@ function SkillChip({
       title={title}
       aria-pressed={byMe}
       className={
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors " +
+        "inline-flex items-center gap-2 rounded-[6px] border px-3 py-1 text-sm transition-colors " +
         (byMe
           ? "border-brand bg-brand/10 text-brand"
           : "border-border bg-card hover:border-brand/60") +
@@ -353,7 +353,7 @@ function HobbiesSection({
         {items.map((h) => (
           <span
             key={h.id}
-            className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm"
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-muted px-3 py-1 text-sm"
           >
             {h.icon && <span aria-hidden>{h.icon}</span>}
             {h.label}

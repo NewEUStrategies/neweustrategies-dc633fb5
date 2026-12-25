@@ -1,5 +1,21 @@
 # Roadmap
 
+## Audyt widgetów i wspólny panel CMS Elementor i CMS Gutenberg, PR #567 (2026-12-24)
+
+- [x] Oba edytory mają jeden lewy panel: menu widgetów, opcje w zakładkach Treść, Styl i Zaawansowane oraz strukturę, z tymi samymi polami, nazwami i skrótami (`src/components/admin/editor-panel`).
+- [x] Audyt 98 widgetów i 101 typów bloków: 380 usterek, z czego 378 naprawionych i 2 naprawione częściowo. Lista, metoda i wyniki: `docs/AUDYT_WIDGETOW_ELEMENTOR_GUTENBERG_2026-12-22.md`.
+- [x] Kanwa obu edytorów pokazuje tekst tak jak strona: ten sam krój, rozmiar i odstępy, bez ucinania długich pól.
+- [x] Testy przechodzą po całych rejestrach obu edytorów: opcja musi zmieniać stronę, a wartość domyślna w panelu musi być tą, której używa strona.
+- [x] Nazwy, liczby i dymki na mapach, wykresach i diagramach są mierzone i nie nachodzą na siebie. Mapa świata pokazuje państwa, a mapy Europy mają otoczenie aż do krawędzi. Słowniczek, przypisy i panel wyszukiwarki mieszczą się na ekranie i działają z klawiatury.
+- [ ] Przed wdrożeniem obejrzeć najważniejsze strony. Zaczną działać ustawienia kolumn, sekcji i widgetów, które strona dotąd ignorowała, a rozmiary ustawione tylko w podglądzie telefonu lub tabletu przestaną zmieniać komputer (punkt 7 raportu). Tabele mają teraz odstępy między komórkami.
+- [ ] Przejrzeć ręcznie zapisane wcześniej karty autorów i zespołu: mogą nadal pokazywać prywatny adres e-mail.
+- [x] Przyciski i etykiety mają domyślnie zaokrąglenie 6 px, a pole i przycisk obok siebie jedną wysokość z ustawienia motywu (`--form-field-height`).
+- [ ] Wdrożyć migrację `0454_search_index_visible_text` (sekcja „Wdrożenie bazy” w PR). Bez niej wyszukiwarka nadal czyta ukryte bloki i treść z nieużywanego edytora.
+- [ ] Osobna migracja: wyzwalacz `contact_messages_to_lead`, który przy pustym imieniu czyści nazwisko w CRM.
+- [ ] Decyzje właściciela z punktu 7 raportu, przede wszystkim kontrast domyślnej palety: link `#FA9346` ma na białym tle 2,2:1.
+- [ ] Pierwsza strona po starcie serwera dosyła część widgetów na końcu dokumentu i przesuwa treść (mapa świata: CLS 0,0997). Rozszerzyć listę widgetów wczytywanych od razu albo zarezerwować im wysokość (`docs/performance/2026-10-01-first-visit-lcp-streaming.md`).
+- [ ] Odblokować budżet GitHub Actions: kontrole PR nie startują, więc wyniki w raporcie pochodzą z przebiegu lokalnego.
+
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)
 
 - [x] Lista uczestników i katalog giełdy spotkań pokazują ten sam zbiór osób: konto widoczne, bez wypisania się i bez blokady; Chatham House zamyka katalog giełdy (`20261222170000`).

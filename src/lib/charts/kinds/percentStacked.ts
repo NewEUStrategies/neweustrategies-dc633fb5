@@ -213,7 +213,7 @@ export const PERCENT_STACKED_MIN_BARS = 2;
  * Tolerancja sumy udziałów PODANYCH W DANYCH, w punktach procentowych.
  *
  * Ta sama liczba i to samo uzasadnienie co `SHARE_TOLERANCE_PP` w
- * `src/components/charts/pieModel.ts`: pół punktu jest granicą, poniżej której
+ * `src/lib/charts/pieModel.ts`: pół punktu jest granicą, poniżej której
  * mówimy o zaokrągleniu w arkuszu autora (trzy równe udziały podane jako 33,3
  * sumują się do 99,9), a powyżej - o brakującej albo podwójnie liczonej
  * kategorii. Stała jest tu POWTÓRZONA, nie zaimportowana, bo tamta mieszka

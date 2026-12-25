@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@/lib/i18n-admin-media";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { MediaThumbnail } from "../MediaThumbnail";
 import { MediaEmptyState } from "../MediaEmptyState";
 import type { MediaRow } from "../../types";

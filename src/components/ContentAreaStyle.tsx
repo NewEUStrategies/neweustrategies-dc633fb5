@@ -7,6 +7,8 @@ import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { defaultPostLayoutSettings, type PostLayoutSettings } from "@/lib/postLayouts";
 import { StyleSink } from "@/components/theme/StyleSink";
 import { useInteractionOrQuiet } from "@/lib/performance/interactionOrQuiet";
+import { safeWidgetColor } from "@/lib/builder/cssColor";
+import { ARTICLE_TEXT_ONLY } from "@/lib/theme/articleScope";
 
 /** Jedna instancja defaultów - `defaultPostLayoutSettings()` tworzy nowy obiekt. */
 const DEFAULT_SETTINGS: PostLayoutSettings = defaultPostLayoutSettings();
@@ -16,47 +18,60 @@ function num(px: number | null | undefined, fallback: string) {
 }
 
 /**
- * Odstęp między akapitami treści wpisu (`data-reading="article"` na
- * `.article-body`, `$.tsx`) - ta sama zmienna `--cms-paragraph-spacing` co
- * builder wyżej, więc jedna wartość z /admin/content-area rządzi oboma.
+ * Odstęp między blokami tekstu - we wpisie, na stronie CMS oraz w kolumnach i
+ * grupach (`cms-flow`). Jedna wartość z /admin/content-area
+ * (`--cms-paragraph-spacing`) rządzi akapitami, pozostałymi blokami
+ * (`.cms-block` w `styles.css`), builderem i kanwą.
  * `data-block-type` niosą tylko bloki `paragraph` i `html` (`div` bez
  * marginesu, `renderer/atoms.tsx`), więc odstęp stoi między sąsiednimi blokami
- * tekstu; pusty blok (`data-block-empty`: białe znaki, `&nbsp;`, `<br>`) znika
- * i nie dokłada drugiego odstępu. Widget `text` buildera: preflight zeruje
- * marginesy `<p>`. Komentarze CSS zostają tutaj, nie w szablonie - bramka wagi
- * dokumentu liczy bajty komentarzy w `<style>` (`inlineCssCommentBytes`).
+ * tekstu, także rozdzielonymi niewidoczną granicą zajawki z WordPressa; pusty
+ * blok (`data-block-empty`: białe znaki, `&nbsp;`, `<br>`) znika i nie dokłada
+ * drugiego odstępu. Widget `text` buildera: preflight zeruje marginesy `<p>`.
  */
-const ARTICLE_SPACING_CSS = `[data-reading="article"] .blocks-content > [data-block-type] + [data-block-type] { margin-top: var(--cms-paragraph-spacing); }
-[data-reading="article"] .blocks-content > [data-block-empty] { display: none; }
+const BLOCK_SPACING_CSS = `:is(.blocks-content, .cms-flow) > :is([data-block-type], .read-more, .page-break) + [data-block-type] { margin-top: var(--cms-paragraph-spacing); }
+.blocks-content [data-block-empty] { display: none; }
 [data-reading="article"] .cms-elementor-richtext > p:not(:last-child) { margin-bottom: var(--cms-paragraph-spacing); }`;
+
+/** Tekst formatowany wpisu i strony: bloki, akapit edytowany w kanwie, teksty widgetów. */
+const TEXT =
+  ":where(.article-body, .home-body) " +
+  ":is(.blocks-content, .ProseMirror, .cms-elementor-richtext, .cms-widget-richtext)";
+/** Przyciski, przypisy, karty i kafelki trzymają własny wygląd. */
+const LINK = `a:where(:not(.btn, [class*="button"], [class*="bg-"], [data-slot="button"], [data-footnote-backlink], sup a))${ARTICLE_TEXT_ONLY}`;
+/** Fragment z kolorem nadanym w edytorze tekstu. */
+const COLORED = `:is([style^="color:"], [style*=" color:"], [style*=";color:"]):not([data-own-color])`;
 
 /**
  * Budowa CSS wydzielona z ciała komponentu: `useMemo` przelicza ją tylko przy
  * zmianie wiersza ustawień, a nie przy każdym renderze korzenia aplikacji.
  */
 function contentAreaCss(s: PostLayoutSettings): string {
-  const linkColorLight = s.hyperlink_color || "var(--brand)";
-  const linkColorDark = s.hyperlink_color_dark || linkColorLight;
-  const underlineLight = s.underline_color || "currentColor";
-  const underlineDark = s.underline_color_dark || underlineLight;
-  const underlined = s.hyperlink_underline !== false;
-  const styleMap: Record<string, string> = { normal: "400", bold: "700", italic: "400" };
-  const linkWeight = styleMap[s.hyperlink_style] ?? "400";
-  const linkItalic = s.hyperlink_style === "italic" ? "italic" : "normal";
+  // Pusty kolor = „Link Color" z kolorów globalnych.
+  const linkLight = safeWidgetColor(s.hyperlink_color) || "var(--gc-link, var(--brand))";
+  const linkDark = safeWidgetColor(s.hyperlink_color_dark) || linkLight;
+  const underlineLight = safeWidgetColor(s.underline_color) || "currentColor";
+  const underlineDark = safeWidgetColor(s.underline_color_dark) || underlineLight;
+  const linkStyle = s.hyperlink_style || "normal";
+  const linkWeight = linkStyle.startsWith("bold") ? "600" : "inherit";
+  const linkSlant = linkStyle.endsWith("italic") ? "italic" : "inherit";
+  const linkLine = s.hyperlink_underline === false ? "none" : "underline";
 
-  // Cel: `.single-post-content` (klasa faktycznie renderowana przez
-  // ContentRenderer w treści wpisów) oraz `.post-content` (zapasowy alias
-  // używany m.in. w podglądach edytora). Bez tego zmiany z /admin/content-area
-  // nie miały efektu na produkcyjnym widoku wpisu.
+  // `.single-post-content` to treść HTML sprzed edytorów, `.post-content` - jej podgląd.
+  //
+  // Komentarze stoją tutaj, bo te w szablonie jechałyby w dokumencie do czytelnika:
+  // - obraz: klasa `object-*` znaczy, że wypełnia ramkę bloku (awatar, slajd, tło,
+  //   „przed/po”), a wymiary podaje sam blok;
+  // - `.cms-block-image`: obraz wyższy niż limit zwęża pole razem ze sobą, inaczej
+  //   atrybut `width` trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki
+  //   (pytanie o `attr()` z typem stoi na `order`: walidator HTML go nie zna i zgłasza
+  //   właściwość z warunku, więc wyjątek w raporcie zgodności obejmuje tylko tę regułę);
+  // - `.awpa-avatar`: zewnętrzne shortcode awatarów (np. WP Author Profile) nie
+  //   rozpychają układu;
+  // - odstęp mają tu tylko akapity: listy i cytaty biorą go z tokenów motywu
+  //   (`--sp-list`, `--sp-blockquote`), żeby nie było dwóch źródeł prawdy.
   const rules = `
-.post-content, .single-post-content {
-  --pc-link: ${linkColorLight};
-  --pc-underline: ${underlineLight};
-}
-.dark .post-content, .dark .single-post-content {
-  --pc-link: ${linkColorDark};
-  --pc-underline: ${underlineDark};
-}
+:root, .light { --pc-link: ${linkLight}; --pc-underline: ${underlineLight}; }
+.dark { --pc-link: ${linkDark}; --pc-underline: ${underlineDark}; }
 .post-content .alignwide,
 .post-content figure.wide,
 .post-content img.wide,
@@ -64,45 +79,38 @@ function contentAreaCss(s: PostLayoutSettings): string {
 .single-post-content figure.wide,
 .single-post-content figure.is-wide,
 .single-post-content img.wide { max-width: ${num(s.wide_align_max_width, "1600px")}; margin-left: auto; margin-right: auto; }
-.post-content img, .blocks-content img, .single-post-content img { max-width: 100%; height: auto; max-height: 50vh; }
-/* Zewnętrzne shortcode awatarów (np. WP Author Profile) nie powinny rozpychać
-   layoutu - ograniczamy je do standardowego rozmiaru avatara. */
-.blocks-content .awpa-avatar, .post-content .awpa-avatar, .single-post-content .awpa-avatar { max-width: 80px !important; max-height: 80px !important; }
-/* Tylko akapity - odstępy list i cytatów pochodzą z tokenów motywu
-   (--sp-list / --sp-blockquote), żeby nie było dwóch źródeł prawdy. */
-.post-content p, .blocks-content p, .single-post-content p { margin-bottom: ${s.paragraph_spacing_rem || 1.5}rem; }
-/* Sync builder canvas: Enter in Gutenberg tworzy nowy blok akapitu - odstęp
-   między kolejnymi akapitami w edytorze musi być IDENTYCZNY z odstępem na
-   froncie (var: paragraph_spacing_rem z /admin/content-area). */
-[data-builder-renderer], [data-reading="article"] { --cms-paragraph-spacing: ${s.paragraph_spacing_rem || 1.5}rem; }
-${ARTICLE_SPACING_CSS}
-[data-builder-renderer] > [data-block-type="paragraph"] + [data-block-type="paragraph"],
-[data-builder-renderer] > [data-block-type="paragraph"] + [data-block-type="list"],
-[data-builder-renderer] > [data-block-type="paragraph"] + [data-block-type="html"] {
-  margin-top: var(--cms-paragraph-spacing);
+:is(.post-content, .blocks-content, .single-post-content) img:where(:not([class*="object-"])) { max-width: 100%; height: auto; max-height: 50vh; }
+@supports (order: attr(width type(<number>))) {
+  .blocks-content .cms-block-image[width][height] { max-width: min(100%, calc(50vh * attr(width type(<number>)) / attr(height type(<number>)))); }
 }
-.post-content ul:not(.cms-content-list), .blocks-content ul:not(.cms-content-list), .single-post-content ul:not(.cms-content-list),
-[data-builder-renderer] > [data-block-type="list"] ul:not(.cms-content-list) { list-style: ${s.list_style || "disc"}; padding-left: 1.5rem; }
-.post-content ol:not(.cms-content-list), .blocks-content ol:not(.cms-content-list), .single-post-content ol:not(.cms-content-list),
-[data-builder-renderer] > [data-block-type="list"] ol:not(.cms-content-list) { padding-left: 1.5rem; }
+.blocks-content .awpa-avatar, .post-content .awpa-avatar, .single-post-content .awpa-avatar { max-width: 80px !important; max-height: 80px !important; }
+.post-content p, .blocks-content p${ARTICLE_TEXT_ONLY}, .single-post-content p { margin-bottom: ${s.paragraph_spacing_rem || 1.5}rem; }
+:root { --cms-paragraph-spacing: ${s.paragraph_spacing_rem || 1.5}rem; }
+${BLOCK_SPACING_CSS}
+.post-content ul:not(.cms-content-list):where(:not([role="list"])), .blocks-content ul:not(.cms-content-list):where(:not([role="list"])), .single-post-content ul:not(.cms-content-list):where(:not([role="list"])) { list-style: ${s.list_style || "disc"}; padding-left: 1.5rem; }
+.post-content ol:not(.cms-content-list):where(:not([role="list"])), .blocks-content ol:not(.cms-content-list):where(:not([role="list"])), .single-post-content ol:not(.cms-content-list):where(:not([role="list"])) { padding-left: 1.5rem; }
 .cms-content-list,
-.cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list) { list-style: none; padding: 0; }
+.cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"])) { list-style: none; padding: 0; }
 
-.post-content a, .single-post-content a {
-  color: var(--pc-link);
-  font-weight: ${linkWeight};
-  font-style: ${linkItalic};
-  text-decoration: ${underlined ? "underline" : "none"};
+.post-content a, .single-post-content a, ${TEXT} ${LINK} {
+  color: var(--own-color, var(--pc-link));
+  font-weight: var(--gc-link-weight, ${linkWeight});
+  font-style: var(--gc-link-style, ${linkSlant});
+  text-decoration: var(--gc-link-decoration, ${linkLine});
   text-decoration-color: var(--pc-underline);
   text-underline-offset: 3px;
 }
-.post-content a:hover, .single-post-content a:hover { opacity: .8; }
+${TEXT} ${COLORED} ${LINK} { color: inherit; }
+@media (hover: hover) {
+  :is(.post-content, .single-post-content) a:hover, ${TEXT} ${LINK}:hover { color: var(--own-color, var(--gc-link-hover, var(--pc-link))); opacity: .8; }
+}
 ${
   s.image_caption_left_border
     ? `
-.post-content figcaption, .single-post-content figcaption {
+:is(.post-content, .single-post-content) figcaption, .cms-image-caption {
   border-left: 3px solid var(--pc-link);
   padding-left: .75rem;
+  text-align: left;
 }`
     : ""
 }

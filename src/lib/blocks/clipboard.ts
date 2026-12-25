@@ -16,6 +16,7 @@
 import type { Block, Json } from "./types";
 import { newBlockId } from "./types";
 import { blocksToGutenberg, isGutenbergHtml, parseGutenberg } from "./gutenberg";
+import { fragmentToBlocks } from "./htmlBlocks";
 
 const SENTINEL_RE = /<!--\s*nes:blocks\s+b64:([A-Za-z0-9+/=]+)\s*-->/i;
 
@@ -59,12 +60,12 @@ export function regenerateBlockIds(blocks: Block[]): Block[] {
 function stripTags(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
+    .replace(/&amp;/gi, "&")
     .trim();
 }
 
@@ -161,8 +162,12 @@ function parseSentinel(html: string): Block[] | null {
   return null;
 }
 
+/** Kod „Umieść na stronie" z YouTube, Infogramu itp. skopiowany jako tekst. */
+const EMBED_CODE = /^<iframe\b[^>]*\ssrc\s*=[^>]*>\s*<\/iframe>$/i;
+
 /** Tekst bez znaczników HTML → akapity rozdzielone pustą linią. */
 export function plainTextToBlocks(text: string): Block[] {
+  if (EMBED_CODE.test(text.trim())) return fragmentToBlocks(text.trim());
   const chunks = text
     .replace(/\r\n/g, "\n")
     .split(/\n{2,}/)

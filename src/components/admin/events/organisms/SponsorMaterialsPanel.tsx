@@ -151,7 +151,7 @@ export function SponsorMaterialsPanel({
                     href={text(row.url)}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-muted-foreground hover:text-foreground"
                     aria-label={t("adminEventSponsors.sponsors.materials.dialog.url")}
                   >
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />

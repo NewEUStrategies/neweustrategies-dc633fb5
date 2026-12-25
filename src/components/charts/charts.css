@@ -87,6 +87,13 @@
   border-radius: var(--chart-radius, 6px);
   box-shadow: var(--chart-shadow, none);
 }
+/* CIEMNA KARTA MIEWA INNY KOLOR NIŻ DOMYŚLNY („Kolory globalne"). Siatka i oś
+   liczą się z karty i tuszu, więc trzymają do niej ten sam kontrast (ok. 1,2:1
+   i 1,6:1); stały odcień znikał na jaśniejszej karcie. */
+.dark .neh-chart {
+  --chart-grid: color-mix(in srgb, var(--foreground) 8.6%, var(--card));
+  --chart-axis: color-mix(in srgb, var(--foreground) 17.5%, var(--card));
+}
 
 /* GRUBOŚĆ KRESKI I ROZMIAR KROPKI IDĄ Z TOKENÓW, nie z atrybutów SVG - dzięki
    temu korekta irradiacji w trybie ciemnym (jasny obiekt na ciemnym tle wydaje
@@ -178,8 +185,11 @@
    kroku cieńszy (irradiacja): jasny krój na ciemnym tle wygląda grubiej. */
 .neh-chart text {
   font-weight: var(--chart-label-weight, 500);
+  /* Miejsce na napisy liczy `useTextWidth` - z cyframi jednakowej szerokości. */
+  font-variant-numeric: tabular-nums;
 }
-.neh-chart .neh-value-label {
+.neh-chart .neh-value-label,
+.neh-chart .neh-end-label {
   font-weight: var(--chart-label-weight-strong, 600);
 }
 .neh-chart .neh-total-label {
@@ -408,15 +418,48 @@
   stroke-width: 2px;
 }
 
-/* TABELA KLUCZA obok pierścienia. Wskazany wiersz oznaczony WAGĄ FONTU
-   i promocją koloru liczb z recesywnego na pełny tusz - nigdy tłem: wash pod
-   próbką koloru zmieniałby przez kontrast jednoczesny jej wygląd, czyli
-   podświetlenie fałszowałoby klucz. Szerokości kolumn są stałe (`colgroup`
-   w komponencie), więc pogrubienie nie rozpycha tabeli. */
-.neh-chart .neh-pie-key tr[data-active="true"] th,
-.neh-chart .neh-pie-key tr[data-active="true"] td {
-  font-weight: 650;
+/* TABELA KLUCZA obok pierścienia. Wskazany wiersz ma GRUBSZĄ KRESKĘ i pełny
+   tusz - nigdy tło: wash pod próbką koloru zmieniałby przez kontrast
+   jednoczesny jej wygląd, czyli podświetlenie fałszowałoby klucz. Kreska, a nie
+   grubszy krój, bo ten jest szerszy: łamał napis i karta rosła pod kursorem. */
+.neh-chart .neh-pie-key tr[data-active="true"] :is(th, td) {
   color: var(--foreground);
+  -webkit-text-stroke: 0.4px;
+}
+/* Telefon i trzecia część strony: liczby tyle, ile zajmują, reszta dla nazwy. */
+@container (max-width: 400px) {
+  .neh-chart .neh-pie-key col {
+    width: auto;
+  }
+  .neh-chart .neh-pie-key col:nth-child(2) {
+    width: calc(var(--pie-share-w) + 12px);
+  }
+  .neh-chart .neh-pie-key col:nth-child(3) {
+    width: var(--pie-value-w);
+  }
+}
+/* Ćwiartka strony: nazwa w swoim wierszu, liczby pod nią. */
+@container (max-width: 200px) {
+  .neh-chart .neh-pie-key,
+  .neh-chart .neh-pie-key tbody {
+    display: block;
+  }
+  .neh-chart .neh-pie-key tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 8px;
+    padding-block: 4px;
+  }
+  .neh-chart .neh-pie-key tbody :is(th, td) {
+    padding: 0;
+  }
+  .neh-chart .neh-pie-key tbody th {
+    flex: 1 0 100%;
+  }
+  .neh-chart .neh-pie-key tbody th + td {
+    margin: 0 auto 0 16px;
+  }
 }
 
 /* PROWADNICA pod kursorem: pionowa linia PRZERYWANA 4 4, 1 px, w tuszu
@@ -474,6 +517,7 @@
   --chart-negative-text: #f07070;
   --chart-warn: #b49cf0;
   --chart-s-alt-t: #9aa6b5;
+  --chart-ink3: #b9b2ab;
 }
 .neh-tooltip {
   position: absolute;
@@ -482,7 +526,7 @@
   z-index: 30;
   pointer-events: none;
   min-width: 8rem;
-  max-width: 300px;
+  max-width: min(300px, 100% - 8px);
   border: 0;
   border-radius: 6px;
   background: var(--chart-tip-bg);
@@ -513,6 +557,9 @@
   padding-top: 6px;
   border-top: 1px solid rgb(255 255 255 / 0.12);
 }
+.neh-tip-facts[data-named] {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+}
 .neh-tip-facts dt {
   color: var(--chart-tip-mute);
   font-size: 11px;
@@ -525,6 +572,22 @@
 }
 .neh-tip-facts dd[data-wide="true"] {
   text-align: left;
+}
+/* Ćwiartka kolumny: na tekst zostaje ok. 90 px, więc wartość stoi pod nazwą, a cztery przyciski ramy w rzędzie. */
+@container (max-width: 200px) {
+  .neh-tools .neh-btn {
+    min-width: 24px;
+    padding: 0 2px;
+  }
+  .neh-tooltip {
+    min-width: 0;
+  }
+  .neh-tooltip .neh-tip-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .neh-tooltip .neh-tip-facts dd {
+    text-align: left;
+  }
 }
 .neh-tip-source {
   margin-top: 6px;
@@ -540,7 +603,9 @@
 .neh-metric-tip {
   position: fixed;
   z-index: 60;
-  pointer-events: none;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--chart-tip-border, var(--border));
   border-radius: var(--chart-radius, 6px);
   background: var(--chart-tip-bg);
@@ -669,7 +734,9 @@
 .neh-tools {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
 }
 .neh-btn {
   display: inline-flex;
@@ -731,6 +798,12 @@
 @container (max-width: 599px) {
   .neh-legend {
     justify-content: flex-start;
+  }
+}
+/* Rysunek nie zna jeszcze szerokości, a od 600 px nazwie serie sam. */
+@container (min-width: 600px) {
+  .neh-legend[data-pending] {
+    display: none;
   }
 }
 .neh-legend-item {
@@ -852,8 +925,10 @@
   font-size: 13px;
   line-height: 1.5;
 }
+/* Powiększenie układa się według swojej szerokości, a nie karty pod spodem. */
 .neh-dialog[data-size="wide"] {
   width: min(1120px, calc(100vw - 32px));
+  container-type: inline-size;
 }
 .neh-dialog::backdrop {
   background: rgb(20 19 19 / 0.45);

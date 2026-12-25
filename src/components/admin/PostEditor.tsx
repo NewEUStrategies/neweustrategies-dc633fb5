@@ -108,7 +108,8 @@ function RichEditor({
     // the editor. The `value !== getHTML()` guard skips editor-originated
     // changes - `value` came from onUpdate, so it already equals getHTML() - so
     // this never fires a cursor-resetting setContent while the user is typing.
-    if (editor && value !== editor.getHTML()) editor.commands.setContent(value || "");
+    if (editor && !editor.isDestroyed && value !== editor.getHTML())
+      editor.commands.setContent(value || "");
   }, [editor, value]);
 
   if (!editor) return null;
@@ -124,7 +125,7 @@ function RichEditor({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`p-2 rounded hover:bg-muted ${active ? "bg-muted text-brand" : ""}`}
+      className={`p-2 rounded-[6px] hover:bg-muted ${active ? "bg-muted text-brand" : ""}`}
     >
       {children}
     </button>

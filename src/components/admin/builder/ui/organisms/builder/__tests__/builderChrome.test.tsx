@@ -1,21 +1,16 @@
-// Chrome buildera: pasek narzędzi, pasek akcji kanwy, ramka podglądu
+// Chrome buildera: pasek narzędzi, ramka podglądu
 // (nagłówek/stopka), stan pustego dokumentu i strefa wstawiania sekcji.
 //
 // To są małe komponenty, ale każdy z nich trzyma jedną decyzję, której nie
 // widać w wyglądzie:
-//  - pasek narzędzi i pasek akcji WYŁĄCZAJĄ przyciski, kiedy operacja jest
-//    niemożliwa (brak historii, brak zaznaczenia) - włączony przycisk cofania
-//    bez historii to cichy błąd, nie kosmetyka;
-//  - pasek akcji nazywa RODZAJ zaznaczenia w etykiecie usuwania, żeby
-//    redaktor wiedział, co właściwie zniknie;
+//  - pasek narzędzi WYŁĄCZA przyciski, kiedy operacja jest niemożliwa (brak
+//    historii) - włączony przycisk cofania bez historii to cichy błąd;
 //  - ramka podglądu ODCINA kliknięcia od treści (nagłówek strony w kanwie nie
 //    ma nawigować) i prowadzi do właściwego edytora;
 //  - strefa wstawiania nie wstawia od razu - najpierw pyta o układ kolumn.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { Selection } from "../types";
 import { Toolbar } from "../Toolbar";
-import { CanvasActionBar } from "../CanvasActionBar";
 import { ChromeFrame } from "../ChromeFrame";
 import { EmptyState } from "../EmptyState";
 import { SectionDropZone } from "../SectionDropZone";
@@ -58,14 +53,18 @@ describe("Toolbar", () => {
     ["telefon", "mobile"],
   ] as const)("wybór urządzenia %s zgłasza zmianę", (_label, device) => {
     const props = toolbar();
-    fireEvent.click(screen.getByTitle(device));
+    fireEvent.click(screen.getByRole("button", { name: `builder.visibility.${device}` }));
     expect(props.setDevice).toHaveBeenCalledWith(device);
   });
 
   it("aktywne urządzenie jest oznaczone, pozostałe nie", () => {
     toolbar({ device: "tablet" });
-    expect(screen.getByTitle("tablet").getAttribute("data-active")).toBe("true");
-    expect(screen.getByTitle("desktop").getAttribute("data-active")).toBe("false");
+    const button = (device: string) =>
+      screen.getByRole("button", { name: `builder.visibility.${device}` });
+    expect(button("tablet")).toHaveAttribute("data-active", "true");
+    expect(button("tablet")).toHaveAttribute("aria-pressed", "true");
+    expect(button("desktop")).toHaveAttribute("data-active", "false");
+    expect(button("desktop")).toHaveAttribute("aria-pressed", "false");
   });
 
   it.each([
@@ -84,17 +83,16 @@ describe("Toolbar", () => {
   });
 
   it.each([
-    ["cofnij", "builder.chrome.undo", "canUndo", "onUndo"],
-    ["ponów", "builder.chrome.redo", "canRedo", "onRedo"],
-  ] as const)("%s jest wyłączony bez historii i działa z historią", (_l, title, flag, handler) => {
+    ["cofnij", "editorPanel.history.undo", "canUndo", "onUndo"],
+    ["ponów", "editorPanel.history.redo", "canRedo", "onRedo"],
+  ] as const)("%s jest wyłączony bez historii i działa z historią", (_l, name, flag, handler) => {
+    const press = () => fireEvent.click(screen.getByRole("button", { name }));
     const off = toolbar({ [flag]: false });
-    const button = screen.getByTitle(title);
-    expect(button).toBeDisabled();
-    fireEvent.click(button);
+    press();
     expect(off[handler]).not.toHaveBeenCalled();
     off.unmount();
     const on = toolbar({ [flag]: true });
-    fireEvent.click(screen.getByTitle(title));
+    press();
     expect(on[handler]).toHaveBeenCalledTimes(1);
   });
 
@@ -103,63 +101,13 @@ describe("Toolbar", () => {
     fireEvent.click(screen.getByLabelText("common.lang.en"));
     expect(props.onLangChange).toHaveBeenCalledWith("en");
   });
-});
 
-describe("CanvasActionBar", () => {
-  function bar(overrides: Partial<Parameters<typeof CanvasActionBar>[0]> = {}) {
-    const props = {
-      canUndo: true,
-      canRedo: true,
-      onUndo: vi.fn(),
-      onRedo: vi.fn(),
-      selection: { kind: null, id: null } as Selection,
-      onDelete: vi.fn(),
-      ...overrides,
-    };
-    const view = render(<CanvasActionBar {...props} />);
-    return { ...props, unmount: view.unmount };
-  }
-
-  it.each([
-    ["sekcja", "section", "builder.chrome.kindSection"],
-    ["kolumna", "column", "builder.chrome.kindColumn"],
-    ["widget", "widget", "builder.chrome.kindWidget"],
-  ] as const)("usuwanie nazywa rodzaj zaznaczenia: %s", (_label, kind, kindKey) => {
-    const props = bar({ selection: { kind, id: "x1" } });
-    const button = screen.getByTitle("builder.chrome.deleteSelTitle");
-    // Etykieta niesie rodzaj, bo „Usuń" bez rzeczownika nie mówi, co zniknie.
-    expect(button.textContent).toContain(`builder.chrome.deleteKind(kind=${kindKey})`);
-    fireEvent.click(button);
-    expect(props.onDelete).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["brak zaznaczenia", { kind: null, id: null }],
-    ["zaznaczenie bez identyfikatora", { kind: "widget", id: null }],
-    ["sekcja wewnętrzna", { kind: "inner-section", id: "s9" }],
-  ] as const)("usuwanie jest wyłączone: %s", (_label, selection) => {
-    const props = bar({ selection });
-    const button = screen.getByTitle("builder.chrome.deleteSelTitle");
-    expect(button).toBeDisabled();
-    expect(button.textContent).toContain("builder.chrome.nothingSelected");
-    fireEvent.click(button);
-    // Sekcja wewnętrzna kontenera nie ma własnej operacji usuwania - kliknięcie
-    // musi być bez skutku, a nie usuwać rodzica.
-    expect(props.onDelete).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["cofnij", "builder.chrome.undoTitle", "canUndo", "onUndo"],
-    ["ponów", "builder.chrome.redoTitle", "canRedo", "onRedo"],
-  ] as const)("%s zależy od historii", (_l, title, flag, handler) => {
-    const off = bar({ [flag]: false });
-    expect(screen.getByTitle(title)).toBeDisabled();
-    fireEvent.click(screen.getByTitle(title));
-    expect(off[handler]).not.toHaveBeenCalled();
-    off.unmount();
-    const on = bar({ [flag]: true });
-    fireEvent.click(screen.getByTitle(title));
-    expect(on[handler]).toHaveBeenCalledTimes(1);
+  it("na wąskim ekranie zawija przyciski zamiast wypychać je poza pasek", () => {
+    toolbar();
+    const devices = screen.getByRole("group", { name: "builder.chrome.previewDevice" });
+    const middle = devices.parentElement;
+    expect(middle).toHaveClass("flex-wrap");
+    expect(middle?.parentElement).toHaveClass("flex-wrap");
   });
 });
 
@@ -174,8 +122,7 @@ describe("ChromeFrame", () => {
     expect(screen.getByText("treść podglądu")).toBeTruthy();
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/admin/chrome/header");
-    // Etykieta w przycisku jest zapisana małymi literami w zdaniu.
-    expect(link.textContent).toContain("Edytuj nagłówek");
+    expect(link).toHaveTextContent("builder.chrome.editFrame(label=Nagłówek)");
   });
 
   it("kliknięcie w ramkę nie przechodzi do kanwy pod nią", () => {
@@ -268,7 +215,7 @@ describe("SectionDropZone", () => {
   it("krzyżyk zamyka wybór bez wstawiania", () => {
     const { props } = zone();
     fireEvent.click(screen.getByTitle("builder.chrome.insertSectionAt(index=3)"));
-    fireEvent.click(screen.getByText("×"));
+    fireEvent.click(screen.getByRole("button", { name: "builder.chrome.close" }));
     expect(screen.queryByText("builder.chrome.pickStructure")).toBeNull();
     expect(props.onInsert).not.toHaveBeenCalled();
   });

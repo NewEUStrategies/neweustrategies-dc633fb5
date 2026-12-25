@@ -34,6 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { WidgetContent } from "@/lib/builder/types";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
 import { edgeTtlCache } from "@/lib/ssrCache";
+import { asNum, asNumInRange } from "@/lib/content-model/contentValue";
 import { parseSpeakerTracks, type SpeakerTrack } from "@/lib/events/speakerTracks";
 
 export type Lang = "pl" | "en";
@@ -108,12 +109,11 @@ export interface SpeakersInput {
 }
 
 const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
-const numOf = (v: unknown, fallback = 0): number => {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : fallback;
-};
 const strArrOf = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+/** Tyle osob oddaje najwyzej jedno wywolanie RPC prelegentow. */
+const SPEAKERS_MAX = 200;
 
 /** Zrodlo danych widgetu speakers (legacy content bez pola = manual). */
 export function speakersSource(c: WidgetContent): SpeakersSource {
@@ -127,7 +127,7 @@ export function speakersInput(c: WidgetContent): SpeakersInput {
     source: speakersSource(c),
     eventId: strOf(c.eventId),
     userIds: [],
-    limit: Math.max(1, Math.min(200, Math.round(numOf(c.limit, 24)))),
+    limit: Math.round(asNumInRange(c.limit, 24, 1, SPEAKERS_MAX)),
   };
 }
 
@@ -149,12 +149,12 @@ export function mapSpeakerRow(raw: Record<string, unknown>): PublicSpeakerRow {
     topics_pl: strArrOf(raw.topics_pl),
     topics_en: strArrOf(raw.topics_en),
     languages: strArrOf(raw.languages),
-    talks_count: Math.max(0, numOf(raw.talks_count)),
-    rating: Math.min(5, Math.max(0, numOf(raw.rating))),
-    reviews_count: Math.max(0, numOf(raw.reviews_count)),
+    talks_count: Math.max(0, asNum(raw.talks_count, 0)),
+    rating: Math.min(5, Math.max(0, asNum(raw.rating, 0))),
+    reviews_count: Math.max(0, asNum(raw.reviews_count, 0)),
     is_expert: raw.is_expert === true,
     has_speaker_profile: raw.has_speaker_profile === true,
-    sort_order: numOf(raw.sort_order),
+    sort_order: asNum(raw.sort_order, 0),
     card_photo_url: strOf(raw.card_photo_url) || null,
     card_cta_label_pl: strOf(raw.card_cta_label_pl) || null,
     card_cta_label_en: strOf(raw.card_cta_label_en) || null,
@@ -273,9 +273,11 @@ async function fetchEventSpeakers(input: {
  * wpisy cache i lamalby parytet prefetch SSR <-> klient - pilnuje tego bramka
  * `src/lib/builder/__tests__/localizedQueryKeys.gate.test.ts`.
  */
-export const speakersQueryOptions = (c: WidgetContent, _lang: Lang) => {
-  const input = speakersInput(c);
-  return queryOptions({
+export const speakersQueryOptions = (c: WidgetContent, _lang: Lang) =>
+  speakersInputQuery(speakersInput(c));
+
+const speakersInputQuery = (input: SpeakersInput) =>
+  queryOptions({
     queryKey: [WIDGET_QUERY_ROOTS.speakers, input] as const,
     queryFn: () =>
       input.source === "event"
@@ -298,6 +300,16 @@ export const speakersQueryOptions = (c: WidgetContent, _lang: Lang) => {
     staleTime: 2 * 60_000,
     gcTime: 10 * 60_000,
   });
+
+/**
+ * Zapytanie WIDGETU prelegentow (widok i prefetch SSR). Prelegenci wydarzenia
+ * ida zawsze w komplecie: panel nie ma dla tego zrodla pola limitu, wiec
+ * zapisane w tresci domyslne 24 ucinalo liste bez sladu. Dlugosc strony
+ * reguluje „Pokaz wiecej" (`pageSize`).
+ */
+export const speakersWidgetQueryOptions = (c: WidgetContent, _lang: Lang) => {
+  const input = speakersInput(c);
+  return speakersInputQuery(input.source === "event" ? { ...input, limit: SPEAKERS_MAX } : input);
 };
 
 /**

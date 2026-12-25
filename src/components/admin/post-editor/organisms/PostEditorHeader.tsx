@@ -50,7 +50,7 @@ export function PostEditorHeader({
           onDiscard={discardToSaved}
         />
 
-        <Button variant="ghost" size="sm" onClick={del}>
+        <Button variant="ghost" onClick={del}>
           <Trash2 className="w-4 h-4 mr-1 text-destructive" /> {t("admin.delete")}
         </Button>
         <Button onClick={save} disabled={busy}>

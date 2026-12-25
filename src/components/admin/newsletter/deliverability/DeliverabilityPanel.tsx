@@ -109,7 +109,7 @@ export function DeliverabilityPanel() {
         </div>
         <div className="flex items-center gap-2">
           <div
-            className="flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60"
+            className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1"
             role="group"
             aria-label={t("adminDeliverability.range.label")}
           >
@@ -120,7 +120,7 @@ export function DeliverabilityPanel() {
                 onClick={() => setDays(r)}
                 aria-pressed={days === r}
                 className={cn(
-                  "px-2.5 py-1 text-xs rounded-md font-medium transition-colors",
+                  "rounded px-3 text-xs font-medium transition-colors",
                   days === r
                     ? "bg-background shadow-sm text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -132,7 +132,6 @@ export function DeliverabilityPanel() {
           </div>
           <Button
             variant="outline"
-            size="sm"
             onClick={() => {
               metrics.refetch();
               setup.refetch();

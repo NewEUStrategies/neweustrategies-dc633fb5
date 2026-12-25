@@ -38,6 +38,13 @@ vi.mock("@/lib/charts/geoQuery", () => ({
   }),
 }));
 
+const eksport = vi.hoisted(() => ({ pliki: [] as Blob[] }));
+
+vi.mock("@/lib/charts/exportImage", async (original) => ({
+  ...(await original<typeof import("@/lib/charts/exportImage")>()),
+  pobierzPlik: (_nazwa: string, plik: Blob) => eksport.pliki.push(plik),
+}));
+
 const { PolicyPositionsMap } = await import("@/components/tracker/PolicyPositionsMap");
 
 /** Minimalny zasób geometrii - kształty nie mają znaczenia dla reguł. */
@@ -259,13 +266,17 @@ describe("PolicyPositionsMap - mapa", () => {
     const { container } = await map({ positions: [position({ country_code: "PL" })] });
     const background = countryPaths(container).filter((p) => !p.hasAttribute("tabindex"));
     expect(background).toHaveLength(3);
-    expect(background[0].querySelector("title")?.textContent).toBe("DE po polsku");
   });
 
-  it("nazwy tła idą w języku strony", async () => {
-    const { container } = await map({ lang: "en", positions: [position({ country_code: "PL" })] });
-    const background = countryPaths(container).filter((p) => !p.hasAttribute("tabindex"));
-    expect(background[0].querySelector("title")?.textContent).toBe("DE in English");
+  it.each([
+    ["pl", "DE po polsku"],
+    ["en", "DE in English"],
+  ] as const)("wskazane państwo tła podaje samą nazwę w języku strony (%s)", async (lang, name) => {
+    const { container } = await map({ lang, positions: [position({ country_code: "PL" })] });
+    const [background] = countryPaths(container).filter((p) => !p.hasAttribute("tabindex"));
+    fireEvent.pointerMove(background, { clientX: 100, clientY: 50 });
+    expect(tooltipText(container)).toBe(name);
+    expect(container.querySelector(".neh-map-outline")).toHaveAttribute("data-outline", "DE");
   });
 
   it("awaria zasobu geometrii daje komunikat, nie pustą dziurę", async () => {
@@ -288,6 +299,18 @@ describe("PolicyPositionsMap - mapa", () => {
     const shimmer = container.querySelector(".skeleton-shimmer");
     expect(shimmer).toBeInTheDocument();
     expect(shimmer).toHaveAttribute("aria-hidden");
+  });
+});
+
+describe("PolicyPositionsMap - zapis do pliku", () => {
+  it("plik SVG niesie mapę i klucz stanowisk", async () => {
+    await map({ positions: [position(), position({ country_code: "DE", stance: "oppose" })] });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz wykres jako SVG" }));
+    await waitFor(() => expect(eksport.pliki).toHaveLength(1));
+    const svg = await eksport.pliki[0].text();
+    expect(svg).toContain('aria-label="Polska: Za"');
+    expect(svg).toContain(">Za (1)<");
+    expect(svg).toContain(">Przeciw (1)<");
   });
 });
 

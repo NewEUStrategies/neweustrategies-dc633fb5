@@ -150,7 +150,7 @@ export function OrganizationPickerDialog({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("adminPostPanes.organization.searchPlaceholder")}
-                  className="h-9 rounded-md pl-9 text-[13px]"
+                  className="rounded-md pl-9 text-[13px]"
                   autoComplete="off"
                   aria-label={t("adminPostPanes.organization.searchPlaceholder")}
                 />

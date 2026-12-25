@@ -41,7 +41,7 @@ function Pill({ ok, label, title }: { ok: boolean; label: string; title?: string
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide border",
+        "inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide border",
         ok
           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
           : "border-brand/30 bg-brand/10 text-brand-ink dark:text-brand",

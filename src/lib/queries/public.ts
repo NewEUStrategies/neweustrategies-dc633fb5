@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";
 import type { PageTreeRow } from "@/lib/seo/pageTree";
 import { fetchPageBreadcrumbs, type BreadcrumbRow } from "@/lib/breadcrumbs";
-import { EMPTY_BODY, type BodyParts } from "@/lib/access/gating";
+import { EMPTY_BODY, withoutHiddenBlocks, type BodyParts } from "@/lib/access/gating";
 import { GUEST_ACCESS_CONTEXT, stripInaccessibleNodes } from "@/lib/builder/accessControl";
 import type { ContentAccessRule } from "@/hooks/useContentAccess";
 import type { LayoutOverrides, PostFormat } from "@/lib/postLayouts";
@@ -178,7 +178,7 @@ export async function fetchGatedBody(
     content_pl: row.content_pl,
     content_en: row.content_en,
     builder_data: stripBuilderAccessForAnonymousRender(row.builder_data),
-    blocks_data: row.blocks_data,
+    blocks_data: withoutHiddenBlocks(row.blocks_data),
   };
 }
 

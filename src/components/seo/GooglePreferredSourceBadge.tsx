@@ -100,11 +100,11 @@ export function GooglePreferredSourceBadge({
           })
         }
         className={cn(
-          "inline-flex items-center gap-2 rounded-[5px]",
-          // Dwuwierszowe zdanie potrzebuje oddechu w pionie - stała wysokość
-          // tylko dla wariantów jednoliniowych, poza tym min-h + padding.
+          "inline-flex items-center gap-2 rounded-[6px]",
+          // Stała wysokość tylko dla samej ikony: na telefonie zdanie zawija się
+          // w kilka wierszy także w wariancie kompaktowym.
           iconOnly ? "h-8 w-8 justify-center px-0" : "min-h-8 self-stretch px-3 py-1.5",
-          compact && "h-8 py-0",
+          compact && "py-1",
           "border border-border bg-background text-foreground",
           "tracking-[-0.01em] whitespace-nowrap",
           "hover:bg-muted hover:text-brand transition-colors active:scale-[0.98]",
@@ -123,16 +123,14 @@ export function GooglePreferredSourceBadge({
         />
         {!iconOnly && (
           <span className="flex min-w-0 flex-col text-[11.5px] leading-[1.25]">
-            {/* Wariant kompaktowy mieści całe zdanie w jednej linii. */}
-            <span className="whitespace-nowrap font-medium text-muted-foreground">
+            {/* Wariant kompaktowy to jedno zdanie bez podziału na dwie części. */}
+            <span className="font-medium text-muted-foreground">
               {compact
                 ? `${t("googleSource.badgeTitle")} ${t("googleSource.badgeSub")}`
                 : t("googleSource.badgeTitle")}
             </span>
             {!compact && (
-              <span className="whitespace-nowrap font-semibold text-foreground">
-                {t("googleSource.badgeSub")}
-              </span>
+              <span className="font-semibold text-foreground">{t("googleSource.badgeSub")}</span>
             )}
           </span>
         )}

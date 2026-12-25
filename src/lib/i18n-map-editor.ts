@@ -1,19 +1,17 @@
 // EDYTOR MAPY DANYCH - nakładka słownika dla AUTORA (`mapEditor.*`).
 //
-// Napisy edytora kartogramu w panelu admina: blok CMS (`DataMapBlock.tsx`),
-// siatka danych mapy (`MapDataGrid.tsx`), wybór skali barw
-// (`MapScalePicker.tsx`, `MapSchemeField.tsx`), arkusz mapy w builderze
-// (`MapDataDialog.tsx`, `MapDataField.tsx`) i tryb mapy podglądu wklejki.
+// Napisy edytora kartogramu w panelu admina, wspólne dla CMS Elementor i CMS
+// Gutenberg: siatka danych i jej okno (`MapDataGrid.tsx`, `DataSheetDialog.tsx`),
+// wybór schematu barw (`MapScalePicker.tsx`), wskazane państwa
+// (`MapFocusPicker.tsx`) i tryb mapy podglądu wklejki.
 // Czytelnik opublikowanej strony nie potrzebuje żadnego z nich, więc
 // nakładka jedzie wyłącznie z chunkami panelu - napisy mapy widziane przez
 // czytelnika są w `i18n-charts-map.ts` (`chartsMap.*`).
 //
-// NAZWY SCHEMATÓW BARW I METOD PODZIAŁU są KANONICZNE i muszą być TE SAME co
-// w nakładce czytelnika (`chartsMap.schemes.*`, `chartsMap.methods.*`): autor
-// wybiera nazwę, którą czytelnik zobaczy w legendzie. Pilnuje tego bramka
-// `chartOverlayParity.test.ts` (razem z parytetem PL/EN i zakazem pauzy).
-// Dlatego `methods` ma dokładnie trzy liście - liczba klas („5 klas") stoi
-// osobno, w `scale.classesN`.
+// NAZWY SCHEMATÓW BARW są KANONICZNE i muszą być TE SAME co w nakładce
+// czytelnika (`chartsMap.schemes.*`): autor wybiera nazwę, którą czytelnik
+// zobaczy w legendzie. Pilnuje tego bramka `chartOverlayParity.test.ts` (razem
+// z parytetem PL/EN i zakazem pauzy).
 //
 // Klucze wołane z kodu wypisuj JAWNIE mapą `Record<Unia, string>` - bramka
 // `mapEditorKeys.test.ts` czyta je z plików edytora mapy i sprawdza
@@ -52,11 +50,6 @@ const pl = {
       slate: "łupkowy",
       accent: "pomarańczowy (akcent)",
       diverging: "rozbieżny (spadek - wzrost)",
-    },
-    methods: {
-      quantile: "kwantyle (równe liczebności)",
-      equal: "równe przedziały",
-      continuous: "skala ciągła",
     },
     grid: {
       label: "Dane mapy - kraj i wartość",
@@ -102,25 +95,6 @@ const pl = {
       remove: "Usuń wiersz",
     },
     scale: {
-      group: "Skala barw",
-      scheme: "Schemat barw",
-      classes: "Liczba klas",
-      classesN: {
-        c3: "3 klasy",
-        c4: "4 klasy",
-        c5: "5 klas",
-        c6: "6 klas",
-        c7: "7 klas",
-      },
-      method: "Metoda podziału",
-      midpoint: "Środek skali (puste = 0)",
-      midpointHint:
-        "Wartość w neutralnym środku skali rozbieżnej, np. średnia UE albo zero zmiany. Przecinek dziesiętny jest dozwolony.",
-      // Wpis środka, który nie jest liczbą - zapisany środek zostaje.
-      midpointInvalid:
-        "To nie jest liczba - mapa zostaje przy poprzednim środku skali. Popraw wpis albo wyczyść pole (puste = 0).",
-      divergingHint:
-        "Rozbieżny - dla wskaźnika z punktem odniesienia: spadek i wzrost wokół środka skali.",
       legend: "Podgląd legendy",
       legendEmpty: "Legenda pojawi się, gdy mapa dostanie wartości.",
     },
@@ -133,19 +107,11 @@ const pl = {
       hint: "xlsx, xls, ods, csv, tsv i inne arkusze - kolumnę krajów (kod ISO-2, ISO-3 albo nazwa) i kolumnę wartości wskażesz w podglądzie",
     },
     dialog: {
-      open: "Edytuj w arkuszu",
       title: "Arkusz danych mapy",
       subtitle: "Edytuj kraje i wartości jak w arkuszu - mapa po prawej odświeża się na bieżąco.",
       preview: "Podgląd mapy",
-      reset: "Przywróć",
-      close: "Zamknij",
     },
     block: {
-      dataGroup: "Dane",
-      referencesGroup: "Odniesienia i podpis",
-      caption: "Podpis pod mapą",
-      sourcesHint:
-        "Źródła trafiają do przypisów pod mapą, a w artykule - do wspólnej sekcji przypisów.",
       missingNotes: "Dopisz, czego mapa NIE pokazuje - np. kraje bez danych albo inny rok pomiaru.",
     },
   },
@@ -183,11 +149,6 @@ const en: typeof pl = {
       slate: "Slate",
       accent: "Orange (accent)",
       diverging: "Diverging (decrease - increase)",
-    },
-    methods: {
-      quantile: "Quantiles (equal counts)",
-      equal: "Equal intervals",
-      continuous: "Continuous scale",
     },
     grid: {
       label: "Map data - country and value",
@@ -231,24 +192,6 @@ const en: typeof pl = {
       remove: "Delete row",
     },
     scale: {
-      group: "Colour scale",
-      scheme: "Colour scheme",
-      classes: "Number of classes",
-      classesN: {
-        c3: "3 classes",
-        c4: "4 classes",
-        c5: "5 classes",
-        c6: "6 classes",
-        c7: "7 classes",
-      },
-      method: "Classification method",
-      midpoint: "Scale midpoint (empty = 0)",
-      midpointHint:
-        "The value at the neutral middle of the diverging scale, e.g. the EU average or zero change. A decimal comma is accepted.",
-      midpointInvalid:
-        "This is not a number - the map keeps the previous midpoint. Correct the entry or clear the field (empty = 0).",
-      divergingHint:
-        "Diverging - for an indicator with a reference point: decrease and increase around the middle of the scale.",
       legend: "Legend preview",
       legendEmpty: "The legend appears once the map has values.",
     },
@@ -260,20 +203,12 @@ const en: typeof pl = {
       hint: "xlsx, xls, ods, csv, tsv and other spreadsheets - you pick the country column (ISO-2 code, ISO-3 code or name) and the value column in the preview",
     },
     dialog: {
-      open: "Edit as a sheet",
       title: "Map data sheet",
       subtitle:
         "Edit countries and values like a spreadsheet - the map on the right updates as you go.",
       preview: "Map preview",
-      reset: "Reset",
-      close: "Close",
     },
     block: {
-      dataGroup: "Data",
-      referencesGroup: "References and caption",
-      caption: "Caption under the map",
-      sourcesHint:
-        "Sources go to the footnotes under the map and, in an article, to the shared footnote section.",
       missingNotes:
         "Add what the map does NOT show - e.g. countries without data or a different measurement year.",
     },

@@ -4,8 +4,10 @@
 // mapowanie treści widgetu -> propsy, i18n PL/EN, tokeny dark/light, 6px.
 import type { CSSProperties } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import {
   ProgressSlider,
   SliderBtn,
@@ -14,7 +16,9 @@ import {
   SliderWrapper,
 } from "@/components/ui/progressive-carousel";
 import { clampDuration, parseProgressCarouselItems } from "@/lib/builder/progressCarousel";
+import { cn } from "@/lib/utils";
 import { getBool, getNum, getStr, type Lang } from "./frame";
+import { WidgetStyleSheet } from "./widgetStyleSheets";
 
 const RATIO_CLASS: Record<string, string> = {
   "16/9": "aspect-[16/9]",
@@ -24,10 +28,15 @@ const RATIO_CLASS: Record<string, string> = {
   "21/9": "aspect-[21/9]",
 };
 
-const EMPTY_TEXT: Record<Lang, string> = {
-  pl: "Dodaj slajdy w panelu widgetu.",
-  en: "Add slides in the widget panel.",
-};
+/** Lista stoi obok zdjęcia, gdy widget ma co najmniej 44rem, bez względu na szerokość ekranu. */
+const SHEET = `.nes-pc{display:flex;flex-direction:column;gap:1rem}
+.nes-pc--tall .nes-pc-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+@container (min-width:44rem){
+.nes-pc{flex-direction:row}
+.nes-pc--tall{height:500px}
+.nes-pc figure{aspect-ratio:auto}
+.nes-pc .nes-pc-list{max-width:20rem;grid-template-columns:none}
+}`;
 
 export function ProgressCarouselView({
   c,
@@ -48,16 +57,11 @@ export function ProgressCarouselView({
 
   const style = accent ? ({ "--progress-carousel-accent": accent } as CSSProperties) : undefined;
 
-  if (items.length === 0) {
-    return (
-      <div className="rounded-[6px] border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        {EMPTY_TEXT[lang]}
-      </div>
-    );
-  }
+  if (items.length === 0) return <EmptyWidgetHint reason="slidesEmpty" />;
 
   return (
-    <div style={style} className="w-full">
+    <div style={{ ...style, containerType: "inline-size" }} className="w-full">
+      <WidgetStyleSheet name="nes-progress-carousel" css={SHEET} />
       {heading ? (
         <h2 className="mb-4 text-xl font-semibold text-foreground sm:text-2xl">{heading}</h2>
       ) : null}
@@ -70,17 +74,13 @@ export function ProgressCarouselView({
         // więc obszar zdjęcia stał pusty do hydratacji.
         activeSlider={items[0].value}
         aria-label={heading || undefined}
-        className={
-          vertical
-            ? "flex flex-col gap-4 lg:flex-row"
-            : "flex flex-col gap-4 lg:h-[500px] lg:flex-row"
-        }
+        className={cn("nes-pc", !vertical && "nes-pc--tall")}
       >
         <SliderContent className="w-full flex-1">
           {items.map((item) => (
             <SliderWrapper key={item.value} value={item.value} className="h-full w-full">
               <figure
-                className={`relative h-full w-full overflow-hidden rounded-[6px] bg-muted ${ratio} lg:aspect-auto`}
+                className={`relative h-full w-full overflow-hidden rounded-[6px] bg-muted ${ratio}`}
               >
                 {item.img ? (
                   <OptimizedImage
@@ -94,15 +94,9 @@ export function ProgressCarouselView({
           ))}
         </SliderContent>
 
-        <SliderBtnGroup
-          className={
-            vertical
-              ? "grid w-full grid-cols-1 gap-2 overflow-hidden rounded-[6px] border border-border bg-card lg:max-w-xs"
-              : "grid w-full grid-cols-1 gap-2 overflow-hidden rounded-[6px] border border-border bg-card sm:grid-cols-2 lg:max-w-xs lg:grid-cols-1"
-          }
-        >
+        <SliderBtnGroup className="nes-pc-list grid w-full gap-2 overflow-hidden rounded-[6px] border border-border bg-card">
           {items.map((item) => {
-            const href = item.href ? safeUrl(item.href, "") : "";
+            const href = realHref(item.href);
             const body = (
               <>
                 <p className="text-sm font-semibold text-foreground">{item.title}</p>

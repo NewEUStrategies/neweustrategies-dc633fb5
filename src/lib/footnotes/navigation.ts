@@ -15,16 +15,22 @@ import { preferredScrollBehavior } from "@/lib/a11y/reducedMotion";
 /** Odstęp od górnej krawędzi (sticky header + oddech). */
 const SCROLL_OFFSET_PX = 112;
 
+/** Przewija do elementu i oddaje mu fokus. */
+export function scrollToAnchor(target: Element): void {
+  const top = target.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET_PX;
+  window.scrollTo({ top: Math.max(top, 0), behavior: preferredScrollBehavior() });
+  // Fokus bez ponownego skoku - dla czytników ekranu i klawiatury. Odsyłacz przyjmuje
+  // go sam, a `tabindex="-1"` wyjąłby go z kolejności Tab.
+  if (!target.matches("a[href], button, [tabindex]")) target.setAttribute("tabindex", "-1");
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+}
+
 /** Przewija do elementu o danym `id`; zwraca false, gdy celu nie ma w DOM. */
 export function scrollToFootnoteId(id: string): boolean {
   if (typeof document === "undefined") return false;
   const target = document.getElementById(id);
   if (!target) return false;
-  const top = target.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET_PX;
-  window.scrollTo({ top: Math.max(top, 0), behavior: preferredScrollBehavior() });
-  // Fokus bez ponownego skoku - dla czytników ekranu i klawiatury.
-  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-  target.focus({ preventScroll: true });
+  scrollToAnchor(target);
   try {
     // Stan wpisu historii należy do routera: TanStack trzyma w nim klucz
     // przywracania scrolla (`__TSR_key`) i indeks (`__TSR_index`), z którego

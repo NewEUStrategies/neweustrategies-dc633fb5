@@ -6,26 +6,14 @@
 // (t, lang, fnHtml, cls) dostaje z kontekstu wyliczonego przez dyspozytora.
 
 import type { ReactElement } from "react";
-import { safeUrl } from "@/lib/sanitize";
 import { blockAnchor } from "@/lib/blocks/anchors";
-import { looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
+import { headingLevel } from "@/lib/blocks/headingLevel";
+import { isBlankHtml, looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
 import { decorateCmsStatusIcons } from "@/lib/content/cmsInlineIcons";
+import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
-import { bool, num, sanitize, str, strList } from "./data";
+import { bool, calloutClass, num, sanitize, str, strList } from "./data";
 import { blockPaletteVar } from "@/lib/blocks/variants";
-
-/**
- * Treść bez tekstu i mediów (białe znaki, `&nbsp;`, `<br>`, puste znaczniki).
- * Taki blok dostaje `data-block-empty`, a widok artykułu go chowa - pusty
- * akapit z importu nie może dokładać drugiego odstępu między akapitami.
- */
-const MEDIA_TAG = /<(?:img|picture|video|audio|iframe|svg|canvas|object|embed|hr|input|math)\b/i;
-function isBlankHtml(html: string): boolean {
-  if (MEDIA_TAG.test(html)) return false;
-  return (
-    html.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;|&#xa0;|[\s\u00a0\u200b\ufeff]/gi, "") === ""
-  );
-}
 
 /**
  * Blok `html` z tabelą, obrazem albo osadzeniem może zająć całą kolumnę
@@ -48,6 +36,7 @@ export const renderParagraph: BlockRenderer = ({ block, fnHtml, cls }) => {
     <div
       className={cls}
       data-block-type="paragraph"
+      // Pusty akapit z importu nie dokłada drugiego odstępu: widok artykułu go chowa.
       data-block-empty={isBlankHtml(safe) ? "" : undefined}
       dangerouslySetInnerHTML={{ __html: safe }}
     />
@@ -65,19 +54,18 @@ export const renderParagraph: BlockRenderer = ({ block, fnHtml, cls }) => {
  * dostawał przed unifikacją slugifikatora (bez transliteracji `ł`). Bez nich
  * migracja treści bloki↔richtext zerwałaby już opublikowane linki `#`.
  */
-export const renderHeading: BlockRenderer = ({ block, fnHtml, cls, allBlocks }) => {
-  // Zaokrąglenie PRZED klamrą: poziom ułamkowy z importu (3.6) dawał znacznik
-  // `<h3.6>`, który nie jest nagłówkiem dla czytnika ani wyszukiwarki.
-  const level = Math.min(Math.max(Math.round(num(block.data, "level", 2)), 2), 5);
+export const renderHeading: BlockRenderer = ({ block, fnHtml, cls, allBlocks, anchorScope }) => {
   const text = str(block.data, "text");
-  const anchor = blockAnchor(block, allBlocks);
+  const withFn = fnHtml.get(`${block.id}:text`);
+  // Pusty nagłówek czytnik ekranu ogłasza bez nazwy.
+  if (isBlankHtml(withFn ?? text)) return null;
+  const anchor = blockAnchor(block, allBlocks, anchorScope);
   const id = anchor.id || undefined;
-  const Tag = `h${level}` as "h2" | "h3" | "h4" | "h5";
+  const Tag = `h${headingLevel(block.data.level)}` as const;
   // Kolor nagłówka ustawiony z toolbara widgetu (tylko hex / token var(--…)).
   const color = safeCssColor(block.data.color);
   const style = color ? { color } : undefined;
 
-  const withFn = fnHtml.get(`${block.id}:text`);
   if (withFn !== undefined) {
     // Aliasy doklejamy do stringa HTML, żeby przy braku aliasów (przypadek
     // dominujący) DOM nagłówka pozostał BAJT W BAJT taki jak dotąd.
@@ -167,7 +155,8 @@ export const renderList: BlockRenderer = ({ block, fnHtml, cls }) => {
       return (
         <span dangerouslySetInnerHTML={{ __html: decorateCmsStatusIcons(sanitize(entry.it)) }} />
       );
-    return <>{entry.it}</>;
+    // Sam napis, bez fragmentu: słowniczek wstawia w niego swoje oznaczenia (`GLOSSARY_TEXT`).
+    return entry.it;
   };
 
   /** Renderuje jeden poziom listy, rekurencyjnie schodząc do zagnieżdżeń. */
@@ -218,7 +207,7 @@ export const renderList: BlockRenderer = ({ block, fnHtml, cls }) => {
     );
   };
 
-  if (!kept.length) return renderLevel([], 1, ordered, true);
+  if (!kept.length) return null;
   return renderLevel(kept, 1, kept[0].ordered, true);
 };
 
@@ -229,6 +218,7 @@ export const renderList: BlockRenderer = ({ block, fnHtml, cls }) => {
 export const renderQuote: BlockRenderer = ({ block, fnHtml, cls }) => {
   const text = str(block.data, "text");
   const cite = str(block.data, "cite");
+  if (!text && !cite) return null;
   const textFnRaw = fnHtml.get(`${block.id}:text`);
   const citeFnRaw = fnHtml.get(`${block.id}:cite`);
   const textFn = textFnRaw === undefined ? undefined : decorateCmsStatusIcons(textFnRaw);
@@ -242,9 +232,12 @@ export const renderQuote: BlockRenderer = ({ block, fnHtml, cls }) => {
 
   const TextEl =
     textFn !== undefined ? (
-      <p className="cms-quote-text" dangerouslySetInnerHTML={{ __html: textFn }} />
+      <p
+        className="cms-quote-text whitespace-pre-line"
+        dangerouslySetInnerHTML={{ __html: textFn }}
+      />
     ) : (
-      <p className="cms-quote-text">{text}</p>
+      <p className="cms-quote-text whitespace-pre-line">{text}</p>
     );
   const CiteEl = cite ? (
     citeFn !== undefined ? (
@@ -353,17 +346,13 @@ export const renderSeparator: BlockRenderer = ({ block }) => {
 
 /** Callout: info / warning / success / danger. */
 export const renderCallout: BlockRenderer = ({ block, cls }) => {
-  const variant = str(block.data, "variant", "info");
   const text = str(block.data, "text");
-  const map: Record<string, string> = {
-    info: "bg-muted border-border text-foreground",
-    warning: "bg-brand/10 border-brand/30 text-brand-ink dark:text-brand",
-    success: "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
-    danger: "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300",
-  };
-  const stl = map[variant] ?? map.info;
+  if (!text) return null;
   return (
-    <div className={`not-prose rounded-md border px-4 py-3 my-4 whitespace-pre-line ${stl} ${cls}`}>
+    <div
+      className={`not-prose my-4 whitespace-pre-line ${calloutClass(block)} ${cls}`}
+      data-glossary-text=""
+    >
       {text}
     </div>
   );
@@ -371,24 +360,12 @@ export const renderCallout: BlockRenderer = ({ block, cls }) => {
 
 /** Pojedynczy przycisk (etykieta + link, warianty default/outline/ghost). */
 export const renderButton: BlockRenderer = ({ block, cls }) => {
-  const label = str(block.data, "label");
-  const href = safeUrl(str(block.data, "href", "#"));
-  const variant = str(block.data, "variant", "default");
-  const stl =
-    variant === "outline"
-      ? "border border-primary text-primary hover:bg-primary/10"
-      : variant === "ghost"
-        ? "text-primary hover:bg-primary/10"
-        : "bg-primary text-primary-foreground hover:bg-primary/90";
+  // Import z WordPressa zapisywał kiedyś etykietę pod kluczem `text`.
+  const label = str(block.data, "label") || str(block.data, "text");
   if (!label) return null;
   return (
     <p className={`not-prose ${cls}`}>
-      <a
-        href={href}
-        className={`inline-flex items-center px-4 py-2 rounded-md text-sm font-medium ${stl}`}
-      >
-        {label}
-      </a>
+      <BlockButton label={label} href={block.data.href} variant={str(block.data, "variant")} />
     </p>
   );
 };
@@ -416,7 +393,7 @@ export const renderPullquote: BlockRenderer = ({ block, cls }) => {
   if (!text) return null;
   return (
     <blockquote className={`not-prose border-y-4 border-primary py-6 my-6 text-center ${cls}`}>
-      <p className="text-2xl md:text-3xl font-serif italic m-0">{text}</p>
+      <p className="text-2xl md:text-3xl font-serif italic m-0 whitespace-pre-line">{text}</p>
       {cite && (
         <cite className="block mt-3 text-sm text-muted-foreground not-italic">- {cite}</cite>
       )}
@@ -427,12 +404,13 @@ export const renderPullquote: BlockRenderer = ({ block, cls }) => {
 /** Tekst wstępnie sformatowany (zachowuje spacje i nowe linie). */
 export const renderPreformatted: BlockRenderer = ({ block, cls }) => {
   const text = str(block.data, "text");
-  return <pre className={`whitespace-pre-wrap ${cls}`}>{text}</pre>;
+  return text ? <pre className={`whitespace-pre-wrap ${cls}`}>{text}</pre> : null;
 };
 
 /** Poezja - tekst z zachowanym łamaniem linii (serif, italic). */
 export const renderVerse: BlockRenderer = ({ block, cls }) => {
   const text = str(block.data, "text");
+  if (!text) return null;
   return (
     <pre
       className={`font-serif italic text-lg leading-relaxed whitespace-pre-wrap bg-transparent border-none p-0 ${cls}`}

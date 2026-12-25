@@ -17,7 +17,7 @@ describe("tooltip measured layout", () => {
   it.each([
     [35, 47],
     [135, 83],
-  ])("leaves a narrow map target visible at y=%d", (y, expected) => {
+  ])("leaves the pointed mark visible on a narrow drawing at y=%d", (y, expected) => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
     Object.defineProperty(HTMLElement.prototype, "offsetParent", {
@@ -25,15 +25,7 @@ describe("tooltip measured layout", () => {
       get: () => ({ clientHeight: 180 }),
     });
     const { container } = render(
-      <ChartTooltip
-        visible
-        avoidAnchor
-        x={90}
-        y={y}
-        containerWidth={180}
-        title="Polska"
-        rows={rows}
-      />,
+      <ChartTooltip visible x={90} y={y} containerWidth={180} title="Polska" rows={rows} />,
     );
     expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(
       "translate3d(30px, " + expected + "px, 0)",
@@ -41,9 +33,36 @@ describe("tooltip measured layout", () => {
   });
 
   it.each([
+    ["wysuwa się pod rysunek", 90, 160, 172],
+    ["nad rysunek, gdy pod nim kończy się karta", 0, 160, -26],
+    ["zostaje w rysunku, dopóki się w nim mieści", 90, 90, 102],
+  ])("w wąskiej kolumnie wysoki dymek %s", (_name, below, y, expected) => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(174);
+    const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+    const drawing = document.createElement("div");
+    Object.defineProperty(drawing, "clientHeight", { value: 320 });
+    drawing.getBoundingClientRect = () => box(100, 420);
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+      configurable: true,
+      get: () => drawing,
+    });
+    const card = document.createElement("figure");
+    card.getBoundingClientRect = () => box(0, 420 + below);
+    const { container } = render(
+      <ChartTooltip visible x={60} y={y} containerWidth={130} title="Włochy" rows={rows} />,
+      { container: document.body.appendChild(card) },
+    );
+    expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(
+      `translate3d(4px, ${expected}px, 0)`,
+    );
+    card.remove();
+  });
+
+  it.each([
     { x: 20, y: 60, width: 400, expected: "translate3d(32px, 40px, 0)" },
     { x: 390, y: 190, width: 400, expected: "translate3d(278px, 156px, 0)" },
-    { x: 10, y: 0, width: 80, expected: "translate3d(4px, 4px, 0)" },
+    { x: 10, y: 0, width: 80, expected: "translate3d(4px, 12px, 0)" },
   ])(
     "keeps the measured tooltip inside the available viewport ($x, $y)",
     ({ x, y, width, expected }) => {
@@ -73,6 +92,24 @@ describe("tooltip measured layout", () => {
       expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(expected);
     },
   );
+  it("po schowaniu i powrocie staje przy nowym punkcie, nie przy górnej krawędzi rysunku", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+      configurable: true,
+      get: () => ({ clientHeight: 320 }),
+    });
+    const tip = (visible: boolean, y: number) => (
+      <ChartTooltip visible={visible} x={20} y={y} containerWidth={400} title="" rows={rows} />
+    );
+    const { container, rerender } = render(tip(true, 60));
+    rerender(tip(false, 60));
+    rerender(tip(true, 250));
+    expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(
+      "translate3d(32px, 230px, 0)",
+    );
+  });
+
   it("clamps vertically when no positioned ancestor is available", () => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);

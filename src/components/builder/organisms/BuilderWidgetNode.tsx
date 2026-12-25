@@ -16,9 +16,12 @@ import {
 import {
   AUTO_SIZE_WIDGETS,
   COMPACT_WIDGET_TYPES,
+  blockFrameHorizontal,
+  phoneFrameWidth,
+  widgetHeightOnDevice,
 } from "@/components/builder/organisms/widget-view/frame";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
-import { safeUrl } from "@/lib/sanitizePure";
+import { realHref } from "@/lib/content/linkAddress";
 
 interface BuilderWidgetNodeProps {
   widget: WidgetNode;
@@ -152,19 +155,11 @@ export const BuilderWidgetNode = memo(
     // Ramka w kanwie edytora (z edycją w miejscu) - patrz `EDITOR_INLINE_PROPERTIES`.
     const onEditorCanvas = onContentChange !== undefined;
     const { itemClass, style, hasExplicitHeight } = useMemo(() => {
-      const adv = w.advanced as
-        | {
-            height?: number | "auto" | { desktop?: unknown; tablet?: unknown; mobile?: unknown };
-          }
-        | undefined;
-      const responsiveHeight =
-        adv?.height && typeof adv.height === "object"
-          ? (adv.height[device] ?? adv.height.desktop ?? adv.height.tablet ?? adv.height.mobile)
-          : adv?.height;
-      const hasExplicitHeight = typeof responsiveHeight === "number";
+      const height = widgetHeightOnDevice(w.advanced?.height, device);
+      const hasExplicitHeight = typeof height === "number";
       const shouldFillHeight =
         onlyOneBlock &&
-        !hasExplicitHeight &&
+        height === undefined &&
         !AUTO_SIZE_WIDGETS.has(w.type) &&
         !COMPACT_WIDGET_TYPES.has(w.type);
       const frameStyle = getWidgetFrameStyle(w, device);
@@ -180,10 +175,9 @@ export const BuilderWidgetNode = memo(
         ...(inRow
           ? null
           : {
-              width: frameStyle.width === "auto" ? "100%" : frameStyle.width,
+              ...blockFrameHorizontal(w, frameStyle.width),
+              ["--widget-phone-width" as string]: phoneFrameWidth(w),
               maxWidth: "100%",
-              alignSelf: "stretch",
-              justifySelf: "stretch",
               // Unified vertical rhythm: column gap is the only source of vertical spacing
               // between widgets. Preserve "auto" margins (used by selfAlign center/start/end),
               // but always strip numeric per-widget top/bottom margins.
@@ -196,9 +190,9 @@ export const BuilderWidgetNode = memo(
         // otherwise silently overrides `height`).
         ...(hasExplicitHeight
           ? {
-              height: responsiveHeight as number,
-              minHeight: responsiveHeight as number,
-              maxHeight: responsiveHeight as number,
+              height,
+              minHeight: height,
+              maxHeight: height,
               flexBasis: "auto",
               flexGrow: 0,
               flexShrink: 0,
@@ -221,6 +215,9 @@ export const BuilderWidgetNode = memo(
       [onContentChange, w.id],
     );
 
+    const link = w.advanced?.link;
+    const href = realHref(link?.url);
+
     return (
       <div
         data-widget-id={w.id}
@@ -233,31 +230,29 @@ export const BuilderWidgetNode = memo(
       >
         <RenderErrorBoundary label={`widget:${w.type}:${w.id}`}>
           <div className="relative w-full h-full">
-            {w.advanced?.link?.url && (
+            {link && href ? (
               <a
-                href={safeUrl(w.advanced.link.url)}
-                target={w.advanced.link.target ?? "_self"}
+                href={href}
+                target={link.target ?? "_self"}
                 rel={
                   [
-                    w.advanced.link.target === "_blank" ? "noopener noreferrer" : "",
-                    w.advanced.link.nofollow ? "nofollow" : "",
-                    w.advanced.link.rel ?? "",
+                    link.target === "_blank" ? "noopener noreferrer" : "",
+                    link.nofollow ? "nofollow" : "",
+                    link.rel ?? "",
                   ]
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
-                aria-label={w.advanced.link.ariaLabel ?? undefined}
+                aria-label={link.ariaLabel ?? undefined}
                 className="absolute inset-0 z-0"
                 data-widget-link="1"
               >
-                <span className="sr-only">
-                  {w.advanced.link.ariaLabel ?? w.advanced.link.refLabel ?? w.advanced.link.url}
-                </span>
+                <span className="sr-only">{link.ariaLabel ?? link.refLabel ?? link.url}</span>
               </a>
-            )}
+            ) : null}
             <div
               className={
-                w.advanced?.link?.url
+                href
                   ? "relative z-10 pointer-events-none [&_a,&_button,&_input,&_select,&_textarea,&_video,&_audio,&_iframe,&_[role=button],&_[tabindex]]:pointer-events-auto"
                   : "contents"
               }

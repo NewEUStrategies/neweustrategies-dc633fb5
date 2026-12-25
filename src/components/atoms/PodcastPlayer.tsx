@@ -19,6 +19,10 @@ import {
 
 type Variant = "mini" | "full" | "sticky";
 
+/** Przyciski obok listy prędkości mają jej wysokość (35 px, na dotyku 44 px). */
+const ROUND_BUTTON =
+  "flex h-(--form-field-height) w-(--form-field-height) shrink-0 items-center justify-center rounded-full hover:bg-muted";
+
 interface Props {
   src: string;
   variant?: Variant;
@@ -332,7 +336,7 @@ export function PodcastPlayer({
       data-podcast-player
       data-variant={variant}
       className={[
-        "flex items-center gap-3 rounded-lg border border-border bg-card text-foreground p-3",
+        "@container rounded-lg border border-border bg-card text-foreground p-3",
         variant === "sticky"
           ? "fixed bottom-0 left-0 right-0 z-30 rounded-none border-x-0 border-b-0 shadow-2xl"
           : "",
@@ -343,107 +347,114 @@ export function PodcastPlayer({
     >
       <audio ref={audioRef} src={src} preload="metadata" autoPlay={autoPlay} />
 
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? label("pause") : label("play")}
-        className="h-11 w-11 shrink-0 rounded-full bg-brand text-brand-foreground flex items-center justify-center hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-      >
-        {playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
-      </button>
+      {/* Pełny zestaw kontrolek mieści się w jednym rzędzie dopiero od 28 rem
+          własnej szerokości. W węższej kolumnie i na telefonie oś czasu schodzi
+          pod przyciski, zamiast znikać pod listą prędkości. */}
+      <div className="flex flex-wrap items-center gap-3 @md:flex-nowrap">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? label("pause") : label("play")}
+          className="h-11 w-11 shrink-0 rounded-full bg-brand text-brand-foreground flex items-center justify-center hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
+        </button>
 
-      {!compact && (
-        <>
-          <button
-            type="button"
-            onClick={() => skip(-15)}
-            aria-label={label("rewind")}
-            className="h-9 w-9 rounded-full border border-border flex items-center justify-center text-xs hover:bg-muted"
-          >
-            <Rewind className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => skip(15)}
-            aria-label={label("forward")}
-            className="h-9 w-9 rounded-full border border-border flex items-center justify-center text-xs hover:bg-muted"
-          >
-            <FastForward className="w-4 h-4" />
-          </button>
-        </>
-      )}
+        {!compact && (
+          <>
+            <button
+              type="button"
+              onClick={() => skip(-15)}
+              aria-label={label("rewind")}
+              className={`${ROUND_BUTTON} border border-border`}
+            >
+              <Rewind className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => skip(15)}
+              aria-label={label("forward")}
+              className={`${ROUND_BUTTON} border border-border`}
+            >
+              <FastForward className="w-4 h-4" />
+            </button>
+          </>
+        )}
 
-      <div className="flex-1 min-w-0">
-        {title && !compact && <div className="text-xs font-medium truncate mb-1">{title}</div>}
-        <div className="flex items-center gap-2">
-          {/* `role="timer"` z `aria-live="off"` JEST decyzja dostepnosciowa, nie
+        <div
+          className={`min-w-0 grow ${compact ? "basis-[140px]" : "order-last basis-full @md:order-none @md:basis-0"}`}
+        >
+          {title && !compact && <div className="text-xs font-medium truncate mb-1">{title}</div>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* `role="timer"` z `aria-live="off"` JEST decyzja dostepnosciowa, nie
               brakiem jej: tekst zmienia sie raz na sekunde przez cala dlugosc
               odcinka, wiec region "polite" zamienilby czytnik ekranu w licznik
               czytany bez przerwy i zaglusszylby wszystko inne na stronie.
               Zwrotna informacje o pozycji daje region nizej - odzywa sie
               WYLACZNIE po dzialaniu czytelnika (przewiniecie, skok do
               rozdzialu), czyli wtedy, kiedy jest o co pytac. */}
-          <span
-            role="timer"
-            aria-live="off"
-            aria-label={label("elapsed")}
-            className="text-[11px] tabular-nums text-muted-foreground w-10"
-          >
-            {formatDuration(time)}
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={duration || 0}
-            step={1}
-            value={time}
-            onChange={onSeek}
-            aria-label={label("seek")}
-            aria-valuetext={formatDuration(time)}
-            className="flex-1 h-1 accent-brand"
-          />
-          <span
-            aria-label={label("total")}
-            className="text-[11px] tabular-nums text-muted-foreground w-12 text-right"
-          >
-            {formatDuration(duration)}
-          </span>
-        </div>
-        {/* Jedyna droga zwrotna po przewinieciu dla osoby, ktora nie widzi
+            <span
+              role="timer"
+              aria-live="off"
+              aria-label={label("elapsed")}
+              className="text-[11px] tabular-nums text-muted-foreground w-10"
+            >
+              {formatDuration(time)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={duration || 0}
+              step={1}
+              value={time}
+              onChange={onSeek}
+              aria-label={label("seek")}
+              aria-valuetext={formatDuration(time)}
+              className="order-last h-1 min-w-0 grow basis-full accent-brand @[10rem]:order-none @[10rem]:basis-0"
+            />
+            <span
+              aria-label={label("total")}
+              className="text-[11px] tabular-nums text-muted-foreground"
+            >
+              {formatDuration(duration)}
+            </span>
+          </div>
+          {/* Jedyna droga zwrotna po przewinieciu dla osoby, ktora nie widzi
             suwaka. Pusty do pierwszego dzialania, zeby nie czytal sie przy
             samym wejsciu na strone. */}
-        <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-          {seekedToSeconds === null
-            ? ""
-            : label("seekedTo", { time: formatDuration(seekedToSeconds) })}
-        </span>
+          <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {seekedToSeconds === null
+              ? ""
+              : label("seekedTo", { time: formatDuration(seekedToSeconds) })}
+          </span>
+        </div>
+
+        {!compact && showSpeed && (
+          <PlatformSelect
+            aria-label={label("speed")}
+            value={speed}
+            onChange={(e) => changeSpeed(Number(e.target.value))}
+            className="ml-auto w-20 shrink-0 text-xs"
+          >
+            {PLAYBACK_RATES.map((s) => (
+              <option key={s} value={s}>
+                {s}×
+              </option>
+            ))}
+          </PlatformSelect>
+        )}
+
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? label("unmute") : label("mute")}
+            className={`${ROUND_BUTTON} text-muted-foreground`}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+        )}
       </div>
-
-      {!compact && showSpeed && (
-        <PlatformSelect
-          aria-label={label("speed")}
-          value={speed}
-          onChange={(e) => changeSpeed(Number(e.target.value))}
-          className="text-xs bg-background border border-border rounded px-1.5 py-1"
-        >
-          {PLAYBACK_RATES.map((s) => (
-            <option key={s} value={s}>
-              {s}×
-            </option>
-          ))}
-        </PlatformSelect>
-      )}
-
-      {!compact && (
-        <button
-          type="button"
-          onClick={() => setMuted((m) => !m)}
-          aria-label={muted ? label("unmute") : label("mute")}
-          className="h-9 w-9 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
-        >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
-      )}
     </div>
   );
 }

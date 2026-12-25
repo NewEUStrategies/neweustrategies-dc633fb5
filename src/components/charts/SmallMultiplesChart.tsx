@@ -38,12 +38,12 @@
 //     zabiera jej trzecią część, a razy pięć kolumn - całe pole rysunku;
 //   * KLAWIATURA CHODZI PO PANELACH, nie po punktach w panelu - uzasadnienie
 //     stoi przy `onKeyDown`, bo tam jest decyzja;
-//   * PANELE ZA MAŁE ZNACZĄ BRAK RYSUNKU. `smallMultiplesFit` orzeka, czy
-//     komórka utrzymuje się nad progiem `SMALL_MULTIPLES_MIN_PANEL_W/H`;
+//   * PANELE NIE SCHODZĄ PONIŻEJ PROGU WYSOKOŚCI. `smallMultiplesFit` orzeka,
+//     czy komórka utrzymuje się nad progiem `SMALL_MULTIPLES_MIN_PANEL_W/H`;
 //     poniżej progu render bierze najpierw liczbę kolumn, którą model
-//     podpowiada (`suggestedColumns`), a gdy i ona nie wychodzi - rysunku NIE
-//     MA. Panel 96 px na 56 px nie jest rysunkiem, tylko plamą z podpisem,
-//     a plama z podpisem kłamie mocniej niż jej brak: wygląda na odczytaną.
+//     podpowiada (`suggestedColumns`), a gdy i ona nie wychodzi, rysunek
+//     ROŚNIE W DÓŁ. Panel 96 px na 56 px nie jest rysunkiem, tylko plamą
+//     z podpisem, a wykres, którego na telefonie nie ma, nie mówi nic.
 //
 // CZEGO TEN KOMPONENT NIE LICZY: niczego. Siatka, kolejność paneli, wspólna
 // domena, pozycje punktów, spłaszczenie, indeks bazowy i wszystkie trzynaście
@@ -69,6 +69,8 @@ import {
 import { finite } from "@/lib/charts/num";
 import {
   SMALL_MULTIPLES_MAX_COMFORT,
+  SMALL_MULTIPLES_MIN_PANEL_H,
+  SMALL_MULTIPLES_MIN_PANEL_W,
   SMALL_MULTIPLES_SUMMARY_COLUMNS,
   smallMultiplesFit,
   smallMultiplesFormAdvice,
@@ -102,6 +104,8 @@ import {
 } from "@/lib/charts/geometry";
 import { cellAddress, pointerToPlot } from "@/lib/charts/plot";
 import { estimateLabelWidth, estimateMaxLabelWidth } from "@/lib/charts/measureText";
+import type { Point } from "@/lib/charts/smooth";
+import { lineSpan } from "@/lib/charts/valueLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -303,7 +307,7 @@ interface PanelBox {
    * `null`, gdy panel jest pusty albo gdy w trybie indeksu nie ma go na czym
    * policzyć.
    */
-  last: { cx: number; cy: number; text: string } | null;
+  last: { x: number; y: number; anchor: "start" | "end"; text: string } | null;
   /** Piksel zera, gdy zero leży WEWNĄTRZ domeny panelu; inaczej `null`. */
   zeroY: number | null;
 }
@@ -336,6 +340,50 @@ function skrot(label: string, maxPx: number): string {
   return label.length > limit ? `${label.slice(0, Math.max(1, limit - 1))}…` : label;
 }
 
+/** Ostatni pomiar panelu z zapisami od najpełniejszego do najkrótszego. */
+interface OstatniPomiar {
+  cx: number;
+  cy: number;
+  zapisy: string[];
+}
+
+/**
+ * Miejsce liczby przy ostatnim pomiarze: zawsze przy nim (nie nad okresem, którego nie zmierzono)
+ * i w polu swojego panelu. Stoi nad linią, która dochodzi do pomiaru. Przy stromym spadku byłoby to
+ * obok wcześniejszego szczytu, więc schodzi pod linię, na lewo od pomiaru, a gdy i tam jest ciasno
+ * albo pod linią stoją słupki, zostaje tuż nad pomiarem.
+ */
+function miejsceLiczby(
+  { cx, cy, zapisy }: OstatniPomiar,
+  punkty: readonly Point[],
+  pole: { x: number; y: number; w: number; h: number },
+  { koniecPodpisu, slupki }: { koniecPodpisu: number; slupki: boolean },
+): PanelBox["last"] {
+  const szer = (napis: string): number => estimateLabelWidth(napis, FONT_AXIS);
+  const text = zapisy.find((zapis) => szer(zapis) <= pole.w) ?? zapisy[zapisy.length - 1];
+  const w = szer(text);
+  const anchor = cx - w < pole.x ? "start" : "end";
+  const od = anchor === "end" ? cx - w : Math.max(pole.x, Math.min(cx, pole.x + pole.w - w));
+  const wMiejscu = (lewa: number, y: number): PanelBox["last"] => ({
+    x: anchor === "end" ? lewa + w : lewa,
+    y,
+    anchor,
+    text,
+  });
+  // W wiersz podpisu panelu liczba wchodzi tylko tam, gdzie podpis już nie sięga.
+  const sufit = koniecPodpisu + LABEL_GAP_PX <= od ? pole.y - LABEL_GAP_PX / 2 : pole.y + FONT_AXIS;
+  const linia = lineSpan(punkty, od, od + w)?.top ?? cy;
+  const nad = Math.max(sufit, linia - LABEL_GAP_PX / 2);
+  if (cy - nad <= 1.5 * FONT_AXIS) return wMiejscu(od, nad);
+  const dol = Math.min(cy + FONT_AXIS / 2, pole.y + pole.h);
+  for (let lewa = od; !slupki && lewa >= Math.max(pole.x, od - w); lewa -= 2) {
+    const bieg = lineSpan(punkty, lewa, lewa + w);
+    if (bieg === null || bieg.bottom + LABEL_GAP_PX / 2 <= dol - FONT_AXIS)
+      return wMiejscu(lewa, dol);
+  }
+  return wMiejscu(od, Math.max(sufit, cy - LABEL_GAP_PX / 2));
+}
+
 export function SmallMultiplesChart({
   config,
   lang,
@@ -356,7 +404,6 @@ export function SmallMultiplesChart({
   const [active, setActive] = useState<number | null>(null);
   const baseId = useId();
   const hintId = `${baseId}-hint`;
-  const height = config.height;
 
   // `useTapAwayDismiss` MUSI stać przed jakimkolwiek wczesnym wyjściem - hooki
   // nie mogą się warunkowo pomijać, a wyjście "nie ma czego rysować" jest niżej.
@@ -418,7 +465,7 @@ export function SmallMultiplesChart({
     );
     const padLeft = Math.max(PAD_LEFT_MIN, snapToGrid(tickW + PAD_SIDE));
     const gridW = Math.max(MIN_INNER_W, width - padLeft - PAD_SIDE);
-    const gridH = Math.max(MIN_INNER_H, height - PAD_TOP_WITH_LABELS - PAD_BOTTOM);
+    let gridH = Math.max(MIN_INNER_H, config.height - PAD_TOP_WITH_LABELS - PAD_BOTTOM);
     // Mianownik jest dodatni z definicji (`Math.max(MIN_INNER_H, ...)`), więc
     // osłony na zero tu nie ma - byłaby gałęzią, której nie wykonuje nikt,
     // a gałąź niewykonywana wygląda w przeglądzie jak sprawdzony przypadek.
@@ -447,6 +494,16 @@ export function SmallMultiplesChart({
         fit = fitPrzeliczony;
       }
     }
+
+    // PRZEJŚCIE TRZECIE: żadna siatka nie utrzymuje paneli nad progiem (osiem paneli na
+    // telefonie, sześć w ćwiartce kolumny). Kolumn jest tyle, ile mieści szerokość, a wysokość
+    // idzie za liczbą rzędów, więc ustawiona wysokość jest najmniejszą, a nie jedyną.
+    if (!fit.ok) {
+      const kolumny = Math.max(1, Math.min(columns ?? model.panelCount, fit.maxColumns));
+      gridH = Math.max(gridH, Math.ceil(model.panelCount / kolumny) * SMALL_MULTIPLES_MIN_PANEL_H);
+      model = buduj({ areaAspect: gridW / gridH, columns: kolumny });
+    }
+    const height = gridH + PAD_TOP_WITH_LABELS + PAD_BOTTOM;
 
     const categoryCount = model.categories.length;
     const cellW = gridW * model.grid.cellWidth;
@@ -480,7 +537,9 @@ export function SmallMultiplesChart({
       let biezacy: string[] = [];
       const dots: PanelBox["dots"] = [];
       const bars: PanelBox["bars"] = [];
-      let last: PanelBox["last"] = null;
+      const punkty: Point[] = [];
+      const koniecPodpisu = x + estimateLabelWidth(skrot(panel.label, plotW), FONT_AXIS);
+      let ostatni: OstatniPomiar | null = null;
       // SZEROKOŚĆ SŁUPKA I JEGO POŁOŻENIE. `t` jest pozycją PUNKTU (0 na lewej
       // krawędzi, 1 na prawej), więc słupek postawiony środkiem na `t`
       // wystawałby połową poza panel na obu krańcach. Wsuwamy go o własną
@@ -496,6 +555,7 @@ export function SmallMultiplesChart({
         }
         const cx = finite(x + p.t * plotW, x);
         const cy = pixel(p.v);
+        punkty.push([cx, cy]);
         biezacy.push(`${cx.toFixed(2)} ${cy.toFixed(2)}`);
         // ETYKIETA BEZPOŚREDNIA MUSI ZGADZAĆ SIĘ Z POZYCJĄ, na której stoi.
         // Model daje w `text` ZAWSZE poziom (bo o "ile" pyta się w jednostkach
@@ -510,13 +570,11 @@ export function SmallMultiplesChart({
         // nie ma `v` i nie dochodzi tutaj), ale zostaje jawna: gdyby model
         // kiedyś przestał tak liczyć, etykieta wypisałaby przy linii indeksu
         // POZIOM, czyli liczbę, której czytelnik nie odmierzy podziałką.
-        const zapis =
-          model.scale.mode === "index"
-            ? p.indexed === null
-              ? null
-              : formatChartValue(p.indexed, lang, "")
-            : p.text;
-        last = zapis === null ? last : { cx, cy, text: zapis };
+        const opisywana = model.scale.mode === "index" ? p.indexed : p.value;
+        if (opisywana !== null) {
+          const sama = formatChartValue(opisywana, lang, "");
+          ostatni = { cx, cy, zapisy: model.scale.mode === "index" ? [sama] : [p.text, sama] };
+        }
         // KROPKA PRZY PUNKCIE OSAMOTNIONYM jest obowiązkowa, a nie ozdobna:
         // odcinek z jednego pomiaru nie ma długości, więc bez kropki panel
         // z jedną wartością byłby PUSTY - a pusty panel znaczy w tej formie
@@ -559,15 +617,23 @@ export function SmallMultiplesChart({
               })
           : [];
 
+      const last =
+        ostatni &&
+        miejsceLiczby(
+          ostatni,
+          punkty,
+          { x, y, w: plotW, h: plotH },
+          { koniecPodpisu, slupki: model.mark === "bar" },
+        );
+
       return { panel, x, y, w: plotW, h: plotH, line, areas, bars, dots, last, zeroY };
     });
 
-    return { model, fit, padLeft, gridW, gridH, boxes };
+    return { model, height, padLeft, gridW, gridH, boxes };
   }, [
     config,
     lang,
     width,
-    height,
     panelBy,
     zadanaSkala,
     freeScaleNote,
@@ -582,7 +648,7 @@ export function SmallMultiplesChart({
     domainMax,
   ]);
 
-  const { model, fit, padLeft, gridW, gridH, boxes } = geometry;
+  const { model, height, padLeft, gridW, gridH, boxes } = geometry;
   const wolna = model.scale.scaleMode === "free";
   /**
    * Opis autora, dlaczego panele mają osobne skale - raz przycięty, bo idzie
@@ -966,16 +1032,9 @@ export function SmallMultiplesChart({
     });
   }
 
-  // PANELE PONIŻEJ PROGU NIE SĄ RYSOWANE. Orzeczenie jest modelu
-  // (`smallMultiplesFit`), a render je USZANUJE: siatka, w której panel ma
-  // 96 px na 56 px, nie pokazuje ani kształtu, ani podziałek, a wygląda na
-  // rysunek. Uwagi zostają - razem z tabelą danych, którą rama wykresu
-  // pokazuje przełącznikiem, są wtedy JEDYNĄ drogą do liczb.
-  //
   // WCZESNE WYJŚCIE NIE GUBI UWAG (defekt, który histogram miał i ma
   // naprawiony): zwracamy je nawet wtedy, gdy nie ma czego rysować.
-  const rysujemy = model.panelCount > 0 && fit.ok && gridW > 0 && gridH > 0;
-  if (!rysujemy) {
+  if (model.panelCount === 0) {
     return notes.length === 0 ? null : (
       <div ref={revealRef} className={revealClassName(revealState)}>
         <ChartNotes notes={notes} />
@@ -1127,6 +1186,11 @@ export function SmallMultiplesChart({
   const podpisKategorii = (c: number): boolean =>
     c === categoryCount - 1 || (c % catStep === 0 && categoryCount - 1 - c >= catStep);
 
+  const nameWidth = (name: string) => estimateLabelWidth(name, FONT_AXIS);
+  const valueName = t(indeks ? "smallMultiples.axis.index" : "smallMultiples.axis.value");
+  const categoryName = t("smallMultiples.axis.category");
+  const valueNameX = Math.max(0, Math.min(padLeft, width - nameWidth(valueName)));
+
   return (
     <div ref={revealRef} className={revealClassName(revealState)}>
       <div
@@ -1134,7 +1198,9 @@ export function SmallMultiplesChart({
         data-chart-canvas
         className="neh-canvas relative w-full select-none"
         style={{
-          height,
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr)",
+          minHeight: config.height,
           borderRadius: "var(--chart-radius)",
           ["--neh-step" as string]: `${cascade}ms`,
         }}
@@ -1148,31 +1214,58 @@ export function SmallMultiplesChart({
         <span id={hintId} className="sr-only">
           {t("a11y.keyboardHint")}
         </span>
-        <svg width={width} height={height} className="block overflow-visible">
+        {/* Wysokość rosnącej siatki liczy przeglądarka, i to już z HTML serwera, który nie zna
+            szerokości karty: tyle kolumn, ile się mieści, i rzędy o najmniejszej wysokości. */}
+        <div
+          aria-hidden
+          data-role="grid-room"
+          style={{
+            gridArea: "1 / 1",
+            display: "grid",
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(${SMALL_MULTIPLES_MIN_PANEL_W}px, 100%), 1fr))`,
+            gridAutoRows: SMALL_MULTIPLES_MIN_PANEL_H,
+            padding: `${PAD_TOP_WITH_LABELS}px ${PAD_SIDE}px ${PAD_BOTTOM}px ${padLeft}px`,
+          }}
+        >
+          {boxes.map((box) => (
+            <i key={box.panel.index} />
+          ))}
+        </div>
+        <svg
+          width={width}
+          height={height}
+          className="block overflow-visible"
+          style={{ gridArea: "1 / 1" }}
+        >
           {/* NAZWY OBU OSI, RAZ NA CAŁĄ SIATKĘ. Oś wartości nad kolumną liczb
               (bo tam czytelnik jej szuka), oś kategorii przy prawym krańcu
               siatki (bo tam się kończy). Powtórzone przy każdym panelu
-              zabrałyby panelom miejsce, którego przy progu 96 px nie ma. */}
+              zabrałyby panelom miejsce, którego przy progu 96 px nie ma.
+              W ćwiartce kolumny obie obok siebie się nie mieszczą: zostaje oś
+              wartości, bo nazwy kategorii mówią same za siebie. */}
           <text
-            x={padLeft}
+            x={valueNameX}
             y={PAD_TOP_WITH_LABELS - LABEL_GAP_PX}
             textAnchor="start"
             fontSize={FONT_AXIS}
             fill="var(--chart-ink3)"
             data-role="axis-value"
           >
-            {indeks ? t("smallMultiples.axis.index") : t("smallMultiples.axis.value")}
+            {valueName}
           </text>
-          <text
-            x={padLeft + gridW}
-            y={PAD_TOP_WITH_LABELS - LABEL_GAP_PX}
-            textAnchor="end"
-            fontSize={FONT_AXIS}
-            fill="var(--chart-ink3)"
-            data-role="axis-category"
-          >
-            {t("smallMultiples.axis.category")}
-          </text>
+          {valueNameX + nameWidth(valueName) + LABEL_GAP_PX + nameWidth(categoryName) <=
+            padLeft + gridW && (
+            <text
+              x={padLeft + gridW}
+              y={PAD_TOP_WITH_LABELS - LABEL_GAP_PX}
+              textAnchor="end"
+              fontSize={FONT_AXIS}
+              fill="var(--chart-ink3)"
+              data-role="axis-category"
+            >
+              {categoryName}
+            </text>
+          )}
 
           {boxes.map((box) => {
             const { panel } = box;
@@ -1357,26 +1450,15 @@ export function SmallMultiplesChart({
                     dla linii 3,0:1. */}
                 {config.showValues && box.last !== null && maDane && (
                   <text
-                    // ETYKIETA STOI NAD SWOIM POMIAREM, nie przy prawej
-                    // krawędzi panelu. Wcześniej stała zawsze przy krawędzi,
-                    // więc szereg urwany lukami (10, 12, brak, brak) pokazywał
-                    // „12" nad OSTATNIĄ kategorią - czyli nad okresem, którego
-                    // nie zmierzono. Pozycja etykiety bezpośredniej jest
-                    // twierdzeniem o tym, KIEDY ta liczba obowiązuje, więc
-                    // musi stać tam, gdzie leży punkt.
-                    x={box.last.cx}
-                    y={Math.max(box.y + FONT_AXIS, box.last.cy - LABEL_GAP_PX / 2)}
-                    // Kotwica z lewej TYLKO wtedy, gdy napis kotwiczony
-                    // z prawej wyszedłby poza pole panelu - a wyszedłby przy
-                    // szeregu, którego jedyny pomiar leży w pierwszej
-                    // kategorii, i wjechałby w kolumnę podziałek sąsiada.
-                    textAnchor={
-                      box.last.cx - estimateLabelWidth(box.last.text, FONT_AXIS) < box.x
-                        ? "start"
-                        : "end"
-                    }
+                    x={box.last.x}
+                    y={box.last.y}
+                    textAnchor={box.last.anchor}
                     fontSize={FONT_AXIS}
                     fill={farba.textColor}
+                    stroke="var(--card)"
+                    strokeWidth={3}
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
                     className="neh-fade neh-value-label tabular-nums"
                     data-role="panel-value"
                   >

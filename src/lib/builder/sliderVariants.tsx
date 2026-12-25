@@ -2,8 +2,10 @@ import { useBuilderImageSlot } from "./imageSlotContext";
 // Slider widget - styled variants. Self-contained renderer (no external slider
 // library). Variants share data resolution (post bindings, fallback covers,
 // autoplay, drag), and each variant renders the slides differently.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { AngleChevron } from "./sectionLabelVariants";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { profileHref } from "@/lib/profile/profileHref";
@@ -11,8 +13,10 @@ import { localizedPath } from "@/lib/i18n/localePath";
 import { buildImageSrcSet, buildTransformedImageUrl, renderedMediaUrl } from "@/lib/cropSizes";
 import { SLIDER_FULL_BLEED_SIZES, sliderImageSizes } from "./sliderSizes";
 import { useResolvedPostRefs } from "./contentRefs";
+import { PHOTO_TITLE_SIZE, tileGrid } from "@/lib/content-model/tileGrid";
 import { sliderFallbackImagesQueryOptions } from "@/lib/builder/sliderFallbackQuery";
 import { CAROUSEL_DEFAULTS, useCarouselDefaults } from "@/lib/theme/carouselDefaults";
+import { readableForeground, schemeOn } from "@/lib/a11y/contrast";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
@@ -27,14 +31,10 @@ import {
   pickI18n,
 } from "@/lib/content-model/contentValue";
 import {
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
   SLIDER_VARIANT_VALUES,
-  type NavArrowVariant,
-  type NavBgStyle,
   type NavPosition,
   type SliderAuthorDisplay,
   type SliderRatio,
@@ -56,9 +56,6 @@ import { Button } from "@/components/ui/button";
 // Reacta), żeby miejsca wywołania mogły zawężać treść widgetu bez wciągania
 // tego renderera do głównego bundla. Re-eksport utrzymuje stare importy.
 export {
-  NAV_ARROW_VARIANTS,
-  NAV_ARROW_VARIANT_VALUES,
-  NAV_BG_STYLES,
   NAV_POSITIONS,
   SLIDER_AUTHOR_DISPLAYS,
   SLIDER_RATIOS,
@@ -67,8 +64,6 @@ export {
   SLIDER_VARIANT_VALUES,
 } from "./sliderOptions";
 export type {
-  NavArrowVariant,
-  NavBgStyle,
   NavPosition,
   SliderAuthorDisplay,
   SliderRatio,
@@ -87,8 +82,6 @@ export type SliderItem = {
   subtitle_pl?: string;
   subtitle_en?: string;
   href?: string;
-  cta_pl?: string;
-  cta_en?: string;
   category_pl?: string;
   category_en?: string;
   categoryColor?: string;
@@ -148,43 +141,36 @@ export interface SliderConfig {
   typography?: WidgetTypography;
   /** Number of cards visible per row (only multi-card variant). 1-4, default 3. */
   columns?: 1 | 2 | 3 | 4;
-  /** Navigation-button styling (side arrows). */
-  navSizePx?: number;
-  navRoundedPx?: number;
+  /** Strzałki po bokach zdjęcia: kształt i rozmiar są wspólne dla całego serwisu. */
   navBgColor?: string;
   navArrowColor?: string;
-  navBgStyle?: NavBgStyle;
   navPosition?: NavPosition;
-  navArrowVariant?: NavArrowVariant;
-  /** Arrow stroke thickness override (0.5..4). Ignored for filled variants (caret). */
-  navArrowStroke?: number;
 }
 
 export interface NavStyleResolved {
-  sizePx: number;
-  radiusCss: string;
-  bgColor: string;
-  arrowColor: string;
-  bgStyle: NavBgStyle;
   position: NavPosition;
-  arrowVariant: NavArrowVariant;
-  arrowStroke: number;
+  /** Zmienne wspólnej reguły `.eh-slider-arrow`; brak kolorów = wygląd domyślny. */
+  style: CSSProperties | undefined;
 }
 
 function resolveNavStyle(cfg: SliderConfig): NavStyleResolved {
-  const sizePx = asNumInRange(cfg.navSizePx, 52, 28, 96);
-  const radiusRaw = asNum(cfg.navRoundedPx, 999);
-  const radiusCss = radiusRaw >= 999 ? "9999px" : `${Math.max(0, radiusRaw)}px`;
-  const arrowStroke = asNumInRange(cfg.navArrowStroke, 2.25, 0.5, 4);
+  const bg = asStr(cfg.navBgColor);
+  const ink = asStr(cfg.navArrowColor) || readableForeground(bg, "");
+  const vars = {
+    ...(ink ? { "--slider-arrow-ink": ink } : null),
+    // Ciemny kąt na zdjęciu potrzebuje jasnego pola zamiast domyślnego ciemnego.
+    ...(schemeOn(ink) === "dark" ? { "--eh-tile": "#fff" } : null),
+    ...(bg
+      ? {
+          "--slider-arrow-bg": bg,
+          "--slider-arrow-hover": `color-mix(in oklab, ${bg} 85%, currentcolor)`,
+        }
+      : null),
+    ...(ink || bg ? { "--slider-arrow-opacity": 1 } : null),
+  };
   return {
-    sizePx,
-    radiusCss,
-    bgColor: asStr(cfg.navBgColor) || "#ffffff",
-    arrowColor: asStr(cfg.navArrowColor) || "#ffffff",
-    bgStyle: asOneOf(cfg.navBgStyle, NAV_BG_STYLES, "glass"),
     position: asOneOf(cfg.navPosition, NAV_POSITIONS, "mid"),
-    arrowVariant: asOneOf(cfg.navArrowVariant, NAV_ARROW_VARIANT_VALUES, "chevron"),
-    arrowStroke,
+    style: ink || bg ? (vars as CSSProperties) : undefined,
   };
 }
 
@@ -390,7 +376,8 @@ function dragLayerTransform(dragDx: number): string {
 // stoi na 1). Reguła zachowuje to zachowanie co do deklaracji - zamiana
 // inline → arkusz nie zmienia niczego, co widać.
 const SHARED_STYLES = /* @nes-static-css */ `
-.eh-slider[data-variant="multi-card"] { container-type: inline-size; }
+.eh-slider { container-type: inline-size; }
+.eh-slider .eh-stage { position: relative; }
 .eh-multi-track { --eh-visible-columns: var(--eh-columns, 3); }
 @container (max-width: 1024px) {
   .eh-multi-track { --eh-visible-columns: min(2, var(--eh-columns, 3)); }
@@ -409,12 +396,12 @@ const SHARED_STYLES = /* @nes-static-css */ `
 }
 /* Uwaga: NIE uzywamy -webkit-box na tytule - blokifikuje inline span
    .cms-title-underline, przez co podkreslenie przestaje byc liczone
-   per linia. Zamiast tego blok + stala wysokosc 3 linii. */
+   per linia. Zamiast tego blok z rezerwa 3 linii; dluzszy tytul (waska
+   kolumna) rosnie zamiast sie urywac. */
 .eh-slider .eh-title-clamp > * {
   display: block;
-  overflow: hidden;
-  height: calc(3 * 1.25em + var(--cms-underline-thickness, 2px));
-  height: calc(3lh + var(--cms-underline-thickness, 2px));
+  min-height: calc(3 * 1.25em + var(--cms-underline-thickness, 2px));
+  min-height: calc(3lh + var(--cms-underline-thickness, 2px));
 }
 /* Excerpt block: always reserve 2 lines so the widget height stays stable. */
 .eh-slider .eh-clamp-2.cms-post-excerpt { height: calc(2 * 1.5em); height: 2lh; }
@@ -427,10 +414,8 @@ const SHARED_STYLES = /* @nes-static-css */ `
    wyrazy nie są dzielone myślnikiem. */
 @media (max-width: 767px) {
   .eh-slider .eh-title-clamp > * {
-    height: auto !important;
     min-height: calc(2 * 1.25em);
     min-height: 2lh;
-    overflow: visible !important;
   }
   .eh-slider .cms-post-title {
     display: block !important;
@@ -442,10 +427,6 @@ const SHARED_STYLES = /* @nes-static-css */ `
     -webkit-hyphens: manual;
     text-wrap: pretty;
   }
-}
-[data-device="mobile"] .eh-slider .eh-title-clamp > * {
-  height: auto !important;
-  overflow: visible !important;
 }
 [data-device="mobile"] .eh-slider .cms-post-title {
   display: block !important;
@@ -461,22 +442,20 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider[data-hide-cover="true"] .eh-card-media img,
 .eh-slider[data-hide-cover="true"] [data-thumb-strip] img { visibility: hidden; }
 .eh-slider[data-hide-cover="true"] .eh-card-media,
-.eh-slider[data-hide-cover="true"] [data-thumb-strip] button { background: hsl(var(--muted)); }
+.eh-slider[data-hide-cover="true"] [data-thumb-strip] button { background: var(--muted); }
 
-/* Side arrow buttons - base (position + transitions). Visual style comes from
-   .eh-nav-<variant> modifier + inline CSS vars (--nav-bg / --nav-arrow / --nav-size / --nav-radius). */
+/* Strzałki po bokach zdjęcia: tu położenie i pole pod strzałką; wygląd daje
+   wspólna reguła .eh-slider-arrow (styles.css). Pole jest takie samo jak w
+   sliderach bloków (BlockSliderArrow): kąt widać na zdjęciu każdej jasności. */
 .eh-slider .eh-side-nav {
   position: absolute; z-index: 5;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: var(--nav-size, 52px); height: var(--nav-size, 52px);
-  border-radius: var(--nav-radius, 9999px);
-  color: var(--nav-arrow, #fff);
-  border: 1.5px solid transparent;
-  cursor: pointer; opacity: 1;
-  transition: background 180ms ease, transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+  --slider-arrow-ink: #fff;
+  --slider-arrow-bg: color-mix(in srgb, var(--eh-tile, #000) 60%, transparent);
+  --slider-arrow-hover: color-mix(in srgb, var(--eh-tile, #000) 78%, transparent);
+  --slider-arrow-opacity: 1;
+  --slider-arrow-focus: var(--slider-arrow-ink);
+  --slider-arrow-focus-offset: 0px;
 }
-@media (max-width: 768px) { .eh-slider .eh-side-nav { width: calc(var(--nav-size, 52px) - 8px); height: calc(var(--nav-size, 52px) - 8px); } }
-.eh-slider .eh-side-nav:focus-visible { outline: 2px solid var(--nav-arrow, #fff); outline-offset: 2px; }
 
 /* Positioning presets (transform is set inline so hover can compose scale) */
 .eh-slider .eh-side-nav[data-pos="mid"].eh-prev,
@@ -485,47 +464,29 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { top: 50%; }
 .eh-slider .eh-side-nav[data-pos="mid"].eh-prev { left: 16px; right: auto; }
 .eh-slider .eh-side-nav[data-pos="mid"].eh-next { right: 16px; left: auto; }
-.eh-slider .eh-side-nav[data-pos="mid-outside"].eh-prev { left: -28px; right: auto; }
-.eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { right: -28px; left: auto; }
-@media (max-width: 768px) {
-  .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-prev { left: 8px; }
-  .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { right: 8px; }
+/* „Obok slajdu”: zdjęcie ustępuje strzałkom miejsca, bo wszystko poza ramką
+   widgetu ucina jego kontener. W wąskim miejscu strzałki stają na zdjęciu. */
+.eh-slider .eh-side-nav[data-pos="mid-outside"].eh-prev { left: 8px; right: auto; }
+.eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { right: 8px; left: auto; }
+@container (min-width: 641px) {
+  .eh-slider .eh-stage[data-arrows] { padding-inline: 44px; }
+  .eh-slider .eh-stage[data-arrows] > .eh-side-nav {
+    --slider-arrow-ink: inherit;
+    --slider-arrow-bg: initial;
+    --slider-arrow-hover: inherit;
+    --slider-arrow-opacity: initial;
+    --slider-arrow-focus: initial;
+    --slider-arrow-focus-offset: initial;
+  }
+  .eh-slider .eh-stage[data-arrows] > .eh-prev { left: 0; }
+  .eh-slider .eh-stage[data-arrows] > .eh-next { right: 0; }
 }
 .eh-slider .eh-side-nav[data-pos="bottom"] { top: auto; bottom: 16px; transform: none; }
-.eh-slider .eh-side-nav[data-pos="bottom"].eh-prev { left: auto; right: calc(24px + var(--nav-size, 52px)); }
+.eh-slider .eh-side-nav[data-pos="bottom"].eh-prev { left: auto; right: 76px; }
 .eh-slider .eh-side-nav[data-pos="bottom"].eh-next { right: 16px; left: auto; }
 .eh-slider .eh-side-nav[data-pos="top"] { top: 16px; bottom: auto; transform: none; }
-.eh-slider .eh-side-nav[data-pos="top"].eh-prev { left: auto; right: calc(24px + var(--nav-size, 52px)); }
+.eh-slider .eh-side-nav[data-pos="top"].eh-prev { left: auto; right: 76px; }
 .eh-slider .eh-side-nav[data-pos="top"].eh-next { right: 16px; left: auto; }
-
-/* Style variants */
-.eh-slider .eh-side-nav.eh-nav-glass {
-  background: color-mix(in oklab, var(--nav-bg, #ffffff) 18%, transparent);
-  border-color: color-mix(in oklab, var(--nav-bg, #ffffff) 40%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  box-shadow: 0 8px 32px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-.eh-slider .eh-side-nav.eh-nav-glass:hover { background: color-mix(in oklab, var(--nav-bg, #ffffff) 32%, transparent); border-color: color-mix(in oklab, var(--nav-bg, #ffffff) 60%, transparent); }
-.eh-slider .eh-side-nav.eh-nav-solid { background: var(--nav-bg, #141414); }
-.eh-slider .eh-side-nav.eh-nav-solid:hover { background: color-mix(in oklab, var(--nav-bg, #141414) 85%, #fff 15%); }
-.eh-slider .eh-side-nav.eh-nav-outline { background: transparent; border: 2px solid var(--nav-bg, #ffffff); }
-.eh-slider .eh-side-nav.eh-nav-outline:hover { background: color-mix(in oklab, var(--nav-bg, #ffffff) 15%, transparent); }
-.eh-slider .eh-side-nav.eh-nav-soft {
-  background: color-mix(in oklab, var(--nav-bg, #ffffff) 22%, transparent);
-  border-color: color-mix(in oklab, var(--nav-bg, #ffffff) 35%, transparent);
-  backdrop-filter: blur(6px);
-}
-.eh-slider .eh-side-nav.eh-nav-soft:hover { background: color-mix(in oklab, var(--nav-bg, #ffffff) 38%, transparent); }
-.eh-slider .eh-side-nav.eh-nav-gradient {
-  background: linear-gradient(135deg, var(--nav-bg, #141414), color-mix(in oklab, var(--nav-bg, #141414) 55%, #000 45%));
-}
-.eh-slider .eh-side-nav.eh-nav-gradient:hover { filter: brightness(1.12); }
-.eh-slider .eh-side-nav.eh-nav-shadow {
-  background: var(--nav-bg, #ffffff);
-  box-shadow: 0 16px 40px -10px rgba(0,0,0,0.55), 0 6px 14px -4px rgba(0,0,0,0.35);
-}
-.eh-slider .eh-side-nav.eh-nav-shadow:hover { box-shadow: 0 22px 50px -8px rgba(0,0,0,0.6), 0 8px 18px -4px rgba(0,0,0,0.4); }
 
 /* Hover scale composes with position transform via .eh-hover-scale wrapper trick: apply via inline style */
 .eh-slider .eh-side-nav[data-pos="mid"]:hover,
@@ -534,6 +495,15 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider .eh-side-nav[data-pos="top"]:hover { transform: scale(1.08); }
 .eh-slider .eh-side-nav[data-pos="mid"],
 .eh-slider .eh-side-nav[data-pos="mid-outside"] { transform: translateY(-50%); }
+/* Tekst na zdjęciu: 40 px nad nim wygasza przyciemnienie, 40 px pod nim to
+   miejsce na kreski slajdów. W wąskiej kolumnie tekst zajmuje cały kadr, więc
+   strzałki dostają pas nad nim. */
+.eh-slider .eh-photo-text { padding: 40px 16px 16px; }
+.eh-slider[data-variant="cinematic-overlay"] .eh-photo-text { padding: 40px clamp(12px, 6cqi, 40px); }
+@container (max-width: 640px) {
+  .eh-slider .eh-photo-text[data-nav] { padding-top: 58px; }
+  .eh-slider:is([data-variant="cinematic-overlay"], [data-variant="minimal-strip"]) .eh-side-nav.eh-side-nav { top: 12px; bottom: auto; transform: none; }
+}
 
 .eh-slider .eh-drag-surface { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .eh-slider .eh-drag-surface.is-dragging { cursor: grabbing; }
@@ -631,13 +601,7 @@ interface NavArrowsProps {
   nav: NavStyleResolved;
 }
 function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps) {
-  const cssVars: CSSProperties = {
-    ["--nav-bg" as string]: nav.bgColor,
-    ["--nav-arrow" as string]: nav.arrowColor,
-    ["--nav-size" as string]: `${nav.sizePx}px`,
-    ["--nav-radius" as string]: nav.radiusCss,
-  };
-  const cls = `eh-side-nav eh-nav-${nav.bgStyle} eh-slider-arrow`;
+  const cls = "eh-side-nav eh-slider-arrow";
   return (
     <>
       <Button
@@ -653,7 +617,7 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
         }}
         onPointerDown={(e) => e.stopPropagation()}
         className={`${cls} eh-prev`}
-        style={cssVars}
+        style={nav.style}
       >
         <AngleChevron side="left" isSm={false} />
       </Button>
@@ -670,7 +634,7 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
         }}
         onPointerDown={(e) => e.stopPropagation()}
         className={`${cls} eh-next`}
-        style={cssVars}
+        style={nav.style}
       >
         <AngleChevron side="right" isSm={false} />
       </Button>
@@ -679,25 +643,21 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
 }
 
 /**
- * KROPKI PAGINACJI KOMPOZYTOROWO (P2.6, css:C9). Dawniej `transition-all` z
- * przełączaniem `w-2 h-2` ↔ `w-2.5 h-2.5` i koloru tła: każda zmiana slajdu
- * (także autoplay) animowała `width`/`height`/`background-color` na głównym
- * wątku, a audyt `non-composited-animations` wskazywał kropki. Teraz kropka ma
- * STAŁE pudełko 10 px, a nieaktywna jest pomniejszona `scale(.8)` (= 8 px, jak
- * dawne `w-2`) i przygaszona `opacity` (= dawna alfa tła: `/25` → `opacity-25`,
- * `/50` → `opacity-50`; pojedynczy pełny kolor bez dzieci daje ten sam piksel).
- * Animują się wyłącznie `transform` i `opacity`, które kompozytor prowadzi sam.
- *
- * Pomniejszenie idzie właściwością `transform`, a nie klasą skali Tailwinda:
- * w Tailwind 4 klasy skali piszą osobną właściwość `scale`, której
- * `transition-[transform,opacity]` nie obejmuje (kropka przeskakiwałaby bez
- * animacji). Klasa przejścia już jest w arkuszu; nowa jest tylko jedna krótka
- * reguła `transform`. (Nazwy klasy skali z wartością arbitralną celowo nie ma
- * w tym komentarzu: skaner Tailwinda czyta też komentarze i wygenerowałby ją.)
- *
- * Geometria poza kropką bez zmian: kropka siedzi wyśrodkowana w przycisku
- * `h-8 w-8 shrink-0`, więc rozmiar jej pudełka nie wpływa na układ.
+ * Kreska slajdu. Wypełnia swój przycisk, więc przy wielu slajdach zwęża się razem z nim.
+ * Stan zmienia wyłącznie `transform` i `opacity`, które prowadzi kompozytor (P2.6, css:C9);
+ * skrócenie idzie właściwością `transform`, bo klasy skali Tailwinda 4 piszą osobną
+ * właściwość, której przejście nie obejmuje. Kolor idzie stylem: klasa `bg-foreground`
+ * jest powierzchnią z własnym tłem i w sekcji z własnym kolorem wraca do koloru strony.
  */
+function SlideDash({ active, color }: { active: boolean; color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ background: color }}
+      className={`mx-1 h-1 w-full rounded-full transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
+    />
+  );
+}
 
 interface DotsNavProps {
   lang: "pl" | "en";
@@ -726,23 +686,22 @@ function DotsNav({ lang, count, active, onSelect, onPrev, onNext, compact = fals
           <AngleChevron side="left" isSm={false} />
         </Button>
       )}
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-0">
+      {/* Kreski w jednym rzędzie: na wąskim ekranie zwężają się zamiast zawijać,
+          więc strzałki stoją zawsze na ich osi. */}
+      <div className="flex min-w-0 items-center justify-center">
         {Array.from({ length: count }).map((_, i) => (
           <Button
             variant="ghost"
-            size="icon"
+            size={null}
             key={i}
             type="button"
             aria-label={`${lang === "en" ? "Slide" : "Slajd"} ${i + 1}`}
             title={`${lang === "en" ? "Slide" : "Slajd"} ${i + 1}`}
             aria-current={i === active ? "true" : undefined}
             onClick={() => onSelect(i)}
-            className="group h-8 w-12 shrink-0 rounded-lg p-0 hover:bg-transparent"
+            className="group h-8 w-12 min-w-0 pointer-coarse:min-h-11 hover:bg-transparent"
           >
-            <span
-              aria-hidden="true"
-              className={`h-1 w-10 rounded-full bg-foreground transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${i === active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
-            />
+            <SlideDash active={i === active} color="var(--foreground)" />
           </Button>
         ))}
       </div>
@@ -933,6 +892,15 @@ export function SliderRender({ config, lang, preview = false, lcp }: RenderProps
     typographyVars[name] = value;
   };
   typographyValue("eh-t", "--abl-title-fs", resolvedTitleFs);
+  // Tytuł na zdjęciu bez rozmiaru z panelu bierze skalę H3 motywu, a w wąskiej kolumnie
+  // mniejszy rozmiar, żeby słowa nie łamały się w połowie. Tę samą zmienną czyta szacunek bylinu.
+  if (
+    (variant === "cinematic-overlay" || variant === "minimal-strip") &&
+    titleStyle.fontSize === undefined
+  ) {
+    titleStyle.fontSize = "var(--abl-title-fs)";
+    typographyVars["--abl-title-fs"] = PHOTO_TITLE_SIZE;
+  }
   typographyValue("eh-d", "--eh-d", resolvedDescFs);
   typographyValue("eh-g", "--eh-g", resolvedGap);
   typographyValue(
@@ -1005,15 +973,16 @@ export function SliderRender({ config, lang, preview = false, lcp }: RenderProps
   // Hooks nawigacji PRZED wczesnym returnem pustego slidera - React wymaga
   // identycznej kolejności hooków w kazdym renderze (rules-of-hooks).
   const router = useRouter({ warn: false });
+  const { t } = useTranslation();
 
   if (items.length === 0) {
     return (
-      <div
-        className="w-full flex items-center justify-center bg-muted/40 border border-dashed border-border text-xs text-muted-foreground"
+      <CanvasHint
+        className="flex w-full items-center justify-center"
         style={{ aspectRatio: ratio.replace("/", " / "), borderRadius: rounded }}
       >
-        {lang === "en" ? "Add images to the slider" : "Dodaj obrazki do slidera"}
-      </div>
+        {t("builder.canvasHint.sliderEmpty")}
+      </CanvasHint>
     );
   }
 
@@ -1270,76 +1239,107 @@ function authorProfilePath(slug: string | undefined, lang: "pl" | "en"): string 
   return slug ? localizedPath(profileHref({ slug, isAuthor: true }), lang) : null;
 }
 
+/** Strzałki po bokach zdjęcia: `beside` - obok kadru, inaczej na nim. */
+function SlideArrows({ beside = false, ...p }: VariantProps & { beside?: boolean }) {
+  if (p.items.length < 2 || beside !== (p.nav.position === "mid-outside")) return null;
+  return (
+    <NavArrows
+      prevLabel={p.lang === "en" ? "Previous slide" : "Poprzedni slajd"}
+      nextLabel={p.lang === "en" ? "Next slide" : "Następny slajd"}
+      onPrev={() => p.go(-1)}
+      onNext={() => p.go(1)}
+      nav={p.nav}
+    />
+  );
+}
+
+/**
+ * Scena slajdu: kadr przycina zdjęcie, więc to, co staje na jego krawędzi albo
+ * obok niego (etykieta, strzałki „obok slajdu”), należy do sceny, nie do kadru.
+ */
+function SlideStage({
+  badge,
+  children,
+  ...p
+}: VariantProps & { badge?: ReactNode; children: ReactNode }) {
+  const beside = p.nav.position === "mid-outside" && p.items.length > 1;
+  return (
+    <div className="eh-stage" data-arrows={beside ? "" : undefined}>
+      {children}
+      <SlideArrows {...p} beside />
+      {badge}
+    </div>
+  );
+}
+
 function EditorialHeroVariant(p: VariantProps) {
   const cur = p.items[p.safeIdx] ?? p.items[0];
   const { title, sub, cat, href, catColor } = pickSlideStrings(cur, p.lang);
   return (
     <>
-      <div
-        data-widget-media
-        className={`relative w-full overflow-hidden bg-muted/40 eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
-        style={{ ...p.aspectStyle, borderRadius: p.rounded }}
-        onPointerDown={p.onPointerDown}
-        onPointerMove={p.onPointerMove}
-        onPointerUp={p.endDrag}
-        onPointerCancel={p.endDrag}
+      <SlideStage
+        {...p}
+        badge={
+          cat ? (
+            <div className="absolute left-1/2 -translate-x-1/2 -bottom-3 z-10">
+              <span
+                className="inline-block px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider text-white shadow-md"
+                style={{ background: catColor, borderRadius: 6 }}
+              >
+                {cat}
+              </span>
+            </div>
+          ) : null
+        }
       >
         <div
-          className="pointer-events-none absolute inset-0"
-          ref={p.dragLayerRef}
-          style={{
-            transition: p.dragRef.current.active
-              ? "none"
-              : "transform 320ms cubic-bezier(.22,.61,.36,1)",
-          }}
+          data-widget-media
+          className={`relative w-full overflow-hidden bg-muted/40 eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
+          style={{ ...p.aspectStyle, borderRadius: p.rounded }}
+          onPointerDown={p.onPointerDown}
+          onPointerMove={p.onPointerMove}
+          onPointerUp={p.endDrag}
+          onPointerCancel={p.endDrag}
         >
-          {p.items.map((it, i) => (
-            <ResilientSliderImage
-              key={i}
-              src={safeImageUrl(it.image) || it.image}
-              fallbackSrc={p.fallbackImages[i % Math.max(1, p.fallbackImages.length)]}
-              placeholderSrc={SLIDER_IMAGE_PLACEHOLDER}
-              active={i === p.safeIdx}
-              priority={p.firstSlidePriority && i === 0}
-              lcpCandidate={p.firstSlideLcpCandidate && i === 0}
-              sizes={p.imageSizes}
-              onBrokenSource={p.markImageFailed}
-            />
-          ))}
-        </div>
-        {href && (
-          <AppLink
-            href={href}
-            aria-label={title}
-            className="absolute inset-0 z-[1]"
-            onClick={(e) => {
-              const moved = Math.abs(p.dragRef.current.lastX - p.dragRef.current.startX) > 5;
-              if (moved || p.preview || e.currentTarget.closest("[data-visual-canvas]")) {
-                e.preventDefault();
-              }
+          <div
+            className="pointer-events-none absolute inset-0"
+            ref={p.dragLayerRef}
+            style={{
+              transition: p.dragRef.current.active
+                ? "none"
+                : "transform 320ms cubic-bezier(.22,.61,.36,1)",
             }}
-          />
-        )}
-        {p.items.length > 1 && (
-          <NavArrows
-            prevLabel={p.lang === "en" ? "Previous slide" : "Poprzedni slajd"}
-            nextLabel={p.lang === "en" ? "Next slide" : "Następny slajd"}
-            onPrev={() => p.go(-1)}
-            onNext={() => p.go(1)}
-            nav={p.nav}
-          />
-        )}
-        {cat && (
-          <div className="absolute left-1/2 -translate-x-1/2 -bottom-3 z-10">
-            <span
-              className="inline-block px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider text-white shadow-md"
-              style={{ background: catColor, borderRadius: 2 }}
-            >
-              {cat}
-            </span>
+          >
+            {p.items.map((it, i) => (
+              <ResilientSliderImage
+                key={i}
+                src={safeImageUrl(it.image) || it.image}
+                fallbackSrc={p.fallbackImages[i % Math.max(1, p.fallbackImages.length)]}
+                placeholderSrc={SLIDER_IMAGE_PLACEHOLDER}
+                active={i === p.safeIdx}
+                priority={p.firstSlidePriority && i === 0}
+                lcpCandidate={p.firstSlideLcpCandidate && i === 0}
+                sizes={p.imageSizes}
+                onBrokenSource={p.markImageFailed}
+              />
+            ))}
           </div>
-        )}
-      </div>
+          {href && (
+            <AppLink
+              href={href}
+              aria-label={title}
+              className="absolute inset-0 z-[1]"
+              onClick={(e) => {
+                const moved = Math.abs(p.dragRef.current.lastX - p.dragRef.current.startX) > 5;
+                if (moved || p.preview || e.currentTarget.closest("[data-visual-canvas]")) {
+                  e.preventDefault();
+                }
+              }}
+            />
+          )}
+          <SlideArrows {...p} />
+        </div>
+      </SlideStage>
 
       <div
         className="px-4 pt-8 pb-2 text-center"
@@ -1538,7 +1538,7 @@ function MultiCardVariant(p: VariantProps) {
                       {cat && (
                         <span
                           className="absolute left-3 top-3 inline-block px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow"
-                          style={{ background: catColor, borderRadius: 2 }}
+                          style={{ background: catColor, borderRadius: 6 }}
                         >
                           {cat}
                         </span>
@@ -1640,11 +1640,12 @@ function CinematicOverlayVariant(p: VariantProps) {
   const cur = p.items[p.safeIdx] ?? p.items[0];
   const { title, sub, cat, href, catColor } = pickSlideStrings(cur, p.lang);
   return (
-    <>
+    <SlideStage {...p}>
       <div
         data-widget-media
-        className={`relative w-full overflow-hidden bg-black eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
-        style={{ ...p.aspectStyle, borderRadius: p.rounded }}
+        data-own-color=""
+        className={`relative w-full overflow-hidden bg-black text-white eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
+        style={{ ...p.aspectStyle, ...PHOTO_WITH_TEXT, borderRadius: p.rounded }}
         onPointerDown={p.onPointerDown}
         onPointerMove={p.onPointerMove}
         onPointerUp={p.endDrag}
@@ -1688,20 +1689,16 @@ function CinematicOverlayVariant(p: VariantProps) {
           }}
         />
         {/* Text */}
-        <div className="absolute inset-x-0 bottom-0 p-5 md:p-8 lg:p-10 text-white">
-          {/* Tytuł tego wariantu nie ma klasy `text-*`: bez rozmiaru slidera
-              bierze skalę H3 motywu (`h3` - szacunek bylinu w `styles.css`),
-              z rozmiarem slidera - jego wartość (`--abl-title-fs` instancji). */}
-          <div
-            className="max-w-3xl"
-            data-author-title-scope={
-              p.showAuthor ? (p.titleStyle.fontSize === undefined ? "h3" : "") : undefined
-            }
-          >
+        <div
+          className="eh-photo-text relative w-full"
+          data-nav={p.items.length > 1 ? "" : undefined}
+          style={{ background: textScrim(overlayBottom(p.overlayOpacity) * 0.6) }}
+        >
+          <div className="max-w-3xl" data-author-title-scope={p.showAuthor ? "" : undefined}>
             {cat && (
               <span
-                className="inline-block mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider shadow"
-                style={{ background: catColor, borderRadius: 2 }}
+                className="block w-fit mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider shadow"
+                style={{ background: catColor, borderRadius: 6 }}
               >
                 {cat}
               </span>
@@ -1743,18 +1740,10 @@ function CinematicOverlayVariant(p: VariantProps) {
             )}
           </div>
         </div>
-        {p.items.length > 1 && (
-          <NavArrows
-            prevLabel={p.lang === "en" ? "Previous slide" : "Poprzedni slajd"}
-            nextLabel={p.lang === "en" ? "Next slide" : "Następny slajd"}
-            onPrev={() => p.go(-1)}
-            onNext={() => p.go(1)}
-            nav={p.nav}
-          />
-        )}
+        <SlideArrows {...p} />
         {/* Dots inside */}
         {p.items.length > 1 && (
-          <div className="absolute left-1/2 -translate-x-1/2 bottom-2 flex items-center gap-1">
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
             {p.items.map((_, i) => (
               <button
                 key={i}
@@ -1765,22 +1754,30 @@ function CinematicOverlayVariant(p: VariantProps) {
                   e.stopPropagation();
                   p.setIdx(i);
                 }}
-                className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="group pointer-events-auto flex h-8 w-12 min-w-0 items-center rounded-[6px] pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <span
-                  aria-hidden="true"
-                  // Wskaźnik ujednolicony z DotsNav: krótkie przygaszone kreski
-                  // i dłuższa aktywna; kolor biały, bo leży na obrazie.
-                  className={`h-1 w-10 rounded-full bg-white transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${i === p.safeIdx ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
-                />
+                <SlideDash active={i === p.safeIdx} color="#fff" />
               </button>
             ))}
           </div>
         )}
       </div>
-    </>
+    </SlideStage>
   );
 }
+
+/** Kadr z tekstem na zdjęciu: trzyma proporcje, a rośnie dopiero z tekstem, który się w nim nie mieści. */
+const PHOTO_WITH_TEXT: CSSProperties = {
+  display: "grid",
+  alignItems: "end",
+  // Automatyczna wysokość minimalna kadru o proporcjach działa tylko bez `overflow: hidden`.
+  minHeight: "auto",
+  overflow: "clip",
+};
+
+/** Przyciemnienie sięgające tak wysoko jak tekst, żeby długi tytuł nie wchodził na jasne zdjęcie. */
+const textScrim = (top: number, bottom = top): string =>
+  `linear-gradient(to top, rgba(0,0,0,${bottom.toFixed(2)}), rgba(0,0,0,${top.toFixed(2)}) calc(100% - 40px), rgba(0,0,0,0))`;
 
 function overlayTop(base: number) {
   return Math.min(0.6, base * 0.5);
@@ -1797,59 +1794,53 @@ function SplitFeatureVariant(p: VariantProps) {
   const cur = p.items[p.safeIdx] ?? p.items[0];
   const { title, sub, cat, href, catColor } = pickSlideStrings(cur, p.lang);
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-center">
-      <div
-        data-widget-media
-        className={`relative w-full overflow-hidden bg-muted eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
-        style={{ ...p.aspectStyle, borderRadius: p.rounded }}
-        onPointerDown={p.onPointerDown}
-        onPointerMove={p.onPointerMove}
-        onPointerUp={p.endDrag}
-        onPointerCancel={p.endDrag}
-        onClick={() => {
-          const d = p.dragRef.current;
-          if (Math.abs(d.lastX - d.startX) > 5) return;
-          p.navigateTo(href);
-        }}
-      >
+    <div className="grid gap-6 md:gap-8 items-center" {...tileGrid(2, 240)}>
+      <SlideStage {...p}>
         <div
-          className="absolute inset-0"
-          ref={p.dragLayerRef}
-          style={{
-            transition: p.dragRef.current.active
-              ? "none"
-              : "transform 320ms cubic-bezier(.22,.61,.36,1)",
+          data-widget-media
+          className={`relative w-full overflow-hidden bg-muted eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
+          style={{ ...p.aspectStyle, borderRadius: p.rounded }}
+          onPointerDown={p.onPointerDown}
+          onPointerMove={p.onPointerMove}
+          onPointerUp={p.endDrag}
+          onPointerCancel={p.endDrag}
+          onClick={() => {
+            const d = p.dragRef.current;
+            if (Math.abs(d.lastX - d.startX) > 5) return;
+            p.navigateTo(href);
           }}
         >
-          {p.items.map((it, i) => (
-            <ResilientSliderImage
-              key={i}
-              src={safeImageUrl(it.image) || it.image}
-              fallbackSrc={p.fallbackImages[i % Math.max(1, p.fallbackImages.length)]}
-              placeholderSrc={SLIDER_IMAGE_PLACEHOLDER}
-              active={i === p.safeIdx}
-              priority={p.firstSlidePriority && i === 0}
-              lcpCandidate={p.firstSlideLcpCandidate && i === 0}
-              sizes={p.imageSizes}
-              onBrokenSource={p.markImageFailed}
-            />
-          ))}
+          <div
+            className="absolute inset-0"
+            ref={p.dragLayerRef}
+            style={{
+              transition: p.dragRef.current.active
+                ? "none"
+                : "transform 320ms cubic-bezier(.22,.61,.36,1)",
+            }}
+          >
+            {p.items.map((it, i) => (
+              <ResilientSliderImage
+                key={i}
+                src={safeImageUrl(it.image) || it.image}
+                fallbackSrc={p.fallbackImages[i % Math.max(1, p.fallbackImages.length)]}
+                placeholderSrc={SLIDER_IMAGE_PLACEHOLDER}
+                active={i === p.safeIdx}
+                priority={p.firstSlidePriority && i === 0}
+                lcpCandidate={p.firstSlideLcpCandidate && i === 0}
+                sizes={p.imageSizes}
+                onBrokenSource={p.markImageFailed}
+              />
+            ))}
+          </div>
+          <SlideArrows {...p} />
         </div>
-        {p.items.length > 1 && (
-          <NavArrows
-            prevLabel={p.lang === "en" ? "Previous slide" : "Poprzedni slajd"}
-            nextLabel={p.lang === "en" ? "Next slide" : "Następny slajd"}
-            onPrev={() => p.go(-1)}
-            onNext={() => p.go(1)}
-            nav={p.nav}
-          />
-        )}
-      </div>
+      </SlideStage>
       <div className="px-1 md:px-2" data-author-title-scope={p.showAuthor ? "" : undefined}>
         {cat && (
           <span
-            className="inline-block mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider text-white shadow"
-            style={{ background: catColor, borderRadius: 2 }}
+            className="block w-fit mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider text-white shadow"
+            style={{ background: catColor, borderRadius: 6 }}
           >
             {cat}
           </span>
@@ -1935,106 +1926,103 @@ function MinimalStripVariant(p: VariantProps) {
   const { title, sub, cat, href, catColor } = pickSlideStrings(cur, p.lang);
   return (
     <>
-      <div
-        data-widget-media
-        className={`relative w-full overflow-hidden bg-muted eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
-        style={{ ...p.aspectStyle, borderRadius: p.rounded }}
-        onPointerDown={p.onPointerDown}
-        onPointerMove={p.onPointerMove}
-        onPointerUp={p.endDrag}
-        onPointerCancel={p.endDrag}
-        onClick={(e) => {
-          const d = p.dragRef.current;
-          if (Math.abs(d.lastX - d.startX) > 5) return;
-          const t = e.target as HTMLElement;
-          if (t.closest(".eh-side-nav") || t.closest("[data-thumb-strip]")) return;
-          p.navigateTo(href);
-        }}
-      >
+      <SlideStage {...p}>
         <div
-          className="absolute inset-0"
-          ref={p.dragLayerRef}
-          style={{
-            transition: p.dragRef.current.active
-              ? "none"
-              : "transform 320ms cubic-bezier(.22,.61,.36,1)",
+          data-widget-media
+          data-own-color=""
+          className={`relative w-full overflow-hidden bg-muted text-white eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
+          style={{ ...p.aspectStyle, ...PHOTO_WITH_TEXT, borderRadius: p.rounded }}
+          onPointerDown={p.onPointerDown}
+          onPointerMove={p.onPointerMove}
+          onPointerUp={p.endDrag}
+          onPointerCancel={p.endDrag}
+          onClick={(e) => {
+            const d = p.dragRef.current;
+            if (Math.abs(d.lastX - d.startX) > 5) return;
+            const t = e.target as HTMLElement;
+            if (t.closest(".eh-side-nav") || t.closest("[data-thumb-strip]")) return;
+            p.navigateTo(href);
           }}
         >
-          {p.items.map((it, i) => (
-            <ResilientSliderImage
-              key={i}
-              src={safeImageUrl(it.image) || it.image}
-              fallbackSrc={p.fallbackImages[i % Math.max(1, p.fallbackImages.length)]}
-              placeholderSrc={SLIDER_IMAGE_PLACEHOLDER}
-              active={i === p.safeIdx}
-              priority={p.firstSlidePriority && i === 0}
-              lcpCandidate={p.firstSlideLcpCandidate && i === 0}
-              sizes={p.imageSizes}
-              onBrokenSource={p.markImageFailed}
-            />
-          ))}
+          <div
+            className="absolute inset-0"
+            ref={p.dragLayerRef}
+            style={{
+              transition: p.dragRef.current.active
+                ? "none"
+                : "transform 320ms cubic-bezier(.22,.61,.36,1)",
+            }}
+          >
+            {p.items.map((it, i) => (
+              <ResilientSliderImage
+                key={i}
+                src={safeImageUrl(it.image) || it.image}
+                fallbackSrc={p.fallbackImages[i % Math.max(1, p.fallbackImages.length)]}
+                placeholderSrc={SLIDER_IMAGE_PLACEHOLDER}
+                active={i === p.safeIdx}
+                priority={p.firstSlidePriority && i === 0}
+                lcpCandidate={p.firstSlideLcpCandidate && i === 0}
+                sizes={p.imageSizes}
+                onBrokenSource={p.markImageFailed}
+              />
+            ))}
+          </div>
+          <SlideArrows {...p} />
+          {/* Bottom caption strip */}
+          <div
+            className="eh-photo-text relative w-full"
+            data-nav={p.items.length > 1 ? "" : undefined}
+            style={{ background: textScrim(0.5, 0.8) }}
+            data-author-title-scope={p.showAuthor ? "" : undefined}
+          >
+            {cat && (
+              <span
+                className="block w-fit mb-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{ background: catColor, borderRadius: 6 }}
+              >
+                {cat}
+              </span>
+            )}
+            {p.showTitle && (
+              <h3
+                className="cms-post-title cms-post-title--delegated line-clamp-2"
+                style={p.titleStyle}
+              >
+                <span className="cms-title-underline">{title || "\u00A0"}</span>
+              </h3>
+            )}
+            {p.showExcerpt && sub && (
+              <p
+                data-eh-gap
+                className="cms-post-excerpt mt-1 text-white/85 line-clamp-1"
+                style={p.subtitleStyle}
+              >
+                {sub}
+              </p>
+            )}
+            {/* Wiersz metadanych jak w pozostałych wariantach - inaczej „Pokaż
+                autora” i rozmiary bylinu są tu martwymi ustawieniami panelu. */}
+            {(hasAuthorByline(cur.author, p.author) || cur.readTime) && (
+              <div className="mt-2 flex items-center gap-2 text-white/75" style={p.authorStyle}>
+                {hasAuthorByline(cur.author, p.author) && (
+                  <AuthorByline
+                    name={cur.author}
+                    avatarUrl={cur.authorAvatar}
+                    href={authorProfilePath(cur.authorSlug, p.lang)}
+                    display={p.author}
+                    tone="onDark"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                )}
+                {hasAuthorByline(cur.author, p.author) && cur.readTime && (
+                  <span className="opacity-60">·</span>
+                )}
+                {cur.readTime && <span>⏱ {cur.readTime}</span>}
+              </div>
+            )}
+          </div>
         </div>
-        {p.items.length > 1 && (
-          <NavArrows
-            prevLabel={p.lang === "en" ? "Previous slide" : "Poprzedni slajd"}
-            nextLabel={p.lang === "en" ? "Next slide" : "Następny slajd"}
-            onPrev={() => p.go(-1)}
-            onNext={() => p.go(1)}
-            nav={p.nav}
-          />
-        )}
-        {/* Bottom caption strip */}
-        <div
-          className="absolute inset-x-0 bottom-0 p-3 md:p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white"
-          data-author-title-scope={p.showAuthor ? "" : undefined}
-        >
-          {cat && (
-            <span
-              className="inline-block mb-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-              style={{ background: catColor, borderRadius: 2 }}
-            >
-              {cat}
-            </span>
-          )}
-          {p.showTitle && (
-            <h3
-              className="cms-post-title cms-post-title--delegated line-clamp-2"
-              style={p.titleStyle}
-            >
-              <span className="cms-title-underline">{title || "\u00A0"}</span>
-            </h3>
-          )}
-          {p.showExcerpt && sub && (
-            <p
-              data-eh-gap
-              className="cms-post-excerpt mt-1 text-white/85 line-clamp-1"
-              style={p.subtitleStyle}
-            >
-              {sub}
-            </p>
-          )}
-          {/* Wiersz metadanych jak w pozostałych wariantach - inaczej „Pokaż
-              autora” i rozmiary bylinu są tu martwymi ustawieniami panelu. */}
-          {(hasAuthorByline(cur.author, p.author) || cur.readTime) && (
-            <div className="mt-2 flex items-center gap-2 text-white/75" style={p.authorStyle}>
-              {hasAuthorByline(cur.author, p.author) && (
-                <AuthorByline
-                  name={cur.author}
-                  avatarUrl={cur.authorAvatar}
-                  href={authorProfilePath(cur.authorSlug, p.lang)}
-                  display={p.author}
-                  tone="onDark"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              )}
-              {hasAuthorByline(cur.author, p.author) && cur.readTime && (
-                <span className="opacity-60">·</span>
-              )}
-              {cur.readTime && <span>⏱ {cur.readTime}</span>}
-            </div>
-          )}
-        </div>
-      </div>
+      </SlideStage>
       {/* Thumbnail strip */}
       {p.items.length > 1 && (
         <div

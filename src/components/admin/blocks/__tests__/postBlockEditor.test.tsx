@@ -1,435 +1,239 @@
-// GLOWNY EDYTOR WPISU (`PostBlockEditor`) - obudowa kanwy: historia undo/redo,
-// dwie zakladki jezykowe, skroty klawiaturowe, sidebar i widok kodu.
-//
-// DLACZEGO TA WARSTWA DECYDUJE O TRESCI REDAKTORA
-// `PostBlockEditor` jest JEDYNYM miejscem, w ktorym mieszka historia zmian
-// dokumentu. Kanwa nie wie nic o cofaniu - wypycha `onChange`, a stos undo/redo
-// zyje tutaj (przez `useLocalizedBlocksHistory`). Dlatego kazdy blad w tej
-// obudowie zabiera redaktorowi nie „przycisk", a mozliwosc odzyskania tresci.
-//
-// CO MA TU DOWOD
-//   * cofanie i ponawianie sa WYLACZONE, dopoki nie ma czego cofac, i wlaczaja
-//     sie po realnej zmianie dokumentu,
-//   * cofniecie wraca do POPRZEDNIEJ tresci, a ponowienie ja przywraca -
-//     asercje ida na dokument oddany rodzicowi, nie na stan wewnetrzny,
-//   * skroty Ctrl/Cmd+Z, Ctrl+Shift+Z i Ctrl+Y robia to samo, co przyciski,
-//   * cofanie z WNETRZA tresci (contenteditable) jest oddane TipTapowi, a
-//     ponawianie nie - to jest swiadomy podzial i milczaca zmiana tutaj
-//     oznaczalaby, ze Ctrl+Z cofa naraz dwa poziomy w dwoch stosach,
-//   * Alt+strzalka przestawia AKTYWNY blok, takze podczas pisania,
-//   * przelaczenie jezyka zmienia dokument na wersje tego jezyka, gasi aktywny
-//     blok i ZERUJE historie (stosy sa per jezyk - inaczej cofniecie w EN
-//     wstawialoby tresc PL),
-//   * ECHO AUTOSAVE'U: rodzic, ktory oddaje TEN SAM obiekt dokumentu, NIE psuje
-//     historii (to jest naprawiony defekt „dead undo"); rodzic, ktory oddaje
-//     NOWY obiekt o tej samej tresci, historie zeruje - i to jest defekt
-//     zarejestrowany `it.fails` w `undoAfterBackgroundSave.test.ts`, tu opisany
-//     asercja STANU FAKTYCZNEGO (bez dublowania tamtej porazki).
-//
-// CZEGO TU NIE MA
-//   * atrap warstw wlasnych: renderuje sie prawdziwa kanwa, prawdziwy sidebar,
-//     prawdziwy dyspozytor edytorow i prawdziwy hook historii. Mockowane sa
-//     tylko granice: `sonner` (toasty) i przewodnik onboardingowy
-//     (`CoachmarkTour` mierzy geometrie, ktorej happy-dom nie ma),
-//   * asercji na zawartosc sidebara - to osobna powierzchnia.
-import { describe, expect, it, vi } from "vitest";
-import { useState } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import type { Block, BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
+// Edytor bloków w całości: historia zmian, dwie wersje językowe i lewy panel.
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Block } from "@/lib/blocks/types";
+import { blockRow, container, paragraph, separator, textField, typeText } from "@/test/blockCanvas";
+import { editorPanel, localized, mountEditor, panelView } from "@/test/blockEditor";
 import { realT } from "@/test/i18nReal";
-// Słownik panelu `admin.*` (od 2026-10-17 poza rdzeniem języka) - w aplikacji
-// rejestruje go `AdminSession`, a ten test montuje ekran bez niej.
-import "@/lib/i18n-admin-core";
-
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-
-// Przewodnik onboardingowy mierzy pozycje kotwic `data-tour` przez
-// `getBoundingClientRect` (happy-dom zwraca zera) i sam z siebie nic nie wnosi
-// do dowodu o historii dokumentu. Granica UI - atrapa bez zachowania.
-vi.mock("@/components/admin/onboarding/CoachmarkTour", () => ({
-  CoachmarkTour: () => null,
-}));
-
-const { PostBlockEditor } = await import("../PostBlockEditor");
 
 const t = realT("pl");
+const press = (key: string, init = {}, target: Element = document.body) =>
+  fireEvent.keyDown(target, { key, ...init });
+const undoButton = () => screen.getByRole("button", { name: t("editorPanel.history.undo") });
+const redoButton = () => screen.getByRole("button", { name: t("editorPanel.history.redo") });
+const click = (id: string) => fireEvent.click(blockRow(id));
+const switchLang = (lang: "pl" | "en") =>
+  fireEvent.click(screen.getByRole("button", { name: t(`common.lang.${lang}`) }));
+const openTab = (name: string) => fireEvent.mouseDown(editorPanel().getByRole("tab", { name }));
+const insertFromLibrary = (type: string) =>
+  fireEvent.click(
+    editorPanel().getByRole("button", {
+      name: t("editorPanel.library.insert", { name: t(`blocks.types.${type}`) }),
+    }),
+  );
+const heading = (id: string, anchor = ""): Block => ({
+  id,
+  type: "heading",
+  data: { level: 2, text: "Sekcja", anchor },
+});
+const two = () => localized([paragraph("p1", "alfa"), paragraph("p2", "beta")]);
 
-function akapit(id: string, tekst: string): Block {
-  return { id, type: "paragraph", data: { html: `<p>${tekst}</p>` } } as Block;
-}
+beforeEach(() => localStorage.clear());
 
-function doc(blocks: Block[]): BlocksDoc {
-  return { version: 1, blocks } as BlocksDoc;
-}
-
-function wartosc(pl: Block[], en: Block[] = []): LocalizedBlocks {
-  return { pl: doc(pl), en: doc(en) };
-}
-
-/**
- * Montuje edytor z RODZICEM, ktory zachowuje sie jak formularz wpisu: trzyma
- * `value` w stanie i oddaje edytorowi ten sam obiekt, ktory od niego dostal.
- * Bez tego echa historia zerowalaby sie po kazdym uderzeniu w klawisz - i to
- * jest naprawiony defekt „dead undo", nie ustepstwo testu.
- */
-function zamontuj(startowa: LocalizedBlocks = wartosc([akapit("p1", "pierwszy")])) {
-  const zmiany: LocalizedBlocks[] = [];
-  let ustawZewnetrznie: ((next: LocalizedBlocks) => void) | null = null;
-
-  function Rodzic() {
-    const [v, setV] = useState(startowa);
-    ustawZewnetrznie = setV;
-    return (
-      <PostBlockEditor
-        value={v}
-        onChange={(next) => {
-          zmiany.push(next);
-          setV(next);
-        }}
-        documentPane={<div data-testid="panel-dokumentu" />}
-      />
-    );
-  }
-
-  render(<Rodzic />);
-  return {
-    zmiany,
-    /** Podmiana `value` z ZEWNATRZ - jak wczytanie z serwera albo autosave. */
-    zZewnatrz(next: LocalizedBlocks) {
-      act(() => ustawZewnetrznie?.(next));
-    },
-    /**
-     * Echo autosave'u: NOWY obiekt dokumentu o IDENTYCZNEJ tresci. Dokladnie
-     * taki kształt produkuje `replaceFormImageUrls` po utrwaleniu wklejonego
-     * obrazu `data:`.
-     */
-    echoKopii() {
-      const ostatnia = zmiany.at(-1);
-      if (!ostatnia) throw new Error("brak stanu do skopiowania");
-      const kopia: BlocksDoc = {
-        ...ostatnia.pl,
-        blocks: ostatnia.pl.blocks.map((b) => ({ ...b })),
-      };
-      act(() => ustawZewnetrznie?.({ ...ostatnia, pl: kopia }));
-    },
-  };
-}
-
-function przycisk(nazwa: string | RegExp): HTMLElement {
-  return screen.getByRole("button", { name: nazwa });
-}
-
-/**
- * Przycisk historii DOKUMENTU. Zawezenie do `[data-tour="blocks-history"]` jest
- * konieczne: aktywny akapit pokazuje wlasny pasek TipTapa, ktorego przyciski
- * cofania nosza ten sam napis - a to sa DWIE ROZNE historie (dokumentu vs.
- * tekstu w bloku) i test nie moze ich mieszac.
- */
-function przyciskHistorii(nazwa: string): HTMLElement {
-  const pasek = document.querySelector('[data-tour="blocks-history"]');
-  if (!(pasek instanceof HTMLElement)) throw new Error("brak paska historii dokumentu");
-  return within(pasek).getByRole("button", { name: nazwa });
-}
-
-/** Przelacznik jezyka `EditorLangSwitch` adresujemy nazwa jezyka ze slownika. */
-function przelaczNaEn(): void {
-  fireEvent.click(przycisk(t("common.lang.en")));
-}
-
-/** Ostatni dokument PL oddany rodzicowi. */
-function ostatniPl(zmiany: LocalizedBlocks[]): BlocksDoc {
-  const ostatnia = zmiany.at(-1);
-  if (!ostatnia) throw new Error("edytor nie oddal zadnej zmiany");
-  return ostatnia.pl;
-}
-
-function idy(d: BlocksDoc): string[] {
-  return d.blocks.map((b) => b.id);
-}
-
-/** Klika wiersz bloku w kanwie - blok staje sie AKTYWNY (jak w panelu). */
-function aktywuj(blockId: string): void {
-  const wiersz = document.querySelector(`[data-block-canvas] [data-block-id="${blockId}"]`);
-  if (!wiersz) throw new Error(`brak wiersza bloku ${blockId} w kanwie`);
-  fireEvent.click(wiersz);
-}
-
-/**
- * Wymusza REALNA zmiane dokumentu przez UI kanwy: aktywacja bloku klikiem
- * + Ctrl+Shift+D (duplikat, jak w WP). Swiadomie NIE dotykamy stanu
- * bezposrednio - historia ma zapisac zmiane, ktora zrobil redaktor.
- */
-function zmienDokument(blockId = "p1"): void {
-  aktywuj(blockId);
-  // Zdarzenia klawiatury lecą z `document.body`, a nie z `document`: w
-  // przeglądarce celem keydown jest ZAWSZE element (fokus na `<body>`, gdy
-  // nic innego go nie ma), a `PostBlockEditor` czyta `target.closest(...)`.
-  fireEvent.keyDown(document.body, { key: "d", ctrlKey: true, shiftKey: true });
-}
-
-describe("PostBlockEditor - montowanie", () => {
-  it("renderuje kanwę, panel dokumentu i przełącznik języka", () => {
-    zamontuj();
+describe("montowanie", () => {
+  it("brak wartości to pusty dokument, w którym można pisać", () => {
+    const editor = mountEditor(null);
     expect(document.querySelector("[data-block-canvas]")).not.toBeNull();
-    expect(screen.getByTestId("panel-dokumentu")).toBeInTheDocument();
-    // Tresc bloku widac dwa razy: w kanwie i w List View sidebara.
-    expect(screen.getAllByText("pierwszy").length).toBeGreaterThan(0);
+    expect(editor.writes).toEqual([]);
   });
 
-  it("brak wartości z rodzica daje pusty dokument, a nie wyjątek", () => {
-    render(<PostBlockEditor value={null} onChange={() => {}} documentPane={null} />);
-    expect(document.querySelector("[data-block-canvas]")).not.toBeNull();
+  it("obudowa kanwy dostaje dokument, a jej zmianę też da się cofnąć", () => {
+    const editor = mountEditor(two(), {
+      canvasWrap: (canvas, { lang, doc, onChange }) => (
+        <>
+          {canvas}
+          <button onClick={() => onChange({ ...doc, blocks: [] })}>Wyczyść {lang}</button>
+        </>
+      ),
+    });
+    fireEvent.click(screen.getByText("Wyczyść pl"));
+    expect(editor.outline).toBe("");
+    fireEvent.click(undoButton());
+    expect(editor.outline).toBe("p1 p2");
   });
 
-  it("obudowa kanwy (canvasWrap) dostaje kanwę i AKTYWNY język", () => {
-    const jezyki: string[] = [];
-    render(
-      <PostBlockEditor
-        value={wartosc([akapit("p1", "pierwszy")])}
-        onChange={() => {}}
-        documentPane={null}
-        canvasWrap={(canvas, lang) => {
-          jezyki.push(lang);
-          return <div data-testid="obudowa">{canvas}</div>;
-        }}
-      />,
-    );
-    expect(screen.getByTestId("obudowa")).toBeInTheDocument();
-    expect(jezyki[0]).toBe("pl");
-  });
-
-  it("link podglądu pojawia się tylko z podanym adresem", () => {
-    const { unmount } = render(
-      <PostBlockEditor value={null} onChange={() => {}} documentPane={null} />,
-    );
-    expect(screen.queryByRole("link", { name: t("blocks.actions.preview") })).toBeNull();
-    unmount();
-    render(
-      <PostBlockEditor
-        value={null}
-        onChange={() => {}}
-        documentPane={null}
-        previewHref="/pl/wpis/traktat?preview=1"
-      />,
-    );
+  it("link podglądu jest tylko dla zapisanego wpisu i otwiera nową kartę", () => {
+    mountEditor(null, { previewHref: "/traktat" });
     const link = screen.getByRole("link", { name: t("blocks.actions.preview") });
-    expect(link).toHaveAttribute("href", "/pl/wpis/traktat?preview=1");
+    expect(link).toHaveAttribute("href", "/traktat");
     expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
   });
-});
 
-describe("PostBlockEditor - historia undo/redo", () => {
-  it("oba przyciski są WYŁĄCZONE, dopóki nie ma czego cofać", () => {
-    zamontuj();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeDisabled();
-    expect(przyciskHistorii(t("blocks.actions.redo"))).toBeDisabled();
-  });
-
-  it("po realnej zmianie cofanie się włącza", () => {
-    zamontuj();
-    zmienDokument();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeEnabled();
-  });
-
-  it("cofnięcie wraca do POPRZEDNIEJ treści dokumentu", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    expect(idy(ostatniPl(zmiany))).toHaveLength(2);
-    fireEvent.click(przyciskHistorii(t("blocks.actions.undo")));
-    expect(idy(ostatniPl(zmiany))).toEqual(["p1"]);
-  });
-
-  it("ponowienie przywraca cofniętą zmianę", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    fireEvent.click(przyciskHistorii(t("blocks.actions.undo")));
-    expect(przyciskHistorii(t("blocks.actions.redo"))).toBeEnabled();
-    fireEvent.click(przyciskHistorii(t("blocks.actions.redo")));
-    expect(idy(ostatniPl(zmiany))).toHaveLength(2);
-  });
-
-  it("Ctrl+Z cofa POZA treścią bloku", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(idy(ostatniPl(zmiany))).toEqual(["p1"]);
-  });
-
-  it("Cmd+Z cofa (parytet na macOS)", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
-    expect(idy(ostatniPl(zmiany))).toEqual(["p1"]);
-  });
-
-  it("Ctrl+Shift+Z ponawia", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
-    expect(idy(ostatniPl(zmiany))).toHaveLength(2);
-  });
-
-  it("Ctrl+Y ponawia (parytet z Windows)", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
-    expect(idy(ostatniPl(zmiany))).toHaveLength(2);
-  });
-
-  it("Ctrl+Z W TREŚCI bloku jest oddany edytorowi inline (TipTap ma własny stos)", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    const przed = idy(ostatniPl(zmiany));
-    const pole = document.querySelector('[contenteditable="true"]');
-    expect(pole).not.toBeNull();
-    fireEvent.keyDown(pole as Element, { key: "z", ctrlKey: true });
-    // Historia dokumentu nietknięta - cofanie tekstu należy do TipTapa.
-    expect(idy(ostatniPl(zmiany))).toEqual(przed);
-  });
-
-  it("Ctrl+Shift+Z W TREŚCI bloku ponawia dokument (ponowienia TipTap nie przejmuje)", () => {
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    const pole = document.querySelector('[contenteditable="true"]');
-    fireEvent.keyDown(pole as Element, { key: "Z", ctrlKey: true, shiftKey: true });
-    expect(idy(ostatniPl(zmiany))).toHaveLength(2);
+  it("widok kodu pokazuje źródło dokumentu", () => {
+    mountEditor(two());
+    fireEvent.click(screen.getByRole("button", { name: t("blocks.codeView.button") }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("alfa");
   });
 });
 
-describe("PostBlockEditor - Alt+strzalka przestawia aktywny blok", () => {
-  function zDwomaAktywnym() {
-    const wynik = zamontuj(wartosc([akapit("p1", "pierwszy"), akapit("p2", "drugi")]));
-    aktywuj("p2");
-    return wynik;
-  }
-
-  it("Alt+strzałka w górę przenosi aktywny blok wyżej", () => {
-    const { zmiany } = zDwomaAktywnym();
-    fireEvent.keyDown(document.body, { key: "ArrowUp", altKey: true });
-    expect(idy(ostatniPl(zmiany))).toEqual(["p2", "p1"]);
+describe("historia", () => {
+  it("przyciski działają dopiero, gdy jest co cofać", () => {
+    const editor = mountEditor(two());
+    expect(undoButton()).toBeDisabled();
+    expect(redoButton()).toBeDisabled();
+    click("p2");
+    press("ArrowUp", { altKey: true });
+    expect(editor.outline).toBe("p2 p1");
+    fireEvent.click(undoButton());
+    expect(editor.outline).toBe("p1 p2");
+    fireEvent.click(redoButton());
+    expect(editor.outline).toBe("p2 p1");
   });
 
-  it("Alt+strzałka w dół na OSTATNIM bloku nic nie zmienia", () => {
-    const { zmiany } = zDwomaAktywnym();
-    fireEvent.keyDown(document.body, { key: "ArrowDown", altKey: true });
-    expect(zmiany).toHaveLength(0);
+  it.each([
+    ["z dokumentu", () => document.body],
+    ["z tekstu bloku", () => textField("p1")],
+  ])("skróty %s cofają i ponawiają krok dokumentu", (_name, target) => {
+    const editor = mountEditor(two());
+    click("p1");
+    press("ArrowDown", { altKey: true });
+    for (const [undo, redo] of [
+      [{ ctrlKey: true }, { ctrlKey: true, shiftKey: true }],
+      [{ metaKey: true }, { metaKey: true, shiftKey: true }],
+    ]) {
+      press("z", undo, target());
+      expect(editor.outline).toBe("p1 p2");
+      press("Z", redo, target());
+      expect(editor.outline).toBe("p2 p1");
+    }
+    press("z", { ctrlKey: true }, target());
+    press("y", { ctrlKey: true }, target());
+    expect(editor.outline).toBe("p2 p1");
   });
 
-  it("Alt+strzałka bez aktywnego bloku nic nie zmienia", () => {
-    const { zmiany } = zamontuj(wartosc([akapit("p1", "pierwszy"), akapit("p2", "drugi")]));
-    fireEvent.keyDown(document.body, { key: "ArrowUp", altKey: true });
-    expect(zmiany).toHaveLength(0);
-  });
-});
-
-describe("PostBlockEditor - zakladki jezykowe", () => {
-  const dwujezyczny = () =>
-    wartosc([akapit("pl1", "wersja polska")], [akapit("en1", "english version")]);
-
-  it("start pokazuje wersję polską", () => {
-    zamontuj(dwujezyczny());
-    expect(screen.getAllByText("wersja polska").length).toBeGreaterThan(0);
-    expect(screen.queryByText("english version")).toBeNull();
+  it("wpisany tekst cofa się w całości i wraca", () => {
+    const editor = mountEditor(two());
+    act(() => {
+      textField("p1").editor.commands.setTextSelection(5);
+    });
+    typeText("p1", " omega");
+    press("z", { ctrlKey: true }, textField("p1"));
+    expect(editor.value.pl.blocks[0].data.html).toBe("<p>alfa</p>");
+    expect(textField("p1")).toHaveTextContent("alfa");
   });
 
-  it("przełączenie na EN pokazuje dokument angielski", () => {
-    zamontuj(dwujezyczny());
-    przelaczNaEn();
-    expect(screen.getAllByText("english version").length).toBeGreaterThan(0);
-    expect(screen.queryByText("wersja polska")).toBeNull();
-  });
-
-  it("przełączenie języka ZERUJE historię - stosy są per język", () => {
-    // Inaczej cofnięcie w EN wstawiłoby treść z PL.
-    zamontuj(dwujezyczny());
-    zmienDokument("pl1");
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeEnabled();
-    przelaczNaEn();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeDisabled();
-    expect(przyciskHistorii(t("blocks.actions.redo"))).toBeDisabled();
-  });
-
-  it("zmiana w EN nie rusza dokumentu PL", () => {
-    const { zmiany } = zamontuj(dwujezyczny());
-    przelaczNaEn();
-    zmienDokument("en1");
-    const ostatnia = zmiany.at(-1);
-    expect(ostatnia).toBeDefined();
-    expect(idy(ostatnia!.pl)).toEqual(["pl1"]);
-    expect(idy(ostatnia!.en)).toHaveLength(2);
+  it("Alt+strzałka nie rusza niczego, gdy zaznaczony blok zniknął z dokumentu", () => {
+    const editor = mountEditor(two());
+    click("p2");
+    editor.replace(localized([paragraph("x1", "a"), paragraph("x2", "b")]));
+    press("ArrowUp", { altKey: true });
+    expect(editor.outline).toBe("x1 x2");
+    expect(editor.writes).toEqual([]);
   });
 });
 
-describe("PostBlockEditor - echo autosave'u i historia", () => {
-  it("echo rodzica z TYM SAMYM obiektem dokumentu NIE psuje historii", () => {
-    // To jest naprawiony defekt „dead undo": każde uderzenie w klawisz szło
-    // przez rodzica i nowa tożsamość obiektu zerowała stos.
-    const { zmiany } = zamontuj();
-    zmienDokument();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeEnabled();
-    // Rodzic w helperze oddaje dokładnie ten obiekt, który dostał - historia żyje.
-    expect(zmiany.length).toBeGreaterThan(0);
-    fireEvent.click(przyciskHistorii(t("blocks.actions.undo")));
-    expect(idy(ostatniPl(zmiany))).toEqual(["p1"]);
+describe("wersje językowe", () => {
+  it("przełącznik pokazuje drugą wersję, zdejmuje zaznaczenie i nic nie zapisuje", () => {
+    const editor = mountEditor(localized([paragraph("a", "polska")], [paragraph("a", "English")]));
+    click("a");
+    switchLang("en");
+    expect(textField("a")).toHaveTextContent("English");
+    expect(panelView()).toBe(t("editorPanel.tabs.library"));
+    expect(editor.writes).toEqual([]);
   });
 
-  it("podmiana `value` NOWYM obiektem o tej samej treści ZERUJE historię (stan faktyczny)", () => {
-    // Tak zachowuje się autosave, który utrwalił wklejony obraz `data:`
-    // i nałożył mapowanie URL-i na bieżący formularz. Defekt jest opisany
-    // i zarejestrowany `it.fails` w `undoAfterBackgroundSave.test.ts`;
-    // tutaj jest kontrola stanu na poziomie komponentu, żeby zmiana
-    // zachowania (w którąkolwiek stronę) była widoczna także tutaj.
-    const { echoKopii } = zamontuj();
-    zmienDokument();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeEnabled();
-    // NOWY obiekt, IDENTYCZNA treść - dokładnie to robi `replaceFormImageUrls`.
-    echoKopii();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeDisabled();
-  });
-
-  it("wczytanie INNEJ treści z zewnątrz też zeruje historię (i to jest poprawne)", () => {
-    const { zZewnatrz } = zamontuj();
-    zmienDokument();
-    zZewnatrz(wartosc([akapit("x1", "przywrócona rewizja")]));
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeDisabled();
-    expect(screen.getAllByText("przywrócona rewizja").length).toBeGreaterThan(0);
+  it("cofnięcie w EN nie wstawia polskiej treści, choć bloki mają te same id", () => {
+    const start = localized([paragraph("a", "polska")], [paragraph("a", "English")]);
+    const editor = mountEditor(start);
+    act(() => {
+      textField("a").editor.commands.setTextSelection(1);
+    });
+    typeText("a", "nowa ");
+    switchLang("en");
+    press("z", { ctrlKey: true }, textField("a"));
+    expect(textField("a")).toHaveTextContent("English");
+    expect(editor.value.en).toEqual(start.en);
+    expect(editor.value.pl.blocks[0].data.html).toBe("<p>nowa polska</p>");
   });
 });
 
-describe("PostBlockEditor - sidebar", () => {
-  it("sidebar zwija się i rozwija", () => {
-    zamontuj();
-    fireEvent.click(przycisk(t("blocks.sidebar.collapse")));
-    expect(przycisk(t("blocks.sidebar.expand"))).toBeInTheDocument();
-    fireEvent.click(przycisk(t("blocks.sidebar.expand")));
-    expect(przycisk(t("blocks.sidebar.collapse"))).toBeInTheDocument();
+describe("lewy panel", () => {
+  it("zaznaczenie otwiera opcje, a odznaczenie wraca do ostatnio wybranej zakładki", () => {
+    mountEditor(localized([separator("s1"), separator("s2")]));
+    openTab(t("editorPanel.tabs.document"));
+    expect(editorPanel().getByText("Ustawienia wpisu")).toBeInTheDocument();
+    click("s1");
+    expect(panelView()).toBe(t("editorPanel.tabs.options"));
+    fireEvent.click(
+      editorPanel().getByRole("button", { name: t("editorPanel.options.toLibrary") }),
+    );
+    expect(panelView()).toBe(t("editorPanel.tabs.document"));
   });
 
-  it("ZWINIĘTY sidebar daje skróty do obu zakładek, a rozwinięcie je wraca", () => {
-    zamontuj();
-    fireEvent.click(przycisk(t("blocks.sidebar.collapse")));
-    // Skrót „Blok" jest wyłączony, dopóki nie ma aktywnego bloku.
-    expect(przycisk(t("blocks.sidebar.block"))).toBeDisabled();
-    fireEvent.click(przycisk(t("blocks.sidebar.document")));
-    expect(screen.getByTestId("panel-dokumentu")).toBeInTheDocument();
+  it("opcja zmienia tylko zaznaczony blok i cofa się jak każda zmiana", () => {
+    const neighbor = paragraph("p1", "wstęp");
+    const editor = mountEditor(localized([neighbor, heading("h1", "stary")]));
+    click("h1");
+    openTab(t("editorPanel.options.advanced"));
+    fireEvent.change(editorPanel().getByDisplayValue("stary"), { target: { value: "nowy" } });
+    expect(editor.value.pl.blocks[1].data.anchor).toBe("nowy");
+    expect(editor.value.pl.blocks[0]).toBe(neighbor);
+    fireEvent.click(undoButton());
+    expect(editorPanel().getByDisplayValue("stary")).toBeInTheDocument();
   });
 
-  it("zwinięty sidebar nie gubi kanwy ani historii", () => {
-    zamontuj();
-    zmienDokument();
-    fireEvent.click(przycisk(t("blocks.sidebar.collapse")));
-    expect(document.querySelector("[data-block-canvas]")).not.toBeNull();
-    expect(przyciskHistorii(t("blocks.actions.undo"))).toBeEnabled();
-  });
-});
+  it("wyrównanie z dawnego paska tekstu widać w opcjach i nie ginie przy pisaniu", () => {
+    const old: Block = {
+      id: "p1",
+      type: "paragraph",
+      data: { html: '<p style="text-align: justify">Tekst</p>' },
+    };
+    const editor = mountEditor(localized([old]));
+    click("p1");
+    const align = within(editorPanel().getByRole("group", { name: t("blockForm.align") }));
+    expect(
+      align.getByRole("button", { name: t("editorPanel.align.justify"), pressed: true }),
+    ).toBeInTheDocument();
+    expect(editor.writes).toEqual([]);
 
-describe("PostBlockEditor - widok kodu", () => {
-  it("przycisk widoku kodu otwiera podglad zrodla dokumentu", () => {
-    zamontuj();
-    fireEvent.click(przycisk(new RegExp(t("blocks.codeView.button"))));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    act(() => {
+      textField("p1").editor.commands.setTextSelection(6);
+    });
+    typeText("p1", "!");
+    expect(editor.value.pl.blocks[0]).toEqual({
+      id: "p1",
+      type: "paragraph",
+      data: { html: "<p>Tekst!</p>" },
+      style: { align: "justify" },
+    });
+  });
+
+  it("biblioteka wstawia za zaznaczonym blokiem i otwiera jego opcje", () => {
+    const editor = mountEditor(two());
+    click("p1");
+    openTab(t("editorPanel.tabs.library"));
+    const place = t("editorPanel.library.targetAfter", { name: t("blocks.types.paragraph") });
+    expect(editorPanel().getByText(new RegExp(place))).toBeInTheDocument();
+    insertFromLibrary("separator");
+    expect(editor.outline).toBe("p1 +separator p2");
+    expect(panelView()).toBe(t("editorPanel.tabs.options"));
+  });
+
+  it("po wstawieniu kontenera biblioteka zostaje otwarta, a następny blok trafia do środka", () => {
+    const editor = mountEditor(localized([]));
+    insertFromLibrary("group");
+    expect(panelView()).toBe(t("editorPanel.tabs.library"));
+    insertFromLibrary("separator");
+    expect(editor.outline).toBe("+group[+separator]");
+  });
+
+  it("struktura zaznacza blok zagnieżdżony, a ścieżka wraca do kontenera", () => {
+    mountEditor(localized([container("g1", [separator("c1")])]));
+    fireEvent.click(
+      editorPanel().getByRole("button", {
+        name: t("editorPanel.structure.title"),
+        expanded: false,
+      }),
+    );
+    const tree = editorPanel().getByRole("tree");
+    const [group] = within(tree).getAllByRole("treeitem");
+    fireEvent.keyDown(group, { key: "ArrowRight" });
+    fireEvent.click(within(tree).getAllByRole("treeitem")[1]);
+    const path = editorPanel().getByRole("navigation", { name: t("editorPanel.options.path") });
+    expect(path).toHaveTextContent(t("blocks.types.separator"));
+    fireEvent.click(within(path).getByRole("button", { name: t("blocks.types.group") }));
+    expect(editorPanel().getByRole("heading", { level: 2 })).toHaveTextContent(
+      t("blocks.types.group"),
+    );
   });
 });

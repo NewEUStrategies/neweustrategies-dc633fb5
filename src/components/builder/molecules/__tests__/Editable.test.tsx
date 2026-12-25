@@ -94,7 +94,10 @@ import type { AppLang } from "@/lib/i18n/localePath";
 // Nakładka rejestruje klucze `builder.editable.*` efektem ubocznym importu.
 // Moduł produkcyjny celowo jej NIE importuje (waga chunka), więc robi to test.
 import "@/lib/i18n-builder";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import { Editable } from "../Editable";
+
+vi.mock("@/lib/builder/editFieldLink", () => ({ editFieldLink: vi.fn(async () => false) }));
 
 h.fixedT = realT;
 
@@ -147,13 +150,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   h.language = "pl";
 });
-
-/** happy-dom nie ma `window.prompt` - podstawiamy atrapę okna dialogowego. */
-function podstawPrompt(odpowiedz: string | null): ReturnType<typeof vi.fn> {
-  const prompt = vi.fn(() => odpowiedz);
-  vi.stubGlobal("prompt", prompt);
-  return prompt;
-}
 
 function pole(container: HTMLElement): HTMLElement {
   const el = container.querySelector<HTMLElement>('[contenteditable="true"]');
@@ -403,54 +399,17 @@ describe("Editable - tryb bogaty (html)", () => {
     expect(execCommand).toHaveBeenCalledWith("removeFormat", false, undefined);
   });
 
-  it("Ctrl+K pyta o adres napisem ze słownika i wstawia link", () => {
-    const prompt = podstawPrompt("https://przyklad.example.com/artykul");
-    const { el } = renderEditable({ html: true, value: "<p>a</p>" });
-    fireEvent.keyDown(el(), { key: "k", ctrlKey: true });
-    expect(prompt).toHaveBeenCalledWith(tPl(klucz("urlPrompt")), "https://");
-    expect(execCommand).toHaveBeenCalledWith(
-      "createLink",
-      false,
-      "https://przyklad.example.com/artykul",
+  it("Ctrl+K otwiera wspólne okno linku, a zmiana trafia do zapisu", async () => {
+    vi.mocked(editFieldLink).mockImplementation(async (field) => {
+      field.innerHTML = '<p><a href="/raport">a</a></p>';
+      return true;
+    });
+    const { el, onCommit } = renderEditable({ html: true, value: "<p>a</p>" });
+    expect(fireEvent.keyDown(el(), { key: "k", ctrlKey: true })).toBe(false);
+    expect(editFieldLink).toHaveBeenCalledWith(el(), expect.any(Function));
+    await waitFor(() =>
+      expect(onCommit).toHaveBeenCalledWith(expect.stringContaining('href="/raport"')),
     );
-  });
-
-  it.each([
-    ["anulowanie okna", null],
-    ["puste pole", ""],
-  ])("ODMOWA: %s nie wstawia linku", (_opis, odpowiedz) => {
-    podstawPrompt(odpowiedz);
-    const { el } = renderEditable({ html: true, value: "<p>a</p>" });
-    fireEvent.keyDown(el(), { key: "k", ctrlKey: true });
-    expect(execCommand).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["pseudoprotokół javascript", "javascript:alert(1)"],
-    ["ładunek data:", "data:text/html,x"],
-    ["adres bez schematu", "example.com"],
-    ["adres z wiodącą spacją", " https://example.com"],
-  ])("ODMOWA: %s nie przechodzi przez allow-listę protokołów", (_opis, adres) => {
-    podstawPrompt(adres);
-    const { el } = renderEditable({ html: true, value: "<p>a</p>" });
-    fireEvent.keyDown(el(), { key: "k", ctrlKey: true });
-    expect(execCommand).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["https", "https://a.example.com"],
-    ["http", "http://b.example.com"],
-    ["mailto", "mailto:redakcja@example.com"],
-    ["tel", "tel:+48123456789"],
-    ["kotwica", "#sekcja"],
-    ["ścieżka względna", "/o-nas"],
-  ])("KONTROLA DODATNIA: adres %s przechodzi", (_opis, adres) => {
-    // Bez tej tabeli allow-lista mogłaby być „zawsze na nie” i wszystkie
-    // odmowy wyżej przechodziłyby z fałszywego powodu.
-    podstawPrompt(adres);
-    const { el } = renderEditable({ html: true, value: "<p>a</p>" });
-    fireEvent.keyDown(el(), { key: "k", ctrlKey: true });
-    expect(execCommand).toHaveBeenCalledWith("createLink", false, adres);
   });
 
   it("ODMOWA: skrót spoza mapy (Ctrl+Z) nie wysyła żadnego polecenia", () => {
@@ -473,6 +432,21 @@ describe("Editable - tryb bogaty (html)", () => {
     // Bez wymuszenia `<br>` przeglądarka rozbija akapit na nowy blok, a kanwa
     // dostaje kolumnę zamiast złamanego wiersza.
     await waitFor(() => expect(onCommit).toHaveBeenCalledWith("<p>b</p><br>"));
+  });
+
+  it.each([
+    ["punkt listy", "<ul><li>a</li></ul>", "li", true],
+    ["akapit obok listy", "<ul><li>a</li></ul><p>b</p>", "p", false],
+  ])("Enter: %s", (_nazwa, value, place, native) => {
+    // Na liście Enter dodaje punkt (robi to przeglądarka), poza nią - `<br>`.
+    const { el } = renderEditable({ html: true, multiline: true, value });
+    const node = el();
+    skupFokus(node);
+    const text = node.querySelector(place)?.firstChild;
+    if (!text) throw new Error("brak tekstu w polu");
+    window.getSelection()?.collapse(text, 1);
+    expect(fireEvent.keyDown(node, { key: "Enter" })).toBe(native);
+    expect(execCommand.mock.calls.some(([command]) => command === "insertLineBreak")).toBe(!native);
   });
 
   it("wielowierszowość działa też bez trybu bogatego", async () => {
@@ -516,6 +490,13 @@ describe("Editable - pasek formatowania", () => {
     expect(pasek()).toBeNull();
   });
 
+  it("opakowanie z paskiem nie rozciąga krótkiego tekstu", () => {
+    // Na stronie krótki tekst stoi na środku kolumny; pełna szerokość opakowania
+    // przesuwała go w kanwie do lewej krawędzi.
+    const { el } = renderEditable(bogateWielowierszowe);
+    expect(el().parentElement?.classList.contains("w-full")).toBe(false);
+  });
+
   it.each([
     ["wielowierszowość bez trybu bogatego", { html: false, multiline: true }],
     ["ani tryb bogaty, ani wielowierszowość", { html: false, multiline: false }],
@@ -536,13 +517,11 @@ describe("Editable - pasek formatowania", () => {
     ["podkreślenie", "underline", "underline"],
     ["lista punktowana", "bulletList", "insertUnorderedList"],
     ["lista numerowana", "orderedList", "insertOrderedList"],
-    ["wstawienie linku", "insertLink", "createLink"],
     ["usunięcie linku", "unlink", "unlink"],
     ["wyczyszczenie formatowania", "clearFormat", "removeFormat"],
   ])("przycisk „%s” wysyła polecenie %s", (_opis, nazwaKlucza, polecenie) => {
     // Pomyłka „bold” <-> „italic” jest niewidoczna w kodzie i natychmiast
     // widoczna dla redakcji, więc każdy wiersz stoi osobno.
-    if (nazwaKlucza === "insertLink") podstawPrompt("https://a.example.com");
     const { el } = renderEditable(bogateWielowierszowe);
     skupFokus(el());
     fireEvent.click(screen.getByLabelText(tPl(klucz(nazwaKlucza))));

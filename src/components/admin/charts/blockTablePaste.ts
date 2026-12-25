@@ -7,10 +7,9 @@
 // ani jak mapa rozwiązuje nazwy krajów.
 //
 // Dlatego to jest MOST ZDARZEŃ: hak schowka ogłasza „tabela dla bloku X",
-// a edytor bloku X - jeśli jest zamontowany i umie tabelę przyjąć - ZGŁASZA
-// ją sobie (`preventDefault`) i otwiera podgląd. Gdy nikt jej nie zgłosi
-// (blok innego typu, edytor jeszcze bez obsługi), schowek robi to, co robił:
-// wstawia blok tabeli. Żadna ze stron nie importuje drugiej.
+// a edytor wpisu - gdy X jest zaznaczony - ZGŁASZA ją sobie (`preventDefault`),
+// otwiera opcje bloku i arkusz z podglądem. Gdy nikt jej nie zgłosi, schowek
+// robi to, co robił: wstawia blok tabeli. Żadna ze stron nie importuje drugiej.
 import { useEffect, useRef } from "react";
 import type { ClipboardTable } from "@/lib/charts/clipboardTable";
 
@@ -37,9 +36,9 @@ export function dispatchBlockTablePaste(blockId: string, table: ClipboardTable):
   return event.defaultPrevented;
 }
 
-/** Edytor bloku przyjmuje tabele ogłoszone dla SWOJEGO identyfikatora. */
+/** Edytor przyjmuje tabele ogłoszone dla zaznaczonego bloku. */
 export function useBlockTablePaste(
-  blockId: string,
+  blockId: string | null,
   onTable: (table: ClipboardTable) => void,
 ): void {
   const handler = useRef(onTable);

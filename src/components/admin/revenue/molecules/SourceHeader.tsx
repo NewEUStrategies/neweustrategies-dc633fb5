@@ -267,7 +267,7 @@ export function SourceHeader({ entity, columns }: SourceHeaderProps) {
                   <Link
                     to={path}
                     search={owner.search}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
                   >
                     {t("adminRevenue.source.openOwner", { screen: label })}
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />

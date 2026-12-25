@@ -169,7 +169,6 @@ export function SeatingAttendeesPanel({
           />
           <Button
             variant="outline"
-            size="sm"
             onClick={submit}
             aria-label={t("adminEventSeating.attendees.search")}
           >

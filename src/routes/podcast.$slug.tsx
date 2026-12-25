@@ -454,7 +454,7 @@ function PodcastSinglePage() {
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-full border border-border hover:bg-muted"
+              className="px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted"
             >
               {link.label}
             </a>
@@ -495,7 +495,7 @@ function PodcastSinglePage() {
                 </>
               );
               const cls =
-                "flex items-center gap-2 px-3 py-1.5 rounded-full border border-border max-w-full";
+                "flex items-center gap-2 px-3 py-1.5 rounded-[6px] border border-border max-w-full";
               if (person.profile_slug) {
                 return (
                   <Link
@@ -579,7 +579,7 @@ function PodcastSinglePage() {
                     type="button"
                     onClick={() => copyQuote(text, q.attribution, i)}
                     aria-label={t("podcastNetwork.copyQuote")}
-                    className="absolute top-3 right-3 h-8 w-8 rounded-md border border-border bg-background flex items-center justify-center hover:bg-muted"
+                    className="absolute top-3 right-3 h-8 w-8 rounded-[6px] border border-border bg-background flex items-center justify-center hover:bg-muted"
                   >
                     {copiedIdx === i ? (
                       <Check className="w-4 h-4 text-green-600" />

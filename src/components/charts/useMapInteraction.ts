@@ -53,7 +53,9 @@ export function useMapInteraction({
   valueById,
   navigate,
   drawWidth,
-}: Pick<MapCanvasProps, "geo" | "regional" | "detailed" | "valueById" | "navigate"> & {
+}: Pick<MapCanvasProps, "geo" | "regional" | "detailed" | "navigate"> & {
+  /** Kraje z danymi; wartości hak nie czyta. */
+  valueById: ReadonlyMap<string, unknown>;
   drawWidth: number;
 }) {
   const tooltip = useRef<TooltipHandle>(null);
@@ -204,7 +206,6 @@ export function useMapInteraction({
     (id, i, all): id is string => id !== undefined && all.indexOf(id) === i,
   );
   const outlined = outlinedIds.flatMap((id) => geo?.countries.find((c) => c.id === id) ?? []);
-  const outlinedSet = new Set(outlinedIds);
   return {
     svgRef,
     tooltip,
@@ -213,8 +214,6 @@ export function useMapInteraction({
     shownPointed,
     shownFocused,
     outlined,
-    outlinedIds,
-    outlinedSet,
     handlers,
     onFocus,
     setFocused,

@@ -109,7 +109,7 @@ function PriceBlock({
       </span>
       {display.savingsPct !== null && (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+          <span className="rounded-[6px] bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
             {t("pricing.savePct", { pct: display.savingsPct })}
           </span>
         </p>

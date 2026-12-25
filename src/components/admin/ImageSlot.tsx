@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Image, Upload, X } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
 import { matchesAccept } from "@/lib/media/acceptMatch";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import { brandedMediaUrl, mediaRenderUrl } from "@/lib/media/publicUrl";
@@ -155,7 +155,7 @@ export function ImageSlot({
             <button
               type="button"
               onClick={() => onChange("")}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-border hover:bg-muted text-muted-foreground"
+              className="h-(--form-field-height) w-(--form-field-height) inline-flex items-center justify-center rounded-[6px] border border-border hover:bg-muted text-muted-foreground"
               title={t("adminPanesMisc.imageSlot.remove")}
             >
               <X className="w-3.5 h-3.5" />
@@ -177,7 +177,7 @@ export function ImageSlot({
             value={brandedMediaUrl(value)}
             placeholder={t("adminPanesMisc.imageSlot.urlPlaceholder")}
             onChange={(e) => onChange(brandedMediaUrl(e.target.value))}
-            className="h-8 text-xs w-full"
+            className="text-xs w-full"
             aria-label={t("adminPanesMisc.imageSlot.urlPlaceholder")}
           />
         }

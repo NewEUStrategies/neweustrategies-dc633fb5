@@ -40,7 +40,10 @@ export function MediaBreadcrumbs({
             onClick={() => onNavigate(c.path)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={onFolderDrop(c.path)}
-            className={cn("px-1 rounded hover:bg-muted", c.path === currentPath && "font-semibold")}
+            className={cn(
+              "px-1 rounded-[6px] hover:bg-muted",
+              c.path === currentPath && "font-semibold",
+            )}
           >
             {c.label}
           </button>

@@ -269,6 +269,7 @@ export function AgendaTracksPanel({
                   {t("adminEventAgenda.tracks.linkAction")}
                 </Button>
                 <Button
+                  className="h-7 w-7"
                   variant="ghost"
                   size="icon"
                   aria-label={t("adminEventAgenda.tracks.dialog.editTitle")}
@@ -280,6 +281,7 @@ export function AgendaTracksPanel({
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </Button>
                 <Button
+                  className="h-7 w-7"
                   variant="ghost"
                   size="icon"
                   aria-label={t("adminEventAgenda.tracks.deleteConfirm")}

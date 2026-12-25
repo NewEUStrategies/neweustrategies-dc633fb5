@@ -3,7 +3,6 @@
 // listy punktowane i numerowane, cytat, link) operujący na contentEditable.
 // Wartością pola pozostaje HTML string - żadnej zmiany w schemacie/renderze.
 import { useEffect, useRef } from "react";
-import { PlatformSelect } from "@/components/ui/platform-select";
 import { useTranslation } from "react-i18next";
 import { looksLikeRichPaste, parseWordInlineHtml } from "@/lib/blocks/wordPaste";
 
@@ -24,6 +23,7 @@ import {
 } from "lucide-react";
 import { normalizeBuilderRichHtmlDom } from "@/lib/builder/normalizeRichHtmlDom";
 import { sanitizeMarkdownHtml } from "@/lib/sanitize";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import "@/lib/i18n-builder";
 
 interface Props {
@@ -49,7 +49,6 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
   const { t } = useTranslation();
   const rf = (k: string) => t(`builder.richHtmlField.${k}`);
   const ref = useRef<HTMLDivElement>(null);
-  const lastEmitted = useRef<string>(value);
 
   // Zsynchronizuj DOM tylko wtedy, gdy wartość przyszła z zewnątrz (np. zmiana
   // języka / undo storu), inaczej gubimy pozycję karetki przy każdym wpisie.
@@ -59,21 +58,24 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     if (document.activeElement === el) return;
     // Wartość pochodzi z zapisanej treści (inny redaktor, import, API), więc
     // przed wstawieniem do DOM-u przechodzi sanityzację (polityka dopuszczająca
-    // `style`, bo pole samo zapisuje rozmiar i kolor zaznaczenia) -
+    // `style`, żeby dawna treść z rozmiarem czcionki nie zmieniła się przy samym
+    // otwarciu; strona i tak go nie pokazuje, więc pole już go nie oferuje) -
     // inaczej `<img onerror>` wykonałby się w sesji otwierającego pole.
     const normalized = normalizeBuilderRichHtmlDom(sanitizeMarkdownHtml(value ?? ""));
-    if (normalized !== el.innerHTML) {
-      el.innerHTML = normalized;
-      lastEmitted.current = normalized;
-    }
+    if (normalized !== el.innerHTML) el.innerHTML = normalized;
   }, [value]);
 
   const emit = () => {
     const el = ref.current;
     if (!el) return;
-    const html = normalizeBuilderRichHtmlDom(sanitizeMarkdownHtml(el.innerHTML));
-    if (html !== el.innerHTML) el.innerHTML = html;
-    lastEmitted.current = html;
+    const safe = sanitizeMarkdownHtml(el.innerHTML);
+    const html = normalizeBuilderRichHtmlDom(safe);
+    // Treść niedozwolona znika z pola od razu, a poprawiona budowa listy dopiero
+    // po wyjściu z niego: podmiana `innerHTML` w trakcie pisania kasowała punkt
+    // dodany Enterem i przenosiła karetkę na początek. Przejście do innego okna
+    // nie jest wyjściem - pole zostaje wtedy elementem aktywnym.
+    const shown = document.activeElement === el ? safe : html;
+    if (shown !== el.innerHTML) el.innerHTML = shown;
     onChange(html);
   };
 
@@ -84,56 +86,8 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     setTimeout(emit, 0);
   };
 
-  const insertLink = () => {
-    const url = window.prompt(rf("urlPrompt"), "https://");
-    if (!url) return;
-    exec("createLink", url);
-  };
-
-  // Rozmiary czcionki - zgodne ze skalą tokenów `--fs-*` (px). "" = reset do globalu.
-  const FONT_SIZES: ReadonlyArray<{ label: string; value: string }> = [
-    { label: rf("sizeDefault"), value: "" },
-    { label: "12", value: "12px" },
-    { label: "13", value: "13px" },
-    { label: "14", value: "14px" },
-    { label: "16", value: "16px" },
-    { label: "18", value: "18px" },
-    { label: "20", value: "20px" },
-    { label: "24", value: "24px" },
-    { label: "28", value: "28px" },
-    { label: "32", value: "32px" },
-    { label: "40", value: "40px" },
-    { label: "48", value: "48px" },
-  ];
-
-  const applyFontSize = (size: string) => {
-    const el = ref.current;
-    if (!el) return;
-    el.focus();
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    const range = sel.getRangeAt(0);
-    if (range.collapsed) return;
-    // Wyciągnij zaznaczenie, zdejmij zagnieżdżone font-size w środku i owiń nowym span-em.
-    const contents = range.extractContents();
-    contents.querySelectorAll<HTMLElement>('[style*="font-size"]').forEach((node) => {
-      node.style.removeProperty("font-size");
-      if (!node.getAttribute("style")) node.removeAttribute("style");
-    });
-    if (size) {
-      const span = document.createElement("span");
-      span.style.fontSize = size;
-      span.appendChild(contents);
-      range.insertNode(span);
-      // Odtwórz zaznaczenie na wstawionym spanie.
-      const newRange = document.createRange();
-      newRange.selectNodeContents(span);
-      sel.removeAllRanges();
-      sel.addRange(newRange);
-    } else {
-      range.insertNode(contents);
-    }
-    setTimeout(emit, 0);
+  const editLink = async () => {
+    if (ref.current && (await editFieldLink(ref.current, t))) emit();
   };
 
   const buttons: ReadonlyArray<ToolbarBtn | "sep"> = [
@@ -148,7 +102,7 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     { icon: List, title: rf("bulletList"), run: () => exec("insertUnorderedList") },
     { icon: ListOrdered, title: rf("orderedList"), run: () => exec("insertOrderedList") },
     "sep",
-    { icon: LinkIcon, title: rf("insertLink"), run: insertLink },
+    { icon: LinkIcon, title: rf("link"), run: () => void editLink() },
     { icon: Link2Off, title: rf("unlink"), run: () => exec("unlink") },
     "sep",
     { icon: Eraser, title: rf("clearFormat"), run: () => exec("removeFormat") },
@@ -177,31 +131,12 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
               aria-label={b.title}
               onMouseDown={(e) => e.preventDefault()}
               onClick={wrap(b.run)}
-              className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-foreground"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               <b.icon className="h-3.5 w-3.5" />
             </button>
           ),
         )}
-        <span className="mx-0.5 h-4 w-px bg-border" aria-hidden />
-        <PlatformSelect
-          title={rf("fontSize")}
-          aria-label={rf("fontSize")}
-          defaultValue=""
-          onMouseDown={(e) => e.preventDefault()}
-          onChange={(e) => {
-            const v = e.target.value;
-            applyFontSize(v);
-            e.currentTarget.selectedIndex = 0;
-          }}
-          className="h-6 rounded border border-border bg-background px-1 text-[11px] text-muted-foreground transition hover:text-foreground focus:outline-none"
-        >
-          {FONT_SIZES.map((s) => (
-            <option key={s.value || "reset"} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </PlatformSelect>
       </div>
       <div
         ref={ref}

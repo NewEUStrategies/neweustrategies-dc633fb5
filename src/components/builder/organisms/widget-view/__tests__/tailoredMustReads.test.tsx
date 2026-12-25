@@ -68,6 +68,7 @@ vi.mock("react-i18next", () => ({
 
 import { TailoredMustReadsView } from "../TailoredMustReadsView";
 import type { WidgetContent } from "@/lib/builder/types";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 
 function wrap(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -134,14 +135,46 @@ describe("TailoredMustReadsView - reguły widoczności (audience)", () => {
 
     db.user = null;
     renderView({ audience: "guest" });
-    // Gość bez imienia -> szablon zwija ", {name}" do samego tytułu.
-    expect(screen.getByText("Twoje wybrane must-reads")).toBeInTheDocument();
+    expect(screen.getByText("Dla ciebie")).toBeInTheDocument();
   });
 
-  it("audience=all renders the collapsed EN heading and default kicker for guests", () => {
+  it("audience=all renders the guest fallback heading and default kicker for guests", () => {
     renderView({ audience: "all" }, "en");
-    expect(screen.getByText("Your tailored must-reads")).toBeInTheDocument();
+    expect(screen.getByText("For you")).toBeInTheDocument();
     expect(screen.getByText("Recommended for you")).toBeInTheDocument();
+  });
+});
+
+describe("TailoredMustReadsView - wersja dla gościa", () => {
+  const guest: WidgetContent = {
+    audience: "all",
+    template_pl: "Dla ciebie, {name}",
+    fallback_pl: "Warto przeczytać",
+  };
+
+  it("gość widzi nagłówek zastępczy z panelu i najnowsze wpisy", async () => {
+    db.recommended = [post()];
+    renderView(guest);
+    expect(await screen.findByText("Analiza CEE")).toBeInTheDocument();
+    expect(screen.getByText("Warto przeczytać")).toBeInTheDocument();
+    expect(screen.queryByText(/Dla ciebie/)).toBeNull();
+  });
+
+  it("bez wpisów gość nie dostaje pustej ramki ani rady o zainteresowaniach", async () => {
+    const { container } = renderView(guest);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("redaktor widzi w kanwie wersję tylko dla gości, choć jest zalogowany", async () => {
+    db.user = { id: "u1" };
+    db.recommended = [post()];
+    wrap(
+      <BuilderModeProvider mode="light">
+        <TailoredMustReadsView c={{ ...guest, audience: "guest" }} lang="pl" />
+      </BuilderModeProvider>,
+    );
+    expect(await screen.findByText("Analiza CEE")).toBeInTheDocument();
+    expect(screen.getByText("Warto przeczytać")).toBeInTheDocument();
   });
 });
 

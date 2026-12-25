@@ -570,7 +570,6 @@ function ModerationLogCard({ clubId }: { clubId: string }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("adminClubs.moderation.logSearchPlaceholder")}
             aria-label={t("adminClubs.moderation.logSearchPlaceholder")}
-            className="h-9"
           />
           <Select value={action ?? ANY} onValueChange={(v) => setAction(v === ANY ? null : v)}>
             <SelectTrigger className="h-9" aria-label={t("adminClubs.moderation.filterAction")}>

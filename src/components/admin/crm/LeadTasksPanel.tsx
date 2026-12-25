@@ -150,7 +150,7 @@ export function LeadTasksPanel({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t.titlePh}
-          className="h-8 text-[13px]"
+          className="text-[13px]"
           maxLength={200}
         />
         <Textarea

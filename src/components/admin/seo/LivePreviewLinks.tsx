@@ -34,7 +34,7 @@ interface LivePreviewLinksProps {
 }
 
 const LINK_CLASS =
-  "inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 " +
+  "inline-flex items-center gap-1.5 rounded-[6px] border border-border px-2.5 py-1.5 " +
   "text-xs font-medium text-foreground/90 transition-colors hover:border-brand hover:text-brand";
 
 export function LivePreviewLinks({ path, className }: LivePreviewLinksProps) {

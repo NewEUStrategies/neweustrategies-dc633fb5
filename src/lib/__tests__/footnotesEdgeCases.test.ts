@@ -118,7 +118,7 @@ describe("processWidgetFootnotes - kolekcje w nietypowym kształcie", () => {
     expect(items[3]).toBe(untouched);
     expect(answer).toMatchObject({
       q_pl: "Pytanie",
-      a_pl: expect.stringContaining('role="note">[1]</span>'),
+      a_pl: expect.stringContaining('data-fn-local="acc" role="doc-noteref">[1]</a>'),
     });
     expect(notes).toEqual([{ id: 1, html: "źródło" }]);
   });
@@ -186,9 +186,8 @@ describe("createCounter", () => {
 // Do tej naprawy ścieżka dokumentu rozwijała oba warianty jednym licznikiem:
 // polska strona dwujęzycznego wpisu miała w treści markery [1] i [3],
 // a „Przypisy źródłowe” listowały także angielskie noty 2 i 4 - przypisy-widma
-// bez odsyłacza. Nakładka globalnych widgetów (markery samodzielne, bez sekcji
-// końcowej) świadomie zostaje przy obu wariantach - patrz
-// `globalWidgetOverlayFootnotesI18n.test.ts`.
+// bez odsyłacza. Ta sama reguła dla nakładki globalnych widgetów:
+// `globalWidgetOverlayFootnotesTypes.test.ts`.
 describe("processDocFootnotes - dokument dwujęzyczny", () => {
   const bilingual = (id: string, pl: string, en: string): WidgetNode => ({
     id,

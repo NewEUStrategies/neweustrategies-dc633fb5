@@ -44,6 +44,10 @@ const probe = vi.hoisted(() => ({
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/lib/media/measureIntrinsicSize", () => ({
   measureIntrinsicSize: (url: string) => {
     probe.calls.push(url);
@@ -60,7 +64,7 @@ vi.mock("@/lib/media/measureIntrinsicSize", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
-    i18n: { language: "pl", changeLanguage: () => Promise.resolve() },
+    i18n: { language: "pl", on: () => {}, off: () => {} },
   }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
@@ -114,9 +118,9 @@ import { WidgetProperties } from "../WidgetProperties";
 
 const LIGHT_SLOT = "builder.imageEditor.slotLight";
 const NOT_STORED = "builder.imageEditor.sizeNotStored";
-const TAB_CONTENT = "builder.widgetProps.tabContent";
-const TAB_STYLE = "builder.widgetProps.tabStyle";
-const TAB_ADVANCED = "builder.widgetProps.tabAdvanced";
+const TAB_CONTENT = "editorPanel.options.content";
+const TAB_STYLE = "editorPanel.options.style";
+const TAB_ADVANCED = "editorPanel.options.advanced";
 const NO_RATIO = "no-ratio";
 
 const PHOTO = "https://cdn.example.test/panel.jpg";
@@ -283,14 +287,15 @@ describe("panel obrazu - pomiar w toku przeżywa zmianę zakładki", () => {
     },
   );
 
-  it('ustawienie "Proporcje" na auto, potem zakładka "Styl": rozmiar zapisany mimo zamkniętej "Treści"', async () => {
+  it('"Proporcje" jak w pliku, potem inna zakładka: rozmiar zapisany mimo zamkniętego "Stylu"', async () => {
     const { content } = renderBuilder([image("w1", { src: PHOTO, ratio: "16/9" })], "w1");
     await flush();
     expect(probe.calls).toEqual([]);
 
-    await pickOption("Proporcje", "auto");
-    expect(pendingUrls()).toEqual([PHOTO]);
     await openTab(TAB_STYLE);
+    await pickOption("Proporcje", "Jak w pliku");
+    expect(pendingUrls()).toEqual([PHOTO]);
+    await openTab(TAB_ADVANCED);
     await settle(PHOTO, "1200x675");
 
     expect(content("w1")).toEqual({ src: PHOTO, ratio: "auto", srcIntrinsic: "1200x675" });

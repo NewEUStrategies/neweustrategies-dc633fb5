@@ -43,8 +43,8 @@ vi.mock("react-i18next", async () => {
   return stubs.reactI18nextStub(() => "pl");
 });
 
-// Import słownika jest tu efektem ubocznym (`ensureTicketsI18n()` na module).
-vi.mock("@/lib/i18n-participant-tickets", () => ({ ensureI18n: () => undefined }));
+// Import słownika jest tu efektem ubocznym (`ensureWebhookHealthI18n()` na module).
+vi.mock("@/lib/i18n-admin-webhook-health", () => ({ ensureI18n: () => undefined }));
 
 vi.mock("sonner", () => ({
   toast: {

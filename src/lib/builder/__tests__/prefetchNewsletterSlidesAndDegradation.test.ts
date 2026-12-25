@@ -59,7 +59,6 @@ describe("newsletter: rozgrzewa ustawienia tylko wariant z formularzem", () => {
   const ustawienia = newsletterInlineSettingsQueryOptions().queryKey;
 
   it.each([
-    ["bez wariantu (legacy)", {}],
     ["inline", { variant: "inline" }],
     ["card", { variant: "card" }],
   ])("%s grzeje projekcje inline - w obu rejestrach", (_opis, content) => {
@@ -69,10 +68,11 @@ describe("newsletter: rozgrzewa ustawienia tylko wariant z formularzem", () => {
     expect(widgetCacheTargets(w, "pl").map((t) => t.key)).toEqual([ustawienia]);
   });
 
-  it.each([["popup"], ["button"], ["nieznany-wariant"]])(
+  // Bez wariantu widget rysuje ikonę, a formularz pobiera dane dopiero w okienku.
+  it.each([[undefined], ["icon"], ["minimal"], ["link"], ["nieznany-wariant"]])(
     "wariant-wyzwalacz %s nie zamawia zadnego zapytania",
     (variant) => {
-      const w = widget("newsletter", { variant });
+      const w = widget("newsletter", variant ? { variant } : {});
 
       expect(keysOf(w)).toEqual([]);
       expect(widgetCacheTargets(w, "pl")).toEqual([]);

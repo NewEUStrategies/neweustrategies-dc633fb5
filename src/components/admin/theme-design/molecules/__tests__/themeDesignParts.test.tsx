@@ -28,6 +28,7 @@ import {
 } from "../../atoms";
 import { THEME_DESIGN_DEFAULTS } from "@/lib/theme/themeDesign";
 import type { PostLayoutSettings } from "@/lib/postLayouts";
+import { enterNumber } from "@/test/numberField";
 
 describe("ColorModeScopeBar - zakres edycji kolorów", () => {
   function setup(mode: "light" | "dark" = "light") {
@@ -229,7 +230,7 @@ describe("Atomy krokowe - gwarancja wartości zdefiniowanej", () => {
     // `undefined` w tokenie liczbowym psuje serializację CSS całego motywu.
     const onChange = vi.fn();
     render(<NumStepper value={700} onChange={onChange} min={100} />);
-    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "" } });
+    enterNumber(screen.getByRole("spinbutton"), "");
     expect(onChange).toHaveBeenCalledWith(100);
   });
 
@@ -245,7 +246,7 @@ describe("Atomy krokowe - gwarancja wartości zdefiniowanej", () => {
     // odrzuca całą deklarację.
     const onChange = vi.fn();
     render(<PxStepper value="18px" onChange={onChange} min={4} />);
-    fireEvent.change(within(document.body).getByRole("textbox"), { target: { value: "" } });
+    enterNumber(within(document.body).getByRole("textbox"), "");
     expect(onChange).toHaveBeenCalledWith("4px");
   });
 

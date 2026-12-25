@@ -2,11 +2,11 @@ import { describe, it, expect } from "vitest";
 import type { Block, Json } from "@/lib/blocks/types";
 import {
   alignClass,
+  blockClass,
   bool,
   jsonList,
   num,
   objList,
-  readBlocksArray,
   slugify,
   str,
   strList,
@@ -54,17 +54,6 @@ describe("renderer/data typed Json readers", () => {
     );
     expect(out).toEqual(["one", "two"]);
   });
-
-  it("readBlocksArray narrows only well-formed block objects", () => {
-    const raw: Json = [
-      { id: "b1", type: "paragraph", data: { html: "x" } },
-      { nope: true },
-      "string",
-    ];
-    const blocks = readBlocksArray(raw);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0].id).toBe("b1");
-  });
 });
 
 describe("renderer/data presentational helpers", () => {
@@ -81,6 +70,23 @@ describe("renderer/data presentational helpers", () => {
     expect(alignClass(withAlign("wide"))).toBe("mx-auto w-full max-w-5xl");
     expect(alignClass(withAlign("full"))).toBe("w-full");
     expect(alignClass({ id: "b", type: "paragraph", data: {} })).toBe("");
+  });
+
+  it("blockClass marks blocks that need a gap and blocks with their own layout", () => {
+    const cls = (type: Block["type"]) => blockClass({ id: "b", type, data: {} });
+    for (const text of ["paragraph", "heading", "list", "quote", "html", "spacer"] as const) {
+      expect(cls(text), text).toBe("");
+    }
+    // Kontener niesie tekst artykułu, więc odstępy akapitów działają w środku.
+    for (const box of ["columns", "group", "grid", "table", "spoiler"] as const) {
+      expect(cls(box), box).toBe("cms-block");
+    }
+    for (const card of ["hero", "icon-box", "image", "login-form", "chart"] as const) {
+      expect(cls(card), card).toBe("cms-block cms-composed");
+    }
+    expect(blockClass({ id: "b", type: "hero", data: {}, style: { align: "center" } })).toBe(
+      "text-center mx-auto cms-block cms-composed",
+    );
   });
 
   it("slugify produces deterministic ASCII anchors", () => {

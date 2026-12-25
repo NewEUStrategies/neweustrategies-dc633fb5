@@ -474,7 +474,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder={t("np. Merydian", "e.g. Merydian")}
-                className="h-8 text-[13px]"
+                className="text-[13px]"
               />
             </Field>
             <Field label={t("Tryb uwierzytelnienia", "Authentication")}>
@@ -498,7 +498,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                 value={draft.url}
                 onChange={(e) => setDraft({ ...draft, url: e.target.value })}
                 placeholder="https://partner.example.com/api/leads"
-                className="h-8 text-[13px]"
+                className="text-[13px]"
               />
             </Field>
             <Field
@@ -516,7 +516,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                 }
                 placeholder={draft.has_secret ? t("•••• (ustawiony)", "•••• (set)") : undefined}
                 autoComplete="new-password"
-                className="h-8 text-[13px]"
+                className="text-[13px]"
               />
               {draft.has_secret && (
                 <label className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -534,7 +534,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
               <Input
                 value={draft.workspace_id}
                 onChange={(e) => setDraft({ ...draft, workspace_id: e.target.value })}
-                className="h-8 text-[13px]"
+                className="text-[13px]"
               />
             </Field>
             <Field label={t("Aktywny", "Enabled")}>
@@ -563,7 +563,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                           : [...draft.forward_stages, st],
                       })
                     }
-                    className={`rounded-md border px-2 py-1 text-[11px] ${
+                    className={`rounded-[6px] border px-2 py-1 text-[11px] ${
                       active
                         ? "border-primary bg-primary text-primary-foreground"
                         : "bg-background hover:bg-muted"
@@ -637,7 +637,7 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                       className="grid grid-cols-1 items-center gap-1.5 rounded-md border bg-background p-2 sm:grid-cols-12"
                     >
                       <Input
-                        className="h-8 text-[12px] sm:col-span-3"
+                        className="text-[12px] sm:col-span-3"
                         placeholder={t(
                           "Klucz zgody (np. newsletter_opt_in)",
                           "Consent key (e.g. newsletter_opt_in)",
@@ -646,19 +646,19 @@ export function CrmPartnerEndpointsPanel({ lang, stageLabels }: Props) {
                         onChange={(e) => patch({ source_key: e.target.value })}
                       />
                       <Input
-                        className="h-8 text-[12px] sm:col-span-3"
+                        className="text-[12px] sm:col-span-3"
                         placeholder={t("Etykieta (PL/EN)", "Label (PL/EN)")}
                         value={m.source_label}
                         onChange={(e) => patch({ source_label: e.target.value })}
                       />
                       <Input
-                        className="h-8 text-[12px] sm:col-span-2"
+                        className="text-[12px] sm:col-span-2"
                         placeholder={t("Pole partnera", "Partner field")}
                         value={m.partner_field}
                         onChange={(e) => patch({ partner_field: e.target.value })}
                       />
                       <Input
-                        className="h-8 text-[12px] sm:col-span-2"
+                        className="text-[12px] sm:col-span-2"
                         placeholder={t("Kategoria", "Category")}
                         value={m.partner_category}
                         onChange={(e) => patch({ partner_category: e.target.value })}

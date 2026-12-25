@@ -174,7 +174,7 @@ export function ClubElementsCatalog() {
               onChange={(event) => setRawQuery(event.target.value)}
               placeholder={t("clubElements.ui.searchPlaceholder")}
               aria-label={t("clubElements.ui.searchLabel")}
-              className="h-9 pr-9"
+              className="pr-9"
             />
             {rawQuery ? (
               <Button
@@ -262,7 +262,7 @@ export function ClubElementsCatalog() {
             <a
               key={id}
               href={`#club-elements-${id}`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-md border border-border/60 bg-card px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-2 rounded-[6px] border border-border/60 bg-card px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-foreground"
             >
               <span className="whitespace-nowrap">{t(`clubElements.section.${id}`)}</span>
               <span className="text-xs tabular-nums opacity-70">{CATALOG_SECTION_SIZE[id]}</span>

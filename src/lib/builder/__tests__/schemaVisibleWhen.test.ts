@@ -1,8 +1,8 @@
 // WIDOCZNOSC WARUNKOWA POL SCHEMATU - DOWOD W OBIE STRONY.
 //
 // DLACZEGO TEN PLIK ISTNIEJE
-// `WIDGET_SCHEMAS` niesie 51 predykatow `visibleWhen`. Wszystkie SA dzis
-// wolane, ale wylacznie w JEDNA strone: bramka osiagalnosci
+// `WIDGET_SCHEMAS` niesie dziesiatki predykatow `visibleWhen`. Bramki panelu
+// wolaja je wszystkie, ale wylacznie w JEDNA strone: bramka osiagalnosci
 // (`settingsFidelity.gate.test.tsx`, opis "osiagalnosc pol schematu") szuka
 // dla kazdego pola JAKIEJKOLWIEK kombinacji ustawien, ktora warunek SPELNIA,
 // i konczy prace przy pierwszym trafieniu. Stad w audycie 100% funkcji przy
@@ -39,20 +39,6 @@
 // list layout"); tutaj jest rozciagniety na CALY rejestr schematow, razem z
 // bramka kompletnosci, ktora nie pozwala dolozyc nowego `visibleWhen` bez
 // dowodu.
-//
-// SUFIT POMIARU `schemas.ts` - 43 z 48 galezi (89,58%). Po tym pliku KAZDA
-// galaz predykatu ma dowod; pozostale PIEC lezy w kodzie INICJALIZACJI modulu
-// i zadnym testem sie ich nie ruszy, bo helpery nie sa eksportowane, a ich
-// jedyne wywolania to literaly wpisane w ten sam plik (`schemas.ts:3706-3723`):
-//   * `opts.defaultShow ?? "1"`      (schemas.ts:3650) - kazde wywolanie
-//     `fieldBlock` podaje `defaultShow` jawnie, wiec domyslna nie zapada,
-//   * `opts.defaultRequire ?? "0"`   (schemas.ts:3660) - jak wyzej,
-//   * `if (!arr) return;`            (schemas.ts:3683) - `pushLabelsFor` jest
-//     wolane raz, dla "contact-form", ktory w schematach ISTNIEJE,
-//   * dwie galezie `existingKeys.has(...)` (schemas.ts:3687 i 3690) - zbior
-//     kluczy jest ustalony przez sam literal schematu.
-// Podniesienie tej liczby wymagaloby zmiany pliku produkcyjnego (eksport
-// helperow albo ich wydzielenie), a nie kolejnego testu.
 import { describe, expect, it } from "vitest";
 import { WIDGET_SCHEMAS } from "../schemas";
 import type { WidgetType } from "../types";
@@ -85,6 +71,43 @@ interface VisibilityCase {
 }
 
 const CASES: ReadonlyArray<VisibilityCase> = [
+  // ---- podcasty i wizytowka autora ----
+  {
+    widget: "podcast-latest",
+    keys: ["columns"],
+    why: "liczba kolumn tylko w siatce (uklad domyslny)",
+    visible: [{}, { variant: "" }, { variant: "grid" }],
+    hidden: [{ variant: "list" }, { variant: "featured" }],
+  },
+  {
+    widget: "podcast-latest",
+    keys: ["showPlayer"],
+    why: "odtwarzacz rysuja wszystkie uklady poza lista",
+    visible: [{}, { variant: "grid" }, { variant: "featured" }],
+    hidden: [{ variant: "list" }],
+  },
+  {
+    widget: "gallery",
+    keys: ["columns"],
+    why: "karuzela ma stala szerokosc kadru, wiec liczba kolumn jej nie zmienia",
+    visible: [{}, { variant: "grid" }, { variant: "masonry" }, { variant: "polaroid" }],
+    hidden: [{ variant: "carousel" }],
+  },
+  {
+    widget: "post-author-card",
+    keys: ["showSocial"],
+    why: "uklad w jednej linii nie ma miejsca na linki spolecznosciowe",
+    visible: [{}, { variant: "card" }],
+    hidden: [{ variant: "inline" }],
+  },
+  // ---- pasek wiadomosci ----
+  {
+    widget: "news-ticker",
+    keys: ["separator"],
+    why: "uklad pionowy (domyslny) pokazuje jeden wpis naraz - nie ma czego rozdzielac",
+    visible: [{ direction: "horizontal" }],
+    hidden: [{}, { direction: "" }, { direction: "vertical" }],
+  },
   // ---- naglowek ----
   {
     widget: "heading",
@@ -143,13 +166,6 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "button",
-    keys: ["btnTextColor"],
-    why: "kolor tekstu wszedzie POZA gradientem (takze przy pustej tresci)",
-    visible: [{}, { variant: "primary" }, { variant: "ghost" }],
-    hidden: [{ variant: "gradient" }],
-  },
-  {
-    widget: "button",
     keys: ["btnBorderColor"],
     why: "kolor obramowania tylko w wariancie outline",
     visible: [{ variant: "outline" }],
@@ -170,6 +186,13 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     why: "ikona i jej kolor tylko w wariancie z ikona na srodku",
     visible: [{ variant: "icon" }],
     hidden: [{}, { variant: "line" }, { variant: "space" }],
+  },
+  {
+    widget: "divider",
+    keys: ["thickness"],
+    why: "grubosc fali wynika z proporcji rysunku, w pozostalych wariantach z pola",
+    visible: [{}, { variant: "line" }, { variant: "gradient" }, { variant: "space" }],
+    hidden: [{ variant: "wave" }],
   },
   {
     widget: "divider",
@@ -227,10 +250,38 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "chart",
+    keys: ["smoothing"],
+    why: "wygladzenie tylko przy wykresach z linia (KIND_CAPS.smoothing)",
+    visible: [{ kind: "line" }, { kind: "area" }],
+    hidden: [{}, { kind: "bar" }, { kind: "index-base" }, { kind: "scatter" }],
+  },
+  {
+    widget: "chart",
+    keys: ["showLegend"],
+    why: "legenda tylko tam, gdzie rama ja rysuje (KIND_CAPS.legend)",
+    visible: [{}, { kind: "line" }, { kind: "scatter" }, { kind: "waterfall" }],
+    hidden: [{ kind: "pie" }, { kind: "histogram" }, { kind: "heatmap" }, { kind: "fan" }],
+  },
+  {
+    widget: "chart",
+    keys: ["showValues"],
+    why: "etykiety wartosci tylko przy rodzaju, ktory je rysuje (KIND_CAPS.valueLabels)",
+    visible: [{}, { kind: "pie" }, { kind: "boxplot" }, { kind: "percent-stacked" }],
+    hidden: [{ kind: "waterfall" }, { kind: "histogram" }, { kind: "heatmap" }],
+  },
+  {
+    widget: "chart",
+    keys: ["direction"],
+    why: "kierunek wskaznika czyta tylko dymek i okno punktu linii, pola i slupkow",
+    visible: [{}, { kind: "line" }, { kind: "bar-horizontal" }],
+    hidden: [{ kind: "waterfall" }, { kind: "pie" }, { kind: "small-multiples" }],
+  },
+  {
+    widget: "chart",
     keys: ["showGrid"],
-    why: "siatka wszedzie POZA wykresami bez osi (kolowy, pierscien)",
+    why: "siatka wszedzie POZA wykresami bez osi (tarcza, mapa ciepla)",
     visible: [{}, { kind: "bar" }, { kind: "line" }],
-    hidden: [{ kind: "pie" }, { kind: "donut" }],
+    hidden: [{ kind: "pie" }, { kind: "donut" }, { kind: "heatmap" }],
   },
   {
     widget: "chart",
@@ -245,15 +296,16 @@ const CASES: ReadonlyArray<VisibilityCase> = [
       "bandSourceReliability",
     ],
     // Renderer (`parseChartBand`) tworzy pasmo dopiero z OBU krawedzi, wiec
-    // przypis pasma bez jednej z nich bylby ustawieniem bez skutku. Krawedzie
-    // sa napisami (`getStr`) - liczba zapisana z zewnatrz nie otwiera pol, bo
-    // renderer tez jej nie widzi. Zero jest krawedzia, nie brakiem.
+    // przypis pasma bez jednej z nich bylby ustawieniem bez skutku. Starsze
+    // widgety trzymaja krawedzie jako napisy, nowe jako liczby. Zero jest
+    // krawedzia, nie brakiem.
     // Pasmo rysuje tylko rodzaj z `KIND_CAPS.band` - przy tarczy czy indeksie
     // przypis pasma bylby opisem rysunku, ktorego nie ma.
     why: "przypis pasma optimum tylko przy obu krawedziach pasma i rodzaju, ktory pasmo rysuje",
     visible: [
+      { bandMin: 2, bandMax: 4 },
       { bandMin: "2", bandMax: "4" },
-      { bandMin: "0", bandMax: "0" },
+      { bandMin: 0, bandMax: 0 },
       { bandMin: "2,5", bandMax: "4,5", kind: "line" },
       { bandMin: "2", bandMax: "4", kind: "waterfall" },
     ],
@@ -263,7 +315,7 @@ const CASES: ReadonlyArray<VisibilityCase> = [
       { bandMax: "4" },
       { bandMin: " ", bandMax: "4" },
       { bandMin: "2", bandMax: "" },
-      { bandMin: 2, bandMax: 4 },
+      { bandMin: "od dwóch", bandMax: "4" },
       { bandMin: "2", bandMax: "4", kind: "pie" },
       { bandMin: "2", bandMax: "4", kind: "index-base" },
     ],
@@ -296,17 +348,17 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   {
     widget: "chart",
     keys: ["seriesColors"],
-    // Kolor ma seria albo panel (`KIND_CAPS.colorTarget`). Brak `kind` to
+    // Male panele maluja wszystko jedna farba. Brak `kind` to
     // slupki, wiec swiezy widget pokazuje kolory serii.
-    why: "kolory serii tylko tam, gdzie kolor ma seria albo panel",
-    visible: [
-      {},
-      { kind: "line" },
-      { kind: "scatter" },
+    why: "kolory serii tylko tam, gdzie kolor ma seria",
+    visible: [{}, { kind: "line" }, { kind: "scatter" }, { kind: "?" }],
+    hidden: [
       { kind: "small-multiples" },
-      { kind: "?" },
+      { kind: "pie" },
+      { kind: "donut" },
+      { kind: "heatmap" },
+      { kind: "histogram" },
     ],
-    hidden: [{ kind: "pie" }, { kind: "donut" }, { kind: "heatmap" }, { kind: "histogram" }],
   },
   {
     widget: "chart",
@@ -385,8 +437,10 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   // ---- czytanie na glos ----
   {
     widget: "tts",
-    keys: ["text"],
-    why: "wlasny tekst tylko wtedy, gdy zrodlem NIE jest tresc wpisu",
+    // Glos, model i nagranie wpisu ustawia sie we wpisie; ten zestaw zostaje
+    // dla widgetow, ktore maja juz wlasny tekst.
+    keys: ["source", "text", "voiceId", "model"],
+    why: "synteza wlasnego tekstu tylko w widgetach, ktore juz go maja",
     visible: [{ source: "custom" }],
     hidden: [{}, { source: "post" }],
   },
@@ -462,56 +516,174 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "social-icons",
-    // Dwa niezalezne powody widocznosci: firmowy pomaranicz maluje CALY widget
-    // (takze uklad "rzad"), a lista maluje wiersz newslettera - o ile ten
-    // wiersz nie zostal wylaczony.
+    // Kolor serwisu maluje caly widget przy "house", a przy kolorach sieci (tak
+    // jest domyslnie) tylko newsletter - o ile nie zostal wylaczony.
     keys: ["newsletterTone"],
-    why: "tonacja firmowego gradientu przy trybie 'house' ALBO przy liscie z wierszem newslettera",
+    why: "odcien koloru serwisu tylko tam, gdzie ten kolor cos maluje",
     visible: [
-      { rowHover: "house" },
-      { rowHover: "house", layout: "row" },
-      { rowHover: "house", layout: "list", showNewsletter: "0" },
-      { layout: "list" },
+      {},
+      { rowHover: "brand" },
       { layout: "list", showNewsletter: "1" },
+      { rowHover: "house" },
+      { rowHover: "house", showNewsletter: "0" },
     ],
     hidden: [
-      {},
-      { layout: "row" },
-      { rowHover: "soft", layout: "row" },
-      { layout: "list", showNewsletter: "0" },
-      { rowHover: "brand", layout: "list", showNewsletter: "0" },
+      { showNewsletter: "0" },
+      { rowHover: "brand", showNewsletter: "0" },
+      { rowHover: "soft" },
+      { rowHover: "outline" },
+      { rowHover: "custom" },
+      { rowHover: "none" },
     ],
   },
   {
     widget: "social-icons",
-    keys: [
-      "ctaFacebook",
-      "ctaX",
-      "ctaYoutube",
-      "ctaInstagram",
-      "ctaLinkedin",
-      "ctaSpotify",
-      "showNewsletter",
-    ],
-    why: "CTA platform i przelacznik newslettera istnieja wylacznie w ukladzie listy",
+    keys: ["facebook", "x", "youtube", "instagram", "linkedin", "spotify"],
+    why: "wlasne adresy poza trybem, ktory bierze wszystkie z opcji motywu",
+    visible: [{}, { linksSource: "auto" }, { linksSource: "own" }],
+    hidden: [{ linksSource: "global" }],
+  },
+  {
+    widget: "social-icons",
+    keys: ["ctaFacebook", "ctaX", "ctaYoutube", "ctaInstagram", "ctaLinkedin", "ctaSpotify"],
+    why: "napis po prawej istnieje wylacznie w ukladzie listy",
     visible: [{ layout: "list" }, { layout: "list", rowHover: "house" }],
     hidden: [{}, { layout: "row" }, { layout: "List" }],
   },
   {
     widget: "social-icons",
-    keys: ["newsletterUrl", "ctaNewsletter"],
-    // Brak klucza `showNewsletter` znaczy "pokaz" - dokladnie tak jak w
-    // rendererze (`getStr(c, "showNewsletter") !== "0"`), wiec pusty wiersz
-    // newslettera jest domyslnie WLACZONY i jego ustawienia maja byc widoczne.
-    why: "adres i CTA newslettera tylko w liscie i tylko gdy wiersz newslettera nie zostal wylaczony",
+    // Koperta newslettera stoi obok sieci w OBU ukladach. Brak klucza
+    // `showNewsletter` znaczy "pokaz" - tak samo jak w rendererze.
+    keys: ["newsletterUrl", "colorNewsletter"],
+    why: "adres i kolor newslettera, dopoki nikt go nie wylaczyl",
+    visible: [{}, { layout: "row" }, { layout: "list" }, { showNewsletter: "1" }],
+    hidden: [{ showNewsletter: "0" }, { layout: "list", showNewsletter: "0" }],
+  },
+  {
+    widget: "social-icons",
+    keys: ["ctaNewsletter"],
+    why: "napis po prawej przy newsletterze: tylko lista z wlaczonym newsletterem",
     visible: [{ layout: "list" }, { layout: "list", showNewsletter: "1" }],
-    hidden: [
+    hidden: [{}, { layout: "row", showNewsletter: "1" }, { layout: "list", showNewsletter: "0" }],
+  },
+
+  // ---- formularze: dolacz do nas ----
+  {
+    widget: "join-us",
+    keys: ["perk1", "perk2", "perk3", "perkIconColor", "perkSize"],
+    why: "korzysci rysuja tylko uklady z druga kolumna - takze domyslny",
+    visible: [{}, { variant: "split" }, { variant: "split-image" }],
+    hidden: [{ variant: "card" }, { variant: "inline" }],
+  },
+  {
+    widget: "join-us",
+    keys: [
+      "imageUrl",
+      "imageAlt",
+      "imageAltEn",
+      "imageFit",
+      "imagePosition",
+      "imageAspect",
+      "imageOverlay",
+      "imageGradient",
+    ],
+    why: "obraz ma tylko uklad z obrazem",
+    visible: [{ variant: "split-image" }],
+    hidden: [{}, { variant: "split" }, { variant: "card" }, { variant: "inline" }],
+  },
+  {
+    widget: "join-us",
+    keys: ["namePlaceholder"],
+    why: "jedno pole na imie i nazwisko tylko przy wylaczonych obu osobnych",
+    visible: [{}, { showFirstName: "0", showLastName: "0" }, { showFirstName: false }],
+    hidden: [{ showFirstName: "1" }, { showLastName: "1" }, { showFirstName: true }],
+  },
+  {
+    widget: "join-us",
+    keys: ["interestsLabel", "interestSlugs", "interestsDisplay", "requireInterests"],
+    why: "ustawienia tematow, dopoki wybor zainteresowan jest wlaczony (domyslnie tak)",
+    visible: [{}, { showInterests: "1" }, { showInterests: true }],
+    hidden: [{ showInterests: "0" }, { showInterests: false }],
+  },
+
+  // ---- formularze konta ----
+  {
+    widget: "login-form",
+    keys: ["registerHref"],
+    why: "strona rejestracji, dopoki formularz pokazuje link do niej (domyslnie tak)",
+    visible: [{}, { showRegister: "1" }, { showRegister: true }],
+    hidden: [{ showRegister: "0" }, { showRegister: false }],
+  },
+  {
+    widget: "login-form",
+    keys: ["forgotHref"],
+    why: "strona odzyskiwania hasla, dopoki formularz pokazuje link do niej (domyslnie tak)",
+    visible: [{}, { showForgot: "1" }, { showForgot: true }],
+    hidden: [{ showForgot: "0" }, { showForgot: false }],
+  },
+  {
+    widget: "register-form",
+    keys: ["consentText"],
+    why: "tresc zgody, dopoki zgoda jest wymagana (domyslnie tak)",
+    visible: [{}, { requireConsent: "1" }, { requireConsent: true }],
+    hidden: [{ requireConsent: "0" }, { requireConsent: false }],
+  },
+  {
+    widget: "register-form",
+    keys: ["newsletterLabel"],
+    // Starsze strony maja klucz `showNewsletterOptIn`; nowy ma pierwszenstwo.
+    why: "tresc zapisu, dopoki formularz proponuje newsletter (domyslnie tak)",
+    visible: [
       {},
-      { layout: "row" },
-      { layout: "row", showNewsletter: "1" },
-      { layout: "list", showNewsletter: "0" },
+      { newsletterOptIn: true },
+      { showNewsletterOptIn: "1" },
+      { newsletterOptIn: true, showNewsletterOptIn: "0" },
+    ],
+    hidden: [
+      { newsletterOptIn: false },
+      { showNewsletterOptIn: "0" },
+      { newsletterOptIn: false, showNewsletterOptIn: "1" },
     ],
   },
+
+  // ---- formularze: kontakt (jeden schemat, dwa typy widgetu) ----
+  ...(["contact", "contact-form"] as const).flatMap((widget): VisibilityCase[] => [
+    {
+      widget,
+      keys: ["consentText"],
+      why: "tresc zgody, dopoki zgoda jest wymagana (domyslnie tak)",
+      visible: [{}, { requireConsent: "1" }, { requireConsent: true }],
+      hidden: [{ requireConsent: "0" }, { requireConsent: false }],
+    },
+    {
+      widget,
+      keys: ["newsletterLabel"],
+      why: "tresc zapisu dopiero po zaproponowaniu newslettera (domyslnie nie)",
+      visible: [{ showNewsletterOptIn: "1" }, { showNewsletterOptIn: true }],
+      hidden: [{}, { showNewsletterOptIn: "0" }],
+    },
+    {
+      widget,
+      keys: ["buttonAlign"],
+      why: "wyrownanie przycisku ma sens tylko pod formularzem (tak jest domyslnie)",
+      visible: [{}, { buttonPosition: "" }, { buttonPosition: "bottom" }],
+      hidden: [{ buttonPosition: "inline-right" }],
+    },
+    {
+      widget,
+      keys: ["bgOverlay"],
+      why: "przyciemniac mozna dopiero obraz - ktorykolwiek z dwoch",
+      visible: [{ bgImage: "/a.jpg" }, { bgImageMobile: "/b.jpg" }],
+      hidden: [{}, { bgImage: "", bgImageMobile: "" }],
+    },
+    {
+      widget,
+      keys: ["borderColor"],
+      why: "ramke rysuje tylko karta (uklad domyslny)",
+      visible: [{}, { variant: "" }, { variant: "card" }],
+      hidden: [{ variant: "flat" }],
+    },
+  ]),
 
   // ---- widgety dynamiczne wpisu ----
   {
@@ -568,6 +740,376 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     why: "wysokosc kadru tylko przy kadrze o stalej wysokosci",
     visible: [{ ratio: "auto" }],
     hidden: [{}, { ratio: "16:9" }, { ratio: "1:1" }, { ratio: "Auto" }],
+  },
+  // ---- darowizny: zgodnosc z rendererem pilnuje DonationsWidgetView.test.tsx ----
+  {
+    widget: "donations",
+    keys: ["subtitle"],
+    why: "waski pasek nie ma miejsca na opis",
+    visible: [{}, { variant: "hero" }, { variant: "thermometer" }],
+    hidden: [{ variant: "inline-bar" }],
+  },
+  {
+    widget: "donations",
+    keys: ["goalCents"],
+    why: "cel tylko tam, gdzie jest pasek postepu",
+    visible: [{}, { variant: "progress" }, { variant: "thermometer" }],
+    hidden: [{ variant: "stats-strip" }, { variant: "compact-card" }, { variant: "inline-bar" }],
+  },
+  {
+    widget: "donations",
+    keys: ["showMonth"],
+    why: "suma miesieczna poza paskiem i termometrem",
+    visible: [{}, { variant: "compact-card" }],
+    hidden: [{ variant: "inline-bar" }, { variant: "thermometer" }],
+  },
+  {
+    widget: "donations",
+    keys: ["showCount"],
+    why: "liczba darczyncow poza karta boczna i termometrem",
+    visible: [{}, { variant: "inline-bar" }],
+    hidden: [{ variant: "compact-card" }, { variant: "thermometer" }],
+  },
+  {
+    widget: "donations",
+    keys: ["showRecent"],
+    why: "ostatnie wplaty rysuje tylko termometr",
+    visible: [{ variant: "thermometer" }],
+    hidden: [{}, { variant: "hero" }],
+  },
+  {
+    widget: "donations",
+    keys: ["href"],
+    why: "przycisk prowadzacy od razu do wplaty nie czyta wlasnego adresu",
+    visible: [{}, { mode: "link" }],
+    hidden: [{ mode: "quick" }, { mode: "form" }],
+  },
+  // ---- listy wpisow ----
+  {
+    widget: "post-list",
+    keys: ["orderDir"],
+    why: "kolejnosc losowa nie ma kierunku",
+    visible: [{}, { orderBy: "title" }],
+    hidden: [{ orderBy: "random" }],
+  },
+  {
+    widget: "post-list",
+    keys: ["popularDays"],
+    why: "okres popularnosci tylko przy sortowaniu po popularnosci",
+    visible: [{ orderBy: "popular" }],
+    hidden: [{}, { orderBy: "title" }],
+  },
+  {
+    widget: "post-list",
+    keys: ["showCover", "showExcerpt", "excerptWeight"],
+    why: "ranking nie ma obrazow ani zajawek",
+    visible: [{}, { variant: "flex-grid" }],
+    hidden: [{ variant: "ranked" }],
+  },
+  {
+    widget: "post-list",
+    keys: ["imageAspect"],
+    why: "proporcje obrazu ustala uklad z duzym wpisem",
+    visible: [{}, { variant: "list" }],
+    hidden: [{ variant: "flex-grid" }, { variant: "ranked" }],
+  },
+  {
+    widget: "post-list",
+    keys: ["columns", "mobileHorizontalScroll"],
+    why: "kolumny maja tylko siatki kart",
+    visible: [{}, { variant: "boxed-list" }],
+    hidden: [{ variant: "list" }, { variant: "ranked" }],
+  },
+  {
+    widget: "post-list",
+    keys: [
+      "indexSizePx",
+      "indexWeight",
+      "indexSide",
+      "indexVAlign",
+      "indexColor",
+      "indexColorDark",
+      "indexOpacity",
+    ],
+    why: "numeracje rysuja dwa warianty",
+    visible: [{ variant: "numbered" }, { variant: "ranked" }],
+    hidden: [{}, { variant: "card" }],
+  },
+  {
+    widget: "carousel",
+    keys: ["orderDir"],
+    why: "kolejnosc losowa nie ma kierunku",
+    visible: [{}, { orderBy: "title" }],
+    hidden: [{ orderBy: "random" }],
+  },
+  {
+    widget: "carousel",
+    keys: ["popularDays"],
+    why: "okres popularnosci tylko przy sortowaniu po popularnosci",
+    visible: [{ orderBy: "popular" }],
+    hidden: [{}, { orderBy: "title" }],
+  },
+  {
+    widget: "carousel",
+    keys: ["autoplayIntervalMs"],
+    why: "czas slajdu tylko przy samoczynnym przewijaniu",
+    visible: [{ autoplay: true }],
+    hidden: [{}, { autoplay: false }],
+  },
+  {
+    widget: "rated-list",
+    keys: [
+      "categoriesFilter",
+      "excludeCategories",
+      "tagsFilter",
+      "excludeTags",
+      "postFormatFilter",
+      "authorFilter",
+      "postIdsFilter",
+      "excludePostIds",
+      "orderBy",
+      "numberOfPosts",
+      "postOffset",
+    ],
+    why: "filtry wpisow dzialaja tylko dla wpisow z serwisu",
+    visible: [{ source: "dynamic" }],
+    hidden: [{}, { source: "manual" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["showRating"],
+    why: "wpis z serwisu nie ma oceny",
+    visible: [{}, { source: "manual" }],
+    hidden: [{ source: "dynamic" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["readMoreText", "readMoreColor", "readMoreColorDark"],
+    why: "ustawienia linku dopiero po jego wlaczeniu",
+    visible: [{ showReadMore: true }],
+    hidden: [{}, { showReadMore: false }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["scrollMaxHeightPx"],
+    why: "wysokosc ramki tylko przy przewijaniu w ramce",
+    visible: [{ scrollingMode: "scroll" }],
+    hidden: [{}, { scrollingMode: "loadmore" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["pageSize"],
+    why: "porcja pozycji tylko z przyciskiem",
+    visible: [{ scrollingMode: "loadmore" }],
+    hidden: [{}, { scrollingMode: "scroll" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["gridBorderWidthPx", "gridBorderColor"],
+    why: "grubosc i kolor linii, gdy linie sa wlaczone",
+    visible: [{ gridBorders: "between" }, { gridBorders: "full" }],
+    hidden: [{}, { gridBorders: "none" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["columnsDesktop", "columnsTablet", "columnsMobile"],
+    why: "pasek przewijany w bok nie ma kolumn",
+    visible: [{}, { scrollingMode: "none" }, { scrollingMode: "loadmore" }],
+    hidden: [{ scrollingMode: "carousel" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["columnGapPx"],
+    why: "odstep w poziomie: miedzy kolumnami albo pozycjami paska",
+    visible: [
+      { columnsDesktop: 2 },
+      { columnsTablet: 2 },
+      { columnsMobile: 2 },
+      { scrollingMode: "carousel" },
+    ],
+    hidden: [{}, { columnsDesktop: 1 }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["rowGapPx"],
+    why: "odstep wierszy siatki; jedna kolumna ma odstep pozycji",
+    visible: [{ columnsDesktop: 2 }, { columnsMobile: 2 }],
+    hidden: [{}, { columnsDesktop: 3, scrollingMode: "carousel" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["itemSpacingPx"],
+    why: "odstep pozycji w jednej kolumnie i po obu stronach linii miedzy nimi",
+    visible: [{}, { columnsDesktop: 2, gridBorders: "between" }],
+    hidden: [{ columnsDesktop: 2 }, { scrollingMode: "carousel" }],
+  },
+  {
+    widget: "rated-list",
+    keys: [
+      "categorySizePx",
+      "categoryWeight",
+      "categoryUppercase",
+      "categoryColor",
+      "categoryColorDark",
+    ],
+    why: "wyglad kategorii dopiero po jej wlaczeniu",
+    visible: [{ showCategory: true }],
+    hidden: [{}, { showCategory: false }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["metaSizePx", "metaColor", "metaColorDark"],
+    why: "wyglad autora i daty, gdy widac ktorekolwiek z nich",
+    visible: [{}, { showDate: true, showAuthorName: false, showAuthorAvatar: false }],
+    hidden: [{ showAuthorName: false, showAuthorAvatar: false }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["excerptLines", "excerptColor", "excerptColorDark"],
+    why: "wyglad zajawki, gdy jest wlaczona",
+    visible: [{}, { showExcerpt: true }],
+    hidden: [{ showExcerpt: false }, { showExcerpt: "false" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["bookmarkSizePx", "bookmarkColor", "bookmarkColorDark"],
+    why: "wyglad ikony zakladki dopiero po jej wlaczeniu",
+    visible: [{ showBookmark: true }],
+    hidden: [{}, { showBookmark: false }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["postFormatColor", "postFormatColorDark"],
+    why: "kolor ikony formatu dopiero po jej wlaczeniu",
+    visible: [{ showPostFormat: true }],
+    hidden: [{}, { showPostFormat: false }],
+  },
+  // ---- naglowki i etykieta sekcji ----
+  {
+    widget: "section-label",
+    keys: ["indexNumber", "numberSize"],
+    why: "numer rysuja tylko niektore warianty",
+    visible: [{ variant: "editorial-index" }, { variant: "dotted-leader" }],
+    hidden: [{}, { variant: "left-bar" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["numberFont"],
+    why: "wariant z kropkami nie zmienia kroju numeru",
+    visible: [{ variant: "editorial-index" }],
+    hidden: [{}, { variant: "dotted-leader" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["category", "categoryFont", "categorySize"],
+    why: "kategorie rysuja tylko niektore warianty",
+    visible: [{ variant: "double-deck-masthead" }],
+    hidden: [{}, { variant: "editorial-index" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["action", "href", "actionColor"],
+    why: "ustawienia linku znikaja razem z nim",
+    visible: [{}, { showAction: true }],
+    hidden: [{ showAction: false }],
+  },
+  {
+    widget: "section-label",
+    keys: ["actionSize"],
+    why: "w wariancie domyslnym rozmiar linku przypina arkusz",
+    visible: [{ variant: "left-bar" }],
+    hidden: [{}, { variant: "left-bar", showAction: false }],
+  },
+  {
+    widget: "section-label",
+    keys: ["showRule"],
+    why: "linie wylacza sie tylko tam, gdzie wariant ja rysuje osobno",
+    visible: [{}, { variant: "editorial-index" }],
+    hidden: [{ variant: "left-bar" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["arrow"],
+    why: "strzalka stoi przy linku",
+    visible: [{}, { variant: "left-bar" }],
+    hidden: [{ showAction: false }, { variant: "slanted-ribbon-rule" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["gapX"],
+    why: "odstep poziomy maja warianty z kilkoma czesciami",
+    visible: [{}, { variant: "dotted-leader" }],
+    hidden: [{ variant: "left-bar" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["gapY"],
+    why: "odstep pionowy maja warianty w kilku wierszach",
+    visible: [{ variant: "editorial-index" }],
+    hidden: [{}, { variant: "kicker-tag-rule" }],
+  },
+  {
+    widget: "section-label",
+    keys: ["titleFont"],
+    why: "trzy warianty maja staly kroj pisma",
+    visible: [{}, { variant: "left-bar" }],
+    hidden: [{ variant: "badge-filled" }],
+  },
+  ...(["animated-heading", "text-rotate"] as const).map((widget): VisibilityCase => ({
+    widget,
+    keys: ["align"],
+    why: "widget wyrównuje wspólne „Wyrównanie zawartości”; dawny wybór zostaje do cofnięcia",
+    visible: [{ align: "center" }, { align: "right" }],
+    hidden: [{}, { align: "" }, { align: "left" }],
+  })),
+  {
+    widget: "animated-heading",
+    keys: ["highlight"],
+    why: "zmieniajace sie teksty zastepuja tekst z efektem",
+    visible: [{}, { mode: "hover-underline" }],
+    hidden: [{ mode: "rotate" }],
+  },
+  {
+    widget: "animated-heading",
+    keys: ["rotateWords"],
+    why: "lista tekstow tylko w trybie zmiany",
+    visible: [{ mode: "rotate" }],
+    hidden: [{}, { mode: "highlight" }],
+  },
+  {
+    widget: "animated-heading",
+    keys: ["durationMs"],
+    why: "czas dotyczy rysowania ksztaltu albo zmiany tekstu",
+    visible: [{}, { mode: "rotate", shape: "none" }],
+    hidden: [{ shape: "none" }, { mode: "hover-underline" }],
+  },
+  {
+    widget: "animated-heading",
+    keys: ["delayMs"],
+    why: "opoznic mozna tylko rysowanie ksztaltu",
+    visible: [{}, { mode: "rotate" }],
+    hidden: [{ shape: "none" }, { mode: "hover-allsides" }],
+  },
+  {
+    widget: "animated-heading",
+    keys: ["loop"],
+    why: "powtarza sie tylko rysowanie ksztaltu",
+    visible: [{}, { shape: "circle" }],
+    hidden: [{ mode: "rotate" }, { shape: "none" }, { mode: "hover-underline" }],
+  },
+  {
+    widget: "text-rotate",
+    keys: ["loop", "rotationInterval"],
+    why: "tempo ma znaczenie, gdy teksty sie zmieniaja",
+    visible: [{}, { auto: true }],
+    hidden: [{ auto: false }, { auto: "false" }],
+  },
+  {
+    widget: "text-rotate",
+    keys: ["staggerFrom", "staggerDurationMs"],
+    why: "caly tekst naraz nie ma czesci",
+    visible: [{}, { splitBy: "words" }],
+    hidden: [{ splitBy: "lines" }],
   },
 ];
 

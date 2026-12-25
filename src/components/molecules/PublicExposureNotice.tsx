@@ -119,7 +119,7 @@ export function PublicExposureNotice({ exposure, loading, className }: PublicExp
             {reasons.map((reason) => (
               <li
                 key={reason}
-                className="rounded-full border border-border/60 bg-background/60 px-2 py-0.5 text-[11px] leading-snug text-muted-foreground"
+                className="rounded-[6px] border border-border/60 bg-background/60 px-2 py-0.5 text-[11px] leading-snug text-muted-foreground"
               >
                 {t(`profilePrivacy.exposureReason.${reason}`)}
               </li>

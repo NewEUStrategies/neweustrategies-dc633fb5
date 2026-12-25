@@ -9,7 +9,7 @@
 //  2. renderer czyta `items_pl`, `items_en` ORAZ stary, bezjęzykowy `items`
 //     (treść zapisana przez zepsutą kontrolkę musi ożyć, a nie przepaść).
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { TocWidget } from "../TocWidget";
 import { MANUAL_TOC_ITEMS_KEY } from "@/lib/toc/manualItems";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
@@ -69,9 +69,9 @@ describe("TocWidget - ręczne pozycje a klucze zapisu", () => {
     expect(screen.queryByRole("link", { name: /Stara pozycja/ })).toBeNull();
   });
 
-  it("shows the empty state when no manual items and no headings exist", () => {
-    renderWidget({ items_pl: [] }, "pl");
-    expect(screen.getByText("Brak nagłówków na tej stronie.")).toBeInTheDocument();
+  it("draws nothing when no manual items and no headings exist", async () => {
+    const { container } = renderWidget({ items_pl: [] }, "pl");
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });
 

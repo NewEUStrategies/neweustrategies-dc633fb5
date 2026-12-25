@@ -63,7 +63,6 @@ export function PanelNumberField({
         disabled={disabled}
         aria-describedby={hint ? hintId : undefined}
         onChange={(e) => onChange(clampNumber(e.target.value, bounds))}
-        className="h-9"
       />
       {hint ? (
         <p id={hintId} className="text-[10px] text-muted-foreground mt-1">

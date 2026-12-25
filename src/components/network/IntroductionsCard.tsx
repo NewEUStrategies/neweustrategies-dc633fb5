@@ -123,7 +123,7 @@ function Row({ row, role }: { row: IntroductionRow; role: Role }) {
             </ProfileRouteLink>
             <span
               className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
                 statusChipClass(row.status),
               )}
             >

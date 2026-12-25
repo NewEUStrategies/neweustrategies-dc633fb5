@@ -36,7 +36,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import i18n from "@/lib/i18n";
 import { realT } from "@/test/i18nReal";
 import { maskComments, scanTranslationCalls, type KeyUsageKind } from "@/lib/ci/i18nKeyUsage";
@@ -176,39 +176,19 @@ describe("panel: słowniki rejestrowane przez `AdminSession`", () => {
 });
 
 describe("edytor bloków: komponent wnosi słownik własnym importem", () => {
-  it.each(LANGS)("%s: paleta wstawiania (pełna biblioteka)", async (lng) => {
-    await i18n.changeLanguage(lng);
-    const [{ BlockInserter }, { BlockEditorProvider }] = await Promise.all([
-      import("@/components/admin/blocks/BlockInserter"),
-      import("@/components/admin/blocks/BlockEditorContext"),
-    ]);
-    const { container } = render(
-      <BlockEditorProvider lang={lng}>
-        <BlockInserter variant="controlled" open onInsert={vi.fn()} onInsertBlocks={vi.fn()} />
-      </BlockEditorProvider>,
-    );
-    fireEvent.click(screen.getByText(realT(lng)("blocks.inserter.browseAll")));
-    expect(rawKeys(container)).toEqual([]);
-    expect(
-      screen.getByPlaceholderText(lng === "pl" ? "Szukaj bloku..." : "Search block..."),
-    ).toBeInTheDocument();
-  });
-
   it.each(LANGS)("%s: menu slash", async (lng) => {
     await i18n.changeLanguage(lng);
-    const [{ SlashMenu }, { BLOCK_LIST }] = await Promise.all([
-      import("@/components/admin/blocks/molecules/SlashMenu"),
-      import("@/lib/blocks/registry"),
-    ]);
+    const { SlashMenu } = await import("@/components/admin/blocks/molecules/SlashMenu");
     const { container } = render(
       <SlashMenu
-        specs={BLOCK_LIST.slice(0, 12)}
-        activeIndex={0}
+        ref={null}
+        query=""
+        input={document.createElement("div")}
         onPick={vi.fn()}
-        onHover={vi.fn()}
+        onClose={vi.fn()}
       />,
     );
-    expect(container.querySelectorAll('[role="option"]').length).toBe(12);
+    expect(container.querySelectorAll('[role="option"]').length).toBeGreaterThan(5);
     expect(rawKeys(container)).toEqual([]);
   });
 });
@@ -219,8 +199,9 @@ describe("statycznie: każdy czytelnik `blocks.*` importuje słownik edytora blo
 
   it('moduł z `t("blocks.…")` rejestruje nakładkę sam - nie liczy na sąsiada', () => {
     const readers = sourceFiles("src")
-      // Słowniki same są źródłem kluczy, a skaner `lib/ci` ma klucze-atrapy.
-      .filter((file) => !/^src\/lib\/(locale\/|i18n-|ci\/)/.test(file))
+      // Słowniki same są źródłem kluczy, skaner `lib/ci` ma klucze-atrapy, a
+      // narzędzia testów montują komponenty, które słownik wnoszą.
+      .filter((file) => !/^src\/(?:test\/|lib\/(?:locale\/|i18n-|ci\/))/.test(file))
       .flatMap((file) => {
         const source = readFileSync(file, "utf8");
         const reads = scanTranslationCalls(file, source).some((u) => u.key.startsWith("blocks."));

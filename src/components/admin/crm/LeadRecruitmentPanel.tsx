@@ -245,7 +245,7 @@ export function LeadRecruitmentPanel({
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                           {app.pipeline && (
                             <span
-                              className={`inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${
+                              className={`inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
                                 CAREER_STAGE_STYLE[app.pipeline.stage]
                               }`}
                             >

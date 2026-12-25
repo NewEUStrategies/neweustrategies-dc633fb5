@@ -10,7 +10,6 @@ import { render, screen } from "@testing-library/react";
 import type { WidgetContent, WidgetNode } from "@/lib/builder/types";
 import {
   CompareWidgetView,
-  CorridorMapWidgetView,
   IndicatorWidgetView,
   MethodologyWidgetView,
   NetworkWidgetView,
@@ -19,6 +18,7 @@ import {
   SourcesWidgetView,
   TimelineWidgetView,
 } from "../FeatureWidgets";
+import { CorridorMapWidgetView } from "../CorridorMapWidget";
 
 let nextId = 0;
 function node(type: WidgetNode["type"], content: WidgetContent): WidgetNode {

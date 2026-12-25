@@ -28,7 +28,7 @@ export function SettingToggle({
   return (
     <label
       className={cn(
-        "flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2",
+        "flex items-center justify-between gap-3 rounded-[6px] border border-border px-3 py-2",
         disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         className,
       )}

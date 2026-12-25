@@ -37,6 +37,7 @@ vi.mock("@/components/archive/layouts/registry", () => ({
   },
 }));
 
+import "@/lib/i18n-admin-archive-layout";
 import "@/lib/i18n-archive-layout";
 import { ArchiveLivePreview } from "../ArchiveLivePreview";
 import { DEFAULT_ARCHIVE_LAYOUT, type ArchiveLayoutSettings } from "@/lib/archive-layout-settings";

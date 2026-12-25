@@ -325,7 +325,7 @@ function AdminTrackerPage() {
                 <span className="truncate text-sm font-medium">
                   {pickLocalized(it, "title", lang)}
                 </span>
-                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px]">
+                <span className="shrink-0 rounded-[6px] bg-muted px-1.5 py-0.5 text-[11px]">
                   {it.status}
                 </span>
               </div>
@@ -719,7 +719,7 @@ function LinksButton({
               key={l.related_item_id}
               className="flex items-center gap-2 rounded-md border border-border/60 px-3 py-2 text-sm"
             >
-              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px]">{l.relation}</span>
+              <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[11px]">{l.relation}</span>
               <span className="truncate">{titleOf(l.related_item_id)}</span>
               <Button
                 variant="ghost"

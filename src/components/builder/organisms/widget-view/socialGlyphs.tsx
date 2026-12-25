@@ -40,4 +40,4 @@ export function socialGlyphBoxStyle(size: number): CSSProperties {
 
 /** Klasy kafelka wspólne dla ikon social i newslettera. */
 export const SOCIAL_GLYPH_TILE_CLASS =
-  "inline-flex items-center justify-center rounded-md shrink-0 text-foreground transition-colors hover:bg-muted/40";
+  "inline-flex items-center justify-center rounded-[6px] shrink-0 text-foreground transition-colors hover:bg-muted/40";

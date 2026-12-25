@@ -19,6 +19,7 @@
 import "@/test/i18nReal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import type { Json } from "@/lib/blocks/types";
 
 import {
@@ -39,6 +40,10 @@ afterEach(() => {
 // Handler PRZED skryptem: w happy-dom DOMPurify pomija węzeł tuż za usuniętym
 // `<script>` (iterator węzłów niezgodny ze specyfikacją) - to artefakt
 // środowiska testowego, zgłoszony osobno właścicielowi `lib/sanitize`.
+// Pole treści było kiedyś zwykłym tekstem: bez znaczników, z podziałami wierszy.
+const PLAIN = "Pierwszy akapit\nw dwóch wierszach\n\nDrugi akapit";
+const PLAIN_HTML = "<p>Pierwszy akapit<br>w dwóch wierszach</p><p>Drugi akapit</p>";
+
 const UNSAFE = '<p>Treść</p><img src="x" onerror="alert(1)"><script>alert(1)</script>';
 
 describe("AccordionView", () => {
@@ -49,27 +54,35 @@ describe("AccordionView", () => {
     render(<AccordionView items={items} />);
     expect(head("Pierwsza")).toHaveAttribute("aria-expanded", "false");
     expect(head("Sekcja 2")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Jeden")).toBeNull();
+    expect(screen.getByText("Jeden")).not.toBeVisible();
+  });
+
+  it("treść zwiniętych sekcji jest w HTML-u serwera i wskazuje ją przycisk", () => {
+    expect(renderToString(<AccordionView items={items} />)).toContain("<p>Dwa</p>");
+    render(<AccordionView items={items} />);
+    const panel = document.getElementById(head("Pierwsza").getAttribute("aria-controls") ?? "");
+    expect(panel).toHaveTextContent("Jeden");
+    expect(panel).toHaveAttribute("aria-labelledby", head("Pierwsza").id);
   });
 
   it("tryb domyślny: otwarcie drugiej sekcji zamyka pierwszą; ponowny klik zamyka", () => {
     render(<AccordionView items={items} />);
     fireEvent.click(head("Pierwsza"));
-    expect(screen.getByText("Jeden")).toBeInTheDocument();
+    expect(screen.getByText("Jeden")).toBeVisible();
     fireEvent.click(head("Sekcja 2"));
     expect(head("Pierwsza")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Jeden")).toBeNull();
-    expect(screen.getByText("Dwa")).toBeInTheDocument();
+    expect(screen.getByText("Jeden")).not.toBeVisible();
+    expect(screen.getByText("Dwa")).toBeVisible();
     fireEvent.click(head("Sekcja 2"));
-    expect(screen.queryByText("Dwa")).toBeNull();
+    expect(screen.getByText("Dwa")).not.toBeVisible();
   });
 
   it("`allowMultiple` trzyma otwarte kilka sekcji naraz", () => {
     render(<AccordionView items={items} allowMultiple />);
     fireEvent.click(head("Pierwsza"));
     fireEvent.click(head("Sekcja 2"));
-    expect(screen.getByText("Jeden")).toBeInTheDocument();
-    expect(screen.getByText("Dwa")).toBeInTheDocument();
+    expect(screen.getByText("Jeden")).toBeVisible();
+    expect(screen.getByText("Dwa")).toBeVisible();
   });
 
   it("treść idzie przez politykę HTML: bez `<script>` i handlerów zdarzeń", () => {
@@ -78,6 +91,11 @@ describe("AccordionView", () => {
     expect(screen.getByText("Treść")).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("[onerror]")).toBeNull();
+  });
+
+  it("dawna treść bez formatowania zachowuje akapity i podziały wierszy", () => {
+    render(<AccordionView items={[{ title: "Pierwsza", body: PLAIN }]} />);
+    expect(document.querySelector('[role="region"]')?.innerHTML).toBe(PLAIN_HTML);
   });
 
   it("pusta lista = brak bloku", () => {
@@ -161,6 +179,11 @@ describe("TabsView", () => {
     expect(selected()).toEqual(["Dane"]);
     expect(tab("Dane").tabIndex).toBe(0);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel danych");
+  });
+
+  it("dawna treść bez formatowania zachowuje akapity i podziały wierszy", () => {
+    render(<TabsView items={[{ label: "Pierwsza", body: PLAIN }]} />);
+    expect(screen.getByRole("tabpanel").innerHTML).toBe(PLAIN_HTML);
   });
 
   it("panel przechodzi przez politykę HTML; pusta lista = brak bloku", () => {

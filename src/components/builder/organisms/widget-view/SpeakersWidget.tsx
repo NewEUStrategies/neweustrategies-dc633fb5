@@ -20,8 +20,12 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // czyta `is_expert` przez `item.isExpert` - drugiego wzorca tu nie ma.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { useTranslation } from "react-i18next";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { tileGrid } from "@/lib/content-model/tileGrid";
+import type { Mode, WidgetNode, WidgetContent } from "@/lib/builder/types";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import {
   User as UserIcon,
   Search as SearchIcon,
@@ -31,15 +35,19 @@ import {
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { LEGACY_AVATAR_RESPONSIVE_WIDTHS } from "@/lib/cropSizes";
 import { AppLink } from "@/components/atoms/AppLink";
+import { useBuilderMode } from "@/lib/content-model/editorCanvas";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { asBool, asNum, asNumInRange } from "@/lib/content-model/contentValue";
 import {
-  speakersQueryOptions,
   speakersSource,
+  speakersWidgetQueryOptions,
   type PublicSpeakerRow,
 } from "@/lib/builder/speakersQuery";
 import { SpeakerStars } from "@/components/events/SpeakerStars";
 import type { SpeakerDialogFallback } from "@/components/events/SpeakerProfileDialog";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
+import "@/lib/i18n-event-widgets";
 import { getStr, type Lang } from "./frame";
 
 // SpeakersWidget siedzi w EAGER-owej sciezce chrome (SimpleWidgets), a dialog
@@ -67,9 +75,10 @@ function loc(item: SpeakerItem, base: string, lang: Lang): string {
   return typeof v === "string" ? v : "";
 }
 
-function numOf(v: unknown, fallback = 0): number {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : fallback;
+function hasSpeakerData(item: SpeakerItem): boolean {
+  return ["name", "photo", "image", "user_id", "role_pl", "role_en"].some(
+    (key) => getStr(item as WidgetContent, key).trim() !== "",
+  );
 }
 
 // Podświetla pierwsze trafienie zapytania w tekście (case-insensitive).
@@ -128,35 +137,48 @@ function speakerRowToItem(row: PublicSpeakerRow, lang: Lang): SpeakerItem {
   };
 }
 
-export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
+export function SpeakersWidget({
+  node,
+  lang,
+  mode = "light",
+}: {
+  node: WidgetNode;
+  lang: Lang;
+  mode?: Mode;
+}) {
+  const { t } = useTranslation();
   const c = (node.content ?? {}) as WidgetContent;
   const cRaw = c as unknown as Record<string, unknown>;
 
   const heading = loc(cRaw, "heading", lang);
-  const columnsRaw = numOf(cRaw.columns, 3);
-  const columns = Math.min(4, Math.max(2, Math.round(columnsRaw))) as 2 | 3 | 4;
-  const accent = getStr(c, "accentColor") || "var(--brand)";
+  const columns = Math.round(asNumInRange(cRaw.columns, 3, 2, 4));
 
-  const enableSearch = cRaw.enableSearch !== false;
-  const enableSort = cRaw.enableSort !== false;
-  const pageSize = Math.max(0, Math.round(numOf(cRaw.pageSize, 0)));
+  const enableSearch = asBool(cRaw.enableSearch, true);
+  const enableSort = asBool(cRaw.enableSort, true);
+  const pageSize = Math.max(0, Math.round(asNum(cRaw.pageSize, 0)));
   const pageModeRaw = typeof cRaw.pageMode === "string" ? cRaw.pageMode : "button";
   const pageMode: "button" | "scroll" = pageModeRaw === "scroll" ? "scroll" : "button";
   const source = speakersSource(c);
-  const openProfile = cRaw.openProfile !== false;
+  const openProfile = asBool(cRaw.openProfile, true);
 
+  const inBuilder = useBuilderMode() !== null;
   const manualSpeakers: SpeakerItem[] = useMemo(
     () =>
       Array.isArray(cRaw.speakers)
         ? (cRaw.speakers as unknown[]).filter(
-            (x): x is SpeakerItem => typeof x === "object" && x !== null && !Array.isArray(x),
+            (x): x is SpeakerItem =>
+              typeof x === "object" &&
+              x !== null &&
+              !Array.isArray(x) &&
+              // Niewypełniony wpis (taki wstawia paleta) widzi tylko redaktor.
+              (inBuilder || hasSpeakerData(x as SpeakerItem)),
           )
         : [],
-    [cRaw.speakers],
+    [cRaw.speakers, inBuilder],
   );
 
   const dbQ = useQuery({
-    ...speakersQueryOptions(c, lang),
+    ...speakersWidgetQueryOptions(c, lang),
     enabled: source !== "manual",
   });
 
@@ -262,7 +284,7 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
     });
     if (sort !== "default") {
       const key = sort;
-      list = list.slice().sort((a, b) => numOf(b.item[key]) - numOf(a.item[key]));
+      list = list.slice().sort((a, b) => asNum(b.item[key], 0) - asNum(a.item[key], 0));
     }
     return list;
   }, [entries, active, query, sort, lang, bookmarks]);
@@ -275,14 +297,9 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
   const canLoadMore = pageSize > 0 && paginated.length < filtered.length;
   const hasActiveFilters = active !== ALL_KEY || query.trim() !== "" || sort !== "default";
 
-  const gridClass =
-    columns === 2
-      ? "sm:grid-cols-2"
-      : columns === 4
-        ? "sm:grid-cols-2 lg:grid-cols-4"
-        : "sm:grid-cols-2 lg:grid-cols-3";
-
-  const accentStyle: CSSProperties = { ["--speakers-accent" as string]: accent };
+  const accentStyle =
+    eventAccentStyle(c.accentColor, mode) ??
+    ({ "--speakers-accent": "var(--brand)" } as CSSProperties);
   const allLabel = lang === "pl" ? "Wszyscy" : "All";
   const bookmarkedLabel = lang === "pl" ? "Zapisani" : "Saved";
 
@@ -343,9 +360,21 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
     });
   };
 
+  // Bez konfiguracji gość nie widzi nic, a redaktor wie, czego brakuje. Błąd
+  // odczytu to nie „brak prelegentów" - gość nie dostaje fałszywej informacji.
+  if (source === "event" && !getStr(c, "eventId")) {
+    return <CanvasHint>{t("builder.eventHints.pickEvent")}</CanvasHint>;
+  }
+  if (source === "manual" && speakers.length === 0) {
+    return <CanvasHint>{t("builder.eventHints.speakers")}</CanvasHint>;
+  }
+  if (source !== "manual" && dbQ.isError && !dbQ.data) {
+    return <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>;
+  }
+
   return (
     <section className="cms-speakers space-y-6" style={accentStyle}>
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         {heading ? (
           <h2 className="cms-block-heading text-foreground tracking-tight">{heading}</h2>
         ) : (
@@ -395,13 +424,14 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
       </header>
 
       {(enableSearch || enableSort) && speakers.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
           {enableSearch && (
-            <label className="relative flex-1">
+            <label className="relative min-w-0 grow basis-44" data-own-surface="">
               <span className="sr-only">{lang === "pl" ? "Szukaj" : "Search"}</span>
-              <span className="pointer-events-none absolute left-3 top-0 flex h-10 w-10 items-center justify-center">
-                <SearchIcon aria-hidden className="h-4 w-4 text-muted-foreground/60" />
-              </span>
+              <SearchIcon
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
               <input
                 type="search"
                 value={query}
@@ -414,13 +444,13 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
                     ? "Szukaj po imieniu, roli, organizacji, opisie…"
                     : "Search by name, role, organization, description…"
                 }
-                className="h-10 w-full rounded-[6px] border border-border/60 bg-background pl-11 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
+                className="icon-input w-full rounded-[6px] border border-border/60 bg-background pr-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
               />
             </label>
           )}
           {enableSort && (
             <label className="flex items-center gap-2">
-              <span className="cms-meta text-muted-foreground">
+              <span className="cms-meta shrink-0 text-muted-foreground">
                 {lang === "pl" ? "Sortuj:" : "Sort:"}
               </span>
               <PlatformSelect
@@ -429,7 +459,7 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
                   setSort(e.target.value as SortKey);
                   resetPagination();
                 }}
-                className="h-10 rounded-[6px] border border-border/60 bg-background px-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
+                className="rounded-[6px] border border-border/60 bg-background px-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
               >
                 {sortOptions.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -441,15 +471,20 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
           )}
           <p aria-live="polite" className="cms-meta whitespace-nowrap text-muted-foreground">
             {filtered.length === speakers.length
-              ? `${speakers.length} ${lang === "pl" ? "prelegentów" : "speakers"}`
-              : `${filtered.length} / ${speakers.length} ${lang === "pl" ? "prelegentów" : "speakers"}`}
+              ? t("eventWidgets.speakers", { count: speakers.length, lng: lang })
+              : t("eventWidgets.speakersShown", {
+                  count: speakers.length,
+                  shown: filtered.length,
+                  lng: lang,
+                })}
           </p>
         </div>
       )}
 
       <div
         key={`${active}-${sort}-${query}`}
-        className={`grid grid-cols-1 ${gridClass} gap-4 sm:gap-5`}
+        {...tileGrid(columns)}
+        className="grid gap-4 sm:gap-5"
       >
         {paginated.map(({ item, id }, i) => (
           <SpeakerCard
@@ -463,7 +498,7 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
             onOpenProfile={profileHandler(item)}
           />
         ))}
-        {paginated.length === 0 && (
+        {paginated.length === 0 && !(source !== "manual" && dbQ.isLoading) && (
           <div className="col-span-full flex flex-col items-center gap-3 py-8 text-center">
             <p className="cms-meta italic text-muted-foreground">
               {query
@@ -561,7 +596,7 @@ function FilterChip({
       className={
         "inline-flex items-center gap-1.5 rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-all duration-200 " +
         (active
-          ? "bg-[color:var(--speakers-accent)] text-white shadow-sm shadow-[color:var(--speakers-accent)]/25 scale-[1.02]"
+          ? "bg-[color:var(--speakers-accent)] text-[color:var(--brand-foreground,white)] shadow-sm shadow-[color:var(--speakers-accent)]/25 scale-[1.02]"
           : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground")
       }
     >
@@ -571,7 +606,7 @@ function FilterChip({
         <span
           className={
             "rounded-full px-1.5 text-[10px] font-semibold tabular-nums " +
-            (active ? "bg-white/20 text-white" : "bg-background/80 text-muted-foreground")
+            (active ? "bg-white/20 text-inherit" : "bg-background/80 text-muted-foreground")
           }
         >
           {count}
@@ -598,6 +633,7 @@ function SpeakerCard({
   onToggleBookmark: () => void;
   onOpenProfile?: () => void;
 }) {
+  const { t } = useTranslation();
   const photo = safeImageUrl(
     getStr(item as WidgetContent, "photo") || getStr(item as WidgetContent, "image"),
   );
@@ -609,11 +645,10 @@ function SpeakerCard({
   const organization = loc(item, "organization", lang).trim();
   const category = loc(item, "category", lang).trim();
   const description = loc(item, "description", lang);
-  const gigs = numOf(item.gigs);
-  const rating = numOf(item.rating);
-  const reviews = numOf(item.reviews);
-  const rawHref = getStr(item as WidgetContent, "href");
-  const href = rawHref ? safeUrl(rawHref, "") : "";
+  const gigs = asNum(item.gigs, 0);
+  const rating = asNum(item.rating, 0);
+  const reviews = asNum(item.reviews, 0);
+  const href = realHref(item.href);
   const isExpert = item.isExpert === true;
 
   // Kaskadowe wejście kart: opóźnienie rośnie z indeksem (z sufitem, żeby
@@ -641,9 +676,9 @@ function SpeakerCard({
       aria-pressed={bookmarked}
       title={bookmarkLabel}
       className={
-        "absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all duration-200 " +
+        "absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[6px] backdrop-blur-md transition-all duration-200 " +
         (bookmarked
-          ? "bg-[color:var(--speakers-accent)] text-white shadow-md"
+          ? "bg-[color:var(--speakers-accent)] text-[color:var(--brand-foreground,white)] shadow-md"
           : "bg-background/80 text-foreground/80 hover:bg-background hover:text-[color:var(--speakers-accent)]")
       }
     >
@@ -693,7 +728,7 @@ function SpeakerCard({
           </span>
         )}
         {category && (
-          <span className="absolute bottom-2 left-2 z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+          <span className="absolute bottom-2 left-2 z-10 rounded-[6px] bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
             {category}
           </span>
         )}
@@ -709,7 +744,7 @@ function SpeakerCard({
           <p className="cms-meta">
             <Highlight text={role} query={query} />
             {role && gigs > 0 ? " · " : ""}
-            {gigs > 0 ? `${gigs} ${lang === "pl" ? "wystąpień" : "gigs"}` : ""}
+            {gigs > 0 ? t("eventWidgets.talks", { count: gigs, lng: lang }) : ""}
           </p>
         )}
         {/* WŁASNY WIERSZ, nie doklejenie do roli: rola i organizacja to dwa
@@ -724,15 +759,13 @@ function SpeakerCard({
           </p>
         )}
         {(rating > 0 || reviews > 0) && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {rating > 0 && (
               <span className="font-semibold text-foreground">{rating.toFixed(1)}</span>
             )}
             <SpeakerStars rating={rating} />
             {reviews > 0 && (
-              <span>
-                ({reviews} {lang === "pl" ? "opinii" : "reviews"})
-              </span>
+              <span>({t("eventWidgets.reviews", { count: reviews, lng: lang })})</span>
             )}
           </div>
         )}

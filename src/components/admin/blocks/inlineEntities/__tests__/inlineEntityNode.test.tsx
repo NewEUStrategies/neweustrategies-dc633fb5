@@ -3,7 +3,7 @@
 // a pasek formatowania wstawia firmę / osobę w miejscu zaznaczenia.
 import { describe, expect, it, vi } from "vitest";
 import { useState, type ReactNode } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Block } from "@/lib/blocks/types";
 import { ParagraphBlock } from "../../edit/Paragraph";
 import {
@@ -14,11 +14,10 @@ import {
 import { inlineEntityContent } from "../InlineEntityExtension";
 import { company, person, token } from "@/lib/blocks/inlineEntities/__tests__/fixtures";
 import "@/lib/i18n-admin-blocks";
+import { mountCanvas, toolbarButton } from "@/test/blockCanvas";
 import { realT } from "@/test/i18nReal";
 
-// Prawdziwy słownik (rdzeń PL + nakładka bloków) - asercje idą na napisy,
-// które zobaczy redakcja.
-realT("pl");
+const t = realT("pl");
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -111,47 +110,44 @@ describe("inline entity node in the paragraph editor", () => {
     });
   });
 
-  it("keeps existing references when another entity is inserted", async () => {
-    let request: InlineEntityEditorRequest | null = null;
-    const ctx = ctxValue({ openEditor: (r) => (request = r) });
-    const { onChange } = mount(`<p>Hej ${token(company())} tam</p>`, ctx);
-    await waitFor(() => expect(screen.getByText("Acme Energy")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Wstaw osobę (autor albo ręcznie)" }));
-    act(() => {
-      if (request?.mode === "create") request.onSaved(person());
-    });
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    const html = String(onChange.mock.lastCall?.[0].data.html);
-    expect(html).toContain(
-      '<span data-nes-entity="ie_acme0001" data-nes-entity-kind="company">Acme Energy</span>',
-    );
-    expect(html).toContain(
-      '<span data-nes-entity="ie_maya0001" data-nes-entity-kind="person">Maya Chen</span>',
-    );
-  });
+  describe("inserting from the text toolbar", () => {
+    const canvas = (html: string, ctx: InlineEntitiesContextValue | null) =>
+      mountCanvas([{ id: "p1", type: "paragraph", data: { html } }], {
+        active: "p1",
+        wrap: (node) =>
+          ctx ? (
+            <InlineEntitiesContext.Provider value={ctx}>{node}</InlineEntitiesContext.Provider>
+          ) : (
+            node
+          ),
+      });
+    const openMore = () => {
+      fireEvent.click(toolbarButton(t("blocks.toolbar.more")));
+      return within(screen.getByRole("dialog", { name: t("blocks.toolbar.more") }));
+    };
 
-  it("toolbar inserts a company/person at the selection via the shared editor", async () => {
-    let request: InlineEntityEditorRequest | null = null;
-    const ctx = ctxValue({ openEditor: (r) => (request = r) });
-    const { onChange } = mount("<p>Tekst</p>", ctx);
-    fireEvent.click(await screen.findByRole("button", { name: "Wstaw firmę (dane z CRM)" }));
-    expect(request).toMatchObject({ mode: "create", kind: "company" });
-    act(() => {
-      if (request?.mode === "create") request.onSaved(company());
+    it("asks for the entity and puts it next to the existing references", () => {
+      const openEditor = vi.fn<(request: InlineEntityEditorRequest) => void>();
+      const editor = canvas(`<p>Hej ${token(company())} tam</p>`, ctxValue({ openEditor }));
+      fireEvent.click(
+        openMore().getByRole("button", { name: t("blocks.inlineEntity.insertPerson") }),
+      );
+      const [request] = openEditor.mock.lastCall ?? [];
+      expect(request).toMatchObject({ mode: "create", kind: "person" });
+      act(() => {
+        if (request?.mode === "create") request.onSaved(person());
+      });
+      const html = String(editor.blocks[0].data.html);
+      expect(html).toContain(token(company()));
+      expect(html).toContain(token(person()));
     });
-    await waitFor(() =>
-      expect(String(onChange.mock.lastCall?.[0].data.html)).toContain(
-        'data-nes-entity="ie_acme0001"',
-      ),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Wstaw osobę (autor albo ręcznie)" }));
-    expect(request).toMatchObject({ mode: "create", kind: "person" });
-  });
 
-  it("hides the entity buttons without a provider", async () => {
-    mount("<p>Tekst</p>", null);
-    await screen.findByRole("button", { name: "Pogrubienie (⌘B)" });
-    expect(screen.queryByRole("button", { name: "Wstaw firmę (dane z CRM)" })).toBeNull();
+    it("offers no entities outside an editor that keeps their registry", () => {
+      canvas("<p>Tekst</p>", null);
+      expect(
+        openMore().queryByRole("button", { name: t("blocks.inlineEntity.insertCompany") }),
+      ).toBeNull();
+    });
   });
 
   it("builds insertable content with a trailing space", () => {

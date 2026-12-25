@@ -21,9 +21,13 @@ vi.mock("sonner", () => ({
 
 import { OnboardingFormView } from "../OnboardingFormView";
 
-const typeInto = (id: string, value: string) => {
-  const el = document.getElementById(id);
-  expect(el, `input #${id}`).toBeTruthy();
+// Id pól mają przedrostek z `useId` (dwa formularze na stronie nie dzielą
+// identyfikatorów), więc szukamy po końcówce.
+const inputOf = (field: string) => document.querySelector<HTMLInputElement>(`[id$="-${field}"]`);
+
+const typeInto = (field: string, value: string) => {
+  const el = inputOf(field);
+  expect(el, `pole ${field}`).toBeTruthy();
   fireEvent.change(el!, { target: { value } });
 };
 
@@ -42,27 +46,27 @@ describe("OnboardingFormView - pełny brief", () => {
     render(<OnboardingFormView c={{}} lang="pl" />);
 
     // Krok 1: dane kontaktowe z firmą.
-    typeInto("ob-name", "Jan Analityk");
-    typeInto("ob-email", "jan@example.com");
-    typeInto("ob-company", "NES Sp. z o.o.");
+    typeInto("name", "Jan Analityk");
+    typeInto("email", "jan@example.com");
+    typeInto("company", "NES Sp. z o.o.");
     fireEvent.click(nextBtn());
 
     // Krok 2: profil zawodowy z doświadczeniem i branżą.
-    typeInto("ob-profession", "Analityk");
+    typeInto("profession", "Analityk");
     fireEvent.click(screen.getByRole("button", { name: "3-5 lat" }));
-    typeInto("ob-industry", "Energetyka");
+    typeInto("industry", "Energetyka");
     fireEvent.click(nextBtn());
 
     // Krok 3: cele z grupą docelową i typami treści.
     fireEvent.click(screen.getByRole("button", { name: "Budowa marki" }));
-    typeInto("ob-audience", "Decydenci UE");
+    typeInto("audience", "Decydenci UE");
     fireEvent.click(screen.getByRole("checkbox", { name: "Raporty" }));
     fireEvent.click(nextBtn());
 
     // Krok 4: preferencje designu i inspiracje.
     fireEvent.click(screen.getByRole("button", { name: "Stonowany" }));
     fireEvent.click(screen.getByRole("button", { name: "Minimalistyczny" }));
-    typeInto("ob-inspirations", "politico.eu");
+    typeInto("inspirations", "politico.eu");
     fireEvent.click(nextBtn());
 
     // Krok 5: budżet i harmonogram.
@@ -72,7 +76,7 @@ describe("OnboardingFormView - pełny brief", () => {
 
     // Krok 6: wymagania + zgoda + wysyłka.
     fireEvent.click(screen.getByRole("checkbox", { name: "Newsletter" }));
-    typeInto("ob-additional", "Deadline: wrzesień");
+    typeInto("additional", "Deadline: wrzesień");
     fireEvent.click(screen.getByRole("checkbox", { name: /Zgadzam się na kontakt/ }));
     fireEvent.click(screen.getByRole("button", { name: /Wyślij zgłoszenie/ }));
 

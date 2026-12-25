@@ -10,8 +10,8 @@
 //
 // Nakładki i18n są w tym repozytorium ADDYTYWNE (`addResourceBundle` z `deep`
 // i `overwrite`), więc podział niczego nie psuje: klucze `charts.editor.*`
-// istnieją dokładnie tam, gdzie ktoś je woła, i tylko tam. Jedynym
-// konsumentem jest `DataVizBlocks.tsx`, czyli edytor bloku w panelu, a kod
+// istnieją dokładnie tam, gdzie ktoś je woła, i tylko tam. Wołają je uwagi
+// pod polami opcji wykresu (`charts/editorNotes.ts`), a kod
 // panelu jedzie osobnymi chunkami - bramka budżetu bundla liczy je do
 // OVERALL, nie do publicznego. Pilnuje tego bramka
 // `check:i18n-overlay-imports`: kto woła klucz z nakładki, ten musi tę
@@ -32,7 +32,7 @@
 // Dlatego każdy komunikat rozpadł się na dwa: OBSERWACJĘ o tym rysunku
 // (`<rodzaj>.reading.*`, zostaje w nakładce publicznej i renderuje się pod
 // wykresem) oraz ZALECENIE zmiany formy albo danych (`<rodzaj>.advice.*`,
-// czyli to, co jest tutaj, i widzi je wyłącznie autor w edytorze bloku).
+// czyli to, co jest tutaj, i widzi je wyłącznie autor w opcjach wykresu).
 // Klucze bez połowy obserwacyjnej - `beeswarm.tooFew`, `scatter.lineBetter`,
 // `tornado.noBase` - nie mają odpowiednika w `reading` wcale, bo nie ma w nich
 // nic, co czytelnik mógłby z rysunku odczytać.

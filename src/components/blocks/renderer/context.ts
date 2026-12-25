@@ -22,7 +22,7 @@ export type BlockLang = "pl" | "en";
 export interface BlockRenderContext {
   /** Aktualnie renderowany blok. */
   readonly block: Block;
-  /** Klasy wyrównania wyliczone raz przez dyspozytora (alignClass). */
+  /** Klasy bloku wyliczone raz przez dyspozytora (`blockClass`) - dla elementu głównego. */
   readonly cls: string;
   /**
    * Wstępnie policzone HTML-e z rozwiniętymi przypisami [fn]…[/fn], kluczowane
@@ -35,6 +35,8 @@ export interface BlockRenderContext {
   readonly postId?: string;
   /** Pełna, płaska lista bloków dokumentu - używana m.in. przez spis treści. */
   readonly allBlocks: readonly Block[];
+  /** Przedrostek kotwic dokumentu (`useAnchorScope`); pusty dla głównej treści. */
+  readonly anchorScope?: string;
   /** Funkcja tłumaczeń i18next (podąża za językiem trasy). */
   readonly t: TFunction;
   /**
@@ -47,7 +49,7 @@ export interface BlockRenderContext {
    * dzięki czemu zagnieżdżona widoczność i wyrównanie działają rekurencyjnie.
    * Klucz React jest nadawany po `block.id`.
    */
-  readonly renderChild: (child: Block) => ReactNode;
+  readonly renderChildren: (children: readonly Block[]) => ReactNode;
 }
 
 /** Czysta funkcja renderująca pojedynczy typ bloku. */

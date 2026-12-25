@@ -45,7 +45,8 @@ import {
   resolveCanonicalTtsPlan,
   ttsContentHash,
 } from "@/lib/server/tts.server";
-import type { BlocksDoc, Block, Json, LocalizedBlocks } from "@/lib/blocks/types";
+import { blocksToSpokenText } from "@/lib/audio/spokenText";
+import type { LocalizedBlocks } from "@/lib/blocks/types";
 import type { Database } from "@/integrations/supabase/types";
 
 interface PostTtsRequest {
@@ -79,63 +80,6 @@ function stripHtml(html: string): string {
     .replace(/&#39;/gi, "'")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function pickString(data: Record<string, Json> | undefined, key: string): string {
-  const v = data?.[key];
-  return typeof v === "string" ? v : "";
-}
-
-function blocksToText(doc: BlocksDoc | null | undefined): string {
-  if (!doc?.blocks?.length) return "";
-  const parts: string[] = [];
-  for (const b of doc.blocks as Block[]) {
-    const d = b.data ?? {};
-    switch (b.type) {
-      case "heading":
-      case "paragraph":
-      case "quote":
-      case "pullquote":
-      case "callout":
-      case "preformatted":
-      case "verse": {
-        const t = pickString(d, "text") || pickString(d, "content") || pickString(d, "quote");
-        if (t) parts.push(stripHtml(t));
-        break;
-      }
-      case "list": {
-        const items = Array.isArray(d.items) ? (d.items as Json[]) : [];
-        for (const it of items) {
-          if (typeof it === "string") parts.push(stripHtml(it));
-          else if (it && typeof it === "object" && "text" in it) {
-            const t = (it as { text?: unknown }).text;
-            if (typeof t === "string") parts.push(stripHtml(t));
-          }
-        }
-        break;
-      }
-      case "faq": {
-        const items = Array.isArray(d.items) ? (d.items as Json[]) : [];
-        for (const it of items) {
-          if (it && typeof it === "object") {
-            const q = (it as { q?: unknown }).q;
-            const a = (it as { a?: unknown }).a;
-            if (typeof q === "string") parts.push(stripHtml(q));
-            if (typeof a === "string") parts.push(stripHtml(a));
-          }
-        }
-        break;
-      }
-      case "html": {
-        const t = pickString(d, "html");
-        if (t) parts.push(stripHtml(t));
-        break;
-      }
-      default:
-        break;
-    }
-  }
-  return parts.join(". ").replace(/\.\.+/g, ".").trim();
 }
 
 /** Błąd upstreamu ElevenLabs przenoszony przez koalescencję syntez. */
@@ -296,7 +240,7 @@ async function handlePostTtsRequest(request: Request): Promise<Response> {
   const title = lang === "en" ? post.title_en || post.title_pl : post.title_pl || post.title_en;
   const blocks = (post.blocks_data as LocalizedBlocks | null) ?? null;
   const doc = blocks ? (blocks[lang] ?? blocks.pl ?? blocks.en ?? null) : null;
-  const fromBlocks = blocksToText(doc);
+  const fromBlocks = blocksToSpokenText(doc);
   const html =
     lang === "en"
       ? (post.content_en as string | null) || (post.content_pl as string | null)

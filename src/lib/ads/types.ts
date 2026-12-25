@@ -81,7 +81,11 @@ export type PublicAdSlot = Omit<AdSlot, "notes">;
 export const PUBLIC_AD_SLOT_COLUMNS =
   "id, tenant_id, name, kind, status, html, script, image_url, image_link, image_alt, width, height, requires_consent, targeting, created_at, updated_at";
 
-export interface AdPlacementWithSlot extends AdPlacement {
+/** Strefa emisji na stronie: pozycja z panelu reklam albo widget wstawiony w treść. */
+export type AdRenderZone = AdPosition | "inline";
+
+export interface AdPlacementWithSlot extends Omit<AdPlacement, "position"> {
+  position: AdRenderZone;
   slot: PublicAdSlot;
 }
 

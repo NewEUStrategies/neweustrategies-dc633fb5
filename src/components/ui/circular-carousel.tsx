@@ -248,7 +248,7 @@ export function CircularCarousel({
                 }
               }}
               className={cn(
-                "absolute left-1/2 top-8 flex h-32 w-48 cursor-pointer flex-col items-start justify-between rounded-[6px] border border-border bg-card p-4 text-left transition-all duration-500 ease-out motion-reduce:transition-none",
+                "absolute left-1/2 top-8 flex h-32 w-48 max-w-full cursor-pointer flex-col items-start justify-between rounded-[6px] border border-border bg-card p-4 text-left transition-all duration-500 ease-out motion-reduce:transition-none",
                 isActive ? "shadow-lg" : "shadow-sm hover:shadow-md",
               )}
               style={{

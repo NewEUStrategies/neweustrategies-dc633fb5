@@ -193,7 +193,7 @@ export function ClubMeetingPanel({
               aria-label={t("club.eventForm.createTitle")}
               title={t("club.eventForm.createTitle")}
               onClick={openCreate}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] border border-border/60 text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
             >
               <Plus className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -304,7 +304,7 @@ export function ClubMeetingPanel({
                 setEditing(next);
                 setFormOpen(true);
               }}
-              className="inline-flex h-6 items-center gap-1 rounded-md border border-border/60 px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-border/60 px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
             >
               <Pencil className="h-3 w-3" aria-hidden="true" />
               {t("club.eventForm.edit")}
@@ -312,7 +312,7 @@ export function ClubMeetingPanel({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="inline-flex h-6 items-center gap-1 rounded-md border border-border/60 px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
+              className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-border/60 px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
               {t("club.eventForm.delete")}

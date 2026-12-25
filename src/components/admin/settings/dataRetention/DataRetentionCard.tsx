@@ -240,12 +240,12 @@ function RetentionBody({ tenantId, state }: { tenantId: string; state: DataReten
         </p>
         <div className="flex flex-wrap items-end gap-3">
           {state.grace.anyPreview && (
-            <Button size="sm" variant="destructive" disabled={busy} onClick={askEnableNow}>
+            <Button variant="destructive" disabled={busy} onClick={askEnableNow}>
               {t("adminDataRetention.grace.enableNow")}
             </Button>
           )}
           {postpone === null ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => setPostpone(minDay)}>
+            <Button variant="outline" disabled={busy} onClick={() => setPostpone(minDay)}>
               {t("adminDataRetention.grace.postpone")}
             </Button>
           ) : (
@@ -265,14 +265,10 @@ function RetentionBody({ tenantId, state }: { tenantId: string; state: DataReten
                   onChange={(event) => setPostpone(event.target.value)}
                 />
               </div>
-              <Button
-                size="sm"
-                disabled={!postponeValid || busy}
-                onClick={() => void savePostpone()}
-              >
+              <Button disabled={!postponeValid || busy} onClick={() => void savePostpone()}>
                 {t("adminDataRetention.grace.postponeSave")}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setPostpone(null)}>
+              <Button variant="ghost" onClick={() => setPostpone(null)}>
                 {t("adminDataRetention.toggle.cancel")}
               </Button>
               <p id={`${id}-postpone-hint`} className="w-full text-xs text-muted-foreground">

@@ -32,7 +32,7 @@ export function SuggestGroupHeader({ icon: Icon, label, count }: SuggestGroupHea
         {label}
       </span>
       {typeof count === "number" && (
-        <span className="ml-auto rounded bg-muted/60 px-1.5 py-0.5 text-[8px] font-semibold tabular-nums text-muted-foreground">
+        <span className="ml-auto rounded-[6px] bg-muted/60 px-1.5 py-0.5 text-[8px] font-semibold tabular-nums text-muted-foreground">
           {count}
         </span>
       )}
@@ -65,6 +65,8 @@ export interface SuggestRowProps {
    */
   onSelect?: () => void;
   onHover?: () => void;
+  /** Zwykły odnośnik w kolejności klawisza Tab - na liście, której pole frazy nie prowadzi strzałkami. */
+  plain?: boolean;
 }
 
 /** Czy to zwykłe kliknięcie lewym przyciskiem - a więc wybór pozycji, a nie
@@ -89,6 +91,7 @@ export function SuggestRow({
   active,
   onSelect,
   onHover,
+  plain = false,
 }: SuggestRowProps) {
   // Domyślną akcją mousedown jest przeniesienie fokusu na kotwicę (`tabIndex=-1`
   // tego NIE blokuje). Fokus ma zostać w polu frazy (combobox +
@@ -104,9 +107,9 @@ export function SuggestRow({
     <AppLink
       href={href}
       id={id}
-      role="option"
-      aria-selected={active}
-      tabIndex={-1}
+      role={plain ? undefined : "option"}
+      aria-selected={plain ? undefined : active}
+      tabIndex={plain ? undefined : -1}
       onClick={
         onSelect
           ? (e: ReactMouseEvent<HTMLAnchorElement>) => {
@@ -114,7 +117,9 @@ export function SuggestRow({
             }
           : undefined
       }
-      onMouseEnter={onHover}
+      // Nie `mouseenter`: lista przewinięta strzałką jedzie pod nieruchomą myszą,
+      // która cofałaby zaznaczenie do siebie.
+      onMouseMove={onHover}
       onMouseDown={preserveFocus}
       className={`group relative mx-1.5 flex items-center gap-2.5 rounded-md px-2 py-2 text-[13px] leading-[1.4] transition-all ${
         active

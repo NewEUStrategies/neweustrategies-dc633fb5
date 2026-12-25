@@ -60,7 +60,7 @@ export function MessageOrConnectButton({
         disabled
         aria-hidden
         className={cn(
-          "rounded-[6px] shrink-0 opacity-60 cursor-not-allowed",
+          "shrink-0 opacity-60 cursor-not-allowed",
           compact || iconOnly || showLabel ? "h-8 w-8" : "h-9 w-9",
           className,
         )}

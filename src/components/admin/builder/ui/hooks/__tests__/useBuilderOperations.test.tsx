@@ -148,67 +148,52 @@ beforeEach(() => {
   toastInfo.mockClear();
 });
 
-describe("useBuilderOperations - kolumna w ognisku", () => {
-  it("zaznaczona kolumna jest kolumną w ognisku", () => {
-    const { result } = setup({ kind: "column", id: "c2" });
-    expect(result.current.focusedColumn?.id).toBe("c2");
+// Reguły miejsca są przypięte w `lib/builder/__tests__/insertion.test.ts`; tu
+// pilnujemy, że hak przekazuje ZAZNACZENIE i zaznacza to, co wstawił.
+describe("useBuilderOperations - wstawianie z biblioteki", () => {
+  const typesIn = (d: BuilderDocument, si: number) => widgetsIn(d, si).map((x) => x.type);
+
+  it("widget trafia do zaznaczonej kolumny i zostaje zaznaczony", () => {
+    const s = setup({ kind: "column", id: "c2" });
+    act(() => s.result.current.addWidgetToFocused("heading"));
+    expect(typesIn(s.last()!.doc, 1)).toEqual(["heading"]);
+    expect(s.setSelection).toHaveBeenCalledWith({
+      kind: "widget",
+      id: widgetsIn(s.last()!.doc, 1)[0].id,
+    });
   });
 
-  it("zaznaczony widget wskazuje kolumnę, w której leży", () => {
-    const { result } = setup({ kind: "widget", id: "w1" });
-    expect(result.current.focusedColumn?.id).toBe("c1");
+  it("widget staje zaraz ZA zaznaczonym widgetem", () => {
+    const s = setup({ kind: "widget", id: "w1" });
+    act(() => s.result.current.addWidgetToFocused("heading"));
+    expect(typesIn(s.last()!.doc, 0)).toEqual(["text", "heading"]);
   });
 
-  it("bez zaznaczenia bierzemy pierwszą kolumnę dokumentu", () => {
-    const { result } = setup({ kind: null, id: null });
-    // Dzięki temu „Dodaj widget” z biblioteki zawsze ma gdzie wstawić element.
-    expect(result.current.focusedColumn?.id).toBe("c1");
+  it("bez zaznaczenia widget trafia na KONIEC dokumentu, nie do pierwszej kolumny", () => {
+    // Pierwsza kolumna strony jest zwykle poza ekranem - redaktor pracujący na
+    // dole nie widział, że cokolwiek się wstawiło.
+    const s = setup({ kind: null, id: null });
+    act(() => s.result.current.addWidgetToFocused("heading"));
+    const doc = s.last()!.doc;
+    expect(doc.sections).toHaveLength(3);
+    expect(typesIn(doc, 2)).toEqual(["heading"]);
+    expect(typesIn(doc, 0)).toEqual(["text"]);
   });
 
-  it("pierwszą kolumną może być kolumna sekcji wewnętrznej", () => {
-    const doc: BuilderDocument = {
-      version: 1,
-      sections: [
-        sec("s1", [{ id: "i1", kind: "inner-section", columns: [col("ic1", []), col("ic2", [])] }]),
-      ],
-    };
-    const { result } = setup({ kind: null, id: null }, doc);
-    expect(result.current.focusedColumn?.id).toBe("ic1");
-  });
-
-  it("dokument bez kolumn nie ma kolumny w ognisku", () => {
-    const { result } = setup({ kind: null, id: null }, { version: 1, sections: [] });
-    expect(result.current.focusedColumn).toBeNull();
-  });
-
-  it("zaznaczenie wskazujące nieistniejącą kolumnę daje brak ogniska", () => {
-    const { result } = setup({ kind: "column", id: "nie-ma" });
-    expect(result.current.focusedColumn).toBeNull();
-  });
-
-  it("zaznaczenie wskazujące nieistniejący widget daje brak ogniska", () => {
-    const { result } = setup({ kind: "widget", id: "nie-ma" });
-    // Stan realny po cofnięciu usunięcia: zaznaczenie zostało, węzła już nie ma.
-    expect(result.current.focusedColumn).toBeNull();
-  });
-
-  it("sekcja wewnętrzna bez kolumn nie daje ogniska", () => {
-    const doc: BuilderDocument = {
-      version: 1,
-      sections: [sec("s1", [{ id: "i1", kind: "inner-section", columns: [] }])],
-    };
-    const { result } = setup({ kind: null, id: null }, doc);
-    expect(result.current.focusedColumn).toBeNull();
+  it("sekcja i szablon wchodzą za sekcją z zaznaczonym elementem", () => {
+    const s = setup({ kind: "widget", id: "w1" });
+    act(() => s.result.current.addSection(2));
+    const ids = sectionIds(s.last()!.doc);
+    expect(ids).toHaveLength(3);
+    expect([ids[0], ids[2]]).toEqual(["s1", "s2"]);
+    expect(s.setSelection).toHaveBeenCalledWith({ kind: "section", id: ids[1] });
   });
 });
 
-// Kliknięcie w wyściółkę SEKCJI WEWNĘTRZNEJ (12 px góra/dół) daje zaznaczenie
-// `{ kind: "column", id: <id sekcji wewnętrznej> }`, bo `data-col-id` stoi na
-// SLOCIE dziecka sekcji, a dzieckiem bywa sekcja wewnętrzna (BuilderRenderer,
-// `visibleCols.map`). Upuszczenie takiego identyfikatora już rozumie
-// (`columnForDrop`); ten opis przypina, że rozumie go również ŚCIEŻKA
-// KLIKNIĘCIA - inaczej ten sam piksel zachowuje się inaczej pod myszką
-// ciągnącą i pod myszką klikającą.
+// `data-col-id` stoi na SLOCIE dziecka sekcji, a dzieckiem bywa sekcja
+// wewnętrzna (BuilderRenderer, `visibleCols.map`), więc identyfikator kolumny
+// z kanwy bywa identyfikatorem SEKCJI WEWNĘTRZNEJ. Kliknięcie i upuszczenie
+// w tym samym miejscu muszą trafić do tej samej kolumny.
 describe("useBuilderOperations - identyfikator sekcji wewnętrznej w zaznaczeniu", () => {
   const zSekcjaWewnetrzna = (): BuilderDocument => ({
     version: 1,
@@ -222,13 +207,8 @@ describe("useBuilderOperations - identyfikator sekcji wewnętrznej w zaznaczeniu
   const kolumnyWewnetrzne = (d: BuilderDocument) =>
     (d.sections[0].children[0] as InnerSectionNode).columns;
 
-  it("ognisko pada na PIERWSZĄ kolumnę tej sekcji wewnętrznej", () => {
-    const { result } = setup({ kind: "column", id: "i1" }, zSekcjaWewnetrzna());
-    expect(result.current.focusedColumn?.id).toBe("ic1");
-  });
-
   it("widget z biblioteki ląduje w tej sekcji, a NIE w nowej sekcji na końcu", () => {
-    const s = setup({ kind: "column", id: "i1" }, zSekcjaWewnetrzna());
+    const s = setup({ kind: "inner-section", id: "i1" }, zSekcjaWewnetrzna());
     act(() => s.result.current.addWidgetToFocused("heading"));
     const doc = s.last()!.doc;
     // Dwie sekcje, czyli żadnej nowej na dole dokumentu - tam właśnie lądował
@@ -240,7 +220,7 @@ describe("useBuilderOperations - identyfikator sekcji wewnętrznej w zaznaczeniu
   });
 
   it("widget globalny z biblioteki idzie tą samą drogą", () => {
-    const s = setup({ kind: "column", id: "i1" }, zSekcjaWewnetrzna());
+    const s = setup({ kind: "inner-section", id: "i1" }, zSekcjaWewnetrzna());
     act(() =>
       s.result.current.addGlobalWidgetToFocused({ id: "g1", data: { type: "text", content: {} } }),
     );
@@ -253,19 +233,6 @@ describe("useBuilderOperations - identyfikator sekcji wewnętrznej w zaznaczeniu
     const s = setup({ kind: "column", id: "i1" }, zSekcjaWewnetrzna());
     act(() => s.result.current.updateColumn("i1", (c) => (c.span = { desktop: 6 })));
     expect(kolumnyWewnetrzne(s.last()!.doc)[0].span.desktop).toBe(6);
-  });
-
-  it("sekcja wewnętrzna BEZ kolumn nadal nie daje ogniska i niczego nie zakłada", () => {
-    // Granica świadoma: `focusedColumn` to `useMemo` na ŻYWYM dokumencie, więc
-    // nie wolno mu dołożyć kolumny - taka zmiana nie trafiłaby do historii.
-    // Zakładanie kolumny zostaje po stronie upuszczeń (`columnForDrop`).
-    const doc: BuilderDocument = {
-      version: 1,
-      sections: [sec("s1", [{ id: "i1", kind: "inner-section", columns: [] }])],
-    };
-    const s = setup({ kind: "column", id: "i1" }, doc);
-    expect(s.result.current.focusedColumn).toBeNull();
-    expect((s.state.doc.sections[0].children[0] as InnerSectionNode).columns).toEqual([]);
   });
 });
 
@@ -293,7 +260,7 @@ describe("useBuilderOperations - operacje strukturalne", () => {
     ],
     [
       "przesunięcie sekcji",
-      (r: ReturnType<typeof setup>["result"]) => r.current.moveSection("s1", 1),
+      (r: ReturnType<typeof setup>["result"]) => r.current.moveNode("s1", "section", 1),
       "builder.ops.movedSection",
     ],
     [

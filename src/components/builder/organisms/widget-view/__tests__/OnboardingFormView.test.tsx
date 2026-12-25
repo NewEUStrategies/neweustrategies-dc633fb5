@@ -24,12 +24,16 @@ import type { WidgetContent } from "@/lib/builder/types";
 import type { Lang } from "../frame";
 
 function renderWidget(c: WidgetContent = {}, lang: Lang = "pl") {
-  return render(<OnboardingFormView c={c} lang={lang} />);
+  return render(<OnboardingFormView c={c} lang={lang} widgetId="wdg-1" />);
 }
 
-const typeInto = (id: string, value: string) => {
-  const el = document.getElementById(id);
-  expect(el, `input #${id}`).toBeTruthy();
+// Id pól mają przedrostek z `useId` (dwa formularze na stronie nie dzielą
+// identyfikatorów), więc szukamy po końcówce.
+const inputOf = (field: string) => document.querySelector<HTMLInputElement>(`[id$="-${field}"]`);
+
+const typeInto = (field: string, value: string) => {
+  const el = inputOf(field);
+  expect(el, `pole ${field}`).toBeTruthy();
   fireEvent.change(el!, { target: { value } });
 };
 
@@ -38,10 +42,10 @@ const backBtn = () => screen.getByRole("button", { name: /Wstecz/ });
 
 /** Przechodzi kroki 1-5 minimalnym kompletem wymaganych pól. */
 function walkToRequirements() {
-  typeInto("ob-name", "Jan Analityk");
-  typeInto("ob-email", "jan@example.com");
+  typeInto("name", "Jan Analityk");
+  typeInto("email", "jan@example.com");
   fireEvent.click(nextBtn()); // -> professional
-  typeInto("ob-profession", "Analityk polityk publicznych");
+  typeInto("profession", "Analityk polityk publicznych");
   fireEvent.click(nextBtn()); // -> goals
   fireEvent.click(screen.getByRole("button", { name: "Budowa marki" }));
   fireEvent.click(nextBtn()); // -> design (nic wymaganego)
@@ -69,18 +73,18 @@ describe("OnboardingFormView - maszyna kroków", () => {
     expect(backBtn()).toBeDisabled();
     expect(nextBtn()).toBeDisabled();
 
-    typeInto("ob-name", "Jan");
-    typeInto("ob-email", "nie-mail");
+    typeInto("name", "Jan");
+    typeInto("email", "nie-mail");
     expect(nextBtn()).toBeDisabled();
 
-    typeInto("ob-email", "jan@example.com");
+    typeInto("email", "jan@example.com");
     expect(nextBtn()).toBeEnabled();
 
     fireEvent.click(nextBtn());
     expect(screen.getByText(/Krok 2 z 6: Profil zawodowy/)).toBeInTheDocument();
     // Powrót działa i nie gubi danych kroku 1.
     fireEvent.click(backBtn());
-    expect((document.getElementById("ob-email") as HTMLInputElement).value).toBe("jan@example.com");
+    expect(inputOf("email")?.value).toBe("jan@example.com");
   });
 
   it("wysyła brief z wypełnionych pól i pokazuje ekran podziękowania", async () => {
@@ -93,7 +97,7 @@ describe("OnboardingFormView - maszyna kroków", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Blog" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Newsletter" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Blog" }));
-    typeInto("ob-additional", "Start we wrześniu");
+    typeInto("additional", "Start we wrześniu");
 
     const submitBtn = screen.getByRole("button", { name: /Wyślij zgłoszenie/ });
     expect(submitBtn).toBeDisabled(); // zgoda wymagana
@@ -108,6 +112,16 @@ describe("OnboardingFormView - maszyna kroków", () => {
       email: "jan@example.com",
       subject: "Wycena projektu",
       consent: true,
+      // Dowód zgody = treść przy zaznaczonym polu, nie zdanie zastępcze bazy.
+      consents: [
+        {
+          key: "rodo",
+          text: "Zgadzam się na kontakt w sprawie mojego zgłoszenia.",
+          given: true,
+          lang: "pl",
+        },
+      ],
+      formId: "wdg-1",
       lang: "pl",
       formName: "Wycena projektu",
       source: "onboarding-form",
@@ -150,8 +164,12 @@ describe("OnboardingFormView - maszyna kroków", () => {
     expect(submitBtn).toBeEnabled();
     fireEvent.click(submitBtn);
     await waitFor(() => expect(h.submit).toHaveBeenCalled());
-    // Kontrakt serwera: consent zawsze true (bramka UI albo brak wymogu).
-    expect(h.submit.mock.calls[0][0].data.consent).toBe(true);
+    // Nikt nie widział pola zgody, więc nikt jej nie wyraził.
+    expect(h.submit.mock.calls[0][0].data).toMatchObject({
+      consent: false,
+      consents: undefined,
+      optionalFields: ["consent"],
+    });
   });
 
   it("konfiguracja widgetu: akcent, ukryty wskaźnik, własna etykieta wysyłki, EN", () => {
@@ -176,8 +194,8 @@ describe("OnboardingFormView - maszyna kroków", () => {
 
   it("wybory jednokrotne podświetlają aktywną opcję (aria-pressed)", () => {
     renderWidget();
-    typeInto("ob-name", "Jan");
-    typeInto("ob-email", "jan@example.com");
+    typeInto("name", "Jan");
+    typeInto("email", "jan@example.com");
     fireEvent.click(nextBtn());
 
     const opt = screen.getByRole("button", { name: "3-5 lat" });

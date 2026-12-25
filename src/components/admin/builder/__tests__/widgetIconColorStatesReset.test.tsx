@@ -22,6 +22,10 @@ import { WidgetProperties } from "../WidgetProperties";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -112,9 +116,7 @@ function renderPanel() {
 
 /** Przyciski resetu w sekcji ikon, w kolejności: domyślny, hover, aktywny. */
 const iconResets = (): HTMLElement[] => {
-  const section = screen
-    .getByText("Kolory ikon SVG: domyślny, po najechaniu i aktywny (bieżąca strona).")
-    .closest("section");
+  const section = screen.getByText("builder.widgetProps.iconsHint").closest("section");
   if (!section) throw new Error("test: brak sekcji ikon");
   return within(section).getAllByTitle("builder.widgetProps.restoreGlobal");
 };
@@ -127,7 +129,7 @@ beforeEach(() => {
 
 describe("WidgetProperties - reset stanów koloru ikon", () => {
   const openStyle = () =>
-    fireEvent.click(screen.getByRole("tab", { name: /builder\.widgetProps\.tabStyle/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /editorPanel\.options\.style/ }));
 
   it("każdy nadpisany stan ma własny przycisk resetu", () => {
     renderPanel();

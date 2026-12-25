@@ -21,6 +21,8 @@
 // wygaśnięcie, kosz, limit prób) - to `lib/content/__tests__/previewTokens.functions.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
+import type { CurrentPostCtx } from "@/lib/content-model/postContext";
+import type { PostSurroundings } from "@/lib/content/currentPostContext";
 import type { PreviewPostPayload } from "@/lib/content/previewTokens.functions";
 import { renderRoute } from "@/test/routeHarness";
 import { freezeClock } from "@/test/time";
@@ -28,6 +30,11 @@ import { freezeClock } from "@/test/time";
 const h = vi.hoisted(() => ({
   lang: "pl",
   fetchPreviewPost: vi.fn(),
+  fetchPostSurroundings: vi.fn(async (): Promise<PostSurroundings> => ({
+    author: null,
+    crumbs: [],
+  })),
+  contentProps: null as { currentPostCtx?: CurrentPostCtx } | null,
 }));
 
 vi.mock("react-i18next", async () =>
@@ -35,6 +42,11 @@ vi.mock("react-i18next", async () =>
 );
 vi.mock("@/lib/content/previewTokens.functions", () => ({
   fetchPreviewPost: h.fetchPreviewPost,
+}));
+// Autor i strona nadrzędna przychodzą z bazy; składanie danych zostaje prawdziwe.
+vi.mock("@/lib/content/currentPostContext", async (load) => ({
+  ...(await load<typeof import("@/lib/content/currentPostContext")>()),
+  fetchPostSurroundings: h.fetchPostSurroundings,
 }));
 // Styl treści czyta globalne ustawienia układu z bazy - ma własne testy.
 vi.mock("@/components/PostContentStyle", () => ({ PostContentStyle: () => null }));
@@ -45,16 +57,20 @@ vi.mock("@/components/content/ContentRenderer", () => ({
     editor: string | null;
     lang: string;
     blocksDoc: { meta?: Record<string, unknown> } | null;
-  }) => (
-    <div
-      data-testid="preview-body"
-      data-editor={props.editor}
-      data-lang={props.lang}
-      data-blocks-doc={String(props.blocksDoc?.meta?.tag ?? "")}
-    >
-      {props.html}
-    </div>
-  ),
+    currentPostCtx?: CurrentPostCtx;
+  }) => {
+    h.contentProps = props;
+    return (
+      <div
+        data-testid="preview-body"
+        data-editor={props.editor}
+        data-lang={props.lang}
+        data-blocks-doc={String(props.blocksDoc?.meta?.tag ?? "")}
+      >
+        {props.html}
+      </div>
+    );
+  },
 }));
 
 import { Route as PreviewRoute } from "@/routes/preview.$token";
@@ -68,6 +84,12 @@ const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz012-_9";
 
 function payload(over: Partial<PreviewPostPayload> = {}): PreviewPostPayload {
   return {
+    author_id: null,
+    parent_page_id: null,
+    published_at: null,
+    read_minutes: null,
+    tags: [],
+    categories: [],
     title_pl: "Szkic: rola UE na Bałkanach",
     title_en: "Draft: the EU in the Balkans",
     excerpt_pl: "Zajawka szkicu",
@@ -101,6 +123,7 @@ function robotsOf(meta: Record<string, unknown>[]): unknown {
 beforeEach(() => {
   h.lang = "pl";
   h.fetchPreviewPost.mockReset();
+  h.contentProps = null;
 });
 
 afterEach(() => {
@@ -283,5 +306,53 @@ describe("/preview/$token - widok czytelniczy szkicu", () => {
     h.fetchPreviewPost.mockResolvedValueOnce(payload({ editor: "blocks", blocks_data: { pl } }));
     await mount();
     expect(screen.getByTestId("preview-body")).toHaveAttribute("data-blocks-doc", "pl");
+  });
+});
+
+describe("/preview/$token - bloki czytające dane wpisu", () => {
+  it("autor, data, kategorie, tagi i okruszki są te same, które zobaczy czytelnik", async () => {
+    h.fetchPostSurroundings.mockResolvedValue({
+      author: {
+        id: "a1",
+        display_name: "Anna Nowak",
+        slug: "anna-nowak",
+        first_name: "Anna",
+        last_name: "Nowak",
+        avatar_url: null,
+        bio_pl: null,
+        bio_en: null,
+      },
+      crumbs: [],
+    });
+    h.fetchPreviewPost.mockResolvedValue(
+      payload({
+        author_id: "a1",
+        parent_page_id: "p1",
+        published_at: "2026-10-05T08:00:00Z",
+        read_minutes: 7,
+        tags: [{ slug: "nato", name: "NATO" }],
+        categories: [{ slug: "raporty", name_pl: "Raporty", name_en: "Reports" }],
+      }),
+    );
+    await mount();
+    expect(h.fetchPostSurroundings).toHaveBeenCalledWith({ authorId: "a1", parentPageId: "p1" });
+    expect(h.contentProps?.currentPostCtx).toMatchObject({
+      author: { name: "Anna Nowak", slug: "anna-nowak" },
+      publishedAt: "2026-10-05T08:00:00Z",
+      readingTimeMin: 7,
+      tags: [{ slug: "nato", name: "NATO" }],
+      categories: [{ slug: "raporty", name: "Raporty" }],
+    });
+  });
+
+  it("pokazują tytuł, zajawkę i czas czytania szkicu zamiast znikać", async () => {
+    h.fetchPreviewPost.mockResolvedValue(payload());
+    await mount();
+    expect(h.contentProps?.currentPostCtx).toMatchObject({
+      kind: "post",
+      title_pl: "Szkic: rola UE na Bałkanach",
+      excerpt_pl: "Zajawka szkicu",
+      readingTimeMin: expect.any(Number),
+    });
   });
 });

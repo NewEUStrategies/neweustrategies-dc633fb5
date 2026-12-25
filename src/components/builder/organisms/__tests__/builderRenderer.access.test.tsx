@@ -164,7 +164,7 @@ describe("bramka dostępu na DZIECKU sekcji", () => {
       />,
     );
     const row = container.querySelector<HTMLElement>("[data-columns-row]");
-    expect(row?.style.gridTemplateColumns).toBe("repeat(6, minmax(0, 1fr))");
+    expect(row?.style.gridTemplateColumns).toBe("repeat(1, minmax(0, 1fr))");
   });
 
   it("zamknięta SEKCJA ZAGNIEŻDŻONA znika razem ze swoimi kolumnami", () => {

@@ -33,7 +33,7 @@ export type BrandTileKey =
   | string;
 
 /** Ton firmowy - używany przez kontakt i „stronę www" (to NASZA marka). */
-const HOUSE = "hsl(var(--brand, 25 95% 63%))";
+const HOUSE = "var(--brand)";
 
 /** Kolor marki dla kafelka; nieznany klucz dostaje ton firmowy. */
 export function brandTileColor(key: BrandTileKey): string {

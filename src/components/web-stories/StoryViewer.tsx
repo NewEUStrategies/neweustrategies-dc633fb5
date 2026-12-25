@@ -211,7 +211,7 @@ export function StoryViewer({ pages, lang, onClose, startIndex = 0 }: Props) {
         {ctaLabel && ctaHref && (
           <a
             href={ctaHref}
-            className="mt-2 inline-flex px-4 py-2 rounded-full bg-white text-black text-sm font-medium hover:bg-white/90"
+            className="mt-2 inline-flex px-4 py-2 rounded-[6px] bg-white text-black text-sm font-medium hover:bg-white/90"
             target={ctaHref.startsWith("http") ? "_blank" : undefined}
             rel="noopener noreferrer"
           >

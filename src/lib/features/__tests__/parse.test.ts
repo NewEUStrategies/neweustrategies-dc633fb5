@@ -132,6 +132,12 @@ describe("parseCorridors / parseCorridorMarkers", () => {
   it("rejects out-of-range coordinates", () => {
     expect(parseCorridors("Bad|Bad; 1; 999,21 > 5,5")).toHaveLength(0);
   });
+  it("reads a waypoint name behind its coordinates", () => {
+    const [{ points }] = parseCorridors("Trasa; 1; 52.23,21.01 Warszawa|Warsaw > 50.06,19.94");
+    expect(points[0]).toMatchObject({ lat: 52.23, lon: 21.01 });
+    expect(points[0].label).toMatchObject({ pl: "Warszawa", en: "Warsaw" });
+    expect(points[1].label).toBeUndefined();
+  });
   it("parses markers", () => {
     const m = parseCorridorMarkers("54.35,18.65; Gdańsk");
     expect(m[0]).toMatchObject({ lat: 54.35, lon: 18.65 });

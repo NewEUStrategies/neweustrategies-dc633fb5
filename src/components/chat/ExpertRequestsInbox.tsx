@@ -198,7 +198,7 @@ export function ExpertRequestsInbox({ onOpenConversation, className }: ExpertReq
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 rounded-[6px]"
+                      className="h-8"
                       disabled={busy}
                       onClick={() => void act(row, "decline")}
                     >
@@ -206,7 +206,7 @@ export function ExpertRequestsInbox({ onOpenConversation, className }: ExpertReq
                     </Button>
                     <Button
                       size="sm"
-                      className="h-8 rounded-[6px]"
+                      className="h-8"
                       disabled={busy}
                       onClick={() => void act(row, "approve")}
                     >
@@ -218,7 +218,7 @@ export function ExpertRequestsInbox({ onOpenConversation, className }: ExpertReq
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 rounded-[6px]"
+                      className="h-8"
                       onClick={() => onOpenConversation(row.converted_conversation_id as string)}
                     >
                       {t("expertRequest.actions.openConversation")}

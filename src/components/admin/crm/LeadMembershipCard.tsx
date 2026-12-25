@@ -68,7 +68,7 @@ export function LeadMembershipCard({ leadId, lang }: Props) {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-[6px] border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                 {tierLabel ?? t("bez warstwy", "no tier")}
               </span>
               {summary.tier && (
@@ -76,7 +76,7 @@ export function LeadMembershipCard({ leadId, lang }: Props) {
                   {t("ranga", "rank")} {summary.tier.rank}
                 </span>
               )}
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+              <span className="rounded-[6px] bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                 {SOURCE_LABELS[summary.source][lang]}
               </span>
             </div>

@@ -1,382 +1,189 @@
-// RatedListEditor: kontrolki, ktore panel obiecywal, a model/renderer nie
-// dowoziły.
+// Panel listy z oceną. Zakresy, wartości domyślne i widoczność ustawień sprawdzają
+// bramki schematów; tutaj jest własna lista pozycji i wybór źródła.
 //
-// Regresje przypiete tutaj:
-//  1. Reczna pozycja nie miala pola `href`, wiec cala sekcja "Read More" byla
-//     martwa (przycisk jest bramkowany na href), a tytul nieklikalny.
-//  2. `showRating` w trybie dynamicznym niczego nie wlaczal - wpisy nie maja
-//     kolumny z ocena. Zamiast martwego przelacznika panel pokazuje wyjasnienie.
-//  3. Domyslna liczba kolumn na tablecie w panelu (1) rozjezdzala sie z
-//     rendererem (min(desktop, 2)).
-import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
+// Samą listę (kolejność, kopiowanie, usuwanie) sprawdza `ItemList.test.tsx`.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/builder/memoryDb")).memorySupabase,
+}));
+vi.mock("@/components/admin/editor-panel/panelSections", async () =>
+  (await import("@/test/editorPanel")).openPanelSectionsStub(),
+);
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+vi.mock("@/components/ui/select", async () =>
+  (await import("@/test/reactStubs")).radixSelectStub(await import("react")),
+);
+
+import "@/test/i18nReal";
+import { renderWidgetEditor } from "@/test/builder/editorHost";
+import { memoryDb } from "@/test/builder/memoryDb";
+import { itemTitles, openItem } from "@/test/editorPanel";
+import { enterNumber } from "@/test/numberField";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
+import { RatedListView } from "@/components/builder/organisms/widget-view/RatedListView";
 import { toJson, type Json, type WidgetContent } from "@/lib/builder/types";
 import { RatedListEditor } from "../RatedListEditor";
-import { RatedListView } from "@/components/builder/organisms/widget-view/RatedListView";
 
-// Blok „Query Settings" trybu dynamicznego montuje `TaxonomyPicker`, ktory
-// podpowiada kategorie i tagi Z BAZY. Bez atrapy lista podpowiedzi jest pusta,
-// a wtedy plakietki wybranych pozycji (jedyne wyjscie z filtra bez otwierania
-// warstwy rozwijanej) w ogole sie nie renderuja.
-const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
+type Row = Record<string, Json>;
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (table: string) => db.current.from(table) },
-}));
+const mount = (c: WidgetContent, lang: "pl" | "en" = "pl") =>
+  renderWidgetEditor((props) => <RatedListEditor {...props} />, c, lang);
 
-type Recorded = Array<[string, Json]>;
-
-const makeClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-function renderEditor(content: WidgetContent, lang: "pl" | "en" = "pl") {
-  const calls: Recorded = [];
-  const setContent = vi.fn((k: string, v: Json) => {
-    calls.push([k, v]);
-  });
-  // Tryb dynamiczny montuje TaxonomyPicker (react-query), wiec panel zawsze
-  // potrzebuje klienta.
-  const view = render(
-    <QueryClientProvider client={makeClient()}>
-      <RatedListEditor c={content} lang={lang} setContent={setContent} />
-    </QueryClientProvider>,
-  );
-  return { calls, setContent, ...view };
-}
-
-function itemsFrom(calls: Recorded): Array<Record<string, unknown>> {
-  const last = calls.filter(([key]) => key === "items").at(-1);
-  const value = last?.[1];
-  return Array.isArray(value) ? (value as Array<Record<string, unknown>>) : [];
-}
-
-/**
- * Rozwija sekcje panelu po fragmencie jej tytulu (sekcje sa domyslnie zwiniete)
- * i zwraca jej kontener, zeby asercje nie lapaly pol z sasiednich sekcji.
- */
-function openSection(match: RegExp): HTMLElement {
-  const button = Array.from(document.querySelectorAll("button")).find(
-    (b) => b.getAttribute("aria-expanded") !== null && match.test(b.textContent ?? ""),
-  );
-  expect(button, `nie znaleziono sekcji ${String(match)}`).toBeTruthy();
-  fireEvent.click(button as HTMLElement);
-  return (button as HTMLElement).parentElement as HTMLElement;
-}
+const field = (root: HTMLElement, label: string) =>
+  within(root).getByLabelText<HTMLInputElement>(label);
+const section = (id: string) => document.querySelector<HTMLElement>(`[data-panel-section="${id}"]`);
 
 beforeEach(() => {
-  db.current = supabaseFromStub();
-  db.current.setResponse(
-    "categories",
-    ok([
+  memoryDb.reset();
+  memoryDb.tables = {
+    categories: [
       { id: "c1", slug: "gospodarka", name_pl: "Gospodarka" },
       { id: "c2", slug: "sport", name_pl: "Sport" },
-    ]),
-  );
-  db.current.setResponse(
-    "tags",
-    ok([
+    ],
+    tags: [
       { id: "t1", slug: "raport", name: "Raport" },
       { id: "t2", slug: "archiwum", name: "Archiwum" },
-    ]),
-  );
-  db.current.setResponse("post_categories", ok([]));
-  db.current.setResponse("post_tags", ok([]));
+    ],
+  };
 });
-
 afterEach(cleanup);
 
-describe("RatedListEditor - link recznej pozycji", () => {
-  const items = [{ title_pl: "Pozycja", rating: 0 }];
+describe("wpisy z serwisu", () => {
+  it("wybór źródła zamienia własną listę i ocenę na wybór wpisów", () => {
+    const { last } = mount({ source: "manual", items: [] });
+    expect(section("content.Które wpisy")).toBeNull();
+    expect(screen.getByLabelText("Pokaż ocenę")).toBeInTheDocument();
 
-  it("exposes a href field for every manual item", () => {
-    const { container } = renderEditor({ source: "manual", items });
-    expect(container.querySelector('input[placeholder^="/post/"]')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Skąd brać pozycje"), { target: { value: "dynamic" } });
+    expect(last("source")).toBe("dynamic");
+    expect(section("content.Które wpisy")).not.toBeNull();
+    expect(screen.queryByRole("group", { name: "Pozycje" })).toBeNull();
+    // Wpisy nie mają oceny, więc przełącznik niczego by nie włączał.
+    expect(screen.queryByLabelText("Pokaż ocenę")).toBeNull();
   });
 
-  it("commits the typed href into the item model", () => {
-    const { calls, container } = renderEditor({ source: "manual", items });
-    const input = container.querySelector('input[placeholder^="/post/"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "/post/raport-2026" } });
-    expect(itemsFrom(calls)[0].href).toBe("/post/raport-2026");
+  it.each([
+    ["Tylko z kategorii", "categoriesFilter", "gospodarka"],
+    ["Bez kategorii", "excludeCategories", "sport"],
+    ["Tylko z tagami", "tagsFilter", "raport"],
+    ["Bez tagów", "excludeTags", "archiwum"],
+  ])("„%s”: zdjęcie ostatniej pozycji zapisuje pusty %s", async (label, key, slug) => {
+    const { last } = mount({ source: "dynamic", [key]: slug });
+    const box = screen.getByText(label, { selector: "label" }).parentElement as HTMLElement;
+    await waitFor(() => expect(box.querySelector("span button")).not.toBeNull());
+    fireEvent.click(box.querySelector("span button") as HTMLElement);
+    expect(last(key)).toBe("");
   });
 
-  it("seeds a fresh item with an empty href instead of an undefined key", () => {
-    const { calls } = renderEditor({ source: "manual", items: [] });
-    const add = Array.from(document.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").startsWith("+"),
+  it("wybrane i pominięte wpisy mają własne klucze", () => {
+    const { last } = mount({
+      source: "dynamic",
+      postIdsFilter: "id-1, id-2",
+      excludePostIds: "id-3, id-4",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Usuń: id-1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usuń: id-3" }));
+    expect(last("postIdsFilter")).toBe("id-2");
+    expect(last("excludePostIds")).toBe("id-4");
+  });
+});
+
+describe("własna lista", () => {
+  const item = (n: number, over: Row = {}): Row => ({
+    title_pl: `Pozycja ${n}`,
+    title_en: `Item ${n}`,
+    excerpt_pl: "",
+    excerpt_en: "",
+    author: "",
+    rating: 0,
+    href: "",
+    ...over,
+  });
+
+  it.each([
+    ["Tytuł (EN)", "title_en", "Report"],
+    ["Zajawka (EN)", "excerpt_en", "Short lead"],
+    ["Kategoria (EN)", "category_en", "Analysis"],
+    ["Link", "href", "/post/raport"],
+    ["Autor", "author", "Jan Nowak"],
+    ["Format wpisu", "format", "gallery"],
+  ])("„%s” zapisuje %s w otwartej pozycji", (label, key, value) => {
+    const { last } = mount({ source: "manual", items: [item(1), item(2)] }, "en");
+    fireEvent.change(field(openItem("Item 2"), label), { target: { value } });
+    expect(last("items")).toEqual([item(1), item(2, { [key]: value })]);
+  });
+
+  it("format bez zapisu to „standard”", () => {
+    mount({ source: "manual", items: [item(1)] });
+    expect(field(openItem("Pozycja 1"), "Format wpisu").value).toBe("standard");
+  });
+
+  it("ocena przyjmuje ułamki i zero, domyka do 10, a samo wyjście z pola nie zapisuje", () => {
+    const { writes } = mount({ source: "manual", items: [item(1, { rating: "15" })] });
+    const rating = field(openItem("Pozycja 1"), "Ocena (0–10)");
+    // Strona pisze zapisaną liczbę dosłownie, więc panel też jej nie ukrywa.
+    expect(rating.value).toBe("15");
+    fireEvent.focus(rating);
+    fireEvent.blur(rating);
+    enterNumber(rating, "abc");
+    expect(writes("items")).toEqual([]);
+    for (const typed of ["7.5", "0", "12"]) enterNumber(rating, typed);
+    expect(writes("items").map((items) => (items as Row[])[0].rating)).toEqual([7.5, 0, 10]);
+  });
+
+  it.each([
+    ["zapis dawny", "05.09.2026", "5 wrz 2026"],
+    ["zapis bieżący", "2026-09-05", "5 wrz 2026"],
+    ["nie data", "marzec", "Wybierz datę"],
+  ])("data pozycji: %s w kalendarzu", (_name, date, shown) => {
+    const { written, last } = mount({ source: "manual", items: [item(1, { date })] });
+    const row = openItem("Pozycja 1");
+    // Data, której strona nie pokaże, mówi redakcji dlaczego.
+    expect(within(row).queryAllByText(/Nie rozumiemy daty „marzec”/)).toHaveLength(
+      date === "marzec" ? 1 : 0,
     );
-    fireEvent.click(add as HTMLElement);
-    expect(itemsFrom(calls).at(-1)).toHaveProperty("href", "");
+    const box = within(row).getByText("Data", { selector: "label" }).parentElement as HTMLElement;
+    fireEvent.click(within(box).getByText(shown));
+    expect(written).toEqual([]);
+    fireEvent.click(within(document.body).getByRole("button", { name: /15/ }));
+    expect((last("items") as Row[])[0].date).toMatch(/^\d{4}-\d{2}-15$/);
   });
 
-  it("round-trips editor -> model -> renderer: the read-more button appears", () => {
-    const { calls, container } = renderEditor({ source: "manual", items });
-    const input = container.querySelector('input[placeholder^="/post/"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "/post/raport-2026" } });
+  it("nowa pozycja ma teksty w obu językach, a uszkodzone wpisy nie robią wierszy", () => {
+    const { last } = mount({ source: "manual", items: ["x", null, item(1), item(2)] });
+    expect(itemTitles()).toEqual(["Pozycja 1", "Pozycja 2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
+    expect(last("items")).toEqual([
+      item(1),
+      item(2),
+      item(1, { title_pl: "Nowa pozycja", title_en: "New item" }),
+    ]);
+  });
+
+  it("link wpisany w panelu włącza na stronie „Czytaj więcej”", () => {
+    const { last } = mount({ source: "manual", items: [item(1)] });
+    fireEvent.change(field(openItem("Pozycja 1"), "Link"), { target: { value: "/post/raport" } });
+    const items = toJson(last("items"));
     cleanup();
-
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const rendered = render(
-      <QueryClientProvider client={qc}>
-        <RatedListView
-          c={{ source: "manual", items: toJson(itemsFrom(calls)), showReadMore: true }}
-          lang="pl"
-        />
-      </QueryClientProvider>,
+    renderWithQueryClient(
+      <RatedListView c={{ source: "manual", items, showReadMore: true }} lang="pl" />,
     );
-    const more = rendered.container.querySelector(".rl-more");
-    expect(more).toBeTruthy();
-    expect(more?.getAttribute("href")).toBe("/post/raport-2026");
+    expect(document.querySelector(".rl-more")).toHaveAttribute("href", "/post/raport");
   });
-});
 
-describe("RatedListEditor - ocena tylko dla listy recznej", () => {
-  const ratingCheckbox = () => {
-    const labels = Array.from(document.querySelectorAll("label"));
-    return labels.find(
-      (l) =>
-        l.querySelector('input[type="checkbox"]') && /10|ocen|rating/i.test(l.textContent ?? ""),
+  it("zapis listy liczy się z bieżącej treści widgetu", () => {
+    const current: WidgetContent = { items: [item(1, { author: "Dopisany obok" })] };
+    renderWithQueryClient(
+      <RatedListEditor
+        c={{ source: "manual", items: [item(1)] }}
+        lang="pl"
+        setContent={() => {}}
+        updateContent={(change) => change(current)}
+      />,
     );
-  };
-
-  it("offers the rating toggle for the manual source", () => {
-    renderEditor({ source: "manual", items: [] });
-    expect(ratingCheckbox()).toBeTruthy();
-  });
-
-  it("hides the toggle for the dynamic source and explains why", () => {
-    renderEditor({ source: "dynamic" });
-    expect(ratingCheckbox()).toBeUndefined();
-    // Zamiast martwej kontrolki - jedno zdanie wyjasnienia.
-    expect(screen.getByText(/ocen|rating/i)).toBeTruthy();
-  });
-});
-
-describe("RatedListEditor - domyslne kolumny zgodne z rendererem", () => {
-  /** Desktop / Tablet / Mobile - pola liczbowe sekcji "Columns" po nazwie dostepnej. */
-  const columnInputs = (section: HTMLElement) =>
-    ["Desktop", "Tablet", "Mobile"].map(
-      (name) => (within(section).getByRole("textbox", { name }) as HTMLInputElement).value,
-    );
-
-  it("shows min(desktop, 2) for an unset tablet column count", () => {
-    renderEditor({ source: "manual", items: [], columnsDesktop: 4 });
-    const [desktop, tablet, mobile] = columnInputs(openSection(/Columns/i));
-    expect(desktop).toBe("4");
-    expect(tablet).toBe("2");
-    expect(mobile).toBe("1");
-  });
-
-  it("keeps an explicitly stored tablet column count", () => {
-    renderEditor({ source: "manual", items: [], columnsDesktop: 4, columnsTablet: 3 });
-    expect(columnInputs(openSection(/Columns/i))[1]).toBe("3");
-  });
-
-  it("reads counts stored as strings by older documents", () => {
-    renderEditor({ source: "manual", items: [], columnsDesktop: "3" });
-    const values = columnInputs(openSection(/Columns/i));
-    expect(values[0]).toBe("3");
-    expect(values[1]).toBe("2");
-  });
-});
-
-// ── Tryb DYNAMICZNY: cały panel zapytania ───────────────────────────────────
-//
-// Blok „Query Settings" renderuje się WYŁĄCZNIE dla źródła dynamicznego, więc
-// dla listy recznej (domyslnej) nie istnieje w DOM ani jedno jego pole. To
-// jedenaście kontrolek, ktore razem opisuja zapytanie do bazy - a kazda z nich
-// zapisuje sie pod WLASNY klucz. Pomylka klucza nie wywala panelu: filtr po
-// prostu przestaje dzialac, a redakcja widzi liste, ktora ignoruje ustawienia.
-describe("RatedListEditor - panel zapytania zrodla dynamicznego", () => {
-  const DYNAMIC: WidgetContent = {
-    source: "dynamic",
-    categoriesFilter: "gospodarka",
-    excludeCategories: "sport",
-    tagsFilter: "raport",
-    excludeTags: "archiwum",
-    authorFilter: "Autor Testowy",
-    postIdsFilter: "11111111-1111-1111-1111-111111111111",
-    excludePostIds: "22222222-2222-2222-2222-222222222222",
-    numberOfPosts: 6,
-    postOffset: 2,
-  };
-
-  /** Pole kontrolki spod etykiety `PropField` (etykieta i pole sa rodzenstwem). */
-  const fieldUnder = (label: string, selector = "input"): HTMLInputElement => {
-    const box = screen.getByText(label).parentElement;
-    const field = box?.querySelector<HTMLInputElement>(selector);
-    expect(field, `nie znaleziono pola pod etykieta „${label}”`).toBeTruthy();
-    return field as HTMLInputElement;
-  };
-
-  it("blok zapytania pojawia sie dopiero dla zrodla dynamicznego", () => {
-    const manual = renderEditor({ source: "manual", items: [] });
-    expect(manual.container.textContent).not.toContain("Query Settings");
-    cleanup();
-
-    renderEditor(DYNAMIC);
-    expect(screen.getByText("Query Settings")).toBeTruthy();
-  });
-
-  it.each([
-    ["Categories Filter", "categoriesFilter"],
-    ["Exclude Categories", "excludeCategories"],
-    ["Tags Filter", "tagsFilter"],
-    ["Exclude Tags", "excludeTags"],
-  ])("zdjecie ostatniej pozycji z listy „%s” zapisuje PUSTY filtr", async (label, key) => {
-    const { calls } = renderEditor(DYNAMIC);
-    // Etykiety taksonomii przychodza z bazy - bez nich nie ma czego odznaczyc,
-    // wiec plakietka pojawia sie dopiero po rozwiazaniu zapytania.
-    const box = screen.getByText(label).parentElement as HTMLElement;
-    const chip = await waitFor(() => {
-      const found = box.querySelector<HTMLButtonElement>("span button");
-      expect(found, `brak plakietki wybranej pozycji pod „${label}”`).toBeTruthy();
-      return found as HTMLButtonElement;
-    });
-    fireEvent.click(chip);
-    // Pusty lancuch to „bez filtra". `undefined` zniknelby przy zapisie,
-    // a dokument zostalby ze starym filtrem.
-    expect(calls.filter(([k]) => k === key).at(-1)?.[1]).toBe("");
-  });
-
-  it.each([
-    ["Author Filter (nazwy autorów, csv)", "authorFilter", "Nowa Osoba"],
-    ["Post IDs Filter (UUID, csv)", "postIdsFilter", "33333333-3333-3333-3333-333333333333"],
-    ["Exclude Post IDs (UUID, csv)", "excludePostIds", "44444444-4444-4444-4444-444444444444"],
-  ])("pole „%s” zapisuje sie pod klucz %s", (label, key, value) => {
-    const { calls } = renderEditor(DYNAMIC);
-    fireEvent.change(fieldUnder(label), { target: { value } });
-    expect(calls.at(-1)).toEqual([key, value]);
-  });
-
-  it("liczba wpisow i przesuniecie maja WLASNE wartosci zapasowe", () => {
-    const { calls } = renderEditor(DYNAMIC);
-    const count = fieldUnder("Number of Posts");
-    const offset = fieldUnder("Post Offset");
-    expect(count.value).toBe("6");
-    expect(offset.value).toBe("2");
-
-    fireEvent.focus(count);
-    fireEvent.change(count, { target: { value: "9" } });
-    expect(calls.at(-1)).toEqual(["numberOfPosts", 9]);
-    // Zero wpisow to nie jest lista - pole oddaje minimum, ktore zapytanie
-    // umie zrealizowac (`asNumInRange(…, 1, 50)`), ale dopiero przy wyjsciu
-    // z pola: w trakcie pisania zero jest tylko szkicem.
-    fireEvent.change(count, { target: { value: "0" } });
-    expect(calls.at(-1)).toEqual(["numberOfPosts", 9]);
-    fireEvent.blur(count);
-    expect(calls.at(-1)).toEqual(["numberOfPosts", 1]);
-
-    fireEvent.change(offset, { target: { value: "5" } });
-    expect(calls.at(-1)).toEqual(["postOffset", 5]);
-    // Przesuniecie zero jest POPRAWNE (pierwsza strona) - nie wolno go
-    // podmienic na wartosc domyslna.
-    fireEvent.change(offset, { target: { value: "0" } });
-    expect(calls.at(-1)).toEqual(["postOffset", 0]);
-  });
-});
-
-// ── Brzegi kontrolek liczbowych i suwakow ───────────────────────────────────
-//
-// Zero jest POPRAWNA wartoscia dla polowy tych pol (odstep 0 px, wypelnienie
-// 0 px, przezroczystosc 0, ocena 0) i BLEDNA dla drugiej (0 pozycji na
-// strone). Suwaki zapisuja zero wprost; pola liczbowe ida przez wspolny atom
-// `ClampedNumberInput` z zakresem renderera - zero w zakresie jest zapisem,
-// zero spoza zakresu domyka sie do minimum przy wyjsciu z pola.
-describe("RatedListEditor - wartosci graniczne suwakow i pol liczbowych", () => {
-  it("przezroczystosc numeru zjechana do zera zapisuje ZERO", () => {
-    const { calls, container } = renderEditor({ source: "manual", items: [], numberOpacity: 0.4 });
-    const slider = container.querySelector<HTMLInputElement>('input[type="range"]');
-    if (!slider) throw new Error("test: brak suwaka przezroczystosci");
-    expect(slider.value).toBe("0.4");
-    fireEvent.change(slider, { target: { value: "0" } });
-    // Numer niewidoczny to swiadomy wybor redakcji - podmiana na 0,18
-    // przywracalaby ustawienie, ktore wlasnie zostalo zdjete.
-    expect(calls.at(-1)).toEqual(["numberOpacity", 0]);
-  });
-
-  it("odstep i wypelnienie pozycji zjechane do zera zapisuja ZERO", () => {
-    // Wypelnienie ma zapisana wartosc niezerowa - inaczej suwak juz stoi na
-    // zerze i zdarzenie zmiany w ogole nie dochodzi do panelu.
-    const { calls } = renderEditor({ source: "manual", items: [], itemPaddingPx: 12 });
-    const section = openSection(/Spacing/i);
-    const sliders = Array.from(section.querySelectorAll<HTMLInputElement>('input[type="range"]'));
-    expect(sliders).toHaveLength(2);
-    fireEvent.change(sliders[0], { target: { value: "0" } });
-    expect(calls.at(-1)).toEqual(["itemSpacingPx", 0]);
-    fireEvent.change(sliders[1], { target: { value: "0" } });
-    expect(calls.at(-1)).toEqual(["itemPaddingPx", 0]);
-  });
-
-  it("ocena recznej pozycji wyzerowana zapisuje ZERO, nie dziure", () => {
-    const { calls, container } = renderEditor({
-      source: "manual",
-      items: [{ title_pl: "Pozycja", rating: 4.5 }],
-    });
-    const rating = within(container).getByRole("textbox", {
-      name: "Ocena (0–10)",
-    }) as HTMLInputElement;
-    expect(rating.value).toBe("4.5");
-    fireEvent.change(rating, { target: { value: "0" } });
-    expect(itemsFrom(calls)[0].rating).toBe(0);
-  });
-});
-
-// ── Tryb przewijania: pola zalezne od wybranego trybu ───────────────────────
-//
-// Sekcja „Scrolling Mode" pokazuje ROZNE pole dla kazdego trybu: wysokosc
-// ramki dla przewijania, rozmiar strony dla doladowania, a dla karuzeli
-// i trybu wylaczonego - zadnego. Pole widoczne w zlym trybie zapisuje
-// ustawienie, ktorego renderer w tym trybie nie czyta.
-describe("RatedListEditor - tryb przewijania listy", () => {
-  /** Pola liczbowe sekcji - lista wyboru trybu ma role `combobox`, nie `textbox`. */
-  const numbersIn = (section: HTMLElement) =>
-    within(section).queryAllByRole("textbox") as HTMLInputElement[];
-
-  it.each([
-    ["none", 0],
-    ["carousel", 0],
-    ["scroll", 1],
-    ["loadmore", 1],
-  ])("tryb „%s” pokazuje %i pol dodatkowych", (mode, count) => {
-    renderEditor({ source: "manual", items: [], scrollingMode: mode });
-    expect(numbersIn(openSection(/Scrolling Mode/i))).toHaveLength(count);
-  });
-
-  it("tryb przewijania zapisuje maksymalna wysokosc, a zero domyka sie do 120 px", () => {
-    const { calls } = renderEditor({
-      source: "manual",
-      items: [],
-      scrollingMode: "scroll",
-      scrollMaxHeightPx: 500,
-    });
-    const [height] = numbersIn(openSection(/Scrolling Mode/i));
-    expect(height.value).toBe("500");
-    fireEvent.focus(height);
-    fireEvent.change(height, { target: { value: "720" } });
-    expect(calls.at(-1)).toEqual(["scrollMaxHeightPx", 720]);
-    // Ramka o zerowej wysokosci schowalaby cala liste - pole oddaje minimum
-    // renderera (`asNumInRange(…, 120, 1200)`), a nie zero.
-    fireEvent.change(height, { target: { value: "0" } });
-    fireEvent.blur(height);
-    expect(calls.at(-1)).toEqual(["scrollMaxHeightPx", 120]);
-  });
-
-  it("tryb doladowania zapisuje rozmiar strony, a zero domyka sie do 1", () => {
-    const { calls } = renderEditor({
-      source: "manual",
-      items: [],
-      scrollingMode: "loadmore",
-      pageSize: 8,
-    });
-    const [size] = numbersIn(openSection(/Scrolling Mode/i));
-    expect(size.value).toBe("8");
-    fireEvent.focus(size);
-    fireEvent.change(size, { target: { value: "12" } });
-    expect(calls.at(-1)).toEqual(["pageSize", 12]);
-    fireEvent.change(size, { target: { value: "0" } });
-    fireEvent.blur(size);
-    expect(calls.at(-1)).toEqual(["pageSize", 1]);
+    fireEvent.change(field(openItem("Pozycja 1"), "Link"), { target: { value: "/a" } });
+    expect(current.items).toEqual([item(1, { author: "Dopisany obok", href: "/a" })]);
   });
 });

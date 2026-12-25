@@ -127,6 +127,13 @@ describe("GooglePreferredSourceBadge", () => {
     );
   });
 
+  it("o zawijaniu napisu decyduje odnośnik, więc na telefonie zdanie mieści się w przycisku", () => {
+    render(<GooglePreferredSourceBadge device="mobile" configOverride={cfg()} />);
+    const link = screen.getByRole("link");
+    expect(link).toHaveTextContent("Wskaż nas jako swoje preferowane źródło w Google");
+    expect(link.querySelector(".whitespace-nowrap")).toBeNull();
+  });
+
   it("poprawny szkic przechodzi bez zmian - własny adres i wariant ikonowy zostają", () => {
     render(
       <GooglePreferredSourceBadge

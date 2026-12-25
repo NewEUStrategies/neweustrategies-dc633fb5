@@ -165,7 +165,7 @@ export interface AdvancedSettings {
   layout?: "block" | "inline";
   htmlId?: string;
   // Per-breakpoint widget frame size. `number` = px, "auto" = hug content.
-  // Legacy projects may still use a flat number - read with `pickWidgetSize`.
+  // Legacy projects may still use a flat number - read with `valueOnDevice`.
   width?: ResponsiveValue<WidgetWidth> | number;
   height?: ResponsiveValue<WidgetSize> | number;
   /** Section-only: marks this section as a variant of an A/B experiment. */
