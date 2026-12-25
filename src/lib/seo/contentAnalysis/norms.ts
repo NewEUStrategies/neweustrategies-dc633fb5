@@ -20,7 +20,6 @@ import type { CheckGroup, CheckId, EvidenceLevel, FunnelStage } from "./types";
  * zamiast porównywać wyniki dwóch różnych miar.
  */
 export const ENGINE_VERSION = 1;
-export const SNIPPETS_MAX = 3;
 /** Wynik ogólny przy naruszeniu krytycznym - zawsze poniżej progu „do poprawy". */
 export const CRITICAL_SCORE_CAP = 49;
 
@@ -94,6 +93,13 @@ export const NORMS = {
   genericPer1000Max: 1,
   genericPer1000Hard: 4,
 } as const;
+
+/**
+ * Treści filarowe. Obie granice są umowne: Google mówi, że nie ma idealnej
+ * liczby linków (`links-crawlable`), a o dacie - żeby jej nie odświeżać bez
+ * powodu. Pół roku to sygnał „sprawdź, czy dane są aktualne", nie „zmień datę".
+ */
+export const PILLAR_NORMS = { minInbound: 3, staleDays: 183 } as const;
 
 /**
  * Wskaźnik czytelności zależnie od etapu: tekst dla kogoś, kto dopiero poznaje
@@ -254,6 +260,29 @@ export const CHECKS: Record<CheckId, CheckMeta> = {
   shouting: meta("trust", 1, "official", "googleHelpful"),
   callToAction: meta("trust", 2, "practice", "semrushTactics"),
 };
+
+/** Reguły, których fragmenty stoją w tekście, więc edytor umie je pokazać. */
+export const TEXT_CHECKS: ReadonlySet<CheckId> = new Set([
+  "keyphraseInIntro",
+  "keyphraseInConclusion",
+  "singleH1",
+  "headingHierarchy",
+  "anchorText",
+  "lead",
+  "directAnswers",
+  "quotes",
+  "selfContained",
+  "sentenceLength",
+  "paragraphLength",
+  "sectionLength",
+  "passiveVoice",
+  "sentenceOpenings",
+  "keywordStuffing",
+  "clickbait",
+  "spamPhrases",
+  "genericPhrases",
+  "shouting",
+]);
 
 export type KpiId =
   | "impressions"

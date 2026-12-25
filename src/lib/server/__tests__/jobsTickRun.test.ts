@@ -146,6 +146,7 @@ const fixtures = vi.hoisted(() => ({
     reactivated: 0,
   },
   linkCheck: { postsScanned: 6, linksChecked: 41, broken: 2, archived: 1, alerted: 1 },
+  contentScan: { scanned: 15, due: 40 },
   integrations: { claimed: 7, delivered: 6, failed: 1 },
   semanticIndex: { scanned: 24, embedded: 20 },
   profileIndex: { scanned: 16, embedded: 12, pruned: 5 },
@@ -270,6 +271,11 @@ vi.mock("@/lib/server/jobScheduler.server", () => ({
 vi.mock("@/lib/server/linkCheck.server", () => ({
   runLinkCheckBatch: (admin: unknown, postsLimit: number) =>
     jobs.run("linkCheck", [admin, postsLimit], fixtures.linkCheck),
+}));
+
+vi.mock("@/lib/server/contentScan.server", () => ({
+  runContentScan: (admin: unknown, options: { tenantId: string | null; limit: number }) =>
+    jobs.run("contentScan", [admin, options], fixtures.contentScan),
 }));
 
 vi.mock("@/lib/integrations/dispatch.functions", () => ({
@@ -412,6 +418,7 @@ const FULL_ORDER = [
   "retentionFlow",
   "walletPassRevocations",
   "linkCheck",
+  "contentScan",
   "integrations",
   "semanticIndex",
   "profileIndex",
@@ -441,6 +448,7 @@ const NETWORK_COSTLY = [
   // Google Wallet API (OPS-14) - za wysyłkami, przed skanem linków.
   "walletPassRevocations",
   "linkCheck",
+  "contentScan",
   "integrations",
   "semanticIndex",
   "profileIndex",
@@ -454,6 +462,7 @@ const FIVE_MINUTE_JOBS = [
   "webhookSweep",
   "revenueLifecycle",
   "retentionFlow",
+  "contentScan",
   "semanticIndex",
   "clubScheduler",
 ] as const;
@@ -674,6 +683,7 @@ describe("kolejność jobów jest kontraktem, nie kosmetyką", () => {
       retentionFlow: { abandoned: 5 },
       walletPassRevocations: fixtures.walletPassRevocations,
       linkCheck: fixtures.linkCheck,
+      contentScan: fixtures.contentScan,
       integrations: fixtures.integrations,
       semanticIndex: fixtures.semanticIndex,
       profileIndex: fixtures.profileIndex,
@@ -708,6 +718,7 @@ describe("kolejność jobów jest kontraktem, nie kosmetyką", () => {
       "emailQueue",
       "walletPassRevocations",
       "linkCheck",
+      "contentScan",
       "semanticIndex",
       "profileIndex",
       "clubThreadIndex",
@@ -723,6 +734,8 @@ describe("kolejność jobów jest kontraktem, nie kosmetyką", () => {
     expect(jobs.argsOf("digestDaily")).toEqual(["daily", 50]);
     expect(jobs.argsOf("digestWeekly")).toEqual(["weekly", 50]);
     expect(jobs.argsOf("linkCheck")?.[1]).toBe(6);
+    // Cron obsługuje wszystkich najemców naraz.
+    expect(jobs.argsOf("contentScan")?.[1]).toMatchObject({ tenantId: null, limit: 15 });
     expect(jobs.argsOf("integrations")).toEqual([20]);
     // Bilety: partia 20 co minutę (community-cron bierze 50 co pięć minut).
     expect(jobs.argsOf("eventTicketCodes")?.[0]).toBe(20);

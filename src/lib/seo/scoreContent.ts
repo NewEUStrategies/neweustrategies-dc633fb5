@@ -1,26 +1,38 @@
 // Ocena jednej zapisanej treści - ta sama droga, co w panelu edytora
 // (`analysisInput` + `resolveSerpText`), więc obie dają tę samą liczbę.
 import type { TablesInsert } from "@/integrations/supabase/types";
-import type { LocalizedBlocks } from "@/lib/blocks/types";
-import { parseBuilderDoc } from "@/lib/builder/parse";
-import { activeContent } from "@/lib/content/contentEngine";
-import type { EntityBodyForEdit } from "@/lib/content/entityBodiesForEdit";
 import { analyzeContent, type AnalysisLang } from "@/lib/seo/contentAnalysis";
+import type { ActiveContent } from "@/lib/content/contentEngine";
 import { analysisInput } from "@/lib/seo/contentAnalysis/source";
 import { EMPTY_TARGETS, type ContentTargets } from "@/lib/seo/contentAnalysis/targets";
-import { scoreRow, type ContentKey } from "@/lib/seo/contentScores";
+import { contentKey, scoreRow, type ContentKey } from "@/lib/seo/contentScores";
 import { resolveSerpText } from "@/lib/seo/serpText";
 import { effectiveSiteName, type SeoSettings } from "@/lib/seo/settings";
-import type { ContentRow } from "./contentRows";
+
+type Localized<T> = { pl: T; en: T };
+
+/** Zapisana treść z tym, czego potrzebuje analiza. */
+export interface ScorableContent extends ContentKey {
+  slug: string;
+  homepage: boolean;
+  noindex: boolean;
+  title: Localized<string>;
+  excerpt: Localized<string | null>;
+  seoTitle: Localized<string | null>;
+  seoDescription: Localized<string | null>;
+  takeaways: Localized<readonly string[] | null>;
+  /** Tylko wpisy: strona nie ma autora w układzie. */
+  authorCount?: number;
+  publishedAt: string | null;
+  updatedAt: string;
+}
 
 export interface ScoringContext {
   settings: SeoSettings;
   origin: string | null;
-  /** Cele wszystkich treści obszaru roboczego, po `targetsKey`. */
+  /** Cele wszystkich treści obszaru roboczego, po `contentKey`. */
   targets: ReadonlyMap<string, ContentTargets>;
 }
-
-export const targetsKey = ({ kind, id }: ContentKey): string => `${kind}/${id}`;
 
 /**
  * Inne treści z tą samą frazą. Ocena liczy tylko, czy są, więc wystarczą
@@ -38,42 +50,33 @@ function sharedKeyphrase(
 }
 
 export function scoreContent(
-  row: ContentRow,
-  body: EntityBodyForEdit,
+  row: ScorableContent,
+  content: ActiveContent,
   lang: AnalysisLang,
   { settings, origin, targets }: ScoringContext,
 ): TablesInsert<"content_scores"> {
-  const { kind, slug, noindex, title, fields } = row;
-  const homepage = row.path === "";
-  const serp = resolveSerpText({ ...fields, title, slug, homepage, settings }, lang);
+  const key = contentKey(row);
+  const serp = resolveSerpText({ ...row, settings }, lang);
   const analysis = analyzeContent(
     analysisInput({
       lang,
-      kind,
-      title: title[lang],
+      kind: row.kind,
+      title: row.title[lang],
       serpTitle: serp.title,
       serpDescription: serp.description,
-      slug,
-      homepage,
-      noindex,
-      content: activeContent(
-        {
-          editor: fields.editor,
-          html: { pl: body.content_pl, en: body.content_en },
-          blocks: body.blocks_data as unknown as LocalizedBlocks | null,
-          builder: body.builder_data === null ? null : parseBuilderDoc(body.builder_data),
-        },
-        lang,
-      ),
-      takeaways: fields.takeaways[lang],
-      authorCount: fields.authorCount,
+      slug: row.slug,
+      homepage: row.homepage,
+      noindex: row.noindex,
+      content,
+      takeaways: row.takeaways[lang],
+      authorCount: row.authorCount,
       published: true,
       publishedAt: row.publishedAt,
       updatedAt: row.updatedAt,
       origin,
       brand: effectiveSiteName(settings),
-      targets: targets.get(targetsKey(row)) ?? EMPTY_TARGETS,
-      keyphraseUsedBy: sharedKeyphrase(targetsKey(row), lang, targets),
+      targets: targets.get(key) ?? EMPTY_TARGETS,
+      keyphraseUsedBy: sharedKeyphrase(key, lang, targets),
     }),
   );
   return scoreRow(row, analysis, row.updatedAt);

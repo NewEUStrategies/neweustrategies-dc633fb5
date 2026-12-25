@@ -3,7 +3,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ContentResultsReport } from "@/components/admin/seo/content-results/ContentResultsReport";
-import { useAuth, useRequiredTenant } from "@/hooks/useAuth";
+import { useRequiredTenant } from "@/hooks/useAuth";
 import { adminPageHead } from "@/lib/adminPageHead";
 import { ensureI18n } from "@/lib/i18n-admin-content-results";
 
@@ -17,7 +17,6 @@ function ContentResultsPanel() {
   ensureI18n();
   const { t } = useTranslation();
   const tenantId = useRequiredTenant();
-  const { isAdmin, roles } = useAuth();
   return (
     <div className="space-y-5">
       <div>
@@ -26,7 +25,7 @@ function ContentResultsPanel() {
           {t("adminContentResults.subtitle")}
         </p>
       </div>
-      <ContentResultsReport tenantId={tenantId} canScore={isAdmin || roles.includes("editor")} />
+      <ContentResultsReport tenantId={tenantId} />
     </div>
   );
 }

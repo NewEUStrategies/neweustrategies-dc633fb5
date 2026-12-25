@@ -11,10 +11,8 @@ import { scoreKey, type StoredScore } from "@/lib/seo/contentScores";
 const h = vi.hoisted(() => ({
   isAdmin: true,
   tables: {} as Record<string, Array<Record<string, unknown>>>,
-  bodies: [] as Array<Record<string, unknown>>,
-  bodiesError: null as { message: string } | null,
   scores: new Map() as Map<string, StoredScore> | null,
-  saved: [] as Array<Record<string, unknown>>,
+  scan: vi.fn<() => Promise<{ scanned: number; due: number }>>(),
   metrics: null as SitePageMetrics | null,
 }));
 
@@ -31,30 +29,22 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       from: read,
       rpc: (name: string, args: Record<string, unknown>) => {
-        if (name === "page_full_paths") {
-          const data = (args._page_ids as string[]).map((id) => ({
-            page_id: id,
-            full_path: id === "blog" ? "analizy" : `sciezka/${id}`,
-          }));
-          return Promise.resolve({ data, error: null });
-        }
-        const ids = args._entity_ids as string[];
-        return Promise.resolve({
-          data: h.bodies.filter((b) => ids.includes(b.entity_id as string)),
-          error: h.bodiesError,
-        });
+        if (name !== "page_full_paths") throw new Error(`nieznane RPC ${name}`);
+        const data = (args._page_ids as string[]).map((id) => ({
+          page_id: id,
+          full_path: id === "blog" ? "analizy" : `sciezka/${id}`,
+        }));
+        return Promise.resolve({ data, error: null });
       },
     },
   };
 });
 vi.mock("@/lib/seo/contentMeasurements", () => ({
   contentScoresKey: (tenantId: string) => ["content-scores", tenantId],
+  linkReportKey: (tenantId: string) => ["seo-links", tenantId],
   fetchScoreOverview: () => Promise.resolve(h.scores),
-  saveScores: (rows: Array<Record<string, unknown>>) => {
-    h.saved.push(...rows);
-    return Promise.resolve();
-  },
 }));
+vi.mock("@/lib/seo/contentLinks.functions", () => ({ scanContentNow: h.scan }));
 vi.mock("@/lib/seo/useStaticHomepage", () => ({
   useStaticHomepage: () => ({
     reading: {},
@@ -138,8 +128,7 @@ const metrics = (pages: PageMetrics[]): SitePageMetrics => ({
 });
 const pl = (kind: "post" | "page", id: string) => scoreKey({ kind, id }, "pl");
 
-const show = (canScore = true) =>
-  renderWithQueryClient(<ContentResultsReport tenantId="t-1" canScore={canScore} />);
+const show = () => renderWithQueryClient(<ContentResultsReport tenantId="t-1" />);
 
 beforeEach(async () => {
   await i18n.changeLanguage("pl");
@@ -152,19 +141,13 @@ beforeEach(async () => {
     pages: [row({ id: "home", slug: "main", title_pl: "Strona główna", title_en: "Homepage" })],
     content_seo_targets: [],
   };
-  h.bodies = [
-    { entity_id: "weak", content_pl: `<p>${"Rada przyjęła plan. ".repeat(80)}</p>` },
-    { entity_id: "good", content_pl: `<p>${"Rada przyjęła plan. ".repeat(80)}</p>` },
-    { entity_id: "home", content_pl: "<p>Witamy.</p>", content_en: "<p>Welcome.</p>" },
-  ];
-  h.bodiesError = null;
   h.scores = new Map([
     [pl("post", "weak"), stored(42, { previous: 35 })],
     [pl("post", "good"), stored(91)],
     [pl("page", "home"), stored(70)],
     [scoreKey({ kind: "page", id: "home" }, "en"), stored(70)],
   ]);
-  h.saved = [];
+  h.scan.mockReset();
   h.metrics = metrics([
     page("/analizy/slaby", totals(40, 4000)),
     page("/analizy/dobry", totals(1, 30)),
@@ -226,35 +209,42 @@ describe("lista treści", () => {
 });
 
 describe("ocenianie zaległych", () => {
-  it("ocenia nowe i nieaktualne treści w każdym języku i zapisuje wynik", async () => {
+  it("opróżnia kolejkę porcjami, a potem pokazuje nowe oceny", async () => {
     h.scores = new Map([[pl("post", "good"), stored(91)]]);
+    h.scan.mockResolvedValueOnce({ scanned: 1, due: 2 }).mockImplementationOnce(async () => {
+      h.scores = new Map([
+        [pl("post", "good"), stored(91)],
+        [pl("post", "weak"), stored(42)],
+        [pl("page", "home"), stored(70)],
+        [scoreKey({ kind: "page", id: "home" }, "en"), stored(70)],
+      ]);
+      return { scanned: 1, due: 1 };
+    });
     show();
     expect(await screen.findByText("Treści bez aktualnej oceny: 2")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Oceń teraz" }));
-    await waitFor(() => expect(h.saved).toHaveLength(3));
-    expect(h.saved.map((r) => `${r.entity_id}/${r.lang}`)).toEqual([
-      "weak/pl",
-      "home/pl",
-      "home/en",
-    ]);
-    expect(h.saved[0]).toMatchObject({ content_updated_at: "2025-02-01T00:00:00Z" });
-    expect(h.saved[0].score).toBeGreaterThan(0);
+    expect(await screen.findByText("42")).toBeInTheDocument();
+    expect(h.scan).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Oceń teraz" })).toBeNull();
   });
 
-  it("awaria odczytu treści: komunikat i ponowienie, bez zapisu", async () => {
+  it("porcja bez postępu kończy pracę zamiast pytać serwer bez końca", async () => {
     h.scores = new Map();
-    h.bodiesError = { message: "42501" };
+    h.scan.mockResolvedValue({ scanned: 0, due: 3 });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Oceń teraz" }));
+    expect(await screen.findByRole("button", { name: "Oceń teraz" })).toBeInTheDocument();
+    expect(h.scan).toHaveBeenCalledTimes(1);
+  });
+
+  it("awaria: komunikat i ponowienie", async () => {
+    h.scores = new Map();
+    h.scan.mockRejectedValueOnce(new Error("503")).mockResolvedValue({ scanned: 0, due: 0 });
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Oceń teraz" }));
     expect(await screen.findByText(/Ocenianie się nie powiodło/)).toBeInTheDocument();
-    expect(h.saved).toHaveLength(0);
-  });
-
-  it("autor widzi oceny, ale nie przycisk, który odrzuciłaby baza", async () => {
-    h.scores = new Map();
-    show(false);
-    await screen.findByRole("link", { name: "Słaby, ale widoczny" });
-    expect(screen.queryByRole("button", { name: "Oceń teraz" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /ponów|spróbuj/i }));
+    await waitFor(() => expect(h.scan).toHaveBeenCalledTimes(2));
   });
 });
 

@@ -17,6 +17,7 @@ import { parseScoreOverview, type ContentKey, type StoredScore } from "@/lib/seo
 const NOT_DEPLOYED: ReadonlySet<string> = new Set(["42P01", "PGRST205", "42883", "PGRST202"]);
 
 export const contentScoresKey = (tenantId: string) => ["content-scores", tenantId] as const;
+export const linkReportKey = (tenantId: string) => ["content-link-report", tenantId] as const;
 
 export async function fetchScoreOverview(): Promise<Map<string, StoredScore> | null> {
   const { data, error } = await supabase.rpc("content_score_overview", {

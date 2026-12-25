@@ -245,6 +245,7 @@ const CAPACITY = 10;
 function tickResult(): JobsTickResult {
   return {
     newsletter: { fired: 1, continued: 0, sent: 12 },
+    contentScan: { scanned: 3, due: 3 },
     // Zadania uczestnika F1-F5 (spec B.10): do wymiany przez tory - zaślepki.
     eventParticipantReminders: { claimed: 0, sent: 0, skipped: 0, failed: 0, note: "stub" },
     eventTicketLifecycle: { claimed: 0, sent: 0, skipped: 0, failed: 0, note: "stub" },

@@ -1,70 +1,63 @@
-// Opublikowane wpisy i strony z tym, czego potrzebuje ocena poza samą treścią.
-// Treść (`content_*`, `builder_data`, `blocks_data`) dociąga dopiero ocenianie,
-// partiami - patrz `useScoreBatch.ts`.
+// Opublikowane wpisy i strony z publicznymi adresami, czytane sesją redaktora.
 import { supabase } from "@/integrations/supabase/client";
-import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";
-import { SEO_CONTENT_LIMITS } from "@/lib/seo/seoContentQuery";
 import type { ContentItem } from "@/lib/seo/contentScores";
 
-/** Pola wiersza poza `ContentItem`, z których korzysta analiza. */
-export interface ScoringFields {
-  editor: string | null;
-  excerpt: { pl: string | null; en: string | null };
-  seoTitle: { pl: string | null; en: string | null };
-  seoDescription: { pl: string | null; en: string | null };
-  takeaways: { pl: readonly string[] | null; en: readonly string[] | null };
-  /** Tylko wpisy: strona nie ma autora w układzie. */
-  authorCount?: number;
-}
+/** PostgREST oddaje najwyżej tyle wierszy naraz, więc czytamy stronami do końca. */
+const PAGE = 1000;
 
-export interface ContentRow extends ContentItem {
-  fields: ScoringFields;
-}
+const COLUMNS = "id, slug, title_pl, title_en, published_at, updated_at, seo_noindex";
 
-export interface ContentRows {
-  rows: ContentRow[];
-  /** Liczba w bazie; `null` = baza jej nie podała. */
-  total: number | null;
-}
-
-const SHARED = `id, slug, editor, title_pl, title_en, excerpt_pl, excerpt_en, takeaways_pl, takeaways_en, published_at, updated_at, ${SEO_FIELDS_SELECT}`;
-
-async function fetchPosts(tenantId: string) {
-  const { data, error, count } = await supabase
+async function fetchPosts(tenantId: string, from: number) {
+  const { data, error } = await supabase
     .from("posts")
-    .select(`${SHARED}, author_id, parent_page_id`, { count: "exact" })
+    .select(`${COLUMNS}, parent_page_id`)
     .eq("tenant_id", tenantId)
     .eq("status", "published")
     .is("deleted_at", null)
     .order("published_at", { ascending: false, nullsFirst: false })
-    .limit(SEO_CONTENT_LIMITS.posts);
+    .order("id")
+    .range(from, from + PAGE - 1);
   if (error) throw error;
-  return { data, count };
+  return data;
 }
 
-async function fetchPages(tenantId: string) {
-  const { data, error, count } = await supabase
+async function fetchPages(tenantId: string, from: number) {
+  const { data, error } = await supabase
     .from("pages")
-    .select(SHARED, { count: "exact" })
+    .select(COLUMNS)
     .eq("tenant_id", tenantId)
     .eq("status", "published")
     .is("deleted_at", null)
     .order("menu_order")
-    .limit(SEO_CONTENT_LIMITS.pages);
+    .order("id")
+    .range(from, from + PAGE - 1);
   if (error) throw error;
-  return { data, count };
+  return data;
+}
+
+async function everyRow<T>(fetch: (from: number) => Promise<T[]>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const page = await fetch(rows.length);
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
 }
 
 async function fetchPaths(pageIds: readonly string[]): Promise<Map<string, string>> {
-  if (pageIds.length === 0) return new Map();
-  const { data, error } = await supabase.rpc("page_full_paths", {
-    _page_ids: [...new Set(pageIds)],
-  });
-  if (error) throw error;
-  return new Map(data.map((row) => [row.page_id, row.full_path]));
+  const ids = [...new Set(pageIds)];
+  const paths = new Map<string, string>();
+  for (let from = 0; from < ids.length; from += PAGE) {
+    const { data, error } = await supabase.rpc("page_full_paths", {
+      _page_ids: ids.slice(from, from + PAGE),
+    });
+    if (error) throw error;
+    for (const row of data) paths.set(row.page_id, row.full_path);
+  }
+  return paths;
 }
 
-type SharedRow = Awaited<ReturnType<typeof fetchPages>>["data"][number];
+type SharedRow = Awaited<ReturnType<typeof fetchPages>>[number];
 
 const shared = (row: SharedRow) => ({
   id: row.id,
@@ -75,40 +68,30 @@ const shared = (row: SharedRow) => ({
   noindex: row.seo_noindex ?? false,
 });
 
-const fields = (row: SharedRow): ScoringFields => ({
-  editor: row.editor,
-  excerpt: { pl: row.excerpt_pl, en: row.excerpt_en },
-  seoTitle: { pl: row.seo_title_pl, en: row.seo_title_en },
-  seoDescription: { pl: row.seo_description_pl, en: row.seo_description_en },
-  takeaways: { pl: row.takeaways_pl, en: row.takeaways_en },
-});
-
 export async function fetchContentRows(
   tenantId: string,
   homepageId: string | null,
-): Promise<ContentRows> {
-  const [posts, pages] = await Promise.all([fetchPosts(tenantId), fetchPages(tenantId)]);
-  const paths = await fetchPaths([
-    ...pages.data.map((row) => row.id),
-    ...posts.data.flatMap((row) => row.parent_page_id ?? []),
+): Promise<ContentItem[]> {
+  const [posts, pages] = await Promise.all([
+    everyRow((from) => fetchPosts(tenantId, from)),
+    everyRow((from) => fetchPages(tenantId, from)),
   ]);
-  return {
-    rows: [
-      ...posts.data.map((row): ContentRow => ({
-        kind: "post",
-        ...shared(row),
-        path: [row.parent_page_id && paths.get(row.parent_page_id), row.slug]
-          .filter(Boolean)
-          .join("/"),
-        fields: { ...fields(row), authorCount: row.author_id ? 1 : 0 },
-      })),
-      ...pages.data.map((row): ContentRow => ({
-        kind: "page",
-        ...shared(row),
-        path: row.id === homepageId ? "" : (paths.get(row.id) ?? row.slug),
-        fields: fields(row),
-      })),
-    ],
-    total: posts.count === null || pages.count === null ? null : posts.count + pages.count,
-  };
+  const paths = await fetchPaths([
+    ...pages.map((row) => row.id),
+    ...posts.flatMap((row) => row.parent_page_id ?? []),
+  ]);
+  return [
+    ...posts.map((row): ContentItem => ({
+      kind: "post",
+      ...shared(row),
+      path: [row.parent_page_id && paths.get(row.parent_page_id), row.slug]
+        .filter(Boolean)
+        .join("/"),
+    })),
+    ...pages.map((row): ContentItem => ({
+      kind: "page",
+      ...shared(row),
+      path: row.id === homepageId ? "" : (paths.get(row.id) ?? row.slug),
+    })),
+  ];
 }

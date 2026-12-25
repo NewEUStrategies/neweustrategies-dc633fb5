@@ -52,7 +52,7 @@ const pl = {
     },
     backlog: {
       title: "Treści bez aktualnej oceny: {{n}}",
-      hint: "Nowe, zmienione po ostatniej ocenie albo ocenione starszą wersją reguł.",
+      hint: "Serwis sam ocenia je w ciągu kilku minut od zapisu. Kliknij, jeśli nie chcesz czekać.",
       failed: "Ocenianie się nie powiodło. To, co już policzono, jest zapisane.",
       run: "Oceń teraz",
       stop: "Przerwij",
@@ -66,7 +66,6 @@ const pl = {
       all: "Wszystkie",
       emptyLang: "Nie ma jeszcze opublikowanych treści w tym języku.",
       emptyQueue: "Ta kolejka jest pusta.",
-      truncated: "Lista obejmuje {{shown}} najnowszych treści z {{total}}.",
     },
     queues: {
       improve: {
@@ -188,7 +187,7 @@ const en: typeof pl = {
     },
     backlog: {
       title: "Content without a current score: {{n}}",
-      hint: "New, changed after the last score, or scored with an older version of the rules.",
+      hint: "The site scores them within a few minutes of saving. Click if you do not want to wait.",
       failed: "Scoring failed. What was already calculated is saved.",
       run: "Score now",
       stop: "Stop",
@@ -202,7 +201,6 @@ const en: typeof pl = {
       all: "All",
       emptyLang: "There is no published content in this language yet.",
       emptyQueue: "This queue is empty.",
-      truncated: "The list covers the {{shown}} newest items out of {{total}}.",
     },
     queues: {
       improve: {

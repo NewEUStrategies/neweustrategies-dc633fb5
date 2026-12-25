@@ -28,8 +28,8 @@ import { requireStepUp } from "@/integrations/supabase/require-staff";
 /**
  * Górna granica kandydatów w finalnym `.in("id", ids)`. Powiązania z
  * kategorii i tagów nie mają limitu (do `max_rows` wierszy), a każdy uuid to
- * ~37 znaków w URL GET - popularna kategoria dawała 414 na bramie. Wynik i tak
- * tnie się do `limit` (≤ 20), więc do selecta idą najlepiej punktowani.
+ * ~37 znaków w URL GET - popularna kategoria dawała 414 na bramie. Do selecta
+ * idą więc najlepiej punktowani.
  */
 export const MAX_FINAL_CANDIDATES = 100;
 
@@ -41,12 +41,14 @@ const Input = z.object({
   contentEn: z.string().max(20000).nullable().optional(),
   categoryIds: z.array(z.guid()).max(50).optional(),
   tagIds: z.array(z.guid()).max(200).optional(),
-  limit: z.number().int().min(1).max(20).default(8),
+  limit: z.number().int().min(1).max(MAX_FINAL_CANDIDATES).default(8),
 });
 
 export interface LinkSuggestion {
   id: string;
   slug: string;
+  /** Adres publiczny od `/`, bez języka - link pod sam slug szedłby przez 301. */
+  path: string;
   title_pl: string | null;
   title_en: string | null;
   excerpt_pl: string | null;
@@ -63,7 +65,7 @@ export interface LinkSuggestion {
 export const LINK_SUGGESTIONS_QUERY_FAILED = "E_LINK_SUGGESTIONS_QUERY";
 
 /** Które zapytanie handlera padło - trafia do logu i do treści wyjątku. */
-export type LinkSuggestionsStage = "profile" | "categories" | "tags" | "fts" | "posts";
+export type LinkSuggestionsStage = "profile" | "categories" | "tags" | "fts" | "posts" | "paths";
 
 /**
  * Awaria zapytania handlera. Treść to WYŁĄCZNIE `kod: etap` - komunikat bazy
@@ -240,25 +242,36 @@ export const suggestInternalLinks = createServerFn({ method: "POST" })
       .map(([id]) => id);
     const { data: posts, error: postsError } = await supabase
       .from("posts")
-      .select("id, slug, title_pl, title_en, excerpt_pl, status, tenant_id")
+      .select("id, slug, title_pl, title_en, excerpt_pl, status, tenant_id, parent_page_id")
       .in("id", ids)
       .eq("tenant_id", tenantId)
       .eq("status", "published");
     if (postsError) failQuery("posts", postsError);
 
-    const out: LinkSuggestion[] = (posts ?? []).map((p) => {
-      const s = scores.get(p.id)!;
-      return {
-        id: p.id,
-        slug: p.slug,
-        title_pl: p.title_pl,
-        title_en: p.title_en,
-        excerpt_pl: p.excerpt_pl,
-        score: s.score,
-        reasons: Array.from(s.reasons),
-      };
-    });
+    const ranked = (posts ?? [])
+      .flatMap((post) => {
+        const rank = scores.get(post.id);
+        return rank ? [{ post, rank }] : [];
+      })
+      .sort((a, b) => b.rank.score - a.rank.score)
+      .slice(0, limit);
+    const parentIds = [...new Set(ranked.flatMap(({ post }) => post.parent_page_id ?? []))];
+    const pathsRes = parentIds.length
+      ? await supabase.rpc("page_full_paths", { _page_ids: parentIds })
+      : null;
+    if (pathsRes?.error) failQuery("paths", pathsRes.error);
+    const parentPaths = new Map((pathsRes?.data ?? []).map((row) => [row.page_id, row.full_path]));
 
-    out.sort((a, b) => b.score - a.score);
-    return out.slice(0, limit);
+    return ranked.map(({ post, rank }) => ({
+      id: post.id,
+      slug: post.slug,
+      path: `/${[post.parent_page_id && parentPaths.get(post.parent_page_id), post.slug]
+        .filter(Boolean)
+        .join("/")}`,
+      title_pl: post.title_pl,
+      title_en: post.title_en,
+      excerpt_pl: post.excerpt_pl,
+      score: rank.score,
+      reasons: [...rank.reasons],
+    }));
   });

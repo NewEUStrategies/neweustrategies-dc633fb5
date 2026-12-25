@@ -33,13 +33,11 @@ import {
   type Queue,
   type StoredScore,
 } from "@/lib/seo/contentScores";
-import { DEFAULT_SEO_SETTINGS, SEO_SETTINGS_KEY, SeoSettingsSchema } from "@/lib/seo/settings";
 import { useTenantPublicOrigin } from "@/lib/seo/useTenantPublicOrigin";
-import { useSiteSetting } from "@/lib/useSiteSetting";
 import { ResultsTable, type Sort } from "./ResultsTable";
 import { ScoreBacklog } from "./ScoreBacklog";
 import { useContentResults } from "./useContentResults";
-import { useScoreBatch } from "./useScoreBatch";
+import { useContentScan } from "./useContentScan";
 import { ValidityCard } from "./ValidityCard";
 
 const NO_SCORES: ReadonlyMap<string, StoredScore> = new Map();
@@ -49,14 +47,7 @@ const PAGE_SIZE = 20;
 const sum = (rows: readonly ContentResult[], value: (row: ContentResult) => number): number =>
   rows.reduce((total, row) => total + value(row), 0);
 
-export function ContentResultsReport({
-  tenantId,
-  canScore,
-}: {
-  tenantId: string;
-  /** Zapis ocen wszystkich treści ma w bazie tylko redakcja i administracja. */
-  canScore: boolean;
-}) {
+export function ContentResultsReport({ tenantId }: { tenantId: string }) {
   ensureI18n();
   ensureSearchI18n();
   const { t, i18n } = useTranslation();
@@ -68,20 +59,19 @@ export function ContentResultsReport({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
 
-  const settings = useSiteSetting(SEO_SETTINGS_KEY, DEFAULT_SEO_SETTINGS, SeoSettingsSchema);
   const origin = useTenantPublicOrigin();
   const { content, scores, traffic, trafficState, periods, retryTraffic, retryingTraffic } =
     useContentResults(tenantId, origin, period);
-  const batch = useScoreBatch({ tenantId, settings, origin });
+  const scan = useContentScan(tenantId);
 
-  const rows = content.data?.rows;
+  const rows = content.data;
   const stored = scores.data ?? NO_SCORES;
   const results = useMemo(
     () => (rows ? contentResults(rows, lang, stored, traffic) : []),
     [rows, lang, stored, traffic],
   );
   const pending = useMemo(
-    () => (rows && scores.data ? scoreBacklog(rows, scores.data) : []),
+    () => (rows && scores.data ? scoreBacklog(rows, scores.data) : 0),
     [rows, scores.data],
   );
   const validity = useMemo(
@@ -135,7 +125,6 @@ export function ContentResultsReport({
     (traffic ? { key: "impressions", ascending: false } : { key: "score", ascending: true });
   const sorted = sortResults(visible, sort.key, sort.ascending);
   const shownPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / pageSize)));
-  const hidden = content.data.total === null ? 0 : content.data.total - content.data.rows.length;
 
   return (
     <div className="flex flex-col gap-5">
@@ -230,7 +219,7 @@ export function ContentResultsReport({
           {t("adminContentResults.notDeployed")}
         </p>
       )}
-      {canScore && <ScoreBacklog pending={pending} batch={batch} />}
+      <ScoreBacklog pending={pending} scan={scan} />
 
       <section className="overflow-hidden rounded-[6px] border border-border bg-card">
         <header className="flex flex-col gap-3 border-b border-border px-4 py-3">
@@ -309,14 +298,6 @@ export function ContentResultsReport({
               }}
             />
           </div>
-        )}
-        {hidden > 0 && (
-          <p className="m-0 border-t border-border px-4 py-3 text-xs text-muted-foreground">
-            {t("adminContentResults.list.truncated", {
-              shown: content.data.rows.length,
-              total: content.data.total,
-            })}
-          </p>
         )}
       </section>
 

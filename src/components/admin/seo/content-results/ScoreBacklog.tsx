@@ -1,18 +1,19 @@
 // Molekuła: ile treści czeka na ocenę i przycisk, który je ocenia.
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import type { PendingScore, ScoreBatch } from "./useScoreBatch";
+import type { ContentScan } from "./useContentScan";
 
 export function ScoreBacklog({
   pending,
-  batch,
+  scan,
 }: {
-  pending: readonly PendingScore[];
-  batch: ScoreBatch;
+  /** Ile treści czeka na ocenę. */
+  pending: number;
+  scan: ContentScan;
 }) {
   const { t } = useTranslation();
-  const { progress, failed } = batch;
-  if (!progress && pending.length === 0) return null;
+  const { progress, failed } = scan;
+  if (!progress && pending === 0) return null;
   const percent = progress ? Math.round((progress.done / Math.max(1, progress.total)) * 100) : 0;
   return (
     <div
@@ -21,9 +22,9 @@ export function ScoreBacklog({
     >
       <div className="min-w-0 flex-1 basis-72">
         <p className="m-0 text-sm font-medium">
-          {progress
+          {progress && progress.total > 0
             ? t("adminContentResults.backlog.running", progress)
-            : t("adminContentResults.backlog.title", { n: pending.length })}
+            : t("adminContentResults.backlog.title", { n: pending })}
         </p>
         {progress ? (
           <div
@@ -46,11 +47,11 @@ export function ScoreBacklog({
         )}
       </div>
       {progress ? (
-        <Button type="button" variant="outline" onClick={batch.stop}>
+        <Button type="button" variant="outline" onClick={scan.stop}>
           {t("adminContentResults.backlog.stop")}
         </Button>
       ) : (
-        <Button type="button" onClick={() => batch.run(pending)}>
+        <Button type="button" onClick={scan.run}>
           {t(failed ? "common.retry" : "adminContentResults.backlog.run")}
         </Button>
       )}

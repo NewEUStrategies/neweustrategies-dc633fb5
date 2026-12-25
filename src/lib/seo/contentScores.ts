@@ -27,6 +27,8 @@ export interface ContentKey {
   id: string;
 }
 
+export const contentKey = ({ kind, id }: ContentKey): string => `${kind}/${id}`;
+
 export const scoreKey = ({ kind, id }: ContentKey, lang: AnalysisLang): string =>
   `${kind}/${id}/${lang}`;
 
@@ -278,20 +280,16 @@ export function comparableForValidity(
 
 /* ── Zaległe oceny ───────────────────────────────────────────────────────── */
 
-/** Treści, których ocena w którymś języku nie istnieje albo się zestarzała. */
-export function scoreBacklog<T extends ContentItem>(
-  items: readonly T[],
+/** Ile treści nie ma w którymś języku oceny albo ma ocenę starej wersji. */
+export const scoreBacklog = (
+  items: readonly ContentItem[],
   scores: ReadonlyMap<string, StoredScore>,
-): Array<{ item: T; langs: AnalysisLang[] }> {
-  return items.flatMap((item) => {
-    const langs = (["pl", "en"] as const).filter((lang) => {
-      if (!hasLanguage(item, lang)) return false;
-      const stored = scores.get(scoreKey(item, lang));
-      return !stored || stored.stale;
-    });
-    return langs.length > 0 ? [{ item, langs }] : [];
-  });
-}
+): number =>
+  items.filter((item) =>
+    (["pl", "en"] as const).some(
+      (lang) => hasLanguage(item, lang) && (scores.get(scoreKey(item, lang))?.stale ?? true),
+    ),
+  ).length;
 
 /* ── Sortowanie tabeli ───────────────────────────────────────────────────── */
 

@@ -30,6 +30,7 @@ import type { NewsletterSunsetMailResult } from "@/lib/privacy/newsletterSunsetM
 import { newsletterMeasurementMailScope } from "@/lib/privacy/measurementReconfirm";
 import type { NewsletterMeasurementMailResult } from "@/lib/privacy/measurementReconfirmMail.server";
 import type { ParticipantJobResult } from "@/lib/events/jobs/types";
+import type { ContentScanResult } from "@/lib/server/contentScan.server";
 import { recordJobRun } from "@/lib/server/jobScheduler.server";
 import type { PendingTicketRevocationsResult } from "@/lib/events/ticketRevokedNotify.server";
 import type { WebhookSweepResult } from "@/lib/billing/webhookReplay.server";
@@ -149,6 +150,8 @@ export interface JobsTickResult {
         alerted: number;
       }
     | { error: string };
+  /** Ocena i linki opublikowanych treści; `due` = kolejka przed tą porcją. */
+  contentScan: ContentScanResult | { error: string };
   integrations: { claimed: number; delivered: number; failed: number } | { error: string };
   semanticIndex: { scanned: number; embedded: number; skipped?: string } | { error: string };
   /**
@@ -246,6 +249,9 @@ export interface JobsTickMeta {
 // Wszystkie joby są idempotentne/watermarkowe, więc pominięte wracają w następnym
 // ticku. Uzupełnia to re-claim dostaw integracji utkniętych w 'delivering'.
 const JOBS_TICK_DEADLINE_MS = 25_000;
+/** Porcja oceniania treści: 15 co 5 minut to 180 na godzinę, 4320 na dobę. */
+const CONTENT_SCAN_BATCH = 15;
+const CONTENT_SCAN_WINDOW_MS = 4_000;
 
 /**
  * Deadline drenu poczty w ramach ticku. Kolejka po awarii dostawcy potrafi mieć
@@ -596,6 +602,18 @@ export async function runJobsTick(
         return runLinkCheckBatch(admin, 6);
       })
     : skipped;
+  // Ocena i linki treści zmienionych od ostatniego czytania. Bez sieci, za to
+  // liczy silnik analizy - stąd własny limit czasu porcji.
+  const contentScan = everyNthMinute(5, tickTime)
+    ? await runJobStep(overBudget, async () => {
+        const { runContentScan } = await import("@/lib/server/contentScan.server");
+        return runContentScan(admin, {
+          tenantId: null,
+          limit: CONTENT_SCAN_BATCH,
+          deadlineAt: Date.now() + CONTENT_SCAN_WINDOW_MS,
+        });
+      })
+    : skipped;
   // Dren outboxu integracji (D2): dostawy webhooków płyną cronem.
   const integrations = await runJobStep(overBudget, async () => {
     const { runIntegrationDispatch } = await import("@/lib/integrations/dispatch.functions");
@@ -757,6 +775,7 @@ export async function runJobsTick(
     retentionFlow,
     walletPassRevocations,
     linkCheck,
+    contentScan,
     integrations,
     semanticIndex,
     profileIndex,

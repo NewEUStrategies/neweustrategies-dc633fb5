@@ -1,7 +1,7 @@
 // Wspólne pomiary, z których korzystają wszystkie grupy reguł. Liczone raz na
 // analizę - żadna reguła nie rozbiera treści ponownie.
 import { countWords } from "@/lib/seo/zeroClick";
-import { CHECKS, SNIPPETS_MAX } from "./norms";
+import { CHECKS } from "./norms";
 import { extractOutline } from "./extract";
 import { buildMatcher, type KeyphraseMatcher } from "./keyphrase";
 import { sentences } from "./language";
@@ -146,16 +146,10 @@ export function buildContext(input: AnalysisInput): AnalysisContext {
   };
 }
 
-export function snippet(text: string, max = 90): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > max / 3 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
-
-export const snippets = (list: readonly string[]): string[] =>
-  [...new Set(list.map((s) => snippet(s)).filter(Boolean))].slice(0, SNIPPETS_MAX);
+/** Pełne fragmenty: po nich edytor odszukuje miejsce w tekście. Skraca dopiero ekran. */
+export const snippets = (list: readonly string[]): string[] => [
+  ...new Set(list.map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean)),
+];
 
 type Details<I extends CheckId> = Omit<
   AnalysisCheck,

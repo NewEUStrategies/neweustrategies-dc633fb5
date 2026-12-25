@@ -367,7 +367,7 @@ describe("/admin/seo - układ zakładek", () => {
     );
   });
 
-  it("renderuje WSZYSTKIE sześć zakładek z kluczami i18n", async () => {
+  it("renderuje WSZYSTKIE zakładki z kluczami i18n", async () => {
     await mount("/admin/seo");
     for (const key of [
       "adminSeoHub.tabDashboard",
@@ -375,6 +375,7 @@ describe("/admin/seo - układ zakładek", () => {
       "adminSeoHub.tabSocial",
       "adminSeoHub.tabContent",
       "adminSeoHub.tabResults",
+      "adminSeoHub.tabLinks",
       "adminSeoHub.tabSearchConsole",
     ]) {
       expect(screen.getByText(key)).toBeTruthy();
@@ -390,6 +391,7 @@ describe("/admin/seo - układ zakładek", () => {
       "/admin/seo/social",
       "/admin/seo/content",
       "/admin/seo/results",
+      "/admin/seo/links",
       "/admin/seo/search-console",
     ]);
   });
@@ -404,7 +406,7 @@ describe("/admin/seo - układ zakładek", () => {
 
   it("na podstronie kokpit GAŚNIE - inaczej świeciłby na wszystkich zakładkach", async () => {
     // To jest przedmiot dowodu, nie ozdoba: prefiks "/admin/seo" pasuje do
-    // KAŻDEJ z sześciu ścieżek, więc `startsWith` bez wyjątku dla indeksu
+    // KAŻDEJ z tych ścieżek, więc `startsWith` bez wyjątku dla indeksu
     // zapalałby kokpit zawsze.
     await mount("/admin/seo/social");
     const active = screen

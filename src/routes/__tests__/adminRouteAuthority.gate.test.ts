@@ -678,6 +678,7 @@ const SEO_ROUTES = [
   "admin.seo.index.tsx",
   "admin.seo.content.tsx",
   "admin.seo.results.tsx",
+  "admin.seo.links.tsx",
   "admin.seo.homepage.tsx",
   "admin.seo.social.tsx",
   "admin.seo.search-console.tsx",
@@ -695,6 +696,7 @@ const SEO_READ_ONLY_ROUTES = [
   "admin.seo.index.tsx",
   "admin.seo.content.tsx",
   "admin.seo.results.tsx",
+  "admin.seo.links.tsx",
   "admin.seo.search-console.tsx",
 ];
 
@@ -764,14 +766,18 @@ describe("panel SEO - autorytet dostępu", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("ocenianie treści na /admin/seo/results jest dla ról, którym baza pozwala zapisać ocenę", () => {
-    // Zapis `content_scores` przepuszcza `can_edit_seo_targets`: admin i editor
-    // każdą treść, author tylko własną. Ocena CAŁEJ listy przez autora
-    // odbiłaby się od RLS, więc przycisk dostają dwie pierwsze role.
-    const route = read(`${ROUTES_DIR}/admin.seo.results.tsx`);
-    expect(route).toMatch(/canScore=\{isAdmin \|\| roles\.includes\("editor"\)\}/);
-    const report = read("src/components/admin/seo/content-results/ContentResultsReport.tsx");
-    expect(report).toMatch(/canScore && <ScoreBacklog\b/);
+  it("ocenianie treści i mapa linków są dla całego personelu, bo zapisuje je serwer", () => {
+    // Tabele ocen i linków przyjmują zapis z klucza serwisowego. Rolę sprawdza
+    // `requireStaff`, a najemcę ustala PROFIL wołającego, nigdy ładunek.
+    const server = read("src/lib/seo/contentLinks.functions.ts");
+    const functions = server.split(/\nexport const /).slice(1);
+    expect(functions.length).toBeGreaterThanOrEqual(3);
+    for (const fn of functions) {
+      expect(fn).toMatch(/\.middleware\(\[requireStaff\]\)/);
+      expect(fn).toMatch(/callerScope\(context\.userId\)/);
+    }
+    expect(server).toMatch(/resolveUserTenantId\(supabaseAdmin, userId\)/);
+    expect(server).not.toMatch(/data\.tenantId|tenantId: z\./);
   });
 
   it("akcje zewnętrzne SEO (przesłanie mapy do Google) sprawdzają rolę `admin` w UI i na serwerze", () => {

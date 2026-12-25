@@ -17,7 +17,8 @@ export function useScoreHistory({
   updatedAt,
   ready,
 }: {
-  entity: ContentKey;
+  /** `null` - encja, dla której baza nie prowadzi historii ocen. */
+  entity: ContentKey | null;
   analysis: ContentAnalysis;
   /** `updated_at` zapisanej wersji. */
   updatedAt: string | null;
@@ -26,10 +27,11 @@ export function useScoreHistory({
 }): { score: number; date: string } | null {
   const tenantId = useCurrentTenantId() ?? "";
   const qc = useQueryClient();
-  const { kind, id } = entity;
+  const kind = entity?.kind;
+  const id = entity?.id;
 
   useEffect(() => {
-    if (!ready || !updatedAt || !tenantId) return;
+    if (!ready || !updatedAt || !tenantId || !kind || !id) return;
     const timer = window.setTimeout(() => {
       // Pomiar w tle: brak tabeli albo uprawnienia nie przerywa pracy nad
       // tekstem, a przegląd ocen i tak pokaże tę treść jako nieocenioną.
@@ -44,10 +46,10 @@ export function useScoreHistory({
   const { lang } = analysis;
   const previous = useQuery({
     queryKey: ["content-score-previous", tenantId, kind, id, lang],
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId && entity),
     staleTime: 5 * 60_000,
     retry: false,
-    queryFn: () => fetchPreviousScore({ kind, id }, lang),
+    queryFn: () => (entity ? fetchPreviousScore(entity, lang) : null),
   });
   return previous.data ?? null;
 }

@@ -26,12 +26,14 @@ describe("cel treści", () => {
       synonyms_en: ["army"],
       funnel_stage: "loyalty",
       search_intent: "commercial",
+      pillar: true,
     };
     expect(targetsFromRow(row)).toEqual({
       keyphrase: { pl: "", en: "defence" },
       synonyms: { pl: [], en: ["army"] },
       stage: null,
       intent: "commercial",
+      pillar: true,
     });
     expect(targetsFromRow(null)).toEqual(EMPTY_TARGETS);
   });

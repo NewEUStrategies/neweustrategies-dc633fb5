@@ -181,20 +181,13 @@ describe("porównywalne treści", () => {
 });
 
 describe("zaległe oceny", () => {
-  it("obejmuje brakujące i nieaktualne, osobno dla języka", () => {
+  it("liczy treści z brakującą albo nieaktualną wersją, a nie wersje", () => {
     const both = item("both", { title: { pl: "A", en: "A" } });
-    const backlog = scoreBacklog(
-      [item("done"), both, item("stale"), item("empty")],
-      scoresOf({
-        done: stored(80),
-        both: stored(80),
-        stale: stored(80, { stale: true }),
-        empty: stored(null),
-      }),
-    );
-    expect(backlog.map((b) => [b.item.id, b.langs])).toEqual([
-      ["both", ["en"]],
-      ["stale", ["pl"]],
-    ]);
+    const scores = scoresOf({
+      done: stored(80),
+      stale: stored(80, { stale: true }),
+      empty: stored(null),
+    });
+    expect(scoreBacklog([item("done"), both, item("stale"), item("empty")], scores)).toBe(2);
   });
 });

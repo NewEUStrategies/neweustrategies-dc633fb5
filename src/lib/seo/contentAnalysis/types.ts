@@ -156,7 +156,7 @@ export interface AnalysisCheck {
   /** Wartość odniesienia (np. liczba wszystkich nagłówków). */
   total?: number;
   norm?: CheckNorm;
-  /** Fragmenty treści, których dotyczy uwaga (maks. `SNIPPETS_MAX`). */
+  /** Wszystkie fragmenty treści, których dotyczy uwaga, w pełnym brzmieniu. */
   snippets?: string[];
   /**
    * Naruszenie, którego nie wolno zrównoważyć innymi wynikami (zasady dotyczące

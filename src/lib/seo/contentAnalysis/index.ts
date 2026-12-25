@@ -11,6 +11,7 @@ export {
   READABILITY_NORMS,
   STAGE_KPIS,
   STAGE_WEIGHTS,
+  TEXT_CHECKS,
   type KpiId,
 } from "./norms";
 export * from "./types";

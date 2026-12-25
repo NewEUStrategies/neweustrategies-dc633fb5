@@ -15,6 +15,7 @@
 //   karty społ.     - og:image i podglądy per sieć,
 //   treści          - tabela wszystkich wpisów i stron,
 //   ocena i ruch    - ocena treści obok wyniku w Google i kolejka pracy,
+//   linki           - zepsute linki wewnętrzne i treści, do których nic nie prowadzi,
 //   Search Console  - dane z zewnątrz (zapytania, strony).
 //
 // Trasa jest CZYSTO NAWIGACYJNA i taka ma zostać: bramka autorytetu
@@ -47,6 +48,7 @@ function SeoHubLayout() {
     { to: "/admin/seo/social", label: t("adminSeoHub.tabSocial") },
     { to: "/admin/seo/content", label: t("adminSeoHub.tabContent") },
     { to: "/admin/seo/results", label: t("adminSeoHub.tabResults") },
+    { to: "/admin/seo/links", label: t("adminSeoHub.tabLinks") },
     { to: "/admin/seo/search-console", label: t("adminSeoHub.tabSearchConsole") },
   ];
 
