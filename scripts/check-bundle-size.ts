@@ -2902,8 +2902,10 @@ const FROZEN_BUDGET_KB = {
   // 5628,1, gałąź 5668,5, czyli +40,4 (public +37,9, admin-only +2,5: zgłoszenia
   // wiadomości i termin przechowywania plików w panelu). Zapas 11,5 KB.
   // Po scaleniu z PR #567 (ten sam host, 2026-12-25): baza 09b20e4d 5648,5, gałąź
-  // 5688,9 (+40,4 jak wyżej), czyli 8,9 KB nad progiem. Decyzja właściciela.
-  overall: 5680,
+  // 5688,9 (+40,4 jak wyżej), czyli 8,9 KB nad progiem.
+  // Ratchet 5680 -> 5700 (2026-12-25, PR #569), decyzją właściciela („Tak"):
+  // czat nie urósł, zapas zużył PR #567. Zapas 11,1 KB.
+  overall: 5700,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).
