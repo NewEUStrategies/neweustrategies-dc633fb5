@@ -22,7 +22,7 @@ export const scanContentNow = createServerFn({ method: "POST" })
   .middleware([requireStaff])
   .handler(async ({ context }) => {
     const { admin, tenantId } = await callerScope(context.userId);
-    const { runContentScan } = await import("@/lib/server/contentScan.server");
+    const { runContentScan } = await import("@/lib/seo/contentScan.server");
     return runContentScan(admin, {
       tenantId,
       limit: SCAN_BATCH,
@@ -34,7 +34,7 @@ export const getLinkReport = createServerFn({ method: "GET" })
   .middleware([requireStaff])
   .handler(async ({ context }) => {
     const { admin, tenantId } = await callerScope(context.userId);
-    const { readLinkReport } = await import("@/lib/server/linkReport.server");
+    const { readLinkReport } = await import("@/lib/seo/linkReport.server");
     return readLinkReport(admin, tenantId);
   });
 
@@ -53,7 +53,7 @@ export const getContentLinks = createServerFn({ method: "POST" })
   .validator((input: unknown) => EntityLinksInput.parse(input))
   .handler(async ({ data, context }) => {
     const { admin, tenantId } = await callerScope(context.userId);
-    const { readContentLinks } = await import("@/lib/server/linkReport.server");
+    const { readContentLinks } = await import("@/lib/seo/linkReport.server");
     const { kind, id, ...text } = data;
     return readContentLinks(admin, tenantId, { key: `${kind}/${id}`, ...text });
   });

@@ -19,7 +19,7 @@ import { getRedirectIndexForTenant } from "@/lib/seo/redirects.server";
 import { edgeTtlCache } from "@/lib/ssrCache";
 import { isMigrationPending } from "@/lib/supabase/migrationPending";
 import { readContentInventory } from "./contentInventory.server";
-import { readPagedRows } from "./pagedRows.server";
+import { readPagedRows } from "@/lib/server/pagedRows.server";
 
 type DbClient = SupabaseClient<Database>;
 

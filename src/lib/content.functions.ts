@@ -559,17 +559,15 @@ const PostSaveInput = z.object({
   // podany, serwer odrzuci zapis, jeśli wiersz zmienił się w międzyczasie.
   baseUpdatedAt: z.string().optional(),
 });
+// `export`: typ niewyeksportowany trzymałby schemat w paczce przeglądarki.
+export type PostSave = z.infer<typeof PostSaveInput>;
 
 /**
  * Zapis wpisu - jedna droga dla edytora (`updatePost`) i edycji zbiorczej
  * tytułów i opisów SEO (`bulkUpdateSeo`), więc obie mają te same blokady,
  * migawki, audyt i unieważnienie dokumentów.
  */
-async function savePost(
-  { supabase, userId }: SaveContext,
-  tenantId: string,
-  data: z.infer<typeof PostSaveInput>,
-) {
+async function savePost({ supabase, userId }: SaveContext, tenantId: string, data: PostSave) {
   // Ownership is still enforced on the UPDATE below by RLS; this pre-read
   // exists for the workflow gate + revision snapshot. It must read the body
   // columns (for the snapshot), which are no longer SELECT-able by the
@@ -1308,6 +1306,7 @@ const PageSaveInput = z.object({
   fields: patchSchema(PageCore),
   baseUpdatedAt: z.string().optional(),
 });
+export type PageSave = z.infer<typeof PageSaveInput>;
 
 /**
  * Zapis strony - wspólny dla edytora i edycji zbiorczej SEO, jak `savePost`.
@@ -1317,7 +1316,7 @@ const PageSaveInput = z.object({
 async function savePage(
   { supabase, userId }: SaveContext,
   tenantId: string,
-  data: z.infer<typeof PageSaveInput>,
+  data: PageSave,
   documentPaths?: readonly string[],
 ) {
   // Full pre-update row for the revision snapshot. Body columns (builder_data

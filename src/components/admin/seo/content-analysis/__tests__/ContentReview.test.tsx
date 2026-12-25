@@ -7,7 +7,7 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import type { HtmlEdit } from "@/lib/content/editText";
 import type { AiTextRequest } from "@/lib/seo/aiText.functions";
 import { EMPTY_TARGETS } from "@/lib/seo/contentAnalysis/targets";
-import type { ContentLinks } from "@/lib/server/linkReport.server";
+import type { ContentLinks } from "@/lib/seo/linkReport.server";
 import type { AnalyzedContent } from "../useContentAnalysis";
 
 const h = vi.hoisted(() => ({

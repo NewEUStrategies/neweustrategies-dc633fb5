@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { suggestInternalLinks } from "@/lib/seo/linkSuggestions.functions";
-import type { LinkedItem } from "@/lib/server/linkReport.server";
+import type { LinkedItem } from "@/lib/seo/linkReport.server";
 
 export function LinkSources({ item, lang }: { item: LinkedItem; lang: "pl" | "en" }) {
   const { t } = useTranslation();

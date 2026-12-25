@@ -24,7 +24,7 @@ vi.mock("@/lib/seo/redirects.server", () => ({
       ]),
     ),
 }));
-vi.mock("../publishedPagePaths.server", () => ({
+vi.mock("@/lib/server/publishedPagePaths.server", () => ({
   readPublishedPagePaths: () =>
     Promise.resolve({
       paths: new Map([
@@ -37,7 +37,7 @@ vi.mock("../publishedPagePaths.server", () => ({
       ],
     }),
 }));
-vi.mock("../sitemapEntries.server", () => ({
+vi.mock("@/lib/server/sitemapEntries.server", () => ({
   readHomepageReading: () =>
     Promise.resolve({ homepage_mode: "static_page", homepage_page_id: "home" }),
 }));

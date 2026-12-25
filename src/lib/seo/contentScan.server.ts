@@ -26,9 +26,9 @@ import { internalPath } from "@/lib/seo/linkMap";
 import { scoreContent, type ScoringContext } from "@/lib/seo/scoreContent";
 import { parseSeoSettings } from "@/lib/seo/settings";
 import { isMigrationPending } from "@/lib/supabase/migrationPending";
-import { readPagedRows } from "./pagedRows.server";
-import { readPublishedPagePaths } from "./publishedPagePaths.server";
-import { readHomepageReading } from "./sitemapEntries.server";
+import { readPagedRows } from "@/lib/server/pagedRows.server";
+import { readPublishedPagePaths } from "@/lib/server/publishedPagePaths.server";
+import { readHomepageReading } from "@/lib/server/sitemapEntries.server";
 
 type DbClient = SupabaseClient<Database>;
 

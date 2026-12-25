@@ -32,7 +32,7 @@ zaczyna się druga część: dane.
 | `components/admin/seo/content-analysis/`            | Panel w edytorach                                                                    |
 | `components/admin/seo/search-performance/`          | Kafle, okazje i ruchy wspólne z ekranem `/admin/seo/search-console`                  |
 | `components/admin/seo/content-results/`             | Ekran `/admin/seo/results`: wszystkie treści z oceną i ruchem                        |
-| `lib/server/contentScan.server.ts`                  | Ocena i linki każdej opublikowanej treści liczone na serwerze                        |
+| `lib/seo/contentScan.server.ts`                  | Ocena i linki każdej opublikowanej treści liczone na serwerze                        |
 | `lib/seo/linkMap.ts`, `linkViews.ts`                | Mapa linków wewnętrznych: ekran `/admin/seo/links` i podpowiedzi w edytorze          |
 | `lib/seo/seoBulkEdit.ts`, `seoBulkCsv.ts`           | Edycja wielu tytułów i opisów naraz, eksport i import CSV                            |
 | `lib/seo/entity*.ts`                                | Pola SEO i analiza wydarzeń, kategorii, programów i profili autorów                  |

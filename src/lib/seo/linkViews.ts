@@ -1,5 +1,5 @@
 // Czyste widoki mapy linków: które treści i adresy pokazać w której zakładce.
-import type { LinkedItem, LinkReport } from "@/lib/server/linkReport.server";
+import type { LinkedItem, LinkReport } from "@/lib/seo/linkReport.server";
 import type { LinkIssue } from "./linkMap";
 import { PILLAR_NORMS } from "./contentAnalysis/norms";
 

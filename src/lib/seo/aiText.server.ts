@@ -13,7 +13,12 @@ import {
 import { NORMS, type RewriteCheckId } from "@/lib/seo/contentAnalysis/norms";
 import { SEO_DESCRIPTION_MAX_CHARS, SEO_TITLE_MAX_CHARS } from "@/lib/seo/limits";
 import { serpDescriptionMetric, serpTitleMetric } from "@/lib/seo/serp";
-import { aiApiKey, askForStrings, type AiMessage, type AiMessagePart } from "./aiGateway.server";
+import {
+  aiApiKey,
+  askForStrings,
+  type AiMessage,
+  type AiMessagePart,
+} from "@/lib/server/aiGateway.server";
 import { readContentText } from "./contentScan.server";
 
 type DbClient = SupabaseClient<Database>;

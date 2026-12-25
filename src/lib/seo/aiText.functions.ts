@@ -13,31 +13,33 @@ import { SEO_ENTITY_TYPES } from "./entitySeo";
 export const AI_TEXT_MAX_CHARS = 24_000;
 export const AI_FRAGMENT_MAX_CHARS = 4_000;
 
-const Lang = z.enum(["pl", "en"]);
+// `@__PURE__`: schemat czyta tylko serwer, więc przeglądarka go nie dostaje.
+const Lang = /* @__PURE__ */ (() => z.enum(["pl", "en"]))();
 
-export const AiTextRequestSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.enum(["title", "description"]),
-    lang: Lang,
-    title: z.string().max(500),
-    /** Brak = serwer czyta zapisaną treść wpisu albo strony (edycja zbiorcza). */
-    text: z.string().max(AI_TEXT_MAX_CHARS).optional(),
-    /** Zapisana treść: z jej celów serwer bierze frazę główną. */
-    entity: z
-      .object({ kind: z.enum(["post", "page", ...SEO_ENTITY_TYPES]), id: z.guid() })
-      .optional(),
-  }),
-  z.object({
-    kind: z.literal("rewrite"),
-    lang: Lang,
-    title: z.string().max(500),
-    check: z.enum(REWRITE_CHECKS),
-    fragment: z.string().min(1).max(AI_FRAGMENT_MAX_CHARS),
-    /** Tekst wokół fragmentu, żeby model nie musiał zgadywać, o czym mowa. */
-    context: z.string().max(AI_FRAGMENT_MAX_CHARS),
-  }),
-  z.object({ kind: z.literal("alt"), lang: Lang, src: z.string().min(1).max(2_000) }),
-]);
+export const AiTextRequestSchema = /* @__PURE__ */ (() =>
+  z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.enum(["title", "description"]),
+      lang: Lang,
+      title: z.string().max(500),
+      /** Brak = serwer czyta zapisaną treść wpisu albo strony (edycja zbiorcza). */
+      text: z.string().max(AI_TEXT_MAX_CHARS).optional(),
+      /** Zapisana treść: z jej celów serwer bierze frazę główną. */
+      entity: z
+        .object({ kind: z.enum(["post", "page", ...SEO_ENTITY_TYPES]), id: z.guid() })
+        .optional(),
+    }),
+    z.object({
+      kind: z.literal("rewrite"),
+      lang: Lang,
+      title: z.string().max(500),
+      check: z.enum(REWRITE_CHECKS),
+      fragment: z.string().min(1).max(AI_FRAGMENT_MAX_CHARS),
+      /** Tekst wokół fragmentu, żeby model nie musiał zgadywać, o czym mowa. */
+      context: z.string().max(AI_FRAGMENT_MAX_CHARS),
+    }),
+    z.object({ kind: z.literal("alt"), lang: Lang, src: z.string().min(1).max(2_000) }),
+  ]))();
 export type AiTextRequest = z.infer<typeof AiTextRequestSchema>;
 export type AiSnippetRequest = Extract<AiTextRequest, { kind: "title" | "description" }>;
 
@@ -63,7 +65,7 @@ export const suggestText = createServerFn({ method: "POST" })
     const tenantId = await resolveUserTenantId(supabase, userId);
     const [{ supabaseAdmin }, { answerAiText }] = await Promise.all([
       import("@/integrations/supabase/client.server"),
-      import("@/lib/server/aiText.server"),
+      import("@/lib/seo/aiText.server"),
     ]);
     return answerAiText(supabaseAdmin, tenantId, data);
   });

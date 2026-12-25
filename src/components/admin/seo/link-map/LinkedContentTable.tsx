@@ -7,7 +7,7 @@ import { Star } from "@/lib/lucide-shim";
 import { formatDateShort } from "@/lib/i18n/format";
 import { contentKey } from "@/lib/seo/contentScores";
 import { PILLAR_NORMS } from "@/lib/seo/contentAnalysis/norms";
-import type { LinkedItem } from "@/lib/server/linkReport.server";
+import type { LinkedItem } from "@/lib/seo/linkReport.server";
 import { cn } from "@/lib/utils";
 import { EditorLink } from "./EditorLink";
 import { LinkSources } from "./LinkSources";

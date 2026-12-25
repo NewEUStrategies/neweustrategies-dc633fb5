@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Copy } from "@/lib/lucide-shim";
 import { contentKey } from "@/lib/seo/contentScores";
-import type { LinkedItem } from "@/lib/server/linkReport.server";
+import type { LinkedItem } from "@/lib/seo/linkReport.server";
 import { EditorLink } from "./EditorLink";
 import type { LinkTarget } from "@/lib/seo/linkViews";
 

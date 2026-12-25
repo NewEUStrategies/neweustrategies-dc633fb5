@@ -16,7 +16,7 @@ import {
 vi.mock("@/lib/events/tenantPublicOrigin.server", () => ({
   tenantPublicOrigin: () => Promise.resolve("https://example.com"),
 }));
-vi.mock("../publishedPagePaths.server", () => ({
+vi.mock("@/lib/server/publishedPagePaths.server", () => ({
   readPublishedPagePaths: () =>
     Promise.resolve({
       paths: new Map([["blog", "analizy"]]),

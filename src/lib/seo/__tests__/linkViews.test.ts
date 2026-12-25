@@ -1,7 +1,7 @@
 // Zakładki mapy linków: co jest problemem, a co tylko brakiem linku.
 import { describe, expect, it } from "vitest";
 import type { LinkIssue } from "@/lib/seo/linkMap";
-import type { LinkedItem } from "@/lib/server/linkReport.server";
+import type { LinkedItem } from "@/lib/seo/linkReport.server";
 import { byTarget, countIn, itemsIn, pillarProblems } from "../linkViews";
 
 const item = (id: string, over: Partial<LinkedItem> = {}): LinkedItem => ({

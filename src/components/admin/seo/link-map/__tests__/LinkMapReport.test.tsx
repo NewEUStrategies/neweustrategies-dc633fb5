@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import i18n from "@/lib/i18n";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import type { LinkedItem, LinkReport } from "@/lib/server/linkReport.server";
+import type { LinkedItem, LinkReport } from "@/lib/seo/linkReport.server";
 
 const h = vi.hoisted(() => ({
   report: null as LinkReport | null,

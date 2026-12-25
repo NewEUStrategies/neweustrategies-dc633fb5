@@ -4,9 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { ContentItem } from "@/lib/seo/contentScores";
 import { configuredHomepagePageId } from "@/lib/seo/homepagePage";
-import { readPagedRows } from "./pagedRows.server";
-import { readPublishedPagePaths } from "./publishedPagePaths.server";
-import { readHomepageReading } from "./sitemapEntries.server";
+import { readPagedRows } from "@/lib/server/pagedRows.server";
+import { readPublishedPagePaths } from "@/lib/server/publishedPagePaths.server";
+import { readHomepageReading } from "@/lib/server/sitemapEntries.server";
 
 type DbClient = SupabaseClient<Database>;
 

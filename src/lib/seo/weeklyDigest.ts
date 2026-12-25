@@ -3,7 +3,7 @@
 //
 // BEZ LICZB Z GOOGLE. Panel pokazuje je dopiero po dodatkowym potwierdzeniu
 // tożsamości, więc skrzynka e-mail nie może być drogą dookoła.
-import type { LinkReport } from "@/lib/server/linkReport.server";
+import type { LinkReport } from "@/lib/seo/linkReport.server";
 import type { AnalysisLang } from "./contentAnalysis/types";
 import { DIGEST_MIN_DROP } from "./contentAnalysis/norms";
 import { contentKey, GOOD_SCORE, type ContentItem } from "./contentScores";

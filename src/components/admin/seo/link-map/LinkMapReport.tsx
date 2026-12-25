@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureI18n } from "@/lib/i18n-admin-link-map";
 import { getLinkReport } from "@/lib/seo/contentLinks.functions";
 import { linkReportKey } from "@/lib/seo/contentMeasurements";
-import type { LinkedItem, LinkReport } from "@/lib/server/linkReport.server";
+import type { LinkedItem, LinkReport } from "@/lib/seo/linkReport.server";
 import { BrokenTargets } from "./BrokenTargets";
 import { LinkedContentTable } from "./LinkedContentTable";
 import { byTarget, countIn, itemsIn, VIEWS, type LinkView } from "@/lib/seo/linkViews";

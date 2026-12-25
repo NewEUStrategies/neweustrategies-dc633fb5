@@ -1,5 +1,5 @@
 // Mapa linków wewnętrznych: dokąd prowadzi link z treści i czego nikt nie
-// linkuje. Czyste funkcje - dane czyta serwer (`lib/server/linkReport.server.ts`).
+// linkuje. Czyste funkcje - dane czyta serwer (`lib/seo/linkReport.server.ts`).
 //
 // „NIE SPRAWDZONO" JEST OSOBNĄ ODPOWIEDZIĄ. Adresu trasy z parametrem
 // (`/events/<slug>`) nie da się potwierdzić z samej listy treści, a fałszywy

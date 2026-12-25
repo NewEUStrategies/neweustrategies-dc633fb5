@@ -30,8 +30,8 @@ import type { NewsletterSunsetMailResult } from "@/lib/privacy/newsletterSunsetM
 import { newsletterMeasurementMailScope } from "@/lib/privacy/measurementReconfirm";
 import type { NewsletterMeasurementMailResult } from "@/lib/privacy/measurementReconfirmMail.server";
 import type { ParticipantJobResult } from "@/lib/events/jobs/types";
-import type { ContentScanResult } from "@/lib/server/contentScan.server";
-import type { SeoDigestResult } from "@/lib/server/seoDigest.server";
+import type { ContentScanResult } from "@/lib/seo/contentScan.server";
+import type { SeoDigestResult } from "@/lib/seo/seoDigest.server";
 import { recordJobRun } from "@/lib/server/jobScheduler.server";
 import type { PendingTicketRevocationsResult } from "@/lib/events/ticketRevokedNotify.server";
 import type { WebhookSweepResult } from "@/lib/billing/webhookReplay.server";
@@ -616,7 +616,7 @@ export async function runJobsTick(
   // liczy silnik analizy - stąd własny limit czasu porcji.
   const contentScan = everyNthMinute(5, tickTime)
     ? await runJobStep(overBudget, async () => {
-        const { runContentScan } = await import("@/lib/server/contentScan.server");
+        const { runContentScan } = await import("@/lib/seo/contentScan.server");
         return runContentScan(admin, {
           tenantId: null,
           limit: CONTENT_SCAN_BATCH,
@@ -627,7 +627,7 @@ export async function runJobsTick(
   // Po ocenianiu, żeby poniedziałkowa wiadomość opierała się na świeżych ocenach.
   const seoDigest = everyNthMinute(5, tickTime)
     ? await runJobStep(overBudget, async () => {
-        const { runSeoDigests } = await import("@/lib/server/seoDigest.server");
+        const { runSeoDigests } = await import("@/lib/seo/seoDigest.server");
         return runSeoDigests(admin, Date.now() + SEO_DIGEST_WINDOW_MS);
       })
     : skipped;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LinkedItem, LinkReport } from "@/lib/server/linkReport.server";
+import type { LinkedItem, LinkReport } from "@/lib/seo/linkReport.server";
 import { DIGEST_ROWS, weeklyDigest, type ScoreChange } from "../weeklyDigest";
 
 const NOW = new Date("2026-12-28T07:00:00Z");
