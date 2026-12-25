@@ -98,3 +98,37 @@ describe("lexicon", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("FOG a nazwy własne", () => {
+  it("nazwa instytucji nie podnosi trudności, także na początku zdania", () => {
+    const named =
+      "Komisja Europejska przedstawiła projekt. Rząd pyta Parlament Europejski o zdanie.";
+    const plain = "Bruksela dziś przedstawiła projekt. Rząd pyta wielką izbę o zdanie.";
+    expect(fogPl(sentences(named, "pl"))).toBe(fogPl(sentences(plain, "pl")));
+  });
+
+  it("trudne słowo pospolite na początku zdania dalej się liczy", () => {
+    expect(fogPl(["Konkurencyjność spada."])).toBeGreaterThan(fogPl(["Wielkość spada."]));
+  });
+});
+
+describe("strona bierna i formy bezosobowe", () => {
+  it.each([
+    "Ustawa została przyjęta przez Sejm.",
+    "Projekt jest finansowany przez Komisję.",
+    "Wyniki są publikowane co kwartał.",
+    "Granica jest zamknięta przez policję.",
+    "Wniosek będzie rozpatrzony jutro.",
+    "Traktat podpisano w Lizbonie.",
+    "Przyjęto nowe zasady.",
+  ])("ukryty sprawca: %s", (text) => expect(passiveSentences([text], "pl")).toHaveLength(1));
+
+  it.each([
+    "Granica jest zamknięta od wtorku.",
+    "Minister był zadowolony z wyniku.",
+    "Rada jest złożona z szefów rządów.",
+    "Kraje są zamożne i zadłużone.",
+    "Rano minister odwołał spotkanie.",
+    "Święto przypada w maju.",
+  ])("stan albo cecha: %s", (text) => expect(passiveSentences([text], "pl")).toHaveLength(0));
+});

@@ -352,11 +352,11 @@ export const analysisCopyPl: AnalysisCopy = {
       bad: "Sekcje powyżej {{max}} słów: {{total}}; najdłuższa ma {{value}}.",
     },
     passiveVoice: {
-      title: "Strona bierna",
-      why: "„Decyzja została podjęta” ukrywa, kto ją podjął. W analizie politycznej to często najważniejsza informacja.",
-      fix: "Nazwij sprawcę: „Rada przyjęła” zamiast „zostało przyjęte”.",
-      ok: "Zdań w stronie biernej jest {{value}}%.",
-      bad: "Zdań w stronie biernej jest {{value}}%; cel to najwyżej {{max}}%.",
+      title: "Zdania bez sprawcy",
+      why: "„Decyzja została podjęta” i „podjęto decyzję” ukrywają, kto ją podjął. W analizie politycznej to często najważniejsza informacja.",
+      fix: "Nazwij sprawcę: „Rada przyjęła” zamiast „zostało przyjęte” albo „przyjęto”.",
+      ok: "Zdań w stronie biernej lub bezosobowych jest {{value}}%.",
+      bad: "Zdań w stronie biernej lub bezosobowych jest {{value}}%; cel to najwyżej {{max}}%.",
     },
     transitions: {
       title: "Wyrazy łączące",

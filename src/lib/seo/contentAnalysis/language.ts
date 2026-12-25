@@ -113,18 +113,33 @@ export function syllables(word: string, lang: AnalysisLang): number {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+const CAPITALIZED = /^\p{Lu}/u;
+
+/**
+ * Słowa zdania bez nazw własnych. Pierwsze słowo ma wielką literę zawsze, więc
+ * należy do nazwy dopiero wtedy, gdy następne też ją ma („Komisja Europejska").
+ */
+const commonWords = (list: readonly string[]): string[] =>
+  list.filter(
+    (word, i) => !CAPITALIZED.test(word) || (i === 0 && !CAPITALIZED.test(list[1] ?? "")),
+  );
+
 /**
  * FOG w adaptacji dla polszczyzny (Broda i in., LREC 2014): trudne słowo ma co
  * najmniej 4 sylaby. Wynik ≈ liczba lat nauki potrzebna do zrozumienia tekstu
- * przy pierwszym czytaniu. Skróty wielkimi literami i liczby nie są trudne.
+ * przy pierwszym czytaniu. Jak u Gunninga, nazwy własne nie są trudne: „Komisja
+ * Europejska" to nie decyzja autora, a w tekście o polityce stoi co zdanie.
  */
 export function fogPl(sentenceList: readonly string[]): number {
-  const all = sentenceList.flatMap(words);
-  if (all.length === 0) return 0;
-  const complex = all.filter(
-    (w) => /^\p{L}/u.test(w) && w !== w.toUpperCase() && syllablesPl(w) >= 4,
-  ).length;
-  return round1(0.4 * (all.length / sentenceList.length + (100 * complex) / all.length));
+  const lists = sentenceList.map(words);
+  const total = lists.reduce((sum, list) => sum + list.length, 0);
+  if (total === 0) return 0;
+  const complex = lists.reduce(
+    (sum, list) =>
+      sum + commonWords(list).filter((w) => /^\p{L}/u.test(w) && syllablesPl(w) >= 4).length,
+    0,
+  );
+  return round1(0.4 * (total / sentenceList.length + (100 * complex) / total));
 }
 
 /** Flesch Reading Ease (EN): 206,835 − 1,015·ASL − 84,6·ASW; wyżej = łatwiej. */
@@ -138,15 +153,59 @@ export function fleschEn(sentenceList: readonly string[]): number {
 
 /* ── Strona bierna ───────────────────────────────────────────────────────── */
 
-const PL_AUX = new Set(
+/** Te formy tworzą stronę bierną zawsze: „umowa została podpisana". */
+const PL_EVENT_AUX = new Set(
   (
-    "jest są był była było byli były będzie będą został została zostało zostali zostały zostanie " +
-    "zostaną bywa bywają zostać być"
+    "został została zostało zostali zostały zostanie zostaną zostać zostałby zostałaby zostałoby " +
+    "zostałyby zostaliby bywa bywają bywał bywała bywało bywały"
   ).split(" "),
 );
+const PL_PRESENT_BE = new Set(["jest", "są"]);
+const PL_OTHER_BE = new Set(
+  "był była było byli były będzie będą być byłby byłaby byłoby".split(" "),
+);
+
 /** Imiesłowy bierne; przymiotniki na `-ny` bez `-an/-on/-en` („ważny") nie pasują. */
-const PL_PARTICIPLE = /^\p{L}{2,}(?:an|on|en|ięt|ęt|yt|ut)(?:y|a|e|i|ych|ym|ymi|ą|ej)$/u;
-const PL_NOT_PARTICIPLE = /^(?:zielon|czerwon|wspaniał|pewien|ogromn|komplet)/u;
+const PL_PARTICIPLE = /^\p{L}{2,}(?:an|on|en|ięt|ęt|yt|ut|art)(?:y|a|e|i|ych|ym|ymi|ą|ej)$/u;
+/** Imiesłów czynności powtarzalnej: „jest finansowany" mówi, że ktoś to robi. */
+const PL_ONGOING = /(?:ow|yw|iw)an(?:y|a|e|i)$/u;
+/**
+ * Imiesłowy, które stały się przymiotnikami: opisują stan albo cechę, więc
+ * „granica jest zamknięta" i „minister był zadowolony" nie ukrywają sprawcy.
+ */
+const PL_ADJECTIVAL = new RegExp(
+  "^(?:nie)?(?:" +
+    "zielon|czerwon|szalon|słon|zadowolon|przekonan|zainteresowan|" +
+    "zdecydowan|zaawansowan|skomplikowan|zróżnicowan|zrównoważon|ograniczon|umiarkowan|wyrafinowan|" +
+    "zamknięt|otwart|złożon|zadłużon|znan|uznan|zobowiązan|uprawnion|opart|" +
+    "związan|powiązan|położon|oddalon|zaniepokojon|zaskoczon|rozczarowan|zmęczon|przeznaczon|" +
+    "podzielon|zbliżon|doświadczon|wykształcon|uzależnion|narażon|uprzywilejowan" +
+    ")",
+  "u",
+);
+
+/** Formy bezosobowe: „podpisano", „przyjęto". Sprawcy nie ma tak samo jak w stronie biernej. */
+const PL_IMPERSONAL = /^\p{L}{2,}(?:ano|ono|ęto|yto|uto|arto)$/u;
+const PL_NOT_IMPERSONAL = new Set(
+  "rano siano wiano kolano piano grono łono strono święto koryto".split(" "),
+);
+
+function isPassivePl(tokens: readonly string[]): boolean {
+  if (tokens.some((t) => PL_IMPERSONAL.test(t) && !PL_NOT_IMPERSONAL.has(t))) return true;
+  for (let i = 0; i < tokens.length; i++) {
+    const event = PL_EVENT_AUX.has(tokens[i]);
+    const present = PL_PRESENT_BE.has(tokens[i]);
+    if (!event && !present && !PL_OTHER_BE.has(tokens[i])) continue;
+    const at = tokens.findIndex((t, j) => j > i && j <= i + 3 && PL_PARTICIPLE.test(t));
+    if (at < 0) continue;
+    const participle = tokens[at];
+    // Wskazany sprawca („przez Radę") przesądza sprawę nawet przy „jest zamknięta".
+    if (event || tokens.slice(at + 1, at + 4).includes("przez")) return true;
+    if (PL_ADJECTIVAL.test(participle)) continue;
+    if (!present || PL_ONGOING.test(participle)) return true;
+  }
+  return false;
+}
 
 const EN_AUX = new Set("is are was were be been being gets got".split(" "));
 const EN_IRREGULAR = new Set(
@@ -159,26 +218,20 @@ const EN_IRREGULAR = new Set(
 );
 const EN_NOT_PASSIVE = new Set("need speed indeed hundred red bed interested excited".split(" "));
 
-function isPassive(sentence: string, lang: AnalysisLang): boolean {
-  const tokens = words(sentence).map((w) => w.toLowerCase());
-  const aux = lang === "pl" ? PL_AUX : EN_AUX;
+function isPassiveEn(tokens: readonly string[]): boolean {
   for (let i = 0; i < tokens.length; i++) {
-    if (!aux.has(tokens[i])) continue;
+    if (!EN_AUX.has(tokens[i])) continue;
     for (const next of tokens.slice(i + 1, i + 4)) {
-      if (lang === "pl") {
-        if (PL_PARTICIPLE.test(next) && !PL_NOT_PARTICIPLE.test(next)) return true;
-      } else if (EN_IRREGULAR.has(next)) {
-        return true;
-      } else if (next.length > 4 && next.endsWith("ed") && !EN_NOT_PASSIVE.has(next)) {
-        return true;
-      }
+      if (EN_IRREGULAR.has(next)) return true;
+      if (next.length > 4 && next.endsWith("ed") && !EN_NOT_PASSIVE.has(next)) return true;
     }
   }
   return false;
 }
 
 export function passiveSentences(list: readonly string[], lang: AnalysisLang): string[] {
-  return list.filter((s) => isPassive(s, lang));
+  const isPassive = lang === "pl" ? isPassivePl : isPassiveEn;
+  return list.filter((s) => isPassive(words(s).map((w) => w.toLowerCase())));
 }
 
 /* ── Wyrazy łączące ──────────────────────────────────────────────────────── */
