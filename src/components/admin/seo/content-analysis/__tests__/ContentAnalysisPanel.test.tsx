@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import i18n from "@/lib/i18n";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import type { ContentPerformance } from "@/lib/analytics/gscPerformance.functions";
+import type {
+  ContentPerformance,
+  KeyphraseHistory,
+} from "@/lib/analytics/gscPerformance.functions";
+import { positionWeeks } from "@/lib/analytics/positionHistory";
 import type { SearchTotals } from "@/lib/analytics/gscPerformance";
 import type { ActiveContent } from "@/lib/content/contentEngine";
 import { EMPTY_TARGETS, type ContentTargets } from "@/lib/seo/contentAnalysis/targets";
@@ -25,6 +29,8 @@ const h = vi.hoisted(() => ({
     ReturnType<typeof import("@/lib/seo/contentMeasurements").fetchOutcomes>
   >,
   asked: [] as Array<Record<string, unknown>>,
+  history: null as KeyphraseHistory | null,
+  historyAsked: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("../useContentTargets", () => ({
@@ -59,7 +65,13 @@ vi.mock("@/lib/analytics/gscPerformance.functions", () => ({
     h.asked.push(data);
     return h.performance ? Promise.resolve(h.performance) : Promise.reject(new Error("503"));
   },
+  getKeyphraseHistory: ({ data }: { data: Record<string, unknown> }) => {
+    h.historyAsked.push(data);
+    return Promise.resolve(h.history);
+  },
 }));
+
+vi.mock("@/hooks/useDebouncedValue", () => ({ useDebouncedValue: <T,>(value: T): T => value }));
 
 vi.mock("@/lib/seo/contentMeasurements", () => ({
   contentScoresKey: (tenantId: string) => ["content-scores", tenantId],
@@ -149,6 +161,8 @@ beforeEach(async () => {
   h.change.mockReset();
   h.performance = performance();
   h.asked = [];
+  h.history = null;
+  h.historyAsked = [];
   h.previousScore = null;
   h.saved = [];
   h.changes = null;
@@ -192,7 +206,8 @@ describe("ocena treści", () => {
     expect(expandAll()).toBeGreaterThan(30);
     expect(container.textContent).not.toMatch(/\{\{|adminContentAnalysis|undefined|NaN/);
     openView("Strategia i normy");
-    expect(expandAll()).toBe(3);
+    // Trzy pozostałe etapy lejka i cztery obszary widoczności w odpowiedziach AI.
+    expect(expandAll()).toBe(7);
     expect(container.textContent).not.toMatch(/\{\{|adminContentAnalysis|undefined|NaN/);
   });
 
@@ -254,6 +269,47 @@ describe("wyniki w Google", () => {
     openView("Wyniki w Google");
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(h.asked).toHaveLength(0);
+  });
+
+  it("pozycja na frazę główną: teraz, najlepiej i rok temu, z tabelą tygodni", async () => {
+    h.performance = performance();
+    h.targets = { ...EMPTY_TARGETS, keyphrase: { pl: "strategia UE", en: "" } };
+    const row = (day: string, impressions: number, position: number) => ({
+      keys: ["strategia ue", day],
+      clicks: 2,
+      impressions,
+      ctr: 0.02,
+      position,
+    });
+    h.history = {
+      weeks: positionWeeks([row("2026-01-30", 80, 4.5), row("2025-08-01", 40, 2)], "2026-01-31"),
+      queries: ["strategia ue"],
+    };
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    openView("Wyniki w Google");
+    const heading = await screen.findByText("Pozycja na frazę „strategia UE”");
+    const section = within(heading.closest("section")!);
+    expect(h.historyAsked[0]).toMatchObject({
+      keyphrase: "strategia UE",
+      lang: "pl",
+      market: "all",
+      pageUrl: expect.stringContaining("strategia"),
+    });
+    expect((await section.findByText("Teraz")).nextSibling).toHaveTextContent("4,5");
+    expect(section.getByText("Najlepiej").nextSibling).toHaveTextContent("2,0");
+    // Bez danych sprzed roku pokazujemy kreskę, nie zero.
+    expect(section.getByText("Rok temu").nextSibling).toHaveTextContent("-");
+    fireEvent.click(section.getByRole("button", { name: "Pokaż liczby w tabeli" }));
+    expect(section.getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("bez frazy głównej nie pytamy Google o jej pozycję", async () => {
+    h.performance = performance();
+    h.targets = EMPTY_TARGETS;
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    openView("Wyniki w Google");
+    await screen.findByText("Zapytania");
+    expect(h.historyAsked).toHaveLength(0);
   });
 
   it("awaria Google daje ponowienie", async () => {

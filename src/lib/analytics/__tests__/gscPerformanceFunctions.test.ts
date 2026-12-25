@@ -38,8 +38,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-const { getContentPerformance, getPageMetrics, getSitePerformance, pageFilterExpression } =
-  await import("../gscPerformance.functions");
+const {
+  getContentPerformance,
+  getKeyphraseHistory,
+  getPageMetrics,
+  getSitePerformance,
+  pageFilterExpression,
+} = await import("../gscPerformance.functions");
+type History = Awaited<ReturnType<typeof getKeyphraseHistory>>;
 type Pages = Awaited<ReturnType<typeof getPageMetrics>>;
 type Content = Awaited<ReturnType<typeof getContentPerformance>>;
 type Site = Awaited<ReturnType<typeof getSitePerformance>>;
@@ -99,6 +105,12 @@ const site = (data: object = {}, who = caller()) =>
 const pages = (data: object = {}, who = caller()) =>
   callServerFn<Pages>(getPageMetrics, { data: { siteUrl: SITE, ...data }, ...who });
 
+const history = (data: object = {}, who = caller()) =>
+  callServerFn<History>(getKeyphraseHistory, {
+    data: { siteUrl: SITE, pageUrl: PAGE, lang: "pl", keyphrase: "strategia unii", ...data },
+    ...who,
+  });
+
 /** Zapytanie o zwykłe wyniki wyszukiwania - bez AI i bez Discover. */
 const isSearch = (body: Body) => !body.scope && !body.type;
 
@@ -132,6 +144,7 @@ describe("granice dostępu", () => {
     ["wynik treści", content],
     ["wynik serwisu", site],
     ["ruch stron", pages],
+    ["pozycja na frazę", history],
   ])("%s: redaktor bez roli admina nie dociera do Google", async (_name, read) => {
     await expect(read({}, caller(EDITOR))).rejects.toThrow("Forbidden: admin role required");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -141,6 +154,8 @@ describe("granice dostępu", () => {
     await expect(site({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
     await expect(pages({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
     await expect(content({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
+    await expect(history({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
+    await expect(history({ pageUrl: "https://b.example.org/plan" })).rejects.toThrow();
     await expect(content({ pageUrl: "https://b.example.org/plan" })).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -153,6 +168,35 @@ describe("granice dostępu", () => {
     expect(() => check({ market: "mars" })).toThrow();
     expect(() => check({ pageUrl: "analizy/strategia" })).toThrow();
     expect(() => check({ days: 84, compare: "year" })).not.toThrow();
+  });
+});
+
+describe("pozycja na frazę", () => {
+  it("rok danych jednej strony, a w nich tylko zapytania o tę frazę, także odmienioną", async () => {
+    google((body) => {
+      const day = body.endDate;
+      return {
+        rows: [
+          row(["strategia unii", day], 4, 60, 3),
+          row(["strategie unii", day], 1, 20, 7),
+          row(["pogoda warszawa", day], 9, 900, 1),
+        ],
+      };
+    });
+    const result = await history({ market: "pl" });
+    const [body] = bodies();
+    expect(bodies()).toHaveLength(1);
+    expect(body.dimensions).toEqual(["query", "date"]);
+    expect(Date.parse(body.endDate) - Date.parse(body.startDate)).toBe(363 * 86_400_000);
+    expect(JSON.stringify(body.dimensionFilterGroups)).toContain("strategia");
+    expect(JSON.stringify(body.dimensionFilterGroups)).toContain("POL");
+    expect(result?.queries).toEqual(["strategia unii", "strategie unii"]);
+    expect(result?.weeks.at(-1)).toMatchObject({ impressions: 80, position: 4 });
+  });
+
+  it("brak połączenia z Search Console to `null`, a nie pusta historia", async () => {
+    vi.stubEnv("GOOGLE_SEARCH_CONSOLE_API_KEY", "");
+    expect(await history()).toBeNull();
   });
 });
 

@@ -168,6 +168,16 @@ export function analyticsGscContentKey(
   return [...analyticsTenantKey(tenantId), "gsc", "content", ...scope];
 }
 
+/** Pozycja strony na jedną frazę w ciągu roku (`getKeyphraseHistory`). */
+export function analyticsGscHistoryKey(
+  tenantId: string,
+  request: { siteUrl: string; pageUrl: string; market: string; lang: string; keyphrase: string },
+): readonly unknown[] {
+  const { siteUrl, pageUrl, market, lang, keyphrase } = request;
+  const scope = [siteUrl, pageUrl, market, lang, keyphrase];
+  return [...analyticsTenantKey(tenantId), "gsc", "history", ...scope];
+}
+
 /** Wynik całego serwisu z listą okazji (`getSitePerformance`). */
 export function analyticsGscSiteKey(
   tenantId: string,

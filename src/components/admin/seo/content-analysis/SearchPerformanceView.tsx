@@ -23,6 +23,7 @@ import {
   FOCUS_QUERIES_MAX,
   propertyFor,
   type DiagnosisTone,
+  type Market,
 } from "@/lib/analytics/gscPerformance";
 import { analyticsGscContentKey, analyticsGscSitesKey } from "@/lib/analytics/queryKeys";
 import { ensureI18n } from "@/lib/i18n-admin-search-performance";
@@ -32,6 +33,7 @@ import { buildMatcher, matches } from "@/lib/seo/contentAnalysis/keyphrase";
 import { useCurrentTenantId } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { ChangeEffectSection } from "./ChangeEffectSection";
+import { KeyphraseHistory } from "./KeyphraseHistory";
 import { OutcomesSection } from "./OutcomesSection";
 
 interface Props {
@@ -131,7 +133,7 @@ function Performance(props: Props & { pageUrl: string }) {
           onRetry={() => void report.refetch()}
         />
       ) : report.data ? (
-        <Report {...props} data={report.data} />
+        <Report {...props} siteUrl={siteUrl} market={period.market} data={report.data} />
       ) : (
         <Note>{t("adminSearchPerformance.loading")}</Note>
       )}
@@ -142,12 +144,18 @@ function Performance(props: Props & { pageUrl: string }) {
 
 function Report({
   data,
+  siteUrl,
+  pageUrl,
+  market,
   entity,
   publishedAt,
   lang,
   keyphrase,
   onKeyphrase,
-}: { data: ContentPerformance } & Omit<Props, "pageUrl" | "published" | "words">) {
+}: { data: ContentPerformance; siteUrl: string; pageUrl: string; market: Market } & Omit<
+  Props,
+  "pageUrl" | "published" | "words"
+>) {
   const { t } = useTranslation();
   const { totals, ai, discover, shared, daily } = data;
   return (
@@ -185,6 +193,7 @@ function Report({
           endDate={data.periods.current.endDate}
         />
       )}
+      <KeyphraseHistory {...{ siteUrl, pageUrl, market, lang, keyphrase }} />
       <Queries data={data} lang={lang} keyphrase={keyphrase} onKeyphrase={onKeyphrase} />
       {shared.length > 0 && (
         <section>

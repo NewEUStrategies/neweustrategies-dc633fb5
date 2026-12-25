@@ -42,6 +42,15 @@ import {
   type SearchTotals,
   type SharedQuery,
 } from "@/lib/analytics/gscPerformance";
+import { HISTORY_WEEKS, positionWeeks, type PositionWeek } from "@/lib/analytics/positionHistory";
+import { buildMatcher, matches } from "@/lib/seo/contentAnalysis/keyphrase";
+
+/**
+ * Najwięcej, ile oddaje jedno zapytanie. API sortuje wiersze od najczęściej
+ * klikanych, więc niższy limit ucinałby najpierw zapytania bez kliknięć - czyli
+ * dokładnie te, które są okazją.
+ */
+const ROWS_MAX = 25_000;
 
 type Dimension = "query" | "page" | "date" | "brandedClassification";
 
@@ -280,6 +289,67 @@ async function readContent(
   };
 }
 
+/* ── Pozycja na frazę w czasie ───────────────────────────────────────────── */
+
+const historyInput = z.object({
+  siteUrl: periodInput.siteUrl,
+  market: periodInput.market,
+  pageUrl: contentInput.shape.pageUrl,
+  lang: z.enum(["pl", "en"]),
+  keyphrase: z.string().trim().min(1).max(200),
+});
+
+export interface KeyphraseHistory {
+  weeks: PositionWeek[];
+  /** Zapytania uznane za tę frazę - z odmianą i innym szykiem słów. */
+  queries: string[];
+}
+
+/** `null` - brak połączenia z Search Console. */
+export const getKeyphraseHistory = createServerFn({ method: "POST" })
+  .middleware([requireStepUp])
+  .validator((i: unknown) => historyInput.parse(i))
+  .handler(async ({ data, context }): Promise<KeyphraseHistory | null> => {
+    const ctx: GatewayCtx = context;
+    // Bramka roli - zakresu danych pilnują dwa `assertSiteUrlBelongsToTenant` niżej.
+    await requireAnalyticsAdmin(ctx);
+    const { assertSiteUrlBelongsToTenant } = await import("@/lib/server/tenant.server");
+    const tenantId = await callerTenantId(ctx);
+    await assertSiteUrlBelongsToTenant(data.siteUrl, tenantId);
+    await assertSiteUrlBelongsToTenant(data.pageUrl, tenantId);
+
+    const { siteUrl, pageUrl, market, lang, keyphrase } = data;
+    const { endDate } = comparisonPeriods(28, "previous", new Date()).current;
+    try {
+      return await cachedReport(
+        ["history", tenantId, siteUrl, pageUrl, market, lang, keyphrase, endDate],
+        async () => {
+          const rows = await report(siteUrl, lastDays(endDate, HISTORY_WEEKS * 7), {
+            dimensions: ["query", "date"],
+            filters: [
+              {
+                dimension: "page",
+                operator: "includingRegex",
+                expression: pageFilterExpression(pageUrl),
+              },
+            ],
+            market,
+            rowLimit: ROWS_MAX,
+          });
+          const matcher = buildMatcher(lang, [keyphrase]);
+          const own = rows.filter(({ keys }) => matcher && matches(matcher, keys[0] ?? ""));
+          return {
+            weeks: positionWeeks(own, endDate),
+            queries: [...new Set(own.map(({ keys }) => keys[0]))],
+          };
+        },
+      );
+    } catch (e) {
+      if (!isGscNotConfigured(e)) throw e;
+      return null;
+    }
+  });
+
 /* ── Cały serwis ─────────────────────────────────────────────────────────── */
 
 const siteInput = z.object(periodInput);
@@ -300,12 +370,6 @@ export interface SitePerformance {
   discoverPages: PageTotals[];
 }
 
-/**
- * Najwięcej, ile oddaje jedno zapytanie. API sortuje wiersze od najczęściej
- * klikanych, więc niższy limit ucinałby najpierw zapytania bez kliknięć - czyli
- * dokładnie te, które są okazją.
- */
-const ROWS_MAX = 25_000;
 const SITE_PAGES = 5000;
 /** Tyle stron mieści się na ekranie; pełną listę daje przegląd treści. */
 const SOURCE_PAGES = 20;

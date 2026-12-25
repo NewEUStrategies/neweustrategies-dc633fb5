@@ -67,6 +67,18 @@ const pl = {
     noise: "zmiana w granicach przypadku",
     aiHint: "Przeglądy AI i tryb AI. Google nie podaje dla nich pozycji ani zapytań.",
     aiUnavailable: "Google nie udostępnia raportu AI dla tej właściwości.",
+    history: {
+      title: "Pozycja na frazę „{{phrase}}”",
+      hint: "Średnia pozycja tej strony w Google, tydzień po tygodniu przez rok. Wyżej na wykresie znaczy bliżej pierwszego miejsca, a przerywana linia to koniec pierwszej strony wyników.",
+      help: "Liczymy też odmianę i inny szyk słów frazy. Przerwa w linii oznacza tydzień bez wyświetleń. Google ukrywa rzadkie zapytania, więc mała liczba wyświetleń może dać skoki.",
+      now: "Teraz",
+      nowHint: "średnia z 4 tygodni",
+      best: "Najlepiej",
+      yearAgo: "Rok temu",
+      empty:
+        "Google nie pokazał tej strony na tę frazę w ostatnim roku albo ukrył zbyt rzadkie zapytania.",
+      queries: "Zapytania w tej linii ({{n}})",
+    },
     weekly: {
       title: "{{metric}} tydzień po tygodniu",
       max: "najwięcej: {{value}}",
@@ -192,6 +204,18 @@ const en: typeof pl = {
     noise: "change within chance",
     aiHint: "AI Overviews and AI Mode. Google gives no position or queries for them.",
     aiUnavailable: "Google does not provide the AI report for this property.",
+    history: {
+      title: "Position for “{{phrase}}”",
+      hint: "This page's average position in Google, week by week for a year. Higher on the chart means closer to first place; the dashed line is the end of the first results page.",
+      help: "Inflected forms and other word orders of the keyphrase count too. A gap in the line is a week without impressions. Google hides rare queries, so few impressions can cause jumps.",
+      now: "Now",
+      nowHint: "4-week average",
+      best: "Best",
+      yearAgo: "A year ago",
+      empty:
+        "Google did not show this page for this keyphrase in the last year, or hid queries that are too rare.",
+      queries: "Queries in this line ({{n}})",
+    },
     weekly: {
       title: "{{metric}} week by week",
       max: "highest: {{value}}",
