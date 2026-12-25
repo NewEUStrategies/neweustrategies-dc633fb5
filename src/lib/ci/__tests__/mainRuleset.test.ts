@@ -154,14 +154,36 @@ describe("workflowChecks", () => {
     );
   });
 
-  it("prawdziwe workflowy: CI i E2E jadą na PR-ach, pomiar widgetów CMS nie", () => {
-    const byFile = new Map(realContext().workflows.map((w) => [w.file, w]));
-    expect(byFile.get("ci.yml")).toMatchObject({ pullRequest: true });
-    expect(byFile.get("ci.yml")?.checks).toContain("Required release checks");
-    // `changes` to klasyfikator lekkiej ścieżki dla dokumentacji (2026-12-03),
-    // nie wymagany status.
-    expect(byFile.get("e2e.yml")?.checks).toEqual(["changes", "e2e", "e2e-seeded"]);
-    expect(byFile.get("cms-widget-performance.yml")?.pullRequest).toBe(false);
+  it("nazwa z warunkiem: obie możliwe nazwy, bez napisów porównywanych w warunku", () => {
+    const yaml = [
+      "on: [pull_request]",
+      "jobs:",
+      "  a:",
+      "    name: ${{ needs.x.result == 'success' && 'e2e' || 'E2E nie ruszyło' }}",
+      "  b:",
+      "    name: ${{ needs.x.result != 'skipped' && matrix.check || 'inna' }}",
+    ].join("\n");
+    expect(workflowChecks("ci.yml", yaml).checks).toEqual(["e2e", "E2E nie ruszyło", "inna"]);
+  });
+
+  it("wymagane statusy raportuje WYŁĄCZNIE pełne CI; szybka kontrola ich nie udaje", () => {
+    const workflows = realContext().workflows;
+    const required = ["Required release checks", "e2e", "e2e-seeded"];
+    for (const name of required)
+      expect(
+        workflows.filter((w) => w.checks.includes(name)).map((w) => w.file),
+        name,
+      ).toEqual(["ci.yml"]);
+    const quick = workflows.find((w) => w.file === "szybka-kontrola.yml");
+    expect(quick).toMatchObject({ pullRequest: true });
+    expect(quick?.checks).toContain("Szybka kontrola");
+    // Na PR-ach jadą tylko te dwa workflowy - pomiary i harmonogramy nie.
+    expect(
+      workflows
+        .filter((w) => w.pullRequest)
+        .map((w) => w.file)
+        .sort(),
+    ).toEqual(["ci.yml", "szybka-kontrola.yml"]);
   });
 });
 

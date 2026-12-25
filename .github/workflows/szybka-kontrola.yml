@@ -1,0 +1,58 @@
+name: Szybka kontrola
+
+# Jedyne, co jedzie po pushu do gotowego PR-a: formatowanie, lint i tanie bramki
+# statyczne, najwyżej 10 minut. Wersja robocza nie uruchamia niczego.
+#
+# TO NIE JEST WYNIK PEŁNEGO CI i nie może go udawać: ten workflow nie używa nazw
+# `Required release checks`, `e2e` ani `e2e-seeded`. Pełne CI uruchamia etykieta
+# `pelne-ci`, dodana raz, przed scaleniem (ci.yml).
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: szybka-kontrola-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Szybka kontrola
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        id: setup
+      # Bramki przed lintem: trwają sekundy.
+      - name: Static gates
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MIGRATION_IMMUTABILITY_REQUIRE_BASE: "1"
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          MIGRATION_IMMUTABILITY_BASE="$BASE_SHA" bun run verify:static --keep-going --skip format:check
+      - uses: ./.github/actions/format-lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+
+  # Nowy push unieważnia pełne CI: etykieta znika, więc kolejne pełne CI wymaga
+  # świadomego dodania jej jeszcze raz. Bez checkoutu - kod PR-a nie widzi tokenu
+  # z prawem zapisu.
+  drop-label:
+    name: Zdejmij etykietę pelne-ci
+    if: ${{ github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'pelne-ci') }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Remove the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/pelne-ci" --silent
+          echo "::notice title=Pełne CI::Nowy push unieważnił wynik. Dodaj etykietę pelne-ci ponownie, gdy PR będzie gotowy do scalenia."

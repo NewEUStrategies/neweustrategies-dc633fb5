@@ -1,0 +1,39 @@
+name: Prettier i ESLint
+description: Formatowanie i lint całego repozytorium z pamięcią podręczną opartą na treści plików
+
+# Wspólne dla „Szybkiej kontroli" i pełnego CI. Obie pamięci podręczne porównują
+# TREŚĆ pliku, wersję narzędzia i konfigurację, więc zmieniony plik zawsze jest
+# sprawdzany od nowa. Reguły ESLinta nie używają typów (wynik pliku nie zależy od
+# innych plików) - gdyby to się zmieniło, pamięć podręczną ESLinta trzeba usunąć.
+#
+# `prettier/prettier` jest w tym kroku wyłączone w ESLincie, bo dokładnie to samo
+# sprawdza krok wyżej na szerszym zbiorze plików.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the formatter and linter cache
+      uses: actions/cache/restore@v6
+      with:
+        path: node_modules/.cache/format-lint
+        key: format-lint-${{ hashFiles('bun.lock', 'eslint.config.js', '.prettierrc', '.prettierignore', '.node-version') }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: format-lint-${{ hashFiles('bun.lock', 'eslint.config.js', '.prettierrc', '.prettierignore', '.node-version') }}-
+
+    - name: Format (prettier)
+      id: format
+      shell: bash
+      run: bun run format:check:cached
+
+    # Jedzie także po czerwonym formatowaniu: jeden przebieg pokazuje oba wyniki.
+    - name: Lint
+      if: ${{ !cancelled() && steps.format.outcome != 'skipped' }}
+      shell: bash
+      run: bun run lint:cached
+
+    # Zapis także po czerwieni: następny push sprawdza wtedy tylko poprawione pliki.
+    - name: Save the formatter and linter cache
+      if: ${{ !cancelled() && steps.format.outcome != 'skipped' }}
+      uses: actions/cache/save@v6
+      with:
+        path: node_modules/.cache/format-lint
+        key: format-lint-${{ hashFiles('bun.lock', 'eslint.config.js', '.prettierrc', '.prettierignore', '.node-version') }}-${{ github.run_id }}-${{ github.run_attempt }}
