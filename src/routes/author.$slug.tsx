@@ -51,7 +51,7 @@ import { podcastsByProfileQueryOptions } from "@/lib/queries/podcastsByProfile";
 import { PodcastEpisodeStrip } from "@/components/podcast/PodcastEpisodeStrip";
 import { getRequestUrl } from "@/lib/seo/request";
 import { activeLang } from "@/lib/seo/head";
-import { buildContentHead, SITE_CANONICAL_ORIGIN, splitUrl } from "@/lib/seo/meta";
+import { buildContentHead, personId, SITE_CANONICAL_ORIGIN, splitUrl } from "@/lib/seo/meta";
 import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { withOgVersion, ogVersionFromIso } from "@/lib/seo/ogImage";
 import {
@@ -370,6 +370,7 @@ export const Route = createFileRoute("/author/$slug")({
     const personLd: Record<string, unknown> = {
       "@context": "https://schema.org",
       "@type": "Person",
+      ...(expert?.slug ? { "@id": personId(splitUrl(url).origin, expert.slug) } : {}),
       name,
       ...(firstName ? { givenName: firstName } : {}),
       ...(lastName ? { familyName: lastName } : {}),

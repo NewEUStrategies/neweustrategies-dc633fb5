@@ -91,7 +91,7 @@ import { builderContentHeroPreloads, lcpPreloadLinkHeaderValue } from "@/lib/bui
 import { usePreloadLcpImages } from "@/lib/builder/aboveFold";
 import { isSsrRequest } from "@/lib/ssr/isSsrRequest";
 import { rememberHeroPreloads, useHeroPreloads } from "@/lib/builder/heroPreloadStore";
-import { citationMetaTags } from "@/lib/seo/citations";
+import { authorFullName, citationMetaTags } from "@/lib/seo/citations";
 import type { CitationAuthor } from "@/lib/citations/format";
 import { CitationBox } from "@/components/post/CitationBox";
 import { PrintBriefHeader } from "@/components/post/PrintBriefHeader";
@@ -1021,6 +1021,12 @@ export const Route = createFileRoute("/$")({
     const sectionCrumb = isPost
       ? parentCrumbs[parentCrumbs.length - 1]
       : parentCrumbs[parentCrumbs.length - 2];
+    const postAuthors = (loaderData.kind === "post" ? loaderData.authors : []).map((a) => ({
+      firstName: a.first_name,
+      lastName: a.last_name,
+      displayName: a.display_name,
+      slug: a.slug,
+    }));
     const jsonLd = buildArticleJsonLd({
       url,
       lang,
@@ -1030,6 +1036,10 @@ export const Route = createFileRoute("/$")({
       image,
       publishedAt: it.published_at,
       modifiedAt: it.updated_at,
+      authors: postAuthors.flatMap((a) => {
+        const name = authorFullName(a);
+        return name ? [{ name, slug: a.slug }] : [];
+      }),
       gated: isGatedMode(loaderData.access?.mode),
       section: sectionCrumb
         ? lang === "en"
@@ -1067,11 +1077,7 @@ export const Route = createFileRoute("/$")({
       loaderData.kind === "post"
         ? citationMetaTags({
             title,
-            authors: (loaderData.authors ?? []).map((a) => ({
-              firstName: a.first_name,
-              lastName: a.last_name,
-              displayName: a.display_name,
-            })),
+            authors: postAuthors,
             publishedAt: it.published_at,
             siteName: SITE_NAME,
             language: lang,
