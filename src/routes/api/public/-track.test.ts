@@ -300,6 +300,20 @@ describe("walidacja wejścia", () => {
     expect(insertedRows()[0]).toMatchObject({ event_type: type, event_name: type });
   });
 
+  it.each([
+    ["form_submit", "form"],
+    ["strategy_click", "strategy"],
+  ])("konwersja `%s` trafia do bazy razem ze swoją encją", async (name, entity) => {
+    await postOne({ type: "conversion", name, entity_type: entity, entity_id: "e-1" });
+
+    expect(insertedRows()[0]).toMatchObject({
+      event_type: "conversion",
+      event_name: name,
+      entity_type: entity,
+      entity_id: "e-1",
+    });
+  });
+
   it("bramka klubu (`club`) jest dozwoloną encją zdarzenia paywalla", async () => {
     await postOne({
       type: "paywall_view",
