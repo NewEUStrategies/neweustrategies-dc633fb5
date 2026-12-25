@@ -23,6 +23,88 @@ export const analysisCopyPl: AnalysisCopy = {
       hint: "Spam, przynęty na kliknięcia, tekst-wypełniacz, wezwanie do działania.",
     },
   },
+  visibility: {
+    title: "Gdy odpowiedzi AI pomijają Twoją treść",
+    intro:
+      "Przyczyna leży zwykle w jednym z czterech obszarów. Sprawdzaj je po kolei i zatrzymaj się na pierwszym, który zawodzi: strony, której nie ma w wyszukiwarce, Google nie pokaże w odpowiedzi, nawet jeśli jest bardzo dobra.",
+    where: "Gdzie sprawdzić",
+    note: "Google pisze wprost, że nie wymaga pliku llms.txt, specjalnych znaczników ani osobnej wersji tekstu dla AI. Dlatego panel ich nie proponuje.",
+    sources: "Podział na obszary pochodzi od firmy, która sprzedaje pomiar widoczności w AI:",
+    areas: {
+      discoverability: {
+        title: "Dostępność",
+        question: "Czy wyszukiwarka może tę stronę znaleźć i pokazać?",
+      },
+      clarity: { title: "Jasność", question: "Czy wiadomo, o czym jest i co stwierdza?" },
+      authority: {
+        title: "Autorytet",
+        question: "Czy jest tu coś, czego nie ma gdzie indziej?",
+      },
+      trust: { title: "Zaufanie", question: "Czy informacje są aktualne i zgodne z innymi?" },
+    },
+    checks: {
+      indexed: {
+        check: "Strona jest w indeksie Google.",
+        where: "Edytor: zakładka SEO, sprawdzenie adresu w Google",
+      },
+      aiFeatures: {
+        check: "Serwis nie jest wyłączony z funkcji AI w wyszukiwarce.",
+        where: "Poza panelem: ustawienia w Search Console",
+      },
+      crawlers: {
+        check: "Plik robots.txt nie blokuje robotów wyszukiwarek AI, chyba że tak zdecydowano.",
+        where: "Ustawienia SEO",
+      },
+      firewall: {
+        check: "Zapora albo sieć CDN nie odrzuca robotów (kody 403 i 429).",
+        where: "Poza panelem: logi hostingu lub CDN",
+      },
+      links: {
+        check: "Do strony prowadzi link z innej treści albo z menu.",
+        where: "Linki: treści bez linków",
+      },
+      answer: {
+        check: "Pierwszy akapit odpowiada na pytanie z tytułu.",
+        where: "Ten panel: Wszystkie reguły, grupa AEO",
+      },
+      rivals: {
+        check: "Na jedno zapytanie odpowiada jedna strona, a nie kilka.",
+        where: "Search Console: zapytania, o które walczy kilka stron",
+      },
+      facts: {
+        check: "Nazwy, daty i liczby są takie same we wszystkich tekstach.",
+        where: "Ręcznie, zaczynając od treści filarowych",
+      },
+      evidence: {
+        check: "Tekst podaje własne dane, źródła i wypowiedzi z nazwiskiem.",
+        where: "Ten panel: Wszystkie reguły, grupa GEO",
+      },
+      author: {
+        check: "Autor jest podpisany i ma profil z doświadczeniem.",
+        where: "Ten panel: Wszystkie reguły, grupa Wiarygodność",
+      },
+      mentions: {
+        check: "O temacie piszą i linkują do niego inne serwisy.",
+        where: "Poza panelem: Search Console, raport „Linki”",
+      },
+      current: {
+        check: "Najważniejsze teksty nie są przestarzałe.",
+        where: "Linki: treści filarowe",
+      },
+      sources: {
+        check: "Źródła, na które się powołujesz, nadal działają.",
+        where: "Monitor linków",
+      },
+      language: {
+        check: "Nie ma obietnic bez pokrycia ani zwrotów spamowych.",
+        where: "Ten panel: Wszystkie reguły, grupa Wiarygodność",
+      },
+      outside: {
+        check: "Inne serwisy nie podają o Tobie nieaktualnych informacji.",
+        where: "Poza panelem: poproś o poprawkę",
+      },
+    },
+  },
   evidence: {
     official: { label: "Dokumentacja Google", hint: "Zasada opisana wprost przez wyszukiwarkę." },
     research: {

@@ -20,6 +20,82 @@ export const analysisCopyEn: AnalysisCopy = {
     },
     trust: { title: "Trust", hint: "Spam, clickbait, filler text and the call to action." },
   },
+  visibility: {
+    title: "When AI answers skip your content",
+    intro:
+      "The cause is usually in one of four areas. Check them in order and stop at the first one that fails: a page that is not in search will not appear in a Google answer, however good it is.",
+    where: "Where to check",
+    note: "Google states that it does not require an llms.txt file, special markup or a separate version of the text for AI. That is why the panel does not suggest them.",
+    sources: "The four areas come from a company that sells AI visibility tracking:",
+    areas: {
+      discoverability: {
+        title: "Discoverability",
+        question: "Can a search engine find and show this page?",
+      },
+      clarity: { title: "Clarity", question: "Is it clear what the page is about and claims?" },
+      authority: { title: "Authority", question: "Is there anything here that others lack?" },
+      trust: { title: "Trust", question: "Is the information current and consistent?" },
+    },
+    checks: {
+      indexed: {
+        check: "The page is in the Google index.",
+        where: "Editor: SEO tab, address check in Google",
+      },
+      aiFeatures: {
+        check: "The site is not excluded from AI features in search.",
+        where: "Outside the panel: settings in Search Console",
+      },
+      crawlers: {
+        check: "robots.txt does not block AI search crawlers, unless you decided so.",
+        where: "SEO settings",
+      },
+      firewall: {
+        check: "The firewall or CDN does not reject crawlers (codes 403 and 429).",
+        where: "Outside the panel: hosting or CDN logs",
+      },
+      links: {
+        check: "Other content or the menu links to the page.",
+        where: "Links: content without links",
+      },
+      answer: {
+        check: "The first paragraph answers the question in the title.",
+        where: "This panel: All rules, AEO group",
+      },
+      rivals: {
+        check: "One page answers one query, not several.",
+        where: "Search Console: queries several pages compete for",
+      },
+      facts: {
+        check: "Names, dates and numbers are the same in all texts.",
+        where: "By hand, starting with pillar content",
+      },
+      evidence: {
+        check: "The text gives its own data, sources and attributed quotes.",
+        where: "This panel: All rules, GEO group",
+      },
+      author: {
+        check: "The author is named and has a profile showing experience.",
+        where: "This panel: All rules, Trust group",
+      },
+      mentions: {
+        check: "Other sites write about the topic and link to it.",
+        where: "Outside the panel: Search Console, “Links” report",
+      },
+      current: {
+        check: "The most important texts are not out of date.",
+        where: "Links: pillar content",
+      },
+      sources: { check: "The sources you cite still work.", where: "Link monitor" },
+      language: {
+        check: "There are no empty promises or spam phrases.",
+        where: "This panel: All rules, Trust group",
+      },
+      outside: {
+        check: "Other sites do not give outdated information about you.",
+        where: "Outside the panel: ask for a correction",
+      },
+    },
+  },
   evidence: {
     official: { label: "Google documentation", hint: "A rule the search engine states itself." },
     research: {

@@ -1,11 +1,13 @@
 // Słownik silnika: kształt pilnują typy, a tu - że każde zdanie dostaje swoje
 // liczby i że oba języki proszą o te same parametry.
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyzeContent } from "../analyze";
 import { analysisCopyEn } from "../copy/en";
 import { analysisCopyPl } from "../copy/pl";
 import { CHECKS } from "../norms";
 import type { AnalysisInput, CheckId } from "../types";
+import { VISIBILITY_AREAS, VISIBILITY_SCREENS } from "../visibilityAreas";
 import { checkMessageKey, checkParams } from "@/components/admin/seo/content-analysis/checkText";
 
 const params = (text: string): string[] =>
@@ -27,6 +29,21 @@ describe("słownik reguł", () => {
       const en = analysisCopyEn.diagnoses[id as keyof typeof analysisCopyEn.diagnoses];
       expect(en.steps, id).toHaveLength(copy.steps.length);
     }
+  });
+});
+
+describe("diagnoza widoczności w odpowiedziach AI", () => {
+  it("panel linkuje tylko do istniejących ekranów", () => {
+    for (const screen of Object.values(VISIBILITY_SCREENS)) {
+      const file = `src/routes/${screen.slice(1).replaceAll("/", ".")}.tsx`;
+      expect(existsSync(file), file).toBe(true);
+    }
+  });
+
+  it("zaczyna od dostępności, a pozostałe sprawdzenia nie powtarzają się", () => {
+    expect(Object.keys(VISIBILITY_AREAS)[0]).toBe("discoverability");
+    const checks = Object.values(VISIBILITY_AREAS).flat();
+    expect(new Set(checks).size).toBe(checks.length);
   });
 });
 

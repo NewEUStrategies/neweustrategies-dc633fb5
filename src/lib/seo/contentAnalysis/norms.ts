@@ -176,6 +176,10 @@ export const ANALYSIS_SOURCES = {
     label: "Semrush, Content optimization: 20 tactics, 2026",
     url: "https://www.semrush.com/blog/content-optimization",
   },
+  semrushLayers: {
+    label: "Lindley, AI search strategy: 4 layers of brand visibility, Semrush Blog, 2026",
+    url: "https://www.semrush.com/blog/ai-search-strategy/",
+  },
   broda: {
     label: "Broda et al., Measuring Readability of Polish Texts, LREC 2014",
     url: "http://www.lrec-conf.org/proceedings/lrec2014/pdf/427_Paper.pdf",
