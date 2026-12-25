@@ -1,0 +1,67 @@
+{
+  "lin": 97.19,
+  "gal": 91.8,
+  "fun": 96.59,
+  "ins": 96.06,
+  "T": {
+    "L": 179770,
+    "Lc": 174725,
+    "B": 183560,
+    "Bc": 168514,
+    "F": 53921,
+    "Fc": 52083,
+    "S": 206885,
+    "Sc": 198727,
+    "zera": 22
+  },
+  "def": {
+    "krytyczny": 1,
+    "wysoki": 43,
+    "sredni": 155,
+    "niski": 255
+  },
+  "defN": {
+    "krytyczny": 1,
+    "wysoki": 15,
+    "sredni": 54,
+    "niski": 42
+  },
+  "stan": {
+    "otwarty": 420,
+    "czesciowo": 34,
+    "naprawiony": 39,
+    "nieaktualny": 9
+  },
+  "razem": 454,
+  "rej": {
+    "otwarty": 308,
+    "czesciowo": 34,
+    "naprawiony": 39,
+    "nieaktualny": 9
+  },
+  "nowe": 112,
+  "fn": 514,
+  "fnNowe": 89,
+  "syn": {
+    "rozjazd": 23,
+    "krok ręczny": 13,
+    "działa": 14,
+    "brak mechanizmu": 6
+  },
+  "kraw": 430,
+  "imp": 13320,
+  "wsT": 114,
+  "wsR": 52,
+  "typ": {
+    "bezpieczeństwo": 10,
+    "RODO": 25,
+    "dane": 26,
+    "pieniądze": 7,
+    "UX": 18,
+    "proces": 8,
+    "synchronizacja": 8,
+    "dostępność": 3,
+    "wydajność": 2,
+    "i18n": 5
+  }
+}

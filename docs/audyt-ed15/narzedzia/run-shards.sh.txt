@@ -1,0 +1,13 @@
+#!/bin/bash
+SP=/tmp/claude-0/s/531766185639/scratchpad/ed15; N=12; cd /tmp/claude-0/s/531766185639/scratchpad/tree || exit 9; export TZ=UTC NODE_OPTIONS=--max-old-space-size=4096
+mkdir -p .vitest-reports
+for i in $(seq 1 $N); do
+  B=.vitest-reports/blob-$i-$N.json
+  [ -s "$B" ] && continue
+  echo "shard $i/$N start $(date -u +%T)" >> $SP/shardy/postep.log
+  npx vitest run --config vitest.shard.config.ts --coverage --shard=$i/$N --reporter=dot --reporter=blob --outputFile.blob=$B > $SP/shardy/shard-$i.log 2>&1
+  echo "shard $i/$N EXIT $? $(date -u +%T)" >> $SP/shardy/postep.log
+done
+echo "merge start $(date -u +%T)" >> $SP/shardy/postep.log
+npx vitest run --config vitest.shard.config.ts --merge-reports .vitest-reports --coverage --reporter=dot --reporter=json --outputFile.json=$SP/vitest-results.json > $SP/shardy/merge.log 2>&1
+echo "merge EXIT $? $(date -u +%T)" >> $SP/shardy/postep.log

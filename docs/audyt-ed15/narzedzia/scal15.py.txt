@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# Scala wyniki obszarow A1-A10: rejestr (rozliczenie), nowe defekty (z usunieciem powtorzen i korekta wagi), funkcjonalnosci, synchronizacje, opisy okna.
+import json,re,os,sys
+from collections import Counter,defaultdict
+S='/tmp/claude-0/s/531766185639/scratchpad/ed15/'; T='/tmp/claude-0/s/531766185639/scratchpad/tree/'
+J=lambda p: json.load(open(S+p))
+HUB=re.compile(r"^src/(components/admin/(journeys|revenue)/|lib/(admin/)?(journeys|revenue)/|lib/server/(journeys|revenue)|routes/admin\.(revenue|journeys)|lib/i18n-admin-(revenue|journeys)|lib/i18n-(revenue|journeys))")
+A={f'A{i}':J(f'wyniki/A{i}.json') for i in range(1,11)}
+rej=J('rejestr15-wej.json')
+def czysc(s): return re.sub(r'\s*[\u2014\u2013]\s*',' - ',s) if isinstance(s,str) else s
+def widok(k,plik='',tytul=''):
+    if HUB.match(plik or '') or re.search(r'migrations/202610(2009|201[1-9]|20[12]).*(journeys|revenue|hub_)',plik or ''): return 'HUB'
+    return k
+# --- rozliczenie rejestru
+st={}
+for a,d in A.items():
+    for r in d['rejestr']: st[r['id']]=(r['stan'],czysc(r['dowod']))
+brak=[r['id'] for r in rej if r['id'] not in st]
+# korekty po ponownym odczycie kodu
+st['D-14-1']=('czesciowo',st['D-14-1'][1]+' Kafle panelu liczą się już z osobnego odczytu (`src/lib/admin/couponQueries.ts:155`, sufit 5000 realizacji), więc zostaje tylko limit zestawienia.')
+st['R310']=('nieaktualny','Powtórzenie R172: ten sam brak kontroli pochodzenia w `src/routes/api/public/experiment-event.ts:99`.')
+WR={'D-14-1':'niski'}
+DBM=lambda m:'BAZA' if m in('DB','CI') else m
+R=[]
+for r in rej:
+    s,dow=st.get(r['id'],('otwarty','BRAK ROZLICZENIA'))
+    R.append(dict(id=r['id'],t=czysc(r['tytul']),w=WR.get(r['id'],r['waga']),m=r['modul'],f=r['plik'] or '',l=None,stan=s,nowy=False,p='pewny',typ='',dowod=dow,mech=czysc(r.get('mech') or ''),skutek='',naprawa=''))
+# --- nowe: powtorzenia (klucz = fragment tytulu -> powod) i korekty wagi
+DUP=[('A5','Ścieżka komunikacji kończy się na pominiętym'),('A6','Rabat przyjęty przy rezygnacji nie trafia'),('A10','Podczas wczytywania lub awarii strony głównej'),('A8','Poprawki prywatności z 22 grudnia'),('A10','Okno regulaminu nie uprzedza, że konto Google'),('A8','Spotkanie klubu ukryte w kalendarzu')]
+WAGA=[('Wpis na ścianie klubu z regułą Chatham House','sredni'),('Rabaty na subskrypcje nie trafiają do księgi MRR','sredni'),('Zwrot pieniędzy za odnowienie subskrypcji nie obniża','sredni'),('Poprawki anonimowości nie działają na żywej stronie','wysoki')]
+DUP+= [tuple(x) for x in json.load(open(S+'dup-dodatkowe.json'))] if os.path.exists(S+'dup-dodatkowe.json') else []
+TRESC=J('tresc-korekty.json') if os.path.exists(S+'tresc-korekty.json') else {}
+ODT={'Formularz kontaktowy nadal podmienia':0,'Zapis na newsletter samym adresem':0,'Włączenie widoczności konta odsłania':0,'Podpowiedzi wyszukiwarki pokazują każdemu nazwy firm':0}
+N=[];uzyte=set();lic=defaultdict(int)
+KOL={'krytyczny':0,'wysoki':1,'sredni':2,'niski':3}
+surowe=[(a,n) for a,d in A.items() for n in d['nowe']]
+for a,n in surowe:
+    dp=[x for x in DUP if x[0]==a and n['tytul'].startswith(x[1])]
+    if dp: uzyte.add(dp[0]); continue
+    w=n['waga']
+    for t,nw in WAGA:
+        if n['tytul'].startswith(t): w=nw
+    k=n['modul']; pl=n['plik']
+    if HUB.match(pl) or (a=='A7') or re.search(r'journeys',pl): k='HUB'
+    N.append(dict(a=a,t=czysc(n['tytul']),w=w,m=k,f=pl,l=n.get('linia'),stan='otwarty',nowy=True,p=n['pewnosc'],typ=n.get('typ',''),dowod=czysc(n['dowod']),mech=czysc(n.get('mechanizm','')),skutek=czysc(n.get('skutek','')),naprawa=czysc(n.get('naprawa',''))))
+for d in DUP:
+    if tuple(d) not in uzyte: print('NIEUZYTE powtorzenie',d)
+N.sort(key=lambda n:(KOL[n['w']],n['m']))
+for n in N:
+    key={'X-admin-shell':'P','X-design-system':'D','X-i18n':'J','HUB':'H','DB':'B','CI':'C','NULL':'Z'}.get(n['m'],n['m']); lic[key]+=1; n['id']=f'N15-{key}-{lic[key]}'
+    for t,o in TRESC.items():
+        if n['t'].startswith(t): n.update(o)
+    n.pop('a')
+    for q in ODT:
+        if n['t'].startswith(q): n['dowod']+=' Odtworzone na lokalnej bazie zbudowanej z migracji.'; ODT[q]=1
+assert all(ODT.values()),ODT
+if brak: print('BEZ ROZLICZENIA',len(brak),brak[:5])
+D=N+R
+for d in D:
+    if d['f'] and not os.path.exists(T+d['f']): 
+        if d['stan'] in('otwarty','czesciowo'): print('BRAK PLIKU',d['id'],d['f'])
+zlap=[d['id'] for d in D for k in('t','dowod','mech','skutek','naprawa') if re.search('[\u2014\u2013]',d[k] or '')]; print('pauzy',zlap[:5])
+# --- synchronizacje
+Y=[];mk=lambda k,x:'HUB' if x and k in('20','X-admin-shell') else k
+for a,d in A.items():
+    for s in d['synchronizacja']:
+        Y.append({k:czysc(v) for k,v in s.items()}|{'obszar':a})
+# --- opisy okna
+O=[(o|{'obszar':a}) for a,d in A.items() for o in d['okno']]
+# --- funkcjonalnosci
+fw=J('fn15-wej.json');old=json.load(open(S+'../ed14/funkcjonalnosci14.json'))['wiersze']
+opis={f"{w['klucz']}|{w['nazwa']}":(w['klucz'],w['nazwa'],czysc(w['opis'])) for w in old}
+F={k:{'m':opis[k][0],'n':opis[k][1],'o':opis[k][2],'nowa':False,'pliki':set(v)} for k,v in fw['fp'].items() if k in opis}
+if len(F)!=len(fw['fp']): print('funkcje bez opisu',len(fw['fp'])-len(F),[k for k in fw['fp'] if k not in opis][:3])
+wszystkie=[f for f,v in J('klasy15.json')['teraz'].items() if not v['t']]
+unm=set()
+for g in fw['unm'].values() if isinstance(fw['unm'],dict) else [fw['unm']]: unm|=set(x['plik'] if isinstance(x,dict) else x for x in g)
+objete=set()
+for a,d in A.items():
+    for x in d['funkcjonalnosci']:
+        k=str(x['modul'])+'|'+x['nazwa']; ps=set()
+        for w in x['wzorce']:
+            try: rx=re.compile(w)
+            except re.error as e: print('zly wzorzec',a,w,e); continue
+            ps|={f for f in wszystkie if rx.search(f)}
+        # stare nazwy moga miec inny klucz modulu
+        kk=k if k in F else next((q for q in F if q.split('|',1)[1]==x['nazwa']),None)
+        if kk: F[kk]['pliki']|=(ps&unm); 
+        else: F[k]={'m':str(x['modul']),'n':czysc(x['nazwa']),'o':czysc(x['opis']),'nowa':True,'pliki':ps}
+        objete|=ps
+print('pliki bez funkcjonalnosci po scaleniu',len(unm-objete-set().union(*[f['pliki'] for f in F.values()])),'z',len(unm))
+puste=[k for k,f in F.items() if not f['pliki']]
+for f in F.values():
+    h=sum(1 for p in f['pliki'] if HUB.match(p))
+    if f['pliki'] and h>len(f['pliki'])/2: f['m']='HUB'
+print('funkcjonalnosci',len(F),'nowe',sum(f['nowa'] for f in F.values()),'puste',len(puste))
+json.dump({'defekty':D,'synchronizacja':Y,'okno':O,'funkcje':[f|{'pliki':sorted(f['pliki'])} for k,f in F.items() if f['pliki']],'puste':puste,'liczbaSurowych':len(surowe),'powtorzenia':len(uzyte)},open(S+'scalone15.json','w'),ensure_ascii=False,indent=1)
+print('nowe',len(N),Counter(n['w'] for n in N),'rejestr',Counter(r['stan'] for r in R)); print('otwarte',Counter((d['w'],d['nowy']) for d in D if d['stan'] in('otwarty','czesciowo')))
+print('moduly nowych',Counter(n['m'] for n in N))

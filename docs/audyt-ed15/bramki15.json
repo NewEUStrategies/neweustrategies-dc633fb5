@@ -1,0 +1,42 @@
+{
+  "czerwone": "format, linter, 20 testów i waga strony przy starcie",
+  "czerwonePlan": "Sformatuj 248 plików i 6 plików zgłoszonych przez lintera, popraw 20 czerwonych testów w 4 plikach i zmniejsz liczbę skryptów startowych z 36 do 32.",
+  "martwe": "185",
+  "skrot": "29 przeszło, 1 nie przeszła (waga dokumentu), 3 nie uruchomiono, bo wymagają produkcji albo pomiaru odniesienia.",
+  "testy": "101 198 przypadków w 4098 plikach, 20 czerwonych w 4 plikach.",
+  "zdanie": "Wszystkie kontrole, które da się uruchomić bez produkcji: typy, format, linter, build, 30 z 33 skryptów <code>check:*</code> i testy bazy na lokalnym PostgreSQL.",
+  "tabela": [
+    ["Typy (aplikacja, skrypty, e2e)", "przeszła", "0 błędów"],
+    ["Format kodu", "nie przeszła", "248 plików, z tego 240 to dane map w <code>public/geo</code>"],
+    [
+      "Linter",
+      "nie przeszła",
+      "30 błędów w 6 plikach, wszystkie dotyczą formatu; naprawia je <code>eslint --fix</code>"
+    ],
+    [
+      "Testy jednostkowe i komponentów",
+      "nie przeszła",
+      "20 czerwonych z 101 198: 16 w <code>previewAuthStorage</code>, 2 w <code>sectionHeightEstimateDataViz</code>, po 1 w <code>dataVizWidgets</code> i <code>bannedDirtyOrange.gate</code>"
+    ],
+    ["Build", "przeszła", "1689 plików wynikowych, brak cykli"],
+    ["Rozmiar paczek JS i CSS", "przeszła", "zapas w CSS to tylko 0,9 KB"],
+    ["Waga dokumentu przy starcie", "nie przeszła", "36 skryptów startowych, limit 32"],
+    ["Zgodność HTML", "przeszła", "tryb raportu: 7 nowych błędów nie blokuje"],
+    [
+      "Pozostałe statyczne <code>check:*</code>",
+      "przeszła",
+      "bezpieczeństwo SQL, migracje, kontrakty z bazą, grafy importów, dane strukturalne"
+    ],
+    [
+      "Testy bazy (pgTAP)",
+      "przeszła",
+      "7105 asercji w 294 plikach; 4 pliki wymagają środowiska Supabase"
+    ],
+    ["Izolacja organizacji", "przeszła", "126 sprawdzeń"],
+    [
+      "Testy e2e (Playwright)",
+      "nie uruchomiono",
+      "wymagają działającej bazy i sekretów; 138 scenariuszy w 14 plikach"
+    ]
+  ]
+}

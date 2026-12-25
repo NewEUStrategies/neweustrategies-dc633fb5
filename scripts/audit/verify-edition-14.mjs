@@ -964,10 +964,11 @@ for (const zly of ["—", "–"]) {
   );
 }
 assert(
+  // Od wydania 15 nagłówek wydania 14 stoi niżej, pod własnym tytułem.
   docSurowy.startsWith(
     "# Audyt pokrycia testami: moduł po module, funkcja po funkcji (2026-10-18)",
-  ),
-  "H1 dokumentu bez daty wydania 14",
+  ) || docSurowy.includes("\n## Wydanie 14 (2026-10-18) - nagłówek poprzedniego wydania\n"),
+  "dokument bez nagłówka z datą wydania 14",
 );
 assert(
   docSurowy.includes("\n## Wydanie 13 (2026-10-04) - nagłówek poprzedniego wydania\n"),

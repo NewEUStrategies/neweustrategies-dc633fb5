@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# Sklada index.html z szablonu, planu, slownika i policzonych sum.
+import json,re,os,html
+S='/tmp/claude-0/s/531766185639/scratchpad/ed15/'
+exec(open(S+'slownik15.py').read())
+U=json.load(open(S+'suma15.json')); M=json.load(open(S+'moduly15.json')); BR=json.load(open(S+'bramki15.json'))
+pl=lambda n,d=0:(f'{n:,.{d}f}'.replace(',',' ').replace('.',',')).replace(' ',' ')
+proc=lambda x:pl(x,1)+'%'
+zn=lambda x:('+' if x>0 else '-' if x<0 else '')+pl(abs(x),1)+' pp'
+W=U['def'];N=U['defN'];mn=lambda n,a,b,c:a if n==1 else b if 1<n%10<5 and not 11<n%100<15 else c
+ile=lambda k:next(m for m in M if m['k']==k)['def']['razem']
+PLAN=[
+('Wznów bazę produkcyjną','Bez niej nie ma logowania, zapisów, zakupów ani panelu. Robot Google dostaje na stronie głównej błąd 503, a przedłużający się 503 grozi wypadnięciem z wyników. Od razu ustaw alarm niskiego stanu środków.','właściciel','strona działa w pełni',['N15-B-1']),
+('Wdroż 14 zaległych zmian bazy przed pokazaniem strony użytkownikom','Najpierw kontrola <code>migrations:deploy-sql -- --pending</code>, potem jedno wywołanie w Lovable, na końcu <code>--verify --from 440</code>. Zmiany 0440-0453 chronią nazwiska w klubach i dane prelegentów.','właściciel, według runbooka','znane wycieki nie wracają razem z bazą',['N15-B-1']),
+('Odblokuj GitHub Actions i postaw drugi, niezależny alarm','Podnieś limit wydatków albo zmniejsz zużycie: zapasowy harmonogram rozgrzewa stronę za płatne minuty, choć nic nie doręcza. Strażnik spoza GitHuba powinien pilnować strony, bazy i samych przebiegów.','właściciel','awarie nie są już ciche',['N15-C-1']),
+('Zazieleń główną gałąź','{CZERWONE_PLAN}','zespół','zielony wynik znów coś znaczy',[]),
+('Zamknij wycieki widoczne dla gości','Podpowiedzi wyszukiwarki mają pomijać firmy członkowskie i usunięte strony. Publiczne widoki profilu mają wymagać osobnej zgody na widoczność poza platformą.','zespół','gość widzi tylko to, co publiczne',['N15-B-2','N15-22-1']),
+('Zatrzymaj nadpisywanie kartoteki CRM','Formularz kontaktowy podmienia imię, nazwisko i firmę na istniejącej karcie, a zapis na newsletter samym adresem kasuje imię. Oba przypadki odtworzono na lokalnej bazie.','zespół','dane kontaktów przestają się psuć',['N15-18-1','N15-18-2']),
+('Napraw kampanie przed pierwszą dużą wysyłką','Wysyłka może objąć tylko pierwszy tysiąc osób albo nigdy się nie skończyć. Automat wygaszania uzna za nieaktywnych także tych, którzy po prostu nie zgodzili się na pomiar.','zespół','newsletter dociera do całej listy',['N15-11-1','N15-11-2','N15-11-3']),
+('Nie pobieraj opłaty za miejsca, których system nie przyzna','Plan Zespół kończy się na 20 miejscach, ale kasa przyjmuje więcej i pobiera pieniądze.','zespół','klient dostaje to, za co płaci',['N15-13-1']),
+('Zamknij sprawy zgód i uprawnień','Podgląd konta przez administratora nie może podpisywać zgód za użytkownika. Aplikacja AI ma dostać tylko odczyt, o którym mówi ekran zgody. Osoby ujawnione błędem z września trzeba zapytać i powiadomić.','zespół i osoba odpowiedzialna za RODO','zgody mają wartość dowodową',['N15-19-1','N15-20-1','N15-15-1']),
+('Napraw ścieżki komunikacji, zanim je włączysz','Pominięty krok kończy całą ścieżkę, a autozapis szkicu zmienia zasady zgody w ścieżce, która już działa. Dziś silnik jest wyłączony, więc nikomu to jeszcze nie szkodzi.','zespół','bezpieczne włączenie silnika',['N15-H-1','N15-H-2']),
+('Przyspiesz stronę','Największy zysk daje przeniesienie na własne konto Cloudflare. Bez niego Speed Index na telefonie zależy od tego, czy serwer akurat był rozgrzany. Szczegóły są w części <a href="#wydajnosc">Szybkość</a>.','decyzja właściciela','telefon: z 6,2 s do około 1,4-2,2 s',[]),
+('Rozlicz starsze defekty wysokiej wagi','{STARE} pozycji czeka od poprzednich audytów. Każdej trzeba dać termin albo świadomą decyzję, że zostaje.','zespół','lista krytycznych i wysokich maleje','stare'),
+]
+CZ=BR['czerwone']
+def krok(p):
+    t,o,kto,ef,ids=p
+    o=o.replace('{CZERWONE_PLAN}',BR['czerwonePlan']).replace('{STARE}',str(W['wysoki']-N['wysoki']))
+    l=''.join(f'<a href="#defekt-{i}">{i}</a>' for i in ids) if isinstance(ids,list) else f"""<a href="#defekty" data-filtr='{{"w":"wysoki"}}'>Zobacz defekty wysokiej wagi</a>"""
+    return f'<li><div class="main"><h3>{t}</h3><p>{o}</p></div><div class="side"><span><b>Kto:</b> {kto}</span><span><b>Efekt:</b> {ef}</span>{l}</div></li>'
+SY=U['syn']; T=U['T']
+RJ=U['rej']
+P={'rN':RJ['naprawiony'],'rC':RJ['czesciowo'],'rO':RJ['otwarty'],'rX':RJ['nieaktualny'],'lin':proc(U['lin']),'gal':proc(U['gal']),'fun':proc(U['fun']),'ins':proc(U['ins']),**{k:pl(v) for k,v in T.items()},'martwe':BR['martwe'],'bramki':BR['skrot'],'fn':U['fn'],'fnNowe':U['fnNowe'],'syn':', '.join(f'{k}: {v}' for k,v in SY.items()),'wagi':f"{W['krytyczny']} krytyczny, {W['wysoki']} wysokich, {W['sredni']} średnich, {W['niski']} niskich",'imp':pl(U['imp']),'kraw':U['kraw'],'wsT':U['wsT'],'wsR':U['wsR']}
+SLO=slownik(P)
+P14={'lin':95.69,'gal':90.15,'fun':94.05}
+V={'RAZEM':U['razem'],'GAL':proc(U['gal']),'LIN':proc(U['lin']),'FUN':proc(U['fun']),'D_LIN':zn(U['lin']-P14['lin']),'D_GAL':zn(U['gal']-P14['gal']),'D_FUN':zn(U['fun']-P14['fun']),'NAPR':U['stan']['naprawiony'],'CZESC':U['stan']['czesciowo'],'WAZNE':W['krytyczny']+W['wysoki'],'WAZNE_N':N['krytyczny']+N['wysoki'],'NOWE':U['nowe'],'NOWE_W':N['krytyczny']+N['wysoki'],
+'DEF_DB':f"{ile('DB')} {mn(ile('DB'),'defekt','defekty','defektów')}",'DEF_CI':f"{ile('CI')} {mn(ile('CI'),'defekt','defekty','defektów')}",'DEF_NULL':f"{ile('NULL')} {mn(ile('NULL'),'defekt','defekty','defektów')}",'CZERWONE':CZ,'KROKI':len(PLAN),'FN':U['fn'],'FN_N':U['fnNowe'],'PLAN':'\n'.join(map(krok,PLAN)),
+'TYPY':''.join(f'<option value="{html.escape(t)}">{t[0].upper()+t[1:]}</option>' for t in sorted(U['typ'])),'KRAW':U['kraw'],'IMP':pl(U['imp']),'WST':U['wsT'],'WSR':U['wsR'],'SYN':sum(SY.values()),'SYN_ZLE':sum(SY.values())-SY['działa'],'TESTY':BR['testy'],'BRAMKI':BR['zdanie'],
+'TABELA_BRAMEK':''.join(f'<tr><td data-l="Kontrola">{a}</td><td data-l="Wynik"><span class="tag {"s-ok" if b=="przeszła" else "s-bad" if b=="nie przeszła" else "s-no"}">{b}</span></td><td data-l="Szczegóły">{c}</td></tr>' for a,b,c in BR['tabela']),
+'SLOWNIK':''.join(f'<button class="chip" type="button" data-t="{k}">{v["nazwa"]}</button>' for k,v in sorted(SLO.items(),key=lambda x:x[1]['nazwa'].lower())),
+'JMODULY':json.dumps(M,ensure_ascii=False,separators=(',',':')).replace('</','<\\/'),'JSLOWNIK':json.dumps(SLO,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')}
+t=open(S+'szablon.html').read()
+def term(m):
+    assert m.group(1) in SLO,m.group(1); return f'<button class="t" type="button" data-t="{m.group(1)}">{m.group(2)}</button>'
+t=re.sub(r'(\{\{t:[\w-]+\|[^}]+\}\})([.,:;)]+)',r'<span class="nb">\1\2</span>',t)
+t=re.sub(r'\{\{t:([\w-]+)\|([^}]+)\}\}',term,t)
+t=re.sub(r'\{\{([A-Z_]+)\}\}',lambda m:str(V[m.group(1)]),t)
+assert '{{' not in t.split('id="d-moduly"')[0] and not re.search('[\u2013\u2014]',t)
+ids={d['id'] for d in json.load(open(S+'artefakt/dane/defekty.json'))}
+for i in re.findall(r'#defekt-([\w-]+)',t): assert i in ids,i
+open(S+'artefakt/index.html','w').write(t); print('index',len(t.encode())//1024,'KB')

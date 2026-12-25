@@ -1,0 +1,582 @@
+{
+  "5": {
+    "zmiany": [
+      {
+        "opis": "Menu główne mieści się w jednym wierszu po polsku i po angielsku, a kartę wyróżnionego wpisu w mega menu można opisać i wyłączyć. W stopce pojawił się link do przejrzystości.",
+        "pr": ["#561", "#551"]
+      },
+      {
+        "opis": "Komunikat wczytywania strony głównej zamieniono na „Strona jest w przebudowie” z zapisem na listę oczekujących. Zmiana weszła prosto na main, bez przeglądu.",
+        "pr": ["e1671bfec"]
+      }
+    ],
+    "slabe": [
+      ["src/routes/series.$slug.tsx", 30.77, 18],
+      ["src/components/megaMenu/MegaMenu.tsx", 85.45, 16],
+      ["src/lib/menus/refResolution.ts", 91.59, 9],
+      ["src/lib/menus/menu.functions.ts", 92.31, 5]
+    ]
+  },
+  "1": {
+    "zmiany": [
+      {
+        "opis": "Treść na hasło jest teraz naprawdę zamknięta: plan ani zakup nie zastępują hasła, a treści nie da się już odczytać publicznym zapytaniem ani odsłuchać z pominięciem hasła. Paywall dopasowuje ofertę do sytuacji czytelnika, wraca do artykułu po zalogowaniu i mierzy swoją skuteczność.",
+        "pr": ["#553", "#520", "#530"]
+      },
+      {
+        "opis": "Licznik odsłon został zabezpieczony przed sztucznym nabijaniem i liczy spójnie. Pod artykułem można zobaczyć dyskusję z klubu, a odsłuch dostał dymek udostępniania.",
+        "pr": ["#554", "#565", "#525"]
+      },
+      {
+        "opis": "Uporządkowano kolumnę tekstu i lead artykułu, a karty zapisanych artykułów prowadzą pod właściwy, stały adres.",
+        "pr": ["#535", "#536", "#542"]
+      }
+    ],
+    "slabe": [["src/lib/access/meteringVisitor.functions.ts", 37.5, 5]]
+  },
+  "2": {
+    "zmiany": [
+      {
+        "opis": "Panel wersji dokumentów prawnych pozwala oznaczyć zmianę istotną, dodać podsumowanie i zaplanować datę wejścia w życie. Edytor automatyzacji ma listy wyboru zamiast ręcznego wpisywania.",
+        "pr": ["#550", "#527"]
+      },
+      {
+        "opis": "Autozapis nie zeruje już pól, których redaktor nie zmieniał, a import z WordPressa sprawdza uprawnienia osoby, która go uruchamia.",
+        "pr": ["#543", "#554"]
+      }
+    ],
+    "slabe": [
+      ["src/components/admin/post-editor/molecules/CategoriesCard.tsx", 35.71, 9],
+      ["src/components/admin/post-editor/molecules/ZeroClickCheatSheet.tsx", 44.44, 5]
+    ]
+  },
+  "3": {
+    "zmiany": [
+      {
+        "opis": "Mapy w artykułach zyskały widok pojedynczego kraju z podziałem na regiony, porównania, filtry i dokładniejsze granice. Mapa ładuje się dopiero, gdy czytelnik się do niej zbliży.",
+        "pr": ["#563"]
+      },
+      {
+        "opis": "Duży przegląd edytora stron i bloków: ponad 400 plików, naprawione zapisy między organizacjami, ciche błędy, linki i kolory w trybie ciemnym oraz zgodność panelu z tym, co widzi czytelnik.",
+        "pr": ["#525"]
+      },
+      {
+        "opis": "Testy A/B działają tylko za zgodą analityczną, limity wyskakujących okien pamiętają sposób zamknięcia, a formularze rejestracji z edytora mają pole akceptacji regulaminu.",
+        "pr": ["#550"]
+      },
+      {
+        "opis": "Strona startowa jest lżejsza i nie skacze przy ładowaniu: kod panelu wyszedł z pierwszego pobrania, listy najnowszych wpisów korzystają ze wspólnego odczytu, a obrazy mają zapisany rozmiar.",
+        "pr": ["#532", "#542", "#544"]
+      },
+      {
+        "opis": "Nowy układ treści artykułu: szersza i czytelniejsza kolumna tekstu oraz obsługa starych znaczników z WordPressa, w tym infografik Infogram.",
+        "pr": ["#535"]
+      },
+      {
+        "opis": "Zgoda na pomiar otwarć i kliknięć newslettera jest osobnym polem w formularzach, niezależnym od zapisu na newsletter.",
+        "pr": ["#530", "#533"]
+      },
+      {
+        "opis": "Import z WordPressa ma ostrzejsze uprawnienia, treść artykułów czyta się przez zabezpieczoną funkcję bazy, a szerokość strony na komputerze ustawia się w panelu.",
+        "pr": ["#553", "#560"]
+      }
+    ],
+    "slabe": [
+      ["src/components/builder/organisms/ChromeWidgetView.tsx", 97.94, 7],
+      ["src/components/admin/blocks/edit/Calendar.tsx", 81.48, 5],
+      ["src/components/builder/organisms/widget-view/SearchButtonWidget.tsx", 98.25, 5]
+    ]
+  },
+  "4": {
+    "zmiany": [
+      {
+        "opis": "Szerokość ramy strony na komputerze ustawia się w jednym miejscu w panelu i stosuje do całego serwisu. Logo i obrazy mają zapisane naturalne rozmiary, więc strona mniej skacze przy wczytywaniu.",
+        "pr": ["#560", "#542"]
+      },
+      {
+        "opis": "Usuwanie mediów respektuje uprawnienia i nie wychodzi poza pliki danego serwisu. Biblioteka wczytuje lżejsze miniatury, a przełączanie jasnego i ciemnego motywu jest płynne.",
+        "pr": ["#544", "#562", "#548"]
+      }
+    ],
+    "slabe": [
+      ["src/components/admin/media/MediaPickerDialog.tsx", 88.28, 34],
+      ["src/components/pages/ContactForm.tsx", 90.2, 5],
+      ["src/lib/media.functions.ts", 98.2, 5],
+      ["src/routes/admin.icons.tsx", 96.89, 5]
+    ]
+  },
+  "6": {
+    "zmiany": [
+      {
+        "opis": "Wyszukiwanie głosowe napisano od nowa: jedna fraza, limit czasu, bez nasłuchu w tle. Pokazywane fragmenty pochodzą tylko z treści publicznej, filtry mają zrozumiałe nazwy, a ostatnie wyszukiwania zapisują się dopiero po zgodzie.",
+        "pr": ["#523", "#553", "#548", "#550"]
+      },
+      {
+        "opis": "Podpowiedzi osób pokazują tylko uczestników, którzy zgodzili się na publiczną widoczność.",
+        "pr": ["c451fc8e0"]
+      }
+    ],
+    "slabe": [["src/routes/search.tsx", 93.92, 11]]
+  },
+  "7": {
+    "zmiany": [
+      {
+        "opis": "Powstała strona rady programowej i organów fundacji (na razie do wypełnienia w panelu). Prowadzący i goście podcastów są znów widoczni dla niezalogowanych, bo strona czyta ich z publicznej części profilu. Reszta zmian to lżejsze strony i skalowanie szerokości; żaden z wcześniejszych defektów tego modułu nie został naprawiony.",
+        "pr": ["#551", "#542", "#560"]
+      }
+    ],
+    "slabe": []
+  },
+  "8": {
+    "zmiany": [
+      {
+        "opis": "Strona główna ma w wynikach wyszukiwania czytelny tytuł z opisem, czym jest organizacja. Dane wydawcy trafiają do Google w ustandaryzowanej postaci, a strony techniczne nie są indeksowane.",
+        "pr": ["#552", "#541"]
+      },
+      {
+        "opis": "Panel SEO pokazuje sam aktualizujący się spis plików dla wyszukiwarek i robotów AI (robots.txt, mapy strony, llms.txt), a polityka wobec robotów AI jest w jednym miejscu. Przekierowania działają szybciej.",
+        "pr": ["#548", "#542", "#532", "#551"]
+      }
+    ],
+    "slabe": [
+      ["src/components/share/FloatingShareBar.tsx", 53.33, 56],
+      ["src/lib/seo/sitemapValidation.ts", 94.53, 17]
+    ]
+  },
+  "16": {
+    "zmiany": [
+      {
+        "opis": "Uszczelniono anonimowość w klubach: zasada podpisu liczy się osobno dla wątku, działu i klubu, a jej zmiana nie odsłania autorów wcześniejszych wypowiedzi. Zmiany bazy czekają jednak na wdrożenie, a wpisy na ścianie nadal są podpisane.",
+        "pr": ["#565"]
+      },
+      {
+        "opis": "Klub zaczyna się teraz od rozmów, a wątek od tytułu; na telefonie filtry i nagłówki zajmują mniej miejsca. Doszły cykl pracy klubu z rolami i dokumentem końcowym, agenda spotkania, lista wpisów bez odpowiedzi dla prowadzących oraz przejście z wątku do rozmowy lub kręgu.",
+        "pr": ["#565", "d7121f6d6", "48cf93d17", "e2030780f"]
+      },
+      {
+        "opis": "Załącznik wpisu musi pochodzić z katalogu autora, więc nikt nie otworzy cudzego pliku, a podgląd linku może zlecić tylko aktywny członek klubu. Zgłoszenia do klubów mają okres przechowywania i anonimizację po usunięciu konta.",
+        "pr": ["df6a90507", "d4d75fb04", "a30e38a0c"]
+      },
+      {
+        "opis": "Bramka klubu pokazuje tylko plany dostępne w cenniku, po zakupie wraca do klubu i domyślnie nie zaznacza zgody na newsletter. Pod artykułem pojawiła się dyskusja klubowa na jego temat.",
+        "pr": ["#565", "4c7e8ccae"]
+      }
+    ],
+    "slabe": [
+      ["src/lib/clubs/postsApi.ts", 81.05, 18],
+      ["src/components/clubs/molecules/ClubFeedReactAction.tsx", 85.34, 17],
+      ["src/components/clubs/molecules/ClubCycleDialog.tsx", 87.88, 8],
+      ["src/components/clubs/molecules/ClubFeedThreadReplies.tsx", 84.31, 8],
+      ["src/components/clubs/molecules/feedDrafts.ts", 82.93, 7],
+      ["src/components/clubs/molecules/ClubFeedShareAction.tsx", 76.92, 6],
+      ["src/components/clubs/molecules/ClubPostComposer.tsx", 95.12, 6]
+    ]
+  },
+  "9": {
+    "zmiany": [
+      {
+        "opis": "Czat przebudowano pod telefon: pole wiadomości stoi nad dolnym paskiem i klawiaturą, a stuknięcie w dymek otwiera działania o wygodnych polach dotyku. Nieudana wysyłka i edycja nie gubią już tekstu ani nie wysyłają go drugi raz, adresy w wiadomościach są linkami.",
+        "pr": ["#565", "b4e86f3a0", "9d3468300", "57826b611", "5100d02b8"]
+      },
+      {
+        "opis": "W kręgach działa podpowiadanie osób po znaku @, wzmianka pokazuje nazwę zamiast technicznego identyfikatora, a pojedynczą wiadomość można zgłosić do moderacji. Napisanie do eksperta otwiera formularz zapytania i podaje powód odmowy.",
+        "pr": ["#565", "86e027591", "1ebadc2dc", "3c8d7f265"]
+      }
+    ],
+    "slabe": [
+      ["src/components/chat/molecules/VoiceRecorderUi.tsx", 59.09, 9],
+      ["src/lib/chat/useMessages.ts", 96.07, 9],
+      ["src/routes/messages.tsx", 93.28, 8],
+      ["src/lib/chat/useIncomingChatToasts.ts", 96.25, 6]
+    ]
+  },
+  "10": {
+    "zmiany": [
+      {
+        "opis": "Przyciski „Napisz” i „Zaproś” mają widoczne podpisy na listach osób, a czat rozpoznaje blokady jednakowo w każdym miejscu. Do moderacji można zgłosić nie tylko osobę, ale i jedną wiadomość. Sama sieć kontaktów nie zmieniła się.",
+        "pr": ["#565"]
+      }
+    ],
+    "slabe": []
+  },
+  "12": {
+    "zmiany": [
+      {
+        "opis": "O wzmiance i prośbie o zdanie informuje okienko w aplikacji, które prowadzi do właściwej wiadomości i nie dubluje powiadomienia o rozmowie. Przygotowano też kanały e-mail i webhook z podpisem, ale czekają na zmianę bazy i ekran ustawień.",
+        "pr": ["#565", "d15f122af", "e15837d9c", "fea8674a2"]
+      },
+      {
+        "opis": "Odświeżanie na żywo objęło nowe zdarzenia: cykl pracy klubu, zgłoszenia do klubów i ekrany panelu „Przychód i lejek”, które wydzielono, żeby zwykły czytelnik ich nie pobierał. Panel zgód opisuje pomiar interakcji i osobne potwierdzenie pomiaru e-maili.",
+        "pr": ["#565", "6a403d0e7", "a90e66c4b", "9938b97f3"]
+      }
+    ],
+    "slabe": []
+  },
+  "15": {
+    "zmiany": [
+      {
+        "opis": "Rejestracja wymaga akceptacji regulaminu, a historia akceptacji jest w koncie i w eksporcie danych. Po zalogowaniu czytelnik wraca do artykułu lub kasy, z której przyszedł, oferta zatrzymania rezygnującego klienta daje realny rabat na subskrypcji, a „Mój plan” pokazuje prawdziwą kwotę odnowienia i przycisk wznowienia. Pierwsza osoba, która się zarejestruje, nie dostaje już roli administratora (wdrożone 4 grudnia). Część profili ujawnionych błędem z września ukryto.",
+        "pr": ["#527", "#530", "#537", "#550", "#559"]
+      }
+    ],
+    "slabe": [
+      ["src/components/profile/MediaMentionsSection.tsx", 88.16, 9],
+      ["src/components/profile/identity/AccountIdentityPanel.tsx", 92.62, 9],
+      ["src/components/profile/CompanyPickerDialog.tsx", 93.4, 7],
+      ["src/components/profile/sections/ProfileIntentSection.tsx", 89.29, 6]
+    ]
+  },
+  "22": {
+    "zmiany": [
+      {
+        "opis": "Najważniejsza zmiana to porządek w prywatności uczestników: lista uczestników i giełda spotkań pokazują ten sam zbiór osób, szanują ukrycie konta i blokady, a e-mail i telefon prelegenta widzi tylko uczestnik wydarzenia (wymaga jeszcze ręcznego wdrożenia bazy). Ekrany „Moje wydarzenia\" i „Moje zgłoszenia\" mówią jednym językiem o stanie i płatności, zwrot biletu nie może być gorszy niż 7 dni przed startem, a „Mój bilet\" nie myli awarii z brakiem biletu. Doszły: agenda spotkań klubowych, wyszukiwarka osób przy nadawaniu uprawnień, odnośniki do huba przychodów i pomiar reklam na stronach wydarzeń.",
+        "pr": [
+          "#566",
+          "#565",
+          "#550",
+          "#542",
+          "#530",
+          "c451fc8e0",
+          "9f88a5121",
+          "ccfa9b895",
+          "3908f314e",
+          "57cebce54",
+          "fd573d039",
+          "840bdc0d8",
+          "6afa1b3c7",
+          "4762b8546"
+        ]
+      }
+    ],
+    "slabe": [
+      ["src/components/admin/events/molecules/GrantSubjectCombobox.tsx", 1.19, 83],
+      ["src/lib/events/eventCodesApi.ts", 79.27, 17],
+      ["src/lib/events/eventConsent.server.ts", 78.95, 12],
+      ["src/lib/events/ticketPresentation.ts", 76.92, 9],
+      ["src/lib/events/useScanner.ts", 98.52, 9],
+      ["src/components/events/participant/molecules/MyEventProfileForm.tsx", 93.04, 8],
+      ["src/components/events/public/molecules/EventTabsBar.tsx", 81.58, 7],
+      ["src/routes/admin.events_.$eventId.content.speakers.tsx", 50.0, 7],
+      ["src/lib/events/admission.functions.ts", 40.0, 6],
+      ["src/lib/events/sessionsApi.ts", 91.67, 6],
+      ["src/components/events/public/directory/DirectoryPersonView.tsx", 88.37, 5],
+      ["src/lib/events/agendaTimeline.ts", 94.57, 5]
+    ]
+  },
+  "13": {
+    "zmiany": [
+      {
+        "opis": "Wszedł nowy cennik v6.2 z narzędziem, które po potwierdzeniu frazą obniża ceny obecnym subskrybentom i wysyła im o tym wiadomość, oraz limit 20 miejsc w planie Zespół. Powstał hub przychodów: księga przychodu cyklicznego, windykacja, powody rezygnacji i anulowanie najwyżej w dwóch krokach z ofertą rabatu. Naprawiono przypisanie płatności do właściwej organizacji, a regulamin zwrotów dostał twarde limity.",
+        "pr": ["#520", "#522", "#527", "#530", "#550", "47ed79c70", "be2c292de"]
+      }
+    ],
+    "slabe": [["src/lib/billing/subscriptionProvider.server.ts", 98.82, 6]]
+  },
+  "14": {
+    "zmiany": [
+      {
+        "opis": "Kampanie kuponowe można wysłać newsletterem z osobnym kodem dla każdego odbiorcy, a analityka kuponów liczy przychód osobno w każdej walucie. Zwalnianie rezerwacji kuponu przeszło w całości na serwer. Panel reklam dostał uporządkowany moduł pól; darowizny zmieniły się głównie po stronie zgód i pomiaru.",
+        "pr": ["#520", "#527", "8538b8c9a", "8c8d3050f", "2d708d99c", "0612b488b"]
+      }
+    ],
+    "slabe": []
+  },
+  "HUB": {
+    "zmiany": [
+      {
+        "opis": "Powstała warstwa panelu dla huba „Przychód i lejek”: lista zakładek z uprawnieniami, wyszukiwarka wskaźników pod Ctrl/Cmd+K, grupowanie diagnoz i rejestr 15 szybkich napraw, które zapisują zmianę tą samą drogą co ekran źródłowy. Doszła też logika edytora ścieżek: autozapis, cofnij i ponów, wykrywanie konfliktu dwóch kart, lista problemów przed publikacją i układ wyników.",
+        "pr": ["#530", "#520", "#553"]
+      },
+      {
+        "opis": "W panelu pojawił się nowy dział z 11 zakładkami: Kokpit, Lejek, Przychód (MRR), Oferta, Dostęp, Retencja, Ścieżki, Społeczność, Wskaźniki, Dane wejściowe i Diagnostyka. Jest też wizualny kreator ścieżek komunikacji: kanwa kroków, galeria szablonów, edytor maila, symulacja na prawdziwym kontakcie, test na sobie, publikacja i wyniki z testem A/B. Ustawienia paywalla, licznika i kasy rozbito na osobne karty, a karty modułów (CRM, wydarzenia, kupony) dostały odnośniki do huba.",
+        "pr": ["#530", "#520", "#542", "#565"]
+      },
+      {
+        "opis": "System prowadzi teraz własną księgę przychodu cyklicznego (nowi, rozszerzenia, zmniejszenia, odejścia, powroty), codzienne migawki, cykle windykacji i raport lejka od odsłony paywalla do płatności, osobno dla każdej waluty. 55 reguł diagnostyki szuka błędów konfiguracji. Silnik ścieżek reaguje na zdarzenia na platformie i wysyła maile z kontrolą zgody, limitem 3 maili w 7 dni i ciszą nocną - domyślnie jest wyłączony. Doszła retencja danych w 13 kategoriach.",
+        "pr": ["#530", "#520", "#527", "#542"]
+      },
+      {
+        "opis": "Nowe adresy panelu: jeden dla zakładek huba i osobny, pełnoekranowy dla edytora pojedynczej ścieżki. Filtry (okres, segment, tor, wybrany krok) są w adresie, więc widok można wysłać współpracownikowi.",
+        "pr": ["#530"]
+      }
+    ],
+    "slabe": [
+      ["src/lib/admin/revenue/quickFixes.ts", 69.72, 66],
+      ["src/components/admin/journeys/editor/JourneyEditor.tsx", 72.57, 65],
+      ["src/components/admin/journeys/editor/PredicateRow.tsx", 87.0, 39],
+      ["src/components/admin/journeys/editor/JourneyInsertButton.tsx", 85.0, 27],
+      ["src/components/admin/journeys/editor/JourneyStepSheet.tsx", 86.76, 27],
+      ["src/lib/revenue/finance/finance.functions.ts", 81.32, 17],
+      ["src/components/admin/journeys/editor/EmailStepEditor.tsx", 87.6, 16],
+      ["src/lib/admin/journeys/editorSession.ts", 96.4, 12],
+      ["src/components/admin/journeys/list/JourneyCreateDialog.tsx", 89.9, 10],
+      ["src/lib/revenue/diagnostics/diagnostics.functions.ts", 94.57, 10],
+      ["src/components/admin/journeys/results/JourneyEnrollmentsTable.tsx", 89.33, 8],
+      ["src/components/admin/revenue/diagnostics/SnoozeDialog.tsx", 82.98, 8]
+    ]
+  },
+  "17": {
+    "zmiany": [
+      {
+        "opis": "Doszły piksele Meta, LinkedIn, X i natywne cele Google Ads, dla Meta i X także kopia wysyłana z serwera, wszystko po zgodzie marketingowej i z panelem Piksele Ads. Od 24 listopada GA4 działa wyłącznie po zgodzie analitycznej, a panel administracyjny jest wyłączony z pomiaru. Kokpit dostał mapy krajów i regionów oraz porównania z rynkiem.",
+        "pr": [
+          "#550",
+          "#562",
+          "#563",
+          "4ab170fff",
+          "4762b8546",
+          "e5436d4d5",
+          "44405cc11",
+          "138f20f78",
+          "d0e60dcb5"
+        ]
+      }
+    ],
+    "slabe": [
+      ["src/components/admin/analytics/GscBiDashboard.tsx", 0.0, 198],
+      ["src/components/admin/analytics/Ga4BiDashboard.tsx", 0.0, 154],
+      ["src/components/admin/analytics/RelatedPostsAnalytics.tsx", 0.0, 124],
+      ["src/components/admin/analytics/VitalsBiDashboard.tsx", 0.0, 101],
+      ["src/lib/charts/exportImage.ts", 65.64, 67],
+      ["src/components/charts/FanChart.tsx", 66.29, 60],
+      ["src/components/charts/SmallMultiplesChart.tsx", 82.33, 41],
+      ["src/components/charts/CartesianChart.tsx", 90.18, 39],
+      ["src/components/admin/analytics/ClientErrorsDashboard.tsx", 0.0, 37],
+      ["src/lib/views/postViews.functions.ts", 62.63, 37],
+      ["src/components/charts/PercentStackedChart.tsx", 86.06, 29],
+      ["src/lib/analytics/metaCapiMirror.ts", 50.88, 28]
+    ]
+  },
+  "11": {
+    "zmiany": [
+      {
+        "opis": "Powstał silnik ścieżek komunikacji: automatyczne sekwencje maili i działań z warunkami, czekaniem, testami A/B, limitem wiadomości, ciszą nocną i statystykami. Zastępuje ręczne wysyłanie serii wiadomości.",
+        "pr": ["#520", "#527", "#530"]
+      },
+      {
+        "opis": "Pomiar otwarć i kliknięć działa tylko za osobną zgodą. Doszły: strona decyzji o pomiarze, karta przy potwierdzeniu zapisu, edytor treści zgody i prośba o zgodę wysyłana z panelu. Pod koniec października pole tej zgody usunięto z formularzy zapisu i zostało w ich miejscu samo potwierdzenie z maila.",
+        "pr": ["#530", "#533", "#534", "#539"]
+      },
+      {
+        "opis": "Nieaktywni subskrybenci dostają po 12 miesiącach pytanie „Chcę dalej otrzymywać”, a bez odpowiedzi w 30 dni są usuwani z listy. Okres i włącznik są w karcie „Retencja danych”.",
+        "pr": ["#530"]
+      },
+      {
+        "opis": "Wypis z newslettera cofa też zgodę marketingową w CRM, także przy wypisie ze ścieżki.",
+        "pr": ["#530", "#540"]
+      },
+      {
+        "opis": "Popup newslettera pamięta liczbę wyświetleń dopiero po zgodzie na pliki cookie i odróżnia zamknięcie przez czytelnika od zamknięcia automatycznego.",
+        "pr": ["#550"]
+      },
+      {
+        "opis": "Ustawienia newslettera zapisują się grupami pól, więc dwie osoby edytujące różne karty nie kasują sobie zmian. Zapis nie buduje już zapytań do bazy z tekstu, co zamyka uwagę skanu bezpieczeństwa.",
+        "pr": ["#530", "#543"]
+      }
+    ],
+    "slabe": [
+      ["src/components/admin/newsletter/outbox/EmailOutboxPanel.tsx", 79.63, 11],
+      ["src/components/admin/newsletter/measurement/ConsentTextCard.tsx", 81.48, 10],
+      ["src/components/admin/newsletter/measurement/MeasurementRequestCard.tsx", 80.39, 10],
+      ["src/components/admin/popups/SignupPopupContentSection.tsx", 80.49, 8],
+      ["src/lib/newsletter-campaigns.functions.ts", 98.41, 7]
+    ]
+  },
+  "18": {
+    "zmiany": [
+      {
+        "opis": "Kontakt ma etap życia klienta z pełną historią zmian, a CRM pokazuje typ klienta i działania ścieżek na osi czasu. Zadania z automatów bez przypisanej osoby można zbiorczo oddać właścicielom kontaktów.",
+        "pr": ["#520", "#527", "#530"]
+      },
+      {
+        "opis": "Naprawiono martwe ekrany CRM: lejek newslettera, listę firm i kontakty firmy oraz zdjęcia na liście. Wcześniej uprawnienia w bazie blokowały ich odczyt i ekrany były puste albo z błędem.",
+        "pr": ["#542"]
+      },
+      {
+        "opis": "Karta kontaktu pokazuje członkostwo, zużycie i CV tylko po trwałym powiązaniu z kontem. Wpisanie cudzego adresu e-mail na karcie nie ujawnia już danych tej osoby.",
+        "pr": ["#545"]
+      },
+      {
+        "opis": "Formularz kontaktowy nie powinien już uzupełniać karty istniejącego kontaktu. Reguła działa w aplikacji, ale automat w bazie nadal ją omija (patrz nowe ustalenia).",
+        "pr": ["#553"]
+      },
+      {
+        "opis": "Import kontaktów z CSV sprawdza długość pól przed wysłaniem i wskazuje numer błędnego wiersza, więc jedna za długa wartość nie wywraca całej porcji.",
+        "pr": ["#530"]
+      }
+    ],
+    "slabe": [
+      ["src/lib/crm-companies.functions.ts", 85.57, 28],
+      ["src/routes/admin.companies.$id.tsx", 92.57, 15],
+      ["src/components/admin/crm/ImportLeadsCsvDialog.tsx", 87.37, 12],
+      ["src/lib/crm/leadMutations.ts", 80.43, 9],
+      ["src/components/admin/crm/ScoringSettingsDialog.tsx", 87.3, 8],
+      ["src/lib/organizations/teamSeats.server.ts", 95.29, 8],
+      ["src/components/admin/crm/LeadFilterChips.tsx", 91.67, 6],
+      ["src/lib/crm/memberSync.server.ts", 70.59, 5]
+    ]
+  },
+  "21": {
+    "zmiany": [
+      {
+        "opis": "Rekrutacja została przebudowana pod RODO: zamiast obowiązkowej zgody jest informacja i dwie dobrowolne zgody, kandydat dostaje wiadomości z linkiem do wycofania lub przedłużenia zgody, a całe zgłoszenie jest usuwane 12 miesięcy po zamknięciu procesu. Kandydaci nie trafiają już do kampanii ani zewnętrznych systemów. Katalog skrócono do sześciu ról.",
+        "pr": ["#549", "#541"]
+      }
+    ],
+    "slabe": [
+      ["src/lib/careers/recruitmentEmails.ts", 93.48, 6],
+      ["src/routes/admin.careers.tsx", 95.68, 6]
+    ]
+  },
+  "20": {
+    "zmiany": [
+      {
+        "opis": "Strona startuje szybciej: serwer czyta dane równolegle i korzysta z pamięci gotowych dokumentów. Zmiany bazy mają jedno źródło i generowaną kopię, a wdrożenie na produkcję wymaga jednego ręcznego kroku. Przebudowano dostęp dla aplikacji AI (/mcp): działa tylko po zalogowaniu i zgodzie właściciela konta.",
+        "pr": ["#532", "#534", "#537", "#539", "#542", "#549", "#557", "#558", "#564"]
+      }
+    ],
+    "slabe": [
+      ["src/lib/ci/publicRouteLoaders.ts", 9.14, 358],
+      ["src/lib/ci/ownership.ts", 21.17, 216],
+      ["src/lib/ci/migrationSplitCli.ts", 0.0, 78],
+      ["src/lib/ci/migrationSplitPlan.ts", 52.53, 75],
+      ["src/lib/ci/migrationSplit.ts", 81.58, 63],
+      ["src/lib/ci/onConflictArbiters.ts", 95.02, 60],
+      ["src/lib/ci/zodClientOrphans.ts", 91.93, 39],
+      ["src/lib/ci/pgTapPlan.ts", 54.79, 33],
+      ["src/lib/ci/tsSqlContract.ts", 96.38, 31],
+      ["src/lib/server/subscriptionRepricingStore.server.ts", 0.0, 31],
+      ["src/lib/ci/i18nKeyUsage.ts", 88.63, 29],
+      ["src/lib/privacy/dataRetention.functions.ts", 50.0, 18]
+    ]
+  },
+  "23": {
+    "zmiany": [
+      {
+        "opis": "Nowe strony publiczne: przejrzystość, finansowanie, raport roczny, zasady wydawnicze i polityka korekt oraz ekran zgody dla aplikacji AI i strona zgody rekrutacyjnej. Nieistniejące adresy są sprawdzane raz i zapamiętywane, więc mniej obciążają bazę. Na stronie głównej doszedł formularz listy oczekujących (2026-12-18, zmiana bezpośrednio z Lovable).",
+        "pr": ["#540", "#544", "#550", "#552", "#560"]
+      }
+    ],
+    "slabe": [
+      ["src/routes/rekrutacja.zgoda.tsx", 0.0, 58],
+      ["src/routes/[.]lovable.oauth.consent.tsx", 0.0, 46],
+      ["src/routes/__root.tsx", 92.43, 24],
+      ["src/routes/$.tsx", 96.77, 10],
+      ["src/routes/admin.transparency.tsx", 0.0, 7],
+      ["src/routes/admin.index.tsx", 50.0, 5]
+    ]
+  },
+  "19": {
+    "zmiany": [
+      {
+        "opis": "Doszedł panel przechowywania danych (okresy per kategoria, podgląd, przebieg na żądanie), wygaszanie nieaktywnych odbiorców newslettera i osobna zgoda na pomiar otwarć. Pojawiła się obowiązkowa akceptacja regulaminu, panel stron przejrzystości i nowy panel pikseli reklamowych. Zaproszenie nie nadaje już roli niepotwierdzonemu kontu, a pierwsza rejestracja nie daje automatycznie roli administratora.",
+        "pr": ["#533", "#540", "#547", "#550", "#553", "#559"]
+      }
+    ],
+    "slabe": [
+      ["src/components/admin/transparency/PeoplePanel.tsx", 0.0, 60],
+      ["src/components/admin/transparency/AnnualReportsPanel.tsx", 0.0, 52],
+      ["src/lib/legal/useLegalTerms.ts", 51.11, 22],
+      ["src/components/admin/transparency/FundingSourcesPanel.tsx", 68.42, 18],
+      ["src/lib/legal/versions.ts", 76.92, 15],
+      ["src/routes/admin.organizations.$id.tsx", 94.42, 13],
+      ["src/routes/admin.settings.marketing.tsx", 82.67, 13],
+      ["src/components/admin/settings/dataRetention/DataRetentionCard.tsx", 83.78, 12],
+      ["src/components/legal/LegalTermsGate.tsx", 91.75, 8],
+      ["src/components/admin/settings/dataRetention/MailCopyEditorBody.tsx", 92.31, 5],
+      ["src/components/admin/transparency/fields.tsx", 70.59, 5],
+      ["src/lib/features/geoProject.ts", 86.49, 5]
+    ]
+  },
+  "X-admin-shell": {
+    "zmiany": [
+      {
+        "opis": "Kokpit ma wybór widoków, a pasek boczny trzy tryby pracy. Mapy krajów są klikalne i można ustawić ich podział. Baner zgód jest mniejszy, a menu główne mieści się w jednym wierszu w obu językach.",
+        "pr": ["#546", "#561", "#562", "#563"]
+      }
+    ],
+    "slabe": [
+      ["src/components/PostContentStyle.tsx", 5.56, 17],
+      ["src/components/admin/paywall/AccessPlanEditorDialog.tsx", 84.04, 15],
+      ["src/components/ConsentScriptInjector.tsx", 94.81, 11],
+      ["src/components/admin/charts/ChartDataGrid.tsx", 90.52, 11],
+      ["src/components/features/CorridorMap.tsx", 71.43, 10],
+      ["src/components/Header.tsx", 96.79, 8],
+      ["src/components/admin/charts/MapDataGrid.tsx", 94.2, 8],
+      ["src/components/admin/charts/gridKeyboard.ts", 88.89, 8],
+      ["src/components/admin/membership/organisms/AdminMembershipWorkspace.tsx", 93.52, 7],
+      ["src/components/molecules/authorTitleScheduler.ts", 94.49, 7],
+      ["src/components/admin/paywall/PaywallPlansSection.tsx", 88.0, 6],
+      ["src/components/admin/charts/MapDataDialog.tsx", 90.2, 5]
+    ]
+  },
+  "X-design-system": {
+    "zmiany": [
+      {
+        "opis": "Listy wyboru, kalendarze i zegary w panelu otwierają się w oknach w stylu platformy zamiast w oknach przeglądarki. Zmiana weszła bezpośrednio na główną gałąź (5f1a5e153).",
+        "pr": []
+      },
+      {
+        "opis": "Podświetlona pozycja na liście i tekst pomocniczy na szarym tle są czytelniejsze w jasnym motywie, a nagłówek nie znika po otwarciu listy.",
+        "pr": ["#565"]
+      }
+    ],
+    "slabe": [
+      ["src/components/ui/platform-select.tsx", 67.91, 43],
+      ["src/components/ui/date-input.tsx", 81.67, 11],
+      ["src/components/ui/time-input.tsx", 89.02, 9]
+    ]
+  },
+  "X-i18n": {
+    "zmiany": [
+      {
+        "opis": "Doszły słowniki PL i EN dla zgód (regulamin, rekrutacja, newsletter, połączone aplikacje), strony rejestracji, widoczności na listach i dyskusji klubowej pod artykułem. Nie brakuje żadnej pary PL i EN.",
+        "pr": ["#530", "#541", "#543", "#549", "#550", "#565", "#566"]
+      },
+      {
+        "opis": "Mapy krajów mają polskie i angielskie nazwy ponad 4,5 tys. regionów. Część polskich nazw wymaga korekty.",
+        "pr": ["#563"]
+      }
+    ],
+    "slabe": []
+  },
+  "NULL": {
+    "zmiany": [
+      {
+        "opis": "Przybyły pomocniki testów: odcięcie prawdziwych haseł serwera od testów uruchamianych lokalnie, sprawdzanie zapytań do bazy według jej gramatyki oraz pomiar wielkości przycisków na telefonie. To narzędzia zespołu, użytkownik ich nie widzi.",
+        "pr": ["#549", "#565"]
+      }
+    ],
+    "slabe": []
+  },
+  "DB": {
+    "zmiany": [
+      {
+        "opis": "Doszło 126 migracji bazy. Największe części to centrum przychodów i lejka z automatycznymi ścieżkami (71 zmian z datą 20 października), nowy cennik, przechowywanie danych z terminami usuwania, osobna zgoda na pomiar oraz akceptacja regulaminu z historią wersji.",
+        "pr": ["#520", "#527", "#530", "#533", "#549", "#550"]
+      },
+      {
+        "opis": "W grudniu baza zyskała moduł przejrzystości, treść na hasło otwieraną wyłącznie hasłem, anonimowość i cykle w klubach oraz surowsze reguły katalogów uczestników i kontaktu z prelegentem. Wpisy z PR #561, #565 i #566 nie są jeszcze na produkcji.",
+        "pr": ["#553", "#554", "#559", "#561", "#565", "#566"]
+      },
+      {
+        "opis": "Zmiany bazy powstają teraz w jednym miejscu, a kopia dla kanału wdrożeń Lovable generuje się sama. Wdrożenie to jedno polecenie z kontrolą przed i po, zamiast ręcznego przepisywania plików.",
+        "pr": ["#521", "#537"]
+      }
+    ],
+    "slabe": []
+  },
+  "CI": {
+    "zmiany": [
+      {
+        "opis": "Każdy commit na głównej gałęzi ma własny przebieg kontroli, limity rozmiaru liczą się przed scaleniem, a kontrola po wdrożeniu nie udaje już sukcesu bez dostępu do bazy. Reguły ochrony gałęzi da się pogodzić z publikacją przez Lovable.",
+        "pr": ["#539", "#540"]
+      },
+      {
+        "opis": "Dla oszczędności pomiary wydajności biegną raz na dobę, a zmiany samej dokumentacji przechodzą skróconą kontrolę. Mimo to od 3 grudnia budżet GitHub jest wyczerpany i żadne kontrole się nie wykonują.",
+        "pr": ["#558"]
+      }
+    ],
+    "slabe": []
+  }
+}
