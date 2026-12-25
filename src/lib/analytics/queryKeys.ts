@@ -156,20 +156,29 @@ export interface GscPerformanceParams {
   siteUrl: string;
   days: number;
   compare: "previous" | "year";
+  market: string;
 }
 
 /** Wynik jednej strony w Google (`getContentPerformance`). */
 export function analyticsGscContentKey(
   tenantId: string,
-  { siteUrl, days, compare, pageUrl }: GscPerformanceParams & { pageUrl: string },
+  { siteUrl, days, compare, market, pageUrl }: GscPerformanceParams & { pageUrl: string },
 ): readonly unknown[] {
-  return [...analyticsTenantKey(tenantId), "gsc", "content", siteUrl, pageUrl, days, compare];
+  const scope = [siteUrl, pageUrl, days, compare, market];
+  return [...analyticsTenantKey(tenantId), "gsc", "content", ...scope];
 }
 
 /** Wynik całego serwisu z listą okazji (`getSitePerformance`). */
 export function analyticsGscSiteKey(
   tenantId: string,
-  { siteUrl, days, compare }: GscPerformanceParams,
+  { siteUrl, days, compare, market }: GscPerformanceParams,
 ): readonly unknown[] {
-  return [...analyticsTenantKey(tenantId), "gsc", "site", siteUrl, days, compare];
+  return [...analyticsTenantKey(tenantId), "gsc", "site", siteUrl, days, compare, market];
+}
+/** Ruch każdej strony serwisu - przegląd treści i sprawdzenie trafności oceny. */
+export function analyticsGscPagesKey(
+  tenantId: string,
+  { siteUrl, days, compare, market }: GscPerformanceParams,
+): readonly unknown[] {
+  return [...analyticsTenantKey(tenantId), "gsc", "pages", siteUrl, days, compare, market];
 }

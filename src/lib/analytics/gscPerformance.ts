@@ -35,6 +35,25 @@ export function toTotals(row: SearchRow | undefined): SearchTotals {
   return { clicks: row.clicks, impressions: row.impressions, ctr: row.ctr, position };
 }
 
+/** Suma stron. Discover i AI nie ukrywają stron, więc suma wierszy jest pełna. */
+export function sumTotals(rows: readonly SearchRow[]): SearchTotals {
+  const clicks = rows.reduce((sum, r) => sum + r.clicks, 0);
+  const impressions = rows.reduce((sum, r) => sum + r.impressions, 0);
+  if (impressions <= 0) return EMPTY_TOTALS;
+  return { clicks, impressions, ctr: clicks / impressions, position: null };
+}
+
+/* ── Rynki ───────────────────────────────────────────────────────────────── */
+
+export const MARKETS = ["all", "pl", "eu", "outside"] as const;
+export type Market = (typeof MARKETS)[number];
+
+/** Państwa UE poza Polską, kody ISO 3166-1 alpha-3. */
+export const EU_WITHOUT_PL: readonly string[] =
+  "AUT BEL BGR CYP CZE DEU DNK ESP EST FIN FRA GRC HRV HUN IRL ITA LTU LUX LVA MLT NLD PRT ROU SVK SVN SWE".split(
+    " ",
+  );
+
 /* ── Okresy ──────────────────────────────────────────────────────────────── */
 
 export type CompareMode = "previous" | "year";
@@ -310,12 +329,8 @@ export function pageMovements(
   { current, previous }: Comparison<readonly SearchRow[]>,
   limit = 20,
 ): PageMovement[] {
-  const before = new Map(previous.map((r) => [r.keys[0] ?? "", r]));
-  const now = new Map(current.map((r) => [r.keys[0] ?? "", r]));
   const out: PageMovement[] = [];
-  for (const page of new Set([...now.keys(), ...before.keys()])) {
-    if (!page) continue;
-    const totals = { current: toTotals(now.get(page)), previous: toTotals(before.get(page)) };
+  for (const { page, totals } of comparePages({ current, previous })) {
     const trend = trendOf(totals);
     if (trend !== "steady") out.push({ page, trend, totals });
   }
@@ -401,6 +416,29 @@ export function diagnoseContent(
   const position = current.position ?? Infinity;
   if (position <= 3.5) return "leading";
   return position <= 20.5 ? "nearTop" : "deep";
+}
+
+/* ── Strony według źródła ────────────────────────────────────────────────── */
+
+export interface PageTotals {
+  page: string;
+  totals: Comparison<SearchTotals>;
+}
+
+/** Strony z porównaniem okresów, od najczęściej wyświetlanej. */
+export function comparePages({
+  current,
+  previous,
+}: Comparison<readonly SearchRow[]>): PageTotals[] {
+  const before = new Map(previous.map((r) => [r.keys[0] ?? "", r]));
+  const now = new Map(current.map((r) => [r.keys[0] ?? "", r]));
+  return [...new Set([...now.keys(), ...before.keys()])]
+    .filter((page) => page !== "")
+    .map((page) => ({
+      page,
+      totals: { current: toTotals(now.get(page)), previous: toTotals(before.get(page)) },
+    }))
+    .sort((a, b) => b.totals.current.impressions - a.totals.current.impressions);
 }
 
 /** Zapytania strony z porównaniem do poprzedniego okresu. */

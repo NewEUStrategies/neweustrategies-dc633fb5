@@ -4,6 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { callServerFn, validateServerFnInput, type ServerFnContext } from "@/test/serverFnHarness";
+import { clearReportCache } from "@/lib/analytics/gscCache.server";
+import { EFFECT_DAYS } from "@/lib/analytics/contentEffect";
 import { invalidateTenantDirectoryCache } from "@/lib/server/tenant.server";
 
 vi.mock("@tanstack/react-start", async () => {
@@ -36,8 +38,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-const { getContentPerformance, getSitePerformance, pageFilterExpression } =
+const { getContentPerformance, getPageMetrics, getSitePerformance, pageFilterExpression } =
   await import("../gscPerformance.functions");
+type Pages = Awaited<ReturnType<typeof getPageMetrics>>;
 type Content = Awaited<ReturnType<typeof getContentPerformance>>;
 type Site = Awaited<ReturnType<typeof getSitePerformance>>;
 
@@ -47,8 +50,10 @@ interface Body {
   dimensions: string[];
   rowLimit: number;
   scope?: string;
+  type?: string;
   dimensionFilterGroups?: Array<{
-    filters: Array<{ dimension: string; operator: string; expression: string }>;
+    filters?: Array<{ dimension: string; operator: string; expression: string }>;
+    filterLists?: Array<{ dimension: string; expressions: string[] }>;
   }>;
 }
 
@@ -91,6 +96,12 @@ const content = (data: object = {}, who = caller()) =>
 const site = (data: object = {}, who = caller()) =>
   callServerFn<Site>(getSitePerformance, { data: { siteUrl: SITE, ...data }, ...who });
 
+const pages = (data: object = {}, who = caller()) =>
+  callServerFn<Pages>(getPageMetrics, { data: { siteUrl: SITE, ...data }, ...who });
+
+/** Zapytanie o zwykłe wyniki wyszukiwania - bez AI i bez Discover. */
+const isSearch = (body: Body) => !body.scope && !body.type;
+
 const row = (keys: string[], clicks: number, impressions: number, position = 5) => ({
   keys,
   clicks,
@@ -107,6 +118,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   google(() => ({}));
   invalidateTenantDirectoryCache();
+  clearReportCache();
 });
 
 afterEach(() => {
@@ -119,6 +131,7 @@ describe("granice dostępu", () => {
   it.each([
     ["wynik treści", content],
     ["wynik serwisu", site],
+    ["ruch stron", pages],
   ])("%s: redaktor bez roli admina nie dociera do Google", async (_name, read) => {
     await expect(read({}, caller(EDITOR))).rejects.toThrow("Forbidden: admin role required");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -126,6 +139,7 @@ describe("granice dostępu", () => {
 
   it("cudza właściwość i cudzy adres są odrzucane przed wywołaniem bramki", async () => {
     await expect(site({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
+    await expect(pages({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
     await expect(content({ siteUrl: "sc-domain:b.example.org" })).rejects.toThrow();
     await expect(content({ pageUrl: "https://b.example.org/plan" })).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -136,6 +150,7 @@ describe("granice dostępu", () => {
       validateServerFnInput(getContentPerformance, { siteUrl: SITE, pageUrl: PAGE, ...data });
     expect(() => check({ days: 3 })).toThrow();
     expect(() => check({ compare: "decade" })).toThrow();
+    expect(() => check({ market: "mars" })).toThrow();
     expect(() => check({ pageUrl: "analizy/strategia" })).toThrow();
     expect(() => check({ days: 84, compare: "year" })).not.toThrow();
   });
@@ -152,7 +167,7 @@ describe("wynik treści", () => {
 
   it("sumy pochodzą z kwerendy bez wymiarów, a porównanie z okresu tej samej długości", async () => {
     google((body) =>
-      body.dimensions.length === 0 && !body.scope ? { rows: [row([], 40, 1000)] } : {},
+      body.dimensions.length === 0 && isSearch(body) ? { rows: [row([], 40, 1000)] } : {},
     );
     const result = await content();
     expect(result.configured).toBe(true);
@@ -166,10 +181,9 @@ describe("wynik treści", () => {
     const { current, previous } = result.periods;
     expect(span(current.startDate, current.endDate)).toBe(27);
     expect(span(previous.startDate, previous.endDate)).toBe(27);
-    // Każda kwerenda o tę treść niesie filtr strony.
-    for (const body of bodies()) {
-      expect(body.dimensionFilterGroups?.[0].filters[0].operator).toBe("includingRegex");
-    }
+    // Bez filtra strony idzie tylko tło: cały serwis dzień po dniu.
+    const unfiltered = bodies().filter((b) => !b.dimensionFilterGroups);
+    expect(unfiltered.map((b) => b.dimensions)).toEqual([["date"]]);
   });
 
   it("raport AI pyta o zakres generatywny, a jego awaria nie gasi reszty", async () => {
@@ -183,7 +197,7 @@ describe("wynik treści", () => {
   });
 
   it("awaria sum jest błędem - pusty raport udawałby brak ruchu", async () => {
-    google((body) => (body.dimensions.length === 0 && !body.scope ? { status: 403 } : {}));
+    google((body) => (body.dimensions.length === 0 && isSearch(body) ? { status: 403 } : {}));
     await expect(content()).rejects.toThrow();
   });
 
@@ -218,7 +232,7 @@ describe("wynik treści", () => {
   it("chwilowa awaria Google jest ponawiana raz", async () => {
     let failed = false;
     google((body) => {
-      if (body.dimensions.length === 0 && !body.scope && !failed) {
+      if (body.dimensions.length === 0 && isSearch(body) && !failed) {
         failed = true;
         return { status: 503 };
       }
@@ -228,7 +242,100 @@ describe("wynik treści", () => {
   });
 });
 
+describe("Discover, dni i rynek", () => {
+  it("dokłada Discover i dni tej strony na tle serwisu", async () => {
+    google((body) => {
+      if (body.type === "discover") return { rows: [row([], 9, 300)] };
+      if (body.dimensions[0] !== "date") return {};
+      return { rows: [row(["2026-12-01"], body.dimensionFilterGroups ? 3 : 50, 400)] };
+    });
+    const result = await content();
+    expect(result.discover?.current.clicks).toBe(9);
+    expect(result.daily?.page).toEqual([{ date: "2026-12-01", clicks: 3, impressions: 400 }]);
+    expect(result.daily?.site[0].clicks).toBe(50);
+    const daily = bodies().filter((b) => b.dimensions[0] === "date");
+    expect(daily.every((b) => b.rowLimit === EFFECT_DAYS)).toBe(true);
+  });
+
+  it("UE bez Polski to lista krajów, a reszta świata - wykluczenia", async () => {
+    await site({ market: "eu" });
+    for (const body of bodies()) {
+      const [list] = body.dimensionFilterGroups?.[0].filterLists ?? [];
+      expect(list.dimension).toBe("country");
+      expect(list.expressions).toHaveLength(26);
+      expect(list.expressions).not.toContain("POL");
+    }
+    fetchMock.mockClear();
+    await site({ market: "outside" });
+    const filters = bodies()[0].dimensionFilterGroups?.[0].filters ?? [];
+    expect(filters).toHaveLength(27);
+    expect(filters.every((f) => f.operator === "notEquals")).toBe(true);
+  });
+});
+
+describe("pamięć podręczna", () => {
+  it("drugi odczyt tego samego raportu nie pyta Google, inny zakres - pyta", async () => {
+    await site();
+    const first = fetchMock.mock.calls.length;
+    await site();
+    expect(fetchMock).toHaveBeenCalledTimes(first);
+    await site({ days: 7 });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(first);
+  });
+
+  it("nie omija bramki roli, gdy raport jest już w pamięci", async () => {
+    await site();
+    await expect(site({}, caller(EDITOR))).rejects.toThrow("Forbidden: admin role required");
+  });
+
+  it("raportu niepełnego nie zapamiętuje", async () => {
+    google((body) => (body.scope ? { status: 400 } : {}));
+    expect((await site()).ai).toBeNull();
+    google((body) => (body.scope ? { rows: [row([], 2, 40)] } : {}));
+    expect((await site()).ai?.current.clicks).toBe(2);
+  });
+});
+
+describe("ruch stron", () => {
+  it("łączy wyniki, odpowiedzi AI i Discover pod jednym adresem", async () => {
+    const page = "https://example.com/a";
+    const onlyAi = "https://example.com/b";
+    google((body) => {
+      if (body.scope) return { rows: [row([page], 2, 60), row([onlyAi], 1, 30)] };
+      if (body.type === "discover") return { rows: [row([page], 5, 500)] };
+      return { rows: [row([page], 40, 900)] };
+    });
+    const result = await pages();
+    expect(result.pages).toHaveLength(2);
+    expect(result.pages[0].search.current.clicks).toBe(40);
+    expect(result.pages[0].ai.current.impressions).toBe(60);
+    expect(result.pages[0].discover.current.clicks).toBe(5);
+    expect(result.pages[1]).toMatchObject({ page: onlyAi, search: { current: { clicks: 0 } } });
+  });
+});
+
 describe("wynik serwisu", () => {
+  it("pobiera komplet par - niski limit gubiłby zapytania bez kliknięć", async () => {
+    await site();
+    expect(bodies().find((b) => b.dimensions.length === 2)?.rowLimit).toBe(25_000);
+  });
+
+  it("pokazuje strony widoczne w AI i sumę Discover", async () => {
+    google((body) => {
+      if (body.dimensions[0] !== "page") return {};
+      if (body.scope) return { rows: [row(["https://example.com/ai"], 3, 90)] };
+      if (body.type) return { rows: [row(["https://example.com/d1"], 4, 100), row(["x"], 6, 50)] };
+      return {};
+    });
+    const result = await site();
+    expect(result.aiPages[0]).toMatchObject({ page: "https://example.com/ai" });
+    expect(result.discover?.current).toMatchObject({
+      clicks: 10,
+      impressions: 150,
+      position: null,
+    });
+  });
+
   it("dzieli kliknięcia na zapytania z marką i bez", async () => {
     google(({ dimensions }) =>
       dimensions[0] === "brandedClassification"
