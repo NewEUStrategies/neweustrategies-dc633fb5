@@ -4880,6 +4880,39 @@ export type Database = {
         }
         Relationships: []
       }
+      content_changes: {
+        Row: {
+          changed_on: string
+          entity_id: string
+          entity_type: string
+          field: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_on: string
+          entity_id: string
+          entity_type: string
+          field: string
+          tenant_id: string
+        }
+        Update: {
+          changed_on?: string
+          entity_id?: string
+          entity_type?: string
+          field?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_changes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_revisions: {
         Row: {
           author_id: string | null
@@ -4913,6 +4946,69 @@ export type Database = {
           tenant_id?: string
         }
         Relationships: []
+      }
+      content_scores: {
+        Row: {
+          aeo: number | null
+          content_updated_at: string
+          engine_version: number
+          entity_id: string
+          entity_type: string
+          geo: number | null
+          lang: string
+          open_checks: number
+          readability: number | null
+          score: number | null
+          scored_at: string
+          scored_on: string
+          seo: number | null
+          tenant_id: string
+          trust: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          aeo?: number | null
+          content_updated_at: string
+          engine_version: number
+          entity_id: string
+          entity_type: string
+          geo?: number | null
+          lang: string
+          open_checks: number
+          readability?: number | null
+          score?: number | null
+          scored_at?: string
+          scored_on?: string
+          seo?: number | null
+          tenant_id?: string
+          trust?: number | null
+        }
+        Update: {
+          aeo?: number | null
+          content_updated_at?: string
+          engine_version?: number
+          entity_id?: string
+          entity_type?: string
+          geo?: number | null
+          lang?: string
+          open_checks?: number
+          readability?: number | null
+          score?: number | null
+          scored_at?: string
+          scored_on?: string
+          seo?: number | null
+          tenant_id?: string
+          trust?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_scores_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       content_seo_targets: {
         Row: {
@@ -29490,6 +29586,10 @@ export type Database = {
           last_event_at: string
         }[]
       }
+      admin_content_outcomes: {
+        Args: { p_days?: number; p_paths: string[]; p_post_id?: string }
+        Returns: Json
+      }
       admin_coupon_campaign_set_status: {
         Args: {
           p_campaign_id: string
@@ -34640,6 +34740,10 @@ export type Database = {
           _entity_type: Database["public"]["Enums"]["access_entity_type"]
         }
         Returns: boolean
+      }
+      content_score_overview: {
+        Args: { p_engine_version: number }
+        Returns: Json
       }
       contribution_scores: {
         Args: { p_since: string }
