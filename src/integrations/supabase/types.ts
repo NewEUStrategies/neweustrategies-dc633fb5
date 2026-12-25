@@ -4913,6 +4913,42 @@ export type Database = {
           },
         ]
       }
+      content_links: {
+        Row: {
+          anchor: string
+          lang: string
+          source_id: string
+          source_type: string
+          target_path: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          anchor?: string
+          lang: string
+          source_id: string
+          source_type: string
+          target_path: string
+          tenant_id: string
+        }
+        Update: {
+          anchor?: string
+          lang?: string
+          source_id?: string
+          source_type?: string
+          target_path?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_revisions: {
         Row: {
           author_id: string | null
@@ -4946,6 +4982,42 @@ export type Database = {
           tenant_id?: string
         }
         Relationships: []
+      }
+      content_scans: {
+        Row: {
+          content_updated_at: string
+          engine_version: number
+          entity_id: string
+          entity_type: string
+          scanned_at: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_updated_at: string
+          engine_version: number
+          entity_id: string
+          entity_type: string
+          scanned_at?: string
+          tenant_id: string
+        }
+        Update: {
+          content_updated_at?: string
+          engine_version?: number
+          entity_id?: string
+          entity_type?: string
+          scanned_at?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_scans_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       content_scores: {
         Row: {
@@ -5017,6 +5089,7 @@ export type Database = {
           funnel_stage: string | null
           keyphrase_en: string | null
           keyphrase_pl: string | null
+          pillar: boolean
           search_intent: string | null
           synonyms_en: string[]
           synonyms_pl: string[]
@@ -5031,6 +5104,7 @@ export type Database = {
           funnel_stage?: string | null
           keyphrase_en?: string | null
           keyphrase_pl?: string | null
+          pillar?: boolean
           search_intent?: string | null
           synonyms_en?: string[]
           synonyms_pl?: string[]
@@ -5044,6 +5118,7 @@ export type Database = {
           funnel_stage?: string | null
           keyphrase_en?: string | null
           keyphrase_pl?: string | null
+          pillar?: boolean
           search_intent?: string | null
           synonyms_en?: string[]
           synonyms_pl?: string[]
@@ -6680,6 +6755,54 @@ export type Database = {
           used_at?: string | null
         }
         Relationships: []
+      }
+      entity_seo: {
+        Row: {
+          entity_id: string
+          entity_type: string
+          seo_description_en: string | null
+          seo_description_pl: string | null
+          seo_noindex: boolean
+          seo_title_en: string | null
+          seo_title_pl: string | null
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          entity_id: string
+          entity_type: string
+          seo_description_en?: string | null
+          seo_description_pl?: string | null
+          seo_noindex?: boolean
+          seo_title_en?: string | null
+          seo_title_pl?: string | null
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          entity_id?: string
+          entity_type?: string
+          seo_description_en?: string | null
+          seo_description_pl?: string | null
+          seo_noindex?: boolean
+          seo_title_en?: string | null
+          seo_title_pl?: string | null
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_seo_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       eu_policy_follows: {
         Row: {
@@ -34741,6 +34864,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      content_scan_due: {
+        Args: { p_engine_version: number; p_limit?: number; p_tenant_id?: string }
+        Returns: {
+          entity_id: string
+          entity_type: string
+          tenant_id: string
+          total: number
+        }[]
+      }
       content_score_overview: {
         Args: { p_engine_version: number }
         Returns: Json
@@ -37765,6 +37897,16 @@ export type Database = {
       pseudonymize_legal_records_for_user: {
         Args: { p_user_id: string }
         Returns: Json
+      }
+      public_entity_seo: {
+        Args: { _entity_type: string; _slug: string }
+        Returns: {
+          seo_description_en: string | null
+          seo_description_pl: string | null
+          seo_noindex: boolean
+          seo_title_en: string | null
+          seo_title_pl: string | null
+        }[]
       }
       public_tenant_id: { Args: Record<PropertyKey, never>; Returns: string }
       publish_due_pages: { Args: Record<PropertyKey, never>; Returns: number }

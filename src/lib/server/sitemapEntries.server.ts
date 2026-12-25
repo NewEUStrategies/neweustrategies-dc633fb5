@@ -12,6 +12,7 @@
 // zescope'owany do tenanta hosta - tak jak w oryginalnej trasie.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import type { SeoEntityType } from "@/lib/seo/entitySeo";
 import type { SitemapSection } from "@/lib/seo/sitemapIndex";
 import type { SitemapEntry } from "@/lib/seo/sitemapXml";
 
@@ -74,7 +75,7 @@ const READING_SETTINGS_BUDGET_MS = SITEMAP_SECTION_BUDGET_MS / 2;
  * sekcji daje 503 z `Retry-After`: Google zostawia ostatnią dobrą wersję
  * pliku i wraca za chwilę, zamiast dostać adresy z przekierowaniem.
  */
-async function readHomepageReading(
+export async function readHomepageReading(
   admin: DbClient,
   tenantId: string,
 ): Promise<HomepageReadingSettings> {
@@ -105,6 +106,33 @@ async function readHomepageReading(
   }
   if (!settled.ok) throw settled.error;
   return settled.reading;
+}
+
+/** Postgres i PostgREST: tabeli jeszcze nie ma, bo kod wyprzedza migrację. */
+const MISSING_TABLE: ReadonlySet<string> = new Set(["42P01", "PGRST205"]);
+
+/**
+ * Encje, którym redakcja zakazała indeksowania (`entity_seo`): ich strona ma
+ * `noindex`, więc mapa nie może jej zgłaszać. Inna awaria niż brak tabeli
+ * RZUCA - sekcja daje 503, zamiast po cichu reklamować ukryty adres.
+ */
+async function hiddenEntityIds(
+  admin: DbClient,
+  tenantId: string,
+  type: SeoEntityType,
+): Promise<ReadonlySet<string>> {
+  const { data } = await readPagedRows(async (from, to) => {
+    const page = await admin
+      .from("entity_seo")
+      .select("entity_id", { count: "exact" })
+      .eq("tenant_id", tenantId)
+      .eq("entity_type", type)
+      .eq("seo_noindex", true)
+      .order("entity_id", { ascending: true })
+      .range(from, to);
+    return page.error && MISSING_TABLE.has(page.error.code) ? { data: [], error: null } : page;
+  });
+  return new Set(data.map((row) => row.entity_id));
 }
 
 /** Termin taksonomii z najnowszą datą wpisu (`undefined` = wpisy bez dat). */
@@ -268,7 +296,7 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
   // i z `seo_noindex = false`; `lastmod` to data najnowszego z nich (archiwum
   // zmienia się, gdy zmienia się jego lista, a nie gdy powstał term).
   async taxonomy({ admin, tenantId, origin }) {
-    const [{ data: categories }, { data: tags }, { data: posts }] = await Promise.all([
+    const [{ data: categories }, { data: tags }, { data: posts }, hidden] = await Promise.all([
       readPagedRows((from, to) =>
         admin
           .from("categories")
@@ -301,6 +329,7 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
           .order("id", { ascending: true })
           .range(from, to),
       ),
+      hiddenEntityIds(admin, tenantId, "category"),
     ]);
     const categoryActivity: TermActivity = new Map();
     const tagActivity: TermActivity = new Map();
@@ -335,7 +364,10 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
       // (opis, logo), a nie lista wpisów, więc pusta lista nie robi z niej
       // pustej strony.
       const isOrganization = category.kind === "organization";
-      if (!isOrganization && !categoryActivity.has(category.id)) continue;
+      // Profil organizacji ma własną trasę, która pól SEO kategorii nie czyta.
+      if (!isOrganization && (!categoryActivity.has(category.id) || hidden.has(category.id))) {
+        continue;
+      }
       out.push({
         loc: isOrganization
           ? `${origin}/organization/${category.slug}`
@@ -407,24 +439,35 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
 
   /** Opublikowane programy badawcze (landing page specjalizacji). */
   async programs({ admin, tenantId, origin }) {
-    const { data } = await readPagedRows((from, to) =>
-      admin
-        .from("research_programs")
-        .select("slug, updated_at, created_at", { count: "exact" })
-        .eq("tenant_id", tenantId)
-        .eq("status", "published")
-        .order("id", { ascending: true })
-        .range(from, to),
-    );
-    return data.map((row) => {
-      const pr = row as { slug: string; updated_at: string | null; created_at: string | null };
-      return {
+    const [{ data }, hidden] = await Promise.all([
+      readPagedRows((from, to) =>
+        admin
+          .from("research_programs")
+          .select("id, slug, updated_at, created_at", { count: "exact" })
+          .eq("tenant_id", tenantId)
+          .eq("status", "published")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+      hiddenEntityIds(admin, tenantId, "program"),
+    ]);
+    const out: SitemapEntry[] = [];
+    for (const row of data) {
+      const pr = row as {
+        id: string;
+        slug: string;
+        updated_at: string | null;
+        created_at: string | null;
+      };
+      if (hidden.has(pr.id)) continue;
+      out.push({
         loc: `${origin}/programs/${pr.slug}`,
         lastmod: day(pr.updated_at, pr.created_at),
-        changefreq: "weekly" as const,
+        changefreq: "weekly",
         priority: "0.6",
-      };
-    });
+      });
+    }
+    return out;
   },
 
   async stories({ admin, tenantId, origin }) {
@@ -472,22 +515,30 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
   },
 
   async events({ admin, tenantId, origin }) {
-    const { data } = await readPagedRows((from, to) =>
-      admin
-        .from("events")
-        .select("slug, updated_at, created_at", { count: "exact" })
-        .eq("tenant_id", tenantId)
-        .eq("status", "published")
-        .order("id", { ascending: true })
-        .range(from, to),
-    );
+    const [{ data }, hidden] = await Promise.all([
+      readPagedRows((from, to) =>
+        admin
+          .from("events")
+          .select("id, slug, updated_at, created_at", { count: "exact" })
+          .eq("tenant_id", tenantId)
+          .eq("status", "published")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+      hiddenEntityIds(admin, tenantId, "event"),
+    ]);
     const out: SitemapEntry[] = [];
     for (const row of data) {
-      const ev = row as { slug: string; updated_at: string | null; created_at: string | null };
+      const ev = row as {
+        id: string;
+        slug: string;
+        updated_at: string | null;
+        created_at: string | null;
+      };
       // Wydarzenie TESTOWE (`test-*`/`e2e-*`, zakładane przez testy e2e jako
       // `published`) nie jest treścią - jego strona ma `noindex` (2026-11:
       // `/events/test-e2e-zakup` w `sitemaps/events.xml`) - `lib/seo/testContent.ts`.
-      if (eventSlugExcludedFromIndex(ev.slug)) continue;
+      if (eventSlugExcludedFromIndex(ev.slug) || hidden.has(ev.id)) continue;
       out.push({
         loc: `${origin}/events/${ev.slug}`,
         lastmod: day(ev.updated_at, ev.created_at),
@@ -546,7 +597,7 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
     // `profiles` pod RLS-em `tenant_id = public_tenant_id()` - profil spoza
     // najemcy hosta to w mapie 404. Bramka `serviceRoleTenantScope` tego pliku
     // nie skanuje (klient przychodzi parametrem), więc filtr stoi tu jawnie.
-    const [{ data: expertProfiles }, { data: publicAps }] = await Promise.all([
+    const [{ data: expertProfiles }, { data: publicAps }, hidden] = await Promise.all([
       readPagedRows((from, to) =>
         admin
           .from("profiles")
@@ -559,17 +610,16 @@ const COLLECTORS: Record<Exclude<SitemapSection, "core">, SectionCollector> = {
       readPagedRows((from, to) =>
         admin
           .from("author_profiles")
-          .select("user_id, is_public", { count: "exact" })
+          .select("id, user_id, is_public", { count: "exact" })
           .eq("tenant_id", tenantId)
           .in("user_id", expertIds)
           .order("id", { ascending: true })
           .range(from, to),
       ),
+      hiddenEntityIds(admin, tenantId, "author"),
     ]);
     const publicIds = new Set(
-      publicAps
-        .filter((a) => (a as { is_public: boolean }).is_public)
-        .map((a) => (a as { user_id: string }).user_id),
+      publicAps.filter((a) => a.is_public && !hidden.has(a.id)).map((a) => a.user_id),
     );
     const out: SitemapEntry[] = [];
     for (const row of expertProfiles) {

@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllAdminUsers } from "@/lib/admin/allUsers";
 import { useRequiredTenant } from "@/hooks/useAuth";
+import { EntitySeoButton } from "@/components/admin/seo/entity/EntitySeo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -229,9 +230,9 @@ function AdminPrograms() {
           {(programsQ.data ?? []).map((p) => (
             <li
               key={p.id}
-              className="flex items-center gap-3 rounded-md border border-border bg-card p-3"
+              className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3"
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-full sm:basis-56">
                 <p className="flex items-center gap-2 font-medium">
                   {lang === "en" ? p.name_en : p.name_pl}
                   <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
@@ -243,6 +244,11 @@ function AdminPrograms() {
                 </p>
                 <p className="truncate text-xs text-muted-foreground">/{p.slug}</p>
               </div>
+              <EntitySeoButton
+                type="program"
+                id={p.id}
+                name={lang === "en" ? p.name_en : p.name_pl}
+              />
               <Button variant="outline" size="sm" onClick={() => setMembersFor(p)}>
                 <Users className="mr-1 h-4 w-4" />
                 {tp("members")}

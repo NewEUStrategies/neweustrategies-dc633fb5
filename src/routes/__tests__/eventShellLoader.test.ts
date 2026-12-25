@@ -31,6 +31,9 @@ const h = vi.hoisted(() => ({
   /** Rzut z RPC nagłówka - ścieżka degradacji transportu. */
   headerThrows: false,
   eventThrows: false,
+  /** Wiersz `public_entity_seo` albo błąd tego odczytu. */
+  seo: null as EntitySeo | null,
+  seoError: null as { code: string; message: string } | null,
   eventsEnabled: true,
   /** Opóźnienie odczytu `site_settings` w ms - POWOLNOŚĆ, nie awaria. */
   settingsDelayMs: 0,
@@ -40,7 +43,12 @@ const h = vi.hoisted(() => ({
   linkHeaders: [] as string[],
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    // Jedyne RPC wołane tu bez atrapy fabryki: pola SEO wydarzenia.
+    rpc: async () => ({ data: h.seo && [h.seo], error: h.seoError }),
+  },
+}));
 
 vi.mock("@/lib/community/publicQueries", () => ({
   publicEventBySlugQueryOptions: (slug: string) => ({
@@ -84,6 +92,7 @@ vi.mock("@/lib/http/responseHeaders", () => ({
 vi.mock("@/lib/seo/request", () => ({ getRequestUrl: () => "https://nes.eu/events/szczyt" }));
 
 import { QueryClient } from "@tanstack/react-query";
+import type { EntitySeo } from "@/lib/seo/entitySeo";
 import { Route as EventShellRoute } from "@/routes/events.$slug";
 
 interface ShellLoaderData {
@@ -95,6 +104,7 @@ interface ShellLoaderData {
     readonly descriptionEn: string | null;
     readonly cover: string | null;
     readonly publishedAt: string | null;
+    readonly seo: EntitySeo | null;
   } | null;
   readonly degraded: boolean;
 }
@@ -150,11 +160,21 @@ const HEADER_ROW = {
   published_at: "2026-08-01T10:00:00Z",
 };
 
+const SEO_ROW: EntitySeo = {
+  seo_title_pl: "Szczyt energetyczny 2027",
+  seo_title_en: null,
+  seo_description_pl: null,
+  seo_description_en: null,
+  seo_noindex: true,
+};
+
 beforeEach(() => {
   h.header = null;
   h.event = null;
   h.headerThrows = false;
   h.eventThrows = false;
+  h.seo = null;
+  h.seoError = null;
   h.eventsEnabled = true;
   h.settingsDelayMs = 0;
   h.cacheControl = [];
@@ -318,7 +338,36 @@ describe("loader powłoki /events/$slug", () => {
       descriptionEn: null,
       cover: "https://cdn.nes.eu/szczyt.jpg",
       publishedAt: "2026-08-01T10:00:00Z",
+      seo: null,
     });
+  });
+
+  it("pola SEO jadą w projekcji nagłówka razem z wydarzeniem", async () => {
+    h.header = HEADER_ROW;
+    h.event = { id: "e1", slug: "szczyt" };
+    h.seo = SEO_ROW;
+    const { headEvent } = await runLoader();
+    expect(headEvent?.seo).toEqual(SEO_ROW);
+  });
+
+  it("baza bez funkcji SEO: strona i jej cache jak dotychczas", async () => {
+    h.header = HEADER_ROW;
+    h.event = { id: "e1", slug: "szczyt" };
+    h.seoError = { code: "PGRST202", message: "brak funkcji" };
+    const data = await runLoader();
+    expect(data.degraded).toBe(false);
+    expect(data.headEvent?.seo).toBeNull();
+    expect(h.cacheControl.at(-1)).toContain("s-maxage=900");
+  });
+
+  it("awaria odczytu SEO nie zabiera treści, tylko skraca życie dokumentu", async () => {
+    h.header = HEADER_ROW;
+    h.event = { id: "e1", slug: "szczyt" };
+    h.seoError = { code: "57014", message: "timeout" };
+    const data = await runLoader();
+    expect(data.degraded).toBe(false);
+    expect(data.headEvent?.slug).toBe("szczyt");
+    expect(h.cacheControl.at(-1)).toContain("s-maxage=30");
   });
 });
 
@@ -349,6 +398,7 @@ describe("head() powłoki /events/$slug", () => {
     descriptionEn: null,
     cover: "https://cdn.nes.eu/szczyt.jpg",
     publishedAt: "2026-08-01T10:00:00Z",
+    seo: null,
   } as const;
 
   it("bierze tytuł, opis i obraz Z WYDARZENIA, nie ze stałej", async () => {
@@ -359,6 +409,15 @@ describe("head() powłoki /events/$slug", () => {
     expect(metaByProperty(out, "og:title")).toBe("Szczyt strategiczny");
     expect(metaByProperty(out, "og:description")).toBe("Opis po polsku.");
     expect(metaByProperty(out, "og:image")).toBe("https://cdn.nes.eu/szczyt.jpg");
+  });
+
+  it("zakaz indeksowania z pól SEO wychodzi z powłoki, więc obejmuje też zakładki", () => {
+    const robots = (seo: EntitySeo | null) =>
+      head({ headEvent: { ...headEvent, seo }, degraded: false }).meta?.find(
+        (m) => m.name === "robots",
+      )?.content;
+    expect(robots(null)).toBeUndefined();
+    expect(robots(SEO_ROW)).toBe("noindex, nofollow");
   });
 
   it("bez danych loadera wraca do dwujęzycznej wartości domyślnej, nie do pustki", async () => {

@@ -5,14 +5,23 @@
 // dokłada moduł wydarzeń do zimnego renderu dokumentu (ponad chrome korzenia):
 //
 //   katalog `/events`                     1  (`events`, lista)
-//   strona wydarzenia `/events/<slug>`    2  (`event_page_header` + wiersz
-//                                             `events`), RÓWNOLEGLE - jedna fala
+//   strona wydarzenia `/events/<slug>`    3  (`event_page_header`, wiersz `events`
+//                                             i pola SEO `public_entity_seo`),
+//                                             RÓWNOLEGLE - jedna fala
 //   każda zakładka pod powłoką           +0  (liść czeka na rodzica, nie czyta)
 //   moduł wyłączony w ustawieniach        0
 //
-// To jest podłoga bez migracji: dwa odczyty powłoki czytają ten sam wiersz
-// z dwóch stron (funkcja definerowa i tabela pod RLS) i scali je dopiero wspólne
-// RPC. Liczby stoją tu jako SUFIT, nie jako cel.
+// Dwa pierwsze odczyty powłoki czytają ten sam wiersz z dwóch stron (funkcja
+// definerowa i tabela pod RLS) i scali je dopiero wspólne RPC. Liczby stoją tu
+// jako SUFIT, nie jako cel.
+//
+// RACHUNEK TRZECIEGO ODCZYTU (2026-12-26, tytuł, opis i `noindex` wydarzenia).
+// FALE: bez zmian - startuje razem z dwoma pozostałymi i kończy się przed nimi
+// (jeden wiersz po kluczu). POŁĄCZENIA: powłoka rusza dopiero po bramce modułu,
+// czyli gdy odczyt ustawień oddał już swoje połączenie, więc w locie są najwyżej
+// 3 odczyty korzenia + 3 powłoki = 6, dokładnie limit żądania. Osobne RPC zamiast
+// kolumn w `event_page_header`, bo kod wdraża się przed migracją, a te same pola
+// czytają też kategoria, program i autor.
 //
 // PO CO ZAPADKA, SKORO LICZBY SĄ DOBRE. Bo każda z nich rośnie po cichu. Runtime
 // Workers ma 6 równoległych połączeń na żądanie, a korzeń zajmuje w pierwszej
@@ -163,10 +172,12 @@ const HEADER_ROW = {
   published_at: "2026-08-01T10:00:00Z",
 };
 const EVENT_ROW = publicEventRow({ id: "e1", slug: SLUG });
+const SHELL_READS = ["from:events", "rpc:event_page_header", "rpc:public_entity_seo"];
 
 beforeEach(() => {
   db().reset();
   rpc().reset();
+  rpc().setData("public_entity_seo", []);
   h.eventsEnabled = true;
   h.settingsCalls = 0;
   h.cacheControl = [];
@@ -181,14 +192,14 @@ afterEach(() => {
 });
 
 describe("budżet zapytań SSR: strona wydarzenia `/events/<slug>`", () => {
-  it("powłoka wykonuje DOKŁADNIE dwa round-tripy i zostawia dwa klucze treści", async () => {
+  it("powłoka wykonuje DOKŁADNIE trzy round-tripy i zostawia trzy klucze", async () => {
     rpc().setResponse("event_page_header", ok([HEADER_ROW]));
     db().setResponse("events", ok(EVENT_ROW));
     const queryClient = newQueryClient();
 
     await runShellLoader(queryClient);
 
-    expect(roundTrips()).toEqual(["from:events", "rpc:event_page_header"]);
+    expect(roundTrips()).toEqual(SHELL_READS);
     // Bramka modułu dołącza do odczytu korzenia - jeden lot, nie dwa.
     expect(h.settingsCalls).toBe(1);
     // W4: w cache'u stoją DOKŁADNIE klucze, które czytają powłoka i przegląd
@@ -199,12 +210,13 @@ describe("budżet zapytań SSR: strona wydarzenia `/events/<slug>`", () => {
         SETTINGS_KEY,
         publicEventBySlugQueryOptions(SLUG).queryKey,
         eventPageHeaderQueryOptions(SLUG, "anon").queryKey,
+        ["entity-seo", "event", SLUG],
       ),
     );
     expect(h.cacheControl.at(-1)).toContain("s-maxage=900");
   });
 
-  it("oba odczyty lecą w JEDNEJ fali - drugi startuje, zanim pierwszy wróci", async () => {
+  it("wszystkie odczyty lecą w JEDNEJ fali - kolejny startuje, zanim pierwszy wróci", async () => {
     const headerGate = deferred();
     const eventGate = deferred();
     const started: string[] = [];
@@ -220,14 +232,15 @@ describe("budżet zapytań SSR: strona wydarzenia `/events/<slug>`", () => {
     });
 
     const run = runShellLoader(newQueryClient());
-    // ŻADEN odczyt jeszcze nie wrócił, a OBA są już w locie. Szeregowe `await`
-    // zatrzymałoby się tu na jednym - i kosztowało drugi round-trip w TTFB.
+    // ŻADEN odczyt jeszcze nie wrócił, a WSZYSTKIE są już w locie. Szeregowe
+    // `await` zatrzymałoby się tu na jednym - i kosztowało round-trip w TTFB.
     await vi.waitFor(() => expect([...started].sort()).toEqual(["event", "header"]));
+    expect(roundTrips()).toEqual(SHELL_READS);
 
     headerGate.release();
     eventGate.release();
     await run;
-    expect(roundTrips()).toEqual(["from:events", "rpc:event_page_header"]);
+    expect(roundTrips()).toEqual(SHELL_READS);
   });
 
   it("zakładka pod powłoką kosztuje tyle samo co przegląd", async () => {
@@ -236,7 +249,7 @@ describe("budżet zapytań SSR: strona wydarzenia `/events/<slug>`", () => {
 
     await runShellLoader(newQueryClient(), `/events/${SLUG}/agenda`);
 
-    expect(roundTrips()).toEqual(["from:events", "rpc:event_page_header"]);
+    expect(roundTrips()).toEqual(SHELL_READS);
   });
 
   it("moduł wyłączony: zero round-tripów i nic w cache'u poza ustawieniami", async () => {

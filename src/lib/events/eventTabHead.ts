@@ -18,6 +18,7 @@
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-event-head";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
+import { entitySeoHead, type EntitySeo } from "@/lib/seo/entitySeo";
 import { buildContentHead, SITE_NAME, type HeadDescriptor, type Lang } from "@/lib/seo/meta";
 
 export type EventTab =
@@ -50,6 +51,8 @@ export interface EventTabHeadEvent {
   readonly titlePl: string;
   readonly titleEn: string;
   readonly cover: string | null;
+  /** Pola SEO wydarzenia - opisują jego stronę główną, nie zakładki. */
+  readonly seo?: EntitySeo | null;
 }
 
 export function buildEventTabHead(input: {
@@ -78,6 +81,7 @@ export function buildEventTabHead(input: {
     documentTitle: `${title} - ${SITE_NAME}`,
     description,
     ...(input.event?.cover ? { image: input.event.cover } : {}),
+    ...(input.tab === "overview" ? entitySeoHead(input.event?.seo, input.lang) : {}),
   });
 }
 
