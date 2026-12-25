@@ -15,7 +15,7 @@ import {
 // Building2 nie ma w `@/lib/lucide-shim` (shim niesie tylko ikony z gorących
 // ścieżek publicznych) - ta sama furtka, z której już korzystają History,
 // Database i ListChecks.
-import { History, Database, ListChecks, Building2, Gauge, Sparkles } from "lucide-react";
+import { History, Database, ListChecks, Building2, Gauge, MessageSquareQuote } from "lucide-react";
 import "@/lib/i18n-admin-post-panes";
 // Słownik ściągawki zero-click: etykieta i podpowiedź zakładki są jego częścią,
 // więc rejestracja musi wejść razem z tą nawigacją.
@@ -117,7 +117,7 @@ const GROUPS: { id: string; labelKey: string; tabs: TabDef[] }[] = [
       {
         id: "zeroClick",
         labelKey: "adminZeroClick.nav.label",
-        icon: Sparkles,
+        icon: MessageSquareQuote,
         hintKey: "adminZeroClick.nav.hint",
       },
       {

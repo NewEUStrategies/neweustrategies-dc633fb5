@@ -503,7 +503,7 @@ export const EVENT_STUDIO_NAV: readonly EventStudioNavNode[] = [
     kind: "item",
     key: "features",
     labelKey: "adminEvents.studio.sections.features",
-    icon: "sparkles",
+    icon: "sliders-horizontal",
     keywordKeys: ["adminEvents.studio.keywords.features"],
   },
 ];

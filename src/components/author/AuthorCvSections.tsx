@@ -12,7 +12,7 @@ import "@/lib/i18n-author-cv";
 import {
   Briefcase,
   GraduationCap,
-  Sparkles,
+  Wrench,
   Award,
   Heart,
   MapPin,
@@ -216,7 +216,7 @@ function SkillsSection({
 
   return (
     <div>
-      <SectionHeader icon={Sparkles} title={t("authorCv.skills")} />
+      <SectionHeader icon={Wrench} title={t("authorCv.skills")} />
       <div className="space-y-4">
         {groups.map(([category, list]) => (
           // Prefiks odróżnia kategorię nazwaną „default" od grupy bez kategorii.

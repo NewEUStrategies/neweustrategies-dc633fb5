@@ -22,7 +22,7 @@ const ALERT_ICONS = [
   "Info",
   "AlertTriangle",
   "Check",
-  "Sparkles",
+  "Star",
   "Flame",
   "Mail",
 ] as const;

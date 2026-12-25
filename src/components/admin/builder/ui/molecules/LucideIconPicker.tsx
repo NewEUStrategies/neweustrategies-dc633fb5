@@ -9,6 +9,7 @@ import iconNames from "@/lib/icons/iconNames.generated.json";
 // Same NAZWY zestawu kuratorowanego - czyste dane, bez `lucide-react`, więc
 // import nie dokłada do grafu ani jednej ikony (patrz curatedIconNames.ts).
 import { isCuratedIconName } from "@/lib/icons/curatedIconNames";
+import { isRetiredIconName } from "@/lib/icons/retiredIconNames";
 import { Search, X, HelpCircle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,7 @@ import "@/lib/i18n-builder";
 let _allIconNames: string[] | null = null;
 function getAllIconNames(): string[] {
   if (_allIconNames) return _allIconNames;
-  _allIconNames = iconNames.filter((k) => /^[a-z0-9-]+$/.test(k)).sort();
+  _allIconNames = iconNames.filter((k) => /^[a-z0-9-]+$/.test(k) && !isRetiredIconName(k)).sort();
   return _allIconNames;
 }
 

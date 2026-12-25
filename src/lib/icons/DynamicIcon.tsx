@@ -16,6 +16,7 @@
 // serwera (znacznik `data-dyn-icon`, P2.4; szczegóły przy `readSsrIcon`).
 import { lazy, Suspense } from "react";
 import { catalogIconName } from "./catalogIconName";
+import { isRetiredIconName } from "./retiredIconNames";
 import {
   // - zestaw bazowy (nawigacja/UI) -
   ArrowLeft,
@@ -100,7 +101,6 @@ import {
   Share2,
   Shield,
   Ship,
-  Sparkles,
   Star,
   Sun,
   Tag,
@@ -245,7 +245,6 @@ const CURATED: Record<string, IconComponent> = {
   Share2,
   Shield,
   Ship,
-  Sparkles,
   Star,
   Sun,
   Tag,
@@ -311,6 +310,8 @@ function own(map: Record<string, IconComponent>, key: string): IconComponent | u
 }
 
 function curatedByKey(key: string): IconComponent | undefined {
+  // Ikona wycofana z serwisu, a wciąż zapisana w treści, menu albo powiadomieniu.
+  if (isRetiredIconName(key)) return Star;
   return key ? (own(CURATED, key) ?? own(CURATED_LC, key.toLowerCase())) : undefined;
 }
 

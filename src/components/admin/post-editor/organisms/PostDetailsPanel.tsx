@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "@/lib/lucide-shim";
-import { Sparkles } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PostSettingsMetabox } from "@/components/admin/PostSettingsMetabox";
 import { PostGeneralOverview } from "@/components/admin/PostGeneralOverview";
@@ -138,7 +138,7 @@ export function PostDetailsPanel({
                   JEDYNYM, co czytelnik przeczyta. Pełna ściągawka siedzi w
                   zakładce „Zero-click" obok. */}
               <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 mt-px shrink-0 text-brand" aria-hidden="true" />
+                <Lightbulb className="w-3.5 h-3.5 mt-px shrink-0 text-brand" aria-hidden="true" />
                 <span>{t("adminZeroClick.hints.seo")}</span>
               </p>
               <SeoPanel

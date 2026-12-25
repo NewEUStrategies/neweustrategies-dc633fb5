@@ -8,14 +8,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpenCheck,
-  MessageSquare,
-  Sparkles,
-  ThumbsUp,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpenCheck, MessageSquare, Star, ThumbsUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   askQaQuestion,
@@ -421,7 +414,7 @@ function QaDetail() {
                   <div className="min-w-0 flex-1">
                     {q.is_priority && (
                       <span className="mb-1.5 inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        <Star className="h-3 w-3" aria-hidden="true" />
                         {t("community.qa.priorityBadge")}
                       </span>
                     )}

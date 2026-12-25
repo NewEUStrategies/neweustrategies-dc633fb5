@@ -22,7 +22,7 @@ import { trackRelatedClick } from "@/lib/relatedClickBeacon";
 import { accentFor } from "./relatedVisuals";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
 import { useMotionGate } from "@/lib/performance/motionGate";
-import { ArrowUpRight, Clock, Sparkles } from "lucide-react";
+import { ArrowUpRight, Clock, Newspaper } from "lucide-react";
 
 export interface RelatedPostsProps {
   postId: string;
@@ -163,7 +163,7 @@ export function RelatedPosts({
           className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-brand-ink/10 text-brand-ink"
           aria-hidden
         >
-          <Sparkles className="h-4 w-4" />
+          <Newspaper className="h-4 w-4" />
         </span>
         <h2 className="font-display text-2xl">{title}</h2>
       </div>

@@ -556,6 +556,9 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] W edytorze: poprzednia ocena, efekt zmian na tle reszty serwisu, zapisy, formularze, powroty i czas czytania.
 - [x] Search Console: AI i Discover według stron, wybór rynku, do 25 000 wierszy, raporty w pamięci serwera przez godzinę.
 - [x] Pulpit BI liczy oczekiwany CTR z tej samej krzywej co reszta panelu.
+- [x] Wyjaśnienia pojęć przy każdym polu, kaflu i kolumnie analizy treści i Search Console; działają też po stuknięciu na telefonie.
+- [x] Propozycja nazwy: tytuły i adres z frazy głównej, zależnie od zamiaru i rodzaju treści.
+- [x] Ikony „sparkles" usunięte z całego serwisu i list wyboru; zapisane nazwy rysują się jako gwiazdka, a powrotu pilnuje `noSparklesIcons.gate.test.tsx`.
 - [x] `/api/public/track`: zdarzenia typu `conversion` (`form_submit`, `strategy_click`) były odrzucane po cichu; są zapisywane.
 - [ ] Wdrożenie wpisów 0500 (`content_seo_targets`) i 0501 (`content_measurements`) wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, efekt zmian i skutki czytania są puste; panel o tym informuje. Dziennik zmian liczy się od dnia wdrożenia.
 - [ ] Po 28 i 84 dniach od wdrożenia 0501: odczytać kartę „Czy ocena przewiduje ruch" i zdecydować, czy wagi w `norms.ts` wymagają zmiany.

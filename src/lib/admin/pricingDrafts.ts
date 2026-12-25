@@ -10,6 +10,7 @@
 // Wyniesione z pliku trasy `/admin/pricing`, gdzie 1821 linii wymuszało
 // renderowanie całego panelu, żeby sprawdzić pojedynczy warunek.
 import { slugKeyValid } from "@/lib/keyFormat";
+import { isRetiredIconName } from "@/lib/icons/retiredIconNames";
 import { parseTierBenefits, type MembershipTierRow, type TierBenefit } from "@/lib/billing/tiers";
 import type { PricingAudienceRow, PricingFaqItemRow } from "@/lib/pricing/queries";
 import type { RetentionReasonRow, RetentionSettingsRow } from "@/lib/retention/queries";
@@ -23,7 +24,7 @@ export const ICON_OPTIONS = [
   "building-2",
   "graduation-cap",
   "landmark",
-  "sparkles",
+  "star",
 ] as const;
 
 export interface AudienceDraft {
@@ -45,7 +46,7 @@ export function draftFromAudience(row: PricingAudienceRow): AudienceDraft {
     tagline_en: row.tagline_en ?? "",
     trust_pl: row.trust_pl ?? "",
     trust_en: row.trust_en ?? "",
-    icon: row.icon,
+    icon: isRetiredIconName(row.icon) ? "star" : row.icon,
     active: row.active,
   };
 }

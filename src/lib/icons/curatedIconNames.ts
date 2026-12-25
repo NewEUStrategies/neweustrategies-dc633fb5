@@ -130,7 +130,6 @@ export const CURATED_ICON_NAMES: readonly string[] = [
   "shopping-bag",
   "shopping-cart",
   "sliders-horizontal",
-  "sparkles",
   "star",
   "sun",
   "tag",

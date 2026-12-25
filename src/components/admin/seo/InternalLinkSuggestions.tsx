@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Lightbulb } from "lucide-react";
 import {
   AlertTriangle,
   Link as LinkIcon,
@@ -17,7 +18,6 @@ import {
   ArrowRight,
   Loader2,
   RefreshCw,
-  Sparkles,
 } from "@/lib/lucide-shim";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -111,7 +111,7 @@ export function InternalLinkSuggestions(props: Props) {
   return (
     <div className="rounded-md border border-border/60 bg-card/40 p-3 space-y-2">
       <div className="flex items-center gap-2 text-xs font-medium">
-        <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden />
+        <Lightbulb className="h-3.5 w-3.5 text-brand" aria-hidden />
         <span>{t("admin.seo.linkSuggestions.title")}</span>
         {q.isFetching ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
       </div>

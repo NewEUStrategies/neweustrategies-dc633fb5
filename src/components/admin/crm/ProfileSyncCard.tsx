@@ -12,7 +12,7 @@ import {
   Briefcase,
   GraduationCap,
   Award,
-  Sparkles,
+  Wrench,
   ExternalLink,
 } from "lucide-react";
 import { getCrmLeadProfileSync } from "@/lib/crm.functions";
@@ -224,7 +224,7 @@ export function ProfileSyncCard({ leadId, lang }: { leadId: string; lang: "pl" |
 
       {/* Skills */}
       {data.skills.length > 0 && (
-        <Section title={t("Umiejętności", "Skills")} icon={<Sparkles className="h-3.5 w-3.5" />}>
+        <Section title={t("Umiejętności", "Skills")} icon={<Wrench className="h-3.5 w-3.5" />}>
           <div className="flex flex-wrap gap-1">
             {data.skills.slice(0, 12).map((s) => (
               <span key={s.id} className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px]">

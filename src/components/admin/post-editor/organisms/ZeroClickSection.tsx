@@ -8,7 +8,7 @@
 // przy tworzeniu i edytowaniu wpisów, nigdzie indziej.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Sparkles } from "lucide-react";
+import { MessageSquareQuote } from "lucide-react";
 import { analyzeZeroClick } from "@/lib/seo/zeroClick";
 import { SectionCard } from "../atoms";
 import { ZeroClickChecklist, ZeroClickCheatSheet } from "../molecules";
@@ -53,7 +53,7 @@ export function ZeroClickSection({ formApi }: { formApi: PostEditorFormApi }) {
     <div className="space-y-4">
       <SectionCard
         title={t("adminZeroClick.title")}
-        icon={Sparkles}
+        icon={MessageSquareQuote}
         description={t("adminZeroClick.intro")}
         bodyClassName="p-4 space-y-4"
       >

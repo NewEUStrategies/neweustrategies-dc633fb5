@@ -45,7 +45,7 @@ export const KEY_TAKEAWAYS_ICON_CHOICES = [
   "search",
   "book-open",
   "lightbulb",
-  "sparkles",
+  "zap",
   "target",
   "list-checks",
   "check-circle-2",

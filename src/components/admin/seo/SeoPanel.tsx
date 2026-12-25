@@ -18,7 +18,8 @@ import { SerpPreview } from "@/components/admin/seo/SerpPreview";
 import { LivePreviewLinks } from "@/components/admin/seo/LivePreviewLinks";
 import { SeoTextField } from "@/components/admin/seo/SeoTextField";
 import { SeoValidationSummary } from "@/components/admin/seo/SeoValidationSummary";
-import { Loader2, Search, Sparkles } from "@/lib/lucide-shim";
+import { ImagePlus } from "lucide-react";
+import { Loader2, Search } from "@/lib/lucide-shim";
 import { applyTitleSuffix, resolveSocialImage, type SeoFieldsRow } from "@/lib/seo/fields";
 import { SITE_NAME } from "@/lib/seo/meta";
 import { validateSeoPanel, type SeoIssue } from "@/lib/seo/validation";
@@ -503,7 +504,7 @@ export function SeoPanel(props: SeoPanelProps) {
               {generating ? (
                 <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
               ) : (
-                <Sparkles className="w-4 h-4 mr-1.5" />
+                <ImagePlus className="w-4 h-4 mr-1.5" />
               )}
               {t("admin.seo.og.generate")}
             </Button>

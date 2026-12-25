@@ -19,7 +19,8 @@
 // szuka pol i zakladek, a akapit odsuwa je o dwa wiersze w dol.
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Sparkles } from "@/lib/lucide-shim";
+import { Lightbulb } from "lucide-react";
+import { ChevronRight } from "@/lib/lucide-shim";
 import { useAdminScreenTitle } from "@/components/admin/shell/AdminDocumentTitle";
 import { cn } from "@/lib/utils";
 import { ensureI18n as ensureAdminEventsI18n } from "@/lib/i18n-admin-events";
@@ -43,11 +44,6 @@ const PAGE_SHELL_CLASS = "w-full px-4 py-6 sm:px-8";
  * wyjasniajace ekran - czyta sie go jako „a jesli to za malo, przeczytaj” i
  * dlatego nie konkuruje z akcja glowna. Przeniesiony do paska narzedzi stalby
  * obok przycisku tworzenia rekordu i zbieralby klikniecia zamiast niego.
- *
- * IKONA JEST ZAROWKA WZORCA W NASZYM ZESTAWIE. Nasza nakladka na ikony nie
- * eksportuje `Lightbulb`, a slownik ikon jest poza tym zadaniem - `Sparkles`
- * niesie to samo znaczenie (podpowiedz), wiec pigulka nie czeka na dopisanie
- * jednego glifu.
  */
 function EventStudioHelpPill({ href }: { href: string }) {
   ensureAdminEventsI18n();
@@ -59,7 +55,7 @@ function EventStudioHelpPill({ href }: { href: string }) {
       rel="noreferrer"
       className="ml-1 inline-flex items-center gap-1 rounded-[6px] bg-brand/10 px-2 py-0.5 align-middle text-xs font-medium text-brand-ink transition-colors hover:bg-brand/20"
     >
-      <Sparkles className="h-3 w-3" aria-hidden="true" />
+      <Lightbulb className="h-3 w-3" aria-hidden="true" />
       {t("adminEvents.studio.help.learnHow")}
       <ChevronRight className="h-3 w-3" aria-hidden="true" />
     </a>

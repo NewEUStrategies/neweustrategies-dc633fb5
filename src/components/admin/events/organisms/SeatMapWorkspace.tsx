@@ -39,17 +39,8 @@ import { AdminCatalogListState } from "@/components/admin/molecules/AdminCatalog
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/lib/appDialogs";
-import {
-  ArrowLeft,
-  LayoutGrid,
-  Pencil,
-  Plus,
-  Printer,
-  Rows,
-  Trash2,
-  Wand2,
-  X,
-} from "@/lib/lucide-shim";
+import { Shuffle } from "lucide-react";
+import { ArrowLeft, LayoutGrid, Pencil, Plus, Printer, Rows, Trash2, X } from "@/lib/lucide-shim";
 import { adminSeatingErrorMessage, adminSeatingFailure } from "@/lib/events/adminSeatingErrors";
 import {
   candidateName,
@@ -487,7 +478,7 @@ export function SeatMapWorkspace({
               {t("adminEventSeating.workspace.editMap")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setAutoOpen(true)}>
-              <Wand2 className="mr-2 h-4 w-4" aria-hidden="true" />
+              <Shuffle className="mr-2 h-4 w-4" aria-hidden="true" />
               {t("adminEventSeating.workspace.autoAssign")}
             </Button>
             <SeatExportMenu

@@ -31,7 +31,7 @@ import {
   BookOpen,
   Folder,
   Tags as TagIcon,
-  Sparkles,
+  LayoutGrid,
   Star,
 } from "@/lib/lucide-shim";
 import { supabase } from "@/integrations/supabase/client";
@@ -540,7 +540,7 @@ function MenuNode({
                   }}
                   title={`${displayColsCount} kolumn · ${displayLinksCount} linków${usingDerivedMega ? " · auto z drzewa" : ""}${megaHasFeatured ? " · Wyróżniony" : ""}`}
                 >
-                  <Sparkles size={10} />
+                  <LayoutGrid size={10} />
                   Mega
                   {usingDerivedMega ? (
                     <span className="ml-1 rounded-[6px] bg-brand/15 px-1 py-[1px] text-[8px] text-brand-ink">

@@ -4,7 +4,7 @@
 // wraps shadcn `Popover` primitives + shared `DYNAMIC_TAG_GROUPS` catalog.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Wand2 } from "@/lib/lucide-shim";
+import { Braces } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DYNAMIC_TAG_GROUPS } from "@/lib/builder/dynamicTagCatalog";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
@@ -37,7 +37,7 @@ export function DynamicTagInserter({ onInsert, label, compact = true }: Props) {
             compact ? "h-8 w-8" : "h-9 w-9"
           } shrink-0 inline-flex items-center justify-center rounded-[6px] border border-border bg-background text-muted-foreground hover:text-foreground hover:border-brand/60 transition-colors`}
         >
-          <Wand2 className="w-3.5 h-3.5" />
+          <Braces className="w-3.5 h-3.5" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-0 max-h-[320px] overflow-auto">
