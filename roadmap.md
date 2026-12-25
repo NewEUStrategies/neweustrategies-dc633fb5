@@ -546,7 +546,7 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] Obsługa przez istniejące contact_messages (form_id homepage-rebuild-waitlist), powiadomienie właściciela po zapisie; testy 250 passed + 2 expected fail; przeglądarka potwierdza uczciwy błąd przy wstrzymanej bazie.
 - [ ] Uruchomienie i weryfikacja rzeczywistego zapisu oraz powiadomienia właściciela: czeka na wznowienie Lovable Cloud lub wskazanie zewnętrznego formularza przez właściciela. Nie potwierdzono dostarczenia e-maila ani wiersza w bazie.
 
-## Analiza treści SEO / AEO / GEO i wyniki z Google (2026-12-25)
+## NES SEO engine: analiza SEO / AEO / GEO i wyniki z Google (2026-12-25)
 
 - [x] Silnik analizy: 50 reguł w pięciu grupach (SEO, AEO, GEO, czytelność, wiarygodność), PL i EN, wagi i normy zależne od etapu lejka, źródło i siła dowodu przy każdej regule. Panel „Analiza treści" w edytorze wpisu i strony.
 - [x] Search Console: sumy bez wymiarów, pełne tygodnie, porównanie z poprzednim okresem i rokiem, raport AI, podział na markę, okazje, strony walczące o jedno zapytanie, diagnoza treści z planem reakcji.

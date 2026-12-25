@@ -1,4 +1,4 @@
-// Organism: the Yoast-class SEO panel embedded in the post/page editors.
+// Organism: the SEO panel embedded in the post/page editors.
 // Bilingual (PL/EN tabs, mirroring the content model), with a live Google SERP
 // preview driven by the exact resolution chain the public head() uses, pixel
 // meters, canonical/noindex controls, a social-image override and the

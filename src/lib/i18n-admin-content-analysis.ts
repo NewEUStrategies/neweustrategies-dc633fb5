@@ -8,9 +8,9 @@ import i18n from "@/lib/i18n";
 const pl = {
   adminContentAnalysis: {
     ui: {
-      title: "Analiza treści",
+      title: "NES SEO engine",
       intro:
-        "Ocena przygotowania treści pod wyszukiwarkę, odpowiedzi AI i czytelnika. Mierzy to, co widać w tekście - nie przewiduje pozycji w Google.",
+        "Analiza SEO, AEO i GEO: ocenia przygotowanie treści pod wyszukiwarkę, odpowiedzi AI i czytelnika. Mierzy to, co widać w tekście - nie przewiduje pozycji w Google.",
       language: "Wersja językowa",
       views: {
         fix: "Do poprawy",
@@ -214,9 +214,9 @@ const pl = {
 const en: typeof pl = {
   adminContentAnalysis: {
     ui: {
-      title: "Content analysis",
+      title: "NES SEO engine",
       intro:
-        "How well the content is prepared for search, AI answers and the reader. It measures what is in the text - it does not predict a Google position.",
+        "SEO, AEO and GEO analysis: how well the content is prepared for search, AI answers and the reader. It measures what is in the text - it does not predict a Google position.",
       language: "Language version",
       views: {
         fix: "To improve",

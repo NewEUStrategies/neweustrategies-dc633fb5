@@ -1,7 +1,8 @@
-# Analiza treści: SEO, AEO, GEO, czytelność i zaufanie
+# NES SEO engine: analiza treści pod SEO, AEO i GEO
 
-Silnik ocenia wpis albo stronę w edytorze (zakładka „Analiza treści" we wpisie,
-karta pod SEO na stronie), osobno dla PL i EN. Każda reguła mówi, co zmierzyła,
+NES SEO engine to nasz własny silnik analizy treści. Ocenia wpis albo
+stronę w edytorze (zakładka „NES SEO engine" we wpisie, karta pod SEO na stronie),
+osobno dla PL i EN. Każda reguła mówi, co zmierzyła,
 jaka jest norma, dlaczego to ma znaczenie i co zrobić. Druga połowa silnika czyta
 Search Console: czy treść działa i jak zareagować na dobry albo słaby wynik.
 
@@ -390,7 +391,7 @@ zostanie zapisany.
 
 1. Google Search Central. [Influencing your title links](https://developers.google.com/search/docs/appearance/title-link).
 2. Google Search Central. [Control your snippets](https://developers.google.com/search/docs/appearance/snippet).
-3. Yoast. [Content analysis scoring criteria](https://github.com/Yoast/wordpress-seo/tree/trunk/packages/yoastseo/docs/scoring). Progi jako fakty; listy słów są własne.
+3. Yoast. [Content analysis scoring criteria](https://github.com/Yoast/wordpress-seo/tree/trunk/packages/yoastseo/src/scoring/assessments). Progi jako fakty; listy słów są własne.
 4. Google Search Central. [Spam policies for Google web search](https://developers.google.com/search/docs/essentials/spam-policies).
 5. Aggarwal, Pranjal i in. „GEO: Generative Engine Optimization". KDD 2024. [arXiv:2311.09735](https://arxiv.org/abs/2311.09735).
 6. Semrush. [Content optimization for AI search study](https://www.semrush.com/blog/content-optimization-ai-search-study). 2025.

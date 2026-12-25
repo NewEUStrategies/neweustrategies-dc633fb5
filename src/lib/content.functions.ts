@@ -264,7 +264,7 @@ const TtsVoiceId = z
     message: "Voice outside the allowlist",
   });
 
-// Yoast-class per-entity SEO fields, shared by posts and pages. Every field is
+// Per-entity SEO fields, shared by posts and pages. Every field is
 // optional - the public head() falls back to title/excerpt/site defaults, so
 // editors only fill these when they want to override the derived meta.
 const SeoBlock = {

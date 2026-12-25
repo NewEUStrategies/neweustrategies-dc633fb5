@@ -1,4 +1,4 @@
-// Publiczne API silnika analizy treści. Opis reguł i źródeł: docs/CONTENT_ANALYSIS.md.
+// Publiczne API „NES SEO engine" - własnego silnika analizy. Opis reguł i źródeł: docs/CONTENT_ANALYSIS.md.
 export { analyzeContent, prioritize } from "./analyze";
 export { defaultStage, inferIntent } from "./context";
 export { extractOutline } from "./extract";

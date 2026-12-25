@@ -192,7 +192,7 @@ export const ANALYSIS_SOURCES = {
   },
   yoast: {
     label: "Yoast SEO, Content analysis scoring criteria",
-    url: "https://github.com/Yoast/wordpress-seo/tree/trunk/packages/yoastseo/docs/scoring",
+    url: "https://github.com/Yoast/wordpress-seo/tree/trunk/packages/yoastseo/src/scoring/assessments",
   },
 } as const;
 export type AnalysisSourceId = keyof typeof ANALYSIS_SOURCES;

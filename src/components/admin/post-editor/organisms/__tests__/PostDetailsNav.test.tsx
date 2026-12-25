@@ -20,7 +20,7 @@ describe("PostDetailsNav", () => {
       /Kategorie i tagi/,
       /Powiązane wpisy/,
       /SEO i podgląd/,
-      /Analiza treści/,
+      /NES SEO engine/,
       /Zero-click/,
       /Custom meta/,
       /Publikacja/,
