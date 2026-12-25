@@ -2,6 +2,7 @@
 export { analyzeContent, prioritize } from "./analyze";
 export { defaultStage, inferIntent } from "./context";
 export { extractOutline } from "./extract";
+export { suggestName, type NameSuggestion } from "./naming";
 export {
   ANALYSIS_SOURCES,
   ENGINE_VERSION,

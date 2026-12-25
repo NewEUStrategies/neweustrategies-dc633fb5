@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import {
   Select,
   SelectContent,
@@ -27,6 +28,31 @@ import {
 import type { ContentTargetsApi } from "./useContentTargets";
 
 const AUTO = "auto";
+
+function FieldTitle({
+  field,
+  name,
+  values,
+}: {
+  /** `id` pola; wyjaśnienie dostaje ten sam z dopiskiem `-help`. */
+  field: string;
+  name: "keyphrase" | "synonyms" | "stage" | "intent";
+  values?: ReadonlyArray<{ name: string; meaning: string }>;
+}) {
+  const { t } = useTranslation();
+  const title = t(`adminContentAnalysis.targets.${name}`);
+  return (
+    <div className="flex items-center gap-1">
+      <Label htmlFor={field}>{title}</Label>
+      <TermHelp
+        id={`${field}-help`}
+        term={title}
+        text={t(`adminContentAnalysis.help.${name}`)}
+        values={values}
+      />
+    </div>
+  );
+}
 
 export function TargetsForm({
   api,
@@ -85,11 +111,12 @@ export function TargetsForm({
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-phrase`}>{t("adminContentAnalysis.targets.keyphrase")}</Label>
+          <FieldTitle field={`${id}-phrase`} name="keyphrase" />
           <Input
             id={`${id}-phrase`}
             value={keyphrase}
             maxLength={KEYPHRASE_MAX_CHARS}
+            aria-describedby={`${id}-phrase-help`}
             placeholder={t("adminContentAnalysis.targets.keyphrasePlaceholder")}
             onChange={(e) =>
               change({ keyphrase: { ...targets.keyphrase, [lang]: e.target.value } })
@@ -97,12 +124,12 @@ export function TargetsForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-synonyms`}>{t("adminContentAnalysis.targets.synonyms")}</Label>
+          <FieldTitle field={`${id}-synonyms`} name="synonyms" />
           <Input
             id={`${id}-synonyms`}
             value={synonymsText}
             placeholder={t("adminContentAnalysis.targets.synonymsPlaceholder")}
-            aria-describedby={`${id}-synonyms-hint`}
+            aria-describedby={`${id}-synonyms-hint ${id}-synonyms-help`}
             onChange={(e) => {
               setDraft({ lang, text: e.target.value });
               change({ synonyms: { ...targets.synonyms, [lang]: parseSynonyms(e.target.value) } });
@@ -113,13 +140,20 @@ export function TargetsForm({
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-stage`}>{t("adminContentAnalysis.targets.stage")}</Label>
+          <FieldTitle
+            field={`${id}-stage`}
+            name="stage"
+            values={FUNNEL_STAGES.map((stage) => ({
+              name: t(`adminContentAnalysis.stages.${stage}.title`),
+              meaning: t(`adminContentAnalysis.stages.${stage}.reader`),
+            }))}
+          />
           <Select
             value={targets.stage ?? AUTO}
             disabled={disabled}
             onValueChange={(v) => change({ stage: FUNNEL_STAGES.find((s) => s === v) ?? null })}
           >
-            <SelectTrigger id={`${id}-stage`}>
+            <SelectTrigger id={`${id}-stage`} aria-describedby={`${id}-stage-help`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -140,13 +174,20 @@ export function TargetsForm({
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-intent`}>{t("adminContentAnalysis.targets.intent")}</Label>
+          <FieldTitle
+            field={`${id}-intent`}
+            name="intent"
+            values={SEARCH_INTENTS.map((intent) => ({
+              name: t(`adminContentAnalysis.intents.${intent}.title`),
+              meaning: t(`adminContentAnalysis.intents.${intent}.hint`),
+            }))}
+          />
           <Select
             value={targets.intent ?? AUTO}
             disabled={disabled}
             onValueChange={(v) => change({ intent: SEARCH_INTENTS.find((s) => s === v) ?? null })}
           >
-            <SelectTrigger id={`${id}-intent`}>
+            <SelectTrigger id={`${id}-intent`} aria-describedby={`${id}-intent-help`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

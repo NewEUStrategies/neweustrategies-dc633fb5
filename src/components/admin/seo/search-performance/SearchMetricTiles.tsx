@@ -1,7 +1,9 @@
 // Molekuła: kafelki wyników z porównaniem okresów.
 import { useTranslation } from "react-i18next";
-import { Eye, MousePointerClick, Newspaper, Sparkles, Target, TrendingUp } from "@/lib/lucide-shim";
+import { Bot } from "lucide-react";
+import { Eye, MousePointerClick, Newspaper, Target, TrendingUp } from "@/lib/lucide-shim";
 import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import type { Comparison, SearchTotals } from "@/lib/analytics/gscPerformance";
 import { ensureI18n } from "@/lib/i18n-admin-search-performance";
 import { changeNote, searchFormat } from "./format";
@@ -11,8 +13,8 @@ const METRICS = {
   impressions: { icon: Eye, field: "impressions" },
   ctr: { icon: Target, field: "ctr" },
   position: { icon: TrendingUp, field: "position" },
-  aiImpressions: { icon: Sparkles, field: "impressions" },
-  aiClicks: { icon: Sparkles, field: "clicks" },
+  aiImpressions: { icon: Bot, field: "impressions" },
+  aiClicks: { icon: Bot, field: "clicks" },
   discoverImpressions: { icon: Newspaper, field: "impressions" },
   discoverClicks: { icon: Newspaper, field: "clicks" },
   nonBrandedClicks: { icon: MousePointerClick, field: "clicks" },
@@ -32,6 +34,7 @@ export function SearchMetricTiles({ metrics }: { metrics: readonly SearchMetric[
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {metrics.map(({ id, totals: { current, previous } }) => {
         const { icon, field } = METRICS[id];
+        const label = t(`adminSearchPerformance.metrics.${id}`);
         const show = (totals: SearchTotals): string =>
           field === "ctr"
             ? format.percent(totals.ctr)
@@ -49,10 +52,11 @@ export function SearchMetricTiles({ metrics }: { metrics: readonly SearchMetric[
           <AdminMetricTile
             key={id}
             icon={icon}
-            label={t(`adminSearchPerformance.metrics.${id}`)}
+            label={label}
             value={show(current)}
             hint={note.hint}
             tone={note.tone}
+            help={<TermHelp term={label} text={t(`adminSearchPerformance.help.${id}`)} />}
           />
         );
       })}

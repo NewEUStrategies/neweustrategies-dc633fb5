@@ -9,7 +9,7 @@
 // konsumenta, choć nic w niej nie było „harmonogramowe". Nazwa zawężająca
 // blokuje ponowne użycie skuteczniej niż brak komponentu - drugi panel woli
 // napisać własny kafelek, niż zaimportować cudzy. Stąd nazwa domenowo pusta.
-import type { ComponentType, SVGProps } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -36,6 +36,8 @@ interface AdminMetricTileProps {
   value: string | number | null | undefined;
   hint?: string;
   tone?: MetricTone;
+  /** Znak „co to znaczy" przy etykiecie; etykieta zawija się wtedy zamiast ucinać. */
+  help?: ReactNode;
   className?: string;
 }
 
@@ -45,6 +47,7 @@ export function AdminMetricTile({
   value,
   hint,
   tone = "neutral",
+  help,
   className,
 }: AdminMetricTileProps) {
   return (
@@ -52,9 +55,13 @@ export function AdminMetricTile({
       <CardContent className="p-3 space-y-1">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Icon className={cn("w-3.5 h-3.5 shrink-0", ICON_TONE[tone])} aria-hidden="true" />
-          <span className="truncate" title={hint ?? label}>
+          <span
+            className={help ? "leading-tight" : "truncate"}
+            title={help ? undefined : (hint ?? label)}
+          >
             {label}
           </span>
+          {help && <span className="-my-1 -mr-1 ml-auto inline-flex">{help}</span>}
         </div>
         <div className={cn("text-2xl font-semibold tabular-nums", VALUE_TONE[tone])}>
           {value ?? "-"}

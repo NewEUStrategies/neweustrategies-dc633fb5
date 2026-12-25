@@ -12,7 +12,7 @@ export interface ScoringFields {
   excerpt: { pl: string | null; en: string | null };
   seoTitle: { pl: string | null; en: string | null };
   seoDescription: { pl: string | null; en: string | null };
-  takeaways: { pl: string[] | null; en: string[] | null };
+  takeaways: { pl: readonly string[] | null; en: readonly string[] | null };
   /** Tylko wpisy: strona nie ma autora w układzie. */
   authorCount?: number;
 }

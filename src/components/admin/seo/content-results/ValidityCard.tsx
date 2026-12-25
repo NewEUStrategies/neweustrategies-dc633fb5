@@ -2,6 +2,7 @@
 // ogólnej i pięciu grup reguł. Kropka to siła związku, kreska to przedział
 // ufności: gdy przecina zero, danych jest za mało na wniosek.
 import { useTranslation } from "react-i18next";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { ReportSection } from "@/components/admin/seo/search-performance/ReportSection";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -78,6 +79,16 @@ export function ValidityCard({ validity }: { validity: ScoreValidity }) {
     <ReportSection
       title={t("adminContentResults.validity.title")}
       hint={t("adminContentResults.validity.hint")}
+      help={
+        <TermHelp
+          term={t("adminContentResults.validity.title")}
+          text={t("adminContentResults.help.validity")}
+          values={GROUPS.map((group) => ({
+            name: t(`adminContentResults.groups.${group}`),
+            meaning: t(`adminContentResults.help.groups.${group}`),
+          }))}
+        />
+      }
       empty={
         items < VALIDITY_MIN_ITEMS &&
         t("adminContentResults.validity.tooFew", { n: items, min: VALIDITY_MIN_ITEMS })

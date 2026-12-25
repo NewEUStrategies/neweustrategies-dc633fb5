@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { PeriodControls } from "@/components/admin/seo/search-performance/PeriodControls";
 import { SearchMetricTiles } from "@/components/admin/seo/search-performance/SearchMetricTiles";
@@ -186,7 +187,13 @@ function Report({
       <Queries data={data} lang={lang} keyphrase={keyphrase} onKeyphrase={onKeyphrase} />
       {shared.length > 0 && (
         <section>
-          <h4 className="m-0 text-sm font-semibold">{t("adminSearchPerformance.sharedTitle")}</h4>
+          <div className="flex items-center gap-1">
+            <h4 className="m-0 text-sm font-semibold">{t("adminSearchPerformance.sharedTitle")}</h4>
+            <TermHelp
+              term={t("adminSearchPerformance.sharedTitle")}
+              text={t("adminSearchPerformance.help.shared")}
+            />
+          </div>
           <p className="m-0 mb-2 mt-0.5 text-xs text-muted-foreground">
             {t("adminSearchPerformance.sharedHint")}
           </p>
@@ -262,7 +269,13 @@ function Queries({
   );
   return (
     <section>
-      <h4 className="m-0 text-sm font-semibold">{t("adminContentAnalysis.google.queries")}</h4>
+      <div className="flex items-center gap-1">
+        <h4 className="m-0 text-sm font-semibold">{t("adminContentAnalysis.google.queries")}</h4>
+        <TermHelp
+          term={t("adminContentAnalysis.google.queries")}
+          text={t("adminContentAnalysis.help.queries")}
+        />
+      </div>
       <p className="m-0 mt-0.5 text-xs text-muted-foreground">
         {queries.length === 0
           ? t("adminContentAnalysis.google.noQueries")

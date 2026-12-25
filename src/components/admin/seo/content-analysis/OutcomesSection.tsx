@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 import { changeNote, searchFormat } from "@/components/admin/seo/search-performance/format";
 import { Clock, CreditCard, Eye, FileText, Mail, RefreshCw, Users } from "@/lib/lucide-shim";
@@ -50,6 +51,10 @@ export function OutcomesSection({
     queryFn: () => fetchOutcomes(entity, path, days),
   });
   const { data } = outcomes;
+  const named = (id: string) => {
+    const label = t(`adminContentAnalysis.outcomes.metrics.${id}`);
+    return { label, help: <TermHelp term={label} text={t(`adminContentAnalysis.help.${id}`)} /> };
+  };
   return (
     <section className="flex flex-col gap-3">
       <header>
@@ -76,7 +81,7 @@ export function OutcomesSection({
               <AdminMetricTile
                 key={id}
                 icon={icon}
-                label={t(`adminContentAnalysis.outcomes.metrics.${id}`)}
+                {...named(id)}
                 value={format.count(data.current[id])}
                 {...changeNote(
                   t,
@@ -90,7 +95,7 @@ export function OutcomesSection({
               <>
                 <AdminMetricTile
                   icon={Users}
-                  label={t("adminContentAnalysis.outcomes.metrics.readers")}
+                  {...named("readers")}
                   value={format.count(data.current.readers)}
                   {...changeNote(
                     t,
@@ -101,7 +106,7 @@ export function OutcomesSection({
                 />
                 <AdminMetricTile
                   icon={RefreshCw}
-                  label={t("adminContentAnalysis.outcomes.metrics.returning")}
+                  {...named("returning")}
                   value={
                     data.current.readers > 0
                       ? format.percent(data.current.returning / data.current.readers)
@@ -113,7 +118,7 @@ export function OutcomesSection({
                 />
                 <AdminMetricTile
                   icon={Clock}
-                  label={t("adminContentAnalysis.outcomes.metrics.dwell")}
+                  {...named("dwell")}
                   value={
                     data.current.median_dwell_ms === null
                       ? null

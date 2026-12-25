@@ -420,3 +420,64 @@ describe("skutki zmian i czytania", () => {
     }
   });
 });
+
+describe("wyjaśnienia pojęć", () => {
+  const explained = (term: string) => screen.getAllByRole("button", { name: `Co znaczy: ${term}` });
+
+  it("każde pole celu i każda grupa oceny ma znak z wyjaśnieniem", () => {
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    for (const term of ["Fraza główna", "Synonimy", "Etap lejka", "Zamiar", "Wynik", "SEO", "AEO"])
+      expect(explained(term)).toHaveLength(1);
+  });
+
+  it("pole czyta wyjaśnienie razem z sobą, a etap wylicza wszystkie wartości", () => {
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    const id = screen.getByLabelText("Etap lejka").getAttribute("aria-describedby") ?? "";
+    const text = document.getElementById(id)?.textContent ?? "";
+    for (const stage of ["Świadomość", "Rozważanie", "Decyzja", "Utrzymanie"])
+      expect(text).toContain(`${stage}: `);
+    expect(text).not.toContain("adminContentAnalysis");
+  });
+
+  it("stuknięcie pokazuje wyjaśnienie - na telefonie nie ma najechania", async () => {
+    renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    fireEvent.click(explained("Fraza główna")[0]);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/które ktoś wpisze w Google/);
+  });
+});
+
+describe("propozycja nazwy", () => {
+  const TARGETS = { ...EMPTY_TARGETS, keyphrase: { pl: "strategia bezpieczeństwa UE", en: "" } };
+
+  it("podaje tytuły z frazą i adres dla szkicu", () => {
+    h.targets = TARGETS;
+    renderWithQueryClient(
+      <ContentAnalysisPanel {...props({ published: false, publishedAt: null, slug: "wpis-1" })} />,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Kopiuj: Strategia bezpieczeństwa UE: przyczyny, skutki i dane",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Kopiuj: strategia-bezpieczenstwa-ue" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opublikowanej treści nie namawia do zmiany adresu", () => {
+    h.targets = TARGETS;
+    renderWithQueryClient(<ContentAnalysisPanel {...props({ slug: "wpis-1" })} />);
+    expect(screen.getByText(/zostaw obecny adres/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /strategia-bezpieczenstwa-ue/ })).toBeNull();
+  });
+
+  it("bez frazy prosi o nią i pokazuje wzór, a strony głównej nie dotyczy", () => {
+    h.targets = EMPTY_TARGETS;
+    const { unmount } = renderWithQueryClient(<ContentAnalysisPanel {...props()} />);
+    expect(screen.getByText(/Wpisz frazę główną, a wstawimy/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Kopiuj/ })).toBeNull();
+    unmount();
+    renderWithQueryClient(<ContentAnalysisPanel {...props({ homepage: true })} />);
+    expect(screen.queryByText("Propozycja nazwy")).toBeNull();
+  });
+});

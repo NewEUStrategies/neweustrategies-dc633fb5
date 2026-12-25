@@ -2,11 +2,17 @@ import type { AnalysisCopy } from "./types";
 
 export const analysisCopyPl: AnalysisCopy = {
   groups: {
-    seo: { title: "SEO", hint: "Czy wyszukiwarka i człowiek w wynikach rozpoznają temat strony." },
-    aeo: { title: "AEO", hint: "Czy na pytanie czytelnika jest gotowa, wyodrębniona odpowiedź." },
+    seo: {
+      title: "SEO",
+      hint: "Widoczność w wyszukiwarce: czy Google i człowiek w wynikach rozpoznają temat strony.",
+    },
+    aeo: {
+      title: "AEO",
+      hint: "Gotowość do odpowiedzi (Answer Engine Optimization): czy na pytanie czytelnika jest krótka, wyodrębniona odpowiedź.",
+    },
     geo: {
       title: "GEO",
-      hint: "Czy fragment nadaje się do zacytowania przez asystenta AI: dane, źródła, nazwy.",
+      hint: "Cytowanie przez AI (Generative Engine Optimization): czy jest co zacytować - dane, źródła, nazwy.",
     },
     readability: {
       title: "Czytelność",

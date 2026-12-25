@@ -25,6 +25,31 @@ const pl = {
       weak: "Do poprawy",
       weakHint: "ocena poniżej {{min}}",
     },
+    help: {
+      average: "Średnia ocena wszystkich ocenionych treści w tym języku, od 0 do 100.",
+      weak: "Treści z oceną poniżej progu, od którego uznajemy tekst za gotowy.",
+      score:
+        "Jak dobrze przygotowany jest tekst, od 0 do 100. Składa się z pięciu grup reguł, które opisuje panel w edytorze. Google tej liczby nie zna.",
+      queues:
+        "Podział według tego, co z treścią zrobić. „Dużo wyświetleń” to co najmniej tyle, ile ma typowa treść w tym serwisie.",
+      queueWhen: {
+        improve: "ocena niska, wyświetleń dużo",
+        losing: "wyraźnie mniej kliknięć niż wcześniej",
+        promote: "ocena dobra, wyświetleń mało",
+        unseen: "ani jednego wyświetlenia",
+        fresh: "opublikowane w trakcie okresu",
+        steady: "cała reszta",
+      },
+      validity:
+        "Sprawdzamy, czy treści z wyższą oceną mają też więcej kliknięć. Kropka na prawo od środka znaczy, że tak. Gdy kreska przecina środek, to może być przypadek.",
+      groups: {
+        seo: "czytelny temat dla wyszukiwarki",
+        aeo: "gotowa odpowiedź na pytanie",
+        geo: "dane i źródła, które AI może zacytować",
+        readability: "prosty język i układ",
+        trust: "bez spamu i pustych obietnic",
+      },
+    },
     backlog: {
       title: "Treści bez aktualnej oceny: {{n}}",
       hint: "Nowe, zmienione po ostatniej ocenie albo ocenione starszą wersją reguł.",
@@ -135,6 +160,31 @@ const en: typeof pl = {
       averageHint: "scored: {{n}} of {{total}}",
       weak: "To improve",
       weakHint: "score below {{min}}",
+    },
+    help: {
+      average: "The average score of all scored content in this language, from 0 to 100.",
+      weak: "Content that scores below the level at which we treat a text as ready.",
+      score:
+        "How well the text is prepared, from 0 to 100. It is made of five rule groups described in the editor panel. Google does not know this number.",
+      queues:
+        "Sorted by what to do with the content. “Many impressions” means at least as many as a typical text on this site.",
+      queueWhen: {
+        improve: "low score, many impressions",
+        losing: "clearly fewer clicks than before",
+        promote: "good score, few impressions",
+        unseen: "not a single impression",
+        fresh: "published during the period",
+        steady: "everything else",
+      },
+      validity:
+        "We check whether content with a higher score also gets more clicks. A dot to the right of the middle means yes. When the line crosses the middle, it may be chance.",
+      groups: {
+        seo: "a topic a search engine can recognise",
+        aeo: "a ready answer to a question",
+        geo: "data and sources AI can quote",
+        readability: "plain language and layout",
+        trust: "no spam and no empty promises",
+      },
     },
     backlog: {
       title: "Content without a current score: {{n}}",

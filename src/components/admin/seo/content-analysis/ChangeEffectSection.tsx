@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { WeeklyChart } from "@/components/admin/seo/search-performance/WeeklyChart";
 import { searchFormat } from "@/components/admin/seo/search-performance/format";
 import {
@@ -65,7 +66,13 @@ export function ChangeEffectSection({
   return (
     <section className="flex flex-col gap-3 rounded-[6px] border border-border p-4">
       <header>
-        <h4 className="m-0 text-sm font-semibold">{t("adminContentAnalysis.effect.title")}</h4>
+        <div className="flex items-center gap-1">
+          <h4 className="m-0 text-sm font-semibold">{t("adminContentAnalysis.effect.title")}</h4>
+          <TermHelp
+            term={t("adminContentAnalysis.effect.title")}
+            text={t("adminContentAnalysis.help.effect")}
+          />
+        </div>
         <p className="m-0 mt-0.5 text-xs text-muted-foreground">
           {t("adminContentAnalysis.effect.hint")}
         </p>

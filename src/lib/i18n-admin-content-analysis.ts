@@ -29,6 +29,7 @@ const pl = {
       critical: "Wynik ograniczony do {{cap}}: jest naruszenie, którego nie równoważą inne plusy.",
       facts:
         "Słowa: {{words}} · śródtytuły: {{headings}} · obrazy: {{images}} · linki wewnętrzne: {{internal}} · źródła: {{external}}",
+      factsTerm: "Liczby o tekście",
       status: { ok: "W normie", warn: "Do poprawy", todo: "Brak lub daleko od normy" },
       fixFirst: "Zacznij od tego",
       fixFirstHint: "Kolejność według wpływu na wynik na wybranym etapie lejka.",
@@ -61,6 +62,54 @@ const pl = {
       loadError: "Nie udało się wczytać celu treści.",
       unavailable:
         "Baza danych nie ma jeszcze tabeli celów treści, więc fraza działa tylko do zamknięcia tej strony. Potrzebne jest wdrożenie migracji.",
+    },
+    naming: {
+      title: "Propozycja nazwy",
+      pattern: "Wzór: fraza główna, dwukropek, co czytelnik dostaje. Zamiar: {{intent}}.",
+      help: "Google ucina tytuł od końca, dlatego fraza stoi na początku. Druga część mówi, co jest w środku, i odróżnia ten tekst od podobnych. Części w nawiasach uzupełnij sam. Rok wpisuj tylko wtedy, gdy dane są z tego roku.",
+      noKeyphrase: "Wpisz frazę główną, a wstawimy ją do przykładów i zbudujemy adres.",
+      heading: { post: "Tytuł wpisu", page: "Tytuł strony" },
+      tooLong: "Google utnie koniec",
+      inGoogle: "Tak pokaże go Google",
+      address: "Adres",
+      addressHelp:
+        "Same słowa frazy, bez „i”, „w” oraz daty. Taki adres nie starzeje się, gdy zaktualizujesz tekst. PL i EN mają wspólny adres.",
+      addressGood: "Obecny adres zawiera frazę. Nie zmieniaj go.",
+      addressPublished:
+        "Treść jest już opublikowana, więc zostaw obecny adres. Zmiana kosztuje więcej, niż daje.",
+      copy: "Kopiuj: {{text}}",
+      copied: "Skopiowano",
+      copyFailed: "Nie udało się skopiować",
+    },
+    help: {
+      keyphrase:
+        "Jedno wyrażenie, które ktoś wpisze w Google, żeby trafić na ten tekst. Zwykle 2-4 słowa. Szukamy go w tytule, adresie, opisie, śródtytułach i treści. Jedna fraza na jeden tekst.",
+      synonyms:
+        "Inne nazwy tego samego. Liczą się jak fraza główna, więc nie musisz jej powtarzać w każdym zdaniu.",
+      stage:
+        "Jak blisko decyzji jest czytelnik. Od etapu zależy, które reguły ważą najwięcej i po czym poznasz, że tekst działa.",
+      intent:
+        "Po co ktoś wpisuje tę frazę. Od tego zależy forma tekstu: na pytanie odpowiada przewodnik, a na „cennik” oferta.",
+      score:
+        "Średnia pięciu grup reguł, ważona etapem lejka. Od 80 punktów tekst jest gotowy, poniżej 50 słaby. To nasza miara przygotowania; Google jej nie zna.",
+      facts:
+        "Policzone w treści, bez tytułu i opisu. Linki wewnętrzne prowadzą do Twoich stron, a źródła do cudzych.",
+      queries:
+        "Słowa wpisane w Google, po których ludzie zobaczyli tę stronę. Rzadkich zapytań Google nie ujawnia, więc suma wierszy jest mniejsza niż kafelki wyżej.",
+      effect:
+        "Dzielimy ruch po zmianie przez ruch przed nią i porównujemy z tym samym dla reszty serwisu. Dzięki temu sezon ani aktualizacja Google nie udają skutku zmiany.",
+      visits: "Wizyty, w których otwarto ten tekst, z każdego źródła, nie tylko z Google.",
+      newsletter: "Wizyty, w których po otwarciu tekstu ktoś zapisał się na newsletter.",
+      forms: "Wizyty, w których po otwarciu tekstu ktoś wysłał formularz.",
+      checkouts: "Wizyty, w których po otwarciu tekstu ktoś przeszedł do płatności.",
+      readers: "Różne osoby, które otworzyły ten tekst.",
+      returning: "Jaka część czytelników w ciągu 28 dni otworzyła innego dnia dowolny wpis.",
+      dwell:
+        "Połowa czytelników była na stronie dłużej, a połowa krócej. Porównaj z czasem potrzebnym na cały tekst.",
+      weights: "Jaka część wyniku pochodzi z każdej grupy reguł na tym etapie.",
+      kpis: "Liczby, po których na tym etapie poznasz, że tekst działa.",
+      readability:
+        "FOG mówi, ile lat nauki potrzeba, żeby swobodnie zrozumieć tekst: 8 to koniec podstawówki, 12 matura w liceum. Flesch to skala 0-100, gdzie więcej znaczy łatwiej.",
     },
     google: {
       adminOnly: "Wyniki z Google widzi administrator.",
@@ -130,7 +179,8 @@ const pl = {
       rules: "Normy",
       react: "Na co patrzeć",
       weights: "Udział w wyniku",
-      readability: "Cel czytelności: FOG do {{fog}} (PL), Flesch od {{flesch}} (EN)",
+      readability: "Cel czytelności",
+      readabilityValue: "FOG do {{fog}} (PL), Flesch od {{flesch}} (EN)",
       kpis: "Wskaźniki",
       goodTitle: "Gdy wynik jest dobry",
       good: [
@@ -178,6 +228,7 @@ const en: typeof pl = {
       critical: "Score capped at {{cap}}: there is a violation that other strengths do not offset.",
       facts:
         "Words: {{words}} · subheadings: {{headings}} · images: {{images}} · internal links: {{internal}} · sources: {{external}}",
+      factsTerm: "Numbers about the text",
       status: { ok: "On target", warn: "To improve", todo: "Missing or far from the norm" },
       fixFirst: "Start here",
       fixFirstHint: "Ordered by effect on the score at the chosen funnel stage.",
@@ -210,6 +261,55 @@ const en: typeof pl = {
       loadError: "Could not load the content goal.",
       unavailable:
         "The database does not have the content goals table yet, so the keyphrase works only until you close this page. The migration needs to be deployed.",
+    },
+    naming: {
+      title: "Suggested name",
+      pattern: "Pattern: focus keyphrase, colon, what the reader gets. Intent: {{intent}}.",
+      help: "Google cuts a title from the end, so the keyphrase comes first. The second part says what is inside and sets this text apart from similar ones. Fill in the bracketed parts yourself. Add a year only when the data is from that year.",
+      noKeyphrase:
+        "Enter a focus keyphrase and we will put it in the examples and build the address.",
+      heading: { post: "Post title", page: "Page title" },
+      tooLong: "Google will cut the end",
+      inGoogle: "How Google will show it",
+      address: "Address",
+      addressHelp:
+        "Only the words of the keyphrase, without “and”, “in” or a date. Such an address does not age when you update the text. PL and EN share one address.",
+      addressGood: "The current address contains the keyphrase. Leave it as it is.",
+      addressPublished:
+        "The content is already published, so keep the current address. A change costs more than it gives.",
+      copy: "Copy: {{text}}",
+      copied: "Copied",
+      copyFailed: "Could not copy",
+    },
+    help: {
+      keyphrase:
+        "One expression someone types into Google to find this text. Usually 2-4 words. We look for it in the title, address, description, subheadings and body. One keyphrase per text.",
+      synonyms:
+        "Other names for the same thing. They count like the focus keyphrase, so you do not have to repeat it in every sentence.",
+      stage:
+        "How close the reader is to a decision. The stage sets which rules weigh the most and how you will know the text works.",
+      intent:
+        "Why someone types this keyphrase. It decides the form of the text: a guide answers a question, an offer answers “pricing”.",
+      score:
+        "The average of five rule groups, weighted by funnel stage. From 80 points the text is ready, below 50 it is weak. This is our measure of preparation; Google does not know it.",
+      facts:
+        "Counted in the content, without the title and description. Internal links lead to your pages, sources lead to other sites.",
+      queries:
+        "What people typed into Google before they saw this page. Google does not reveal rare queries, so the rows add up to less than the tiles above.",
+      effect:
+        "We divide the traffic after the change by the traffic before it and compare with the same for the rest of the site. That way neither the season nor a Google update passes for the effect of the change.",
+      visits: "Visits in which this text was opened, from any source, not only Google.",
+      newsletter: "Visits in which someone subscribed to the newsletter after opening the text.",
+      forms: "Visits in which someone sent a form after opening the text.",
+      checkouts: "Visits in which someone went on to payment after opening the text.",
+      readers: "Different people who opened this text.",
+      returning: "The share of readers who opened any post on another day within 28 days.",
+      dwell:
+        "Half of the readers stayed longer and half shorter. Compare it with the time the whole text needs.",
+      weights: "How much of the score comes from each rule group at this stage.",
+      kpis: "The numbers that tell you a text works at this stage.",
+      readability:
+        "FOG says how many years of education are needed to follow the text easily: 12 is the end of high school. Flesch is a 0-100 scale where more means easier.",
     },
     google: {
       adminOnly: "Results from Google are visible to administrators.",
@@ -277,7 +377,8 @@ const en: typeof pl = {
       rules: "Norms",
       react: "What to watch",
       weights: "Share of the score",
-      readability: "Readability target: FOG up to {{fog}} (PL), Flesch from {{flesch}} (EN)",
+      readability: "Readability target",
+      readabilityValue: "FOG up to {{fog}} (PL), Flesch from {{flesch}} (EN)",
       kpis: "Metrics",
       goodTitle: "When the result is good",
       good: [

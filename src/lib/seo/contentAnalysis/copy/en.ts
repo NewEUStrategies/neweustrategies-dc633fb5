@@ -4,15 +4,15 @@ export const analysisCopyEn: AnalysisCopy = {
   groups: {
     seo: {
       title: "SEO",
-      hint: "Whether search engines and people scanning results recognise the topic.",
+      hint: "Visibility in search: whether Google and people scanning the results recognise the topic.",
     },
     aeo: {
       title: "AEO",
-      hint: "Whether the reader's question has a ready, clearly separated answer.",
+      hint: "Answer Engine Optimization: whether the reader's question has a short, clearly separated answer.",
     },
     geo: {
       title: "GEO",
-      hint: "Whether an AI assistant can quote a passage: data, sources, names.",
+      hint: "Generative Engine Optimization: whether an AI assistant has something to quote - data, sources, names.",
     },
     readability: {
       title: "Readability",

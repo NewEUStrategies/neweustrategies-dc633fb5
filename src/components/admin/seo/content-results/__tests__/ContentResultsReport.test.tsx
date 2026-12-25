@@ -203,7 +203,7 @@ describe("lista treści", () => {
     show();
     await screen.findByText("4000");
     const header = await screen.findByRole("columnheader", { name: "Ocena" });
-    fireEvent.click(within(header).getByRole("button"));
+    fireEvent.click(within(header).getByRole("button", { name: "Ocena" }));
     expect(header).toHaveAttribute("aria-sort", "ascending");
     const titles = screen
       .getAllByRole("row")

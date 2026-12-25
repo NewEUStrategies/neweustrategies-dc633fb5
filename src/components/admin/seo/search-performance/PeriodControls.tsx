@@ -1,5 +1,6 @@
 // Molekuła: okres, punkt odniesienia i rynek raportu z Google.
 import { useTranslation } from "react-i18next";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import {
   Select,
   SelectContent,
@@ -89,16 +90,26 @@ export function PeriodControls({
         textOf={(market) => t(`adminSearchPerformance.markets.${market}`)}
         onChange={(market) => onChange({ ...value, market })}
       />
-      {periods && (
-        <p className="m-0 text-xs text-muted-foreground">
-          {t("adminSearchPerformance.range", {
-            from: date(periods.current.startDate),
-            to: date(periods.current.endDate),
-            prevFrom: date(periods.previous.startDate),
-            prevTo: date(periods.previous.endDate),
-          })}
-        </p>
-      )}
+      <div className="flex items-center gap-1">
+        {periods && (
+          <p className="m-0 text-xs text-muted-foreground">
+            {t("adminSearchPerformance.range", {
+              from: date(periods.current.startDate),
+              to: date(periods.current.endDate),
+              prevFrom: date(periods.previous.startDate),
+              prevTo: date(periods.previous.endDate),
+            })}
+          </p>
+        )}
+        <TermHelp
+          term={t("adminSearchPerformance.controls")}
+          text={t("adminSearchPerformance.help.controls")}
+          values={(["period", "compare", "market"] as const).map((name) => ({
+            name: t(`adminSearchPerformance.${name}`),
+            meaning: t(`adminSearchPerformance.help.${name}`),
+          }))}
+        />
+      </div>
     </div>
   );
 }

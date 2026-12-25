@@ -48,6 +48,8 @@ export const NORMS = {
   /** Udział wspólnych słów tytułu SEO i H1, poniżej którego Google częściej sam pisze tytuł. */
   titleH1OverlapMin: 0.3,
   slugWordsMax: 8,
+  /** Tyle słów frazy wchodzi do proponowanego adresu. */
+  slugWordsSuggested: 5,
   slugCharsMax: 75,
   altCharsMax: 200,
   /** Słowa na jeden link wewnętrzny (min. 1, maks. wymagane 5). */

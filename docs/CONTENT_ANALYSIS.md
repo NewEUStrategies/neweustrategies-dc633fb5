@@ -20,6 +20,7 @@ zaczyna się druga część: dane.
 | `lib/seo/contentAnalysis/analyze.ts`                | Wynik grup i wynik ogólny, kolejka „Zacznij od tego"                                 |
 | `lib/seo/contentAnalysis/copy/`                     | Teksty PL i EN. Brak tekstu dla reguły lub powodu to błąd kompilacji                 |
 | `lib/seo/contentAnalysis/targets.ts`                | Fraza, synonimy, etap lejka i zamiar (tabela `content_seo_targets`)                  |
+| `lib/seo/contentAnalysis/naming.ts`                 | Propozycja tytułu i adresu z frazy głównej                                           |
 | `lib/analytics/gscPerformance.ts`                   | Okresy, szum a zmiana, oczekiwany CTR, okazje, rywalizacja stron, diagnoza           |
 | `lib/analytics/gscPerformance.functions.ts`         | Kwerendy do Google: rola admina i domena najemcy sprawdzane przed wywołaniem         |
 | `lib/analytics/gscCache.server.ts`                  | Pamięć gotowych raportów Google na godzinę, po kontroli roli i domeny                |
@@ -247,6 +248,31 @@ drodze do zapisu, a nie że go spowodował. Czas porównuj z długością tekstu
 Ruch widzi administrator. Redaktor widzi i liczy oceny; autor tylko je widzi,
 bo baza pozwala mu zapisać ocenę wyłącznie własnych treści.
 
+## Propozycja nazwy
+
+Panel podaje do trzech tytułów i adres zbudowane z frazy głównej. Układ jest jeden:
+**fraza główna: co czytelnik dostaje**. Drugą część wybiera zamiar i rodzaj treści,
+a pytanie („ile kosztuje…") i instrukcja („jak napisać…") zachowują swoją formę.
+
+- Fraza stoi pierwsza i w mianowniku. Google ucina tytuł od końca, a szablon nie
+  próbuje odmieniać cudzych słów, więc nie robi w nich błędów.
+- Google nie podaje limitu znaków, tylko ucina tytuł do szerokości ekranu (1).
+  Ostrzegamy więc o szerokości samego tytułu; ucięta nazwa serwisu niczego nie zabiera.
+- Części w nawiasach kwadratowych uzupełnia autor. Silnik nie zna wniosku tekstu
+  i go nie wymyśla.
+- Adres to do pięciu znaczących słów frazy, bez polskich znaków i bez daty (18).
+  Opublikowanej treści panel nie proponuje nowego adresu.
+
+Test pilnuje, że każda propozycja przechodzi reguły tytułu, H1 i adresu. Propozycja
+nie wpływa na ocenę.
+
+## Wyjaśnienia pojęć
+
+Przy każdym polu, kaflu i kolumnie stoi znak „i" (`atoms/TermHelp.tsx`): co to
+znaczy i do czego służy. Działa po najechaniu, z klawiatury i po stuknięciu,
+a pola formularza czytają wyjaśnienie przez `aria-describedby`. Nowe pojęcie na tych
+ekranach dostaje wyjaśnienie razem z etykietą.
+
 ## Zapis celu
 
 `content_seo_targets` trzyma frazę, synonimy, etap i zamiar. Najemcę i autora
@@ -273,3 +299,4 @@ zostanie zapisany.
 15. Readability Formulas. [The Gunning Fog Index](https://readabilityformulas.com/the-gunnings-fog-index-or-fog-readability-formula/).
 16. Waisberg, Daniel, i in. [Search Analytics API update](https://developers.google.com/search/blog/2026/11/search-analytics-api-update). Google Search Central Blog, 16 listopada 2026.
 17. Bonett, Douglas G., i Thomas A. Wright. „Sample Size Requirements for Estimating Pearson, Kendall and Spearman Correlations". _Psychometrika_ 65 (2000): 23-28. [doi:10.1007/BF02294183](https://doi.org/10.1007/BF02294183).
+18. Google Search Central. [URL structure best practices](https://developers.google.com/search/docs/crawling-indexing/url-structure).

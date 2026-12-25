@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { HintText } from "@/components/admin/seo/atoms/HintText";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSitePerformance } from "@/lib/analytics/gscPerformance.functions";
@@ -41,8 +42,18 @@ function Opportunities({ items }: { items: readonly Opportunity[] }) {
             <th scope="col" className="py-2 pr-3 text-left font-medium">
               {t("adminSearchPerformance.colQuery")}
             </th>
-            <th scope="col" className="px-3 py-2 text-left font-medium">
-              {t("adminSearchPerformance.colPotential")}
+            <th
+              scope="col"
+              aria-label={t("adminSearchPerformance.colPotential")}
+              className="px-3 py-2 text-left font-medium"
+            >
+              <span className="flex items-center gap-1">
+                {t("adminSearchPerformance.colPotential")}
+                <TermHelp
+                  term={t("adminSearchPerformance.colPotential")}
+                  text={t("adminSearchPerformance.help.potential")}
+                />
+              </span>
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
               {t("adminSearchPerformance.metrics.position")}
@@ -237,6 +248,12 @@ export function SitePerformanceReport({
             <ReportSection
               title={t("adminSearchPerformance.movementsTitle")}
               hint={t("adminSearchPerformance.movementsHint")}
+              help={
+                <TermHelp
+                  term={t("adminSearchPerformance.movementsTitle")}
+                  text={t("adminSearchPerformance.help.movements")}
+                />
+              }
               empty={data.movements.length === 0 && t("adminSearchPerformance.movementsEmpty")}
             >
               <Movements items={data.movements} />
@@ -263,6 +280,12 @@ export function SitePerformanceReport({
             <ReportSection
               title={t("adminSearchPerformance.sharedTitle")}
               hint={t("adminSearchPerformance.sharedHint")}
+              help={
+                <TermHelp
+                  term={t("adminSearchPerformance.sharedTitle")}
+                  text={t("adminSearchPerformance.help.shared")}
+                />
+              }
               empty={data.shared.length === 0 && t("adminSearchPerformance.sharedEmpty")}
             >
               <SharedQueries items={data.shared} />

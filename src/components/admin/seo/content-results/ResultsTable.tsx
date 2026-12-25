@@ -1,6 +1,7 @@
 // Molekuła: treści z oceną i ruchem, sortowane po wybranej kolumnie.
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { SeoScorePill } from "@/components/admin/seo/SeoScorePill";
 import { searchFormat } from "@/components/admin/seo/search-performance/format";
 import { ChevronDown, ChevronUp } from "@/lib/lucide-shim";
@@ -19,6 +20,14 @@ export interface Sort {
   ascending: boolean;
 }
 
+const HELP: Record<SortKey, string> = {
+  score: "adminContentResults.help.score",
+  clicks: "adminSearchPerformance.help.clicks",
+  impressions: "adminSearchPerformance.help.impressions",
+  ai: "adminSearchPerformance.help.aiImpressions",
+  discover: "adminSearchPerformance.help.discoverClicks",
+};
+
 function SortHeader({
   column,
   sort,
@@ -31,26 +40,36 @@ function SortHeader({
   const { t } = useTranslation();
   const active = sort.key === column;
   const Arrow = active && sort.ascending ? ChevronUp : ChevronDown;
+  const title = t(`adminContentResults.columns.${column}`);
+  // Po stronie przeciwnej do strzałki - liczby zostają równo pod nazwą kolumny.
+  const help = <TermHelp term={title} text={t(HELP[column])} />;
   return (
     <th
       scope="col"
+      // Bez tego nazwą kolumny byłby cały tekst wyjaśnienia, czytany przy każdej komórce.
+      aria-label={title}
       aria-sort={active ? (sort.ascending ? "ascending" : "descending") : "none"}
       className={cn("p-0 font-medium", column === "score" ? "text-left" : "text-right")}
     >
-      <button
-        type="button"
-        // Oceny zaczynają od najsłabszych, ruch od największego - tak się ich szuka.
-        onClick={() =>
-          onSort({ key: column, ascending: active ? !sort.ascending : column === "score" })
-        }
-        className={cn(
-          "inline-flex items-center gap-1 px-3 py-2.5 hover:text-foreground",
-          active && "text-foreground",
-        )}
-      >
-        {t(`adminContentResults.columns.${column}`)}
-        <Arrow className={cn("h-3 w-3 shrink-0", !active && "opacity-0")} aria-hidden="true" />
-      </button>
+      <span className={cn("flex items-center", column !== "score" && "justify-end")}>
+        {column !== "score" && help}
+        <button
+          type="button"
+          // Oceny zaczynają od najsłabszych, ruch od największego - tak się ich szuka.
+          onClick={() =>
+            onSort({ key: column, ascending: active ? !sort.ascending : column === "score" })
+          }
+          className={cn(
+            "inline-flex items-center gap-1 py-2.5 hover:text-foreground",
+            column === "score" ? "pl-3 pr-1" : "pl-1 pr-3",
+            active && "text-foreground",
+          )}
+        >
+          {title}
+          <Arrow className={cn("h-3 w-3 shrink-0", !active && "opacity-0")} aria-hidden="true" />
+        </button>
+        {column === "score" && help}
+      </span>
     </th>
   );
 }

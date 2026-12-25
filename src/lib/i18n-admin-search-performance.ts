@@ -31,6 +31,38 @@ const pl = {
       nonBrandedClicks: "Kliknięcia bez marki",
       brandedClicks: "Kliknięcia z marką",
     },
+    whatIs: "Co znaczy: {{term}}",
+    controls: "Okres, porównanie i rynek",
+    help: {
+      controls: "Te trzy listy decydują, z jakich danych Google powstają wszystkie liczby niżej.",
+      period: "Pełne tygodnie. Trzech ostatnich dni nie liczymy, bo Google jeszcze je uzupełnia.",
+      compare:
+        "Z czym zestawiamy wynik. „Rok wcześniej” usuwa wpływ sezonu, na przykład wakacji albo wyborów.",
+      market: "Kraj, z którego ktoś szukał w Google.",
+      clicks: "Ile razy ktoś kliknął wynik w Google i wszedł na stronę.",
+      impressions:
+        "Ile razy strona pojawiła się w wynikach Google, także gdy nikt w nią nie kliknął.",
+      ctr: "Ile procent wyświetleń skończyło się kliknięciem. Zależy głównie od pozycji, więc porównuj z poprzednim okresem, a nie z inną stroną.",
+      position:
+        "Średnie miejsce w wynikach. 1 to góra, więc mniejsza liczba jest lepsza. Może się pogorszyć tylko dlatego, że doszły nowe zapytania.",
+      aiImpressions:
+        "Ile razy strona pojawiła się w odpowiedzi AI w Google: w przeglądzie nad wynikami albo w trybie AI.",
+      aiClicks:
+        "Wejścia z linków w odpowiedzi AI. Jest ich mało, bo czytelnik często dostaje odpowiedź od razu.",
+      discoverImpressions:
+        "Discover to polecane artykuły w telefonie, w aplikacji Google i w Chrome. Google podsuwa je sam, bez wyszukiwania.",
+      discoverClicks: "Wejścia z poleceń Discover. Przychodzą falami i trudno je zaplanować.",
+      nonBrandedClicks:
+        "Wejścia z zapytań bez nazwy Twojej marki, czyli od osób, które szukały tematu, a nie Ciebie. Po nich poznasz, czy działa SEO.",
+      brandedClicks:
+        "Wejścia z zapytań z nazwą Twojej marki. Mówią o rozpoznawalności, a nie o SEO.",
+      potential:
+        "O ile więcej kliknięć dałby typowy wynik na tej pozycji, a dla miejsc 4-20 wejście na trzecie miejsce. Szacunek, nie prognoza.",
+      movements:
+        "Pokazujemy tylko zmiany tak duże, że przypadkiem zdarzają się rzadziej niż raz na dwadzieścia razy.",
+      shared:
+        "Gdy kilka Twoich stron odpowiada na to samo pytanie, Google waha się, którą pokazać, i żadna nie zbiera całego ruchu.",
+    },
     before: "było {{value}}",
     noise: "zmiana w granicach przypadku",
     aiHint: "Przeglądy AI i tryb AI. Google nie podaje dla nich pozycji ani zapytań.",
@@ -123,6 +155,38 @@ const en: typeof pl = {
       discoverClicks: "Clicks from Discover",
       nonBrandedClicks: "Clicks without brand",
       brandedClicks: "Clicks with brand",
+    },
+    whatIs: "What it means: {{term}}",
+    controls: "Period, comparison and market",
+    help: {
+      controls: "These three lists decide which Google data all the numbers below come from.",
+      period:
+        "Full weeks. The last three days are left out because Google is still filling them in.",
+      compare:
+        "What the result is compared with. “A year earlier” removes the effect of the season, such as holidays or elections.",
+      market: "The country someone searched Google from.",
+      clicks: "How many times someone clicked the result in Google and came to the page.",
+      impressions:
+        "How many times the page appeared in Google results, even when nobody clicked it.",
+      ctr: "The share of impressions that ended in a click. It depends mostly on position, so compare it with the previous period, not with another page.",
+      position:
+        "The average place in the results. 1 is the top, so a smaller number is better. It can get worse just because new queries were added.",
+      aiImpressions:
+        "How many times the page appeared in an AI answer in Google: in the overview above the results or in AI Mode.",
+      aiClicks:
+        "Visits from links in the AI answer. There are few, because the reader often gets the answer right away.",
+      discoverImpressions:
+        "Discover is the feed of suggested articles on a phone, in the Google app and in Chrome. Google offers them on its own, without a search.",
+      discoverClicks: "Visits from Discover suggestions. They come in waves and are hard to plan.",
+      nonBrandedClicks:
+        "Visits from queries without your brand name: people who looked for the topic, not for you. They tell you whether SEO works.",
+      brandedClicks: "Visits from queries with your brand name. They show recognition, not SEO.",
+      potential:
+        "How many more clicks a typical result at this position would get or, for places 4-20, a move to third place. An estimate, not a forecast.",
+      movements:
+        "Only changes so large that chance alone produces them less than one time in twenty.",
+      shared:
+        "When several of your pages answer the same question, Google wavers between them and none collects all the traffic.",
     },
     before: "was {{value}}",
     noise: "change within chance",

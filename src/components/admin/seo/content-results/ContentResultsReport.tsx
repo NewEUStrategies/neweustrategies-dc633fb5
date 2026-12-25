@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminFilterChips } from "@/components/admin/molecules/AdminFilterChips";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import {
@@ -18,7 +19,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { scoreValidity } from "@/lib/analytics/scoreValidity";
 import { ensureI18n } from "@/lib/i18n-admin-content-results";
 import { ensureI18n as ensureSearchI18n } from "@/lib/i18n-admin-search-performance";
-import { Gauge, MousePointerClick, Sparkles, Target } from "@/lib/lucide-shim";
+import { Bot } from "lucide-react";
+import { Gauge, MousePointerClick, Target } from "@/lib/lucide-shim";
 import type { AnalysisLang, CheckGroup } from "@/lib/seo/contentAnalysis";
 import {
   comparableForValidity,
@@ -172,6 +174,12 @@ export function ContentResultsReport({
         <AdminMetricTile
           icon={Gauge}
           label={t("adminContentResults.tiles.average")}
+          help={
+            <TermHelp
+              term={t("adminContentResults.tiles.average")}
+              text={t("adminContentResults.help.average")}
+            />
+          }
           value={average}
           hint={t("adminContentResults.tiles.averageHint", {
             n: scored.length,
@@ -181,19 +189,37 @@ export function ContentResultsReport({
         <AdminMetricTile
           icon={Target}
           label={t("adminContentResults.tiles.weak")}
+          help={
+            <TermHelp
+              term={t("adminContentResults.tiles.weak")}
+              text={t("adminContentResults.help.weak")}
+            />
+          }
           value={scored.length > 0 ? weak : null}
           hint={t("adminContentResults.tiles.weakHint", { min: GOOD_SCORE })}
         />
         <AdminMetricTile
           icon={MousePointerClick}
           label={t("adminSearchPerformance.metrics.clicks")}
+          help={
+            <TermHelp
+              term={t("adminSearchPerformance.metrics.clicks")}
+              text={t("adminSearchPerformance.help.clicks")}
+            />
+          }
           value={traffic && format.count(clicks.current)}
           {...(traffic &&
             changeNote(t, clicks.current, clicks.previous, format.count(clicks.previous)))}
         />
         <AdminMetricTile
-          icon={Sparkles}
+          icon={Bot}
           label={t("adminSearchPerformance.metrics.aiImpressions")}
+          help={
+            <TermHelp
+              term={t("adminSearchPerformance.metrics.aiImpressions")}
+              text={t("adminSearchPerformance.help.aiImpressions")}
+            />
+          }
           value={traffic && format.count(ai.current)}
           {...(traffic && changeNote(t, ai.current, ai.previous, format.count(ai.previous)))}
         />
@@ -209,7 +235,19 @@ export function ContentResultsReport({
       <section className="overflow-hidden rounded-[6px] border border-border bg-card">
         <header className="flex flex-col gap-3 border-b border-border px-4 py-3">
           <div>
-            <h3 className="m-0 text-sm font-semibold">{t("adminContentResults.list.title")}</h3>
+            <div className="flex items-center gap-1">
+              <h3 className="m-0 text-sm font-semibold">{t("adminContentResults.list.title")}</h3>
+              {traffic && (
+                <TermHelp
+                  term={t("adminContentResults.list.filter")}
+                  text={t("adminContentResults.help.queues")}
+                  values={QUEUES.map((id) => ({
+                    name: t(`adminContentResults.queues.${id}.label`),
+                    meaning: t(`adminContentResults.help.queueWhen.${id}`),
+                  }))}
+                />
+              )}
+            </div>
             <p className="m-0 mt-0.5 text-xs text-muted-foreground">
               {t(
                 queue === "all"

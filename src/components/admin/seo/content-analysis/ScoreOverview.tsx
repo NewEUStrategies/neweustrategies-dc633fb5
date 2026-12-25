@@ -2,7 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { TrendingUp } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { searchFormat } from "@/components/admin/seo/search-performance/format";
 import { useEntered } from "@/components/admin/seo/useEntered";
 import { seoGrade, type SeoGrade } from "@/lib/seo/contentStatus";
@@ -83,10 +83,16 @@ export function ScoreOverview({
         <div className="flex items-center gap-4">
           <ScoreRing score={score} grade={grade} />
           <div>
-            <p className="m-0 text-xs text-muted-foreground">
-              {t("adminContentAnalysis.ui.score")}
-              <span className="sr-only">: {t("adminContentAnalysis.ui.scoreOf", { score })}</span>
-            </p>
+            <div className="flex items-center gap-1">
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("adminContentAnalysis.ui.score")}
+                <span className="sr-only">: {t("adminContentAnalysis.ui.scoreOf", { score })}</span>
+              </p>
+              <TermHelp
+                term={t("adminContentAnalysis.ui.score")}
+                text={t("adminContentAnalysis.help.score")}
+              />
+            </div>
             <p className={cn("m-0 text-sm font-semibold", TEXT[grade])}>
               {t(`adminContentAnalysis.ui.grades.${grade}`)}
             </p>
@@ -106,22 +112,18 @@ export function ScoreOverview({
             )}
           </div>
         </div>
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <ul className="m-0 grid list-none gap-1 p-0">
           {analysis.groups.map(({ group, score: value }) => {
             const title = t(`adminContentAnalysis.groups.${group}.title`);
             return (
               <li
                 key={group}
-                className="grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-2 text-xs"
+                className="grid grid-cols-[7rem_1fr_2.5rem] items-center gap-2 text-xs"
               >
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span aria-hidden="true">{title}</span>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs">
-                    {t(`adminContentAnalysis.groups.${group}.hint`)}
-                  </TooltipContent>
-                </Tooltip>
+                <span className="flex items-center gap-1">
+                  <span aria-hidden="true">{title}</span>
+                  <TermHelp term={title} text={t(`adminContentAnalysis.groups.${group}.hint`)} />
+                </span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   {value !== null && (
                     <span
@@ -151,15 +153,21 @@ export function ScoreOverview({
           {t("adminContentAnalysis.ui.critical", { cap: CRITICAL_SCORE_CAP })}
         </p>
       )}
-      <p className="m-0 text-xs text-muted-foreground">
-        {t("adminContentAnalysis.ui.facts", {
-          words: facts.words,
-          headings: facts.headings,
-          images: facts.images,
-          internal: facts.internalLinks,
-          external: facts.externalLinks,
-        })}
-      </p>
+      <div className="flex items-center gap-1">
+        <p className="m-0 text-xs text-muted-foreground">
+          {t("adminContentAnalysis.ui.facts", {
+            words: facts.words,
+            headings: facts.headings,
+            images: facts.images,
+            internal: facts.internalLinks,
+            external: facts.externalLinks,
+          })}
+        </p>
+        <TermHelp
+          term={t("adminContentAnalysis.ui.factsTerm")}
+          text={t("adminContentAnalysis.help.facts")}
+        />
+      </div>
     </div>
   );
 }

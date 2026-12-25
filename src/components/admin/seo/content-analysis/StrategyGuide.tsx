@@ -2,6 +2,7 @@
 // dobry albo słaby. Liczby pochodzą z `norms.ts` - przewodnik nie może rozejść
 // się z tym, co silnik naprawdę mierzy.
 import { useTranslation } from "react-i18next";
+import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { ExpandableCard } from "@/components/admin/seo/atoms/Expandable";
 import { Accordion } from "@/components/ui/accordion";
 import {
@@ -25,6 +26,17 @@ function Steps({ titleKey, stepsKey }: { titleKey: string; stepsKey: string }) {
         ))}
       </ol>
     </section>
+  );
+}
+
+function Term({ name }: { name: "kpis" | "weights" | "readability" }) {
+  const { t } = useTranslation();
+  const title = t(`adminContentAnalysis.guide.${name}`);
+  return (
+    <dt className="flex items-center gap-1 font-semibold">
+      {title}
+      <TermHelp term={title} text={t(`adminContentAnalysis.help.${name}`)} />
+    </dt>
   );
 }
 
@@ -55,21 +67,24 @@ function StageCard({ stage, current }: { stage: FunnelStage; current: boolean })
           </div>
         ))}
         <div>
-          <dt className="font-semibold">{t("adminContentAnalysis.guide.kpis")}</dt>
+          <Term name="kpis" />
           <dd className="m-0">
             {STAGE_KPIS[stage].map((kpi) => t(`adminContentAnalysis.kpis.${kpi}`)).join(", ")}
           </dd>
         </div>
         <div>
-          <dt className="font-semibold">{t("adminContentAnalysis.guide.weights")}</dt>
+          <Term name="weights" />
           <dd className="m-0 tabular-nums">
             {CHECK_GROUPS.map(
               (group) =>
                 `${t(`adminContentAnalysis.groups.${group}.title`)} ${STAGE_WEIGHTS[stage][group]}%`,
             ).join(" · ")}
           </dd>
+        </div>
+        <div>
+          <Term name="readability" />
           <dd className="m-0">
-            {t("adminContentAnalysis.guide.readability", {
+            {t("adminContentAnalysis.guide.readabilityValue", {
               fog: norms.fogMax,
               flesch: norms.fleschMin,
             })}

@@ -8,18 +8,26 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useContentPath } from "@/components/admin/seo/useContentPath";
 import type { ActiveContent } from "@/lib/content/contentEngine";
 import { ensureI18n } from "@/lib/i18n-admin-content-analysis";
-import { analyzeContent, type AnalysisInput, type AnalysisLang } from "@/lib/seo/contentAnalysis";
+import {
+  analyzeContent,
+  defaultStage,
+  suggestName,
+  type AnalysisInput,
+  type AnalysisLang,
+} from "@/lib/seo/contentAnalysis";
 import { analysisInput } from "@/lib/seo/contentAnalysis/source";
 import { resolveSerpText } from "@/lib/seo/serpText";
 import {
   DEFAULT_SEO_SETTINGS,
   effectiveSiteName,
+  effectiveTitleSuffix,
   SEO_SETTINGS_KEY,
   SeoSettingsSchema,
 } from "@/lib/seo/settings";
 import { useTenantPublicOrigin } from "@/lib/seo/useTenantPublicOrigin";
 import { useSiteSetting } from "@/lib/useSiteSetting";
 import { AllChecks, FixFirstList } from "./CheckLists";
+import { NameSuggestions } from "./NameSuggestions";
 import { ScoreOverview } from "./ScoreOverview";
 import { SearchPerformanceView } from "./SearchPerformanceView";
 import { StrategyGuide } from "./StrategyGuide";
@@ -84,6 +92,8 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
   const { html, blocks, builder } = props.content[lang];
   const takeaways = props.takeaways[lang];
   const brand = effectiveSiteName(settings);
+  const suffix = effectiveTitleSuffix(settings);
+  const stage = targets.stage ?? defaultStage(kind);
   const serp = resolveSerpText({ ...props, homepage, settings }, lang);
   const { title: serpTitle, description: serpDescription } = serp;
   const input = useMemo<AnalysisInput>(
@@ -134,6 +144,10 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
   // Odroczenie trzyma pisanie płynnym także w długim dokumencie.
   const deferred = useDeferredValue(input);
   const analysis = useMemo(() => analyzeContent(deferred), [deferred]);
+  const name = useMemo(
+    () => suggestName({ lang, kind, stage, intent: targets.intent, keyphrase, slug, suffix }),
+    [lang, kind, stage, targets.intent, keyphrase, slug, suffix],
+  );
   const previous = useScoreHistory({
     entity,
     analysis,
@@ -170,6 +184,16 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
 
       <TabsContent value={lang} className="mt-5 flex flex-col gap-5">
         <TargetsForm api={api} kind={kind} lang={lang} />
+        {!homepage && (
+          <div className="border-t border-border pt-4">
+            <NameSuggestions
+              name={name}
+              kind={kind}
+              hasKeyphrase={keyphrase.trim() !== ""}
+              published={published}
+            />
+          </div>
+        )}
         <div className="border-t border-border pt-4">
           <ScoreOverview key={lang} analysis={analysis} previous={previous} />
         </div>
