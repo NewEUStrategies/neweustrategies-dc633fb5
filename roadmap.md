@@ -553,3 +553,4 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] Dokumentacja norm i źródeł: `docs/CONTENT_ANALYSIS.md`; poprawione nieaktualne wskazówki o FAQ.
 - [ ] Wdrożenie wpisu 0500 (`content_seo_targets`) wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Do tego czasu fraza, synonimy i etap działają tylko w otwartym edytorze, a panel o tym informuje.
 - [ ] Decyzja: czy pulpit BI (`gscInsights.ts`) ma przejść ze starej tabeli CTR (18% dla pozycji 1-3) na nową krzywą z `gscPerformance.ts`.
+- [ ] Decyzja właściciela: budżet paczki. Baza c4b1f236 już przekracza limity (5739,0 KB przy 5700, CSS 104,4 przy 104), analiza treści dokłada 58,7 KB w panelu administratora i 0,1 KB CSS (razem 5797,7 i 104,5). Paczka publiczna mieści się w limicie (3027,0 przy 3030).
