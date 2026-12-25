@@ -562,4 +562,4 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] `/api/public/track`: zdarzenia typu `conversion` (`form_submit`, `strategy_click`) były odrzucane po cichu; są zapisywane.
 - [ ] Wdrożenie wpisów 0500 (`content_seo_targets`) i 0501 (`content_measurements`) wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, efekt zmian i skutki czytania są puste; panel o tym informuje. Dziennik zmian liczy się od dnia wdrożenia.
 - [ ] Po 28 i 84 dniach od wdrożenia 0501: odczytać kartę „Czy ocena przewiduje ruch" i zdecydować, czy wagi w `norms.ts` wymagają zmiany.
-- [x] Budżet paczki podniesiony decyzjami właściciela: razem 5700 -> 5810 -> 5830 KB, CSS 104 -> 105 KB. Pomiar: 5820,3 i 104,7, paczka publiczna 3026,8 przy 3030. Przyrost jest wyłącznie w panelu administratora.
+- [x] Budżet paczki podniesiony decyzjami właściciela: razem 5700 -> 5810 -> 5830 KB, CSS 104 -> 105 KB. Pomiar: 5828,7 i 104,5, paczka publiczna 3026,5 przy 3030 - zapas na całość to 1,3 KB. Przyrost jest wyłącznie w panelu administratora.
