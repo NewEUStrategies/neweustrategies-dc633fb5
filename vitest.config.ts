@@ -1,5 +1,54 @@
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+const ALL_TESTS = "src/**/*.{test,spec}.{ts,tsx}";
+
+// Testy, które zmierzono jako niezależne od DOM (scripts/vitest/no-dom-tests.ts).
+// Wpis po usuniętym pliku nic nie znaczy, a plik spoza listy jedzie w happy-dom.
+const NO_DOM_TESTS = (
+  JSON.parse(
+    readFileSync(new URL("./scripts/vitest/noDomTests.json", import.meta.url), "utf8"),
+  ) as string[]
+).filter((file) => existsSync(new URL(file, import.meta.url)));
+
+const domProject = (
+  include: string[],
+  exclude: string[],
+  environment: string,
+  setup: string[],
+) => ({
+  extends: true as const,
+  test: {
+    name: environment === "happy-dom" ? "dom" : "no-dom",
+    environment,
+    include,
+    exclude: [...configDefaults.exclude, ...exclude],
+    setupFiles: ["./vitest.setup.ts", ...setup],
+  },
+});
+
+/** `NES_TEST_DOM` ustawia wyłącznie generator listy: cała podana paczka w jednym środowisku. */
+const measuring = process.env.NES_TEST_DOM;
+const projects =
+  measuring === "probe"
+    ? [
+        domProject([ALL_TESTS], [], "./scripts/vitest/domProbe.ts", [
+          "./scripts/vitest/domProbeSetup.ts",
+        ]),
+      ]
+    : measuring === "no-dom"
+      ? [
+          domProject([ALL_TESTS], [], "./scripts/vitest/noDomEnvironment.ts", [
+            "./scripts/vitest/noDomGuard.ts",
+          ]),
+        ]
+      : [
+          domProject([ALL_TESTS], NO_DOM_TESTS, "happy-dom", []),
+          domProject(NO_DOM_TESTS, [], "./scripts/vitest/noDomEnvironment.ts", [
+            "./scripts/vitest/noDomGuard.ts",
+          ]),
+        ];
 
 export default defineConfig({
   resolve: {
@@ -14,7 +63,10 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
-    environment: "happy-dom",
+    projects,
+    // Domyślnie vitest zostawia jeden rdzeń wolny, czyli na dwurdzeniowym runnerze
+    // pracuje jeden proces, a drugi rdzeń stoi (pomiar: 93 s zamiast 60 s).
+    ...(process.env.CI ? { maxWorkers: 2 } : {}),
     globals: true,
     // Vitest 5 odwrócił domyślne `clearMocks` na `true` (przewodnik migracji
     // 5.0, „clearMocks is Enabled by Default"). Wracamy jawnie do semantyki
@@ -25,8 +77,6 @@ export default defineConfig({
     // wynik bez jednej zmiany w kodzie. Przejście na `true` to osobna zmiana
     // z pełnym przebiegiem suity, nie efekt uboczny podbicia wersji.
     clearMocks: false,
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
-    setupFiles: ["./vitest.setup.ts"],
     // Rachunek „ZEBRANE = ZARAPORTOWANE" obok domyślnego raportu. Bez tego
     // utrata forka (SIGKILL od jądra przy braku pamięci) kończy się ZIELONYM
     // logiem, w którym brakuje setek testów (przebieg CI 33059185577: 927

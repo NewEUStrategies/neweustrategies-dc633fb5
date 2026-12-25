@@ -25,6 +25,7 @@
     "verify:static": "bun run scripts/verify-static.ts",
     "verify:blocking": "bun run verify:static && bun run typecheck && bun run lint && bun run test",
     "test": "vitest run",
+    "test:no-dom-list": "node scripts/vitest/no-dom-tests.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
