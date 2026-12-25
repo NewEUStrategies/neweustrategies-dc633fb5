@@ -3,12 +3,12 @@
 Ten katalog odpowiada na pytanie: **co musi być prawdą o commicie, zanim trafi na produkcję, i
 skąd to wiadomo.** Powstał po audycie wydania z 2026-10, który znalazł cztery dziury:
 
-| Ustalenie audytu                                                                                        | Co je zamyka                                                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Produkcja na commicie z czerwonym CI; opublikowane commity pośrednie bez żadnego przebiegu CI           | `ci.yml`: każdy commit `main` ma własny, dokończony przebieg (grupa concurrency = SHA); budżety bundla jadą też na PR-ach; zasada publikacji niżej (§4)                     |
-| `main-ruleset.json` zadeklarowany jako `active`, a na GitHubie nie działa żadna reguła                  | `bun run governance:apply-ruleset` (nałożenie, §2) i workflow `release-governance.yml` (codzienny, czerwony przy rozjeździe, §3)                                            |
-| Ruleset sprzeczny z kanałem Lovable: PR + review Code Ownera bez obejść, a bot pushuje prosto na `main` | Obejście `always` dla aplikacji Lovable, PR bez wymaganego zatwierdzenia; `bun run check:main-ruleset` odrzuca plik, którego nie da się nałożyć bez zatrzymania kanału (§1) |
-| Zielony `post-deploy` bez sprawdzenia bazy, także po czerwonej bramce                                   | `post-deploy` jedzie tylko po zielonym `Required release checks`; brak poświadczeń = czerwony job (§5)                                                                      |
+| Ustalenie audytu                                                                                        | Co je zamyka                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Produkcja na commicie z czerwonym CI; opublikowane commity pośrednie bez żadnego przebiegu CI           | `ci.yml`: każdy commit `main` ma własny, dokończony przebieg (grupa concurrency = SHA) albo wynik przejęty z PR-a o identycznym drzewie plików; budżety bundla jadą też na PR-ach; zasada publikacji niżej (§4) |
+| `main-ruleset.json` zadeklarowany jako `active`, a na GitHubie nie działa żadna reguła                  | `bun run governance:apply-ruleset` (nałożenie, §2) i workflow `release-governance.yml` (codzienny, czerwony przy rozjeździe, §3)                                                                                |
+| Ruleset sprzeczny z kanałem Lovable: PR + review Code Ownera bez obejść, a bot pushuje prosto na `main` | Obejście `always` dla aplikacji Lovable, PR bez wymaganego zatwierdzenia; `bun run check:main-ruleset` odrzuca plik, którego nie da się nałożyć bez zatrzymania kanału (§1)                                     |
+| Zielony `post-deploy` bez sprawdzenia bazy, także po czerwonej bramce                                   | `post-deploy` jedzie tylko po zielonym `Required release checks`; brak poświadczeń = czerwony job (§5)                                                                                                          |
 
 ## 1. Ruleset `main-release-quality` (`main-ruleset.json`)
 
@@ -56,6 +56,18 @@ Codziennie, po zmianie `governance/release/**`, workflowów albo CODEOWNERS na `
 czerwony przebieg z poleceniem naprawy. Obejść (`bypass_actors`) to API nie pokazuje - brak obejścia
 Lovable widać od razu jako odrzucony push bota. Workflow nie jest częścią `Required release checks`:
 stan ustawień repozytorium nie zależy od commita.
+
+**Stan na 2026-12-25: przebieg jest stale czerwony.** Repozytorium jest prywatne na planie Free, a
+GitHub nie udostępnia tam reguł gałęzi (API: 403 „Upgrade to GitHub Pro or make this repository
+public"). `main` nie ma więc żadnej ochrony po stronie GitHuba i czerwień mówi prawdę. Decyzja należy
+do właściciela:
+
+| Opcja                                       | Skutek                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| GitHub Pro na koncie właściciela            | reguły działają w prywatnym repo; nałożenie z §2 i kontrola robi się zielona                 |
+| publiczne repozytorium                      | reguły i minuty standardowych runnerów bez opłat, ale kod i historia są widoczne dla każdego |
+| przeniesienie do organizacji na planie Team | jak Pro, z opłatą za każdą osobę                                                             |
+| bez zmian                                   | `main` chroni tylko dyscyplina z §4; można też wyłączyć harmonogram tego workflow            |
 
 ## 4. Publikacja produkcji
 

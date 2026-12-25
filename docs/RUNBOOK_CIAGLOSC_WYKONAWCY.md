@@ -177,7 +177,7 @@ czytają te nazwy jako sekrety, a bez sekretu podstawiają zaślepkę
 `https://placeholder.supabase.co` / `placeholder-anon-key` - to zamierzone działanie, nie
 luka. Na zaślepce mają działać kroki „Build", „Build production artifact for a node server
 (smoke preset)" i „Boot test and first-load timing on the production artifact" joba `build`
-w `ci.yml`, krok „Run E2E (Playwright)" w `e2e.yml` oraz kroki „Build production artifact
+w `ci.yml`, krok „Run E2E (Playwright)" joba `e2e` w `ci.yml` oraz kroki „Build production artifact
 for a node server (smoke preset)" i „Start the production artifact and warm it with a Chrome
 UA" w `lighthouse.yml`. Sekret o jednej z tych nazw przełączyłby je na produkcyjny backend:
 artefakt CI dostałby adres produkcji, a testy e2e i pomiary chodziłyby po prawdziwej bazie.
