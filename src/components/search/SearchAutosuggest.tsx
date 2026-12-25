@@ -230,7 +230,7 @@ export function SearchAutosuggest({
           <div className="flex flex-wrap items-center gap-1">
             <span
               data-typography-exempt
-              style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
+              style={{ fontFamily: "var(--font-sans)" }}
               className="mr-1 !text-[9px] !leading-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground"
             >
               {SEARCH_OPERATORS_HEADING[lang]}
@@ -256,7 +256,7 @@ export function SearchAutosuggest({
                     el.setSelectionRange(pos, pos);
                   });
                 }}
-                style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
+                style={{ fontFamily: "var(--font-sans)" }}
                 className="inline-flex items-center rounded-[6px] border border-border/60 bg-background px-1 py-px !text-[9px] !leading-[12px] font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
               >
                 {label[lang]}

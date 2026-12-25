@@ -15,6 +15,7 @@
 // hostem: `/rss.xml`, `/podcast/rss.xml`, `/tracker/rss.xml`, `/live/rss.xml`.
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequest } from "@tanstack/react-start/server";
+import redHatDisplay from "@/assets/fonts/red-hat-display-latin-pl.woff2?url";
 import { trustedPublicHost } from "@/lib/http/requestHost";
 import { SITE_NAME } from "@/lib/seo/meta";
 import { buildAmpStoryHtml, canBuildAmpStory, type AmpStoryInput } from "@/lib/seo/ampStory";
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/web-stories/$slug/amp")({
           origin,
           publisherName: SITE_NAME,
           publisherLogoUrl: seo.publisher_logo_url,
+          fontUrl: `${origin}${redHatDisplay}`,
         };
         // Bez postera nie da się wyemitować WAŻNEGO AMP - lepszy brak wariantu
         // niż wariant, który Google odrzuci przy walidacji.

@@ -190,7 +190,7 @@ function buildAutoReply(
       <blockquote style="margin:8px 0;padding:8px 12px;border-left:3px solid #ccc;color:#444;font-size:13px;white-space:pre-wrap">${esc(p.message)}</blockquote>`
     : "";
   const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111;max-width:560px">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.5;color:#111;max-width:560px">
       <p>${hi}</p>
       <p>${esc(body)}</p>${quote}
     </div>`;
@@ -211,7 +211,7 @@ function buildAdminNotice(p: ContactPayload): { subject: string; html: string } 
     ...(p.newsletterOptIn ? [["Newsletter opt-in", "yes"] as [string, string]] : []),
   ];
   const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111;max-width:640px">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.5;color:#111;max-width:640px">
       <h2 style="margin:0 0 12px">${esc(subject)}</h2>
       <table style="border-collapse:collapse;font-size:14px">
         ${rows.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${k}</td><td style="padding:4px 0">${esc(v)}</td></tr>`).join("")}
@@ -246,7 +246,7 @@ function buildDoiEmail(
     ? "Jeśli przycisk nie działa, skopiuj ten adres do przeglądarki:"
     : "If the button doesn't work, copy this URL into your browser:";
   const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:560px">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.55;color:#111;max-width:560px">
       <p>${hi}</p>
       <p>${intro}</p>
       ${measurementNote}

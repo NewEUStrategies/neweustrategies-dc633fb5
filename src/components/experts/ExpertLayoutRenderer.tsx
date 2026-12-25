@@ -565,10 +565,9 @@ export function ExpertLayoutHero({
           <div className="absolute inset-0 flex items-end">
             <div className="mx-auto w-full px-4 pb-6" style={{ maxWidth }}>
               <h1
-                className="font-serif text-white"
+                className="font-display text-white"
                 style={{
                   fontSize: "var(--pv-name-size)",
-                  fontFamily: "'Playfair Display', Georgia, serif",
                 }}
               >
                 {nameNode}
@@ -584,7 +583,6 @@ export function ExpertLayoutHero({
               className="border-l-4 pl-4 italic text-lg space-y-2 list-none"
               style={{
                 borderColor: "var(--pv-accent)",
-                fontFamily: "'Playfair Display', Georgia, serif",
                 color: "var(--pv-hero-text)",
               }}
             >

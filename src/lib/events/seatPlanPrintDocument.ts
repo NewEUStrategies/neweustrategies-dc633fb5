@@ -71,7 +71,7 @@ export function seatPlanPrintHtml(
     `<title>${escapeHtml(options.documentTitle)}</title>`,
     "<style>",
     "@page { size: A4 portrait; margin: 12mm; }",
-    "body { font-family: system-ui, sans-serif; color: #111; margin: 0; }",
+    'body { font-family: "Red Hat Display", system-ui, sans-serif; color: #111; margin: 0; }',
     "h1 { font-size: 16pt; margin: 0 0 2mm; }",
     "p.map { font-size: 11pt; margin: 0 0 6mm; color: #444; }",
     "table { width: 100%; border-collapse: collapse; font-size: 10pt; }",

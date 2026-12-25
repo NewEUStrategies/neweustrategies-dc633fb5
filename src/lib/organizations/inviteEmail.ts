@@ -63,7 +63,7 @@ export function buildOrgInviteEmail(input: OrgInviteEmailInput): RenderedEmail {
   const claimUrl = `${input.origin.replace(/\/+$/, "")}/profile/membership`;
 
   const html = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0F172A">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0F172A">
       <h1 style="color:#0F172A;font-size:22px;margin:0 0 12px">${copy.heading}</h1>
       <p>${copy.intro(org, inviter)}</p>
       <p>${copy.body}</p>

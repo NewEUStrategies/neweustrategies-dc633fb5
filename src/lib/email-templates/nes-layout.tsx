@@ -421,7 +421,7 @@ export const codeStyle: React.CSSProperties = {
   borderRadius: "8px",
   color: INK,
   display: "inline-block",
-  fontFamily: '"Courier New", Courier, monospace',
+  fontFamily: FONT,
   fontSize: "30px",
   fontWeight: 700,
   letterSpacing: "0.28em",

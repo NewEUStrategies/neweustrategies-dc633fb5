@@ -100,7 +100,7 @@ export class RenderErrorBoundary extends Component<Props, State> {
         style={{
           border: "1px dashed rgba(239,68,68,.6)",
           background: "rgba(239,68,68,.06)",
-          font: "500 12px/1.4 ui-monospace, monospace",
+          font: "500 12px/1.4 var(--font-sans, sans-serif)",
           padding: "6px 10px",
           borderRadius: 6,
           margin: "4px 0",

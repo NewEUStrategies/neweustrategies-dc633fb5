@@ -23,6 +23,7 @@ import {
   type RatedListItem,
 } from "@/lib/builder/ratedListQuery";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
+import { resolveFontFamily } from "@/lib/builder/fontFamily";
 import { CURSOR_ONLY } from "@/lib/builder/hoverCss";
 import { AppLink } from "@/components/atoms/AppLink";
 import { hardenStyleCss } from "@/lib/sanitizePure";
@@ -185,15 +186,8 @@ export function RatedListView({
   const scrollMaxHeight = asNumInRange(bag.scrollMaxHeightPx, 400, 120, 1200);
   const pageSize = asNumInRange(bag.pageSize, 4, 1, 50);
 
-  const fontCls =
-    numFont === "sans"
-      ? "font-sans"
-      : numFont === "serif"
-        ? "font-serif"
-        : numFont === "mono"
-          ? "font-mono"
-          : "font-display";
   const numStyle: CSSProperties = {
+    fontFamily: resolveFontFamily(numFont),
     fontSize: `clamp(${Math.round(numSize * 0.6)}px, calc(${Math.round(numSize * 0.08)} * var(--vw, 1vw)) + ${Math.round(numSize * 0.5)}px, ${numSize}px)`,
     fontWeight: numWeight as CSSProperties["fontWeight"],
     opacity: numOpacity,
@@ -350,7 +344,7 @@ export function RatedListView({
       >
         {items.map((it, i) => {
           const n = String(i + 1).padStart(2, "0");
-          const numCls = `rl-num ${fontCls} select-none leading-none`;
+          const numCls = "rl-num select-none leading-none";
           const isLeft = numPos === "left";
           const isTop = numPos === "top";
           const date = showDate ? formatItemDate(it.date, lang) : "";
@@ -372,7 +366,7 @@ export function RatedListView({
             fontWeight: titleWeight as CSSProperties["fontWeight"],
             lineHeight: 1.3,
             // Krój tytułów wpisów z motywu wygrywa z klasą; `display` to właśnie on.
-            fontFamily: titleFont === "display" ? undefined : `var(--font-${titleFont})`,
+            fontFamily: titleFont === "display" ? undefined : resolveFontFamily(titleFont),
           };
           const titleEl = (
             <h3

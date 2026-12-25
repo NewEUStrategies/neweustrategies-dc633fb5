@@ -92,7 +92,7 @@ export type JourneyEmailPreview =
  * Rozjazd z serwerem oblewa test parytetu `emailPreview.test.ts`.
  */
 const EMAIL_SHELL_STYLE =
-  "font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto";
+  "font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto";
 const PREHEADER_STYLE = "display:none;max-height:0;overflow:hidden;mso-hide:all";
 
 /** Napis po zapisie: przycięty, a pusty jako NULL (jak RPC zapisu treści). */

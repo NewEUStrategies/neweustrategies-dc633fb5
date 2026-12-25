@@ -24,6 +24,7 @@
 // sąsiednie testy etykiety). Inwersja akcentu w ciemnym motywie to wspólny
 // helper `autoInvertColor`, nie atrapa - test sprawdza, że etykieta z niego
 // korzysta, a nie jego heurystykę (ta ma własne testy).
+import { resolveFontFamily } from "../fontFamily";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
@@ -42,7 +43,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 import {
   readSectionLabelProps,
   resolveAccentColor,
-  resolveFontFamily,
   SECTION_LABEL_FONTS,
   SectionLabelRender,
   SectionLabelWidgetView,

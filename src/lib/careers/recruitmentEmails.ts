@@ -88,7 +88,7 @@ function render(
       : "Zespół Fundacji New European Strategies";
   const foot = footer(lang, noticeUrl);
   const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111;max-width:560px">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.5;color:#111;max-width:560px">
       ${body.map(paragraphHtml).join("\n      ")}
       <p style="margin:0 0 12px">${esc(signature)}</p>
       <hr style="border:none;border-top:1px solid #eee;margin:16px 0" />
@@ -229,7 +229,7 @@ export function buildApplicationAdminNotice(input: ApplicationAdminNoticeInput):
     ["Zgoda na przyszłe rekrutacje", input.futureConsent ? "tak" : "nie"],
   ];
   const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111;max-width:640px">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.5;color:#111;max-width:640px">
       <h2 style="margin:0 0 12px">${esc(subject)}</h2>
       <table style="border-collapse:collapse;font-size:14px">
         ${rows.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0">${esc(v)}</td></tr>`).join("")}

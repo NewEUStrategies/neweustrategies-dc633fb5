@@ -36,6 +36,7 @@ function input(
     lang: "pl",
     origin: "https://example.org",
     publisherName: "New European Strategies",
+    fontUrl: "https://neweuropeanstrategies.com/assets/red-hat-display.woff2",
     publisherLogoUrl: "https://cdn.example.org/logo.png",
     ...top,
   };

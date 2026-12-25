@@ -391,7 +391,7 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
       <div className="-mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 sm:w-auto sm:flex-wrap sm:overflow-visible">
         <span
           data-typography-exempt
-          style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
+          style={{ fontFamily: "var(--font-sans)" }}
           className="mr-1 shrink-0 !text-[9px] !leading-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground"
         >
           {SEARCH_OPERATORS_HEADING[lang]}
@@ -405,7 +405,7 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
             aria-label={`${label[lang]}: ${hint[lang]}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => insertOperator(insert, caret)}
-            style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
+            style={{ fontFamily: "var(--font-sans)" }}
             className="inline-flex shrink-0 items-center rounded-[6px] border border-border/60 bg-background px-1.5 py-0.5 !text-[10px] !leading-[14px] font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)] sm:px-1 sm:py-px sm:!text-[9px] sm:!leading-[12px]"
           >
             {label[lang]}

@@ -169,7 +169,7 @@ function buildDoiEmail(
       : `No longer want these emails? <a href="${esc(unsubscribeUrl)}" style="color:#888">Unsubscribe with one click</a>.`
     : "";
   const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:560px">
+    <div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.55;color:#111;max-width:560px">
       <p>${hi}</p>
       <p>${intro}</p>
       ${measurementNote}

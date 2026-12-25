@@ -242,19 +242,19 @@ const SEARCH_WIDGET_CSS = /* @nes-static-css */ `
   color: var(--foreground);
 }
 .builder-search-widget .search-kind-label {
-  font-family: "Red Hat Display", system-ui, sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 9px !important;
   line-height: 9px !important;
   letter-spacing: 0 !important;
 }
 .builder-search-widget .search-operators-heading {
-  font-family: "Red Hat Display", system-ui, sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 9px !important;
   line-height: 9px !important;
   letter-spacing: 0.04em !important;
 }
 .builder-search-widget .search-operator-button {
-  font-family: "Red Hat Display", system-ui, sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 9px !important;
   line-height: 9px !important;
   letter-spacing: 0 !important;
@@ -784,8 +784,7 @@ export function SearchButtonWidget({
           zIndex: showPopover ? 41 : undefined,
           "--search-h": `${h}px`,
           "--field-radius": `${Math.min(radius, 6)}px`,
-          fontFamily:
-            '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontFamily: "var(--font-sans)",
         } as React.CSSProperties
       }
     >
@@ -960,8 +959,7 @@ export function SearchButtonWidget({
           onMouseDown={(e) => e.preventDefault()}
           className="builder-search-megabox absolute left-0 right-0 top-[calc(100%+10px)] z-[70] origin-top overflow-hidden rounded-[14px] border border-border/80 bg-popover/95 text-popover-foreground shadow-[0_24px_70px_-18px_rgba(0,0,0,0.28),0_10px_30px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.06] backdrop-blur-2xl animate-in fade-in-0 zoom-in-[0.99] slide-in-from-top-1 duration-200"
           style={{
-            fontFamily:
-              '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
+            fontFamily: "var(--font-sans)",
           }}
         >
           {/* ============= Tabs (mega-box category filter) ============= */}
