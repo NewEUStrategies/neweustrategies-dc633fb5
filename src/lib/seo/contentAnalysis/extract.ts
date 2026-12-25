@@ -333,8 +333,8 @@ const ACTION_WIDGETS: ReadonlySet<string> = new Set([
   "pricing",
 ]);
 const DYNAMIC_WIDGETS: ReadonlySet<string> = new Set([
-  "post-list",
   "carousel",
+  "post-list",
   "progress-carousel",
   "circular-carousel",
   "categories",
