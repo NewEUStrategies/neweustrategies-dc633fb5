@@ -309,6 +309,8 @@ describe("EventCountdownView", () => {
   });
 });
 
+const MEDIA = "https://cdn.example/storage/v1/object/public/media";
+
 const scheduleContent = (): WidgetContent => ({
   heading_pl: "Agenda",
   heading_en: "Schedule",
@@ -416,9 +418,12 @@ describe("EventScheduleView", () => {
     expect(fullProfile.getAttribute("href")).toBe("/author/jan-kowalski");
   });
 
-  it("zdjęcie z konta ukryte po zapisaniu agendy nie wraca z jej treści", async () => {
-    const own = "https://cdn.example/storage/v1/object/public/media/t-1/users/u-1/avatar-1.jpg";
-    const typed = "https://cdn.example/storage/v1/object/public/media/t-1/team/jan.jpg";
+  it.each([
+    ["wgrane w ustawieniach", `${MEDIA}/t-1/users/u-1/avatar-1.jpg`],
+    ["z zaproszenia", `${MEDIA}/t-1/invites/avatar-1.jpg`],
+    ["z logowania Google", "https://lh3.googleusercontent.com/a/avatar-1.jpg"],
+  ])("zdjęcie z konta (%s) ukryte po zapisaniu agendy nie wraca", async (_, own) => {
+    const typed = `${MEDIA}/t-1/team/jan.jpg`;
     const withPhoto = (photo: string): WidgetContent => {
       const content = JSON.parse(JSON.stringify(scheduleContent()));
       content.days[0].sessions[0].speakers[1].photo = photo;

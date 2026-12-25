@@ -22,11 +22,17 @@ const REFUSALS: readonly (readonly [string, string])[] = [
 
 /** Słownik czatu dopiero przy odmowie: stronę wydarzenia otwierają też goście. */
 async function explainRefusal(t: TFunction, error: Error): Promise<void> {
-  const [{ toastGroupError }] = await Promise.all([
-    import("@/lib/chat/groupRules"),
-    import("@/lib/i18n-chat"),
-  ]);
-  toastGroupError(t, error, "network.eventGroupError");
+  const fallback = "network.eventGroupError";
+  try {
+    const [{ toastGroupError }] = await Promise.all([
+      import("@/lib/chat/groupRules"),
+      import("@/lib/i18n-chat"),
+    ]);
+    toastGroupError(t, error, fallback);
+  } catch {
+    // Zerwane połączenie zabiera też ten plik: zostaje zdanie wczytane ze stroną.
+    toast.error(t(fallback));
+  }
 }
 
 export function EventGroupButton({

@@ -24,6 +24,8 @@ export interface ExpertHydration {
   authorId: string;
   authorSlug: string | null;
   photo: string | null;
+  /** Zdjęcie z konta, którego właściciel nie pokazuje: jego kopia znika z karty. */
+  hiddenPhoto: string | null;
   name: string | null;
   positionPl: string | null;
   positionEn: string | null;
@@ -39,7 +41,9 @@ export async function fetchExpertHydration(userId: string): Promise<ExpertHydrat
     [
       supabase
         .from("profiles")
-        .select("id, slug, display_name, bio_pl, bio_en, twitter_url, linkedin_url, website_url")
+        .select(
+          "id, slug, display_name, avatar_url, bio_pl, bio_en, twitter_url, linkedin_url, website_url",
+        )
         .eq("id", userId)
         .maybeSingle(),
       // Zdjęcie z widoku publicznego: treść strony czyta każdy, a widok pomija
@@ -86,6 +90,7 @@ export async function fetchExpertHydration(userId: string): Promise<ExpertHydrat
     authorId: prof.id,
     authorSlug: prof.slug,
     photo: pick(photoRes.data?.avatar_url, publicRes.data?.avatar_url),
+    hiddenPhoto: pick(photoRes.data?.avatar_url) ? null : pick(prof.avatar_url),
     name: pick(prof.display_name),
     positionPl: pick(overlay.job_title),
     positionEn: pick(overlay.job_title),

@@ -126,6 +126,18 @@ export function mediaStoragePath(value: string): string | null {
   }
 }
 
+/**
+ * Czy adres jest kopią zdjęcia z konta tej osoby: jej własny plik, zdjęcie z
+ * zaproszenia albo z logowania Google. Zapisana w treści strony, taka kopia nie
+ * może zastąpić zdjęcia, które właściciel konta później ukrył.
+ */
+export function isAccountPhoto(photo: string, userId: string): boolean {
+  if (userId === "") return false;
+  const path = mediaStoragePath(photo);
+  if (path !== null) return path.includes(`/users/${userId}/`) || path.includes("/invites/");
+  return /^https:\/\/[^/]+\.googleusercontent\.com\//.test(photo);
+}
+
 export function brandedMediaUrl(value: string): string {
   const path = mediaStoragePath(value);
   if (!path) return value;

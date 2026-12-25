@@ -6,7 +6,7 @@ const TALL = /(^|\s)(pointer-coarse:)?(min-)?h-1[1-9](\s|$)|pointer-coarse:after
 
 /** Pole tekstowe bez własnej wysokości bierze `--form-field-height`, na dotyku co najmniej 44 px. */
 const FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"])';
-const OWN_HEIGHT = /(^|[\s:])((min|max)-)?(h|size)-/;
+const OWN_HEIGHT = /(^|[\s:])!?((min|max)-)?(h|size)-/;
 const takesFieldHeight = (element: HTMLElement) =>
   element.matches(FIELD) && !OWN_HEIGHT.test(element.className);
 

@@ -22,7 +22,7 @@ export function UnreadPulse({ count, className }: { count: number | null; classN
           key={rises}
           data-unread-pulse
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[6px] ring-2 ring-primary animate-out fade-out-0 zoom-out-125 fill-mode-forwards duration-700 ease-out motion-reduce:hidden"
+          className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-primary animate-out fade-out-0 zoom-out-125 fill-mode-forwards duration-700 ease-out motion-reduce:hidden"
         />
       ) : null}
       {count !== null && count > 0 ? (
@@ -30,7 +30,7 @@ export function UnreadPulse({ count, className }: { count: number | null; classN
           data-minimized-chat-unread
           aria-hidden
           className={cn(
-            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[6px] bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground",
+            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground",
             className,
           )}
         >

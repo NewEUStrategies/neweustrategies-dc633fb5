@@ -2361,7 +2361,8 @@ const FROZEN_BUDGET_KB = {
   //         (StartChatPane +3,8 i ContactSearch +1,8 za NewChatSearch -3,9)
   // Czat wczytuje się po otwarciu, więc boot rośnie o 1,1 KB (510,1 -> 511,2).
   // Zdjęte wcześniej: jednorazowe klasy (css 104,1 -> 104,0, próg bez zmian).
-  // Zapas 10,2 KB.
+  // Zapas 10,2 KB. Po scaleniu z PR #567 (ten sam host, 2026-12-25): baza
+  // 09b20e4d 2989,4, gałąź 3027,5, czyli nadal +38 KB, a zapas 2,5 KB.
   public: 3030,
   // gzip JS łącznie z kodem tylko adminowym. Zmierzone NA RUNNERZE 2026-08-19
   // (run 2397 i 2408, identycznie): 3892,0 przy 790 plikach.
@@ -2900,6 +2901,8 @@ const FROZEN_BUDGET_KB = {
   // podnieś"): moduł czatu, rozbicie przy `public` wyżej. Host: baza ec7a1781
   // 5628,1, gałąź 5668,5, czyli +40,4 (public +37,9, admin-only +2,5: zgłoszenia
   // wiadomości i termin przechowywania plików w panelu). Zapas 11,5 KB.
+  // Po scaleniu z PR #567 (ten sam host, 2026-12-25): baza 09b20e4d 5648,5, gałąź
+  // 5688,9 (+40,4 jak wyżej), czyli 8,9 KB nad progiem. Decyzja właściciela.
   overall: 5680,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go

@@ -201,7 +201,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
           </span>
           {unread > 0 && (
             <span
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
+              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
               aria-label={t("chat.unread", { count: unread })}
             >
               {unread > 99 ? "99+" : unread}

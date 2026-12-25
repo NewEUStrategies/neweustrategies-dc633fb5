@@ -485,7 +485,7 @@ export function MessageList(props: MessageListProps) {
             {newCount > 0 && (
               <span
                 role="img"
-                className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[6px] bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
+                className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground"
                 aria-label={t("chat.unread", { count: newCount })}
               >
                 {newCount > 99 ? "99+" : newCount}

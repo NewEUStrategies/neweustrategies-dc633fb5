@@ -58,6 +58,8 @@ export interface ConnectButtonProps {
   iconOnly?: boolean;
   /** Podpis widoczny także na telefonie - `compact` chowa go tam domyślnie. */
   showLabel?: boolean;
+  /** `compact` w rzędzie z przyciskami 32 px (sam z siebie ma 28 px). */
+  tall?: boolean;
   className?: string;
 }
 
@@ -68,6 +70,7 @@ export function ConnectButton({
   compact,
   iconOnly,
   showLabel,
+  tall,
   className,
 }: ConnectButtonProps) {
   const { t } = useTranslation();
@@ -107,7 +110,7 @@ export function ConnectButton({
   const busy = send.isPending || respond.isPending || cancel.isPending || remove.isPending;
   const size = iconOnly ? "icon" : compact ? "sm" : "default";
   // Z podpisem ta sama wysokość, co „Napisz” z `DirectMessageButton` obok.
-  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel || !compact ? "h-8" : "";
+  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel || tall || !compact ? "h-8" : "";
   const labelClass = cn(compact && !showLabel && "hidden sm:inline");
   // Na liście osób zaproszenie powtarza się przy większości wierszy - pełne
   // wypełnienie robiło z niej ścianę koloru, głośniejszą od samych nazwisk.

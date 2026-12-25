@@ -142,6 +142,18 @@ describe("EventGroupButton - tworzenie grupy", () => {
     expect(h.navigate).not.toHaveBeenCalled();
   });
 
+  it("zerwane połączenie zabiera też słownik czatu: komunikat i tak się pokazuje", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/chat/groupRules", () => {
+      throw new TypeError("Failed to fetch dynamically imported module");
+    });
+    h.createGroup = failingMutation<string, string>("Failed to fetch");
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: k("network.eventGroupOpen") }));
+    await waitFor(() => expect(h.toastError.mock.calls).toEqual([[k("network.eventGroupError")]]));
+    vi.doUnmock("@/lib/chat/groupRules");
+  });
+
   it("tworzenie w locie: przycisk zablokowany (RPC jest idempotentne, ale nie zapraszamy do dubli)", () => {
     h.createGroup = pendingMutation<string, string>();
     renderButton();

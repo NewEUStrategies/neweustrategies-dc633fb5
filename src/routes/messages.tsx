@@ -351,7 +351,7 @@ function MessagesInner() {
                   {t("chat.messages")}
                   {unreadTotal > 0 && (
                     <span
-                      className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[6px] bg-brand px-1.5 text-[11px] font-semibold leading-none text-brand-foreground"
+                      className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold leading-none text-brand-foreground"
                       aria-label={t("chat.unread", { count: unreadTotal })}
                     >
                       {unreadTotal > 99 ? "99+" : unreadTotal}
@@ -402,12 +402,7 @@ function MessagesInner() {
                     className="mx-2 mb-1.5 mt-2"
                   />
                   <InboxFilters value={listFilter} onChange={setListFilter} />
-                  {/* Dymki zminimalizowanych rozmów stoją na dole ekranu telefonu,
-                      więc ostatni wiersz listy zostaje nad nimi. */}
-                  <div
-                    className="min-h-0 flex-1 overflow-y-auto px-1.5"
-                    style={{ paddingBottom: "calc(var(--wd-panel-space, 0px) + 0.5rem)" }}
-                  >
+                  <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
                     <ConversationList
                       inbox={inbox}
                       lang={lang}
@@ -429,6 +424,13 @@ function MessagesInner() {
                       lang={lang}
                       phrase={phrase}
                       onOpen={openMessageHit}
+                    />
+                    {/* Dymki zminimalizowanych rozmów stoją na dole ekranu telefonu,
+                        więc ostatni wiersz listy zostaje nad nimi. */}
+                    <div
+                      aria-hidden
+                      className="sm:hidden"
+                      style={{ height: "var(--wd-panel-space, 0px)" }}
                     />
                   </div>
                 </>

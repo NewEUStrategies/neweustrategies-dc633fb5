@@ -80,7 +80,7 @@ export function UnreadBadge({
       data-unread-badge=""
       data-typography-exempt=""
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-[6px] font-display font-bold leading-none tabular-nums whitespace-nowrap",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-display font-bold leading-none tabular-nums whitespace-nowrap",
         "isolate z-[100] overflow-visible pointer-events-none select-none",
         "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-200",
         VARIANT_CLASSES[variant],

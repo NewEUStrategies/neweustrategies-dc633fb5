@@ -48,6 +48,7 @@ const { EXPERTS_DIRECTORY_EMPTY, expertsDirectoryQueryOptions } =
 const { filterInternalExperts, internalExpertBaseQueryOptions } =
   await import("@/lib/experts/internalBase");
 const { fetchExpertHydration } = await import("@/lib/experts/hydration");
+const { linkedExpertPatch } = await import("@/lib/experts/linkedExpert");
 const { fetchExpertHubFromRpc } = await import("@/lib/experts/rpcHub");
 
 const ANNA = "11111111-1111-4111-8111-111111111111";
@@ -529,6 +530,7 @@ describe("fetchExpertHydration", () => {
         id: ANNA,
         slug: "anna",
         display_name: "Anna",
+        avatar_url: "a.png",
         bio_pl: "Bio PL",
         bio_en: "Bio EN",
         twitter_url: null,
@@ -568,7 +570,15 @@ describe("fetchExpertHydration", () => {
 
   it("ukryte zdjęcie konta nie trafia do treści strony", async () => {
     planHydration({ profiles_public: ok({ avatar_url: null }) });
-    await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({ photo: null });
+    const hidden = await fetchExpertHydration(ANNA);
+    expect(hidden).toMatchObject({ photo: null, hiddenPhoto: "a.png" });
+    // Karta sprzed listy pól własnych: odświeżenie zdejmuje kopię i jej nie
+    // zamraża, a zdjęcie wgrane na kartę ręcznie zostaje.
+    const refresh = (photo: string) => linkedExpertPatch({ authorId: ANNA, photo }, hidden!, "bio");
+    const older = `https://x.test/storage/v1/object/public/media/t/users/${ANNA}/old.jpg`;
+    expect(refresh("a.png")).toMatchObject({ photo: "", authorOwnFields: [] });
+    expect(refresh(older)).toMatchObject({ photo: "", authorOwnFields: [] });
+    expect(refresh("/prasa.jpg")).toMatchObject({ authorOwnFields: ["photo"] });
     // Zdjęcie z opublikowanej karty autora jest jawne, więc zastępuje ukryte.
     planHydration({
       profiles_public: ok({ avatar_url: null }),

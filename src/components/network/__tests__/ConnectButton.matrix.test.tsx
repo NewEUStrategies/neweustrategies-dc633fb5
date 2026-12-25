@@ -121,10 +121,11 @@ interface RenderOptions {
   state?: ConnectionState;
   compact?: boolean;
   showLabel?: boolean;
+  tall?: boolean;
   iconOnly?: boolean;
 }
 
-function renderButton({ state, compact, showLabel, iconOnly }: RenderOptions = {}) {
+function renderButton({ state, compact, showLabel, tall, iconOnly }: RenderOptions = {}) {
   return renderWithQueryClient(
     <ConnectButton
       userId={NETWORK_IDS.peer}
@@ -132,6 +133,7 @@ function renderButton({ state, compact, showLabel, iconOnly }: RenderOptions = {
       state={state}
       compact={compact}
       showLabel={showLabel}
+      tall={tall}
       iconOnly={iconOnly}
     />,
   );
@@ -264,6 +266,16 @@ describe("ConnectButton - stan none (zaproszenie)", () => {
     expect(label.className).not.toContain("hidden");
     expect(label.closest("button")?.className).toContain("h-8");
   });
+
+  it.each(["none", "pending_out", "pending_in", "connected"] as const)(
+    "tall (%s): zwarty wariant ma wysokość przycisków 32 px obok",
+    (status) => {
+      renderButton({ state: stateFor(status), compact: true, tall: true });
+      for (const button of screen.getAllByRole("button")) {
+        expect(button.className).toMatch(/(^|\s)h-8(\s|$)/);
+      }
+    },
+  );
 
   it("widoczne „Wysłano” należy do nazwy przycisku - bez tego sterowanie głosem go nie znajdzie", () => {
     renderButton({ state: stateFor("pending_out"), compact: true, showLabel: true });

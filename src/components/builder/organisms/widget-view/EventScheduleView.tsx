@@ -29,7 +29,7 @@ import {
   type ScheduleSpeakerRef,
 } from "@/lib/events/schedule";
 import { speakersByIdsQueryOptions, type PublicSpeakerRow } from "@/lib/builder/speakersQuery";
-import { mediaStoragePath } from "@/lib/media/publicUrl";
+import { isAccountPhoto } from "@/lib/media/publicUrl";
 import { SpeakerChip } from "@/components/events/SpeakerChip";
 import {
   SpeakerProfileDialog,
@@ -57,14 +57,6 @@ function sessionText(session: ScheduleSession, base: "title" | "description", la
   return primary || pl || en;
 }
 
-/**
- * Kopia zdjecia z konta tej osoby (plik z jej folderu w mediach). O nim decyduje
- * zywy profil: kto pozniej ukryl zdjecie, znika tez z agendy.
- */
-function isOwnProfilePhoto(photo: string, userId: string): boolean {
-  return userId !== "" && (mediaStoragePath(photo)?.includes(`/users/${userId}/`) ?? false);
-}
-
 /** Laczenie recznych danych prelegenta z wierszem profilu (profil wygrywa). */
 function resolveSessionSpeaker(
   ref: ScheduleSpeakerRef,
@@ -86,7 +78,7 @@ function resolveSessionSpeaker(
     role: profileRole || manualRole,
     photo:
       profile?.avatar_url ||
-      (isOwnProfilePhoto(ref.photo, ref.userId) ? null : safeImageUrl(ref.photo)) ||
+      (isAccountPhoto(ref.photo, ref.userId) ? null : safeImageUrl(ref.photo)) ||
       null,
     isExpert: profile?.is_expert === true,
   };
