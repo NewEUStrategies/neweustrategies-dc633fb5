@@ -22,7 +22,8 @@ vi.mock("@/lib/files/spreadsheetWorker", async () => {
   };
 });
 
-import { decodeHtmlBytes, readWorkbook } from "@/lib/charts/importTable";
+import { readWorkbook } from "@/lib/charts/importTable";
+import { decodeHtmlBytes } from "@/lib/files/decodeText";
 import { CLIPBOARD_MAX_CHARS } from "@/lib/charts/clipboardTable";
 import { IMPORT_MAX_ROWS } from "@/lib/files/spreadsheetProtocol";
 

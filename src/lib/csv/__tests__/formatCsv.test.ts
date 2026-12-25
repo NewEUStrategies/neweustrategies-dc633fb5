@@ -179,6 +179,19 @@ describe("toCsv - regres łapany na poziomie dokumentu", () => {
   });
 });
 
+describe("toCsv - separator średnik (Excel PL)", () => {
+  it("cytuje komórkę ze średnikiem i wraca z parsera bez zmian", () => {
+    const rows = [["Rynek; energia", 'Mówi "tak"', "a,b"]];
+    const csv = toCsv(["a", "b", "c"], rows, ";");
+    expect(csv).toBe('a;b;c\n"Rynek; energia";"Mówi ""tak""";"a,b"');
+    expect(parseCsv(csv).rows).toEqual(rows);
+  });
+
+  it("domyślny przecinek nie zmienia istniejących eksportów", () => {
+    expect(toCsv(["a"], [["x;y"]])).toBe("a\nx;y");
+  });
+});
+
 describe("csvFileNameFor", () => {
   it("skleja prefiks z dniem eksportu, bez godziny", () => {
     expect(csvFileNameFor("newsletter", "2026-08-18T15:30:00.000Z")).toBe(

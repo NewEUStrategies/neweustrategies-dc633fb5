@@ -65,6 +65,7 @@ const EXPORTED_FNS = [
   "restorePages",
   "purgePages",
   "bulkUpdatePages",
+  "bulkUpdateSeo",
   "upsertCategory",
   "updateCategoryColor",
   "deleteCategory",

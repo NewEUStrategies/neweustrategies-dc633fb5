@@ -92,8 +92,8 @@ const KIND_LABEL_KEY: Record<WidgetI18nIssueKind, string> = {
 /**
  * Górne granice pobrania. Każdy wiersz niesie pełne `builder_data` (całe drzewo
  * widgetów), więc to strażnik przed ściągnięciem całej bazy do przeglądarki,
- * nie zakres audytu - przycięcie panel mówi wprost. Wartości jak w kokpicie
- * SEO (`SEO_CONTENT_LIMITS`); obie mieszczą się w jednej partii funkcji treści.
+ * nie zakres audytu - przycięcie panel mówi wprost. Obie wartości mieszczą się
+ * w jednej partii funkcji treści.
  */
 const WIDGET_I18N_AUDIT_LIMITS = { pages: 500, posts: 1000 } as const;
 

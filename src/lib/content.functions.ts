@@ -12,12 +12,14 @@ import { z } from "zod";
 import { patchSchema } from "@/lib/validation/patchSchema";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { postDocumentPaths } from "@/lib/http/documentCache";
+import { mapWithConcurrency } from "@/lib/async/pool";
+import { SEO_BULK_BATCH } from "@/lib/seo/limits";
 import { requireStaff } from "@/integrations/supabase/require-staff";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { recordAudit, type AuditAction } from "./server/audit.server";
 import { rateLimit } from "./server/rate-limit.server";
 import { POST_STATUSES, evaluateTransition, isFirstPublish } from "./content/workflow";
-import { editConflictError } from "./content/saveConflict";
+import { editConflictError, isEditConflict } from "./content/saveConflict";
 import { DISCLOSURE_ERROR_PREFIX, SPONSORED_KINDS, disclosureGaps } from "./content/sponsored";
 import { captureAutoRedirect } from "./content/autoRedirect.server";
 import { replaceStrokeLetters } from "./text/strokeLetters";
@@ -144,6 +146,8 @@ async function postCanonicalPath(
 type PostUpdateRow = Database["public"]["Tables"]["posts"]["Update"];
 type PostRow = Database["public"]["Tables"]["posts"]["Row"];
 type PageUpdateRow = Database["public"]["Tables"]["pages"]["Update"];
+/** To, co wstrzykuje `requireStaff`: klient w sesji wywołującego i jego id. */
+type SaveContext = { supabase: SupabaseClient<Database>; userId: string };
 type ContentStatus = Database["public"]["Enums"]["post_status"];
 
 /**
@@ -544,345 +548,349 @@ async function writeRevisionSnapshot(
   }
 }
 
+const PostSaveInput = z.object({
+  id: UUID,
+  fields: patchSchema(PostCore),
+  categories: z.array(UUID).max(50).optional(),
+  tags: z.array(UUID).max(50).optional(),
+  programs: z.array(UUID).max(50).optional(),
+  regions: z.array(UUID).max(50).optional(),
+  // Optimistic-lock: updated_at, który klient ostatnio widział. Gdy
+  // podany, serwer odrzuci zapis, jeśli wiersz zmienił się w międzyczasie.
+  baseUpdatedAt: z.string().optional(),
+});
+
+/**
+ * Zapis wpisu - jedna droga dla edytora (`updatePost`) i edycji zbiorczej
+ * tytułów i opisów SEO (`bulkUpdateSeo`), więc obie mają te same blokady,
+ * migawki, audyt i unieważnienie dokumentów.
+ */
+async function savePost(
+  { supabase, userId }: SaveContext,
+  tenantId: string,
+  data: z.infer<typeof PostSaveInput>,
+) {
+  // Ownership is still enforced on the UPDATE below by RLS; this pre-read
+  // exists for the workflow gate + revision snapshot. It must read the body
+  // columns (for the snapshot), which are no longer SELECT-able by the
+  // authenticated role, so it goes through service_role - scoped by tenant
+  // to preserve cross-tenant isolation.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: existing, error: exErr } = await supabaseAdmin
+    .from("posts")
+    .select("*")
+    .eq("id", data.id)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (exErr) throw new Error(exErr.message);
+  if (!existing) throw new Error("Post not found or access denied");
+
+  // Optimistic-lock: odrzuć zapis, jeśli wiersz zmienił się od czasu, gdy
+  // klient go załadował. `existing` czytane przez service_role tuż przed
+  // UPDATE (poniżej dokładamy atomowy guard .eq("updated_at") na wypadek
+  // wyścigu). updated_at bumpuje trigger posts_set_updated na każdym UPDATE.
+  if (data.baseUpdatedAt && existing.updated_at) {
+    // Postgres may serialize the same timestamptz differently depending on
+    // the read path (RPC vs PostgREST). Compare instants, not raw strings;
+    // the UPDATE below remains the authoritative atomic lock.
+    const existingTime = Date.parse(existing.updated_at);
+    const baseTime = Date.parse(data.baseUpdatedAt);
+    const timestampsDiffer =
+      Number.isNaN(existingTime) || Number.isNaN(baseTime)
+        ? existing.updated_at !== data.baseUpdatedAt
+        : existingTime !== baseTime;
+    if (timestampsDiffer) throw editConflictError("post");
+  }
+  let savedUpdatedAt: string | null = existing.updated_at ?? null;
+
+  const updates: PostUpdateRow = { ...data.fields } as PostUpdateRow;
+  if (typeof updates.slug === "string") {
+    updates.slug = await uniqueSlug(supabase, "posts", tenantId, updates.slug, data.id);
+  }
+
+  // IZOLACJA NAJEMCY dla przypisanej organizacji.
+  //
+  // `organization_id` przychodzi OD KLIENTA, a klucz obcy sprawdza tylko, czy
+  // taka firma istnieje - NIE czy należy do tego najemcy. Panel podpowiada
+  // wyłącznie organizacje z `search_companies_public` (zawężone do najemcy),
+  // ale spreparowany POST mógłby wpisać UUID firmy INNEGO najemcy. Publiczny
+  // render czyta migawkę, więc dane obcego najemcy nie wyciekłyby, natomiast
+  // wpis nosiłby referencję przez granicę najemcy: raporty „co
+  // opublikowaliśmy dla tej organizacji" liczyłyby cudze materiały, a
+  // inwariant izolacji byłby naruszony w bazie.
+  //
+  // Czytamy przez service_role ZAWĘŻONE tenantem (ten sam wzorzec co pre-read
+  // wyżej), bo RLS na crm_companies zamyka tę tabelę przed rolą `author` -
+  // odczyt klientem użytkownika odrzuciłby też poprawne przypisania.
+  if (typeof updates.organization_id === "string") {
+    const { supabaseAdmin: adminForOrg } = await import("@/integrations/supabase/client.server");
+    const { data: org, error: orgErr } = await adminForOrg
+      .from("crm_companies")
+      .select("id")
+      .eq("id", updates.organization_id)
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    if (orgErr) throw new Error(orgErr.message);
+    if (!org) throw new Error("Organization not found in this workspace");
+  }
+
+  // Ślad rozliczalności: kto i kiedy zadeklarował relację komercyjną.
+  // Stemplujemy tylko przy PRZEJŚCIU w stan oznaczony - kolejne autozapisy
+  // opublikowanego materiału nie mają przepisywać daty deklaracji.
+  if (updates.is_sponsored === true && existing.is_sponsored !== true) {
+    updates.sponsored_marked_by = userId;
+    updates.sponsored_marked_at = new Date().toISOString();
+  }
+
+  // Editorial workflow gate (mirrors the enforce_post_workflow trigger,
+  // but fails with a friendly message before touching the row).
+  const nextStatus = updates.status ?? existing.status;
+  const statusChanges = nextStatus !== existing.status;
+  const nextPublishAt = updates.publish_at !== undefined ? updates.publish_at : existing.publish_at;
+
+  // Bramka kompletności ujawnienia komercyjnego - TYLKO dla materiału, który
+  // po zapisie jest publicznie czytelny (published / scheduled).
+  //
+  // DLACZEGO NIE PRZY KAŻDYM ZAPISIE. `updatePost` jest ścieżką autozapisu
+  // (debounce 1500 ms). Warunek na polach TEKSTOWYCH - nazwa reklamodawcy,
+  // jego adres, proces w reklamie politycznej - byłby przez kilka sekund
+  // niespełniony przy każdym normalnym pisaniu, a odrzucenie dotyczy CAŁEGO
+  // wiersza: razem z deklaracją nie zapisałyby się niezwiązane zmiany tytułu
+  // i treści z tej samej migawki. Wersja robocza z niedokończoną deklaracją
+  // nikogo nie wprowadza w błąd - opublikowana wprowadza, i dokładnie tam
+  // stoi bramka.
+  //
+  // Liczy się STAN PO ZAPISIE, nie sam patch: patchSchema(PostCore) pozwala
+  // przysłać samo `is_sponsored: true`, gdy reklamodawca jest już w wierszu
+  // (i odwrotnie - wyczyszczenie nazwy przy włączonej fladze też musi oblać).
+  // Dlatego scalamy `existing` z patchem.
+  //
+  // Komunikat jest KODEM, nie zdaniem po angielsku: klient tłumaczy go na
+  // PL/EN (`adminPostPanes.sponsored.gap.*`). Surowa angielszczyzna z serwera
+  // lądowałaby w polskim panelu.
+  if (nextStatus === "published" || nextStatus === "scheduled") {
+    const merged = <K extends keyof PostRow>(key: K): PostRow[K] =>
+      (updates as Partial<PostRow>)[key] !== undefined
+        ? ((updates as Partial<PostRow>)[key] as PostRow[K])
+        : existing[key];
+    const gaps = disclosureGaps({
+      is_sponsored: merged("is_sponsored"),
+      sponsored_kind: merged("sponsored_kind"),
+      sponsored_advertiser_name: merged("sponsored_advertiser_name"),
+      sponsored_advertiser_url: merged("sponsored_advertiser_url"),
+      sponsored_political: merged("sponsored_political"),
+      sponsored_political_process: merged("sponsored_political_process"),
+    });
+    if (gaps.length > 0) throw new Error(`${DISCLOSURE_ERROR_PREFIX}${gaps.join(",")}`);
+  }
+
+  if (statusChanges) {
+    const actor = { canPublish: await resolveCanPublish(supabase) };
+    const verdict = evaluateTransition(actor, existing.status, nextStatus, nextPublishAt);
+    if (!verdict.ok) {
+      throw new Error(
+        verdict.reason === "requires_publisher"
+          ? "Workflow: only an administrator can publish or schedule - submit for review instead"
+          : "Workflow: a scheduled post needs a publish date",
+      );
+    }
+  } else if (
+    reschedules(existing, nextStatus, nextPublishAt) &&
+    !(await resolveCanPublish(supabase))
+  ) {
+    throw new Error("Workflow: only an administrator can change the publish date");
+  }
+  // `published_at` is stamped exactly once - on the first transition into
+  // `published` (see isFirstPublish). The editor re-sends
+  // status: "published" with every save of a live post, so an unguarded
+  // stamp here would reorder every published_at-sorted list and feed.
+  if (isFirstPublish(existing.status, nextStatus, existing.published_at)) {
+    updates.published_at = new Date().toISOString();
+  }
+  // Leaving `scheduled` (or publishing directly) clears the pending schedule.
+  if (statusChanges && nextStatus !== "scheduled" && existing.publish_at) {
+    updates.publish_at = null;
+  }
+
+  if (revisionTouches(data.fields)) {
+    await writeRevisionSnapshot(supabase, {
+      tenantId,
+      userId,
+      entityType: "post",
+      entityId: data.id,
+      row: existing,
+      note: "autosave",
+      force: statusChanges,
+    });
+  }
+
+  if (Object.keys(updates).length) {
+    // `.select()` makes an RLS rejection visible: PostgREST returns 0 rows
+    // with error=null when the policy filters the target out (e.g. an
+    // author "saving" someone else's post). Without this check the client
+    // would show "Saved" while nothing was written - silent data loss.
+    let q = supabase.from("posts").update(updates).eq("id", data.id);
+    // Atomowy guard optimistic-lock: dopasuj tylko wiersz o tym updated_at.
+    if (data.baseUpdatedAt) q = q.eq("updated_at", data.baseUpdatedAt);
+    const { data: updated, error } = await q.select("id, updated_at");
+    if (error) throw new Error(error.message);
+    if (!updated?.length) {
+      // 0 wierszy: albo konflikt optimistic-lock (wiersz nadal widoczny pod
+      // RLS), albo odmowa RLS (wiersz niewidoczny). Rozróżniamy dodatkowym
+      // odczytem pod klientem użytkownika.
+      if (data.baseUpdatedAt) {
+        const { data: still } = await supabase
+          .from("posts")
+          .select("id")
+          .eq("id", data.id)
+          .maybeSingle();
+        if (still) throw editConflictError("post");
+      }
+      throw new Error("Save rejected - you do not have permission to edit this post");
+    }
+    savedUpdatedAt = updated[0].updated_at ?? savedUpdatedAt;
+  }
+
+  // A published post whose slug or parent changed leaves its old permalink
+  // behind - capture it as a 301 (see captureAutoRedirect).
+  const slugChanged = typeof updates.slug === "string" && updates.slug !== existing.slug;
+  const parentChanged =
+    typeof updates.parent_page_id === "string" &&
+    updates.parent_page_id !== existing.parent_page_id;
+  if ((slugChanged || parentChanged) && existing.status === "published") {
+    const oldBase = await pageFullPath(supabase, existing.parent_page_id);
+    const newParentId = updates.parent_page_id ?? existing.parent_page_id;
+    const newBase = parentChanged ? await pageFullPath(supabase, newParentId) : oldBase;
+    const newSlug = updates.slug ?? existing.slug;
+    await captureAutoRedirect({
+      userId,
+      tenantId,
+      oldPath: oldBase ? `/${oldBase}/${existing.slug}` : null,
+      newPath: newBase ? `/${newBase}/${newSlug}` : null,
+    });
+  }
+
+  // A taxonomy-only save (empty `fields`) skips the ownership-guarded UPDATE
+  // above, yet the category/tag writes below run under tenant-only RLS -
+  // which would let a user rewrite another author's post taxonomy. Force a
+  // guarded touch so RLS re-checks edit permission on the post itself.
+  if (
+    !Object.keys(updates).length &&
+    (data.categories || data.tags || data.programs || data.regions)
+  ) {
+    const { data: touched, error: touchErr } = await supabase
+      .from("posts")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", data.id)
+      .select("id, updated_at");
+    if (touchErr) throw new Error(touchErr.message);
+    if (!touched?.length) {
+      throw new Error("Save rejected - you do not have permission to edit this post");
+    }
+    savedUpdatedAt = touched[0].updated_at ?? savedUpdatedAt;
+  }
+
+  if (data.categories) {
+    await supabase.from("post_categories").delete().eq("post_id", data.id);
+    if (data.categories.length) {
+      const { error } = await supabase
+        .from("post_categories")
+        .insert(data.categories.map((category_id) => ({ post_id: data.id, category_id })));
+      if (error) throw new Error(error.message);
+    }
+  }
+  if (data.tags) {
+    await supabase.from("post_tags").delete().eq("post_id", data.id);
+    if (data.tags.length) {
+      const { error } = await supabase
+        .from("post_tags")
+        .insert(data.tags.map((tag_id) => ({ post_id: data.id, tag_id })));
+      if (error) throw new Error(error.message);
+    }
+  }
+  if (data.programs) {
+    await supabase.from("post_programs").delete().eq("post_id", data.id);
+    if (data.programs.length) {
+      const { error } = await supabase
+        .from("post_programs")
+        .insert(data.programs.map((program_id) => ({ post_id: data.id, program_id })));
+      if (error) throw new Error(error.message);
+    }
+  }
+  if (data.regions) {
+    await supabase.from("post_regions").delete().eq("post_id", data.id);
+    if (data.regions.length) {
+      const { error } = await supabase
+        .from("post_regions")
+        .insert(data.regions.map((region_id) => ({ post_id: data.id, region_id })));
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  const action: AuditAction = !statusChanges
+    ? "post.update"
+    : nextStatus === "published"
+      ? "post.publish"
+      : nextStatus === "scheduled"
+        ? "post.schedule"
+        : nextStatus === "pending_review"
+          ? "post.review.submit"
+          : "post.update";
+  // PURGE SELEKTYWNY (plan 1.5): publikacja/aktualizacja wpisu unieważnia
+  // znany, skończony zbiór dokumentów zamiast chłodzić całą kolonię bumpem
+  // wersji hosta. Przy zmianie sluga lub rodzica na liście są OBA adresy -
+  // stary dokument w cache'u serwowałby inaczej nieaktualną treść pod
+  // adresem, który już przekierowuje.
+  const nextSlug = typeof updates.slug === "string" ? updates.slug : existing.slug;
+  const nextParent =
+    updates.parent_page_id !== undefined ? updates.parent_page_id : existing.parent_page_id;
+  const addressChanged = nextSlug !== existing.slug || nextParent !== existing.parent_page_id;
+  const purgeTargets = [
+    {
+      slug: existing.slug,
+      canonicalPath: await postCanonicalPath(supabase, existing.parent_page_id, existing.slug),
+    },
+    ...(addressChanged
+      ? [
+          {
+            slug: nextSlug,
+            canonicalPath: await postCanonicalPath(supabase, nextParent, nextSlug),
+          },
+        ]
+      : []),
+  ];
+  await audit(
+    supabase,
+    tenantId,
+    action,
+    "post",
+    data.id,
+    {
+      fields: Object.keys(updates),
+      ...(statusChanges ? { from: existing.status, to: nextStatus } : {}),
+      ...(nextStatus === "scheduled" && nextPublishAt ? { publish_at: nextPublishAt } : {}),
+    },
+    // Wpis zdjęty z publikacji ma zniknąć WSZĘDZIE od razu, a selektywny
+    // purge nie zna archiwów i migawek kolonii - tu wchodzi pełny.
+    statusChanges && existing.status === "published" ? undefined : postDocumentPaths(purgeTargets),
+  );
+  // Kanoniczny slug wraca do klienta: uniqueSlug mógł dopisać sufiks
+  // (kolizja), a edytor musi nawigować na slug faktycznie zapisany,
+  // nie na ten wpisany w formularzu - inaczej ładuje CUDZY wpis o tym
+  // slugu i edycja wygląda na "podmienioną".
+  // updatedAt wraca do klienta, by przesunął bazę optimistic-locka na
+  // następny zapis (bez tego kolejny zapis fałszywie zgłaszałby konflikt).
+  return { ok: true as const, slug: updates.slug ?? existing.slug, updatedAt: savedUpdatedAt };
+}
+
 export const updatePost = createServerFn({ method: "POST" })
   .middleware([requireStaff])
-  .validator((i: unknown) =>
-    z
-      .object({
-        id: UUID,
-        fields: patchSchema(PostCore),
-        categories: z.array(UUID).max(50).optional(),
-        tags: z.array(UUID).max(50).optional(),
-        programs: z.array(UUID).max(50).optional(),
-        regions: z.array(UUID).max(50).optional(),
-        // Optimistic-lock: updated_at, który klient ostatnio widział. Gdy
-        // podany, serwer odrzuci zapis, jeśli wiersz zmienił się w międzyczasie.
-        baseUpdatedAt: z.string().optional(),
-      })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    return guard("post.update", userId, 120, async () => {
-      const tenantId = await resolveTenant(supabase, userId);
-
-      // Ownership is still enforced on the UPDATE below by RLS; this pre-read
-      // exists for the workflow gate + revision snapshot. It must read the body
-      // columns (for the snapshot), which are no longer SELECT-able by the
-      // authenticated role, so it goes through service_role - scoped by tenant
-      // to preserve cross-tenant isolation.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: existing, error: exErr } = await supabaseAdmin
-        .from("posts")
-        .select("*")
-        .eq("id", data.id)
-        .eq("tenant_id", tenantId)
-        .maybeSingle();
-      if (exErr) throw new Error(exErr.message);
-      if (!existing) throw new Error("Post not found or access denied");
-
-      // Optimistic-lock: odrzuć zapis, jeśli wiersz zmienił się od czasu, gdy
-      // klient go załadował. `existing` czytane przez service_role tuż przed
-      // UPDATE (poniżej dokładamy atomowy guard .eq("updated_at") na wypadek
-      // wyścigu). updated_at bumpuje trigger posts_set_updated na każdym UPDATE.
-      if (data.baseUpdatedAt && existing.updated_at) {
-        // Postgres may serialize the same timestamptz differently depending on
-        // the read path (RPC vs PostgREST). Compare instants, not raw strings;
-        // the UPDATE below remains the authoritative atomic lock.
-        const existingTime = Date.parse(existing.updated_at);
-        const baseTime = Date.parse(data.baseUpdatedAt);
-        const timestampsDiffer =
-          Number.isNaN(existingTime) || Number.isNaN(baseTime)
-            ? existing.updated_at !== data.baseUpdatedAt
-            : existingTime !== baseTime;
-        if (timestampsDiffer) throw editConflictError("post");
-      }
-      let savedUpdatedAt: string | null = existing.updated_at ?? null;
-
-      const updates: PostUpdateRow = { ...data.fields } as PostUpdateRow;
-      if (typeof updates.slug === "string") {
-        updates.slug = await uniqueSlug(supabase, "posts", tenantId, updates.slug, data.id);
-      }
-
-      // IZOLACJA NAJEMCY dla przypisanej organizacji.
-      //
-      // `organization_id` przychodzi OD KLIENTA, a klucz obcy sprawdza tylko, czy
-      // taka firma istnieje - NIE czy należy do tego najemcy. Panel podpowiada
-      // wyłącznie organizacje z `search_companies_public` (zawężone do najemcy),
-      // ale spreparowany POST mógłby wpisać UUID firmy INNEGO najemcy. Publiczny
-      // render czyta migawkę, więc dane obcego najemcy nie wyciekłyby, natomiast
-      // wpis nosiłby referencję przez granicę najemcy: raporty „co
-      // opublikowaliśmy dla tej organizacji" liczyłyby cudze materiały, a
-      // inwariant izolacji byłby naruszony w bazie.
-      //
-      // Czytamy przez service_role ZAWĘŻONE tenantem (ten sam wzorzec co pre-read
-      // wyżej), bo RLS na crm_companies zamyka tę tabelę przed rolą `author` -
-      // odczyt klientem użytkownika odrzuciłby też poprawne przypisania.
-      if (typeof updates.organization_id === "string") {
-        const { supabaseAdmin: adminForOrg } =
-          await import("@/integrations/supabase/client.server");
-        const { data: org, error: orgErr } = await adminForOrg
-          .from("crm_companies")
-          .select("id")
-          .eq("id", updates.organization_id)
-          .eq("tenant_id", tenantId)
-          .maybeSingle();
-        if (orgErr) throw new Error(orgErr.message);
-        if (!org) throw new Error("Organization not found in this workspace");
-      }
-
-      // Ślad rozliczalności: kto i kiedy zadeklarował relację komercyjną.
-      // Stemplujemy tylko przy PRZEJŚCIU w stan oznaczony - kolejne autozapisy
-      // opublikowanego materiału nie mają przepisywać daty deklaracji.
-      if (updates.is_sponsored === true && existing.is_sponsored !== true) {
-        updates.sponsored_marked_by = userId;
-        updates.sponsored_marked_at = new Date().toISOString();
-      }
-
-      // Editorial workflow gate (mirrors the enforce_post_workflow trigger,
-      // but fails with a friendly message before touching the row).
-      const nextStatus = updates.status ?? existing.status;
-      const statusChanges = nextStatus !== existing.status;
-      const nextPublishAt =
-        updates.publish_at !== undefined ? updates.publish_at : existing.publish_at;
-
-      // Bramka kompletności ujawnienia komercyjnego - TYLKO dla materiału, który
-      // po zapisie jest publicznie czytelny (published / scheduled).
-      //
-      // DLACZEGO NIE PRZY KAŻDYM ZAPISIE. `updatePost` jest ścieżką autozapisu
-      // (debounce 1500 ms). Warunek na polach TEKSTOWYCH - nazwa reklamodawcy,
-      // jego adres, proces w reklamie politycznej - byłby przez kilka sekund
-      // niespełniony przy każdym normalnym pisaniu, a odrzucenie dotyczy CAŁEGO
-      // wiersza: razem z deklaracją nie zapisałyby się niezwiązane zmiany tytułu
-      // i treści z tej samej migawki. Wersja robocza z niedokończoną deklaracją
-      // nikogo nie wprowadza w błąd - opublikowana wprowadza, i dokładnie tam
-      // stoi bramka.
-      //
-      // Liczy się STAN PO ZAPISIE, nie sam patch: patchSchema(PostCore) pozwala
-      // przysłać samo `is_sponsored: true`, gdy reklamodawca jest już w wierszu
-      // (i odwrotnie - wyczyszczenie nazwy przy włączonej fladze też musi oblać).
-      // Dlatego scalamy `existing` z patchem.
-      //
-      // Komunikat jest KODEM, nie zdaniem po angielsku: klient tłumaczy go na
-      // PL/EN (`adminPostPanes.sponsored.gap.*`). Surowa angielszczyzna z serwera
-      // lądowałaby w polskim panelu.
-      if (nextStatus === "published" || nextStatus === "scheduled") {
-        const merged = <K extends keyof PostRow>(key: K): PostRow[K] =>
-          (updates as Partial<PostRow>)[key] !== undefined
-            ? ((updates as Partial<PostRow>)[key] as PostRow[K])
-            : existing[key];
-        const gaps = disclosureGaps({
-          is_sponsored: merged("is_sponsored"),
-          sponsored_kind: merged("sponsored_kind"),
-          sponsored_advertiser_name: merged("sponsored_advertiser_name"),
-          sponsored_advertiser_url: merged("sponsored_advertiser_url"),
-          sponsored_political: merged("sponsored_political"),
-          sponsored_political_process: merged("sponsored_political_process"),
-        });
-        if (gaps.length > 0) throw new Error(`${DISCLOSURE_ERROR_PREFIX}${gaps.join(",")}`);
-      }
-
-      if (statusChanges) {
-        const actor = { canPublish: await resolveCanPublish(supabase) };
-        const verdict = evaluateTransition(actor, existing.status, nextStatus, nextPublishAt);
-        if (!verdict.ok) {
-          throw new Error(
-            verdict.reason === "requires_publisher"
-              ? "Workflow: only an administrator can publish or schedule - submit for review instead"
-              : "Workflow: a scheduled post needs a publish date",
-          );
-        }
-      } else if (
-        reschedules(existing, nextStatus, nextPublishAt) &&
-        !(await resolveCanPublish(supabase))
-      ) {
-        throw new Error("Workflow: only an administrator can change the publish date");
-      }
-      // `published_at` is stamped exactly once - on the first transition into
-      // `published` (see isFirstPublish). The editor re-sends
-      // status: "published" with every save of a live post, so an unguarded
-      // stamp here would reorder every published_at-sorted list and feed.
-      if (isFirstPublish(existing.status, nextStatus, existing.published_at)) {
-        updates.published_at = new Date().toISOString();
-      }
-      // Leaving `scheduled` (or publishing directly) clears the pending schedule.
-      if (statusChanges && nextStatus !== "scheduled" && existing.publish_at) {
-        updates.publish_at = null;
-      }
-
-      if (revisionTouches(data.fields)) {
-        await writeRevisionSnapshot(supabase, {
-          tenantId,
-          userId,
-          entityType: "post",
-          entityId: data.id,
-          row: existing,
-          note: "autosave",
-          force: statusChanges,
-        });
-      }
-
-      if (Object.keys(updates).length) {
-        // `.select()` makes an RLS rejection visible: PostgREST returns 0 rows
-        // with error=null when the policy filters the target out (e.g. an
-        // author "saving" someone else's post). Without this check the client
-        // would show "Saved" while nothing was written - silent data loss.
-        let q = supabase.from("posts").update(updates).eq("id", data.id);
-        // Atomowy guard optimistic-lock: dopasuj tylko wiersz o tym updated_at.
-        if (data.baseUpdatedAt) q = q.eq("updated_at", data.baseUpdatedAt);
-        const { data: updated, error } = await q.select("id, updated_at");
-        if (error) throw new Error(error.message);
-        if (!updated?.length) {
-          // 0 wierszy: albo konflikt optimistic-lock (wiersz nadal widoczny pod
-          // RLS), albo odmowa RLS (wiersz niewidoczny). Rozróżniamy dodatkowym
-          // odczytem pod klientem użytkownika.
-          if (data.baseUpdatedAt) {
-            const { data: still } = await supabase
-              .from("posts")
-              .select("id")
-              .eq("id", data.id)
-              .maybeSingle();
-            if (still) throw editConflictError("post");
-          }
-          throw new Error("Save rejected - you do not have permission to edit this post");
-        }
-        savedUpdatedAt = updated[0].updated_at ?? savedUpdatedAt;
-      }
-
-      // A published post whose slug or parent changed leaves its old permalink
-      // behind - capture it as a 301 (see captureAutoRedirect).
-      const slugChanged = typeof updates.slug === "string" && updates.slug !== existing.slug;
-      const parentChanged =
-        typeof updates.parent_page_id === "string" &&
-        updates.parent_page_id !== existing.parent_page_id;
-      if ((slugChanged || parentChanged) && existing.status === "published") {
-        const oldBase = await pageFullPath(supabase, existing.parent_page_id);
-        const newParentId = updates.parent_page_id ?? existing.parent_page_id;
-        const newBase = parentChanged ? await pageFullPath(supabase, newParentId) : oldBase;
-        const newSlug = updates.slug ?? existing.slug;
-        await captureAutoRedirect({
-          userId,
-          tenantId,
-          oldPath: oldBase ? `/${oldBase}/${existing.slug}` : null,
-          newPath: newBase ? `/${newBase}/${newSlug}` : null,
-        });
-      }
-
-      // A taxonomy-only save (empty `fields`) skips the ownership-guarded UPDATE
-      // above, yet the category/tag writes below run under tenant-only RLS -
-      // which would let a user rewrite another author's post taxonomy. Force a
-      // guarded touch so RLS re-checks edit permission on the post itself.
-      if (
-        !Object.keys(updates).length &&
-        (data.categories || data.tags || data.programs || data.regions)
-      ) {
-        const { data: touched, error: touchErr } = await supabase
-          .from("posts")
-          .update({ updated_at: new Date().toISOString() })
-          .eq("id", data.id)
-          .select("id, updated_at");
-        if (touchErr) throw new Error(touchErr.message);
-        if (!touched?.length) {
-          throw new Error("Save rejected - you do not have permission to edit this post");
-        }
-        savedUpdatedAt = touched[0].updated_at ?? savedUpdatedAt;
-      }
-
-      if (data.categories) {
-        await supabase.from("post_categories").delete().eq("post_id", data.id);
-        if (data.categories.length) {
-          const { error } = await supabase
-            .from("post_categories")
-            .insert(data.categories.map((category_id) => ({ post_id: data.id, category_id })));
-          if (error) throw new Error(error.message);
-        }
-      }
-      if (data.tags) {
-        await supabase.from("post_tags").delete().eq("post_id", data.id);
-        if (data.tags.length) {
-          const { error } = await supabase
-            .from("post_tags")
-            .insert(data.tags.map((tag_id) => ({ post_id: data.id, tag_id })));
-          if (error) throw new Error(error.message);
-        }
-      }
-      if (data.programs) {
-        await supabase.from("post_programs").delete().eq("post_id", data.id);
-        if (data.programs.length) {
-          const { error } = await supabase
-            .from("post_programs")
-            .insert(data.programs.map((program_id) => ({ post_id: data.id, program_id })));
-          if (error) throw new Error(error.message);
-        }
-      }
-      if (data.regions) {
-        await supabase.from("post_regions").delete().eq("post_id", data.id);
-        if (data.regions.length) {
-          const { error } = await supabase
-            .from("post_regions")
-            .insert(data.regions.map((region_id) => ({ post_id: data.id, region_id })));
-          if (error) throw new Error(error.message);
-        }
-      }
-
-      const action: AuditAction = !statusChanges
-        ? "post.update"
-        : nextStatus === "published"
-          ? "post.publish"
-          : nextStatus === "scheduled"
-            ? "post.schedule"
-            : nextStatus === "pending_review"
-              ? "post.review.submit"
-              : "post.update";
-      // PURGE SELEKTYWNY (plan 1.5): publikacja/aktualizacja wpisu unieważnia
-      // znany, skończony zbiór dokumentów zamiast chłodzić całą kolonię bumpem
-      // wersji hosta. Przy zmianie sluga lub rodzica na liście są OBA adresy -
-      // stary dokument w cache'u serwowałby inaczej nieaktualną treść pod
-      // adresem, który już przekierowuje.
-      const nextSlug = typeof updates.slug === "string" ? updates.slug : existing.slug;
-      const nextParent =
-        updates.parent_page_id !== undefined ? updates.parent_page_id : existing.parent_page_id;
-      const addressChanged = nextSlug !== existing.slug || nextParent !== existing.parent_page_id;
-      const purgeTargets = [
-        {
-          slug: existing.slug,
-          canonicalPath: await postCanonicalPath(supabase, existing.parent_page_id, existing.slug),
-        },
-        ...(addressChanged
-          ? [
-              {
-                slug: nextSlug,
-                canonicalPath: await postCanonicalPath(supabase, nextParent, nextSlug),
-              },
-            ]
-          : []),
-      ];
-      await audit(
-        supabase,
-        tenantId,
-        action,
-        "post",
-        data.id,
-        {
-          fields: Object.keys(updates),
-          ...(statusChanges ? { from: existing.status, to: nextStatus } : {}),
-          ...(nextStatus === "scheduled" && nextPublishAt ? { publish_at: nextPublishAt } : {}),
-        },
-        // Wpis zdjęty z publikacji ma zniknąć WSZĘDZIE od razu, a selektywny
-        // purge nie zna archiwów i migawek kolonii - tu wchodzi pełny.
-        statusChanges && existing.status === "published"
-          ? undefined
-          : postDocumentPaths(purgeTargets),
-      );
-      // Kanoniczny slug wraca do klienta: uniqueSlug mógł dopisać sufiks
-      // (kolizja), a edytor musi nawigować na slug faktycznie zapisany,
-      // nie na ten wpisany w formularzu - inaczej ładuje CUDZY wpis o tym
-      // slugu i edycja wygląda na "podmienioną".
-      // updatedAt wraca do klienta, by przesunął bazę optimistic-locka na
-      // następny zapis (bez tego kolejny zapis fałszywie zgłaszałby konflikt).
-      return { ok: true as const, slug: updates.slug ?? existing.slug, updatedAt: savedUpdatedAt };
-    });
-  });
+  .validator((i: unknown) => PostSaveInput.parse(i))
+  .handler(async ({ data, context }) =>
+    guard("post.update", context.userId, 120, async () =>
+      savePost(context, await resolveTenant(context.supabase, context.userId), data),
+    ),
+  );
 
 // Soft-delete: move to trash
 export const deletePost = createServerFn({ method: "POST" })
@@ -1295,171 +1303,188 @@ export const createPage = createServerFn({ method: "POST" })
     });
   });
 
+const PageSaveInput = z.object({
+  id: UUID,
+  fields: patchSchema(PageCore),
+  baseUpdatedAt: z.string().optional(),
+});
+
+/**
+ * Zapis strony - wspólny dla edytora i edycji zbiorczej SEO, jak `savePost`.
+ * `documentPaths` zawęża unieważnienie dokumentów (patrz `recordAudit`);
+ * edytor go nie podaje i czyści całą witrynę.
+ */
+async function savePage(
+  { supabase, userId }: SaveContext,
+  tenantId: string,
+  data: z.infer<typeof PageSaveInput>,
+  documentPaths?: readonly string[],
+) {
+  // Full pre-update row for the revision snapshot. Body columns (builder_data
+  // etc.) are no longer SELECT-able by the authenticated role, so read via
+  // service_role scoped by tenant - same pattern as updatePost.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: existing, error: exErr } = await supabaseAdmin
+    .from("pages")
+    .select("*")
+    .eq("id", data.id)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (exErr) throw new Error(exErr.message);
+  if (!existing) throw new Error("Page not found or access denied");
+
+  // Optimistic-lock (jak w updatePost): odrzuć zapis, jeśli strona zmieniła
+  // się od czasu załadowania. updated_at bumpuje trigger pages_set_updated_at.
+  if (data.baseUpdatedAt && existing.updated_at) {
+    // `get_page_for_edit` and PostgREST can return equivalent timestamptz
+    // values in different textual forms. A raw string comparison produced
+    // false EDIT_CONFLICT errors before the atomic UPDATE was attempted.
+    const existingTime = Date.parse(existing.updated_at);
+    const baseTime = Date.parse(data.baseUpdatedAt);
+    const timestampsDiffer =
+      Number.isNaN(existingTime) || Number.isNaN(baseTime)
+        ? existing.updated_at !== data.baseUpdatedAt
+        : existingTime !== baseTime;
+    if (timestampsDiffer) throw editConflictError("page");
+  }
+  let savedUpdatedAt: string | null = existing.updated_at ?? null;
+
+  const updates: PageUpdateRow = { ...data.fields } as PageUpdateRow;
+  if (typeof updates.slug === "string") {
+    updates.slug = await uniqueSlug(supabase, "pages", tenantId, updates.slug, data.id);
+  }
+  // Same first-publication rule as posts (see isFirstPublish): a re-save
+  // of a live page must not re-date it - sitemaps and feeds order by
+  // `published_at`, and the editor re-sends status: "published" every time.
+  const nextStatus = updates.status ?? existing.status;
+  const statusChanges = nextStatus !== existing.status;
+  // Bramka workflow jak we wpisach (statusy stron są podzbiorem statusów
+  // wpisów, więc evaluateTransition działa 1:1); DB dubluje to triggerem
+  // pages_workflow_guard - tu tylko przyjazny komunikat przed zapisem.
+  const nextPublishAt = updates.publish_at !== undefined ? updates.publish_at : existing.publish_at;
+  if (statusChanges) {
+    const actor = { canPublish: await resolveCanPublish(supabase) };
+    const verdict = evaluateTransition(actor, existing.status, nextStatus, nextPublishAt);
+    if (!verdict.ok) {
+      throw new Error(
+        verdict.reason === "requires_publisher"
+          ? "Workflow: only an administrator can publish or schedule a page"
+          : "Workflow: a scheduled page needs a publish date",
+      );
+    }
+  } else if (
+    reschedules(existing, nextStatus, nextPublishAt) &&
+    !(await resolveCanPublish(supabase))
+  ) {
+    throw new Error("Workflow: only an administrator can change the publish date");
+  }
+  if (isFirstPublish(existing.status, nextStatus, existing.published_at)) {
+    updates.published_at = new Date().toISOString();
+  }
+  // Zejście z harmonogramu (lub publikacja natychmiastowa) czyści datę.
+  if (statusChanges && nextStatus !== "scheduled" && existing.publish_at) {
+    updates.publish_at = null;
+  }
+
+  // Permalink move detection needs the pre-update path (page_full_path
+  // resolves the CURRENT hierarchy, so read it before writing).
+  const slugChanged = typeof updates.slug === "string" && updates.slug !== existing.slug;
+  const parentChanged = updates.parent_id !== undefined && updates.parent_id !== existing.parent_id;
+  const willMove = (slugChanged || parentChanged) && existing.status === "published";
+  const oldPath = willMove ? await pageFullPath(supabase, data.id) : null;
+
+  // Strona TESTOWA (slug `test-*`/`e2e-*` własny albo przodka) publiczna
+  // tylko z noindex - 2026-10 audyt: `/test-e2e-zakup` w pages.xml.
+  // Niezmiennik, nie odmowa: patrz `lib/content/testPages.ts`.
+  const noindexForced = await testPageForcesNoindex(supabase, {
+    status: nextStatus,
+    seoNoindex: updates.seo_noindex ?? existing.seo_noindex,
+    slug: updates.slug ?? existing.slug,
+    parentId: updates.parent_id !== undefined ? updates.parent_id : existing.parent_id,
+    checkAncestors: statusChanges || parentChanged,
+  });
+  if (noindexForced) updates.seo_noindex = true;
+
+  // Snapshot the pre-update page into content_revisions (same throttle/force
+  // rules as posts). Pages previously had NO revision history despite the
+  // builder holding the heaviest documents - a single bad save was
+  // unrecoverable.
+  if (revisionTouches(data.fields)) {
+    await writeRevisionSnapshot(supabase, {
+      tenantId,
+      userId,
+      entityType: "page",
+      entityId: data.id,
+      row: existing as Record<string, unknown>,
+      note: "autosave",
+      force: nextStatus !== existing.status,
+    });
+  }
+
+  if (Object.keys(updates).length) {
+    // Same silent-RLS-rejection guard as updatePost: 0 updated rows with
+    // error=null means the policy filtered the page out - surface it.
+    let q = supabase.from("pages").update(updates).eq("id", data.id);
+    if (data.baseUpdatedAt) q = q.eq("updated_at", data.baseUpdatedAt);
+    const { data: updated, error } = await q.select("id, updated_at");
+    if (error) throw new Error(error.message);
+    if (!updated?.length) {
+      // Rozróżnij konflikt optimistic-lock (wiersz widoczny) od odmowy RLS.
+      if (data.baseUpdatedAt) {
+        const { data: still } = await supabase
+          .from("pages")
+          .select("id")
+          .eq("id", data.id)
+          .maybeSingle();
+        if (still) throw editConflictError("page");
+      }
+      throw new Error("Save rejected - you do not have permission to edit this page");
+    }
+    savedUpdatedAt = updated[0].updated_at ?? savedUpdatedAt;
+  }
+
+  if (willMove && oldPath) {
+    const newPath = await pageFullPath(supabase, data.id);
+    // Wildcard covers the whole moved subtree: child pages and posts under
+    // this page redirect via "/old-base/* -> /new-base/*".
+    await captureAutoRedirect({
+      userId,
+      tenantId,
+      oldPath: `/${oldPath}`,
+      newPath: newPath ? `/${newPath}` : null,
+      wildcard: true,
+    });
+  }
+
+  const publish = nextStatus === "published" && existing.status !== "published";
+  await audit(
+    supabase,
+    tenantId,
+    publish ? "page.publish" : "page.update",
+    "page",
+    data.id,
+    { fields: Object.keys(updates) },
+    documentPaths,
+  );
+  // Kanoniczny slug wraca do klienta: uniqueSlug mógł dopisać sufiks
+  // (kolizja), a edytor musi nawigować na slug faktycznie zapisany,
+  // nie na ten wpisany w formularzu.
+  return {
+    ok: true as const,
+    slug: updates.slug ?? existing.slug,
+    updatedAt: savedUpdatedAt,
+    ...(noindexForced ? { noindexForced: true as const } : {}),
+  };
+}
+
 export const updatePage = createServerFn({ method: "POST" })
   .middleware([requireStaff])
-  .validator((i: unknown) =>
-    z
-      .object({ id: UUID, fields: patchSchema(PageCore), baseUpdatedAt: z.string().optional() })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    return guard("page.update", userId, 120, async () => {
-      const tenantId = await resolveTenant(supabase, userId);
-
-      // Full pre-update row for the revision snapshot. Body columns (builder_data
-      // etc.) are no longer SELECT-able by the authenticated role, so read via
-      // service_role scoped by tenant - same pattern as updatePost.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: existing, error: exErr } = await supabaseAdmin
-        .from("pages")
-        .select("*")
-        .eq("id", data.id)
-        .eq("tenant_id", tenantId)
-        .maybeSingle();
-      if (exErr) throw new Error(exErr.message);
-      if (!existing) throw new Error("Page not found or access denied");
-
-      // Optimistic-lock (jak w updatePost): odrzuć zapis, jeśli strona zmieniła
-      // się od czasu załadowania. updated_at bumpuje trigger pages_set_updated_at.
-      if (data.baseUpdatedAt && existing.updated_at) {
-        // `get_page_for_edit` and PostgREST can return equivalent timestamptz
-        // values in different textual forms. A raw string comparison produced
-        // false EDIT_CONFLICT errors before the atomic UPDATE was attempted.
-        const existingTime = Date.parse(existing.updated_at);
-        const baseTime = Date.parse(data.baseUpdatedAt);
-        const timestampsDiffer =
-          Number.isNaN(existingTime) || Number.isNaN(baseTime)
-            ? existing.updated_at !== data.baseUpdatedAt
-            : existingTime !== baseTime;
-        if (timestampsDiffer) throw editConflictError("page");
-      }
-      let savedUpdatedAt: string | null = existing.updated_at ?? null;
-
-      const updates: PageUpdateRow = { ...data.fields } as PageUpdateRow;
-      if (typeof updates.slug === "string") {
-        updates.slug = await uniqueSlug(supabase, "pages", tenantId, updates.slug, data.id);
-      }
-      // Same first-publication rule as posts (see isFirstPublish): a re-save
-      // of a live page must not re-date it - sitemaps and feeds order by
-      // `published_at`, and the editor re-sends status: "published" every time.
-      const nextStatus = updates.status ?? existing.status;
-      const statusChanges = nextStatus !== existing.status;
-      // Bramka workflow jak we wpisach (statusy stron są podzbiorem statusów
-      // wpisów, więc evaluateTransition działa 1:1); DB dubluje to triggerem
-      // pages_workflow_guard - tu tylko przyjazny komunikat przed zapisem.
-      const nextPublishAt =
-        updates.publish_at !== undefined ? updates.publish_at : existing.publish_at;
-      if (statusChanges) {
-        const actor = { canPublish: await resolveCanPublish(supabase) };
-        const verdict = evaluateTransition(actor, existing.status, nextStatus, nextPublishAt);
-        if (!verdict.ok) {
-          throw new Error(
-            verdict.reason === "requires_publisher"
-              ? "Workflow: only an administrator can publish or schedule a page"
-              : "Workflow: a scheduled page needs a publish date",
-          );
-        }
-      } else if (
-        reschedules(existing, nextStatus, nextPublishAt) &&
-        !(await resolveCanPublish(supabase))
-      ) {
-        throw new Error("Workflow: only an administrator can change the publish date");
-      }
-      if (isFirstPublish(existing.status, nextStatus, existing.published_at)) {
-        updates.published_at = new Date().toISOString();
-      }
-      // Zejście z harmonogramu (lub publikacja natychmiastowa) czyści datę.
-      if (statusChanges && nextStatus !== "scheduled" && existing.publish_at) {
-        updates.publish_at = null;
-      }
-
-      // Permalink move detection needs the pre-update path (page_full_path
-      // resolves the CURRENT hierarchy, so read it before writing).
-      const slugChanged = typeof updates.slug === "string" && updates.slug !== existing.slug;
-      const parentChanged =
-        updates.parent_id !== undefined && updates.parent_id !== existing.parent_id;
-      const willMove = (slugChanged || parentChanged) && existing.status === "published";
-      const oldPath = willMove ? await pageFullPath(supabase, data.id) : null;
-
-      // Strona TESTOWA (slug `test-*`/`e2e-*` własny albo przodka) publiczna
-      // tylko z noindex - 2026-10 audyt: `/test-e2e-zakup` w pages.xml.
-      // Niezmiennik, nie odmowa: patrz `lib/content/testPages.ts`.
-      const noindexForced = await testPageForcesNoindex(supabase, {
-        status: nextStatus,
-        seoNoindex: updates.seo_noindex ?? existing.seo_noindex,
-        slug: updates.slug ?? existing.slug,
-        parentId: updates.parent_id !== undefined ? updates.parent_id : existing.parent_id,
-        checkAncestors: statusChanges || parentChanged,
-      });
-      if (noindexForced) updates.seo_noindex = true;
-
-      // Snapshot the pre-update page into content_revisions (same throttle/force
-      // rules as posts). Pages previously had NO revision history despite the
-      // builder holding the heaviest documents - a single bad save was
-      // unrecoverable.
-      if (revisionTouches(data.fields)) {
-        await writeRevisionSnapshot(supabase, {
-          tenantId,
-          userId,
-          entityType: "page",
-          entityId: data.id,
-          row: existing as Record<string, unknown>,
-          note: "autosave",
-          force: nextStatus !== existing.status,
-        });
-      }
-
-      if (Object.keys(updates).length) {
-        // Same silent-RLS-rejection guard as updatePost: 0 updated rows with
-        // error=null means the policy filtered the page out - surface it.
-        let q = supabase.from("pages").update(updates).eq("id", data.id);
-        if (data.baseUpdatedAt) q = q.eq("updated_at", data.baseUpdatedAt);
-        const { data: updated, error } = await q.select("id, updated_at");
-        if (error) throw new Error(error.message);
-        if (!updated?.length) {
-          // Rozróżnij konflikt optimistic-lock (wiersz widoczny) od odmowy RLS.
-          if (data.baseUpdatedAt) {
-            const { data: still } = await supabase
-              .from("pages")
-              .select("id")
-              .eq("id", data.id)
-              .maybeSingle();
-            if (still) throw editConflictError("page");
-          }
-          throw new Error("Save rejected - you do not have permission to edit this page");
-        }
-        savedUpdatedAt = updated[0].updated_at ?? savedUpdatedAt;
-      }
-
-      if (willMove && oldPath) {
-        const newPath = await pageFullPath(supabase, data.id);
-        // Wildcard covers the whole moved subtree: child pages and posts under
-        // this page redirect via "/old-base/* -> /new-base/*".
-        await captureAutoRedirect({
-          userId,
-          tenantId,
-          oldPath: `/${oldPath}`,
-          newPath: newPath ? `/${newPath}` : null,
-          wildcard: true,
-        });
-      }
-
-      const publish = nextStatus === "published" && existing.status !== "published";
-      await audit(supabase, tenantId, publish ? "page.publish" : "page.update", "page", data.id, {
-        fields: Object.keys(updates),
-      });
-      // Kanoniczny slug wraca do klienta: uniqueSlug mógł dopisać sufiks
-      // (kolizja), a edytor musi nawigować na slug faktycznie zapisany,
-      // nie na ten wpisany w formularzu.
-      return {
-        ok: true as const,
-        slug: updates.slug ?? existing.slug,
-        updatedAt: savedUpdatedAt,
-        ...(noindexForced ? { noindexForced: true as const } : {}),
-      };
-    });
-  });
+  .validator((i: unknown) => PageSaveInput.parse(i))
+  .handler(async ({ data, context }) =>
+    guard("page.update", context.userId, 120, async () =>
+      savePage(context, await resolveTenant(context.supabase, context.userId), data),
+    ),
+  );
 
 // Soft-delete: move to trash
 export const deletePage = createServerFn({ method: "POST" })
@@ -1598,6 +1623,79 @@ export const bulkUpdatePages = createServerFn({ method: "POST" })
       };
     });
   });
+
+// ---------- EDYCJA ZBIORCZA SEO ----------
+
+const SeoBulkItem = z.object({
+  kind: z.enum(["post", "page"]),
+  id: UUID,
+  fields: z
+    .object({
+      seo_title_pl: SeoBlock.seo_title_pl,
+      seo_title_en: SeoBlock.seo_title_en,
+      seo_description_pl: SeoBlock.seo_description_pl,
+      seo_description_en: SeoBlock.seo_description_en,
+    })
+    .refine((fields) => Object.keys(fields).length > 0),
+  baseUpdatedAt: z.string().min(1).max(64),
+});
+
+export type SeoBulkFailure = "conflict" | "forbidden" | "disclosure" | "error";
+export type SeoBulkResult = { kind: "post" | "page"; id: string } & (
+  { status: "saved"; updatedAt: string | null } | { status: SeoBulkFailure }
+);
+
+/** Powód odmowy z wyjątków `savePost`/`savePage` - reszta trafia do logu. */
+function seoBulkFailure(error: unknown): SeoBulkFailure {
+  if (isEditConflict(error)) return "conflict";
+  const message = error instanceof Error ? error.message : "";
+  if (message.startsWith(DISCLOSURE_ERROR_PREFIX)) return "disclosure";
+  // Cudzy obszar roboczy, brak prawa edycji albo treść usunięta w międzyczasie.
+  if (/access denied|do not have permission/.test(message)) return "forbidden";
+  console.error("[bulkUpdateSeo]", error);
+  return "error";
+}
+
+/** Równoległe zapisy jednej porcji - tyle, żeby nie zająć całej puli połączeń. */
+const SEO_BULK_CONCURRENCY = 5;
+
+/**
+ * Tytuły i opisy SEO wielu treści naraz (`/admin/seo/content`). Każda pozycja
+ * idzie tą samą drogą, co zapis w edytorze, i ma własny wynik: odmowa jednej
+ * nie zatrzymuje pozostałych.
+ */
+export const bulkUpdateSeo = createServerFn({ method: "POST" })
+  .middleware([requireStaff])
+  .validator((i: unknown) =>
+    z.object({ items: z.array(SeoBulkItem).min(1).max(SEO_BULK_BATCH) }).parse(i),
+  )
+  .handler(async ({ data, context }) =>
+    guard("content.bulkUpdateSeo", context.userId, 120, async () => {
+      const tenantId = await resolveTenant(context.supabase, context.userId);
+      const results = await mapWithConcurrency(
+        data.items,
+        SEO_BULK_CONCURRENCY,
+        async ({ kind, ...input }): Promise<SeoBulkResult> => {
+          try {
+            const { updatedAt } =
+              kind === "post"
+                ? await savePost(context, tenantId, input)
+                : await savePage(context, tenantId, input, []);
+            return { kind, id: input.id, status: "saved", updatedAt };
+          } catch (error) {
+            return { kind, id: input.id, status: seoBulkFailure(error) };
+          }
+        },
+      );
+      // Strona unieważnia całą witrynę, więc robimy to raz, po ostatnim zapisie.
+      if (results.some((r) => r.kind === "page" && r.status === "saved")) {
+        const { purgeDocumentCacheForCurrentHost } =
+          await import("@/lib/http/documentCache.server");
+        await purgeDocumentCacheForCurrentHost();
+      }
+      return { results };
+    }),
+  );
 
 // ---------- CATEGORIES ----------
 

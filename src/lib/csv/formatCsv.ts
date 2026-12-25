@@ -98,12 +98,23 @@ export function csvCell(value: string | number | null | undefined): string {
  *
  * `rows` to gotowe krotki wartości w kolejności kolumn - dobór kolumn należy
  * do wołającego, bo to on wie, co wolno wynieść z systemu.
+ *
+ * `delimiter` = średnik daje plik, który polski Excel otwiera od razu
+ * w kolumnach (`parseCsv` rozpoznaje oba separatory). Komórka ze średnikiem
+ * dostaje wtedy cudzysłowy, inaczej rozjechałaby wiersz.
  */
 export function toCsv(
   columns: readonly string[],
   rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>,
+  delimiter: "," | ";" = ",",
 ): string {
-  return [columns.join(",")].concat(rows.map((row) => row.map(csvCell).join(","))).join("\n");
+  const cell = (value: string | number | null | undefined): string => {
+    const text = csvCell(value);
+    return delimiter === ";" && text.includes(";") && !text.startsWith('"') ? `"${text}"` : text;
+  };
+  return [columns.join(delimiter)]
+    .concat(rows.map((row) => row.map(cell).join(delimiter)))
+    .join("\n");
 }
 
 /** Nazwa pliku eksportu: prefiks plus dzień (z podanego znacznika ISO). */

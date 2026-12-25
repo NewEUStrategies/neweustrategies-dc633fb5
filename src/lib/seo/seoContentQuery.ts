@@ -5,15 +5,14 @@
 // cache (`["admin-seo-posts", tenantId]`), ale RÓŻNE ciała - tabela sortowała
 // wpisy po dacie publikacji, kokpit nie sortował wcale. Przy tym samym kluczu
 // wygrywało to zapytanie, które pobiegło pierwsze, więc zawartość cache
-// zależała od kolejności wejść na zakładki. Limity (1000 wpisów, 500 stron)
-// były skopiowane w czterech miejscach.
+// zależała od kolejności wejść na zakładki.
 //
-// LISTA BYWA PRZYCIĘTA - I TERAZ TO WIDAĆ. `.limit()` bez liczności oznaczał,
-// że serwis z 1200 wpisami dostawał kafelki policzone z 1000 i żadnej
-// wzmianki o brakujących 200. Zapytanie prosi teraz o `count: "exact"` W TYM
-// SAMYM żądaniu (PostgREST oddaje liczność w nagłówku `Content-Range` -
-// zero dodatkowych podróży do bazy), a `seoContentCoverage` mówi ekranom, czy
-// lista jest pełna, przycięta, czy nie da się tego ustalić.
+// LISTA JEST PEŁNA. PostgREST oddaje najwyżej 1000 wierszy na zapytanie, więc
+// czytamy strona po stronie po `id` (`readAllByKey`) - kafelki, edycja zbiorcza
+// i eksport obejmują każdy wpis i każdą stronę. `count: "exact"` z pierwszej
+// strony zostaje jako kontrola: gdyby baza oddała mniej, niż sama policzyła
+// (np. niższy `max-rows` projektu), `seoContentCoverage` powie to ekranom,
+// zamiast udawać komplet.
 //
 // DLACZEGO NIE `head: true` I LICZENIE W SQL. Każdy licznik kokpitu poza
 // „łącznie" (bez opisu, domyślna karta, gotowe) wynika z oceny WIERSZA
@@ -23,29 +22,30 @@
 // dzielą ten sam wpis cache: przejście z kokpitu do tabeli nie pobiera ich
 // drugi raz.
 import { supabase } from "@/integrations/supabase/client";
+import { readAllByKey } from "@/lib/crm/keysetPages";
 import type { SeoStatusInput } from "@/lib/seo/contentStatus";
 import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";
 
-/** Kolumny wiersza treści - te same dla kokpitu i tabeli. */
-export const SEO_CONTENT_SELECT = `id, slug, status, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, ${SEO_FIELDS_SELECT}`;
+const SHARED_SELECT = `id, slug, status, updated_at, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, ${SEO_FIELDS_SELECT}`;
+const POSTS_SELECT = `${SHARED_SELECT}, parent_page_id, published_at`;
+const PAGES_SELECT = `${SHARED_SELECT}, parent_id, menu_order`;
 
-/**
- * Górne granice pobrania. Strażnik przed pobraniem całej bazy do przeglądarki,
- * nie zakres raportu - gdy serwis je przekroczy, ekrany mówią to wprost
- * (`seoContentCoverage`).
- */
-export const SEO_CONTENT_LIMITS = { posts: 1000, pages: 500 } as const;
-
-export type SeoContentTable = keyof typeof SEO_CONTENT_LIMITS;
+export type SeoContentTable = "posts" | "pages";
 
 /** Wiersz treści w kształcie, w jakim czytają go oba ekrany. */
 export interface SeoContentRow extends SeoStatusInput {
   id: string;
   slug: string;
   status: string;
+  /** Wersja wiersza - baza blokady przed nadpisaniem cudzego zapisu. */
+  updated_at: string;
+  /** Strona nadrzędna strony. */
+  parent_id?: string | null;
+  /** Strona, pod którą leży wpis. */
+  parent_page_id?: string | null;
 }
 
-/** Pobrany wycinek tabeli + łączna liczba pasujących wierszy w bazie. */
+/** Wiersze tabeli + liczba pasujących wierszy podana przez bazę. */
 export interface SeoContentPage {
   rows: SeoContentRow[];
   /** `null` = baza nie podała liczności (nieznane - NIE „komplet"). */
@@ -60,36 +60,51 @@ export function seoContentQueryKey(table: SeoContentTable, tenantId: string) {
   return [table === "posts" ? "admin-seo-posts" : "admin-seo-pages", tenantId] as const;
 }
 
-/**
- * Jedno żądanie: wiersze w kolejności tabeli + liczność. Kolejność ma
- * znaczenie właśnie przy przycięciu - decyduje, KTÓRE wiersze się zmieściły
- * (najświeższe wpisy, strony w kolejności menu), więc nie może zależeć od tego,
- * który ekran pytał pierwszy.
- */
-export async function fetchSeoContentPage(
+async function fetchPosts(tenantId: string): Promise<SeoContentPage> {
+  let total: number | null = null;
+  const rows = await readAllByKey<SeoContentRow & { published_at: string | null }>(
+    (row) => row.id,
+    async (after, limit) => {
+      const query = supabase
+        .from("posts")
+        .select(POSTS_SELECT, { count: "exact" })
+        .eq("tenant_id", tenantId)
+        .is("deleted_at", null);
+      const page = await (after === null ? query : query.gt("id", after)).order("id").limit(limit);
+      if (after === null) total = page.count ?? null;
+      return page;
+    },
+  );
+  // Najświeższe pierwsze, szkice bez daty na końcu.
+  rows.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+  return { rows, total };
+}
+
+async function fetchPages(tenantId: string): Promise<SeoContentPage> {
+  let total: number | null = null;
+  const rows = await readAllByKey<SeoContentRow & { menu_order: number }>(
+    (row) => row.id,
+    async (after, limit) => {
+      const query = supabase
+        .from("pages")
+        .select(PAGES_SELECT, { count: "exact" })
+        .eq("tenant_id", tenantId)
+        .is("deleted_at", null);
+      const page = await (after === null ? query : query.gt("id", after)).order("id").limit(limit);
+      if (after === null) total = page.count ?? null;
+      return page;
+    },
+  );
+  rows.sort((a, b) => a.menu_order - b.menu_order);
+  return { rows, total };
+}
+
+/** Wszystkie treści tabeli w kolejności ekranu, bez kosza. */
+export function fetchSeoContentPage(
   table: SeoContentTable,
   tenantId: string,
 ): Promise<SeoContentPage> {
-  if (table === "posts") {
-    const { data, error, count } = await supabase
-      .from("posts")
-      .select(SEO_CONTENT_SELECT, { count: "exact" })
-      .eq("tenant_id", tenantId)
-      .is("deleted_at", null)
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(SEO_CONTENT_LIMITS.posts);
-    if (error) throw error;
-    return { rows: data ?? [], total: typeof count === "number" ? count : null };
-  }
-  const { data, error, count } = await supabase
-    .from("pages")
-    .select(SEO_CONTENT_SELECT, { count: "exact" })
-    .eq("tenant_id", tenantId)
-    .is("deleted_at", null)
-    .order("menu_order")
-    .limit(SEO_CONTENT_LIMITS.pages);
-  if (error) throw error;
-  return { rows: data ?? [], total: typeof count === "number" ? count : null };
+  return table === "posts" ? fetchPosts(tenantId) : fetchPages(tenantId);
 }
 
 /** Opcje `useQuery` - jedna definicja, więc kokpit i tabela dzielą cache. */
@@ -105,7 +120,7 @@ export function seoContentQueryOptions(table: SeoContentTable, tenantId: string)
  * Kompletność listy, z której ekran liczy kafelki.
  *
  *   * `complete`  - pobrano wszystko, liczby są pełne;
- *   * `truncated` - baza ma więcej wierszy niż pobrano: liczby dotyczą części;
+ *   * `truncated` - baza policzyła więcej wierszy, niż oddała: liczby dotyczą części;
  *   * `unknown`   - któraś tabela nie podała liczności albo nie dojechała:
  *                   nie wiemy, więc NIE twierdzimy, że lista jest pełna.
  */

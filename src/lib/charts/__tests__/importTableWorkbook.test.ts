@@ -43,11 +43,11 @@ vi.mock("@/lib/files/spreadsheetWorker", async () => {
 
 import {
   IMPORT_MAX_BYTES,
-  decodeTextBytes,
   parseImportedNumber,
   readWorkbook,
   tableToChartData,
 } from "@/lib/charts/importTable";
+import { decodeTextBytes } from "@/lib/files/decodeText";
 import { readClipboardTable } from "@/lib/charts/clipboardTable";
 import { IMPORT_MAX_ROWS, IMPORT_MAX_SHEETS } from "@/lib/files/spreadsheetProtocol";
 
