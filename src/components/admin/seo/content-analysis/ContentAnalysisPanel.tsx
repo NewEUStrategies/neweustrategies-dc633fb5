@@ -160,7 +160,7 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
         </div>
 
         <Tabs defaultValue="fix">
-          <TabsList>
+          <TabsList aria-label={t("adminContentAnalysis.ui.title")}>
             {VIEWS.map((view) => (
               <TabsTrigger key={view} value={view}>
                 {t(`adminContentAnalysis.ui.views.${view}`)}
