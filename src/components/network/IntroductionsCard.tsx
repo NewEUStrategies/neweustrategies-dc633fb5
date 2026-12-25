@@ -123,7 +123,7 @@ function Row({ row, role }: { row: IntroductionRow; role: Role }) {
             </ProfileRouteLink>
             <span
               className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
                 statusChipClass(row.status),
               )}
             >
@@ -245,7 +245,7 @@ export function IntroductionsCard({ initialRole }: IntroductionsCardProps = {}) 
           <Inbox className="h-3.5 w-3.5" />
           {t("network.introductions.tabBridge")}
           {pendingIn > 0 && (
-            <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+            <span className="ml-1 rounded-[6px] bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
               {pendingIn}
             </span>
           )}
@@ -254,7 +254,7 @@ export function IntroductionsCard({ initialRole }: IntroductionsCardProps = {}) 
           <Send className="h-3.5 w-3.5" />
           {t("network.introductions.tabRequester")}
           {pendingOut > 0 && (
-            <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+            <span className="ml-1 rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
               {pendingOut}
             </span>
           )}

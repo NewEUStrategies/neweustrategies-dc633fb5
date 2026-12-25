@@ -6,7 +6,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { parsePollOptions } from "@/lib/pollOptions";
+import { parsePollOptions } from "@/lib/queries/pollOptions";
 import { pickLocalized, type LocaleCode } from "@/lib/i18n/pickLocalized";
 import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -360,7 +360,6 @@ function CreatePollButton({ onCreated }: { onCreated: () => void }) {
                   />
                   {opts.length > 2 && (
                     <Button
-                      size="sm"
                       variant="ghost"
                       aria-label={t("adminCommunity.polls.removeOption")}
                       title={t("adminCommunity.polls.removeOption")}

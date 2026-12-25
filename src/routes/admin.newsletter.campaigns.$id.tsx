@@ -544,7 +544,6 @@ function CampaignEditor() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
                       disabled={readonly}
                       onClick={() => setForm({ ...form, scheduled_at_local: "" })}
                     >

@@ -431,6 +431,42 @@ describe("enablePushForThisBrowser - ścieżka szczęśliwa", () => {
   });
 });
 
+describe("enablePushForThisBrowser - adres zapisany na inne konto", () => {
+  const foreign = (unsubscribe: () => Promise<boolean>) =>
+    makeSubscription(
+      "https://push.example.com/endpoint/foreign",
+      { p256dh: "p", auth: "a" },
+      unsubscribe,
+    );
+
+  // Sesja poprzedniej osoby wygasła bez wylogowania, więc jej wiersz został
+  // w bazie, a przeglądarka trzyma ten sam adres.
+  it("porzuca go i zapisuje nowy, zamiast odmówić włączenia", async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true));
+    const env = installPushEnvironment({ existing: foreign(unsubscribe) });
+    stub.setResponse("push_subscriptions", (chain) => {
+      const row = chain.argsOf("upsert")?.[0];
+      return isRecord(row) && row.endpoint === "https://push.example.com/endpoint/foreign"
+        ? fail("new row violates row-level security policy", "42501")
+        : ok(null);
+    });
+    const { enablePushForThisBrowser } = await loadPush();
+    await enablePushForThisBrowser("user-1");
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(env.subscribe).toHaveBeenCalledTimes(1);
+    const saved = stub.lastChain("push_subscriptions")?.argsOf("upsert")?.[0];
+    expect(isRecord(saved) && saved.endpoint).toBe(env.subscription.endpoint);
+  });
+
+  it("odmowa także dla nowego adresu dociera do wołającego po dwóch próbach", async () => {
+    installPushEnvironment({ existing: foreign(() => Promise.resolve(true)) });
+    stub.setResponse("push_subscriptions", fail("permission denied", "42501"));
+    const { enablePushForThisBrowser } = await loadPush();
+    await expect(enablePushForThisBrowser("user-1")).rejects.toThrow("permission denied");
+    expect(stub.chainsFor("push_subscriptions")).toHaveLength(2);
+  });
+});
+
 describe("enablePushForThisBrowser - dekodowanie klucza VAPID (b64urlToUint8)", () => {
   async function applicationServerKey(publicKey: string): Promise<Uint8Array> {
     getPushPublicKey.mockResolvedValue({ publicKey });
@@ -554,5 +590,21 @@ describe("disablePushForThisBrowser", () => {
     const { disablePushForThisBrowser } = await loadPush();
     await expect(disablePushForThisBrowser()).resolves.toBeUndefined();
     expect(stub.lastChain("push_subscriptions")?.has("delete")).toBe(true);
+  });
+
+  // Wylogowanie czeka na te porządki najwyżej dwie sekundy.
+  it("baza, która nie odpowiada, nie zatrzymuje wypisania przeglądarki", async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true));
+    installPushEnvironment({
+      existing: makeSubscription(
+        "https://push.example.com/endpoint/slow",
+        { p256dh: "p", auth: "a" },
+        unsubscribe,
+      ),
+    });
+    stub.setResponse("push_subscriptions", () => new Promise(() => {}));
+    const { disablePushForThisBrowser } = await loadPush();
+    void disablePushForThisBrowser();
+    await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
   });
 });

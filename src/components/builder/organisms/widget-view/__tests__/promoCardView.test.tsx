@@ -259,7 +259,7 @@ describe("PromoCardView - kadr zdjęcia", () => {
     expect(spacer().style.aspectRatio).toBe("");
   });
 
-  it("maksymalna szerokość ogranicza kartę i steruje atrybutem sizes okładki", () => {
+  it("szerokość z panelu rządzi kartą i steruje atrybutem sizes okładki", () => {
     // `sizes` ma sens (i trafia do HTML-u) tylko obok `srcset`, a ten powstaje wyłącznie
     // dla obrazów z przekształcalnego magazynu mediów (P3.2a) - stąd adres magazynu.
     renderCard(
@@ -270,7 +270,7 @@ describe("PromoCardView - kadr zdjęcia", () => {
       },
       "pl",
     );
-    expect(card().style.maxWidth).toBe("640px");
+    expect(card().style.width).toBe("640px");
     const img = card().querySelector("img");
     expect(img?.getAttribute("srcset")).toBeTruthy();
     expect(img?.getAttribute("sizes")).toMatch(/\(max-width: 640px\) 100vw, 640px$/);
@@ -278,15 +278,16 @@ describe("PromoCardView - kadr zdjęcia", () => {
 
   it("obraz spoza magazynu mediów: bez srcset nie ma też sizes", () => {
     renderCard({ ...base, maxWidth: 640 }, "pl");
-    expect(card().style.maxWidth).toBe("640px");
+    expect(card().style.width).toBe("640px");
     const img = card().querySelector("img");
     expect(img?.getAttribute("srcset")).toBeNull();
     expect(img?.getAttribute("sizes")).toBeNull();
   });
 
-  it("zero = pełna szerokość kolumny (bez limitu w stylu)", () => {
+  it("zero = pełna szerokość kolumny", () => {
     renderCard({ ...base, maxWidth: 0 }, "pl");
-    expect(card().style.maxWidth).toBe("");
+    expect(card().style.width).toBe("100vw");
+    expect(card().style.maxWidth).toBe("100%");
   });
 
   it("dopasowanie i punkt kadrowania trafiają na obrazek", () => {

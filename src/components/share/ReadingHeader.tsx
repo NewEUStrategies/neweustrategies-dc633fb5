@@ -324,14 +324,11 @@ export function ReadingHeader({
             <div className="relative z-50 min-w-0 overflow-visible w-[160px] md:w-[200px] lg:w-[240px]">
               <SearchButtonWidget
                 label={t("share.header.search")}
-                mode="dropdown"
-                heading={t("share.header.search")}
                 liveResults
                 limit={8}
                 lang={lang}
                 height={24}
                 radius={6}
-                fontSize={11}
               />
             </div>
           </div>
@@ -346,7 +343,7 @@ export function ReadingHeader({
               onClick={() => window.dispatchEvent(new Event("neus:open-mobile-search"))}
               aria-label={t("share.header.search")}
               title={t("share.header.search")}
-              className="h-7 w-7 grid place-items-center rounded-md transition shrink-0 text-foreground hover:text-brand hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+              className="h-7 w-7 grid place-items-center rounded-[6px] transition shrink-0 text-foreground hover:text-brand hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
             >
               <Search className="w-4 h-4" />
             </button>
@@ -355,7 +352,7 @@ export function ReadingHeader({
               onClick={() => window.dispatchEvent(new Event("neus:open-mobile-menu"))}
               aria-label={t("share.header.menu")}
               title={t("share.header.menu")}
-              className="h-7 w-7 grid place-items-center rounded-md transition shrink-0 text-foreground hover:text-brand hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+              className="h-7 w-7 grid place-items-center rounded-[6px] transition shrink-0 text-foreground hover:text-brand hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -368,7 +365,7 @@ export function ReadingHeader({
               to={isAuthed ? "/profile" : "/login"}
               aria-label={t("share.header.profile")}
               title={t("share.header.profile")}
-              className="hidden min-[400px]:grid h-7 w-7 place-items-center rounded-md transition shrink-0 text-foreground hover:text-brand hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+              className="hidden min-[400px]:grid h-7 w-7 place-items-center rounded-[6px] transition shrink-0 text-foreground hover:text-brand hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
             >
               {profile?.avatar_url ? (
                 <img
@@ -458,7 +455,7 @@ export function ReadingHeader({
                   aria-expanded={menuOpen}
                   aria-label={t("share.header.menu")}
                   onClick={() => setMenuOpen((s) => !s)}
-                  className="inline-flex items-center gap-1.5 rounded-md pl-1 pr-2 py-1 text-foreground hover:bg-muted transition"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] pl-1 pr-2 py-1 text-foreground hover:bg-muted transition"
                   title={displayName}
                 >
                   {profile?.avatar_url ? (

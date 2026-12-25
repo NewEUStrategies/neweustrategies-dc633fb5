@@ -174,8 +174,7 @@ function ExpertsDirectoryPage() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-9 text-xs"
+              className="text-xs"
               onClick={() => {
                 setProgramFilter(null);
                 navigate({ search: (prev: ExpertsSearch) => ({ ...prev, area: undefined }) });
@@ -243,7 +242,7 @@ function ExpertsDirectoryPage() {
                     {e.areas.slice(0, 3).map((a) => (
                       <span
                         key={a.id}
-                        className="rounded-full border border-[var(--brand)]/25 bg-[var(--brand)]/5 px-2 py-0.5 text-[11px] text-foreground/80"
+                        className="rounded-[6px] border border-[var(--brand)]/25 bg-[var(--brand)]/5 px-2 py-0.5 text-[11px] text-foreground/80"
                       >
                         {lang === "en" ? a.name_en : a.name_pl}
                       </span>

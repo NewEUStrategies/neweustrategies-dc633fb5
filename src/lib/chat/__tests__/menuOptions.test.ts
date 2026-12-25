@@ -5,7 +5,7 @@
 // się to złapać przed produkcją.
 import { describe, expect, it } from "vitest";
 import { MUTE_OPTIONS, TTL_MENU_OPTIONS, ttlLabelKey } from "../menuOptions";
-import { isValidMessageTtl, MESSAGE_TTL_OPTIONS } from "../receipts";
+import { MESSAGE_TTL_OPTIONS } from "../receipts";
 
 describe("MUTE_OPTIONS", () => {
   it("oferuje 8 h, tydzień i wyciszenie na zawsze w sekundach", () => {
@@ -29,12 +29,6 @@ describe("TTL_MENU_OPTIONS", () => {
   it("zaczyna się od pozycji wyłączonej i dalej idzie DOKŁADNIE lustro CHECK-a", () => {
     expect(TTL_MENU_OPTIONS[0]).toBeNull();
     expect(TTL_MENU_OPTIONS.slice(1)).toEqual([...MESSAGE_TTL_OPTIONS]);
-  });
-
-  it("każda pozycja jest wartością akceptowaną przez walidator TTL", () => {
-    for (const option of TTL_MENU_OPTIONS) {
-      expect(isValidMessageTtl(option)).toBe(true);
-    }
   });
 });
 

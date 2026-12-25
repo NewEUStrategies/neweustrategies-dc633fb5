@@ -284,7 +284,7 @@ function MobileDrawerEditor() {
             type="button"
             onClick={addNavItem}
             disabled={config.nav_items.length >= 20}
-            className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1 h-8 px-3 rounded-[6px] bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
             {t("mobileDrawer.admin.add")}
@@ -394,7 +394,7 @@ function SortableNavRow({
   };
   const { t } = useTranslation();
   const inputCls =
-    "w-full h-9 px-2 rounded-md border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+    "w-full px-2 rounded-md border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring";
   return (
     <li ref={setNodeRef} style={style} className="p-3 bg-background">
       <div className="flex items-start gap-2">
@@ -463,7 +463,7 @@ function SortableNavRow({
           type="button"
           onClick={onRemove}
           aria-label={t("mobileDrawer.admin.remove")}
-          className="mt-1 inline-flex items-center justify-center h-8 w-8 rounded-md border border-border text-destructive hover:bg-destructive/10 transition"
+          className="mt-1 inline-flex items-center justify-center h-8 w-8 rounded-[6px] border border-border text-destructive hover:bg-destructive/10 transition"
         >
           <Trash2 className="w-4 h-4" />
         </button>

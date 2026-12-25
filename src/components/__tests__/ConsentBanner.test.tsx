@@ -210,6 +210,21 @@ describe("ConsentBanner - panel preferencji", () => {
     expect(switcher?.nextElementSibling).toBe(title);
   });
 
+  it("karta oznacza swoją obecność na <html>, a modal i odmontowanie zdejmują znak", () => {
+    const open = () => document.documentElement.hasAttribute("data-consent-open");
+    const { unmount } = render(<ConsentBanner />);
+    expect(open()).toBe(true);
+    openPrefs();
+    fireEvent.click(screen.getByRole("button", { name: PL.showDetails }));
+    expect(open()).toBe(false);
+    unmount();
+
+    const again = render(<ConsentBanner />);
+    expect(open()).toBe(true);
+    again.unmount();
+    expect(open()).toBe(false);
+  });
+
   it("„Szczegóły i podmioty” otwierają modal z tabelą podmiotów", () => {
     render(<ConsentBanner />);
     openPrefs();

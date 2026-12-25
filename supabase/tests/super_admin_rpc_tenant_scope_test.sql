@@ -1,5 +1,5 @@
 -- pgTAP: gałąź super_admin w funkcjach SECURITY DEFINER wymaga najemcy z sesji
--- (migracja 20261224100500_super_admin_rpc_tenant_scope.sql).
+-- (migracja 20261225100500_super_admin_rpc_tenant_scope.sql).
 --
 -- Defekt: super_admin jest rolą W NAJEMCY, a integration_endpoint_set_secret
 -- i recompute_crm_lead_score(uuid) przepuszczały go bez porównania najemcy. `super_b`

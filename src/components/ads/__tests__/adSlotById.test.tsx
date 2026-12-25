@@ -5,8 +5,10 @@
 // placementów. Bramkę zgody dla tej ścieżki dowodzi `consentGate.test.tsx`;
 // tutaj pilnujemy tego, co należy wyłącznie do niego:
 //
-//   * pusty widget (redakcja jeszcze nie wybrała slotu) mówi, co zrobić, i NIE
-//     pyta bazy o slot o pustym ID;
+//   * pusty widget mówi w kanwie, co zrobić, publicznie milczy i NIE pyta bazy
+//     o slot o pustym ID;
+//   * kierowanie slotu działa tak samo jak w strefach reklamowych, a kanwa
+//     podaje powód, dla którego reklamy nie widać;
 //   * zapytanie bierze wyłącznie slot AKTYWNY o tym ID - wstrzymana kampania
 //     nie może wrócić na stronę przez widget;
 //   * błąd bazy trafia do react-query jako BŁĄD (a nie jako „brak slotu"), więc
@@ -18,7 +20,10 @@
 // i IntersectionObserver (happy-dom nie liczy układu).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
+import i18n from "i18next";
 import "@/test/i18nReal";
+import "@/lib/i18n-builder";
+import type { ReactElement } from "react";
 
 vi.mock("@/lib/analytics/events", () => ({
   beaconAdEvent: () => {},
@@ -43,13 +48,17 @@ vi.mock("@/integrations/supabase/client", async () => {
 });
 
 import { AdSlotById } from "@/components/ads/AdSlotById";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
+import { CurrentPostProvider } from "@/lib/content-model/postContext";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { fail, ok, type SupabaseFromStub } from "@/test/supabaseChain";
 import { PUBLIC_AD_SLOT_COLUMNS, type AdSlot } from "@/lib/ads/types";
 
 const from = () => stubs.from as SupabaseFromStub;
 const SLOT_ID = "11111111-2222-3333-4444-555555555555";
-const HINT = "Wybierz slot reklamowy w ustawieniach widgetu.";
+const hintOf = (c: HTMLElement) => c.querySelector("[data-canvas-hint]");
+const canvas = (ui: ReactElement) =>
+  renderWithQueryClient(<BuilderModeProvider mode="light">{ui}</BuilderModeProvider>);
 
 class ImmediateIntersectionObserver implements IntersectionObserver {
   readonly root: Element | null = null;
@@ -109,28 +118,22 @@ afterEach(() => {
 
 // ---------------------------------------------------------------------------
 describe("widget bez wybranego slotu", () => {
-  it("podpowiada redakcji, co zrobić, i nie pyta bazy o pusty identyfikator", async () => {
-    renderWithQueryClient(<AdSlotById slotId="" className="w-full" />);
-
-    const hint = screen.getByText(HINT);
-    expect(hint.className).toContain("border-dashed");
-    expect(hint.className).toContain("w-full");
+  it("podpowiada tylko w kanwie i nie pyta bazy o pusty identyfikator", async () => {
+    const editor = canvas(<AdSlotById slotId="" lang="pl" />);
+    expect(hintOf(editor.container)?.textContent).toBe(i18n.t("builder.canvasHint.adSlotPick"));
+    editor.unmount();
+    const page = renderWithQueryClient(<AdSlotById slotId="" lang="pl" />);
+    expect(page.container).toBeEmptyDOMElement();
     // Chwila na ewentualny (błędny) odczyt - `enabled: !!slotId` ma go wstrzymać.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(from().chainsFor("ad_slots")).toHaveLength(0);
-  });
-
-  it("bez klasy z zewnątrz podpowiedź nie dostaje śmieciowego `undefined`", () => {
-    renderWithQueryClient(<AdSlotById slotId="" />);
-
-    expect(screen.getByText(HINT).className).not.toContain("undefined");
   });
 });
 
 // ---------------------------------------------------------------------------
 describe("odczyt slotu po ID", () => {
   it("pyta wyłącznie o AKTYWNY slot o tym ID, bez notatek operatora", async () => {
-    renderWithQueryClient(<AdSlotById slotId={SLOT_ID} />);
+    renderWithQueryClient(<AdSlotById slotId={SLOT_ID} lang="pl" />);
 
     await waitFor(() => expect(from().chainsFor("ad_slots")).toHaveLength(1));
     const chain = from().lastChain("ad_slots")!;
@@ -147,7 +150,7 @@ describe("odczyt slotu po ID", () => {
 
   it("renderuje slot przez AdSlotView w syntetycznym placemencie z klasą widgetu", async () => {
     const { container } = renderWithQueryClient(
-      <AdSlotById slotId={SLOT_ID} className="widget-reklama" />,
+      <AdSlotById slotId={SLOT_ID} lang="pl" className="widget-reklama" />,
     );
 
     expect(await screen.findByAltText("Kreacja widgetu")).toHaveAttribute(
@@ -156,14 +159,16 @@ describe("odczyt slotu po ID", () => {
     );
     const box = container.querySelector<HTMLElement>(`[data-ad-slot="${SLOT_ID}"]`);
     expect(box).not.toBeNull();
-    expect(box!.getAttribute("data-ad-position")).toBe("top_of_post");
+    expect(box!.getAttribute("data-ad-position")).toBe("inline");
     expect(box!.className).toContain("widget-reklama");
   });
 
   it("błąd bazy trafia do react-query jako BŁĄD i nie wywraca strony", async () => {
     from().setResponse("ad_slots", fail("permission denied for table ad_slots", "42501"));
 
-    const { container, queryClient } = renderWithQueryClient(<AdSlotById slotId={SLOT_ID} />);
+    const { container, queryClient } = renderWithQueryClient(
+      <AdSlotById slotId={SLOT_ID} lang="pl" />,
+    );
 
     await waitFor(() =>
       expect(queryClient.getQueryState(["ad_slot", SLOT_ID])?.status).toBe("error"),
@@ -174,18 +179,68 @@ describe("odczyt slotu po ID", () => {
       "permission denied",
     );
     expect(container.querySelector("[data-ad-slot]")).toBeNull();
-    expect(screen.queryByText(HINT)).toBeNull();
+    expect(hintOf(container)).toBeNull();
   });
 
   it("slot wstrzymany albo usunięty to poprawna, pusta odpowiedź - nic się nie renderuje", async () => {
     from().setResponse("ad_slots", ok(null));
 
-    const { container, queryClient } = renderWithQueryClient(<AdSlotById slotId={SLOT_ID} />);
+    const { container, queryClient } = renderWithQueryClient(
+      <AdSlotById slotId={SLOT_ID} lang="pl" />,
+    );
 
     await waitFor(() =>
       expect(queryClient.getQueryState(["ad_slot", SLOT_ID])?.status).toBe("success"),
     );
     expect(queryClient.getQueryData(["ad_slot", SLOT_ID])).toBeNull();
     expect(container.querySelector("[data-ad-slot]")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("kierowanie i powody w kanwie", () => {
+  it("slot kierowany na kategorię pokazuje się tylko przy wpisie z tej kategorii", async () => {
+    from().setResponse("ad_slots", ok(slot({ targeting: { categorySlugs: ["energia"] } })));
+    const elsewhere = renderWithQueryClient(<AdSlotById slotId={SLOT_ID} lang="pl" />);
+    await waitFor(() =>
+      expect(elsewhere.queryClient.getQueryState(["ad_slot", SLOT_ID])?.status).toBe("success"),
+    );
+    expect(elsewhere.container).toBeEmptyDOMElement();
+    elsewhere.unmount();
+
+    renderWithQueryClient(
+      <CurrentPostProvider
+        value={{ kind: "post", categories: [{ slug: "energia", name: "Energia" }] }}
+      >
+        <AdSlotById slotId={SLOT_ID} lang="pl" />
+      </CurrentPostProvider>,
+    );
+    expect(await screen.findByAltText("Kreacja widgetu")).toBeInTheDocument();
+  });
+
+  it("slot tylko dla wersji angielskiej nie pojawia się na polskiej stronie", async () => {
+    from().setResponse("ad_slots", ok(slot({ targeting: { languages: ["en"] } })));
+    const pl = canvas(<AdSlotById slotId={SLOT_ID} lang="pl" />);
+    await waitFor(() => expect(hintOf(pl.container)).not.toBeNull());
+    pl.unmount();
+    canvas(<AdSlotById slotId={SLOT_ID} lang="en" />);
+    expect(await screen.findByAltText("Kreacja widgetu")).toBeInTheDocument();
+  });
+
+  it("kanwa odróżnia slot wstrzymany, usunięty i nieudany odczyt", async () => {
+    const reason = async (response: ReturnType<typeof ok> | ReturnType<typeof fail>) => {
+      from().setResponse("ad_slots", response);
+      const view = canvas(<AdSlotById slotId={SLOT_ID} lang="pl" />);
+      await waitFor(() => expect(hintOf(view.container)).not.toBeNull());
+      const text = hintOf(view.container)?.textContent;
+      view.unmount();
+      return text;
+    };
+    const name = "Kreacja widgetu";
+    expect(await reason(ok(slot({ status: "paused" })))).toBe(
+      i18n.t("builder.canvasHint.adSlotPaused", { name }),
+    );
+    expect(await reason(ok(null))).toBe(i18n.t("builder.canvasHint.adSlotGone"));
+    expect(await reason(fail("boom", "500"))).toBe(i18n.t("builder.canvasHint.loadFailed"));
   });
 });

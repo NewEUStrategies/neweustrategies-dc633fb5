@@ -234,7 +234,7 @@ function AdminPrograms() {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 font-medium">
                   {lang === "en" ? p.name_en : p.name_pl}
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
+                  <span className="rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
                     {KIND_LABEL[p.kind]}
                   </span>
                   {!p.is_active && (
@@ -247,10 +247,17 @@ function AdminPrograms() {
                 <Users className="mr-1 h-4 w-4" />
                 {tp("members")}
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => openEdit(p)} aria-label="edit">
+              <Button
+                className="h-7 w-7"
+                variant="ghost"
+                size="icon"
+                onClick={() => openEdit(p)}
+                aria-label="edit"
+              >
                 <Pencil className="h-4 w-4" />
               </Button>
               <Button
+                className="h-7 w-7"
                 variant="ghost"
                 size="icon"
                 onClick={() => void removeProgram(p)}

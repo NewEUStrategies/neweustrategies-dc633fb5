@@ -1,5 +1,5 @@
 -- pgTAP: listę wykluczeń e-mail zmienia administrator albo redaktor
--- (migracja 20261224100600_email_suppression_admin_or_editor.sql).
+-- (migracja 20261225100600_email_suppression_admin_or_editor.sql).
 --
 -- Defekt: email_suppression_add i email_suppression_release sprawdzały is_staff(), więc autor
 -- przywracał wysyłkę osobie, która się wypisała. Test uruchamia prawdziwe przywrócenie i sprawdza

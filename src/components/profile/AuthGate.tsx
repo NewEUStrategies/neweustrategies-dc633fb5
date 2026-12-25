@@ -3,6 +3,7 @@
 // SSR/share/back navigation), but content is gated. Uses the same emergency
 // error surface as route-level errors so the UX is consistent everywhere.
 import type { ReactNode } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { FriendlyErrorPage } from "@/components/error/FriendlyErrorPage";
 
@@ -16,6 +17,8 @@ interface AuthGateProps {
 
 export function AuthGate({ children, fallbackTitle, fallbackBody }: AuthGateProps) {
   const { session, loading } = useAuth();
+  // Serwer nie zna sesji, więc pierwszy render w przeglądarce musi pokazać to samo.
+  const hydrated = useHydrated();
 
   // SPINNER JEST TU WART TYLE, ILE TERMIN POD NIM. `loading` znaczy „NIE WIEMY,
   // czy to gość" - a na powierzchni bez serwerowego renderu treści
@@ -25,7 +28,7 @@ export function AuthGate({ children, fallbackTitle, fallbackBody }: AuthGateProp
   // przy pustym magazynie sesji odpowiedź jest natychmiastowa i bezsieciowa,
   // a wisząca odpowiedź backendu kończy się CTA logowania, nie wiecznym
   // kręcącym się kółkiem. Dowód: `components/profile/__tests__/AuthGate.test.tsx`.
-  if (loading) {
+  if (loading || !hydrated) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
         <div

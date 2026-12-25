@@ -1,7 +1,7 @@
 -- pgTAP: rejestr zgód newslettera idzie za stanem zapisu, a decyzje personelu zostawiają wpis
--- (migracje 20261224104100_newsletter_consent_log_follows_status.sql
---  20261224104200_staff_consent_grant_with_evidence.sql,
---  20261224104400_suppression_release_restores_with_evidence.sql).
+-- (migracje 20261225104100_newsletter_consent_log_follows_status.sql
+--  20261225104200_staff_consent_grant_with_evidence.sql,
+--  20261225104400_suppression_release_restores_with_evidence.sql).
 --
 -- Defekt: każdy INSERT subskrybenta - także oczekującego i wypisanego - dawał wpis „tak";
 -- „Przywróć" i zbiorcze „Zgoda: TAK" w CRM nie dawały wpisu wcale.

@@ -106,7 +106,7 @@ vi.mock("@/integrations/supabase/client", async () => {
         if (name === "vote_poll") {
           h.votes.push(args ?? {});
           return {
-            data: { visible: true, my_vote: args?.p_option_idx, total: 1, counts: [1, 0] },
+            data: { visible: true, my_vote: args?.p_option_idx, total: 1, counts: { 0: 1 } },
             error: null,
           };
         }
@@ -315,7 +315,7 @@ describe("trasa /polls - treść ankiety", () => {
   it("nie zostawia strony ankiet z wadami dostępności", async () => {
     h.userId = "user-1";
     h.results = [
-      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 5, counts: [3, 2] } },
+      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 5, counts: { 0: 3, 1: 2 } } },
     ];
     const view = await mount();
     await screen.findByRole("heading", { level: 1 });
@@ -331,7 +331,7 @@ describe("trasa /polls - anti-anchoring wyników", () => {
     // zakotwicza wybór, więc `visible=false` MUSI chować liczby, a nie
     // pokazywać zer.
     h.results = [
-      { poll_id: POLL_ID, result: { visible: false, my_vote: null, total: 0, counts: [] } },
+      { poll_id: POLL_ID, result: { visible: false, my_vote: null, total: 0, counts: {} } },
     ];
     await mount();
 
@@ -344,14 +344,16 @@ describe("trasa /polls - anti-anchoring wyników", () => {
     expect(within(card).queryByText(/\d+\s+głos/)).toBeNull();
   });
 
-  it("po odsłonięciu pokazuje sumę głosów w polskiej formie", async () => {
+  it("po odsłonięciu pokazuje rozkład i sumę głosów w polskiej formie", async () => {
     h.results = [
-      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 3, counts: [2, 1] } },
+      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 3, counts: { 0: 2, 1: 1 } } },
     ];
     await mount();
 
     const card = pollCard("Czy Europa powinna przyspieszyć rozbudowę sieci przesyłowych?");
     expect(await within(card).findByText("3 głosy")).toBeInTheDocument();
+    expect(within(card).getByText("67% · 2")).toBeInTheDocument();
+    expect(within(card).getByText("33% · 1")).toBeInTheDocument();
   });
 
   it("awaria RPC wyników NIE zabiera pytania ani opcji", async () => {
@@ -544,7 +546,7 @@ describe("trasa /polls - kanał realtime na poll_votes", () => {
     // To jest cała wartość realtime na tej trasie. Bez inwalidacji czytelnik
     // patrzy na zamrożony rozkład, a strona wygląda na zepsutą.
     h.results = [
-      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 1, counts: [1, 0] } },
+      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 1, counts: { 0: 1 } } },
     ];
     const view = await mount();
     const card = pollCard("Czy Europa powinna przyspieszyć rozbudowę sieci przesyłowych?");
@@ -552,7 +554,7 @@ describe("trasa /polls - kanał realtime na poll_votes", () => {
 
     // Nowy głos pojawia się w bazie i przychodzi kanałem.
     h.results = [
-      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 2, counts: [1, 1] } },
+      { poll_id: POLL_ID, result: { visible: true, my_vote: 0, total: 2, counts: { 0: 1, 1: 1 } } },
     ];
     rt()
       .channelByPrefix("poll-votes-")
@@ -653,7 +655,7 @@ describe("trasa /polls - dostępność grupy wyboru", () => {
     // grupa radiowa bez zaznaczenia to kontrolka, która nie mówi, co wybrano.
     h.userId = "user-1";
     h.results = [
-      { poll_id: POLL_ID, result: { visible: true, my_vote: 1, total: 1, counts: [0, 1] } },
+      { poll_id: POLL_ID, result: { visible: true, my_vote: 1, total: 1, counts: { 1: 1 } } },
     ];
     await mount();
 

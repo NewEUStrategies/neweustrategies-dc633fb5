@@ -101,7 +101,6 @@ export function LegacyNonPaymentReconcileCard() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-[6px]"
             disabled={runM.isPending || platformOnly}
             onClick={() => start("dry_run")}
           >
@@ -110,7 +109,6 @@ export function LegacyNonPaymentReconcileCard() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-[6px]"
             disabled={runM.isPending || platformOnly}
             onClick={() =>
               setConfirm({
@@ -128,7 +126,6 @@ export function LegacyNonPaymentReconcileCard() {
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-[6px]"
               disabled={runM.isPending}
               onClick={() =>
                 runM.mutate({ mode: report.mode, cursor: report.nextCursor, previous: report })

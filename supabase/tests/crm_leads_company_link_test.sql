@@ -1,5 +1,5 @@
 -- pgTAP: lead łączy się z firmą o tej samej nazwie
--- (migracja 20261224104300_crm_leads_company_link_by_name.sql).
+-- (migracja 20261225104300_crm_leads_company_link_by_name.sql).
 --
 -- Defekt: leady z nazwą firmy identyczną jak rekord w /admin/companies nie miały `company_id`,
 -- więc każda firma pokazywała 0 leadów.

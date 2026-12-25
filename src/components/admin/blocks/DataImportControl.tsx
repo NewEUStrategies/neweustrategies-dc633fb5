@@ -176,7 +176,7 @@ export function DataImportControl({ onRows, hint, className, preview, countryInd
                 <button
                   key={s.name}
                   type="button"
-                  className="rounded border border-border bg-background px-2 py-1 text-[11px] hover:bg-muted"
+                  className="rounded-[6px] border border-border bg-background px-2 py-1 text-[11px] hover:bg-muted"
                   onClick={() => {
                     zListyArkuszy.current = preview !== undefined;
                     zastosuj(s, stan.problems);

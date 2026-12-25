@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { BLOCK_SPECS, BLOCK_LIST, IMPLEMENTED_BLOCKS, type BlockSpec } from "@/lib/blocks/registry";
+import {
+  BLOCK_LIST,
+  BLOCK_SPECS,
+  IMPLEMENTED_BLOCKS,
+  RETIRED_BLOCKS,
+  type BlockSpec,
+} from "@/lib/blocks/registry";
 import { isBlocksDoc } from "@/lib/blocks/schema";
 import type { BlockType } from "@/lib/blocks/types";
+import { ELEMENT_CATEGORIES } from "@/lib/content-model/elementCategories";
 
 // Rejestr bloków to katalog ~100 wpisów, z których KAŻDY niesie własną fabrykę
 // `create()`. Do tej pory żadna z nich nie była wywołana w teście (18,8%
@@ -21,10 +28,9 @@ describe("BLOCK_SPECS - kontrakt katalogu", () => {
   it.each(ENTRIES)("wpis %s ma spójne metadane", (key, spec) => {
     expect(spec.type).toBe(key);
     expect(spec.label.length).toBeGreaterThan(0);
-    expect(spec.description.length).toBeGreaterThan(0);
     expect(spec.icon).toBeTruthy();
-    expect(typeof spec.category).toBe("string");
-    expect(spec.category.length).toBeGreaterThan(0);
+    // Kategoria spoza wspólnego słownika = blok niewidoczny w bibliotece.
+    expect(ELEMENT_CATEGORIES).toContain(spec.category);
   });
 
   it.each(ENTRIES)("fabryka %s produkuje blok własnego typu ze świeżym id", (key, spec) => {
@@ -57,10 +63,10 @@ describe("IMPLEMENTED_BLOCKS", () => {
     expect(missing, `typy bez wpisu w BLOCK_SPECS: ${missing.join(", ")}`).toEqual([]);
   });
 
-  it("każdy wpis katalogu jest zadeklarowany jako zaimplementowany", () => {
-    const listed = new Set<string>(IMPLEMENTED_BLOCKS);
-    const extra = ENTRIES.map(([k]) => k).filter((k) => !listed.has(k));
-    expect(extra, `wpisy katalogu poza IMPLEMENTED_BLOCKS: ${extra.join(", ")}`).toEqual([]);
+  it("biblioteka proponuje każdy blok oprócz wycofanych", () => {
+    const offered = new Set<string>(IMPLEMENTED_BLOCKS);
+    const missing = ENTRIES.map(([k]) => k).filter((k) => !offered.has(k));
+    expect(missing).toEqual([...RETIRED_BLOCKS]);
   });
 
   it("lista nie ma duplikatów", () => {

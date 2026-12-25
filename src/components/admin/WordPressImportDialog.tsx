@@ -507,7 +507,7 @@ export function WordPressImportDialog({ trigger }: { trigger: React.ReactNode })
                                         slugOverride: e.target.value.trim() || undefined,
                                       })
                                     }
-                                    className="h-7 w-32 text-xs"
+                                    className="w-32 text-xs"
                                     disabled={isMain}
                                   />
                                 </td>

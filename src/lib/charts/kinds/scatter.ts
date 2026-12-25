@@ -1264,3 +1264,21 @@ export function scatterTable(model: ScatterModel): ScatterTable {
     },
   };
 }
+
+/**
+ * R2 do wypisania: obcięte W DÓŁ na drugim miejscu, więc jedynka na ekranie
+ * znaczy dokładnie jedynkę w liczbie.
+ *
+ * `formatChartValue` zaokrągla do dwóch miejsc, czyli dopasowanie 0,997
+ * wypisuje jako "1" - a "R2 = 1" czyta się jako doskonałe wyjaśnienie
+ * zmienności, którego dane nie dają. To jest ten sam defekt, dla którego suma
+ * kontrolna udziałów tarczy dostała własne zaokrąglenie
+ * (`formatPercentPoints`): przy komunikacie, którego cała treść jest
+ * porównaniem z granicą, zaokrąglenie w stronę granicy zaciera to, co
+ * komunikat miał pokazać. Obcinamy tylko poniżej jedynki - R2 równe 1 (dane
+ * leżące dokładnie na prostej) zostaje jedynką, bo wtedy jest prawdą.
+ */
+export function r2ToDisplay(r2: number): number {
+  if (!Number.isFinite(r2)) return 0;
+  return r2 >= 1 ? 1 : Math.floor(r2 * 100) / 100;
+}

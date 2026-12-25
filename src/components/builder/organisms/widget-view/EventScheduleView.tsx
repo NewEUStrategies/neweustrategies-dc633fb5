@@ -5,13 +5,19 @@
 // (userId -> speaker_profiles/CRM przez RPC get_public_speakers); klik na
 // prelegenta z profilem otwiera SpeakerProfileDialog. i18n PL/EN, dark/light
 // przez tokeny, 6px rounding, akcent przez --speakers-accent.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { useTranslation } from "react-i18next";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { tileGrid } from "@/lib/content-model/tileGrid";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl, safeUrl } from "@/lib/sanitizePure";
 import { Clock, MapPin, ShieldCheck } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { asNum } from "@/lib/content-model/contentValue";
 import {
   collectProfileSpeakerIds,
   dayLabel,
@@ -23,12 +29,13 @@ import {
   type ScheduleSpeakerRef,
 } from "@/lib/events/schedule";
 import { speakersByIdsQueryOptions, type PublicSpeakerRow } from "@/lib/builder/speakersQuery";
+import { isAccountPhoto } from "@/lib/media/publicUrl";
 import { SpeakerChip } from "@/components/events/SpeakerChip";
 import {
   SpeakerProfileDialog,
   type SpeakerDialogFallback,
 } from "@/components/events/SpeakerProfileDialog";
-import { getBool, getNum, getStr, type Lang } from "./frame";
+import { getBool, getStr, type Lang } from "./frame";
 
 interface ResolvedSpeaker {
   key: string;
@@ -69,7 +76,10 @@ function resolveSessionSpeaker(
     userId: ref.userId,
     name: profile?.display_name || ref.name,
     role: profileRole || manualRole,
-    photo: profile?.avatar_url || safeImageUrl(ref.photo) || null,
+    photo:
+      profile?.avatar_url ||
+      (isAccountPhoto(ref.photo, ref.userId) ? null : safeImageUrl(ref.photo)) ||
+      null,
     isExpert: profile?.is_expert === true,
   };
 }
@@ -90,7 +100,7 @@ function SessionCard({
   const title = sessionText(session, "title", lang);
   const description = sessionText(session, "description", lang);
   const timeRange = formatTimeRange(session.timeStart, session.timeEnd);
-  const href = session.href ? safeUrl(session.href, "") : "";
+  const href = realHref(session.href);
   const isBreak = session.kind === "break";
   const speakers = session.speakers.map((ref) =>
     resolveSessionSpeaker(ref, ref.userId ? speakerById.get(ref.userId) : undefined, lang),
@@ -118,7 +128,7 @@ function SessionCard({
           : "border-border/60 bg-card hover:border-[color:var(--speakers-accent,var(--brand))]/40")
       }
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-stretch gap-2">
         {timeRange && (
           <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))]/10 px-2.5 py-1 text-xs font-semibold text-brand-ink">
             <Clock aria-hidden className="h-3.5 w-3.5" />
@@ -241,16 +251,23 @@ function DayTab({
   );
 }
 
-export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventScheduleView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
+  const { t } = useTranslation();
   const days = useMemo(() => parseScheduleDays(c), [c]);
   const profileIds = useMemo(() => collectProfileSpeakerIds(days), [days]);
   const showDayTabs = getBool(c, "showDayTabs", true) && days.length > 1;
   const openProfile = getBool(c, "openProfile", true);
-  const columnsRaw = getNum(c, "columns", 2);
-  const columns: 1 | 2 = columnsRaw <= 1 ? 1 : 2;
+  const columns: 1 | 2 = asNum(c.columns, 2) <= 1 ? 1 : 2;
   const heading = locStr(c, "heading", lang);
   const intro = locStr(c, "intro", lang);
-  const accent = getStr(c, "accentColor");
 
   const [activeDayId, setActiveDayId] = useState<string>("");
   const activeDay = days.find((d) => d.id === activeDayId) ?? (days.length > 0 ? days[0] : null);
@@ -270,23 +287,11 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
     fallback: SpeakerDialogFallback;
   } | null>(null);
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   if (days.length === 0) {
-    return (
-      <section className="cms-event-schedule">
-        <p className="rounded-[6px] border border-dashed border-border/70 p-10 text-center text-sm text-muted-foreground">
-          {lang === "pl"
-            ? "Dodaj dni i sesje agendy w panelu widgetu."
-            : "Add schedule days and sessions in the widget panel."}
-        </p>
-      </section>
-    );
+    return <CanvasHint>{t("builder.eventHints.schedule")}</CanvasHint>;
   }
-
-  const gridClass = columns === 1 ? "" : "md:grid-cols-2";
 
   return (
     <section className="cms-event-schedule space-y-6" style={accentStyle}>
@@ -296,6 +301,11 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
           {intro ? <p className="max-w-2xl text-sm text-muted-foreground">{intro}</p> : null}
         </header>
       )}
+
+      {/* Prelegenci zostaja z zapisanym imieniem; tylko redaktor wie o bledzie. */}
+      {speakersQ.isError && !speakersQ.data ? (
+        <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>
+      ) : null}
 
       {showDayTabs && (
         <div
@@ -330,7 +340,8 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
             </h3>
           )}
           <div
-            className={`grid animate-in fade-in-0 duration-200 grid-cols-1 gap-4 sm:gap-5 ${gridClass}`}
+            {...tileGrid(columns, 240)}
+            className="grid animate-in fade-in-0 duration-200 gap-4 sm:gap-5"
           >
             {day.sessions.map((session) => (
               <SessionCard

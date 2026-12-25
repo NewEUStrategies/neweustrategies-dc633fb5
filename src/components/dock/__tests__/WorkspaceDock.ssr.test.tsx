@@ -42,7 +42,7 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useRouterState: <T,>({ select }: { select: (state: unknown) => T }): T =>
-    select({ location: { pathname: h.pathname } }),
+    select({ location: { pathname: h.pathname, search: {} } }),
   useNavigate: () => () => Promise.resolve(),
 }));
 
@@ -78,6 +78,7 @@ vi.mock("@/lib/chat/useIncomingChatToasts", () => ({
   useIncomingChatToasts: () => {},
   dismissIncomingChatToast: () => {},
 }));
+vi.mock("@/lib/chat/useConversations", () => ({ useChatListRealtime: () => {} }));
 vi.mock("@/lib/notifications/preferencesQuery", () => ({
   useNotificationPreferences: () => ({ data: undefined, isError: false }),
 }));

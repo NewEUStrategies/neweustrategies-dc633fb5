@@ -136,10 +136,11 @@ function RedemptionsPage() {
         </div>
         <Button
           variant="outline"
-          className="h-10 rounded-[6px]"
+          className="h-10"
           onClick={() => exportCsv.mutate()}
           disabled={failed || exportCsv.isPending}
         >
+          {" "}
           {exportCsv.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (

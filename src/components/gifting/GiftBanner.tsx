@@ -62,7 +62,7 @@ export function GiftBanner({ variant }: Props) {
       </div>
       <Link
         to="/pricing"
-        className="shrink-0 inline-flex items-center justify-center h-8 px-3 rounded-[5px] border border-border bg-background text-[12px] font-semibold text-foreground hover:bg-muted hover:text-brand transition-colors"
+        className="shrink-0 inline-flex items-center justify-center h-8 px-3 rounded-[6px] border border-border bg-background text-[12px] font-semibold text-foreground hover:bg-muted hover:text-brand transition-colors"
       >
         {t("gifting.banner.cta")}
       </Link>

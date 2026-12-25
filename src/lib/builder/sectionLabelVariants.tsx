@@ -3,6 +3,9 @@
 import * as React from "react";
 import { AppLink } from "@/components/atoms/AppLink";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
+import { linkHref } from "@/lib/content/linkAddress";
+import { asBool } from "@/lib/content-model/contentValue";
+import { besideText } from "@/lib/content-model/tileGrid";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import type { WidgetNode } from "@/lib/builder/types";
 
@@ -31,48 +34,39 @@ export type SectionLabelVariant =
   | "kinetic-signal-notch";
 
 export const SECTION_LABEL_VARIANTS: { value: SectionLabelVariant; label: string }[] = [
-  { value: "left-bar", label: "01 - Pionowy pasek" },
-  { value: "left-border", label: "02 - Lewa krawędź" },
-  { value: "small-corners", label: "04 - Narożniki" },
-  { value: "only-text", label: "05 - Tylko tekst" },
-  { value: "badge-filled", label: "06 - Etykieta pełna" },
-  { value: "centered-rule", label: "07 - Wycentrowany z linią (np. Poznaj nasze raporty)" },
-  {
-    value: "centered-short-rule",
-    label: "08 - Wycentrowany z krótkimi liniami (np. Materiały partnerów)",
-  },
-  { value: "filled-bar", label: "09 - Pełny pasek (np. Najnowszy raport)" },
-  {
-    value: "centered-underline",
-    label: "10 - Wycentrowany z podkreśleniem (np. Poznaj nasze raporty)",
-  },
-  { value: "slanted-ribbon-rule", label: "11 - Wstęga ze spadem i linią (np. Najnowszy raport)" },
-  { value: "double-rule-centered", label: "12 - Subtelne linie (np. Wywiady | Podcasty)" },
-  { value: "editorial-index", label: "13 - Editorial Index (numer + tytuł, styl FT Lex)" },
-  { value: "double-deck-masthead", label: "14 - Double-Deck Masthead (kategoria nad tytułem)" },
-  { value: "bracket-label", label: "15 - Bracket Label (tytuł w nawiasach + linia)" },
-  { value: "kicker-tag-rule", label: "16 - Kicker Tag (tag kategorii + linia do akcji)" },
-  { value: "stacked-serif-lede", label: "17 - Stacked Serif Lede (tytuł + podtytuł)" },
-  { value: "dotted-leader", label: "18 - Dotted Leader (kropkowana linia do akcji)" },
-  { value: "numbered-rail", label: "19 - Numbered Rail (duża cyfra w tle)" },
-  { value: "split-rule-duo", label: "20 - Split Rule Duo (dwie etykiety z kreską)" },
-  { value: "ticker-strip", label: "21 - Ticker Strip (pasek z pulsującą kropką)" },
-  { value: "underline-sweep", label: "22 - Underline Sweep (animowane podkreślenie 2px)" },
-  {
-    value: "kinetic-signal-notch",
-    label: "23 - Kinetic Signal Notch (sygnał trzech pasków + animowana akcja)",
-  },
+  { value: "kinetic-signal-notch", label: "Kinetic Signal Notch" },
+  { value: "left-bar", label: "Pionowy pasek" },
+  { value: "left-border", label: "Lewa krawędź" },
+  { value: "small-corners", label: "Narożniki" },
+  { value: "only-text", label: "Tylko tekst" },
+  { value: "badge-filled", label: "Pełne tło" },
+  { value: "centered-rule", label: "Na środku, z linią" },
+  { value: "centered-short-rule", label: "Na środku, z krótkimi liniami" },
+  { value: "filled-bar", label: "Pełny pasek" },
+  { value: "centered-underline", label: "Na środku, z podkreśleniem" },
+  { value: "slanted-ribbon-rule", label: "Ukośna wstęga z linią" },
+  { value: "double-rule-centered", label: "Między dwiema liniami" },
+  { value: "editorial-index", label: "Numer i tytuł" },
+  { value: "double-deck-masthead", label: "Kategoria nad tytułem" },
+  { value: "bracket-label", label: "Tytuł w nawiasach" },
+  { value: "kicker-tag-rule", label: "Kategoria w ramce" },
+  { value: "stacked-serif-lede", label: "Tytuł z podtytułem" },
+  { value: "dotted-leader", label: "Kropki do linku" },
+  { value: "numbered-rail", label: "Duży numer" },
+  { value: "split-rule-duo", label: "Dwie etykiety z kreską" },
+  { value: "ticker-strip", label: "Pasek z pulsującą kropką" },
+  { value: "underline-sweep", label: "Animowane podkreślenie" },
 ];
 
 // ---- Typografia konfigurowalna (numer / kategoria / tytuł) ----
 export type SectionLabelFont = "inherit" | "display" | "serif" | "sans" | "mono";
 
 export const SECTION_LABEL_FONTS: { value: SectionLabelFont; label: string }[] = [
-  { value: "inherit", label: "Domyślna" },
-  { value: "display", label: "Display (Red Hat Display)" },
-  { value: "serif", label: "Serif (redakcyjna)" },
-  { value: "sans", label: "Sans" },
-  { value: "mono", label: "Mono" },
+  { value: "inherit", label: "z wariantu" },
+  { value: "display", label: "nagłówkowy" },
+  { value: "sans", label: "bezszeryfowy" },
+  { value: "serif", label: "szeryfowy" },
+  { value: "mono", label: "o stałej szerokości znaków" },
 ];
 
 export function resolveFontFamily(font?: string): string | undefined {
@@ -93,10 +87,10 @@ export function resolveFontFamily(font?: string): string | undefined {
 export type SectionLabelArrow = "arrow" | "chevron" | "long" | "none";
 
 export const SECTION_LABEL_ARROWS: { value: SectionLabelArrow; label: string }[] = [
-  { value: "arrow", label: "Strzałka ↗" },
-  { value: "chevron", label: "Chevron ›" },
-  { value: "long", label: "Długa strzałka ⟶" },
-  { value: "none", label: "Bez strzałki" },
+  { value: "arrow", label: "ukośna ↗" },
+  { value: "chevron", label: "kątowa ›" },
+  { value: "long", label: "długa ⟶" },
+  { value: "none", label: "brak" },
 ];
 
 export function arrowGlyph(kind?: string): string {
@@ -255,13 +249,9 @@ export function readSectionLabelProps(
     const v = c[k];
     return typeof v === "string" ? v : "";
   };
-  const bool = (k: string, dflt: boolean): boolean => {
-    const v = c[k];
-    return typeof v === "boolean" ? v : dflt;
-  };
   const label = str(`label_${lang}`) || str("label_pl") || opts.labelFallback || "Sekcja";
   const actionRaw = str(`action_${lang}`) || str("action_pl") || opts.actionFallback || "";
-  const href = str("href");
+  const href = linkHref(c.href);
   const variant = (str("variant") || "kinetic-signal-notch") as SectionLabelVariant;
   const customAccent = str("accentColor");
   const colorBase = customAccent || str("color") || "brand";
@@ -273,7 +263,7 @@ export function readSectionLabelProps(
         : resolveAccentColor(
             opts.theme === "dark" ? autoInvertColor(colorBase, "dark") : colorBase,
           );
-  const showAction = bool("showAction", true);
+  const showAction = asBool(c.showAction, true);
   return {
     label,
     action: showAction && actionRaw ? actionRaw : undefined,
@@ -289,7 +279,7 @@ export function readSectionLabelProps(
     // Kinetic Signal Notch (23) nie ma podkreślenia pod etykietą: linia pod
     // rzędem jest wyłączona dopóki ktoś nie włączy „Pokaż linię" w panelu.
     // Pozostałe warianty zachowują dotychczasowy domysł (linia włączona).
-    showRule: bool("showRule", variant !== "kinetic-signal-notch"),
+    showRule: asBool(c.showRule, variant !== "kinetic-signal-notch"),
     numberFont: str("numberFont") || undefined,
     numberSize: str("numberSize") || undefined,
     categoryFont: str("categoryFont") || undefined,
@@ -386,11 +376,16 @@ export function SectionLabelRender({
   // so each section-label sits flush with its slot - no per-variant mb-* that
   // would double the spacing on top of the column gap.
   const wrapperBase = isSm ? "mb-1" : "";
+  // Wiersz, który nie mieści się w kolumnie, schodzi do kolejnej linii zamiast
+  // ucinać tytuł. Miniatura w panelu ma zawsze jedną linię.
+  const wraps = isSm ? "" : "flex-wrap";
+  const titleFit = isSm ? "truncate" : "break-words";
 
   const glyph = arrowGlyph(arrow);
   // Odstępy konfigurowalne; wartości domyślne trzymają kompaktowy rytm.
   const gapXPx = gapX || (isSm ? "6px" : "16px");
   const gapYPx = gapY || (isSm ? "2px" : "6px");
+  const rowGap = `6px ${gapXPx}`;
   const titleFamily = resolveFontFamily(titleFont);
 
   const labelStyle: React.CSSProperties = {};
@@ -509,9 +504,11 @@ export function SectionLabelRender({
       const cutW = isSm ? 10 : 22;
       const padR = isSm ? 14 : 32;
       return (
-        <div className={`flex items-stretch justify-between gap-2 w-full min-w-0 ${wrapperBase}`}>
+        <div
+          className={`flex ${wraps} items-stretch justify-between gap-2 w-full min-w-0 ${wrapperBase}`}
+        >
           <Wrap
-            className={`${isSm ? "inline-flex items-center pl-2 py-0.5 text-[9px]" : "inline-flex items-center pl-4 py-2 font-display text-xs sm:text-sm"} font-bold uppercase tracking-wider min-w-0 max-w-[80%]`}
+            className={`${isSm ? "inline-flex items-center pl-2 py-0.5 text-[9px] max-w-[80%]" : "inline-flex items-center pl-4 py-2 font-display text-xs sm:text-sm"} font-bold uppercase tracking-wider min-w-0`}
             style={{
               background: accent,
               color: labelColor || contrastOn(accent),
@@ -555,8 +552,8 @@ export function SectionLabelRender({
         <div className={`${wrapperBase} ${padY} text-center w-full min-w-0`}>
           <div className="flex items-center justify-center gap-3 min-w-0">
             <span
-              className={`${isSm ? "inline-block h-[2px] w-4" : "inline-block h-[2px] w-6 sm:w-10"} shrink-0`}
-              style={{ background: accent }}
+              className={isSm ? "inline-block h-[2px] w-4" : "inline-block h-[2px] w-6 sm:w-10"}
+              style={{ background: accent, flexShrink: isSm ? 0 : 999 }}
             />
             <Title
               data-title-root
@@ -566,8 +563,8 @@ export function SectionLabelRender({
               {label}
             </Title>
             <span
-              className={`${isSm ? "inline-block h-[2px] w-4" : "inline-block h-[2px] w-6 sm:w-10"} shrink-0`}
-              style={{ background: accent }}
+              className={isSm ? "inline-block h-[2px] w-4" : "inline-block h-[2px] w-6 sm:w-10"}
+              style={{ background: accent, flexShrink: isSm ? 0 : 999 }}
             />
           </div>
           {ActionEl && (
@@ -593,13 +590,16 @@ export function SectionLabelRender({
         : "text-xs sm:text-sm font-medium hover:opacity-80 transition shrink-0";
       return (
         <div
-          className={`${wrapperBase} flex items-center justify-between gap-2 w-full min-w-0 ${padCls}`}
+          className={`${wrapperBase} flex ${wraps} items-center justify-between gap-2 w-full min-w-0 ${padCls}`}
           style={{ background: accent, color: fg }}
         >
           <Title
             data-title-root
-            className={`${labelCls} min-w-0 flex-1${sl}`}
-            style={labelSize && !isSm ? { fontSize: labelSize } : undefined}
+            className={`${labelCls} min-w-0${sl}`}
+            style={{
+              ...(isSm ? { flex: 1 } : besideText("8rem")),
+              ...(labelSize && !isSm ? { fontSize: labelSize } : {}),
+            }}
           >
             {label}
           </Title>
@@ -662,7 +662,11 @@ export function SectionLabelRender({
         : "text-[11px] sm:text-xs font-medium text-foreground/80 hover:opacity-80 transition";
       return (
         <div className={`${wrapperBase} w-full min-w-0`}>
-          <div className="relative flex items-center gap-2 w-full min-w-0 overflow-visible">
+          {/* W wąskiej kolumnie akcja wchodzi nad wstęgę, bo wstęga ma stać na linii. */}
+          <div
+            className="relative flex items-center gap-2 w-full min-w-0 overflow-visible"
+            style={isSm ? undefined : { flexWrap: "wrap-reverse" }}
+          >
             <Wrap
               className={`relative z-10 inline-flex items-center flex-none max-w-full ${ribbonPadX} ${ribbonPadY} ${labelCls}`}
               style={{
@@ -777,7 +781,7 @@ export function SectionLabelRender({
 
       return (
         <div className={`${wrapperBase} w-full min-w-0 ${padY}`}>
-          <div className="flex items-center min-w-0" style={{ gap: gapXPx }}>
+          <div className={`flex ${wraps} items-center min-w-0`} style={{ gap: rowGap }}>
             <span
               aria-hidden
               className={`${isSm ? "text-[18px]" : "text-4xl sm:text-6xl"} tabular-nums shrink-0`}
@@ -785,18 +789,24 @@ export function SectionLabelRender({
             >
               {num}
             </span>
-            <span
-              aria-hidden
-              className="shrink-0 self-stretch"
-              style={{ width: 1, background: "currentColor", opacity: 0.18 }}
-            />
-            <Title
-              data-title-root
-              className={`${titleCls} min-w-0 break-words${sl}`}
-              style={titleStyle}
+            {/* Kreska stoi przy tytule, więc schodzi razem z nim pod numer. */}
+            <Wrap
+              className="flex min-w-0 items-center self-stretch"
+              style={{ gap: gapXPx, ...(isSm ? {} : besideText("11rem")) }}
             >
-              {label}
-            </Title>
+              <span
+                aria-hidden
+                className="shrink-0 self-stretch"
+                style={{ width: 1, background: "currentColor", opacity: 0.18 }}
+              />
+              <Title
+                data-title-root
+                className={`${titleCls} min-w-0 break-words${sl}`}
+                style={titleStyle}
+              >
+                {label}
+              </Title>
+            </Wrap>
             {ActionEl && <span className="ml-auto shrink-0 pl-2">{ActionEl}</span>}
           </div>
           {showRule && (
@@ -922,7 +932,7 @@ export function SectionLabelRender({
         : "font-display text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.13em]";
       return (
         <div className={`${wrapperBase} w-full min-w-0 ${padY}`}>
-          <div className="flex items-center min-w-0" style={{ gap: gapXPx }}>
+          <div className={`flex ${wraps} items-center min-w-0`} style={{ gap: rowGap }}>
             {tag && (
               <span
                 className={`${isSm ? "px-1 py-[2px] text-[7px]" : "px-2 py-[5px] text-[10px]"} font-bold uppercase tracking-[0.16em] shrink-0`}
@@ -933,7 +943,7 @@ export function SectionLabelRender({
             )}
             <Title
               data-title-root
-              className={`${titleCls} min-w-0 shrink truncate${sl}`}
+              className={`${titleCls} min-w-0 shrink ${titleFit}${sl}`}
               style={labelStyle}
             >
               {label}
@@ -1020,23 +1030,28 @@ export function SectionLabelRender({
       const dotGap = isSm ? 4 : 6;
       return (
         <div className={`${wrapperBase} w-full min-w-0 ${padY}`}>
-          <div className="flex items-baseline min-w-0" style={{ gap: gapXPx }}>
-            {indexNumber && (
-              <span
-                aria-hidden
-                className={`${isSm ? "text-[8px]" : "text-[11px]"} tabular-nums font-bold shrink-0`}
-                style={{ color: accent, ...(numberSize && !isSm ? { fontSize: numberSize } : {}) }}
+          <div className={`flex ${wraps} items-baseline min-w-0`} style={{ gap: rowGap }}>
+            <Wrap className="flex min-w-0 items-baseline" style={{ gap: gapXPx }}>
+              {indexNumber && (
+                <span
+                  aria-hidden
+                  className={`${isSm ? "text-[8px]" : "text-[11px]"} tabular-nums font-bold shrink-0`}
+                  style={{
+                    color: accent,
+                    ...(numberSize && !isSm ? { fontSize: numberSize } : {}),
+                  }}
+                >
+                  {indexNumber}
+                </span>
+              )}
+              <Title
+                data-title-root
+                className={`${textCls} min-w-0 ${titleFit}${sl}`}
+                style={labelStyle}
               >
-                {indexNumber}
-              </span>
-            )}
-            <Title
-              data-title-root
-              className={`${textCls} min-w-0 shrink truncate${sl}`}
-              style={labelStyle}
-            >
-              {label}
-            </Title>
+                {label}
+              </Title>
+            </Wrap>
             <span
               aria-hidden
               className="flex-1 min-w-[16px] self-center"
@@ -1073,8 +1088,11 @@ export function SectionLabelRender({
               className="shrink-0 self-stretch"
               style={{ width: isSm ? 2 : 3, background: accent }}
             />
-            <div className="flex min-w-0 flex-1 items-center" style={{ gap: gapXPx }}>
-              <div className="min-w-0 flex-1">
+            <div
+              className={`flex ${wraps} min-w-0 flex-1 items-center justify-between`}
+              style={{ gap: rowGap }}
+            >
+              <div className="min-w-0" style={isSm ? { flex: 1 } : besideText("9rem")}>
                 <div
                   aria-hidden
                   className={`${isSm ? "text-[7px]" : "text-[10px]"} font-bold uppercase tracking-[0.22em] tabular-nums`}
@@ -1119,29 +1137,29 @@ export function SectionLabelRender({
       if (!isSm && categorySize) secondStyle.fontSize = categorySize;
       return (
         <div className={`${wrapperBase} w-full min-w-0 ${padY}`}>
-          <div className="flex items-center min-w-0" style={{ gap: gapXPx }}>
-            <Wrap className="inline-flex items-center min-w-0" style={{ gap: gapXPx }}>
+          <div className={`flex ${wraps} items-center min-w-0`} style={{ gap: rowGap }}>
+            <Wrap className={`inline-flex ${wraps} items-center min-w-0`} style={{ gap: rowGap }}>
               <Title
                 data-title-root
-                className={`${textCls} min-w-0 truncate${sl}`}
+                className={`${textCls} min-w-0 ${titleFit}${sl}`}
                 style={labelStyle}
               >
                 {label}
               </Title>
               {second && (
-                <>
+                <span className="inline-flex min-w-0 items-center" style={{ gap: gapXPx }}>
                   <span
                     aria-hidden
                     className={`${isSm ? "h-2.5" : "h-3.5"} shrink-0`}
                     style={{ width: 2, background: accent }}
                   />
                   <span
-                    className={`${textCls} min-w-0 truncate text-muted-foreground`}
+                    className={`${textCls} min-w-0 ${titleFit} text-muted-foreground`}
                     style={secondStyle}
                   >
                     {second}
                   </span>
-                </>
+                </span>
               )}
             </Wrap>
             {showRule && (
@@ -1164,7 +1182,7 @@ export function SectionLabelRender({
       const dot = isSm ? 5 : 7;
       return (
         <div
-          className={`${wrapperBase} flex items-center justify-between w-full min-w-0 ${stripCls}`}
+          className={`${wrapperBase} flex ${wraps} items-center justify-between w-full min-w-0 ${stripCls}`}
           style={{
             background: `linear-gradient(to right, color-mix(in oklab, ${accent} 16%, transparent), transparent)`,
             borderLeft: `${isSm ? 2 : 3}px solid ${accent}`,
@@ -1174,7 +1192,7 @@ export function SectionLabelRender({
             <TickerStripPulse accent={accent} dot={dot} />
             <Title
               data-title-root
-              className={`${isSm ? "text-[9px]" : "text-[11px] sm:text-xs"} font-bold uppercase tracking-[0.2em] min-w-0 truncate${sl}`}
+              className={`${isSm ? "text-[9px]" : "text-[11px] sm:text-xs"} font-bold uppercase tracking-[0.2em] min-w-0 ${titleFit}${sl}`}
               style={{ color: accent, ...labelStyle }}
             >
               {label}
@@ -1356,7 +1374,7 @@ export function SectionLabelRender({
             </span>
             <Title
               data-title-root
-              className={`${titleCls} min-w-0 whitespace-nowrap${sl}`}
+              className={`${titleCls} shrink-0 whitespace-nowrap${sl}`}
               style={labelStyle}
             >
               {label}

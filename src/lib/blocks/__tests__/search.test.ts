@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseSlashQuery, searchBlockSpecs } from "@/lib/blocks/search";
-import type { BlockType } from "@/lib/blocks/types";
-
-const label = (type: BlockType): string => (type === "heading" ? "Nagłówek" : type);
+import { parseSlashQuery } from "@/lib/blocks/search";
 
 describe("parseSlashQuery", () => {
   it("extracts the query after a leading slash", () => {
@@ -20,18 +17,5 @@ describe("parseSlashQuery", () => {
 
   it("normalizes non-breaking spaces before matching", () => {
     expect(parseSlashQuery("/nag x")).toBeNull();
-  });
-});
-
-describe("searchBlockSpecs", () => {
-  it("returns all implemented blocks for an empty query", () => {
-    expect(searchBlockSpecs("", label).length).toBeGreaterThan(50);
-  });
-
-  it("matches by i18n label, type and description (case-insensitive)", () => {
-    const byLabel = searchBlockSpecs("nagłó", label);
-    expect(byLabel.map((s) => s.type)).toContain("heading");
-    const byType = searchBlockSpecs("PARAGRAPH", label);
-    expect(byType.map((s) => s.type)).toContain("paragraph");
   });
 });

@@ -96,14 +96,14 @@ export function CareerRoleDialog({
           <Button
             variant="outline"
             size="sm"
-            className="h-9 rounded-[6px] px-4 text-xs font-medium"
+            className="h-9 px-4 text-xs font-medium"
             onClick={() => onOpenChange(false)}
           >
             {t("careers.roles.dialog.close")}
           </Button>
           <Button
             size="sm"
-            className="group/cta h-9 gap-2 rounded-[6px] px-4 text-xs font-semibold"
+            className="group/cta h-9 gap-2 px-4 text-xs font-semibold"
             onClick={() => {
               onOpenChange(false);
               onApply(role.id);

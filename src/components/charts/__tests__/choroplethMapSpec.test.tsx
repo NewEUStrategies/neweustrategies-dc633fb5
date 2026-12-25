@@ -458,8 +458,8 @@ describe("pusty zestaw, domena i motyw", () => {
     expect(container.querySelector("figure")).not.toBeNull();
     expect(within(container.querySelector("figcaption") as HTMLElement).getByText("Pusta mapa"));
     const pudlo = container.querySelector<HTMLElement>(".neh-map-empty");
-    // 720 * 825/960 = 618,75 -> 619 - ta sama wysokość, co mapa z danymi.
-    expect(pudlo?.style.height).toBe("619px");
+    // 960 / 825 - ta sama proporcja, co mapa z danymi.
+    expect(Number.parseFloat(pudlo?.style.aspectRatio ?? "")).toBeCloseTo(960 / 825, 3);
     expect(container.querySelector(".skeleton-shimmer")).toBeNull();
   });
 

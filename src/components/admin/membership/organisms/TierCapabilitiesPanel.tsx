@@ -125,7 +125,7 @@ export function TierCapabilitiesPanel({
           <p className="text-[10px] text-muted-foreground">{tc("advanced.hint")}</p>
           <Input
             aria-label={tc("advanced.heading")}
-            className="h-9 rounded-[6px] text-xs"
+            className="rounded-[6px] text-xs"
             value={value}
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}

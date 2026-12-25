@@ -12,7 +12,7 @@ import { uploadCustomFont } from "@/lib/theme/customFontUpload";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UploadArea } from "@/components/ui/upload-area";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 
 interface Props {
   value: CustomFont[];

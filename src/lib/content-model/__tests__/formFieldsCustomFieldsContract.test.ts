@@ -186,9 +186,15 @@ describe("collectCustomValues - wartości z FormData", () => {
     expect(collectCustomValues(fields, fd)).toEqual({ firma: "ACME", zgoda: "1" });
   });
 
-  it("checkbox z wartością inną niż 'on' (manipulacja) liczy się jako niezaznaczony", () => {
+  it("checkbox platformy wysyła '1' z ukrytego pola i też liczy się jako zaznaczony", () => {
     const fd = new FormData();
     fd.set("custom_zgoda", "1");
+    expect(collectCustomValues(fields, fd)).toEqual({ zgoda: "1" });
+  });
+
+  it("checkbox z inną wartością (manipulacja) liczy się jako niezaznaczony", () => {
+    const fd = new FormData();
+    fd.set("custom_zgoda", "tak");
     expect(collectCustomValues(fields, fd)).toEqual({});
   });
 

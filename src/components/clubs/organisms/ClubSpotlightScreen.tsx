@@ -140,7 +140,7 @@ function PinForm({ clubId }: { clubId: string }) {
       <Button
         type="button"
         size="sm"
-        className="mt-3 rounded-lg"
+        className="mt-3"
         disabled={!ready || pin.isPending}
         onClick={() =>
           pin.mutate(
@@ -263,7 +263,7 @@ export function ClubSpotlightScreen({
                   showLabel
                 />
                 {current.profile_slug !== null ? (
-                  <Button asChild variant="outline" size="sm" className="rounded-lg">
+                  <Button asChild variant="outline" size="sm">
                     <Link to="/people/$slug" params={{ slug: current.profile_slug }}>
                       {t("club.network.spotlight.openProfile")}
                     </Link>
@@ -335,7 +335,7 @@ export function ClubSpotlightScreen({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 shrink-0 rounded-lg text-muted-foreground"
+                    className="h-8 w-8 shrink-0 text-muted-foreground"
                     aria-label={t("club.network.spotlight.unpin")}
                     disabled={remove.isPending}
                     onClick={() =>

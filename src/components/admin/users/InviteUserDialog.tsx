@@ -341,9 +341,8 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
                 photo ? (
                   <Button
                     type="button"
-                    size="sm"
+                    size="icon"
                     variant="ghost"
-                    className="rounded-[6px]"
                     aria-label={t("adminTeamMedia.inviteUser.photoRemove")}
                     onClick={() => setPhoto("")}
                   >
@@ -420,7 +419,7 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="mt-1 w-fit rounded-[6px]"
+                    className="mt-1 w-fit"
                     onClick={() => void createCompany()}
                   >
                     {t("adminTeamMedia.inviteUser.companyCreate", { name: companyQuery.trim() })}
@@ -454,16 +453,10 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
-          <Button
-            variant="ghost"
-            className="rounded-[6px]"
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("common.cancel")}
           </Button>
           <Button
-            className="rounded-[6px]"
             onClick={submit}
             disabled={
               busy || uploading || !email || !firstName.trim() || !lastName.trim() || !linkedinOk

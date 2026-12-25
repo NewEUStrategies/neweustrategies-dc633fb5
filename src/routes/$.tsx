@@ -17,6 +17,7 @@ import { excerptToLead } from "@/lib/text/excerptToLead";
 import { bodyStartText } from "@/lib/text/bodyStartText";
 import { PublicNotFound } from "@/components/molecules/PublicNotFound";
 import { type CurrentPostCtx } from "@/lib/content-model/postContext";
+import { contextAuthor } from "@/lib/content/currentPostContext";
 import { preferCanonicalBio } from "@/lib/profile/canonicalBio";
 import { ContentRenderer } from "@/components/content/ContentRenderer";
 import { prepareContentForRender } from "@/lib/content/prepareContent";
@@ -188,7 +189,7 @@ import { prefetchAdPlacementQueries, type AdWarmTarget } from "@/lib/ads/queries
 // inaczej rozgrzany klucz banera nagłówka minąłby się z tym, co czyta widok.
 import { adPageTypeForLocation } from "@/lib/ads/pageType";
 import { prefetchAboveFoldQueries } from "@/lib/builder/prefetch";
-import { prefetchBlockQueries } from "@/lib/queries/blocks";
+import { prefetchBlockQueries } from "@/lib/blocks/prefetch";
 import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { cacheControlHeader, contentCacheControl } from "@/lib/http/cachePolicy";
@@ -1136,7 +1137,7 @@ function PublicErrorComponent({ error, reset }: { error: unknown; reset: () => v
           router.invalidate();
           reset();
         }}
-        className="mt-6 bg-brand text-brand-foreground px-4 py-2 rounded text-sm"
+        className="mt-6 bg-brand text-brand-foreground px-4 py-2 rounded-[6px] text-sm"
       >
         {copy.tryAgain}
       </button>
@@ -1548,33 +1549,7 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
       coverUrl: it.cover_image_url ?? undefined,
       publishedAt: it.published_at ?? undefined,
       readingTimeMin: readMinutes ?? undefined,
-      author: postAuthor
-        ? {
-            id: postAuthor.id,
-            name:
-              postAuthor.display_name ||
-              [postAuthor.first_name, postAuthor.last_name].filter(Boolean).join(" ") ||
-              undefined,
-            slug: postAuthor.slug ?? undefined,
-            avatarUrl: postAuthor.author_profile?.avatar_url ?? postAuthor.avatar_url ?? undefined,
-            jobTitle: postAuthor.author_profile?.job_title ?? undefined,
-            company: postAuthor.author_profile?.company ?? undefined,
-            bio_pl:
-              preferCanonicalBio(postAuthor.bio_pl, postAuthor.author_profile?.bio_pl) ?? undefined,
-            bio_en:
-              preferCanonicalBio(postAuthor.bio_en, postAuthor.author_profile?.bio_en) ?? undefined,
-            // contactEmail celowo pominięty: publiczna nakładka autora nie niesie
-            // już PII kontaktowego (widok author_profiles_public bez contact_email);
-            // wartość może nadal pochodzić z jawnego nadpisania w bloku admina.
-            websiteUrl: postAuthor.author_profile?.website_url ?? undefined,
-            xUrl: postAuthor.author_profile?.x_url ?? undefined,
-            linkedinUrl: postAuthor.author_profile?.linkedin_url ?? undefined,
-            facebookUrl: postAuthor.author_profile?.facebook_url ?? undefined,
-            instagramUrl: postAuthor.author_profile?.instagram_url ?? undefined,
-            spotifyUrl: postAuthor.author_profile?.spotify_url ?? undefined,
-            customSocials: postAuthor.author_profile?.custom_socials ?? undefined,
-          }
-        : null,
+      author: contextAuthor(postAuthor),
       tags: postTags ?? [],
       categories: postCategories.map((c) => ({
         slug: c.slug,

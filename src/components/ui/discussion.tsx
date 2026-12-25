@@ -130,7 +130,7 @@ export function DiscussionExpand({ label, className }: { label: string; classNam
         <AccordionPrimitive.Trigger
           data-testid="discussion-expand"
           className={cn(
-            "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium",
+            "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-xs font-medium",
             "text-muted-foreground transition-colors hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             "[&[data-state=open]>svg]:rotate-180",

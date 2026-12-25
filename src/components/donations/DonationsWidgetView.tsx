@@ -13,8 +13,10 @@ import { useTranslation } from "react-i18next";
 import { HandHeart, Heart, Target, TrendingUp, Users } from "@/lib/lucide-shim";
 import { DonationCta, type DonationCtaMode } from "./DonationCta";
 import { getDonationsPublicStats } from "@/lib/billing/donations.functions";
+import { linkHref } from "@/lib/content/linkAddress";
 import "@/lib/i18n-donations-widget";
 import { uiLocale } from "@/lib/i18n/format";
+import { BOX_PADDING, tileGrid } from "@/lib/content-model/tileGrid";
 
 export type DonationsVariant =
   "hero" | "progress" | "stats-strip" | "compact-card" | "inline-bar" | "thermometer";
@@ -26,7 +28,6 @@ export interface DonationsWidgetProps {
   cta?: string;
   href?: string;
   goalCents?: number;
-  currency?: string;
   showMonth?: boolean;
   showCount?: boolean;
   showRecent?: boolean;
@@ -83,7 +84,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
   const { t, i18n } = useTranslation();
   const lang: "pl" | "en" = props.lang ?? (i18n.language === "en" ? "en" : "pl");
   const variant: DonationsVariant = props.variant ?? "hero";
-  const href = props.href?.trim() || "/support";
+  const href = linkHref(props.href) || "/support";
   const cta = props.cta?.trim() || t("donationsWidget.cta");
   const title =
     props.title?.trim() || (lang === "pl" ? "Mecenat obywatelski" : "Citizen patronage");
@@ -102,7 +103,9 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
     refetchOnWindowFocus: false,
   });
   const stats: StatsShape = statsQ.data ?? FALLBACK;
-  const currency = props.currency?.trim() || stats.currency || "PLN";
+  // Sumy nie są przeliczane, więc jedyny prawdziwy podpis to waluta zbiórki.
+  // Starsze widgety trzymają w treści własną walutę - celowo jej nie czytamy.
+  const currency = stats.currency || "PLN";
 
   // Wspólna konfiguracja akcji darowizny - jeden tryb dla każdego wariantu
   // wizualnego, żeby CTA nie rozjechało się między nimi.
@@ -135,15 +138,15 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
             style={{
               background: accent
                 ? `color-mix(in oklab, ${accent} 15%, transparent)`
-                : "color-mix(in oklab, hsl(var(--primary)) 12%, transparent)",
+                : "color-mix(in oklab, var(--primary) 12%, transparent)",
               color: accent || undefined,
             }}
           >
             <HandHeart className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{title}</div>
-            <div className="truncate text-xs text-muted-foreground tabular-nums">
+            <div className="text-sm font-semibold">{title}</div>
+            <div className="text-xs text-muted-foreground tabular-nums">
               {t("donationsWidget.total")}: <strong>{money(stats.totalCents)}</strong>
               {showCount && stats.count > 0 && (
                 <>
@@ -157,7 +160,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         <DonationCta
           href={href}
           label={cta}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="inline-flex max-w-full items-center justify-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-center text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           style={accent ? { background: accent, color: "#fff" } : undefined}
           icon={<Heart className="h-3.5 w-3.5" aria-hidden="true" />}
           {...actionProps}
@@ -193,7 +196,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         <DonationCta
           href={href}
           label={cta}
-          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           style={accent ? { background: accent, color: "#fff" } : undefined}
           icon={<Heart className="h-4 w-4" aria-hidden="true" />}
           {...actionProps}
@@ -215,13 +218,16 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           <DonationCta
             href={href}
             label={cta}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
             style={accent ? { background: accent, color: "#fff" } : undefined}
             icon={<Heart className="h-4 w-4" aria-hidden="true" />}
             {...actionProps}
           />
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        <div
+          className="mt-5 grid gap-4"
+          {...tileGrid(1 + Number(showMonth) + Number(showCount), 150)}
+        >
           <StatBox
             icon={<HandHeart className="h-4 w-4" aria-hidden="true" />}
             label={t("donationsWidget.total")}
@@ -267,7 +273,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
             </div>
           )}
         </div>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-muted">
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-foreground/10">
           <div
             className="h-full rounded-full bg-primary transition-all duration-700"
             style={{
@@ -296,7 +302,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         <DonationCta
           href={href}
           label={cta}
-          className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           style={accent ? { background: accent, color: "#fff" } : undefined}
           icon={<Heart className="h-4 w-4" aria-hidden="true" />}
           {...actionProps}
@@ -308,7 +314,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
   if (variant === "thermometer") {
     return (
       <div
-        className="flex flex-col items-center gap-4 rounded-xl border border-border/60 bg-card p-6 shadow-sm sm:flex-row sm:items-stretch"
+        className="flex flex-wrap items-stretch gap-4 rounded-xl border border-border/60 bg-card p-6 shadow-sm"
         style={accentStyle}
       >
         <div className="relative mx-auto flex h-56 w-14 shrink-0 flex-col justify-end overflow-hidden rounded-full border border-border/60 bg-muted">
@@ -323,7 +329,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
             {goalCents > 0 ? `${progressPct}%` : ""}
           </div>
         </div>
-        <div className="flex-1">
+        <div style={{ flex: "1 1 12rem" }}>
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
             <Target className="h-4 w-4" aria-hidden="true" />
             {title}
@@ -350,7 +356,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           <DonationCta
             href={href}
             label={cta}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
             style={accent ? { background: accent, color: "#fff" } : undefined}
             icon={<Heart className="h-4 w-4" aria-hidden="true" />}
             {...actionProps}
@@ -363,19 +369,19 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
   // Domyślny: hero
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border border-border/60 bg-card p-8 shadow-sm"
-      style={accentStyle}
+      className="relative overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm"
+      style={{ ...accentStyle, padding: BOX_PADDING }}
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-20 blur-3xl"
         style={{
-          background: accent || "hsl(var(--primary))",
+          background: accent || "var(--primary)",
         }}
       />
-      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
+      <div className="relative flex flex-wrap items-center gap-6">
+        <div className="min-w-0" style={{ flex: "1 1 16rem" }}>
+          <div className="inline-flex items-center gap-2 rounded-[6px] border border-border/60 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
             <HandHeart className="h-3.5 w-3.5" aria-hidden="true" />
             {title}
           </div>
@@ -410,7 +416,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           </div>
           {goalCents > 0 && (
             <div className="mt-4 max-w-sm">
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-2 overflow-hidden rounded-full bg-foreground/10">
                 <div
                   className="h-full rounded-full bg-primary transition-all duration-700"
                   style={{
@@ -425,11 +431,11 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
             </div>
           )}
         </div>
-        <div className="shrink-0">
+        <div>
           <DonationCta
             href={href}
             label={cta}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-base font-semibold text-primary-foreground shadow-md transition hover:opacity-90"
+            className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-[6px] bg-primary px-6 py-3 text-center text-base font-semibold text-primary-foreground shadow-md transition hover:opacity-90"
             style={accent ? { background: accent, color: "#fff" } : undefined}
             icon={<Heart className="h-4 w-4" aria-hidden="true" />}
             {...actionProps}
@@ -455,7 +461,7 @@ function StatBox({
   return (
     <div className="rounded-lg border border-border/60 bg-background/60 p-4">
       <div
-        className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground"
+        className="flex flex-wrap items-center gap-x-1.5 text-xs uppercase tracking-wide text-muted-foreground"
         style={accent ? { color: accent } : undefined}
       >
         {icon}

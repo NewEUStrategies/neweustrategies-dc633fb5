@@ -31,7 +31,7 @@ export function BulkActionBar({ count, onClear, lang, children, itemLabel }: Bul
       aria-label={lang === "pl" ? "Akcje zbiorcze" : "Bulk actions"}
       className="sticky bottom-3 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-md border border-border/70 bg-background/95 px-3 py-2 shadow-lg backdrop-blur"
     >
-      <span className="inline-flex items-center rounded bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
+      <span className="inline-flex items-center rounded-[6px] bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
         {label}
       </span>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>

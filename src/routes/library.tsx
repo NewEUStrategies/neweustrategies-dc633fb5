@@ -191,7 +191,7 @@ function ResourceCard({
   return (
     <li className="flex flex-col rounded-lg border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 rounded bg-muted px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
           {t(`library.categories.${resource.category}`, { defaultValue: resource.category })}
         </span>

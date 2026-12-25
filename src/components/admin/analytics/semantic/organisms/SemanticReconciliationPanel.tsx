@@ -140,8 +140,7 @@ export function SemanticReconciliationPanel() {
             </Select>
             <Button
               variant="outline"
-              size="sm"
-              className="h-8 text-xs"
+              className="text-xs"
               onClick={() => void query.refetch()}
               disabled={query.isFetching}
             >

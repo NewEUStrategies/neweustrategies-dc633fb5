@@ -1,4 +1,4 @@
--- pgTAP: lista użytkowników panelu z bazy (20261224101000).
+-- pgTAP: lista użytkowników panelu z bazy (20261225101000).
 --
 -- CO PRZYPINA:
 --   * 1250 kont najemcy: `total` i liczniki grup z całości, a nie z pierwszego

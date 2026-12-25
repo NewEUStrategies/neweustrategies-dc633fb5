@@ -6,20 +6,16 @@
 import { describe, expect, it } from "vitest";
 import {
   addTyper,
-  attachmentPathsOf,
   buildReactorProfiles,
   canShowTyping,
   compareByCreatedAtThenId,
-  countOnline,
   firstUnreadMessageId,
   headerSubtitle,
   JUMP_PAGE_BUDGET,
-  needsUnreadSnapshot,
   nextJumpStep,
   orderThreadMessages,
   removeTyper,
   resolveAuthorName,
-  sendErrorMessageKey,
   typingDisplay,
   type UnreadSnapshot,
 } from "../thread";
@@ -80,6 +76,21 @@ describe("orderThreadMessages", () => {
     expect(result[0]?.pending).toBe(false);
   });
 
+  it("wiadomość w drodze stoi na końcu, choć potwierdzona przed nią ma późniejszy czas serwera", () => {
+    const pages = [
+      page([
+        chatMessage({ id: "druga", created_at: isoOffset(2), pending: true }),
+        chatMessage({ id: "trzecia", created_at: isoOffset(3), pending: true }),
+        chatMessage({ id: "pierwsza", created_at: isoOffset(9) }),
+      ]),
+    ];
+    expect(orderThreadMessages(pages, NOW_MS).map((m) => m.id)).toEqual([
+      "pierwsza",
+      "druga",
+      "trzecia",
+    ]);
+  });
+
   it("rozstrzyga remis identycznych znaczników czasu po id - stabilnie", () => {
     const pages = [
       page([
@@ -120,26 +131,6 @@ describe("compareByCreatedAtThenId", () => {
     const b = chatMessage({ id: "b", created_at: BASE_ISO });
     expect(compareByCreatedAtThenId(a, b)).toBe(-1);
     expect(compareByCreatedAtThenId(b, a)).toBe(1);
-  });
-});
-
-describe("needsUnreadSnapshot", () => {
-  const snapshot: UnreadSnapshot = {
-    conversationId: CHAT_IDS.conversation,
-    count: 2,
-    lastReadAt: BASE_ISO,
-  };
-
-  it("wymaga migawki, gdy jeszcze jej nie ma", () => {
-    expect(needsUnreadSnapshot(null, CHAT_IDS.conversation)).toBe(true);
-  });
-
-  it("wymaga migawki po przełączeniu rozmowy bez remountu (dock)", () => {
-    expect(needsUnreadSnapshot(snapshot, CHAT_IDS.otherConversation)).toBe(true);
-  });
-
-  it("NIE odświeża migawki tej samej rozmowy - inaczej separator zapadłby się do zera", () => {
-    expect(needsUnreadSnapshot(snapshot, CHAT_IDS.conversation)).toBe(false);
   });
 });
 
@@ -197,30 +188,6 @@ describe("firstUnreadMessageId", () => {
       lastReadAt: isoOffset(99),
     };
     expect(firstUnreadMessageId(messages, CHAT_IDS.me, snapshot)).toBeNull();
-  });
-});
-
-describe("attachmentPathsOf", () => {
-  it("zbiera ścieżki wyłącznie z żywych, potwierdzonych wiadomości", () => {
-    const messages = [
-      chatMessage({ id: "img", kind: "image", attachment_path: "t/c/u/a.png" }),
-      chatMessage({ id: "file", kind: "file", attachment_path: "t/c/u/b.pdf" }),
-      // Tombstone: trigger sprzątnął obiekt w storage, podpis by padł.
-      chatMessage({
-        id: "removed",
-        kind: "image",
-        attachment_path: "t/c/u/c.png",
-        deleted_at: BASE_ISO,
-      }),
-      // Optymistyczna: jeszcze nie przeszła przez insert.
-      chatMessage({ id: "pending", kind: "image", attachment_path: "t/c/u/d.png", pending: true }),
-      chatMessage({ id: "text", kind: "text" }),
-    ];
-    expect(attachmentPathsOf(messages)).toEqual(["t/c/u/a.png", "t/c/u/b.pdf"]);
-  });
-
-  it("zwraca pustą listę dla wątku bez załączników", () => {
-    expect(attachmentPathsOf([chatMessage({ id: "t" })])).toEqual([]);
   });
 });
 
@@ -349,15 +316,6 @@ describe("headerSubtitle", () => {
   });
 });
 
-describe("countOnline", () => {
-  it("liczy przecięcie listy rozmówców ze zbiorem online", () => {
-    expect(
-      countOnline([CHAT_IDS.peer, CHAT_IDS.peerTwo, CHAT_IDS.stranger], new Set([CHAT_IDS.peer])),
-    ).toBe(1);
-    expect(countOnline([], new Set([CHAT_IDS.peer]))).toBe(0);
-  });
-});
-
 describe("resolveAuthorName", () => {
   const base = {
     myUserId: CHAT_IDS.me,
@@ -457,29 +415,6 @@ describe("nextJumpStep", () => {
 
   it("budżet porażki wygrywa nad stroną w locie (brak pętli bez wyjścia)", () => {
     expect(nextJumpStep({ ...base, pagesLeft: 0, isFetchingNextPage: true })).toBe("fail");
-  });
-});
-
-describe("sendErrorMessageKey", () => {
-  it("tłumaczy werdykty serwera, których dymek nie potrafi wyjaśnić", () => {
-    expect(sendErrorMessageKey("chat: blocked")).toBe("chat.block.sendBlocked");
-    expect(sendErrorMessageKey("recipient unavailable")).toBe("chat.recipientUnavailable");
-  });
-
-  it("limit tempa zostawia hakowi wysyłki - inaczej ten sam komunikat szedł dwa razy", () => {
-    expect(sendErrorMessageKey("chat: rate limited")).toBeNull();
-  });
-
-  it("dopasowuje FRAGMENT, bo PostgREST owija komunikat swoim kontekstem", () => {
-    expect(sendErrorMessageKey("new row violates ... RAISE: chat: blocked (code P0001)")).toBe(
-      "chat.block.sendBlocked",
-    );
-  });
-
-  it("MILCZY dla pozostałych awarii - dymek sam sygnalizuje nieudaną wysyłkę", () => {
-    expect(sendErrorMessageKey("network error")).toBeNull();
-    expect(sendErrorMessageKey("")).toBeNull();
-    expect(sendErrorMessageKey("permission denied for table messages")).toBeNull();
   });
 });
 

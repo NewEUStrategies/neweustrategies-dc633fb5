@@ -1,5 +1,5 @@
--- pgTAP: kokpit /admin i hub przychodu liczą tę samą kwotę (20261224103200),
--- a walutą główną jest ta o największej kwocie (20261224103300).
+-- pgTAP: kokpit /admin i hub przychodu liczą tę samą kwotę (20261225103200),
+-- a walutą główną jest ta o największej kwocie (20261225103300).
 --
 -- CO PRZYPINA:
 --   * `admin_dashboard_marketing`: zamówienia i przychód bez piaskownicy

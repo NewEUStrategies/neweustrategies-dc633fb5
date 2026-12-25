@@ -112,7 +112,7 @@ function AdminBillingReconcile() {
             type="number"
             min={1}
             max={720}
-            className="h-9 w-28 rounded-md border bg-background px-2 text-sm text-foreground"
+            className="w-28 rounded-md border bg-background px-2 text-sm text-foreground"
             value={sinceHours}
             onChange={(e) => setSinceHours(Math.min(720, Math.max(1, Number(e.target.value) || 1)))}
           />

@@ -1,23 +1,29 @@
-import { useEffect, useRef } from "react";
+// Skróty klawiszowe kanwy buildera.
+//
+// Działania na zaznaczonym elemencie przychodzą z TEGO SAMEGO opisu, z którego
+// powstaje menu prawego przycisku i nagłówek opcji (`nodeActions`). Klawisz nie
+// może umieć mniej niż przycisk: sekcja wewnętrzna nie reagowała na Delete ani
+// Ctrl+D, a kolumna i widget na Alt+strzałki.
+import { useEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import type { Selection } from "../organisms/builder";
 import { flushChartGridAt } from "@/components/admin/charts/gridKeyboard";
+import { ownsShortcut } from "@/components/admin/editor-panel";
+import type { BuilderContextMenuActions } from "../molecules/BuilderContextMenu";
 
 interface Params {
-  selection: Selection;
-  setSelection: (s: Selection) => void;
+  /** Element edytora (nie jego arkusza) - po nim wiadomo, czyj jest klawisz. */
+  rootRef: RefObject<Element | null>;
   undo: () => void;
   redo: () => void;
   copySelection: () => void;
   cutSelection: () => void;
   pasteFromClipboard: () => void;
-  duplicateSection: (id: string) => void;
-  duplicateColumn: (id: string) => void;
-  duplicateWidget: (id: string) => void;
-  askRemoveSection: (id: string) => void;
-  askRemoveColumn: (id: string) => void;
-  askRemoveWidget: (id: string) => void;
-  moveSection: (id: string, dir: -1 | 1) => void;
+  /** Działania na zaznaczonym elemencie; puste, gdy nic nie jest zaznaczone. */
+  actions: Pick<
+    BuilderContextMenuActions,
+    "duplicate" | "remove" | "moveUp" | "moveDown" | "canMoveUp" | "canMoveDown"
+  >;
+  onClearSelection: () => void;
   onSave?: () => void;
   onToggleNavigator?: () => void;
   // Bulk selection (multi-widget). When `multiSelection.size > 0` the bulk
@@ -28,44 +34,24 @@ interface Params {
   onClearMulti?: () => void;
 }
 
-export function useBuilderShortcuts(p: Params) {
-  const {
-    selection,
-    setSelection,
-    undo,
-    redo,
-    copySelection,
-    cutSelection,
-    pasteFromClipboard,
-    duplicateSection,
-    duplicateColumn,
-    duplicateWidget,
-    askRemoveSection,
-    askRemoveColumn,
-    askRemoveWidget,
-    moveSection,
-    onSave,
-    onToggleNavigator,
-    multiSelection,
-    onBulkDelete,
-    onBulkDuplicate,
-    onClearMulti,
-  } = p;
-  const multiSize = multiSelection?.size ?? 0;
-  // Cofnięcie i ponowienie z NAJŚWIEŻSZEGO renderu - po opróżnieniu arkusza
-  // wykresu (niżej) domknięcie z chwili wciśnięcia klawisza nie widzi kroku,
-  // który właśnie wszedł do historii.
-  const latest = useRef({ undo, redo });
-  latest.current = { undo, redo };
+export function useBuilderShortcuts(params: Params): void {
+  // Zawsze NAJŚWIEŻSZY render - po opróżnieniu arkusza wykresu (niżej)
+  // domknięcie z chwili wciśnięcia klawisza nie widzi kroku, który właśnie
+  // wszedł do historii.
+  const latest = useRef(params);
+  latest.current = params;
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      const isEditable =
-        tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable;
-      const mod = e.ctrlKey || e.metaKey;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const p = latest.current;
       const k = (e.key ?? "").toLowerCase();
-      if (!k) return;
+      if (!k || !ownsShortcut(e, p.rootRef.current)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const run = (action: (() => void) | undefined) => {
+        if (!action) return;
+        e.preventDefault();
+        action();
+      };
 
       // Undo/redo/save always work, even inside property inputs.
       //
@@ -79,120 +65,42 @@ export function useBuilderShortcuts(p: Params) {
       // było jeszcze fałszem (Ctrl+Z tylko zapisywał etykietę), a etykieta
       // komunikatu należała do kroku wcześniejszego. `flushSync` przerysowuje
       // builder od razu, a cofnięcie bierze funkcję z tego nowego renderu.
-      const poOproznieniu = (run: () => void, pick: () => () => void) => {
-        let wyslano = false;
+      const afterFlush = (pick: (now: Params) => () => void) => {
+        e.preventDefault();
         flushSync(() => {
-          wyslano = flushChartGridAt(e.target);
+          flushChartGridAt(e.target);
         });
-        if (wyslano) pick()();
-        else run();
+        pick(latest.current)();
       };
-      if (mod && k === "z" && !e.shiftKey) {
-        e.preventDefault();
-        poOproznieniu(undo, () => latest.current.undo);
-        return;
-      }
-      if (mod && (k === "y" || (e.shiftKey && k === "z"))) {
-        e.preventDefault();
-        poOproznieniu(redo, () => latest.current.redo);
-        return;
-      }
-      if (mod && k === "s" && onSave) {
-        e.preventDefault();
-        onSave();
-        return;
-      }
+      if (mod && k === "z" && !e.shiftKey) return afterFlush((now) => now.undo);
+      if (mod && (k === "y" || (e.shiftKey && k === "z"))) return afterFlush((now) => now.redo);
+      if (mod && k === "s") return run(p.onSave);
 
       // Remaining shortcuts must not hijack normal text editing inside inputs.
-      if (isEditable) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
 
-      // Bulk-selection shortcuts. When multi has entries these fire first and
-      // completely bypass single-selection paths so Delete never removes only
-      // the "focused" widget when the visible bar shows N > 1.
-      if (multiSize > 0) {
-        if ((e.key === "Delete" || e.key === "Backspace") && onBulkDelete) {
-          e.preventDefault();
-          onBulkDelete();
-          return;
-        }
-        if (mod && k === "d" && onBulkDuplicate) {
-          e.preventDefault();
-          onBulkDuplicate();
-          return;
-        }
-        if (e.key === "Escape" && onClearMulti) {
-          onClearMulti();
-          return;
-        }
+      const { actions } = p;
+      // Zaznaczenie wielokrotne ma pierwszeństwo: Delete nie może usunąć
+      // jednego widgetu, gdy pasek pokazuje ich pięć.
+      const many = (p.multiSelection?.size ?? 0) > 0;
+      if (mod && k === "c") return p.copySelection();
+      if (mod && k === "x") return run(p.cutSelection);
+      if (mod && k === "v") return run(p.pasteFromClipboard);
+      if (mod && k === "d" && !e.shiftKey) {
+        return run((many && p.onBulkDuplicate) || actions.duplicate);
       }
-
-      if (mod && k === "c") {
-        copySelection();
-        return;
+      if (mod && e.shiftKey && k === "n") return run(p.onToggleNavigator);
+      if (e.altKey && k === "arrowup") return run(actions.canMoveUp ? actions.moveUp : undefined);
+      if (e.altKey && k === "arrowdown") {
+        return run(actions.canMoveDown ? actions.moveDown : undefined);
       }
-      if (mod && k === "x") {
-        e.preventDefault();
-        cutSelection();
-        return;
-      }
-      if (mod && k === "v") {
-        e.preventDefault();
-        pasteFromClipboard();
-        return;
-      }
-      if (mod && k === "d" && selection.id) {
-        e.preventDefault();
-        if (selection.kind === "section") duplicateSection(selection.id);
-        else if (selection.kind === "column") duplicateColumn(selection.id);
-        else if (selection.kind === "widget") duplicateWidget(selection.id);
-        return;
-      }
-      if (mod && e.shiftKey && k === "n" && onToggleNavigator) {
-        e.preventDefault();
-        onToggleNavigator();
-        return;
-      }
-      if (
-        e.altKey &&
-        (k === "arrowup" || k === "arrowdown") &&
-        selection.kind === "section" &&
-        selection.id
-      ) {
-        e.preventDefault();
-        moveSection(selection.id, k === "arrowup" ? -1 : 1);
-        return;
-      }
-      if ((e.key === "Delete" || e.key === "Backspace") && selection.id) {
-        e.preventDefault();
-        if (selection.kind === "section") askRemoveSection(selection.id);
-        else if (selection.kind === "column") askRemoveColumn(selection.id);
-        else if (selection.kind === "widget") askRemoveWidget(selection.id);
-        return;
-      }
-      if (e.key === "Escape") setSelection({ kind: null, id: null });
+      if (k === "delete" || k === "backspace")
+        return run((many && p.onBulkDelete) || actions.remove);
+      if (k === "escape") ((many && p.onClearMulti) || p.onClearSelection)();
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [
-    undo,
-    redo,
-    copySelection,
-    cutSelection,
-    pasteFromClipboard,
-    selection,
-    setSelection,
-    duplicateSection,
-    duplicateColumn,
-    duplicateWidget,
-    askRemoveSection,
-    askRemoveColumn,
-    askRemoveWidget,
-    moveSection,
-    onSave,
-    onToggleNavigator,
-    multiSize,
-    onBulkDelete,
-    onBulkDuplicate,
-    onClearMulti,
-  ]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 }

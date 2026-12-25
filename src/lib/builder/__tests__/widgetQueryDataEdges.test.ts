@@ -285,12 +285,12 @@ describe("licznik odslon wpisu", () => {
 });
 
 describe("taksonomie: kategorie i tagi", () => {
-  it("odmowa odczytu daje PUSTY rzad chipow, a nie blad sekcji", async () => {
+  it("odmowa odczytu zostaje bledem - pusta lista w cache ukrylaby awarie", async () => {
     db().setResponse("categories", () => fail("permission denied for table categories", "42501"));
     db().setResponse("tags", () => fail("permission denied for table tags", "42501"));
 
-    await expect(run(categoriesQueryOptions())).resolves.toEqual([]);
-    await expect(run(tagsQueryOptions())).resolves.toEqual([]);
+    await expect(run(categoriesQueryOptions())).rejects.toThrow("permission denied");
+    await expect(run(tagsQueryOptions())).rejects.toThrow("permission denied");
   });
 
   it("brak wierszy (data null) tez daje pusta liste", async () => {

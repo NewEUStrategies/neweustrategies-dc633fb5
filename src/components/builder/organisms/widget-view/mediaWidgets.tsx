@@ -4,6 +4,9 @@
 // i obrazy-kandydatów LCP nad zgięciem.
 import { type CSSProperties, type SyntheticEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { realHref } from "@/lib/content/linkAddress";
 import type { WidgetNode } from "@/lib/builder/types";
 import { safeImageUrl } from "@/lib/sanitizePure";
 import { getStr, type Lang } from "./frame";
@@ -34,6 +37,9 @@ type SiteLogoCfg = {
     intrinsic?: unknown;
   };
 };
+/** Film w `<img>` to pusta ramka - przeglądarka go nie narysuje. */
+const VIDEO_FILE = /\.(?:mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i;
+const imageOnly = (url: string): string => (VIDEO_FILE.test(url) ? "" : url);
 type WidgetMediaFrameStyle = CSSProperties & { "--widget-media-fit"?: CSSProperties["objectFit"] };
 /** Styl obrazka + zmienna z ustawioną wysokością (czyta ją zwijanie headera). */
 type WidgetImageStyle = CSSProperties & { "--img-h"?: string };
@@ -84,8 +90,9 @@ export function ImageWidget({
    */
   lcp?: LcpImage;
 }) {
-  const rawSrc = safeImageUrl(getStr(c, "src"));
-  const rawSrcDark = safeImageUrl(getStr(c, "srcDark"));
+  const { t } = useTranslation();
+  const rawSrc = imageOnly(safeImageUrl(getStr(c, "src")));
+  const rawSrcDark = imageOnly(safeImageUrl(getStr(c, "srcDark")));
   // Naturalny rozmiar własnych plików ("WxH", mierzy go edytor obrazu w panelu).
   // Czytane bezwarunkowo, przed wczesnym wyjściem pustego stanu: panel pokazuje
   // te wartości zawsze, więc renderer też ma je czytać w każdym stanie.
@@ -175,9 +182,13 @@ export function ImageWidget({
       };
   if (!src && !srcDark) {
     return (
-      <div className="cms-meta bg-muted rounded h-32 flex items-center justify-center">
-        brak obrazka
-      </div>
+      <CanvasHint>
+        {t(
+          VIDEO_FILE.test(getStr(c, "src"))
+            ? "builder.canvasHint.imageIsVideo"
+            : "builder.canvasHint.imagePick",
+        )}
+      </CanvasHint>
     );
   }
   const lightSrc = src || srcDark;
@@ -275,7 +286,7 @@ export function ImageWidget({
   // Optional link wrapper - the editor exposes a "Link (opcjonalnie)" field
   // (`href`). When set, wrap the image in an <a> so logos and banners actually
   // navigate. External URLs open in a new tab; same-origin paths stay in-app.
-  const href = (getStr(c, "href") || "").trim();
+  const href = realHref(c.href);
   const isExternal = /^https?:\/\//i.test(href);
   const linkedImg = href ? (
     <AppLink

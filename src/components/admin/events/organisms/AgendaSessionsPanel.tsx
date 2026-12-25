@@ -386,6 +386,7 @@ export function AgendaSessionsPanel({
                   {t("adminEventAgenda.sessionDialog.editTitle")}
                 </Button>
                 <Button
+                  className="h-7 w-7"
                   variant="ghost"
                   size="icon"
                   aria-label={t("adminEventAgenda.sessions.deleteConfirm")}

@@ -1,5 +1,5 @@
 -- pgTAP: skan użyć pliku obejmuje obraz OG, audio i logo organizacji
--- (migracja 20261224111100). Bez niej plik użyty tylko w tych kolumnach miał
+-- (migracja 20261225111100). Bez niej plik użyty tylko w tych kolumnach miał
 -- zero trafień i panel pokazywał go jako nieużywany.
 
 BEGIN;

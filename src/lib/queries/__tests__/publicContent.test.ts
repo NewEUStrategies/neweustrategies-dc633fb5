@@ -460,6 +460,37 @@ describe("body za bramką: pusto, odmowa i treść to trzy różne odpowiedzi", 
       blocks_data: [{ type: "text" }],
     });
   });
+
+  it("ukryty blok nie opuszcza serwera, także w kontenerze i w drugim języku", async () => {
+    const blok = (id: string, extra = {}) => ({
+      id,
+      type: "paragraph",
+      data: { html: id },
+      ...extra,
+    });
+    const ukryty = blok("szkic", { style: { hidden: true } });
+    const wersja = (...blocks: unknown[]) => ({ version: 1, blocks });
+    funkcje().setResponse(
+      "get_entity_content",
+      ok(
+        cialo({
+          blocks_data: {
+            pl: wersja(blok("a"), ukryty, {
+              id: "g",
+              type: "group",
+              data: { children: [ukryty, blok("b")] },
+            }),
+            en: wersja(ukryty),
+          },
+        }),
+      ),
+    );
+    const { blocks_data } = await fetchGatedBody("post", ID_WPISU);
+    expect(blocks_data).toEqual({
+      pl: wersja(blok("a"), { id: "g", type: "group", data: { children: [blok("b")] } }),
+      en: wersja(),
+    });
+  });
 });
 
 // ==========================================================================

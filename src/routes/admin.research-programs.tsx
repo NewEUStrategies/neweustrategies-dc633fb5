@@ -379,7 +379,7 @@ function AdminResearchPrograms() {
               </div>
               <span
                 className={
-                  "rounded-full px-2 py-0.5 text-xs " +
+                  "rounded-[6px] px-2 py-0.5 text-xs " +
                   (p.status === "published"
                     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                     : p.status === "archived"
@@ -498,7 +498,7 @@ function AdminResearchPrograms() {
                     type="color"
                     value={accent.value}
                     onChange={accent.onChange}
-                    className="h-9 w-16 p-1"
+                    className="w-16 p-1"
                   />
                   <Input {...accent} />
                 </div>
@@ -594,7 +594,6 @@ function ResearchQuestionsEditor({
             onChange={(e) => update(i, "en", e.target.value)}
           />
           <Button
-            size="sm"
             variant="ghost"
             aria-label={t("admin.delete")}
             title={t("admin.delete")}
@@ -1100,7 +1099,7 @@ function ItemsTab({ programId }: { programId: string }) {
       <ul className="grid gap-2">
         {rows.map((it) => (
           <li key={it.id} className="flex items-center gap-3 rounded-md border border-border p-2">
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+            <span className="rounded-[6px] bg-muted px-2 py-0.5 text-xs">
               {tp(ITEM_TYPE_LABEL[it.item_type])}
             </span>
             <code className="flex-1 truncate text-xs">

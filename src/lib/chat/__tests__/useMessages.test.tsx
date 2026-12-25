@@ -11,7 +11,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   BASE_ISO,
   CHAT_IDS,
@@ -29,6 +29,7 @@ import {
 const h = vi.hoisted(() => ({
   auth: { uid: "user-me" as string | null, tenantId: "tenant-alfa" as string | null },
   toastError: vi.fn(),
+  rpc: vi.fn(async (): Promise<unknown> => ({ data: null, error: null })),
 }));
 
 // Atrapy modułowe muszą powstać w fabryce `vi.mock` (hoisting), więc trzymamy
@@ -46,7 +47,7 @@ vi.mock("@/integrations/supabase/client", async () => {
       from: from.from,
       channel: realtime.channel,
       removeChannel: realtime.removeChannel,
-      rpc: vi.fn(async () => ({ data: null, error: null })),
+      rpc: h.rpc,
     },
   };
 });
@@ -73,8 +74,10 @@ import {
   useSendMessage,
   useToggleReaction,
 } from "../useMessages";
+import { getDraft } from "../drafts";
 import { chatKeys } from "../keys";
 import { upsertMessageInCache, type MessagesData } from "../messageCache";
+import { cancelOutgoing, clearOutbox, hasOutgoing } from "../outbox";
 import { orderThreadMessages } from "../thread";
 
 type FromStub = ReturnType<typeof supabaseFromStub>;
@@ -172,6 +175,38 @@ describe("useMessages - historia i paginacja", () => {
     expect(db().lastChain("messages")?.argsOf("or")).toEqual([
       `created_at.lt.${last?.created_at},and(created_at.eq.${last?.created_at},id.lt.${last?.id})`,
     ]);
+  });
+
+  it("po zamknięciu rozmowy pamięta tylko pierwszą stronę, więc ponowne otwarcie to jedno zapytanie", async () => {
+    const page = (from: number) =>
+      Array.from({ length: 40 }, (_, i) =>
+        messageRow({ id: `m${from + i}`, created_at: isoOffset(-from - i) }),
+      );
+    db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
+      ok(chain.has("or") ? page(40) : page(0))) as never);
+    const client = makeClient();
+    const open = () =>
+      renderHook(() => useMessages(CHAT_IDS.conversation, true), { wrapper: wrapperFor(client) });
+    const pages = () => client.getQueryData<MessagesData>(messagesKey())?.pages.length;
+
+    const page1 = open();
+    const drawer = open();
+    await waitFor(() => expect(page1.result.current.isSuccess).toBe(true));
+    await act(async () => void (await page1.result.current.fetchNextPage()));
+    expect(pages()).toBe(2);
+    // Ta sama rozmowa w drugim oknie: historia jest jeszcze czytana.
+    page1.unmount();
+    expect(pages()).toBe(2);
+    const fetchedAt = client.getQueryState(messagesKey())?.dataUpdatedAt;
+    drawer.unmount();
+    expect(pages()).toBe(1);
+    expect(client.getQueryState(messagesKey())?.dataUpdatedAt).toBe(fetchedAt);
+
+    const before = db().chainsFor("messages").length;
+    const again = open();
+    await waitFor(() => expect(again.result.current.fetchStatus).toBe("idle"));
+    expect(db().chainsFor("messages")).toHaveLength(before + 1);
+    expect(again.result.current.hasNextPage).toBe(true);
   });
 
   it("nie odpytuje bazy bez sesji ani przy `enabled` false", async () => {
@@ -615,6 +650,122 @@ describe("wysyłka a wczytywanie historii", () => {
   });
 });
 
+describe("wysyłka bez sieci i paczki plików", () => {
+  const bodies = (client: QueryClient) =>
+    client.getQueryData<MessagesData>(messagesKey())?.pages.flatMap((p) => p.rows) ?? [];
+  const text = (body: string) =>
+    ({ id: `id-${body}`, conversationId: CHAT_IDS.conversation, kind: "text", body }) as const;
+  const photo = (body: string) => ({
+    ...text(body),
+    kind: "image" as const,
+    files: [
+      {
+        id: "p1",
+        name: "a.jpg",
+        file: new File(["x"], "a.jpg", { type: "image/jpeg" }),
+        previewUrl: "blob:a",
+      },
+    ],
+  });
+  /** Zapisy czekają na odpowiedź, którą test oddaje w wybranej chwili. */
+  let inserts: Array<{ body: unknown; answer: (result: SupabaseResult) => void }> = [];
+
+  function openSender(client: QueryClient) {
+    inserts = [];
+    db().setResponse(
+      "messages",
+      ((chain: { argsOf: (method: string) => unknown[] }) =>
+        new Promise<SupabaseResult>((answer) => {
+          const [row] = chain.argsOf("insert") as [{ body: string }];
+          inserts.push({ body: row.body, answer });
+        })) as never,
+    );
+    return renderHook(() => useSendMessage(), { wrapper: wrapperFor(client) }).result;
+  }
+  const sent = () => inserts.map((insert) => insert.body);
+
+  afterEach(async () => {
+    onlineManager.setOnline(true);
+    clearOutbox();
+    await act(async () => inserts.forEach((insert) => insert.answer(fail("koniec testu"))));
+  });
+
+  it("REGRESJA: wiadomości napisane bez sieci zapisują się po kolei, także po odmowie jednej z nich", async () => {
+    const send = openSender(makeClient());
+    onlineManager.setOnline(false);
+    for (const body of ["1", "2", "3"]) {
+      await act(async () => send.current.mutate(text(body)));
+    }
+    expect(sent()).toEqual([]);
+
+    await act(async () => onlineManager.setOnline(true));
+    await waitFor(() => expect(sent()).toEqual(["1"]));
+    await act(async () => inserts[0].answer(fail("Failed to fetch")));
+    await waitFor(() => expect(sent()).toEqual(["1", "2"]));
+    await act(async () => inserts[1].answer(ok(messageRow({ id: "id-2" }))));
+    await waitFor(() => expect(sent()).toEqual(["1", "2", "3"]));
+  });
+
+  it("zapis, który utknął w sieci, zatrzymuje następny najwyżej na dziesięć sekund", async () => {
+    vi.useFakeTimers();
+    const send = openSender(makeClient());
+    await act(async () => send.current.mutate(text("utknęła")));
+    await act(async () => send.current.mutate(text("następna")));
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    expect(sent()).toEqual(["utknęła"]);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(sent()).toEqual(["utknęła", "następna"]);
+  });
+
+  it("REGRESJA: limit liczy się dla każdego zapisu osobno, więc wolna sieć nie miesza kolejności", async () => {
+    vi.useFakeTimers();
+    const send = openSender(makeClient());
+    const all = ["1", "2", "3", "4"];
+    for (const body of all) await act(async () => send.current.mutate(text(body)));
+    // Cztery zapisy po cztery sekundy: razem dłużej niż limit pojedynczego.
+    for (let done = 1; done <= all.length; done += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(sent()).toEqual(all.slice(0, done));
+      await act(async () => inserts[done - 1].answer(ok(messageRow({ id: `id-${done}` }))));
+    }
+  });
+
+  it("tekst napisany po paczce zdjęć nie czeka, aż się wgra", async () => {
+    h.rpc.mockReturnValueOnce(new Promise(() => {}));
+    const send = openSender(makeClient());
+    await act(async () => send.current.mutate(photo("podpis")));
+    await act(async () => send.current.mutate(text("tekst")));
+    await waitFor(() => expect(sent()).toEqual(["tekst"]));
+  });
+
+  it("REGRESJA: paczka przerwana bez sieci znika od razu i nie wychodzi po jej powrocie", async () => {
+    const client = makeClient();
+    const send = openSender(client);
+    onlineManager.setOnline(false);
+    await act(async () => send.current.mutate(photo("nie wysyłaj")));
+    expect(bodies(client).map((m) => m.body)).toEqual(["nie wysyłaj"]);
+
+    act(() => cancelOutgoing("id-nie wysyłaj"));
+    expect(bodies(client)).toEqual([]);
+
+    await act(async () => onlineManager.setOnline(true));
+    await waitFor(() => expect(hasOutgoing("id-nie wysyłaj")).toBe(false));
+    expect(sent()).toEqual([]);
+    expect(bodies(client)).toEqual([]);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("karta zamknięta w trakcie wysyłki zdjęć zostawia ich podpis w szkicu", async () => {
+    h.rpc.mockReturnValueOnce(new Promise(() => {}));
+    const send = openSender(makeClient());
+    await act(async () => send.current.mutate(photo("ważny podpis")));
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe("");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe("ważny podpis");
+    expect(localStorage.getItem(`nes.chat.drafts.${CHAT_IDS.me}`)).toContain("ważny podpis");
+  });
+});
+
 describe("useEditMessage / useDeleteMessage", () => {
   it("edycja aktualizuje wyłącznie treść i łata wiersz W MIEJSCU", async () => {
     const client = makeClient();
@@ -745,13 +896,14 @@ describe("useDiscardFailedMessage", () => {
 });
 
 describe("useReactions", () => {
-  it("grupuje reakcje po id wiadomości w porządku rosnącym", async () => {
+  it("czyta od najnowszych, a pod wiadomością układa od najstarszej", async () => {
+    // Kolejność z bazy: w dużym kręgu limit ma uciąć stare reakcje, nie świeże.
     db().setResponse(
       "message_reactions",
       ok([
-        reactionRow({ id: "r1", message_id: "m1", emoji: "👍" }),
-        reactionRow({ id: "r2", message_id: "m1", emoji: "❤️", user_id: CHAT_IDS.peerTwo }),
         reactionRow({ id: "r3", message_id: "m2", emoji: "😂" }),
+        reactionRow({ id: "r2", message_id: "m1", emoji: "❤️", user_id: CHAT_IDS.peerTwo }),
+        reactionRow({ id: "r1", message_id: "m1", emoji: "👍" }),
       ]),
     );
     const client = makeClient();
@@ -763,8 +915,27 @@ describe("useReactions", () => {
     expect(result.current.data?.get("m1")?.map((r) => r.id)).toEqual(["r1", "r2"]);
     expect(result.current.data?.get("m2")?.map((r) => r.id)).toEqual(["r3"]);
     const chain = db().lastChain("message_reactions");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: true }]);
-    expect(chain?.argsOf("limit")).toEqual([2000]);
+    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
+    expect(chain?.argsOf("range")).toEqual([0, 999]);
+  });
+
+  it("czyta stronami po 1000 i kończy na pięciu tysiącach", async () => {
+    db().setResponse("message_reactions", (chain) => {
+      const [from] = chain.argsOf("range") as [number];
+      return ok(
+        Array.from({ length: 1000 }, (_, i) =>
+          reactionRow({ id: `r${from + i}`, message_id: `m${from + i}` }),
+        ),
+      );
+    });
+    const client = makeClient();
+    const { result } = renderHook(() => useReactions(CHAT_IDS.conversation, true), {
+      wrapper: wrapperFor(client),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(db().chainsFor("message_reactions")).toHaveLength(5);
+    expect(result.current.data?.size).toBe(5000);
   });
 
   it("zwraca pustą mapę dla rozmowy bez reakcji", async () => {
@@ -1177,11 +1348,8 @@ describe("useConversationChannel - broadcast pisania", () => {
 });
 
 describe("useConversationAttachments", () => {
-  it("pyta o wyłącznie żywe załączniki obrazów i plików, najnowsze pierwsze", async () => {
-    db().setResponse(
-      "messages",
-      ok([{ id: "a1", created_at: BASE_ISO, kind: "image", sender_id: CHAT_IDS.peer }]),
-    );
+  it("pyta o zdjęcia i pliki, które nadal istnieją, najnowsze pierwsze", async () => {
+    db().setResponse("messages", ok([messageRow({ id: "a1", kind: "image" })]));
     const client = makeClient();
     const { result } = renderHook(() => useConversationAttachments(CHAT_IDS.conversation, true), {
       wrapper: wrapperFor(client),
@@ -1189,11 +1357,40 @@ describe("useConversationAttachments", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const chain = db().lastChain("messages");
-    expect(chain?.argsOf("not")).toEqual(["attachment_path", "is", null]);
-    expect(chain?.argsOf("is")).toEqual(["deleted_at", null]);
+    const argsOfAll = (method: string) =>
+      chain?.calls.filter((c) => c.method === method).map((c) => c.args);
+    // Usunięte przez nadawcę i skasowane po terminie nie prowadzą do pliku.
+    expect(argsOfAll("is")).toEqual([
+      ["deleted_at", null],
+      ["attachment_purged_at", null],
+    ]);
     expect(chain?.argsOf("in")).toEqual(["kind", ["image", "file"]]);
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([500]);
+    expect(argsOfAll("order")).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(chain?.argsOf("select")?.[0]).toContain("attachments");
+    expect(result.current.hasNextPage).toBe(false);
+  });
+
+  it("starsze pliki dociąga od ostatniego wiersza strony", async () => {
+    const page = (from: number, length: number) =>
+      Array.from({ length }, (_, i) =>
+        messageRow({ id: `a${from + i}`, kind: "file", created_at: isoOffset(-(from + i)) }),
+      );
+    db().setResponse("messages", (chain) => ok(chain.has("or") ? page(100, 3) : page(0, 100)));
+    const client = makeClient();
+    const { result } = renderHook(() => useConversationAttachments(CHAT_IDS.conversation, true), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+
+    await act(async () => void (await result.current.fetchNextPage()));
+    await waitFor(() => expect(result.current.data).toHaveLength(103));
+    expect(db().lastChain("messages")?.argsOf("or")?.[0]).toBe(
+      `created_at.lt.${isoOffset(-99)},and(created_at.eq.${isoOffset(-99)},id.lt.a99)`,
+    );
+    expect(result.current.hasNextPage).toBe(false);
   });
 
   it("propaguje błąd zapytania", async () => {

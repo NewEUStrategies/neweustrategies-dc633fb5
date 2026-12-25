@@ -1,10 +1,13 @@
-// Atom: text input for CSS size values (16px, 1.25rem, 120%) with stepper
-// arrows on the right. Parses the existing unit and preserves it; defaults
-// to px when empty. Also handles ArrowUp/ArrowDown keys (Shift = ±10).
-import { useMemo } from "react";
+// Atom: pole rozmiaru CSS z jednostką (16px, 1.25rem, 120%) i strzałkami.
+//
+// Pole trzyma szkic wpisywanego tekstu: dokument dostaje pełną długość
+// („2" -> „2px"), a w polu zostaje to, co wpisał redaktor - dopisanie „4" daje
+// 24, nie „2px4". Liczba bez jednostki przejmuje jednostkę dotychczasowej
+// wartości. Pustka, wartość spoza zakresu i zapis inny niż liczba („auto",
+// „var(--gap)") wchodzą po wyjściu z pola albo po Enter - jak w `ClampedNumberInput`.
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { useControlLabel } from "@/components/admin/atoms/controlLabel";
 import { StepperButtons } from "./StepperButtons";
 
 interface Props {
@@ -14,59 +17,88 @@ interface Props {
   min?: number;
   max?: number;
   step?: number;
+  /** Strzałki myszy przy prawej krawędzi (klawiatura działa zawsze). */
+  stepper?: boolean;
+  ariaLabel?: string;
   className?: string;
 }
 
-const UNIT_RE = /^\s*(-?\d*\.?\d+)\s*(px|rem|em|%|vh|vw)?\s*$/i;
+const LENGTH = /^(-?\d*[.,]?\d+)\s*(px|rem|em|%|vh|vw)?$/i;
 
-function parse(raw: string): { num: number | null; unit: string } {
-  if (!raw) return { num: null, unit: "px" };
-  const m = raw.match(UNIT_RE);
-  if (!m) return { num: null, unit: "px" };
-  return { num: parseFloat(m[1]), unit: (m[2] || "px").toLowerCase() };
+function parse(raw: string): { num: number; unit: string | undefined } | null {
+  const match = LENGTH.exec(raw.trim());
+  return match
+    ? { num: parseFloat(match[1].replace(",", ".")), unit: match[2]?.toLowerCase() }
+    : null;
 }
 
 export function StepperInput({
   value,
   onChange,
-  placeholder,
-  min,
-  max,
+  placeholder = "16px",
+  min = Number.NEGATIVE_INFINITY,
+  max = Number.POSITIVE_INFINITY,
   step = 1,
+  stepper = true,
+  ariaLabel,
   className,
 }: Props) {
-  const labelledBy = useControlLabel({});
-  const cur = value ?? "";
-  const { num, unit } = useMemo(() => parse(cur), [cur]);
+  const shown = value ?? "";
+  /** `null` = nikt nie pisze, pole pokazuje dokument. */
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? shown;
+  const unitOf = (own: string | undefined) => own ?? parse(shown)?.unit ?? "px";
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
+
+  const type = (raw: string) => {
+    setDraft(raw);
+    const length = parse(raw);
+    if (length && length.num >= min && length.num <= max) {
+      onChange(`${length.num}${unitOf(length.unit)}`);
+    }
+  };
+
+  const settle = () => {
+    if (draft === null) return;
+    setDraft(null);
+    const raw = draft.trim();
+    const length = parse(raw);
+    const next = length ? `${clamp(length.num)}${unitOf(length.unit)}` : raw;
+    if (next !== shown) onChange(next || undefined);
+  };
 
   const bump = (delta: number) => {
-    const base = num ?? 0;
-    let n = base + delta;
-    if (typeof min === "number") n = Math.max(min, n);
-    if (typeof max === "number") n = Math.min(max, n);
-    const rounded = unit === "px" || unit === "%" ? Math.round(n) : Math.round(n * 100) / 100;
+    const current = parse(text);
+    const unit = unitOf(current?.unit);
+    const next = clamp((current?.num ?? 0) + delta);
+    const rounded = unit === "px" || unit === "%" ? Math.round(next) : Math.round(next * 100) / 100;
+    setDraft(null);
     onChange(`${rounded}${unit}`);
   };
 
   return (
     <div className={cn("relative", className)}>
       <Input
-        aria-labelledby={labelledBy}
-        value={cur}
-        placeholder={placeholder ?? "16px"}
-        className="h-8 text-xs pr-6"
-        onChange={(e) => onChange(e.target.value || undefined)}
+        value={text}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        autoComplete="off"
+        className={cn("text-xs", stepper ? "pr-6" : "px-1 text-center")}
+        onChange={(e) => type(e.target.value)}
+        onBlur={settle}
         onKeyDown={(e) => {
-          if (e.key === "ArrowUp") {
+          if (e.key === "Enter") {
             e.preventDefault();
-            bump(e.shiftKey ? step * 10 : step);
-          } else if (e.key === "ArrowDown") {
+            settle();
+          } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
-            bump(e.shiftKey ? -step * 10 : -step);
+            bump((e.key === "ArrowUp" ? step : -step) * (e.shiftKey ? 10 : 1));
           }
         }}
       />
-      <StepperButtons onIncrement={() => bump(step)} onDecrement={() => bump(-step)} />
+      {stepper ? (
+        <StepperButtons onIncrement={() => bump(step)} onDecrement={() => bump(-step)} />
+      ) : null}
     </div>
   );
 }

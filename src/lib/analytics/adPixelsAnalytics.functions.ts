@@ -1,6 +1,6 @@
 // Agregacja lustra pikseli reklamowych dla /admin/analytics -> „Piksele Ads".
 // Odczyt pod `requireAdmin`. Zdarzenia zlicza baza (`admin_ad_pixels_daily`,
-// najemca z sesji); na bazie sprzed migracji 20261224110300 handler czyta surowe
+// najemca z sesji); na bazie sprzed migracji 20261225110300 handler czyta surowe
 // wiersze, a do najemcy zawęża je RLS `analytics_events_admin_read`.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";

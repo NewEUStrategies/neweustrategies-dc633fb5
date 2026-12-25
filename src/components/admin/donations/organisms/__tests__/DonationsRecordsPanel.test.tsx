@@ -24,7 +24,7 @@ import { render, screen, within } from "@testing-library/react";
 // z `donate.admin.records.*` i to je ma mierzyc asercja. Nakladka rejestruje
 // sie efektem ubocznym importu.
 import "@/test/i18nReal";
-import "@/lib/i18n-donate";
+import "@/lib/i18n-admin-donations";
 import { realT } from "@/test/i18nReal";
 // Słownik panelu `admin.*` (od 2026-10-17 poza rdzeniem języka) - w aplikacji
 // rejestruje go `AdminSession`, a ten test montuje ekran bez niej.

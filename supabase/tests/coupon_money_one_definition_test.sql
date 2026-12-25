@@ -1,5 +1,5 @@
--- pgTAP: jedna definicja pieniędzy z kuponów (migracja 20261224103000)
--- i pulpit monetyzacji na tej samej definicji (20261224103100).
+-- pgTAP: jedna definicja pieniędzy z kuponów (migracja 20261225103000)
+-- i pulpit monetyzacji na tej samej definicji (20261225103100).
 --
 -- CO PRZYPINA:
 --   * „opłacone" = zamówienie live, operator inny niż mock, status paid/refunded,

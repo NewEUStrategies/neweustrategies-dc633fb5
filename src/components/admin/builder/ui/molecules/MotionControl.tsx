@@ -1,7 +1,6 @@
 // Molecule: enter-animation preset + duration/delay/easing/distance + play-once toggle.
 import { useTranslation } from "react-i18next";
 import type { AdvancedSettings, MotionPreset, MotionEasing } from "@/lib/builder/types";
-import { Input } from "@/components/ui/input";
 import "@/lib/i18n-builder";
 import {
   Select,
@@ -10,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
 import { PropField } from "../atoms/PropField";
 
 interface Props {
@@ -17,161 +17,143 @@ interface Props {
   onChange: (mut: (a: AdvancedSettings) => void) => void;
 }
 
-// Labels for "none" / "ease-out" are localized at render (see t(...) overrides);
-// the strings here are inert fallbacks.
-const PRESETS: Array<[MotionPreset, string]> = [
-  ["none", "None"],
-  ["fade", "Fade"],
-  ["slide-up", "Slide up"],
-  ["slide-down", "Slide down"],
-  ["slide-left", "Slide left"],
-  ["slide-right", "Slide right"],
-  ["zoom", "Zoom in"],
-  ["zoom-out", "Zoom out"],
-  ["bounce", "Bounce"],
-  ["flip-x", "Flip X"],
-  ["flip-y", "Flip Y"],
-  ["rotate", "Rotate"],
-  ["skew", "Skew"],
-  ["blur", "Blur in"],
-  ["reveal-up", "Reveal up"],
-  ["reveal-down", "Reveal down"],
-  ["tilt", "Tilt"],
-  ["swing", "Swing"],
-  ["pulse", "Pulse"],
-  ["rubber", "Rubber"],
+const PRESETS: readonly MotionPreset[] = [
+  "none",
+  "fade",
+  "slide-up",
+  "slide-down",
+  "slide-left",
+  "slide-right",
+  "zoom",
+  "zoom-out",
+  "bounce",
+  "flip-x",
+  "flip-y",
+  "rotate",
+  "skew",
+  "blur",
+  "reveal-up",
+  "reveal-down",
+  "tilt",
+  "swing",
+  "pulse",
+  "rubber",
 ];
 
-const EASINGS: Array<[MotionEasing, string]> = [
-  ["ease-out", "Ease-out"],
-  ["ease", "Ease"],
-  ["ease-in", "Ease-in"],
-  ["ease-in-out", "Ease-in-out"],
-  ["linear", "Linear"],
-  ["spring", "Spring"],
-  ["bounce", "Bounce"],
+const EASINGS: readonly MotionEasing[] = [
+  "ease-out",
+  "ease",
+  "ease-in",
+  "ease-in-out",
+  "linear",
+  "spring",
+  "bounce",
+];
+
+const WITH_DISTANCE: readonly MotionPreset[] = [
+  "slide-up",
+  "slide-down",
+  "slide-left",
+  "slide-right",
+  "bounce",
+  "reveal-up",
+  "reveal-down",
 ];
 
 export function MotionControl({ value, onChange }: Props) {
   const { t } = useTranslation();
-  const usesDistance = [
-    "slide-up",
-    "slide-down",
-    "slide-left",
-    "slide-right",
-    "bounce",
-    "reveal-up",
-    "reveal-down",
-  ].includes(value?.animation ?? "");
+  const preset = value?.animation ?? "none";
+  // Puste pole = wartość domyślna z podpowiedzi. Dotąd wyczyszczenie zapisywało
+  // zero, więc animacja z czasem 0 ms po prostu znikała.
+  const amount = (
+    key: "animationDuration" | "animationDelay" | "animationDistance",
+    label: string,
+    placeholder: string,
+    range: { max?: number; step: number },
+  ) => (
+    <PropField label={label}>
+      <ClampedNumberInput
+        value={value?.[key]}
+        onCommit={(next) =>
+          onChange((a) => {
+            a[key] = next;
+          })
+        }
+        min={0}
+        max={range.max}
+        step={range.step}
+        allowEmpty
+        placeholder={placeholder}
+      />
+    </PropField>
+  );
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <PropField label={t("builder.motion.effect")}>
         <Select
-          value={value?.animation ?? "none"}
+          value={preset}
           onValueChange={(v) =>
             onChange((a) => {
               a.animation = v as MotionPreset;
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {PRESETS.map(([v, l]) => (
-              <SelectItem key={v} value={v} className="text-xs">
-                {v === "none" ? t("builder.motion.presetNone") : l}
+            {PRESETS.map((option) => (
+              <SelectItem key={option} value={option}>
+                {t(`builder.motion.presets.${option}`)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </PropField>
-      <PropField label={t("builder.motion.easing")}>
-        <Select
-          value={value?.animationEasing ?? "ease-out"}
-          onValueChange={(v) =>
-            onChange((a) => {
-              a.animationEasing = v as MotionEasing;
-            })
-          }
-        >
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {EASINGS.map(([v, l]) => (
-              <SelectItem key={v} value={v} className="text-xs">
-                {v === "ease-out" ? t("builder.motion.easingEaseOutDefault") : l}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </PropField>
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.motion.duration")}>
-          <Input
-            type="number"
-            min={0}
-            step={50}
-            value={value?.animationDuration ?? ""}
-            placeholder="600"
-            onChange={(e) =>
-              onChange((a) => {
-                const n = Number(e.target.value);
-                a.animationDuration = Number.isFinite(n) && n >= 0 ? n : undefined;
-              })
-            }
-            className="h-8 text-xs"
-          />
-        </PropField>
-        <PropField label={t("builder.motion.delay")}>
-          <Input
-            type="number"
-            min={0}
-            step={50}
-            value={value?.animationDelay ?? ""}
-            placeholder="0"
-            onChange={(e) =>
-              onChange((a) => {
-                const n = Number(e.target.value);
-                a.animationDelay = Number.isFinite(n) && n >= 0 ? n : undefined;
-              })
-            }
-            className="h-8 text-xs"
-          />
-        </PropField>
-      </div>
-      {usesDistance && (
-        <PropField label={t("builder.motion.distance")}>
-          <Input
-            type="number"
-            min={0}
-            max={400}
-            step={4}
-            value={value?.animationDistance ?? ""}
-            placeholder="24"
-            onChange={(e) =>
-              onChange((a) => {
-                const n = Number(e.target.value);
-                a.animationDistance = Number.isFinite(n) && n >= 0 ? n : undefined;
-              })
-            }
-            className="h-8 text-xs"
-          />
-        </PropField>
+      {preset === "none" ? null : (
+        <>
+          <PropField label={t("builder.motion.easing")}>
+            <Select
+              value={value?.animationEasing ?? "ease-out"}
+              onValueChange={(v) =>
+                onChange((a) => {
+                  a.animationEasing = v as MotionEasing;
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EASINGS.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {t(`builder.motion.easings.${option}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </PropField>
+          <div className="grid grid-cols-2 gap-2">
+            {amount("animationDuration", t("builder.motion.duration"), "600", { step: 50 })}
+            {amount("animationDelay", t("builder.motion.delay"), "0", { step: 50 })}
+          </div>
+          {WITH_DISTANCE.includes(preset)
+            ? amount("animationDistance", t("builder.motion.distance"), "24", { max: 400, step: 4 })
+            : null}
+          <label className="flex items-center gap-2 text-[12px]">
+            <input
+              type="checkbox"
+              checked={value?.animationOnce !== false}
+              onChange={(e) =>
+                onChange((a) => {
+                  a.animationOnce = e.target.checked;
+                })
+              }
+            />
+            {t("builder.motion.playOnce")}
+          </label>
+        </>
       )}
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={value?.animationOnce !== false}
-          onChange={(e) =>
-            onChange((a) => {
-              a.animationOnce = e.target.checked;
-            })
-          }
-        />
-        {t("builder.motion.playOnce")}
-      </label>
     </div>
   );
 }

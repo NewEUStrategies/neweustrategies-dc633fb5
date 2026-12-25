@@ -1,5 +1,5 @@
-// Molecule: section background editor (color/image/gradient/video/slideshow).
-import { Input } from "@/components/ui/input";
+// Molecule: section background editor (color/image/gradient/video).
+import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import {
   Select,
   SelectTrigger,
@@ -7,7 +7,6 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import type {
   BackgroundSettings,
   BackgroundType,
@@ -17,17 +16,48 @@ import type {
   BackgroundAttachment,
   GradientType,
 } from "@/lib/builder/types";
+import { useAdminLang } from "@/lib/builder/labelsEn";
 import { Row, ColorInput, NumberInput } from "../atoms";
+import { ImageSlot } from "../organisms/widget-properties/ImageSlot";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
+
+/** Położenie obrazu: klucz strony pionowej i poziomej. */
+const POSITIONS: ReadonlyArray<[BackgroundPosition, ...string[]]> = [
+  ["center center", "center"],
+  ["top center", "top"],
+  ["top left", "top", "left"],
+  ["top right", "top", "right"],
+  ["center left", "left"],
+  ["center right", "right"],
+  ["bottom center", "bottom"],
+  ["bottom left", "bottom", "left"],
+  ["bottom right", "bottom", "right"],
+];
+
+const REPEATS: ReadonlyArray<[BackgroundRepeat, string]> = [
+  ["no-repeat", "repeatNone"],
+  ["repeat", "repeatAll"],
+  ["repeat-x", "repeatX"],
+  ["repeat-y", "repeatY"],
+];
+
+const SIZES: ReadonlyArray<[BackgroundSize, string]> = [
+  ["cover", "sizeCover"],
+  ["contain", "sizeContain"],
+  ["auto", "sizeAuto"],
+];
 
 interface Props {
   value: BackgroundSettings | undefined;
   onChange: (mut: (b: BackgroundSettings) => void) => void;
+  /** Film rysuje tylko zwykłe tło sekcji - nie nakładka, najechanie ani sekcja wewnętrzna. */
+  video?: boolean;
 }
 
-export function BackgroundEditor({ value, onChange }: Props) {
+export function BackgroundEditor({ value, onChange, video = false }: Props) {
   const { t } = useTranslation();
+  const lang = useAdminLang();
   const b = value ?? {};
   return (
     <>
@@ -40,15 +70,21 @@ export function BackgroundEditor({ value, onChange }: Props) {
             })
           }
         >
-          <SelectTrigger aria-label={t("builder.background.type")} className="h-8 text-xs">
+          <SelectTrigger className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">{t("builder.common.none")}</SelectItem>
             <SelectItem value="classic">{t("builder.background.classic")}</SelectItem>
             <SelectItem value="gradient">{t("builder.background.gradient")}</SelectItem>
-            <SelectItem value="video">{t("builder.background.video")}</SelectItem>
-            <SelectItem value="slideshow">{t("builder.background.slideshow")}</SelectItem>
+            {/* Typ bez własnego rysunku zostaje na liście tylko tam, gdzie jest
+                już zapisany - strona pokazuje z niego sam kolor. */}
+            {video || b.type === "video" ? (
+              <SelectItem value="video">{t("builder.background.video")}</SelectItem>
+            ) : null}
+            {b.type === "slideshow" ? (
+              <SelectItem value="slideshow">{t("builder.background.slideshow")}</SelectItem>
+            ) : null}
           </SelectContent>
         </Select>
       </Row>
@@ -68,19 +104,15 @@ export function BackgroundEditor({ value, onChange }: Props) {
 
       {b.type === "classic" && (
         <>
-          <Row label={t("builder.background.imageUrl")}>
-            <Input
-              aria-label={t("builder.background.imageUrl")}
-              value={b.imageUrl ?? ""}
-              onChange={(e) =>
-                onChange((x) => {
-                  x.imageUrl = e.target.value || undefined;
-                })
-              }
-              placeholder="https://…"
-              className="h-8 text-xs"
-            />
-          </Row>
+          <ImageSlot
+            label={t("builder.background.imageUrl")}
+            value={b.imageUrl ?? ""}
+            onChange={(url) =>
+              onChange((x) => {
+                x.imageUrl = url || undefined;
+              })
+            }
+          />
           <Row label={t("builder.background.position")}>
             <Select
               value={b.position ?? "center center"}
@@ -90,25 +122,13 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger aria-label={t("builder.background.position")} className="h-8 text-xs">
+              <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(
-                  [
-                    "center center",
-                    "top center",
-                    "top left",
-                    "top right",
-                    "center left",
-                    "center right",
-                    "bottom center",
-                    "bottom left",
-                    "bottom right",
-                  ] as const
-                ).map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
+                {POSITIONS.map(([position, ...sides]) => (
+                  <SelectItem key={position} value={position}>
+                    {sides.map((side) => t(`builder.common.${side}`)).join(" + ")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -123,13 +143,13 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger aria-label={t("builder.background.repeat")} className="h-8 text-xs">
+              <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(["no-repeat", "repeat", "repeat-x", "repeat-y"] as const).map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
+                {REPEATS.map(([repeat, name]) => (
+                  <SelectItem key={repeat} value={repeat}>
+                    {t(`builder.background.${name}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -144,13 +164,13 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger aria-label={t("builder.background.size")} className="h-8 text-xs">
+              <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(["auto", "cover", "contain"] as const).map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
+                {SIZES.map(([size, name]) => (
+                  <SelectItem key={size} value={size}>
+                    {t(`builder.background.${name}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -165,15 +185,12 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger
-                aria-label={t("builder.background.attachment")}
-                className="h-8 text-xs"
-              >
+              <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="scroll">Scroll</SelectItem>
-                <SelectItem value="fixed">Fixed (parallax)</SelectItem>
+                <SelectItem value="scroll">{t("builder.background.attachmentScroll")}</SelectItem>
+                <SelectItem value="fixed">{t("builder.background.attachmentFixed")}</SelectItem>
               </SelectContent>
             </Select>
           </Row>
@@ -191,10 +208,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger
-                aria-label={t("builder.background.gradientType")}
-                className="h-8 text-xs"
-              >
+              <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -215,7 +229,6 @@ export function BackgroundEditor({ value, onChange }: Props) {
           </Row>
           <Row label={t("builder.background.location1")}>
             <NumberInput
-              aria-label={t("builder.background.location1")}
               value={b.gradientLocation}
               onChange={(n) =>
                 onChange((x) => {
@@ -239,7 +252,6 @@ export function BackgroundEditor({ value, onChange }: Props) {
           </Row>
           <Row label={t("builder.background.location2")}>
             <NumberInput
-              aria-label={t("builder.background.location2")}
               value={b.gradientLocation2}
               onChange={(n) =>
                 onChange((x) => {
@@ -254,7 +266,6 @@ export function BackgroundEditor({ value, onChange }: Props) {
           {(b.gradientType ?? "linear") === "linear" && (
             <Row label={t("builder.background.angle")}>
               <NumberInput
-                aria-label={t("builder.background.angle")}
                 value={b.gradientAngle}
                 onChange={(n) =>
                   onChange((x) => {
@@ -270,36 +281,17 @@ export function BackgroundEditor({ value, onChange }: Props) {
         </>
       )}
 
-      {b.type === "video" && (
-        <Row label={t("builder.background.videoUrl")}>
-          <Input
-            aria-label={t("builder.background.videoUrl")}
+      {video && b.type === "video" && (
+        <Row label={t("builder.background.videoUrl")} hint={t("builder.background.videoHint")}>
+          <AddressField
+            kind="file"
+            lang={lang}
             value={b.videoUrl ?? ""}
-            onChange={(e) =>
+            onChange={(url) =>
               onChange((x) => {
-                x.videoUrl = e.target.value || undefined;
+                x.videoUrl = url || undefined;
               })
             }
-            className="h-8 text-xs"
-          />
-        </Row>
-      )}
-
-      {b.type === "slideshow" && (
-        <Row label={t("builder.background.slideshowImages")}>
-          <Textarea
-            aria-label={t("builder.background.slideshowImages")}
-            rows={4}
-            value={(b.slideshowImages ?? []).join("\n")}
-            onChange={(e) =>
-              onChange((x) => {
-                x.slideshowImages = e.target.value
-                  .split("\n")
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-              })
-            }
-            className="text-xs font-mono"
           />
         </Row>
       )}

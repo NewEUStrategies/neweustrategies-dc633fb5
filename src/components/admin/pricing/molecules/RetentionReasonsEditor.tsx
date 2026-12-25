@@ -73,7 +73,6 @@ export function RetentionReasonsEditor({
             )}
           </LabeledField>
           <Button
-            size="sm"
             disabled={addPending || !newReasonPl.trim() || !newReasonEn.trim()}
             onClick={() => {
               // Pola czyścimy TYLKO po udanym zapisie. Gdy baza odmówi, wpisany
@@ -144,7 +143,6 @@ export function RetentionReasonsEditor({
                   <Button
                     size="icon"
                     variant="ghost"
-
                     onClick={() => onSave(reason.id, value)}
                     disabled={savePending || !value.label_pl.trim() || !value.label_en.trim()}
                     aria-label={ta("retention.save")}

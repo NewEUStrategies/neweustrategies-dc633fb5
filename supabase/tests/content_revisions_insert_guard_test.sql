@@ -1,5 +1,5 @@
 -- pgTAP: kto może dopisać wersję do historii wpisu i strony
--- (migracja 20261224111000).
+-- (migracja 20261225111000).
 --
 -- Polityka „revisions tenant insert" sprawdzała tylko najemcę i autora wiersza,
 -- więc konto czytelnika wstawiało przez REST wersję z podstawioną treścią,

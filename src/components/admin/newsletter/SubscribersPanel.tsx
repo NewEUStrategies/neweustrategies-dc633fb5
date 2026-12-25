@@ -313,7 +313,7 @@ export function SubscribersPanel() {
                           e.stopPropagation();
                           void restore(s);
                         }}
-                        className="text-muted-foreground hover:bg-muted p-1.5 rounded"
+                        className="text-muted-foreground hover:bg-muted p-1.5 rounded-[6px]"
                         aria-label={t("adminNewsletter.subscribers.resubscribeAction")}
                         title={t("adminNewsletter.subscribers.resubscribeAction")}
                       >
@@ -325,7 +325,7 @@ export function SubscribersPanel() {
                           e.stopPropagation();
                           void unsubscribe(s.id);
                         }}
-                        className="text-muted-foreground hover:bg-muted p-1.5 rounded"
+                        className="text-muted-foreground hover:bg-muted p-1.5 rounded-[6px]"
                         aria-label={t("adminNewsletter.subscribers.unsubscribeAction")}
                         title={t("adminNewsletter.subscribers.unsubscribeAction")}
                       >
@@ -377,5 +377,7 @@ function StatusBadge({ status }: { status: string }) {
       : status === "pending"
         ? "bg-brand/10 text-brand-ink dark:text-brand"
         : "bg-muted text-muted-foreground";
-  return <span className={`text-[11px] px-2 py-0.5 rounded font-medium ${style}`}>{status}</span>;
+  return (
+    <span className={`text-[11px] px-2 py-0.5 rounded-[6px] font-medium ${style}`}>{status}</span>
+  );
 }

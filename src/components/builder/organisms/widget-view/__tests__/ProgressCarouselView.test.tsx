@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
+import "@/test/i18nReal";
+import "@/lib/i18n-builder";
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { ProgressCarouselView } from "../ProgressCarouselView";
 
 const content = {
@@ -44,8 +47,15 @@ describe("ProgressCarouselView", () => {
     expect(html).toMatch(/data-active="true"[^>]*><figure[^>]*><img[^>]*alt="Most"/);
   });
 
-  it("shows an empty state without items", () => {
-    render(<ProgressCarouselView c={{}} lang="pl" paused />);
+  it("bez slajdów czytelnik nie widzi nic, a redaktor podpowiedź", () => {
+    const { container, unmount } = render(<ProgressCarouselView c={{}} lang="pl" paused />);
+    expect(container.innerHTML).toBe("");
+    unmount();
+    render(
+      <BuilderModeProvider mode="light">
+        <ProgressCarouselView c={{}} lang="pl" paused />
+      </BuilderModeProvider>,
+    );
     expect(screen.getByText("Dodaj slajdy w panelu widgetu.")).toBeTruthy();
   });
 });

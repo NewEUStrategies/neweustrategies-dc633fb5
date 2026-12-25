@@ -113,8 +113,11 @@ import {
   type TableResponder,
 } from "@/test/supabaseChain";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
+import { newsletterInlineSettingsQueryOptions } from "@/hooks/useNewsletterSettings";
+import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import { postHref } from "@/lib/routing/postHref";
 import { resetPostParentPageRead } from "@/lib/routing/postParentPageRead";
+import { blockQueryOptionsList, prefetchBlockQueries } from "@/lib/blocks/prefetch";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import {
   authorPostsCountQueryOptions,
@@ -122,15 +125,14 @@ import {
   blockArchivesQueryOptions,
   blockCategoriesQueryOptions,
   blockNavigationQueryOptions,
-  blockQueryOptionsList,
   blockTagsQueryOptions,
   calendarBlockQueryOptions,
+  categoryPostCountsQueryOptions,
   latestPostsBlockQueryOptions,
   liveBlogEntriesBlockQueryOptions,
   morePostsBlockQueryOptions,
   pollBlockQueryOptions,
   postNeighborQueryOptions,
-  prefetchBlockQueries,
   queryLoopBlockQueryOptions,
   relatedPostsBlockQueryOptions,
   type BlockPostRow,
@@ -412,7 +414,7 @@ describe("pollBlockQueryOptions", () => {
         id: "ank-1",
         question_pl: "Pytanie",
         question_en: "Question",
-        options: [{ pl: "Tak", en: "Yes" }],
+        options: [{ label_pl: "Tak", label_en: "Yes" }],
         status: "open",
         ends_at: null,
       }),
@@ -423,6 +425,8 @@ describe("pollBlockQueryOptions", () => {
     expect(c.argsOf("eq")).toEqual(["id", "ank-1"]);
     // Szkic NIE MOŻE wyciec do treści publicznej - to jest cała rola tego ogniwa.
     expect(c.argsOf("in")).toEqual(["status", ["open", "closed"]]);
+    // Ankieta klubu czeka w wątku, który czytają członkowie, nie na stronie.
+    expect(c.argsOf("is")).toEqual(["club_thread_id", null]);
     expect(c.has("maybeSingle")).toBe(true);
   });
 
@@ -457,24 +461,39 @@ describe("pollBlockQueryOptions", () => {
 // ---------------------------------------------------------------------------
 
 describe("blockCategoriesQueryOptions", () => {
-  it("sortuje i etykietuje po języku strony (pl)", async () => {
+  it("etykietuje po języku strony (pl)", async () => {
     baza().setResponse(
       "categories",
       ok([{ slug: "europa", name_pl: "Europa", name_en: "Europe" }]),
     );
     const wynik = await klient().fetchQuery(blockCategoriesQueryOptions("pl"));
-    expect(wynik).toEqual([{ label: "Europa", href: "/category/europa", count: 0 }]);
-    expect(lancuch("categories").argsOf("order")).toEqual(["name_pl"]);
+    // Bez zmyślonego `count: 0` - liczby niesie osobne zapytanie, na żądanie.
+    expect(wynik).toEqual([{ label: "Europa", href: "/category/europa" }]);
   });
 
-  it("sortuje i etykietuje po języku strony (en)", async () => {
+  it("etykietuje po języku strony (en)", async () => {
     baza().setResponse(
       "categories",
       ok([{ slug: "europa", name_pl: "Europa", name_en: "Europe" }]),
     );
     const wynik = await klient().fetchQuery(blockCategoriesQueryOptions("en"));
     expect(wynik[0]?.label).toBe("Europe");
-    expect(lancuch("categories").argsOf("order")).toEqual(["name_en"]);
+  });
+
+  it("układa kategorie według nazw, które widać na stronie", async () => {
+    baza().setResponse(
+      "categories",
+      ok([
+        { slug: "zdrowie", name_pl: "Zdrowie", name_en: "Health" },
+        { slug: "bez-en", name_pl: "Kultura", name_en: null },
+        { slug: "swiat", name_pl: "Świat", name_en: "World" },
+        { slug: "sport", name_pl: "Sport", name_en: "Sport" },
+      ]),
+    );
+    const nazwy = async (lang: "pl" | "en") =>
+      (await klient().fetchQuery(blockCategoriesQueryOptions(lang))).map((r) => r.label);
+    expect(await nazwy("en")).toEqual(["Health", "Kultura", "Sport", "World"]);
+    expect(await nazwy("pl")).toEqual(["Kultura", "Sport", "Świat", "Zdrowie"]);
   });
 
   it("zapada się name_en -> name_pl -> slug, żeby menu nie miało pustych pozycji", async () => {
@@ -487,7 +506,7 @@ describe("blockCategoriesQueryOptions", () => {
       ]),
     );
     const wynik = await klient().fetchQuery(blockCategoriesQueryOptions("en"));
-    expect(wynik.map((r) => r.label)).toEqual(["Tylko polska", "Only english", "bez-nazwy"]);
+    expect(wynik.map((r) => r.label)).toEqual(["bez-nazwy", "Only english", "Tylko polska"]);
   });
 
   it("odmowa bazy rzuca, a `data: null` daje pustą listę", async () => {
@@ -518,7 +537,25 @@ describe("blockArchivesQueryOptions", () => {
     expect(wynik[0]?.label).toBe("czerwiec 2026");
     const c = lancuch("posts");
     expect(c.argsOf("not")).toEqual(["published_at", "is", null]);
-    expect(c.argsOf("limit")).toEqual([500]);
+    expect(baza().chainsFor("posts")).toHaveLength(1);
+  });
+
+  it("liczy wszystkie wpisy, także ponad jedną porcję odczytu", async () => {
+    const daty = [
+      ...Array.from({ length: 700 }, () => "2026-06-15T09:00:00.000Z"),
+      ...Array.from({ length: 501 }, () => "2019-01-10T09:00:00.000Z"),
+    ];
+    baza().setResponse("posts", (zapytanie) => {
+      const [od, po] = zapytanie.argsOf("range") as [number, number];
+      const data = daty.slice(od, po + 1).map((published_at) => ({ published_at }));
+      return { data, error: null, count: daty.length };
+    });
+    const wynik = await klient().fetchQuery(blockArchivesQueryOptions("pl"));
+    expect(wynik.map((r) => [r.label, r.count])).toEqual([
+      ["czerwiec 2026", 700],
+      ["styczeń 2019", 501],
+    ]);
+    expect(baza().chainsFor("posts")).toHaveLength(3);
   });
 
   it("formatuje etykietę w języku strony", async () => {
@@ -1560,7 +1597,77 @@ describe("liveBlogEntriesBlockQueryOptions", () => {
 // blockQueryOptionsList - gałęzie planu, których NIE dotyka `blocks.test.ts`
 // ---------------------------------------------------------------------------
 
+describe("categoryPostCountsQueryOptions", () => {
+  it("liczy wpisy funkcją wyszukiwarki i bierze tylko taksonomie", async () => {
+    funkcje().setResponse(
+      "search_facets",
+      ok([
+        { dim: "category", slug: "europa", cnt: 12 },
+        { dim: "year", slug: "2026", cnt: 90 },
+      ]),
+    );
+    const wynik = await klient().fetchQuery(categoryPostCountsQueryOptions());
+    expect(wynik).toEqual({ "/category/europa": 12 });
+  });
+
+  it("odmowa bazy rzuca, zamiast udawać puste kategorie", async () => {
+    funkcje().setResponse("search_facets", fail("odmowa RPC"));
+    await expect(klient().fetchQuery(categoryPostCountsQueryOptions())).rejects.toThrow();
+  });
+});
+
 describe("blockQueryOptionsList - warunki włączenia bloku do planu", () => {
+  const klucze = (bloki: Block[], kontekst = {}) =>
+    blockQueryOptionsList(dokument(bloki), "pl", kontekst).map((o) => o.queryKey);
+
+  it("blok danych w kontenerze ma dane w HTML-u serwera, a ukryty o nic nie pyta", () => {
+    const kolumny: Block = {
+      id: "k",
+      type: "columns",
+      data: {
+        left: [{ id: "t", type: "tag-cloud", data: { count: 12 } }],
+        right: [{ id: "u", type: "archives", data: {}, style: { hidden: true } }],
+      },
+    };
+    const ukryty: Block = { id: "z", type: "calendar", data: {}, style: { hidden: true } };
+    expect(klucze([kolumny, ukryty])).toEqual([blockTagsQueryOptions(12).queryKey]);
+  });
+
+  it("liczby wpisów w kategoriach tylko przy włączonym liczniku", () => {
+    const lista = (data: Block["data"]): Block[] => [{ id: "a", type: "categories-list", data }];
+    const kategorie = blockCategoriesQueryOptions("pl").queryKey;
+    expect(klucze(lista({}))).toEqual([kategorie]);
+    expect(klucze(lista({ showCount: true }))).toEqual([
+      kategorie,
+      categoryPostCountsQueryOptions().queryKey,
+    ]);
+  });
+
+  it("nawigacja pobiera wybrane menu, a bez wyboru kategorie", () => {
+    const nawigacja = (menuKey: string): Block[] => [
+      { id: "a", type: "navigation", data: { menuKey } },
+    ];
+    expect(klucze(nawigacja("stopka"))).toEqual([["menu-with-items", "stopka"]]);
+    for (const brak of ["", "primary"]) {
+      expect(klucze(nawigacja(brak))).toEqual([blockNavigationQueryOptions().queryKey]);
+    }
+  });
+
+  it("notka o autorze pyta o WYBRANĄ osobę, a wpisana ręcznie o nikogo", () => {
+    const notka = (data: Block["data"]): Block[] => [{ id: "a", type: "author-bio", data }];
+    expect(klucze(notka({ authorId: "ekspert" }), { authorId: "aut-1" })).toEqual([
+      authorProfileByIdQueryOptions("ekspert").queryKey,
+      authorPostsCountQueryOptions("ekspert").queryKey,
+    ]);
+    expect(klucze(notka({ authorSource: "inline" }), { authorId: "aut-1" })).toEqual([]);
+  });
+
+  it("newsletter ma ustawienia w HTML-u serwera, więc formularz nie wskakuje po czasie", () => {
+    expect(klucze([{ id: "a", type: "newsletter", data: {} }])).toEqual([
+      newsletterInlineSettingsQueryOptions().queryKey,
+    ]);
+  });
+
   it("ankieta bez wskazanego id nie trafia do planu", () => {
     const plan = blockQueryOptionsList(
       dokument([
@@ -1777,11 +1884,24 @@ describe("prefetchBlockQueries", () => {
       qc.getQueryData(latestPostsBlockQueryOptions({ count: 3, category: "" }).queryKey),
     ).toEqual([wpis("p-1")]);
     expect(qc.getQueryData(blockCategoriesQueryOptions("pl").queryKey)).toEqual([
-      { label: "Europa", href: "/category/europa", count: 0 },
+      { label: "Europa", href: "/category/europa" },
     ]);
     expect(qc.getQueryData(blockTagsQueryOptions(12).queryKey)).toEqual([
       { slug: "ue", name: "UE" },
     ]);
+  });
+
+  it("nawigacja z kluczem, pod którym nie ma menu, rozgrzewa kategorie", async () => {
+    const kategorie = [{ id: "c1", slug: "analizy", name_pl: "Analizy", name_en: null }];
+    baza().setResponse("categories", ok(kategorie));
+    const qc = klient();
+    qc.setQueryData(menuWithItemsQueryOptions("wpisane-recznie").queryKey, null);
+    await prefetchBlockQueries(
+      qc,
+      dokument([{ id: "n", type: "navigation", data: { menuKey: "wpisane-recznie" } }]),
+      "pl",
+    );
+    expect(qc.getQueryData(blockNavigationQueryOptions().queryKey)).toEqual(kategorie);
   });
 
   it("przenosi kontekst wpisu do kluczy zależnych od bieżącej treści", async () => {

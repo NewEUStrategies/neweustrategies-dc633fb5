@@ -137,7 +137,7 @@ export function CitationBox({
                   type="button"
                   onClick={() => void onCopy(key)}
                   aria-label={`${t("copyAria")} ${FORMAT_LABELS[key]}`}
-                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded border border-border hover:bg-muted/60 transition"
+                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[6px] border border-border hover:bg-muted/60 transition"
                 >
                   {copiedKey === key ? (
                     <Check className="w-3.5 h-3.5 text-brand" aria-hidden="true" />

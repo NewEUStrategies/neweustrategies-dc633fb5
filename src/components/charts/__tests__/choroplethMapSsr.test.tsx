@@ -67,15 +67,15 @@ describe("ChoroplethMap - render serwerowy", () => {
     expect(html).toContain("90 %");
   });
 
-  it("geometria NIE PODRÓŻUJE z serwera - w miejscu SVG stoi migotka o stałej wysokości", () => {
+  it("geometria NIE PODRÓŻUJE z serwera - w miejscu SVG stoi migotka o proporcji mapy", () => {
     const html = ssr(EUROPA);
 
     // Zasób ma setki kilobajtów ścieżek; wysłanie go w HTML-u byłoby
     // zaprzeczeniem powodu, dla którego leży w public/geo/*.
     expect(html).not.toContain("neh-map-countries");
     expect(html).toContain("skeleton-shimmer");
-    // 720 * 825/960 = 618,75 -> 619. Stała wysokość = brak CLS przy hydracji.
-    expect(html).toContain("height:619px");
+    // 960 / 825: serwer nie zna szerokości kolumny, więc miejsce trzyma proporcja.
+    expect(html).toContain("aspect-ratio:1.1636");
   });
 
   it("legenda z granicami domeny jedzie już z serwera - skala nie czeka na JS", () => {

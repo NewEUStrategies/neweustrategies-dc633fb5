@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import { parseCssRules } from "@/test/cssRules";
 import type { WidgetContent, WidgetNode } from "@/lib/builder/types";
 import { TeamMemberWidget } from "../TeamMemberWidget";
 
@@ -81,6 +82,13 @@ describe("TeamMemberWidget", () => {
     expect(iconWraps.length).toBe(2);
   });
 
+  it("ikony na zdjęciu mają kolor napisu nakładki, a nie kolor ikon motywu", () => {
+    const { container } = renderWidget(FULL);
+    const icons = container.querySelectorAll("button svg");
+    expect(icons.length).toBeGreaterThan(0);
+    for (const icon of icons) expect(icon.closest("[data-icon-inherit]")).not.toBeNull();
+  });
+
   it("tryb editable nie otwiera modala (wlasciwosci ustawia panel boczny)", () => {
     renderWidget(FULL, true);
     fireEvent.click(screen.getByRole("button", { name: "Anna Kowalska" }));
@@ -99,10 +107,39 @@ describe("TeamMemberWidget", () => {
     expect(card?.querySelector("svg")).toBeTruthy();
   });
 
-  it("ukrywa stanowisko i etykiete programu na mobile", () => {
+  it("wąski kafelek zostawia samo imię, a na ekranie dotykowym podpis stoi od razu", () => {
     const { container } = renderWidget(FULL);
-    expect(screen.getByText("Dyrektorka programu")).toHaveClass("hidden", "sm:block");
-    expect(screen.getByText("Bezpieczeństwo")).toHaveClass("hidden", "sm:block");
-    expect(container.querySelector(".cms-team-member")).toBeTruthy();
+    const css = container.querySelector("style")!.textContent ?? "";
+    const rules = parseCssRules(css).map(({ context, selectors, declarations }) => ({
+      media: context.join(" "),
+      hit: [...container.querySelectorAll(selectors.join())].map((el) => el.textContent),
+      ...Object.fromEntries(declarations),
+    }));
+    expect(rules).toContainEqual({
+      media: "@container (width<12rem)",
+      hit: ["Bezpieczeństwo", "Dyrektorka programu", ""],
+      display: "none",
+    });
+    expect(rules).toContainEqual(
+      expect.objectContaining({
+        media: "@media (hover:none)",
+        hit: [expect.stringContaining("Anna Kowalska")],
+        opacity: "1",
+      }),
+    );
+  });
+
+  it("wyczyszczona wersja angielska pokazuje polską, a zerowe przyciemnienie działa", () => {
+    const qc = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <TeamMemberWidget
+          node={node({ name: "Jan", position_pl: "Analityk", position_en: "", overlayAlpha: 0 })}
+          lang="en"
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Analityk")).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain("0.55");
   });
 });

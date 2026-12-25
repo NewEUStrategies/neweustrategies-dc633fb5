@@ -8,7 +8,13 @@
 import { expertRequestErrorMessage } from "./expertRequestErrors";
 
 export type StartConversationErrorKind =
-  "expertGate" | "tierDisabled" | "notInNetwork" | "refused" | "rateLimited" | "generic";
+  | "expertGate"
+  | "tierDisabled"
+  | "moduleDisabled"
+  | "notInNetwork"
+  | "refused"
+  | "rateLimited"
+  | "generic";
 
 /** Oba brzmienia bramki eksperta: obowiązujące w bazie i historyczne. */
 export const EXPERT_GATE_SENTINELS = [
@@ -20,6 +26,7 @@ const MATCHERS: readonly (readonly [string, StartConversationErrorKind])[] = [
   [EXPERT_GATE_SENTINELS[0], "expertGate"],
   [EXPERT_GATE_SENTINELS[1], "expertGate"],
   ["chat: tier disabled", "tierDisabled"],
+  ["chat: module disabled", "moduleDisabled"],
   ["not in your network", "notInNetwork"],
   // Jedna klasa dla blokady i niedostępności: osobny komunikat zdradzałby,
   // że druga strona kogoś zablokowała.

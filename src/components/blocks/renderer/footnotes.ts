@@ -22,7 +22,9 @@ import {
   containsFootnoteMarkup,
   type FootnoteCounter,
 } from "@/lib/footnotes";
-import { readBlocksArray, sanitize } from "./data";
+import { childBlocks, containerLists } from "@/lib/blocks/nested";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
+import { sanitize } from "./data";
 import type { InlineEntityRegistry } from "@/lib/blocks/inlineEntities/model";
 import { containsInlineEntityMarkup } from "@/lib/blocks/inlineEntities/registry";
 import { expandInlineEntities } from "@/lib/blocks/inlineEntities/expand";
@@ -107,7 +109,14 @@ export function precomputeFootnotes(
         b.id,
         expandInlineEntities(
           replaceFootnotes(
-            sanitize(normalizeLegacyFootnoteHtml(String(b.data.html ?? ""), wpTexts)),
+            sanitize(
+              normalizeLegacyFootnoteHtml(
+                b.type === "spoiler"
+                  ? richTextHtml(String(b.data.html ?? ""))
+                  : String(b.data.html ?? ""),
+                wpTexts,
+              ),
+            ),
             fn,
           ),
           entities,
@@ -149,14 +158,10 @@ export function precomputeFootnotes(
         fn.notes.push({ id, html: chicagoBibliographyHtml(source, lang) });
         out.set(`${b.id}:source:${source.id}`, String(id));
       }
-    } else if (b.type === "columns") {
-      precomputeFootnotes(readBlocksArray(b.data.left), fn, out, entities, lang);
-      precomputeFootnotes(readBlocksArray(b.data.right), fn, out, entities, lang);
-    } else if (b.type === "group" || b.type === "row" || b.type === "stack" || b.type === "grid") {
-      // Kontenery trzymają dzieci pod `data.children`; przechodzimy je też, bo
-      // inaczej przypisy w zagnieżdżonym paragraphie renderują się jako dosłowne
+    } else if (containerLists(b.type).length > 0) {
+      // Bez tego przypisy zagnieżdżonego akapitu renderują się jako dosłowne
       // shortcody i wypadają z sekcji przypisów.
-      precomputeFootnotes(readBlocksArray(b.data.children), fn, out, entities, lang);
+      precomputeFootnotes(childBlocks(b), fn, out, entities, lang);
     }
   }
 }

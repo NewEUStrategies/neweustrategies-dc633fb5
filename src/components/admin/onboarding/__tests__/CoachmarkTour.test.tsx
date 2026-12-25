@@ -593,6 +593,28 @@ describe("dostępność nakładki", () => {
     expect(document.activeElement).toBe(wyzwalacz);
   });
 
+  it("nie odbiera fokusu otwartemu oknu, które samo go pilnuje", () => {
+    // REGRESJA: edytor treści widgetu stoi w oknie z własną pułapką fokusu. Dwie
+    // pułapki odbierały go sobie bez końca („Maximum call stack size exceeded").
+    const okno = document.createElement("div");
+    okno.setAttribute("role", "dialog");
+    const pole = document.createElement("input");
+    okno.appendChild(pole);
+    document.body.appendChild(okno);
+    const pilnujOkna = (event: FocusEvent) => {
+      if (event.target instanceof Node && !okno.contains(event.target)) pole.focus();
+    };
+    document.addEventListener("focusin", pilnujOkna);
+    try {
+      render(<CoachmarkTour controller={sterownik()} />);
+      pole.focus();
+      expect(document.activeElement).toBe(pole);
+    } finally {
+      document.removeEventListener("focusin", pilnujOkna);
+      okno.remove();
+    }
+  });
+
   it("nakładka modalna zatrzymuje fokus w środku", () => {
     // CO: dialog ma `aria-modal="true"`, więc obiecuje czytnikowi ekranu, że
     //     poza nim nie ma nic do obsługi. Nakładka nie pilnuje jednak fokusu:

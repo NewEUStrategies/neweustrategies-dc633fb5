@@ -50,6 +50,7 @@ const { EXPERTS_DIRECTORY_EMPTY, expertsDirectoryQueryOptions } =
 const { filterInternalExperts, internalExpertBaseQueryOptions } =
   await import("@/lib/experts/internalBase");
 const { fetchExpertHydration } = await import("@/lib/experts/hydration");
+const { linkedExpertPatch } = await import("@/lib/experts/linkedExpert");
 const { fetchExpertHubFromRpc } = await import("@/lib/experts/rpcHub");
 
 const ANNA = "11111111-1111-4111-8111-111111111111";
@@ -551,6 +552,7 @@ describe("fetchExpertHydration", () => {
         linkedin_url: null,
         website_url: null,
       }),
+      profiles_public: ok({ avatar_url: "a.png" }),
       author_profiles: ok(null),
       author_profiles_public: ok(null),
     };
@@ -578,8 +580,26 @@ describe("fetchExpertHydration", () => {
       photo: "a.png",
       bioPl: "Bio PL",
       bioEn: "Bio EN",
-      email: null,
     });
+  });
+
+  it("ukryte zdjęcie konta nie trafia do treści strony", async () => {
+    planHydration({ profiles_public: ok({ avatar_url: null }) });
+    const hidden = await fetchExpertHydration(ANNA);
+    expect(hidden).toMatchObject({ photo: null, hiddenPhoto: "a.png" });
+    // Karta sprzed listy pól własnych: odświeżenie zdejmuje kopię i jej nie
+    // zamraża, a zdjęcie wgrane na kartę ręcznie zostaje.
+    const refresh = (photo: string) => linkedExpertPatch({ authorId: ANNA, photo }, hidden!, "bio");
+    const older = `https://x.test/storage/v1/object/public/media/t/users/${ANNA}/old.jpg`;
+    expect(refresh("a.png")).toMatchObject({ photo: "", authorOwnFields: [] });
+    expect(refresh(older)).toMatchObject({ photo: "", authorOwnFields: [] });
+    expect(refresh("/prasa.jpg")).toMatchObject({ authorOwnFields: ["photo"] });
+    // Zdjęcie z opublikowanej karty autora jest jawne, więc zastępuje ukryte.
+    planHydration({
+      profiles_public: ok({ avatar_url: null }),
+      author_profiles_public: ok({ avatar_url: "autor.png" }),
+    });
+    await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({ photo: "autor.png" });
   });
 
   it("nakładka RPC admina WYGRYWA z tabelą i z projekcją publiczną", async () => {
@@ -602,7 +622,6 @@ describe("fetchExpertHydration", () => {
     await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({
       positionPl: "Z RPC",
       bioPl: "Bio z RPC",
-      email: "anna@nes.example",
     });
   });
 
@@ -632,10 +651,14 @@ describe("fetchExpertHydration", () => {
     });
   });
 
-  it("adres kontaktowy pochodzi WYŁĄCZNIE z RPC admina", async () => {
-    // Publiczna projekcja świadomie nie ma `contact_email` - to PII.
-    planHydration({ author_profiles_public: ok({ job_title: "Z widoku" }) });
-    await expect(fetchExpertHydration(ANNA)).resolves.toMatchObject({ email: null });
+  it("niepubliczny adres kontaktowy nie wychodzi z hydratacji nawet dla admina", async () => {
+    // Wynik trafia wprost do treści strony, którą czyta każdy.
+    h.rpcResults.admin_get_author_profile = {
+      data: { job_title: "Z RPC", contact_email: "anna@nes.example" },
+      error: null,
+    };
+    planHydration();
+    expect(JSON.stringify(await fetchExpertHydration(ANNA))).not.toContain("anna@nes.example");
   });
 });
 

@@ -7,6 +7,7 @@
 // wiadomości, a tu nowa rozmowa dochodzi na końcu.
 import { useRef } from "react";
 import { conversationDisplay, isGroupView, type ConversationDisplay } from "./display";
+import { useNicknames } from "./nicknames";
 import { useConversations, usePeerProfiles } from "./useConversations";
 
 export interface ConversationTarget extends ConversationDisplay {
@@ -15,6 +16,7 @@ export interface ConversationTarget extends ConversationDisplay {
 
 export function useConversationTargets(circleName: string) {
   const conversationsQ = useConversations();
+  const nicknames = useNicknames().data;
   const views = (conversationsQ.data ?? []).filter((view) => !view.me.archived_at);
   // Bez członków kręgów: krąg ma własny tytuł.
   const peersQ = usePeerProfiles(
@@ -35,7 +37,7 @@ export function useConversationTargets(circleName: string) {
   const targets = (settling ? [] : [...views].sort((a, b) => place(a) - place(b)))
     .map((view): ConversationTarget => ({
       id: view.conversation.id,
-      ...conversationDisplay(view, peersQ.data, circleName),
+      ...conversationDisplay(view, peersQ.data, circleName, nicknames?.get(view.conversation.id)),
     }))
     .filter((item) => item.isGroup || Boolean(peersQ.data?.get(item.peerId ?? "")?.display_name));
   return { targets, settling, queries: [conversationsQ, peersQ] };

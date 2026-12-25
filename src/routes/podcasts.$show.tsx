@@ -332,7 +332,7 @@ function ShowPage() {
                 href={l.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-full border border-border hover:bg-muted"
+                className="px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted"
               >
                 {l.label}
               </a>
@@ -342,7 +342,7 @@ function ShowPage() {
                 polskiego, choć autodiscovery ogłaszało angielski. */}
             <a
               href={localizedPath(`/podcasts/${show.slug}/rss.xml`, lang)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border hover:bg-muted"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted"
             >
               <Rss className="w-3.5 h-3.5" />
               RSS
@@ -382,12 +382,12 @@ function ShowPage() {
                     <Link
                       to="/author/$slug"
                       params={{ slug: h.profile_slug }}
-                      className="inline-flex px-3 py-1.5 rounded-full border border-border hover:bg-muted"
+                      className="inline-flex px-3 py-1.5 rounded-[6px] border border-border hover:bg-muted"
                     >
                       {inner}
                     </Link>
                   ) : (
-                    <span className="inline-flex px-3 py-1.5 rounded-full border border-border">
+                    <span className="inline-flex px-3 py-1.5 rounded-[6px] border border-border">
                       {inner}
                     </span>
                   )}

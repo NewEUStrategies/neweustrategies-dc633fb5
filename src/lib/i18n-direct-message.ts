@@ -11,20 +11,26 @@ export const directMessagePl = {
     ariaLabel: "Napisz wiadomość do {{name}}",
     ariaBusy: "Otwieranie rozmowy z {{name}}",
     tooltipEnabled: "Rozpocznij bezpośrednią rozmowę",
-    tooltipLocked: "Wymaga wyższego planu subskrypcji",
+    tooltipLocked: "Nowe rozmowy wymagają planu z czatem",
     tooltipBusy: "Otwieram rozmowę…",
-    signInRequired: "Zaloguj się, aby napisać do tej osoby.",
-    startError: "Nie udało się otworzyć rozmowy. Spróbuj ponownie.",
+    refusal: {
+      moduleDisabled: "Czat jest obecnie wyłączony.",
+      notInNetwork:
+        "Napisać możesz do osób ze swojej sieci kontaktów. Najpierw wyślij zaproszenie.",
+      refused: "Nie można teraz napisać do tej osoby.",
+      rateLimited: "Zbyt wiele prób w krótkim czasie. Odczekaj chwilę i spróbuj ponownie.",
+      generic: "Nie udało się otworzyć rozmowy. Spróbuj ponownie.",
+    },
 
     upgrade: {
-      title: "Odblokuj bezpośrednie wiadomości",
+      title: "Rozmowy w planie Członek",
       description:
-        "Twój próg Czytelnik nie obejmuje wysyłania wiadomości do innych członków sieci. Przejdź na próg Członek, aby napisać do {{name}} i korzystać z dodatkowych benefitów.",
-      benefitsHeading: "Co zyskujesz w progu Członek:",
-      benefit1: "Bezpośrednie wiadomości do innych członków sieci eksperckiej",
-      benefit2: "Pełny dostęp do wszystkich pogłębionych materiałów analitycznych",
-      benefit3: "Interakcje z ekspertami: komentarze, dyskusje, obserwowanie profili",
-      cta: "Zobacz plany subskrypcji",
+        "Twój plan nie pozwala rozpoczynać rozmów, więc nie napiszesz teraz do: {{name}}. Od planu Członek możesz pisać do osób ze swojej sieci, a do ekspertów wysyłać zapytania.",
+      benefitsHeading: "Co daje plan Członek:",
+      benefit1: "Rozmowy z osobami ze swojej sieci kontaktów",
+      benefit2: "Pełny dostęp do pogłębionych materiałów analitycznych",
+      benefit3: "Zapytania do ekspertów w ramach miesięcznej puli",
+      cta: "Zobacz plany",
       cancel: "Może później",
     },
   },
@@ -38,26 +44,35 @@ export const directMessageEn = {
     ariaLabel: "Send a message to {{name}}",
     ariaBusy: "Opening chat with {{name}}",
     tooltipEnabled: "Start a direct conversation",
-    tooltipLocked: "Requires a higher subscription plan",
+    tooltipLocked: "New conversations need a plan with chat",
     tooltipBusy: "Opening chat…",
-    signInRequired: "Sign in to message this person.",
-    startError: "Could not open the conversation. Please try again.",
+    refusal: {
+      moduleDisabled: "Chat is currently turned off.",
+      notInNetwork: "You can message people in your network. Send an invitation first.",
+      refused: "You can't message this person right now.",
+      rateLimited: "Too many attempts in a short time. Wait a moment and try again.",
+      generic: "The conversation could not be opened. Please try again.",
+    },
 
     upgrade: {
-      title: "Unlock direct messages",
+      title: "Conversations in the Member plan",
       description:
-        "Your Reader tier does not include messaging other network members. Upgrade to Member to reach {{name}} and unlock additional benefits.",
-      benefitsHeading: "What you get with Member:",
-      benefit1: "Direct messages to other expert-network members",
-      benefit2: "Full access to every in-depth analytical piece",
-      benefit3: "Interactions with experts: comments, discussions, following profiles",
-      cta: "See subscription plans",
+        "Your plan does not let you start conversations, so you can't write to {{name}} yet. From the Member plan up you can message people in your network and send requests to experts.",
+      benefitsHeading: "What the Member plan gives you:",
+      benefit1: "Conversations with people in your network",
+      benefit2: "Full access to in-depth analysis",
+      benefit3: "Expert requests within a monthly allowance",
+      cta: "See plans",
       cancel: "Maybe later",
     },
   },
 };
 
-i18n.addResourceBundle("pl", "translation", directMessagePl, true, true);
-i18n.addResourceBundle("en", "translation", directMessageEn, true, true);
-
-export function ensureDirectMessageI18n(): void {}
+let registered = false;
+export function ensureDirectMessageI18n(): void {
+  if (registered) return;
+  registered = true;
+  i18n.addResourceBundle("pl", "translation", directMessagePl, true, true);
+  i18n.addResourceBundle("en", "translation", directMessageEn, true, true);
+}
+ensureDirectMessageI18n();

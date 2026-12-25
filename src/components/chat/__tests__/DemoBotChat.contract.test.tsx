@@ -30,7 +30,6 @@ const forwardedToMessageList = [
   "peerAvatarUrl",
   "typingNames",
   "typingAvatarUrl",
-  "myAvatarUrl",
   "senderProfiles",
   "peerLastReadAt",
   "peerLastDeliveredAt",

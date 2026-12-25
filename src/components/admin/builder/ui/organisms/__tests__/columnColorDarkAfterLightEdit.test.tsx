@@ -30,6 +30,10 @@ import {
 } from "@/components/builder/organisms/__tests__/builderRendererFixtures";
 import { ColumnProperties } from "../ColumnProperties";
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock(
   "@/components/builder/organisms/widget-view/lazyWidgets",
   () => import("@/test/eagerWidgetChunks"),

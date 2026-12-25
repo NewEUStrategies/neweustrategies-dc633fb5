@@ -1,5 +1,7 @@
 // Publiczne renderery dla Phase 2 batch 7: author-bio, related-posts.
 import { htmlToPlainText } from "@/lib/sanitize";
+import { externalHref } from "@/lib/content/linkAddress";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 // Korzystają z CurrentPostCtx (author, categories, tags); dociąganie danych
 // idzie przez react-query (blocks.ts), więc prefetch SSR w loaderze $.tsx
 // renderuje powiązane wpisy również dla crawlerów.
@@ -25,7 +27,7 @@ import { ProfileCard, type ProfileCardStyle } from "@/components/ui/profile-card
 
 import { formatDate, formatDateAttr } from "@/lib/i18n/format";
 import { postHref, type PostHrefSource } from "@/lib/routing/postHref";
-import { User, Mail, Phone, Globe, Music, Link as LinkIcon, UserPlus } from "lucide-react";
+import { User, Mail, Phone, Globe, Music, Link as LinkIcon } from "lucide-react";
 import { Linkedin, Facebook, Instagram } from "@/lib/icons/brandIcons";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 
@@ -50,7 +52,7 @@ const L = {
     related: "Powiązane wpisy",
     viewProfile: "Zobacz profil",
     contact: "Kontakt",
-    follow: "Obserwuj",
+    website: "Strona internetowa",
     authorLinks: "Linki autora",
   },
   en: {
@@ -59,7 +61,7 @@ const L = {
     related: "Related posts",
     viewProfile: "View profile",
     contact: "Contact",
-    follow: "Follow",
+    website: "Website",
     authorLinks: "Author links",
   },
 } as const;
@@ -101,6 +103,8 @@ export function AuthorBioView({
     ...authorProfileByIdQueryOptions(authorId ?? ""),
     enabled: !authorOverride && !!authorId,
   });
+  // Wybrana osoba, której profilu jeszcze nie ma albo nie jest publiczny, NIE
+  // spada na autora wpisu: notka podpisywała się przez chwilę innym człowiekiem.
   const author: CurrentPostAuthor | null = authorOverride
     ? authorOverride
     : fetched
@@ -121,7 +125,9 @@ export function AuthorBioView({
           spotifyUrl: fetched.spotify_url ?? undefined,
           websiteUrl: fetched.website_url ?? undefined,
         }
-      : (ctx?.author ?? null);
+      : authorId
+        ? null
+        : (ctx?.author ?? null);
   const { data: postsCountData } = useQuery({
     ...authorPostsCountQueryOptions(author?.id ?? ""),
     enabled: showPostsCount && !!author?.id,
@@ -149,47 +155,35 @@ export function AuthorBioView({
     Icon?: IconCmp;
     iconUrl?: string;
   }
-  const socials: SocialItem[] = [];
-  if (author.contactEmail) {
-    socials.push({
-      key: "email",
-      href: `mailto:${author.contactEmail}`,
-      label: author.contactEmail,
-      Icon: Mail,
-    });
-  }
-  if (author.phone) {
-    const tel = author.phone.replace(/\s+/g, "");
-    socials.push({ key: "phone", href: `tel:${tel}`, label: author.phone, Icon: Phone });
-  }
-  const xHref = author.xUrl ?? author.twitterUrl;
-  if (xHref) socials.push({ key: "x", href: xHref, label: "X", Icon: XIcon });
-  if (author.linkedinUrl)
-    socials.push({ key: "linkedin", href: author.linkedinUrl, label: "LinkedIn", Icon: Linkedin });
-  if (author.facebookUrl)
-    socials.push({ key: "facebook", href: author.facebookUrl, label: "Facebook", Icon: Facebook });
-  if (author.instagramUrl)
-    socials.push({
-      key: "instagram",
-      href: author.instagramUrl,
-      label: "Instagram",
-      Icon: Instagram,
-    });
-  if (author.spotifyUrl)
-    socials.push({ key: "spotify", href: author.spotifyUrl, label: "Spotify", Icon: Music });
-  if (author.websiteUrl)
-    socials.push({ key: "website", href: author.websiteUrl, label: t.viewProfile, Icon: Globe });
-  // Własne linki (custom platforms) - ikona z uploadu użytkownika, fallback: LinkIcon.
-  (author.customSocials ?? []).forEach((s: CustomAuthorSocial, i) => {
-    if (!s.url) return;
-    socials.push({
+  const { contactEmail, phone } = author;
+  const links: SocialItem[] = [
+    { key: "x", href: author.xUrl ?? author.twitterUrl, label: "X", Icon: XIcon },
+    { key: "linkedin", href: author.linkedinUrl, label: "LinkedIn", Icon: Linkedin },
+    { key: "facebook", href: author.facebookUrl, label: "Facebook", Icon: Facebook },
+    { key: "instagram", href: author.instagramUrl, label: "Instagram", Icon: Instagram },
+    { key: "spotify", href: author.spotifyUrl, label: "Spotify", Icon: Music },
+    { key: "website", href: author.websiteUrl, label: t.website, Icon: Globe },
+    // Własne linki - ikona wgrana przez redakcję, a bez niej ogólny znak linku.
+    ...(author.customSocials ?? []).map(({ url, label, iconUrl }: CustomAuthorSocial, i) => ({
       key: `custom-${i}`,
-      href: s.url,
-      label: s.label || s.url,
-      Icon: s.iconUrl ? undefined : LinkIcon,
-      iconUrl: s.iconUrl,
-    });
+      href: url,
+      label: label || url,
+      Icon: iconUrl ? undefined : LinkIcon,
+      iconUrl,
+    })),
+  ].flatMap(({ href, ...item }) => {
+    const address = externalHref(href);
+    return address ? [{ ...item, href: address }] : [];
   });
+  const socials: SocialItem[] = [
+    ...(contactEmail
+      ? [{ key: "email", href: `mailto:${contactEmail}`, label: contactEmail, Icon: Mail }]
+      : []),
+    ...(phone
+      ? [{ key: "phone", href: `tel:${phone.replace(/\s+/g, "")}`, label: phone, Icon: Phone }]
+      : []),
+    ...links,
+  ];
 
   const isSplit = variant === "split";
   const avatarSize =
@@ -200,8 +194,8 @@ export function AuthorBioView({
         : isSplit
           ? "w-full aspect-square max-w-[220px]"
           : "w-11 h-11";
-  // Ujednolicone zaokrąglenie 7px dla wszystkich wariantów (avatar + social).
-  const avatarShape = "rounded-[7px]";
+  // Ujednolicone zaokrąglenie 6px dla wszystkich wariantów (avatar + social).
+  const avatarShape = "rounded-[6px]";
   const avatar = showAvatar ? (
     author.avatarUrl ? (
       <OptimizedImage
@@ -232,7 +226,7 @@ export function AuthorBioView({
           rel={href.startsWith("mailto:") || href.startsWith("tel:") ? undefined : "noreferrer"}
           aria-label={label}
           title={label}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-[7px] border border-border text-muted-foreground hover:text-foreground hover:border-foreground/40 hover:bg-muted transition-colors overflow-hidden"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-border text-muted-foreground hover:text-foreground hover:border-foreground/40 hover:bg-muted transition-colors overflow-hidden"
         >
           {iconUrl ? (
             <img
@@ -294,7 +288,7 @@ export function AuthorBioView({
             {displayNameEl}
           </div>
           {author.jobTitle && (
-            <div className="text-xs text-muted-foreground truncate">{author.jobTitle}</div>
+            <div className="text-xs text-muted-foreground">{author.jobTitle}</div>
           )}
           {showPostsCount && postsCount !== null && (
             <div className="text-[11px] text-muted-foreground mt-0.5">{t.posts(postsCount)}</div>
@@ -320,7 +314,11 @@ export function AuthorBioView({
               {author.jobTitle}
             </div>
           )}
-          {bio && <p className="text-sm text-muted-foreground m-0 line-clamp-2">{bio}</p>}
+          {bio && (
+            <p className="text-sm text-muted-foreground m-0 line-clamp-2 whitespace-pre-line">
+              {bio}
+            </p>
+          )}
           <div className="flex items-center gap-3 pt-1">
             {socialIcons}
             {showPostsCount && postsCount !== null && (
@@ -338,13 +336,16 @@ export function AuthorBioView({
       <aside
         className={`not-prose overflow-hidden rounded-[7px] border border-border bg-card shadow-sm ${cls ?? ""}`}
       >
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex flex-wrap">
           {showAvatar && (
-            <div className="flex items-center justify-center bg-primary/90 p-6">
+            <div
+              className="flex items-center justify-center bg-primary/90 p-6"
+              style={{ flex: "1 1 10rem" }}
+            >
               <div className={avatarSize}>{avatar}</div>
             </div>
           )}
-          <div className="p-5 md:p-6 space-y-3">
+          <div className="min-w-0 p-5 md:p-6 space-y-3" style={{ flex: "2 1 20rem" }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3
                 className="text-lg md:text-xl font-bold text-primary m-0 leading-tight"
@@ -359,7 +360,7 @@ export function AuthorBioView({
               )}
             </div>
             {bio && (
-              <p className="text-sm text-muted-foreground m-0 leading-relaxed line-clamp-3">
+              <p className="text-sm text-muted-foreground m-0 leading-relaxed line-clamp-3 whitespace-pre-line">
                 {bio}
               </p>
             )}
@@ -367,7 +368,7 @@ export function AuthorBioView({
               {contactHref && (
                 <a
                   href={contactHref}
-                  className="inline-flex items-center gap-2 rounded-[6px] bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors"
+                  className="border border-transparent cms-button inline-flex items-center gap-2 rounded-[6px] bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors"
                 >
                   <Mail width={14} height={14} aria-hidden />
                   {t.contact}
@@ -376,10 +377,10 @@ export function AuthorBioView({
               {profileHref && (
                 <AppLink
                   href={profileHref}
-                  className="inline-flex items-center gap-2 rounded-[6px] border border-primary text-primary px-4 py-2 text-xs font-semibold hover:bg-primary/10 transition-colors"
+                  className="cms-button inline-flex items-center gap-2 rounded-[6px] border border-primary text-primary px-4 py-2 text-xs font-semibold hover:bg-primary/10 transition-colors"
                 >
-                  <UserPlus width={14} height={14} aria-hidden />
-                  {t.follow}
+                  <User width={14} height={14} aria-hidden />
+                  {t.viewProfile}
                 </AppLink>
               )}
             </div>
@@ -417,7 +418,11 @@ export function AuthorBioView({
           {author.jobTitle && (
             <div className="text-sm text-muted-foreground mt-0.5">{author.jobTitle}</div>
           )}
-          {bio && <p className="text-sm text-foreground/80 mt-3 m-0 leading-relaxed">{bio}</p>}
+          {bio && (
+            <p className="text-sm text-foreground/80 mt-3 m-0 leading-relaxed whitespace-pre-line">
+              {bio}
+            </p>
+          )}
           <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               {showPostsCount && postsCount !== null && <span>{t.posts(postsCount)}</span>}
@@ -503,7 +508,7 @@ export function RelatedPostsView({
         <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
           {title}
         </h3>
-        <ul className="flex flex-col gap-2 list-none m-0 p-0">
+        <ul role="list" className="flex flex-col gap-2 list-none m-0 p-0">
           {posts.map((p) => {
             const tt = relatedTitle(p, lang);
             return (
@@ -520,14 +525,15 @@ export function RelatedPostsView({
   }
 
   const isGrid = layout === "grid";
-  const container = isGrid
-    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
-    : "flex flex-col gap-5";
 
   return (
     <section className={`not-prose ${cls ?? ""}`} aria-label={title}>
       <h3 className="font-serif text-xl font-semibold text-foreground mb-4">{title}</h3>
-      <ul className={`${container} list-none m-0 p-0`}>
+      <ul
+        role="list"
+        {...(isGrid && tileGrid(3))}
+        className={`${isGrid ? "grid" : "flex flex-col"} gap-5 list-none m-0 p-0`}
+      >
         {posts.map((p) => {
           const tt = relatedTitle(p, lang);
           const href = postHref(p);
@@ -554,7 +560,7 @@ export function RelatedPostsView({
               )}
               <div className={isGrid ? "" : "flex-1 min-w-0"}>
                 <h4 className="font-serif text-base leading-tight m-0">
-                  <AppLink href={href} className="hover:text-primary">
+                  <AppLink href={href} className="text-foreground hover:text-primary">
                     {tt}
                   </AppLink>
                 </h4>

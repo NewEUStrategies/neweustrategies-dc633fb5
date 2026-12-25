@@ -4,23 +4,22 @@
 // SSR-safe: serwer i pierwszy render klienta pokazuja placeholdery ("--"),
 // tick startuje po montazu - zero rozjazdu hydratacji. i18n PL/EN, dark/light
 // przez tokeny motywu, 6px rounding, animacje respektuja prefers-reduced-motion.
-import { useEffect, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { WidgetContent } from "@/lib/builder/types";
+import { useTranslation } from "react-i18next";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { safeUrl } from "@/lib/sanitize";
 import { AppLink } from "@/components/atoms/AppLink";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { CalendarDays, Clock, Users, MapPin, ArrowRight } from "@/lib/lucide-shim";
-import { eventByIdQueryOptions, eventRsvpCountsQueryOptions } from "@/lib/builder/eventsQuery";
-import { countdownParts, isStartingSoon, pad2, parseCountdownTarget } from "@/lib/events/countdown";
-import { useBuilderMode } from "@/lib/content-model/editorCanvas";
-import { MOTION_IDLE_TICK_MS, useMotionGate } from "@/lib/performance/motionGate";
+import { eventRsvpCountsQueryOptions } from "@/lib/builder/eventsQuery";
+import { isStartingSoon, pad2 } from "@/lib/events/countdown";
+import "@/lib/i18n-event-widgets";
+import { locStr, useEventCountdown } from "./useEventCountdown";
 import { getBool, getNum, getStr, type Lang } from "./frame";
 import { asOneOf } from "@/lib/content-model/contentValue";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import { formatEventDateTime } from "@/lib/events/timezone";
-
-function locStr(c: WidgetContent, base: string, lang: Lang): string {
-  return getStr(c, `${base}_${lang}`) || getStr(c, `${base}_pl`) || getStr(c, `${base}_en`);
-}
 
 /** Rozmiary kafelka odliczania. `size` jest wspolne z widgetem event-countdown. */
 export const COUNTDOWN_CARD_SIZES = ["md", "lg"] as const;
@@ -61,10 +60,16 @@ function UnitTile({
   );
 }
 
-export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
-  const inBuilder = useBuilderMode() !== null;
-  const mode: "custom" | "event" = getStr(c, "mode") === "event" ? "event" : "custom";
-  const eventId = getStr(c, "eventId");
+export function EventCountdownCardView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
+  const { t } = useTranslation();
   const showSeconds = getBool(c, "showSeconds", true);
   const showAttendees = getBool(c, "showAttendees", true);
   const showCountdown = getBool(c, "showCountdown", true);
@@ -73,81 +78,28 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
   // Edytor odliczania oferuje rozmiar md/lg takze dla wariantu kartowego -
   // wczesniej kafelki mialy sztywna wysokosc, wiec wybor nic nie zmienial.
   const tileSize = asOneOf<CountdownCardSize>(c.size, COUNTDOWN_CARD_SIZES, "md");
-  const accent = getStr(c, "accentColor");
   const manualImage = safeUrl(getStr(c, "image"), "");
   const manualAttendees = Math.max(0, Math.round(getNum(c, "attendees", 0)));
-  const href = safeUrl(getStr(c, "href"), "");
-  const ctaLabel = locStr(c, "ctaLabel", lang);
-
-  const eventQ = useQuery({
-    ...eventByIdQueryOptions(eventId),
-    enabled: mode === "event" && !!eventId,
-  });
+  const liveDefault = lang === "pl" ? "Wydarzenie trwa!" : "Event started!";
+  const { eventId, eventRow, title, startMs, nowMs, phase, parts, href, ...state } =
+    useEventCountdown(c, lang, { liveDefault, ticking: showCountdown });
   const rsvpQ = useQuery({
     ...eventRsvpCountsQueryOptions(eventId ? [eventId] : []),
-    enabled: mode === "event" && !!eventId && showAttendees,
+    enabled: !!eventId && showAttendees,
   });
 
-  const eventRow = eventQ.data ?? null;
-  const targetIso = mode === "event" ? (eventRow?.starts_at ?? "") : getStr(c, "targetAt");
-  const targetMs = parseCountdownTarget(targetIso);
-
-  const eventTitle = eventRow
-    ? lang === "pl"
-      ? eventRow.title_pl || eventRow.title_en
-      : eventRow.title_en || eventRow.title_pl
-    : "";
-  const title = locStr(c, "title", lang) || eventTitle;
   const image = manualImage || safeUrl(eventRow?.cover_url ?? "", "");
-  const attendees =
-    mode === "event" ? (rsvpQ.data?.get(eventId)?.going ?? manualAttendees) : manualAttendees;
-  const doneText =
-    locStr(c, "doneText", lang) || (lang === "pl" ? "Wydarzenie trwa!" : "Event started!");
-  const doneHint =
+  const attendees = rsvpQ.data?.get(eventId)?.going ?? manualAttendees;
+  const liveHint =
     locStr(c, "doneHint", lang) ||
     (lang === "pl" ? "Dołącz teraz, aby wziąć udział" : "Join now to participate");
-  const location =
-    locStr(c, "location", lang) || (mode === "event" ? (eventRow?.location ?? "") : "");
-  const eventHref = mode === "event" && eventRow ? `/events/${eventRow.slug}` : "";
-  const ctaHref = href || eventHref;
+  const location = locStr(c, "location", lang) || (eventRow?.location ?? "");
 
-  // "Teraz" startuje dopiero po montazu - SSR i pierwszy render klienta sa
-  // identyczne (placeholdery), wiec hydratacja nigdy sie nie rozjezdza.
-  const [nowMs, setNowMs] = useState<number | null>(null);
-  const counting = targetMs !== null && showCountdown;
-  useEffect(() => {
-    if (!counting) return;
-    setNowMs(Date.now());
-  }, [counting, targetMs]);
-  // Bramka ruchu (P3.5): do pierwszej interakcji albo punktu ciszy zegar tyka
-  // co minutę (cyfra sekund stoi), potem co sekundę. Samo otwarcie niczego
-  // nie przelicza - pierwszy takt sekundnika przychodzi pełną sekundę później.
-  const motion = useMotionGate(counting);
-  const tickMs = !motion ? MOTION_IDLE_TICK_MS : showSeconds ? 1000 : 30_000;
-  useEffect(() => {
-    if (!counting) return;
-    const interval = window.setInterval(() => setNowMs(Date.now()), tickMs);
-    return () => window.clearInterval(interval);
-  }, [counting, tickMs]);
-
-  if (targetMs === null) {
-    if (inBuilder) {
-      return (
-        <section className="cms-event-countdown-card">
-          <p className="rounded-[6px] border border-dashed border-border/70 p-8 text-center text-sm text-muted-foreground">
-            {lang === "pl"
-              ? "Ustaw datę odliczania (lub wybierz wydarzenie) w panelu widgetu."
-              : "Set the countdown date (or pick an event) in the widget panel."}
-          </p>
-        </section>
-      );
-    }
-    return null;
+  if (state.hidden || startMs === null) {
+    return state.hint ? <CanvasHint>{t(`builder.eventHints.${state.hint}`)}</CanvasHint> : null;
   }
 
-  const parts = nowMs !== null ? countdownParts(targetMs, nowMs) : null;
-  const soon = nowMs !== null && isStartingSoon(targetMs, nowMs);
-  const done = parts?.done ?? false;
+  const soon = showCountdown && nowMs !== null && isStartingSoon(startMs, nowMs);
   // Data w STREFIE WYDARZENIA. Projekt frontu wskazywal ten widget wprost:
   // "EventCountdownCardView IGNORUJE timezone calkowicie". Samo odliczanie jest
   // od strefy niezalezne (liczy sie na milisekundach absolutnych), ale ETYKIETA
@@ -162,7 +114,7 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
   // formatu na `dateStyle` byla by cicha zmiana projektu graficznego przy okazji
   // naprawy defektu, a to dwie rozne decyzje.
   const dateLabel = formatEventDateTime(
-    new Date(targetMs).toISOString(),
+    new Date(startMs).toISOString(),
     eventRow?.timezone ?? null,
     lang,
     {
@@ -176,9 +128,18 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
       ? { days: "dni", hours: "godz.", minutes: "min", seconds: "sek." }
       : { days: "days", hours: "hrs", minutes: "min", seconds: "sec" };
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--ecc-accent" as string]: accent }
-    : undefined;
+  const defaultCta =
+    phase === "ended"
+      ? t("eventWidgets.viewEvent", { lng: lang })
+      : phase === "live"
+        ? lang === "pl"
+          ? "Dołącz do wydarzenia"
+          : "Join event"
+        : lang === "pl"
+          ? "Zarezerwuj miejsce"
+          : "Reserve your spot";
+
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   const units = [
     { value: parts ? String(parts.days) : "--", label: labels.days },
@@ -189,14 +150,17 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
 
   return (
     <section
-      style={accentStyle}
+      style={{ ...accentStyle, ...cardWidth("28rem") }}
       className={
-        "cms-event-countdown-card group mx-auto flex w-full max-w-md flex-col overflow-hidden rounded-[6px] border border-border/60 bg-card shadow-sm " +
+        "cms-event-countdown-card group flex flex-col overflow-hidden rounded-[6px] border border-border/60 bg-card shadow-sm " +
         (enableAnimations
           ? "transition-all duration-300 motion-safe:hover:-translate-y-1.5 motion-safe:hover:shadow-lg"
           : "")
       }
     >
+      {state.hint ? (
+        <CanvasHint className="m-3">{t(`builder.eventHints.${state.hint}`)}</CanvasHint>
+      ) : null}
       {image ? (
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
           <img
@@ -215,8 +179,8 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
             aria-hidden
             className="absolute inset-0 bg-gradient-to-t from-[color:var(--brand-ink,#01112F)]/70 via-transparent to-transparent"
           />
-          {soon && !done ? (
-            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--ecc-accent,var(--brand))] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--brand-foreground,white)] shadow-sm">
+          {soon ? (
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--brand-foreground,white)] shadow-sm">
               <Clock aria-hidden className="h-3 w-3" />
               {lang === "pl" ? "Już wkrótce!" : "Starts soon!"}
             </span>
@@ -235,7 +199,7 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
             {showAttendees && attendees > 0 ? (
               <span className="inline-flex items-center gap-1.5">
                 <Users aria-hidden className="h-3.5 w-3.5" />
-                {lang === "pl" ? `${attendees} uczestników` : `${attendees} attending`}
+                {t("eventWidgets.attendees", { count: attendees, lng: lang })}
               </span>
             ) : null}
             {showLocation && location ? (
@@ -247,14 +211,17 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
           </div>
         </div>
 
-        {!showCountdown ? null : done ? (
+        {phase === "ended" || (phase === "live" && showCountdown) ? (
           <div className="rounded-[6px] border border-border/60 bg-muted/40 p-4 text-center">
             <p role="status" className="font-display text-lg font-semibold text-foreground">
-              {doneText}
+              {state.phaseText ||
+                (phase === "live" ? liveDefault : t("eventWidgets.ended", { lng: lang }))}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">{doneHint}</p>
+            {phase === "live" ? (
+              <p className="mt-1 text-xs text-muted-foreground">{liveHint}</p>
+            ) : null}
           </div>
-        ) : (
+        ) : !showCountdown ? null : (
           <div className="space-y-2">
             <p className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <Clock aria-hidden className="h-3.5 w-3.5" />
@@ -280,24 +247,20 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
           </div>
         )}
 
-        {ctaHref ? (
+        {href ? (
           <AppLink
-            href={ctaHref}
+            href={href}
+            // Bez tych dwóch znaczników napis brał kolor linków (barwę tła),
+            // a strzałka kolor ikon.
+            data-icon-inherit=""
             className={
-              "inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[color:var(--ecc-accent,var(--brand))] px-4 py-2.5 text-sm font-semibold text-[color:var(--brand-foreground,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ecc-accent,var(--brand))]/50 " +
+              "cms-button inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))] px-4 py-2.5 text-sm font-semibold text-[color:var(--brand-foreground,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50 " +
               (enableAnimations
                 ? "transition-transform duration-200 hover:opacity-90 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98]"
                 : "hover:opacity-90")
             }
           >
-            {ctaLabel ||
-              (done
-                ? lang === "pl"
-                  ? "Dołącz do wydarzenia"
-                  : "Join event"
-                : lang === "pl"
-                  ? "Zarezerwuj miejsce"
-                  : "Reserve your spot")}
+            {state.ctaLabel || defaultCta}
             <ArrowRight aria-hidden className="h-4 w-4" />
           </AppLink>
         ) : null}

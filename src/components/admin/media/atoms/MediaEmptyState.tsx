@@ -11,7 +11,7 @@ import { FileAudio, FileImage, FileVideo } from "lucide-react";
 
 import { UploadArea } from "@/components/ui/upload-area";
 import "@/lib/i18n-admin-media";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 
 export function MediaEmptyState({
   onFiles,

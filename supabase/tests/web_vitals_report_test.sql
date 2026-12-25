@@ -1,4 +1,4 @@
--- pgTAP: raport Core Web Vitals liczony w bazie (20261224110100).
+-- pgTAP: raport Core Web Vitals liczony w bazie (20261225110100).
 --   1. p75 z CAŁEGO okna: 1000 najnowszych dobrych próbek nie ukrywa 2000 złych.
 --   2. Nearest rank jak `percentile()` w aggregate.ts, ocena zapisana wygrywa
 --      z progiem, a jej brak liczy się z `p_thresholds`.

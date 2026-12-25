@@ -76,7 +76,7 @@ export function CalendarView({ month, lang }: Props) {
                   ) : c.href ? (
                     <AppLink
                       href={c.href}
-                      className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-primary/15 text-primary hover:bg-primary hover:text-primary-foreground font-medium"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-[6px] bg-primary/15 text-primary hover:bg-brand hover:text-brand-foreground font-medium"
                     >
                       {c.day}
                     </AppLink>

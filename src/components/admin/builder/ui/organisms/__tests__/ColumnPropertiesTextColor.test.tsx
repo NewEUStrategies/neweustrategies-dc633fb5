@@ -15,6 +15,10 @@ import type { ColumnNode, Mode } from "@/lib/builder/types";
 import { themedColorStyle } from "@/test/builder/panels";
 import { ColumnProperties } from "../ColumnProperties";
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -53,7 +57,7 @@ function renderStyleTab(initial: ColumnNode, startMode: Mode = "light") {
     );
   }
   render(<Host />);
-  fireEvent.click(screen.getByRole("tab", { name: /builder\.columnProps\.tabStyle/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /editorPanel\.options\.style/ }));
   return { node: () => seen.at(-1) };
 }
 

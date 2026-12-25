@@ -1,5 +1,5 @@
 -- pgTAP: tabele buildera wymagają roli, popupy i globalne widgety zapisuje administrator
--- albo redaktor (migracja 20261224100100_builder_legacy_policies_role_gate.sql).
+-- albo redaktor (migracja 20261225100100_builder_legacy_policies_role_gate.sql).
 --
 -- Defekt: obok polityk z rolą przetrwały stare bez roli. Zwykły czytelnik kasował zdarzenia
 -- testów A/B i wstawiał aktywny popup, a `OR status = 'active'` pokazywało popupy wszystkich

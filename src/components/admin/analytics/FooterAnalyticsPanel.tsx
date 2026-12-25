@@ -148,7 +148,7 @@ export function FooterAnalyticsPanel() {
               <SelectItem value="90">{t("adminAnalytics.timeRange.preset90d")}</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" className="h-8" onClick={() => q.refetch()}>
+          <Button variant="outline" onClick={() => q.refetch()}>
             {t("adminAnalytics.common.refresh")}
           </Button>
         </div>

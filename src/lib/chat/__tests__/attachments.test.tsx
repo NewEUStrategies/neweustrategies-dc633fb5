@@ -8,11 +8,16 @@
 //   - formatowanie rozmiaru z przecinkiem w PL i kropką w EN,
 //   - ścieżka `<tenant>/<conversation>/<uid>/<uuid>-<nazwa>` wymagana przez RLS,
 //   - kolejność: kwota (RPC) PRZED podpisem uploadu,
-//   - batch podpisów zamiast N round-tripów, z progiem opłacalności.
+//   - jedno żądanie podpisów na wszystkie pliki wątku zamiast N round-tripów.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { CHAT_IDS, storageStub } from "@/test/chat/fixtures";
 
 const h = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -25,7 +30,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   return {
     supabase: {
       storage: { from: storage.from },
-      rpc: (fn: string) => h.rpc(fn),
+      rpc: (...args: unknown[]) => h.rpc(...args),
       from: () => ({}),
     },
   };
@@ -33,18 +38,22 @@ vi.mock("@/integrations/supabase/client", async () => {
 
 import {
   ATTACHMENT_ACCEPT,
+  attachmentDownloadUrl,
   attachmentKindForMime,
   AUDIO_MIME_TYPES,
+  DOCUMENT_ACCEPT,
   formatBytes,
   IMAGE_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
+  MAX_BATCH_FILES,
+  MAX_SOURCE_IMAGE_BYTES,
   MAX_VOICE_SECONDS,
+  megabytes,
   useAttachmentUrl,
-  usePrefetchAttachmentUrls,
   uploadChatAttachment,
   validateAttachment,
+  withKnownType,
 } from "../attachments";
-import { chatKeys } from "../keys";
 
 type StorageStub = ReturnType<typeof storageStub>;
 const storage = () => stubs.storage as StorageStub;
@@ -97,6 +106,28 @@ describe("allowlista MIME", () => {
     expect(ATTACHMENT_ACCEPT.split(",")).toContain("image/png");
     expect(ATTACHMENT_ACCEPT.split(",")).toContain("application/pdf");
   });
+
+  it("`accept` zna też rozszerzenia, bo część systemów nie poda typu `.md` ani `.odt`", () => {
+    expect(ATTACHMENT_ACCEPT.split(",")).toEqual(expect.arrayContaining([".md", ".odt", ".heic"]));
+    expect(DOCUMENT_ACCEPT).not.toContain("image/");
+  });
+});
+
+describe("withKnownType", () => {
+  const typeOf = (name: string, type: string) =>
+    withKnownType(new File(["x"], name, { type })).type;
+
+  it("brak typu albo jego odmiana ustępuje rozszerzeniu", () => {
+    expect(typeOf("notatki.md", "")).toBe("text/markdown");
+    expect(typeOf("umowa.RTF", "text/rtf")).toBe("application/rtf");
+    expect(typeOf("skan.jpg", "image/jpg")).toBe("image/jpeg");
+  });
+
+  it("znany typ, HEIC z iPhone'a i nieznane rozszerzenie zostają bez zmian", () => {
+    expect(typeOf("raport.txt", "application/pdf")).toBe("application/pdf");
+    expect(typeOf("IMG_1.HEIC", "")).toBe("");
+    expect(typeOf("program.exe", "application/x-msdownload")).toBe("application/x-msdownload");
+  });
 });
 
 describe("validateAttachment", () => {
@@ -108,16 +139,25 @@ describe("validateAttachment", () => {
     expect(validateAttachment(fakeFile("a.exe", "application/x-msdownload", 10))).toBe("type");
   });
 
-  it("odrzuca plik pusty i przekraczający 30 MB, ale dopuszcza dokładnie limit", () => {
-    expect(validateAttachment(fakeFile("a.png", "image/png", 0))).toBe("size");
-    expect(validateAttachment(fakeFile("a.png", "image/png", MAX_ATTACHMENT_BYTES + 1))).toBe(
-      "size",
-    );
-    expect(validateAttachment(fakeFile("a.png", "image/png", MAX_ATTACHMENT_BYTES))).toBeNull();
+  it("pusty plik ma własny powód - „za duży” byłoby odwrotnością prawdy", () => {
+    expect(validateAttachment(fakeFile("a.pdf", "application/pdf", 0))).toBe("empty");
   });
 
-  it("limit to dokładnie 30 MB, a notatka głosowa najwyżej 10 minut", () => {
-    expect(MAX_ATTACHMENT_BYTES).toBe(30 * 1024 * 1024);
+  it("dokument może mieć dokładnie tyle, ile cała wiadomość, i ani bajta więcej", () => {
+    const pdf = (size: number) => validateAttachment(fakeFile("a.pdf", "application/pdf", size));
+    expect(pdf(MAX_ATTACHMENT_BYTES)).toBeNull();
+    expect(pdf(MAX_ATTACHMENT_BYTES + 1)).toBe("size");
+  });
+
+  it("zdjęcie wolno wybrać większe, bo przed wysłaniem i tak się zmniejsza", () => {
+    const photo = (size: number) => validateAttachment(fakeFile("a.jpg", "image/jpeg", size));
+    expect(photo(MAX_ATTACHMENT_BYTES + 1)).toBeNull();
+    expect(photo(MAX_SOURCE_IMAGE_BYTES + 1)).toBe("size");
+  });
+
+  it("limity: 50 MB i 30 plików na wiadomość, głosówka najwyżej 10 minut", () => {
+    expect(MAX_ATTACHMENT_BYTES).toBe(50 * 1024 * 1024);
+    expect(MAX_BATCH_FILES).toBe(30);
     expect(MAX_VOICE_SECONDS).toBe(600);
   });
 });
@@ -144,6 +184,32 @@ describe("formatBytes", () => {
   });
 });
 
+describe("megabytes - licznik „18,4 z 50 MB”", () => {
+  it("jedno miejsce po przecinku, bez zbędnego zera", () => {
+    expect(megabytes(18.4 * 1024 ** 2, "pl")).toBe("18,4");
+    expect(megabytes(MAX_ATTACHMENT_BYTES, "en")).toBe("50");
+  });
+
+  it("zaokrągla w górę: mały plik to nie zero, a przekroczony limit nie wygląda na równy", () => {
+    expect(megabytes(12, "pl")).toBe("0,1");
+    expect(megabytes(MAX_ATTACHMENT_BYTES + 1, "pl")).toBe("50,1");
+  });
+});
+
+describe("attachmentDownloadUrl", () => {
+  it("magazyn dostaje prawdziwą nazwę pliku i oddaje go do zapisania", () => {
+    const url = new URL(
+      attachmentDownloadUrl("https://magazyn.test/sign/a-Umowa.pdf?token=abc", "Umowa żłobek.pdf"),
+    );
+    expect(url.searchParams.get("token")).toBe("abc");
+    expect(url.searchParams.get("download")).toBe("Umowa żłobek.pdf");
+  });
+
+  it("lokalny podgląd zostaje bez zmian", () => {
+    expect(attachmentDownloadUrl("blob:abc", "a.png")).toBe("blob:abc");
+  });
+});
+
 describe("uploadChatAttachment", () => {
   it("odrzuca niedozwolony plik PRZED jakimkolwiek round-tripem", async () => {
     await expect(
@@ -167,8 +233,8 @@ describe("uploadChatAttachment", () => {
         conversationId: CHAT_IDS.conversation,
         userId: CHAT_IDS.me,
       }),
-    ).rejects.toThrow("chat-attachment:rate-limited");
-    expect(h.rpc).toHaveBeenCalledWith("chat_check_upload_quota");
+    ).rejects.toMatchObject({ message: "chat: upload rate limited" });
+    expect(h.rpc).toHaveBeenCalledWith("chat_reserve_upload", { p_files: 1, p_bytes: 1024 });
     // Kluczowe: kwota to jedyna bariera przed nadużyciem storage, bo obiekt
     // ląduje w buckecie PRZED wierszem wiadomości (trigger limitu tempa
     // wiadomości nie ma czego bramkować).
@@ -185,7 +251,11 @@ describe("uploadChatAttachment", () => {
       open() {}
       setRequestHeader() {}
       send() {
-        this.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 } as ProgressEvent);
+        this.upload.onprogress?.({
+          lengthComputable: true,
+          loaded: 1024,
+          total: 2048,
+        } as ProgressEvent);
         this.onload?.();
       }
     }
@@ -265,118 +335,107 @@ describe("uploadChatAttachment", () => {
 });
 
 describe("useAttachmentUrl", () => {
-  it("podpisuje ścieżkę w prywatnym buckecie", async () => {
-    const client = makeClient();
-    const { result } = renderHook(() => useAttachmentUrl("t/c/u/a.png"), {
-      wrapper: wrapperFor(client),
-    });
+  const render = (path: string | null, client = makeClient()) =>
+    renderHook(() => useAttachmentUrl(path), { wrapper: wrapperFor(client) });
 
+  it("podpisuje ścieżkę w prywatnym buckecie", async () => {
+    const { result } = render("t/c/u/a.png");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBe("https://signed.test/t/c/u/a.png");
     // TTL 15 minut: krótkie okno dla wyciekniętego URL-a, z odświeżeniem
     // ~5 minut przed wygaśnięciem, żeby podgląd nie padał w trakcie sesji.
-    expect(storage().createSignedUrl).toHaveBeenCalledWith("t/c/u/a.png", 900);
+    expect(storage().createSignedUrls).toHaveBeenCalledWith(["t/c/u/a.png"], 900);
   });
 
-  it("zwraca gotowe URL-e wprost - podgląd lokalny (demo bot, wersja robocza)", async () => {
-    const client = makeClient();
-    for (const local of ["blob:abc", "data:image/png;base64,AA", "https://cdn.test/a.png"]) {
-      const { result } = renderHook(() => useAttachmentUrl(local), {
-        wrapper: wrapperFor(client),
-      });
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(result.current.data).toBe(local);
-    }
-    expect(storage().createSignedUrl).not.toHaveBeenCalled();
+  it("otwarcie wątku i każde odświeżenie adresów to po jednym żądaniu na wszystkie pliki", async () => {
+    vi.useFakeTimers();
+    const paths = ["t/c/u/a.png", "t/c/u/b.pdf", "t/c/u/c.webm"];
+    const { result } = renderHook(
+      () => [useAttachmentUrl(paths[0]), useAttachmentUrl(paths[1]), useAttachmentUrl(paths[2])],
+      { wrapper: wrapperFor(makeClient()) },
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(storage().createSignedUrls.mock.calls).toEqual([[paths, 900]]);
+    expect(result.current.map((query) => query.data)).toEqual(
+      paths.map((path) => `https://signed.test/${path}`),
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(storage().createSignedUrls.mock.calls).toEqual([
+      [paths, 900],
+      [paths, 900],
+    ]);
+    vi.useRealTimers();
   });
 
-  it("nie strzela do storage dla braku ścieżki", async () => {
-    const client = makeClient();
-    renderHook(() => useAttachmentUrl(null), { wrapper: wrapperFor(client) });
-    await Promise.resolve();
-    expect(storage().createSignedUrl).not.toHaveBeenCalled();
-  });
-});
+  it("REGRESJA: powrót do karty po przerwie podpisuje wygasły adres od razu", async () => {
+    vi.useFakeTimers();
+    render("t/c/u/a.png");
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(() => focusManager.setFocused(false));
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    expect(storage().createSignedUrls).toHaveBeenCalledTimes(1);
 
-describe("usePrefetchAttachmentUrls", () => {
-  it("podpisuje batchem i zasiewa cache per ścieżka", async () => {
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
+    act(() => focusManager.setFocused(true));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(storage().createSignedUrls).toHaveBeenCalledTimes(2);
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
+
+  it("bardzo wiele plików naraz idzie w porcjach, które magazyn przyjmie", async () => {
+    const paths = Array.from({ length: 450 }, (_, i) => `t/c/u/${i}.png`);
+    const { result } = renderHook(() => paths.map((path) => useAttachmentUrl(path).data), {
+      wrapper: wrapperFor(makeClient()),
     });
-
     await waitFor(() =>
-      expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/a.png"))).toBe(
-        "https://signed.test/t/c/u/a.png",
-      ),
+      expect(result.current).toEqual(paths.map((path) => `https://signed.test/${path}`)),
     );
-    expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/b.pdf"))).toBe(
-      "https://signed.test/t/c/u/b.pdf",
-    );
-    expect(storage().createSignedUrls).toHaveBeenCalledTimes(1);
+    expect(storage().createSignedUrls.mock.calls.map(([batch]) => batch.length)).toEqual([
+      200, 200, 50,
+    ]);
   });
 
-  it("pojedynczy brak NIE uruchamia batcha - taniej przez zapytanie per element", async () => {
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png"]), { wrapper: wrapperFor(client) });
-    await Promise.resolve();
-    expect(storage().createSignedUrls).not.toHaveBeenCalled();
-  });
-
-  it("pomija ścieżki JUŻ w cache i nie strzela, gdy nic nie brakuje", async () => {
-    const client = makeClient();
-    client.setQueryData(chatKeys.attachmentUrl("t/c/u/a.png"), "https://cached/a");
-    client.setQueryData(chatKeys.attachmentUrl("t/c/u/b.pdf"), "https://cached/b");
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-    await Promise.resolve();
-    expect(storage().createSignedUrls).not.toHaveBeenCalled();
-  });
-
-  it("KOLEJNOŚĆ ścieżek nie retriggeruje batcha (prepend przy paginacji)", async () => {
-    const client = makeClient();
-    const { rerender } = renderHook(
-      ({ paths }: { paths: string[] }) => usePrefetchAttachmentUrls(paths),
-      {
-        wrapper: wrapperFor(client),
-        initialProps: { paths: ["t/c/u/a.png", "t/c/u/b.pdf"] },
-      },
-    );
-    await waitFor(() => expect(storage().createSignedUrls).toHaveBeenCalledTimes(1));
-
-    rerender({ paths: ["t/c/u/b.pdf", "t/c/u/a.png"] });
-    await Promise.resolve();
-    expect(storage().createSignedUrls).toHaveBeenCalledTimes(1);
-  });
-
-  it("nie wywraca się, gdy batch odmówi", async () => {
-    storage().createSignedUrls.mockRejectedValueOnce(new Error("storage down"));
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-    await Promise.resolve();
-    expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/a.png"))).toBeUndefined();
-  });
-
-  it("pomija pozycje batcha z błędem, zasiewając tylko udane", async () => {
+  it("odmowa dla jednego pliku nie psuje pozostałych", async () => {
     storage().createSignedUrls.mockResolvedValueOnce({
       data: [
         { path: "t/c/u/a.png", signedUrl: "https://signed.test/ok", error: null },
-        { path: "t/c/u/b.pdf", signedUrl: "", error: "not found" },
+        { path: "t/c/u/b.pdf", signedUrl: null, error: "not found" },
       ],
       error: null,
     });
-    const client = makeClient();
-    renderHook(() => usePrefetchAttachmentUrls(["t/c/u/a.png", "t/c/u/b.pdf"]), {
-      wrapper: wrapperFor(client),
-    });
-    await waitFor(() =>
-      expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/a.png"))).toBe(
-        "https://signed.test/ok",
-      ),
+    const { result } = renderHook(
+      () => ({ a: useAttachmentUrl("t/c/u/a.png"), b: useAttachmentUrl("t/c/u/b.pdf") }),
+      { wrapper: wrapperFor(makeClient()) },
     );
-    expect(client.getQueryData(chatKeys.attachmentUrl("t/c/u/b.pdf"))).toBeUndefined();
+    await waitFor(() => expect(result.current.b.isError).toBe(true));
+    expect(result.current.a.data).toBe("https://signed.test/ok");
+  });
+
+  it("awaria magazynu to błąd pliku, a następna próba idzie nowym żądaniem", async () => {
+    storage().createSignedUrls.mockRejectedValueOnce(new Error("storage down"));
+    const { result } = render("t/c/u/a.png");
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    act(() => void result.current.refetch());
+    await waitFor(() => expect(result.current.data).toBe("https://signed.test/t/c/u/a.png"));
+  });
+
+  it("lokalny podgląd (demo, plik w drodze) jest od razu, także bez sieci i bez podpisu", () => {
+    onlineManager.setOnline(false);
+    for (const local of ["blob:abc", "data:image/png;base64,AA"]) {
+      expect(render(local).result.current.data).toBe(local);
+    }
+    onlineManager.setOnline(true);
+    expect(storage().createSignedUrls).not.toHaveBeenCalled();
+  });
+
+  it("obcy adres wpisany jako ścieżka nie otworzy cudzej strony", async () => {
+    const { result } = render("https://obca.test/a.png");
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(storage().createSignedUrls).toHaveBeenCalledWith(["https://obca.test/a.png"], 900);
+  });
+
+  it("nie strzela do storage dla braku ścieżki", () => {
+    expect(render(null).result.current.fetchStatus).toBe("idle");
   });
 });

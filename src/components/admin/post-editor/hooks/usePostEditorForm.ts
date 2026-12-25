@@ -12,12 +12,8 @@ import { updatePost, deletePost } from "@/lib/content.functions";
 import { registerMediaUpload } from "@/lib/media.functions";
 import { uploadAndRegisterMedia, IMAGE_MIME } from "@/lib/media/upload";
 import { persistDataUrlImages, type DecodedDataUrl } from "@/lib/blocks/persistImages";
-import {
-  applyPersistedImages,
-  historyShortcut,
-  missingRequiredKeys,
-  replaceFormImageUrls,
-} from "../lib";
+import { useFormHistoryShortcuts } from "@/components/admin/editor-panel/useFormHistoryShortcuts";
+import { applyPersistedImages, missingRequiredKeys, replaceFormImageUrls } from "../lib";
 import { useHistory } from "@/hooks/useHistory";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
@@ -346,18 +342,7 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     selectedRegions,
   ]);
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z = undo, Shift+Ctrl/Cmd+Z (or Ctrl+Y) = redo
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const action = historyShortcut(e);
-      if (!action) return;
-      e.preventDefault();
-      if (action === "undo") history.undo();
-      else history.redo();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [history.undo, history.redo]);
+  useFormHistoryShortcuts(history.undo, history.redo);
 
   // Wklejone grafiki (data-URL z Worda / zrzutów ekranu) muszą przy zapisie
   // trafić do biblioteki mediów, a dokument dostać publiczne adresy storage -
@@ -833,6 +818,8 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     onRevisionRestored,
     statusOptions,
     scheduledInPast,
+    /** Wklejone obrazy wgrane już do biblioteki (`data:` -> adres pliku). */
+    uploadedImages: imageUploadCacheRef.current,
   };
 }
 

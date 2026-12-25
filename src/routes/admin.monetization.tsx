@@ -67,7 +67,7 @@ interface DashboardShape {
   metering_events: { consumed: number; denied: number; reg_wall: number };
   /**
    * `revenue` - waluty osobno, od największej kwoty. Brak klucza = baza sprzed
-   * migracji 20261224103100, gdzie jest jedna liczba podpisywana złotówkami.
+   * migracji 20261225103100, gdzie jest jedna liczba podpisywana złotówkami.
    */
   orders: { total: number; paid: number; revenue_cents: number; revenue?: CurrencyCents[] };
   coupons: { total: number; active: number; redemptions: number };

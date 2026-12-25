@@ -9,6 +9,7 @@
 // archiwum, scope'owany tenantem przez RLS).
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
+import "@/test/i18nReal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { buildArchiveCtx } from "@/lib/builder/archiveContext";
 import { DynamicTagWidget } from "@/components/builder/organisms/widget-view/DynamicTagWidgets";

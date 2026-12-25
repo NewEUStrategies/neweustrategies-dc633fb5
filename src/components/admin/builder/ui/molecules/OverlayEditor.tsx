@@ -70,7 +70,7 @@ export function OverlayEditor({ value, onChange }: Props) {
                   ] as const
                 ).map((m) => (
                   <SelectItem key={m} value={m}>
-                    {m}
+                    {t(`builder.overlay.modes.${m}`)}
                   </SelectItem>
                 ))}
               </SelectContent>

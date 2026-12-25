@@ -68,7 +68,7 @@ export function ActiveFilterChips({ url, facets, labelCache, lang, onChange }: P
           key={`${sel.dim}:${sel.keys.join(",")}:${sel.value}`}
           type="button"
           onClick={() => clear(sel)}
-          className="group inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 pl-3 pr-2 py-1 text-xs text-foreground transition hover:bg-muted"
+          className="group inline-flex items-center gap-1 rounded-[6px] border border-border bg-muted/50 pl-3 pr-2 py-1 text-xs text-foreground transition hover:bg-muted"
           aria-label={`${t("search.remove_filter")}: ${prefixFor(sel)} ${labelFor(sel)}`.trim()}
         >
           <span className="text-muted-foreground">{prefixFor(sel)}:</span>

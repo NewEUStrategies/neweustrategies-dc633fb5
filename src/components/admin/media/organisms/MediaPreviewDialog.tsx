@@ -116,7 +116,7 @@ export function MediaPreviewDialog({ file, onClose }: MediaPreviewDialogProps) {
                 <button
                   type="button"
                   onClick={() => setInfoOpen(false)}
-                  className="p-1 rounded hover:bg-muted"
+                  className="p-1 rounded-[6px] hover:bg-muted"
                   aria-label={t("admin.close")}
                 >
                   <X className="w-4 h-4" />

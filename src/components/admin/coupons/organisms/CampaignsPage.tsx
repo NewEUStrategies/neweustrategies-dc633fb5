@@ -198,7 +198,7 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
         </p>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button className="h-10 rounded-[6px]">
+            <Button className="h-10">
               <Plus className="h-4 w-4 mr-2" />
               {t("adminCoupons.newCampaign")}
             </Button>
@@ -318,7 +318,7 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-8 rounded-[6px]"
+                                className="h-8"
                                 onClick={() => generate.mutate(c.id)}
                                 disabled={generate.isPending}
                               >
@@ -329,7 +329,7 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-8 rounded-[6px]"
+                                className="h-8"
                                 disabled={exportCodes.isPending}
                                 onClick={() => exportCodes.mutate(c)}
                               >
@@ -344,7 +344,7 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
                             {c.status === "generated" && !linkedId && (
                               <Button
                                 size="sm"
-                                className="h-8 rounded-[6px]"
+                                className="h-8"
                                 onClick={() => prepareSend.mutate(c)}
                                 disabled={prepareSend.isPending}
                                 title={t("adminCoupons.campaignsFlow.prepareSendHint")}
@@ -354,12 +354,7 @@ export function CampaignsPage({ highlightId }: { highlightId?: string } = {}) {
                               </Button>
                             )}
                             {linkedId && c.status !== "archived" && (
-                              <Button
-                                asChild
-                                size="sm"
-                                variant="outline"
-                                className="h-8 rounded-[6px]"
-                              >
+                              <Button asChild size="sm" variant="outline" className="h-8">
                                 <Link
                                   to="/admin/newsletter/campaigns/$id"
                                   params={{ id: linkedId }}

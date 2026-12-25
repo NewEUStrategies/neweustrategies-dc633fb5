@@ -22,9 +22,16 @@
 //   * kolory wyłącznie z tokenów semantycznych - szare tło (odcień 900, w ciemnym motywie 100)
 //     i biały tekst (w ciemnym motywie szary 900) ze wzorca to dokładnie para
 //     `foreground`/`background`, więc dark mode działa bez dodatkowej pracy.
-import type { ComponentType, CSSProperties, ReactNode, SVGProps } from "react";
+import {
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import { User } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
+import { replayImageError } from "@/lib/media/replayImageError";
 import { cn } from "@/lib/utils";
 
 export interface ProfileCardSocial {
@@ -107,9 +114,12 @@ const clampNum = (v: number | undefined, fallback: number, min: number, max: num
 };
 
 function Avatar({ name, imageUrl }: { name: string; imageUrl?: string }) {
-  if (imageUrl) {
+  const [broken, setBroken] = useState("");
+  if (imageUrl && imageUrl !== broken) {
     return (
       <img
+        ref={replayImageError}
+        onError={() => setBroken(imageUrl)}
         src={imageUrl}
         alt={name}
         loading="lazy"
@@ -162,8 +172,11 @@ function SocialRow({
               aria-label={itemLabel}
               title={itemLabel}
               style={{ width: size, height: size }}
+              // Kolor linków i ikon z ustawień wyglądu wygrywał z klasami kafelka:
+              // ikona miała barwę zbliżoną do jego tła.
+              data-icon-inherit=""
               className={cn(
-                "inline-flex items-center justify-center overflow-hidden transition-transform duration-200",
+                "cms-button inline-flex items-center justify-center overflow-hidden transition-transform duration-200",
                 "motion-safe:hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 solid
                   ? "bg-foreground text-background hover:bg-foreground/85"

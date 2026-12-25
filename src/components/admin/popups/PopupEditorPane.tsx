@@ -27,7 +27,12 @@ import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNot
 import { BuilderRenderer } from "@/components/builder/organisms/BuilderRenderer";
 import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 import type { BuilderDocument } from "@/lib/builder/types";
-import { usePopupEditor, type PopupSettings, type PopupStatus } from "@/lib/builder/popups";
+import {
+  POPUP_WIDTH_PX,
+  usePopupEditor,
+  type PopupSettings,
+  type PopupStatus,
+} from "@/lib/builder/popups";
 import { useAdminLang } from "@/lib/builder/labelsEn";
 
 export function PopupEditorPane({ popupId }: { popupId: string }) {
@@ -202,6 +207,7 @@ export function PopupEditorPane({ popupId }: { popupId: string }) {
             onLangChange={setLang}
             hideChrome
             scope="popup"
+            frameWidth={POPUP_WIDTH_PX[settings.width]}
           />
         </TabsContent>
         <TabsContent value="settings" className="mt-3">

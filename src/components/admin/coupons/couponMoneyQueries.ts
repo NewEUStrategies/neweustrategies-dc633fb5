@@ -10,7 +10,7 @@ import { couponKeys } from "@/lib/admin/couponKeys";
 import { analyticsCouponsPrefixKey } from "@/lib/analytics/queryKeys";
 import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
-/** Stan płatności za realizację; opisy przy funkcji w migracji 20261224103000. */
+/** Stan płatności za realizację; opisy przy funkcji w migracji 20261225103000. */
 export type CouponRedemptionState = "paid" | "reserved" | "void" | "test" | "unlinked";
 
 export interface CouponMoneyCurrency {

@@ -267,3 +267,17 @@ export function drawnSeriesSwatches(
     pickable: s.role === null,
   }));
 }
+
+/**
+ * Serie, które można wyróżnić: tylko te, które rysunek maluje. Kolumna osi X
+ * wykresu punktowego chmurą nie jest, więc jej wyróżnienie niczego nie zmienia.
+ */
+export function accentSeriesChoices(
+  kind: ChartKind,
+  data: { categories: readonly string[]; series: readonly ChartSeries[] },
+): { index: number; name: string }[] {
+  const swatches = drawnSeriesSwatches(kind, data, 0, "focus");
+  return data.series
+    .map(({ name }, index) => ({ index, name }))
+    .filter(({ index }) => swatches === null || swatches[index] !== null);
+}

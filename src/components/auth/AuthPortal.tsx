@@ -409,7 +409,7 @@ export function AuthPortal({
             </div>
             <div className="p-6 relative z-10 flex items-center justify-between text-[11px] uppercase tracking-wider text-auth-image-foreground/80">
               <span>© {new Date().getFullYear()} New European Strategies</span>
-              <span className="px-2 py-1 rounded bg-auth-image-foreground/15 backdrop-blur-sm">
+              <span className="px-2 py-1 rounded-[6px] bg-auth-image-foreground/15 backdrop-blur-sm">
                 {uiLanguage.toUpperCase()}
               </span>
             </div>
@@ -427,7 +427,7 @@ export function AuthPortal({
               <button
                 key={m}
                 onClick={() => setMode(m)}
-                className={`flex-1 text-xs font-medium py-2 rounded-md transition-colors ${
+                className={`flex-1 text-xs font-medium py-2 rounded-[6px] transition-colors ${
                   mode === m
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground"
@@ -584,7 +584,7 @@ export function AuthPortal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="youremail@example.com"
-                    className="icon-input h-12 placeholder:text-muted-foreground/50 placeholder:font-normal transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="icon-input pl-12! placeholder:text-muted-foreground/50 placeholder:font-normal transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
                   />
                 </Field>
 
@@ -609,12 +609,12 @@ export function AuthPortal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={t("authPortal.passwordPlaceholder")}
-                      className="icon-input icon-input-with-action h-12 placeholder:text-muted-foreground/50 placeholder:font-normal tracking-wide transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
+                      className="icon-input icon-input-with-action pl-12! placeholder:text-muted-foreground/50 placeholder:font-normal tracking-wide transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPw((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-foreground transition-colors p-1 rounded-md"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-foreground transition-colors p-1 rounded-[6px]"
                       aria-label={showPw ? t("authPortal.hidePw") : t("authPortal.showPw")}
                     >
                       {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

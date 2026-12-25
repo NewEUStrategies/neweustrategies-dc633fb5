@@ -48,7 +48,7 @@ export function PostSeriesNav({ postId, lang }: { postId: string; lang: "pl" | "
             to={prev.href as "/"}
             aria-label={c("prev")}
             title={`${c("prev")}: ${lang === "en" ? prev.title_en || prev.title_pl : prev.title_pl}`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded border border-border hover:bg-muted transition"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-border hover:bg-muted transition"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
@@ -58,7 +58,7 @@ export function PostSeriesNav({ postId, lang }: { postId: string; lang: "pl" | "
             to={next.href as "/"}
             aria-label={c("next")}
             title={`${c("next")}: ${lang === "en" ? next.title_en || next.title_pl : next.title_pl}`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded border border-border hover:bg-muted transition"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-border hover:bg-muted transition"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </Link>

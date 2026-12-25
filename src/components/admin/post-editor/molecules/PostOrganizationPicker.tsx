@@ -176,8 +176,7 @@ export function PostOrganizationPicker({
         <Button
           type="button"
           variant="outline"
-          size="sm"
-          className="h-9 text-[12px]"
+          className="text-[12px]"
           onClick={() => setDialogOpen(true)}
         >
           <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

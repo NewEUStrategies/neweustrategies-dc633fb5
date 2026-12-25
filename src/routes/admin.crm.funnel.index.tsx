@@ -409,7 +409,7 @@ function FunnelPage() {
             goTo(1);
           }}
           placeholder={L.search}
-          className="h-9 max-w-xs"
+          className="max-w-xs"
           aria-label={L.search}
         />
         <Select
@@ -452,8 +452,6 @@ function FunnelPage() {
         <div className="ml-auto">
           <Button
             variant="outline"
-            size="sm"
-            className="h-9"
             onClick={() => void listQ.refetch()}
             disabled={listQ.isFetching}
           >

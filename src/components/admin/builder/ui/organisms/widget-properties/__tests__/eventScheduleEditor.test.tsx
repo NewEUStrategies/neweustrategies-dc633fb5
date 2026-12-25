@@ -1,623 +1,361 @@
-// Harmonogram wydarzenia: dni -> sesje -> prelegenci i sponsorzy. Trzy poziomy
-// zagnieżdżenia, a każdy z nich ma własne przenoszenie, usuwanie i patch.
+// Harmonogram wydarzenia: dni -> sesje -> prelegenci i sponsorzy przerwy.
 //
-// Reguły, które ten plik przypina (i których tabela z `editorMatrix` nie
-// wyrazi, bo dotyczą KONKRETNYCH kształtów danych):
-//  1. Pozycja BEZ NAZWY musi mieć etykietę zastępczą z numerem - inaczej
-//     redakcja widzi listę pustych wierszy i nie wie, który jest który.
-//  2. Podpięcie profilu platformy nie może zdeptać ręcznie wpisanego nazwiska
-//     ani zdjęcia; puste pola dobiera z profilu.
-//  3. Przenoszenie na krańcach listy jest bezskuteczne, ale NIE gubi pozycji.
-//  4. Sesja typu "przerwa" ma inny zestaw pól niż zwykła sesja.
-import { describe, it, expect, vi, beforeEach } from "vitest";
+// Wspólna lista ma własne testy, więc tu stoi tylko to, co jest harmonogramu:
+// klucz każdego pola, zapis we właściwym dniu i sesji, dane z profilu oraz
+// zgodność panelu z widokiem.
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
-import type { Json, WidgetNode } from "@/lib/builder/types";
+import { itemAction, itemTitles, openItem } from "@/test/editorPanel";
+import type { Json, WidgetContent } from "@/lib/builder/types";
+import { parseScheduleDays } from "@/lib/events/schedule";
+import { EventScheduleView } from "@/components/builder/organisms/widget-view/EventScheduleView";
 import { EventScheduleEditor } from "../EventScheduleEditor";
-
-const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
+import type { UpdateContent } from "../shared";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
-});
-vi.mock("@/components/ui/select", async () => {
-  const React = await import("react");
-  const { radixSelectStub } = await import("@/test/reactStubs");
-  return radixSelectStub(React);
 });
 vi.mock("@/components/ui/switch", async () => {
   const React = await import("react");
   const { radixSwitchStub } = await import("@/test/reactStubs");
   return radixSwitchStub(React);
 });
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (table: string) => db.current.from(table) },
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+interface FieldStub {
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+vi.mock("../ImageSlot", () => ({
+  ImageSlot: ({ label, value, onChange }: FieldStub) => (
+    <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
 }));
-// Wyszukiwarka profili ma własny test (zapytanie, debounce, lista trafień).
-// Tutaj potrzebne są dwa przyciski: trafienie PEŁNE i trafienie BEZ danych -
-// to od nich zależy, czy edytor dobierze brakujące pola, czy nadpisze wpisane.
+vi.mock("../../../molecules/PageUrlAutocomplete", async () => {
+  const { Input } = await import("@/components/ui/input");
+  return {
+    PageUrlAutocomplete: ({ value, onChange }: FieldStub) => (
+      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+    ),
+  };
+});
+const PROFILE = { id: "u-1", display_name: "Anna Nowak", avatar_url: "/an.png" };
 vi.mock("../ProfilePicker", () => ({
-  ProfilePicker: ({
-    onPick,
-    onClear,
-  }: {
-    value?: string;
-    lang: "pl" | "en";
-    onPick: (hit: { id: string; display_name?: string; avatar_url?: string }) => void;
-    onClear: () => void;
-  }) => (
-    <span>
-      <button
-        type="button"
-        data-testid="profil-pelny"
-        onClick={() =>
-          onPick({ id: "u-1", display_name: "Anna Nowak", avatar_url: "https://cdn.test/an.png" })
-        }
-      />
-      <button type="button" data-testid="profil-bez-danych" onClick={() => onPick({ id: "u-2" })} />
-      <button type="button" data-testid="profil-odepnij" onClick={onClear} />
-    </span>
+  ProfilePicker: (props: { onPick: (hit: { id: string }) => void; onClear: () => void }) => (
+    <>
+      <button onClick={() => props.onPick(PROFILE)}>pełny profil</button>
+      <button onClick={() => props.onPick({ id: "u-2" })}>pusty profil</button>
+      <button onClick={props.onClear}>odepnij</button>
+    </>
   ),
 }));
 
-function renderEditor(initial: WidgetNode["content"], lang: "pl" | "en" = "pl") {
+type Row = Record<string, Json>;
+const T = "builder.scheduleEditor.";
+
+const speaker = (over: Row = {}): Row => ({
+  id: "sp-1",
+  userId: "",
+  name: "Ewa",
+  role_pl: "",
+  role_en: "",
+  photo: "",
+  ...over,
+});
+const sponsor = (over: Row = {}): Row => ({
+  id: "spn-1",
+  name: "Alfa",
+  logo: "",
+  url: "",
+  ...over,
+});
+const session = (over: Row = {}): Row => ({
+  id: "s-1",
+  timeStart: "",
+  timeEnd: "",
+  kind: "session",
+  title_pl: "Otwarcie",
+  title_en: "Opening",
+  description_pl: "",
+  description_en: "",
+  room: "",
+  href: "",
+  speakers: [],
+  sponsors: [],
+  ...over,
+});
+const day = (over: Row = {}): Row => ({
+  id: "day-1",
+  label_pl: "Dzień 1",
+  label_en: "Day 1",
+  date: "",
+  sessions: [],
+  ...over,
+});
+
+/** Pozycja edytowana jest wszędzie druga: zapis pod złym rodzicem zmieni pierwszą. */
+const nested = (over: { day?: Row; session?: Row; speaker?: Row; sponsor?: Row } = {}): Row[] => [
+  day(),
+  day({
+    id: "day-2",
+    label_pl: "Dzień 2",
+    label_en: "Day 2",
+    sessions: [
+      session(),
+      session({
+        id: "s-2",
+        kind: "break",
+        title_pl: "Kawa",
+        title_en: "Coffee",
+        speakers: [speaker(), speaker({ id: "sp-2", name: "Jan", ...over.speaker })],
+        sponsors: [sponsor(), sponsor({ id: "spn-2", name: "Beta", ...over.sponsor })],
+        ...over.session,
+      }),
+    ],
+    ...over.day,
+  }),
+];
+
+function renderEditor(initial: WidgetContent, lang: "pl" | "en" = "pl") {
   const written: Array<[string, Json]> = [];
   function Host() {
-    const [content, setContent] = useState<WidgetNode["content"]>(initial);
+    const [content, setContent] = useState(initial);
     return (
       <EventScheduleEditor
         c={content}
         lang={lang}
-        setContent={(k, v) => {
-          written.push([k, v]);
-          setContent((prev) => ({ ...prev, [k]: v }));
+        setContent={(key, value) => {
+          written.push([key, value]);
+          setContent((prev) => ({ ...prev, [key]: value }));
         }}
       />
     );
   }
   const view = renderWithQueryClient(<Host />);
-  openAll(view.container);
-  const days = (): Array<Record<string, unknown>> => {
-    const last = written.filter(([k]) => k === "days").at(-1);
-    return (last?.[1] ?? []) as Array<Record<string, unknown>>;
-  };
-  return { ...view, written, days };
+  const last = (key: string) => written.filter(([k]) => k === key).at(-1)?.[1];
+  return { ...view, written, last };
 }
 
-const sessionOf = (over: Record<string, Json> = {}): Record<string, Json> => ({
-  id: "s-1",
-  title_pl: "Sesja otwierająca",
-  title_en: "Opening session",
-  from: "10:00",
-  to: "11:00",
-  kind: "session",
-  speakers: [],
-  sponsors: [],
-  ...over,
-});
-
-const dayOf = (over: Record<string, Json> = {}): Record<string, Json> => ({
-  id: "day-1",
-  label_pl: "Dzień 1",
-  label_en: "Day 1",
-  date: "2026-09-01",
-  sessions: [sessionOf()],
-  ...over,
-});
-
-/**
- * Rozwija WSZYSTKIE poziomy listy. Dzień, sesja i jej podlisty są domyślnie
- * zwinięte (panel nie pokazuje trzech poziomów naraz), więc bez tego kroku
- * połowa pól nie istnieje w DOM. Dwie rundy, bo rozwinięcie dnia dopiero
- * ODSŁANIA przełącznik sesji.
- */
-function openAll(container: HTMLElement): void {
-  for (let round = 0; round < 3; round += 1) {
-    const toggles = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]'),
-    );
-    const summaries = Array.from(container.querySelectorAll<HTMLElement>("summary"));
-    if (!toggles.length && !summaries.length) return;
-    for (const toggle of toggles) fireEvent.click(toggle);
-    for (const summary of summaries) fireEvent.click(summary);
-  }
-}
-
-/** Wszystkie przyciski o danym tytule - listy mają je per wiersz. */
-const buttonsTitled = (title: string): HTMLButtonElement[] =>
-  Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter(
-    (b) => b.getAttribute("title") === title || b.getAttribute("aria-label") === title,
-  );
+const change = (label: string, value: string) =>
+  fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+const list = (key: string) => within(screen.getByRole("group", { name: T + key }));
+const addTo = (key: string) =>
+  fireEvent.click(list(key).getAllByRole("button", { name: "common.add" })[0]!);
 
 beforeEach(() => {
-  db.current = supabaseFromStub();
-  for (const table of ["profiles", "events", "media"]) db.current.setResponse(table, ok([]));
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-describe("EventScheduleEditor - etykiety zastępcze", () => {
-  it("prelegent bez nazwiska ma etykietę z numerem", () => {
-    const { container } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [
-            sessionOf({
-              speakers: [
-                { id: "sp1", userId: "u-9" },
-                { id: "sp2", userId: "u-8" },
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-    // Prelegent podpięty do profilu nie musi mieć lokalnej nazwy - wiersz
-    // dostaje wtedy numer. Dwa puste wiersze bez numeru byłyby
-    // nierozróżnialne.
-    expect(container.textContent).toContain("Prelegent #1");
-    expect(container.textContent).toContain("Prelegent #2");
+describe("EventScheduleEditor - ustawienia widgetu", () => {
+  it.each([
+    [`${T}heading (EN)`, "heading_en", "Schedule"],
+    [`${T}intro (EN)`, "intro_en", "Two days"],
+  ])("%s zapisuje klucz edytowanego języka", (label, key, value) => {
+    const { written } = renderEditor({ heading_pl: "Agenda" }, "en");
+    change(label, value);
+    expect(written).toEqual([[key, value]]);
   });
 
-  it("sponsor bez nazwy ma etykietę z numerem", () => {
-    const { container } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [
-            sessionOf({
-              kind: "break",
-              sponsors: [{ id: "spn1", name: "", logo: "https://cdn.test/l.png" }],
-            }),
-          ],
-        }),
-      ],
-    });
-    expect(container.textContent).toContain("Sponsor #1");
+  it("wyczyszczony kolor akcentu daje pusty napis", () => {
+    const { last } = renderEditor({ accentColor: "#111111" });
+    change(`${T}accent`, "");
+    expect(last("accentColor")).toBe("");
   });
 
-  it("prelegent z nazwiskiem pokazuje nazwisko, nie numer", () => {
-    const { container } = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ speakers: [{ id: "sp1", name: "Jan Kowalski" }] })] })],
-    });
-    expect(container.textContent).toContain("Jan Kowalski");
-    expect(container.textContent).not.toContain("Prelegent #1");
-  });
-});
+  it.each([undefined, 0, 1, 2, 3, "1", "2"])(
+    "kolumny %j: panel pokazuje układ strony",
+    (stored) => {
+      const content: WidgetContent = {
+        days: [day({ sessions: [session()] })],
+        ...(stored === undefined ? {} : { columns: stored }),
+      };
+      const page = renderWithQueryClient(<EventScheduleView c={content} lang="pl" />);
+      const two = page.container.querySelector('[data-widget-grid="2"]') !== null;
+      page.unmount();
 
-describe("EventScheduleEditor - podpięcie profilu platformy", () => {
-  it("puste pola dobiera z profilu", () => {
-    const { days } = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ speakers: [{ id: "sp1", userId: "u-0" }] })] })],
-    });
-    fireEvent.click(screen.getByTestId("profil-pelny"));
-    const speakers = (days()[0]?.sessions as Array<Record<string, unknown>>)[0]?.speakers as Array<
-      Record<string, unknown>
-    >;
-    expect(speakers[0]?.userId).toBe("u-1");
-    expect(speakers[0]?.name).toBe("Anna Nowak");
-    expect(speakers[0]?.photo).toBe("https://cdn.test/an.png");
-  });
+      const { last } = renderEditor(content);
+      const option = (key: string) => list("columns").getByRole("button", { name: T + key });
+      expect(option("columnsTwo")).toHaveAttribute("aria-pressed", String(two));
+      expect(option("columnsOne")).toHaveAttribute("aria-pressed", String(!two));
+      fireEvent.click(option(two ? "columnsOne" : "columnsTwo"));
+      expect(last("columns")).toBe(two ? 1 : 2);
+    },
+  );
 
-  it("ręcznie wpisane nazwisko i zdjęcie mają pierwszeństwo nad profilem", () => {
-    const { days } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [
-            sessionOf({
-              speakers: [
-                { id: "sp1", name: "Wpisane ręcznie", photo: "https://cdn.test/moje.png" },
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-    fireEvent.click(screen.getByTestId("profil-pelny"));
-    const speakers = (days()[0]?.sessions as Array<Record<string, unknown>>)[0]?.speakers as Array<
-      Record<string, unknown>
-    >;
-    // Redakcja poprawia nazwiska po polsku - podpięcie profilu nie może tego
-    // zdeptać, bo poprawka wróciłaby do wersji z profilu.
-    expect(speakers[0]?.name).toBe("Wpisane ręcznie");
-    expect(speakers[0]?.photo).toBe("https://cdn.test/moje.png");
-    expect(speakers[0]?.userId).toBe("u-1");
-  });
-
-  it("profil bez danych nie wstawia pustych wartości udających treść", () => {
-    const { days } = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ speakers: [{ id: "sp1", userId: "u-0" }] })] })],
-    });
-    fireEvent.click(screen.getByTestId("profil-bez-danych"));
-    const speakers = (days()[0]?.sessions as Array<Record<string, unknown>>)[0]?.speakers as Array<
-      Record<string, unknown>
-    >;
-    expect(speakers[0]?.userId).toBe("u-2");
-    expect(speakers[0]?.name).toBe("");
-    expect(speakers[0]?.photo).toBe("");
-  });
-
-  it("odpięcie profilu czyści tylko referencję", () => {
-    const { days } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [sessionOf({ speakers: [{ id: "sp1", userId: "u-9", name: "Jan Kowalski" }] })],
-        }),
-      ],
-    });
-    fireEvent.click(screen.getByTestId("profil-odepnij"));
-    const speakers = (days()[0]?.sessions as Array<Record<string, unknown>>)[0]?.speakers as Array<
-      Record<string, unknown>
-    >;
-    expect(speakers[0]?.userId).toBe("");
-    expect(speakers[0]?.name).toBe("Jan Kowalski");
+  it.each([
+    ["dayTabs", "showDayTabs"],
+    ["openProfile", "openProfile"],
+  ])("przełącznik %s jest domyślnie włączony, a „false” z importu go wyłącza", (label, key) => {
+    const { last, unmount } = renderEditor({});
+    const toggle = () => screen.getByRole("switch", { name: T + label });
+    expect(toggle()).toBeChecked();
+    fireEvent.click(toggle());
+    expect(last(key)).toBe(false);
+    unmount();
+    renderEditor({ [key]: "false" });
+    expect(toggle()).not.toBeChecked();
   });
 });
 
-describe("EventScheduleEditor - przenoszenie na krańcach", () => {
-  it("pierwsza sesja nie ma czynnej strzałki w górę, a druga zamienia się z nią", () => {
-    const { days, written } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [sessionOf(), sessionOf({ id: "s-2", title_pl: "Druga" })],
-        }),
-      ],
-    });
-    // Kolejność strzałek „w górę": dzień, sesja 1, sesja 2.
-    const up = buttonsTitled("Przesuń wyżej");
-    expect(up).toHaveLength(3);
-    expect(up[1]!.disabled).toBe(true);
-    fireEvent.click(up[1]!);
-    expect(written).toEqual([]);
-    fireEvent.click(up[2]!);
-    const sessions = days()[0]?.sessions as Array<Record<string, unknown>>;
-    // Zamiana sąsiadów - żadna sesja nie ginie ani się nie dubluje.
-    expect(sessions.map((s) => s.id)).toEqual(["s-2", "s-1"]);
+describe("EventScheduleEditor - pola dnia i sesji", () => {
+  type Level = "day" | "session" | "speaker" | "sponsor";
+  const PATH = ["Dzień 2", "Kawa"];
+  const OPEN: Record<Level, string[]> = {
+    day: PATH.slice(0, 1),
+    session: PATH,
+    speaker: [...PATH, "Jan"],
+    sponsor: [...PATH, "Beta"],
+  };
+
+  it.each<[Level, string, string, string]>([
+    ["day", "dayLabel (PL)", "label_pl", "Warsztaty"],
+    ["session", "title (PL)", "title_pl", "Lunch"],
+    ["session", "description (PL)", "description_pl", "W foyer"],
+    ["session", "room", "room", "Sala A"],
+    ["session", "sessionLink", "href", "/lunch"],
+    ["speaker", "speakerName", "name", "Jan Kowalski"],
+    ["speaker", "role (PL)", "role_pl", "Moderator"],
+    ["speaker", "photo", "photo", "/jan.png"],
+    ["sponsor", "name", "name", "Gamma"],
+    ["sponsor", "logo", "logo", "/beta.png"],
+    ["sponsor", "link", "url", "https://beta.test"],
+  ])("%s: pole %s zapisuje tylko %s swojej pozycji", (level, label, key, value) => {
+    const { last } = renderEditor({ days: nested() });
+    OPEN[level].forEach(openItem);
+    change(T + label, value);
+    expect(last("days")).toEqual(nested({ [level]: { [key]: value } }));
   });
 
-  it("ostatni dzień nie ma czynnej strzałki w dół, a pierwszy zamienia się z nim", () => {
-    const { days, written } = renderEditor({
-      days: [dayOf(), dayOf({ id: "day-2", label_pl: "Dzień 2", sessions: [] })],
-    });
-    // Strzałki „w dół" dni stoją przed strzałkami sesji: dzień 1, sesja dnia
-    // 1, dzień 2 (bez sesji).
-    const down = buttonsTitled("Przesuń niżej");
-    const lastDay = down[down.length - 1]!;
-    expect(lastDay.disabled).toBe(true);
-    fireEvent.click(lastDay);
-    expect(written).toEqual([]);
-    fireEvent.click(down[0]!);
-    expect(days().map((d) => d.id)).toEqual(["day-2", "day-1"]);
+  it("data i godziny zapisują się, a wyczyszczona godzina daje pusty napis", () => {
+    const { last } = renderEditor({ days: nested({ session: { timeStart: "09:00" } }) });
+    openItem("Dzień 2");
+    openItem("09:00 Kawa");
+    const set = (key: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(T + key), { target: { value } });
+    set("date", "2026-09-02");
+    set("to", "10:45");
+    set("from", "");
+    expect(last("days")).toEqual(
+      nested({ day: { date: "2026-09-02" }, session: { timeStart: "", timeEnd: "10:45" } }),
+    );
+  });
+
+  it("w wersji EN pola piszą klucze _en, a lista pokazuje tekst polski, gdy brak tłumaczenia", () => {
+    const { last } = renderEditor({ days: nested({ session: { title_en: "" } }) }, "en");
+    openItem("Day 2");
+    openItem("Kawa");
+    change(`${T}title (EN)`, "Break");
+    expect(last("days")).toEqual(nested({ session: { title_en: "Break" } }));
+  });
+
+  it("sponsorów ma tylko przerwa, a zmiana rodzaju ich nie kasuje", () => {
+    const { last } = renderEditor({ days: nested() });
+    openItem("Dzień 2");
+    openItem("Kawa");
+    fireEvent.click(list("kind").getByRole("button", { name: `${T}session` }));
+    expect(last("days")).toEqual(nested({ session: { kind: "session" } }));
+    expect(screen.queryByRole("group", { name: `${T}breakSponsors` })).toBeNull();
+    fireEvent.click(list("kind").getByRole("button", { name: `${T}break` }));
+    expect(list("breakSponsors").getByText("Beta")).toBeInTheDocument();
   });
 });
 
-describe("EventScheduleEditor - sesja typu przerwa", () => {
-  it("tylko przerwa ma sekcję sponsorów", () => {
-    const zwykla = renderEditor({ days: [dayOf({ sessions: [sessionOf()] })] });
-    // Sponsorzy są przypisani do PRZERWY (kawa, lunch), nie do sesji
-    // merytorycznej - panel nie może ich oferować tam, gdzie renderer ich
-    // nie rysuje.
-    expect(zwykla.container.textContent).not.toContain("Sponsorzy przerwy");
-    zwykla.unmount();
-    const przerwa = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ kind: "break", title_pl: "Kawa" })] })],
-    });
-    expect(przerwa.container.textContent).toContain("Sponsorzy przerwy");
-  });
-
-  it("dodanie sponsora przerwy dopisuje pusty wiersz ZA istniejącymi", () => {
-    const { container, days } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [
-            sessionOf({
-              kind: "break",
-              title_pl: "Kawa",
-              sponsors: [{ id: "spn-1", name: "Alfa", logo: "", url: "" }],
-            }),
-          ],
-        }),
-      ],
-    });
-    const addButtons = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => (b.textContent ?? "").trim().startsWith("+"),
-    );
-    const last = addButtons.at(-1);
-    if (!last) throw new Error("test: brak przycisku dodawania sponsora");
-    fireEvent.click(last);
-    const sponsors = (days()[0]?.sessions as Array<Record<string, unknown>>)[0]?.sponsors as Array<
-      Record<string, unknown>
-    >;
-    expect(sponsors).toHaveLength(2);
-    expect(sponsors[0]).toEqual({ id: "spn-1", name: "Alfa", logo: "", url: "" });
-    expect(sponsors[1]).toMatchObject({ name: "", logo: "", url: "" });
-  });
-
-  it("zmiana rodzaju sesji zapisuje się w dokumencie", () => {
-    const { days, container } = renderEditor({ days: [dayOf({ sessions: [sessionOf()] })] });
-    const select = Array.from(container.querySelectorAll<HTMLSelectElement>("select")).find((sel) =>
-      sel.querySelector('option[value="break"]'),
-    );
-    if (!select) throw new Error("test: brak listy rodzaju sesji");
-    fireEvent.change(select, { target: { value: "break" } });
-    const sessions = days()[0]?.sessions as Array<Record<string, unknown>>;
-    expect(sessions[0]?.kind).toBe("break");
-    fireEvent.change(select, { target: { value: "session" } });
-  });
-});
-
-// ── DRUGI SZEREG: pola LIŚCI harmonogramu ───────────────────────────────────
-//
-// Powyżej stoją reguły „kto wygrywa" (etykieta zastępcza, profil vs wpis
-// ręczny, kraniec listy). Poniżej idą POLA, które redakcja wypełnia najczęściej
-// i które w tabeli zbiorczej nie były ani razu tknięte, bo tabela nie wie, jak
-// wygląda sesja typu „przerwa" ani ile prelegentów potrzeba, żeby przenoszenie
-// miało sens: godziny sesji, rubryki sponsora przerwy oraz przenoszenie
-// i punktowa edycja pozycji na liście DWUELEMENTOWEJ. Ostatnie jest tu
-// najważniejsze: `map((s, j) => (j === i ? ... : s))` na liście
-// JEDNOELEMENTOWEJ nigdy nie wykona gałęzi „to nie ten wpis", a właśnie ona
-// odpowiada za to, że edycja drugiego prelegenta nie zeruje pierwszego.
-
-type FormField = HTMLInputElement | HTMLTextAreaElement;
-
-/**
- * Pole panelu poznajemy po DOKŁADNEJ treści etykiety `PropField`, nie po
- * pozycji w formularzu - przestawienie pól nie jest defektem, a zmiana nazwy
- * rubryki owszem.
- */
-function fieldsLabelled(container: HTMLElement, label: string): FormField[] {
-  const out: FormField[] = [];
-  for (const node of Array.from(container.querySelectorAll("label"))) {
-    if ((node.textContent ?? "").trim() !== label) continue;
-    const field = node.closest("div")?.querySelector<FormField>("input, textarea");
-    if (field) out.push(field);
-  }
-  return out;
-}
-
-function fieldLabelled(container: HTMLElement, label: string, index = 0): FormField {
-  const field = fieldsLabelled(container, label)[index];
-  if (!field) throw new Error(`test: brak pola o etykiecie „${label}" (#${index})`);
-  return field;
-}
-
-/** Sesje pierwszego dnia z ostatniego zapisu dokumentu. */
-const sessionsOf = (days: () => Array<Record<string, unknown>>): Array<Record<string, unknown>> =>
-  (days()[0]?.sessions ?? []) as Array<Record<string, unknown>>;
-
-/** Podlista pierwszej sesji pierwszego dnia (prelegenci albo sponsorzy). */
-const subListOf = (
-  days: () => Array<Record<string, unknown>>,
-  key: "speakers" | "sponsors",
-): Array<Record<string, unknown>> =>
-  (sessionsOf(days)[0]?.[key] ?? []) as Array<Record<string, unknown>>;
-
-describe("EventScheduleEditor - godziny sesji", () => {
-  it("godzina początku i końca zapisuje się w sesji", () => {
-    const { container, days } = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ timeStart: "", timeEnd: "" })] })],
-    });
-    fireEvent.change(fieldLabelled(container, "Od"), { target: { value: "09:30" } });
-    expect(sessionsOf(days)[0]?.timeStart).toBe("09:30");
-    fireEvent.change(fieldLabelled(container, "Do"), { target: { value: "10:45" } });
-    expect(sessionsOf(days)[0]?.timeEnd).toBe("10:45");
-  });
-
-  it("wyczyszczenie godziny zapisuje PUSTY łańcuch, a nie pomija klucza", () => {
-    // „Sesja bez godziny" jest poprawnym stanem agendy (panel dyskusyjny bez
-    // sztywnych ram). Gdyby pusty wpis nie trafiał do dokumentu, redakcja nie
-    // miałaby jak wycofać raz wpisanej godziny.
-    const { container, days } = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ timeStart: "09:00", timeEnd: "10:00" })] })],
-    });
-    fireEvent.change(fieldLabelled(container, "Od"), { target: { value: "" } });
-    expect(sessionsOf(days)[0]).toHaveProperty("timeStart", "");
-  });
-
-  it("edycja jednej z dwóch sesji nie rusza drugiej", () => {
-    const { container, days } = renderEditor({
-      days: [
-        dayOf({
-          sessions: [
-            sessionOf({ id: "s-1", title_pl: "Pierwsza", timeStart: "10:00" }),
-            sessionOf({ id: "s-2", title_pl: "Druga", timeStart: "" }),
-          ],
-        }),
-      ],
-    });
-    // DRUGIE pole „Od" należy do DRUGIEJ sesji - patch pierwszej sesji nie ma
-    // prawa przepisać tytułu drugiej.
-    fireEvent.change(fieldLabelled(container, "Od", 1), { target: { value: "12:00" } });
-    const sessions = sessionsOf(days);
-    expect(sessions).toHaveLength(2);
-    expect(sessions[0]?.title_pl).toBe("Pierwsza");
-    expect(sessions[0]?.timeStart).toBe("10:00");
-    expect(sessions[1]?.title_pl).toBe("Druga");
-    expect(sessions[1]?.timeStart).toBe("12:00");
-  });
-});
-
-describe("EventScheduleEditor - rubryki sponsora przerwy", () => {
-  const breakDayWith = (sponsors: Array<Record<string, Json>>): Record<string, Json> =>
-    dayOf({ sessions: [sessionOf({ kind: "break", title_pl: "Kawa", sponsors })] });
-
-  it("nazwa, logo i link sponsora zapisują się w sesji przerwy", () => {
-    const { container, days } = renderEditor({
-      days: [breakDayWith([{ id: "spn-1", name: "Alfa", logo: "", url: "" }])],
-    });
-    fireEvent.change(fieldLabelled(container, "Nazwa"), { target: { value: "Beta" } });
-    expect(subListOf(days, "sponsors")[0]?.name).toBe("Beta");
-
-    fireEvent.change(fieldLabelled(container, "Logo (URL)"), {
-      target: { value: "https://cdn.example.com/beta.png" },
-    });
-    expect(subListOf(days, "sponsors")[0]?.logo).toBe("https://cdn.example.com/beta.png");
-
-    fireEvent.change(fieldLabelled(container, "Link"), {
-      target: { value: "https://example.com/beta" },
-    });
-    const sponsor = subListOf(days, "sponsors")[0];
-    // Trzy rubryki - JEDEN wpis. Każdy patch scala się z poprzednim, a nie
-    // zastępuje sponsora obiektem z jednym polem.
-    expect(sponsor).toMatchObject({
-      name: "Beta",
-      logo: "https://cdn.example.com/beta.png",
-      url: "https://example.com/beta",
-    });
-  });
-
-  it("edycja drugiego sponsora nie zeruje pierwszego", () => {
-    const { container, days } = renderEditor({
-      days: [
-        breakDayWith([
-          { id: "spn-1", name: "Alfa", logo: "", url: "" },
-          { id: "spn-2", name: "Gamma", logo: "", url: "" },
-        ]),
-      ],
-    });
-    fireEvent.change(fieldLabelled(container, "Nazwa", 1), { target: { value: "Delta" } });
-    const sponsors = subListOf(days, "sponsors");
-    expect(sponsors).toHaveLength(2);
-    expect(sponsors[0]?.name).toBe("Alfa");
-    expect(sponsors[1]?.name).toBe("Delta");
-  });
-
-  it("usunięcie jednego sponsora zostawia pozostałych", () => {
-    const { container, days } = renderEditor({
-      days: [
-        breakDayWith([
-          { id: "spn-1", name: "Alfa", logo: "", url: "" },
-          { id: "spn-2", name: "Gamma", logo: "", url: "" },
-        ]),
-      ],
-    });
-    // Wiersz sponsora ma własny przycisk „Usuń" (nie `ItemFrame`), więc szukamy
-    // go po treści w obrębie ramki sponsora.
-    const removes = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => (b.textContent ?? "").trim() === "Usuń",
-    );
-    expect(removes.length).toBeGreaterThan(0);
-    fireEvent.click(removes[removes.length - 1]!);
-    const sponsors = subListOf(days, "sponsors");
-    expect(sponsors).toHaveLength(1);
-    expect(sponsors[0]?.name).toBe("Alfa");
-  });
-
-  it("angielski panel przerwy ma angielskie rubryki sponsora", () => {
-    // Wiersz sponsora ma WŁASNE `l(pl, en)` - polski przejazd nie wykonuje
-    // ani jednej angielskiej gałęzi, więc odwrócony warunek pokazywałby
-    // polskie etykiety w panelu angielskim i nikt by tego nie zauważył.
-    const { container } = renderEditor(
-      { days: [breakDayWith([{ id: "spn-1", name: "Alfa", logo: "", url: "" }])] },
-      "en",
-    );
-    expect(fieldsLabelled(container, "Name")).toHaveLength(1);
-    expect(fieldsLabelled(container, "Nazwa")).toHaveLength(0);
-    expect(container.textContent).toContain("Break sponsors");
-  });
-});
-
-describe("EventScheduleEditor - przenoszenie i edycja prelegentów sesji", () => {
-  const twoSpeakers = (): Record<string, Json> =>
-    dayOf({
-      sessions: [
-        sessionOf({
-          speakers: [
-            { id: "sp-1", name: "Pierwszy Prelegent", role_pl: "Panelista" },
-            { id: "sp-2", name: "Drugi Prelegent", role_pl: "Moderator" },
-          ],
-        }),
-      ],
-    });
-
-  it("przeniesienie prelegenta niżej zamienia go z następnym", () => {
-    const { days } = renderEditor({ days: [twoSpeakers()] });
-    // Dzień i sesja są pojedyncze, więc ich strzałki są WYŁĄCZONE - jedyny
-    // czynny „Przesuń niżej" należy do pierwszego prelegenta.
-    const down = buttonsTitled("Przesuń niżej").filter((b) => !b.disabled);
-    expect(down).toHaveLength(1);
-    fireEvent.click(down[0]!);
-    const speakers = subListOf(days, "speakers");
-    expect(speakers.map((s) => s.name)).toEqual(["Drugi Prelegent", "Pierwszy Prelegent"]);
-  });
-
-  it("edycja drugiego prelegenta nie zeruje pierwszego", () => {
-    const { container, days } = renderEditor({ days: [twoSpeakers()] });
-    fireEvent.change(fieldLabelled(container, "Imię i nazwisko", 1), {
-      target: { value: "Trzeci Prelegent" },
-    });
-    const speakers = subListOf(days, "speakers");
-    expect(speakers).toHaveLength(2);
-    expect(speakers[0]).toMatchObject({ name: "Pierwszy Prelegent", role_pl: "Panelista" });
-    expect(speakers[1]).toMatchObject({ name: "Trzeci Prelegent", role_pl: "Moderator" });
-  });
-
-  it("usunięcie prelegenta zostawia pozostałych", () => {
-    const { container, days } = renderEditor({ days: [twoSpeakers()] });
-    const removes = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => (b.textContent ?? "").trim() === "Usuń",
-    );
-    fireEvent.click(removes[0]!);
-    expect(subListOf(days, "speakers").map((s) => s.name)).toEqual(["Drugi Prelegent"]);
-  });
-});
-
-// NAPRAWIONE 2026-10-18 (był `it.fails`): „+ Dodaj" prelegenta i sponsora
-// przerwy dodaje wiersz widoczny w panelu.
-//
-// WEJŚCIE: sesja z pustą listą prelegentów (albo przerwa z pustą listą
-//   sponsorów); redaktor klika „+ Dodaj".
-// BYŁO: panel zapisywał pozycję z samymi pustymi polami, a przy następnym
-//   renderze czytał dokument przez `parseScheduleDays`, które odrzuca
-//   prelegenta bez profilu i nazwiska (`parseSpeaker`) oraz sponsora bez nazwy
-//   i logo (`parseSponsor`). Świeżo zapisany wiersz nie dojeżdżał do panelu,
-//   więc ręcznego prelegenta ani sponsora przerwy nie dało się dodać wcale.
-// KONTRAKT: edytor czyta podlisty WŁASNYM, nieodrzucającym odczytem
-//   (`parseEditorDays`); odsiew pustych pozycji został po stronie widoku -
-//   strona publiczna nadal nie rysuje pustych kart.
-describe("EventScheduleEditor - dodawanie pustych wierszy", () => {
-  it("„+ Dodaj” prelegenta dodaje wiersz widoczny w panelu i zapisuje pusty wpis", () => {
-    const { container, days } = renderEditor({ days: [dayOf({ sessions: [sessionOf()] })] });
-    const addSpeaker = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => (b.textContent ?? "").trim().startsWith("+"),
-    );
-    // Ostatni „+" w sesji zwykłej to „+ Dodaj" prelegenta (przerwa dokłada
-    // jeszcze sponsorów, dlatego fixture jest sesją merytoryczną).
-    fireEvent.click(addSpeaker[addSpeaker.length - 1]!);
-    expect(container.textContent).toContain("Prelegent #1");
-    const [speaker] = subListOf(days, "speakers");
-    expect(speaker).toMatchObject({ userId: "", name: "", role_pl: "", role_en: "", photo: "" });
-    expect(typeof speaker?.id).toBe("string");
-    expect(speaker?.id).not.toBe("");
-  });
-
-  it("dopisane nazwisko trafia do TEGO wiersza, który właśnie powstał", () => {
-    const { container, days } = renderEditor({ days: [dayOf({ sessions: [sessionOf()] })] });
-    const adds = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((b) =>
-      (b.textContent ?? "").trim().startsWith("+"),
-    );
-    fireEvent.click(adds[adds.length - 1]!);
-    const id = subListOf(days, "speakers")[0]?.id;
-    fireEvent.change(fieldLabelled(container, "Imię i nazwisko"), {
-      target: { value: "Ewa Wiśniewska" },
-    });
-    expect(subListOf(days, "speakers")).toEqual([
-      expect.objectContaining({ id, name: "Ewa Wiśniewska" }),
+describe("EventScheduleEditor - nowe pozycje, kopie i uszkodzona treść", () => {
+  it("nowy dzień, sesja, prelegent i sponsor mają komplet pól i zostają w panelu puste", () => {
+    const { last } = renderEditor({ days: [day({ sessions: [session({ kind: "break" })] })] });
+    addTo("speakers");
+    addTo("breakSponsors");
+    addTo("sessions");
+    addTo("days");
+    const id = (prefix: string) => expect.stringMatching(new RegExp(`^${prefix}-.`));
+    expect(last("days")).toEqual([
+      day({
+        sessions: [
+          session({
+            kind: "break",
+            speakers: [speaker({ id: id("sp"), name: "" })],
+            sponsors: [sponsor({ id: id("spn"), name: "" })],
+          }),
+          session({ id: id("ses"), title_pl: "", title_en: "" }),
+        ],
+      }),
+      day({ id: id("day"), label_pl: "Dzień 2", label_en: "Day 2" }),
     ]);
+    openItem("Dzień 1");
+    openItem("Otwarcie");
+    expect(list("speakers").getAllByRole("listitem")).toHaveLength(1);
+    expect(list("breakSponsors").getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("„+ Dodaj” sponsora przerwy dodaje wiersz widoczny w panelu", () => {
-    const { container, days } = renderEditor({
-      days: [dayOf({ sessions: [sessionOf({ kind: "break", title_pl: "Kawa", sponsors: [] })] })],
+  it("kopia dnia, sesji i sponsora ma własny identyfikator - to klucz na stronie", () => {
+    const { last } = renderEditor({ days: nested() });
+    openItem("Dzień 2");
+    openItem("Kawa");
+    itemAction("Beta", "duplicate");
+    itemAction("Kawa", "duplicate");
+    itemAction("Dzień 2", "duplicate");
+    const days = parseScheduleDays({ days: last("days") ?? [] });
+    const sessions = days[1]!.sessions;
+    for (const rows of [days, sessions, sessions[1]!.sponsors]) {
+      expect(rows).toHaveLength(3);
+      expect(new Set(rows.map((row) => row.id)).size).toBe(3);
+    }
+  });
+
+  it("śmieci w listach nie dają wierszy i nie przesuwają podlist sąsiadów", () => {
+    const junk = [null, "x", 7] as Json[];
+    renderEditor({
+      days: [
+        ...junk,
+        day({
+          sessions: [...junk, session({ speakers: "x" }), session({ title_pl: "Kawa" })],
+        }),
+      ],
     });
-    const adds = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((b) =>
-      (b.textContent ?? "").trim().startsWith("+"),
+    expect(itemTitles()).toEqual(["Dzień 1", "Otwarcie", "Kawa"]);
+    openItem("Otwarcie");
+    expect(list("speakers").queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("zapis przez `updateContent` liczy zmianę z bieżącej treści", () => {
+    const setContent = vi.fn();
+    const current: WidgetContent = { days: nested({ speaker: { photo: "/nowe.png" } }) };
+    const updateContent: UpdateContent = (mut) => mut(current);
+    renderWithQueryClient(
+      <EventScheduleEditor
+        c={{ days: nested() }}
+        lang="pl"
+        setContent={setContent}
+        updateContent={updateContent}
+      />,
     );
-    fireEvent.click(adds[adds.length - 1]!);
-    expect(container.textContent).toContain("Sponsor #1");
-    expect(subListOf(days, "sponsors")).toEqual([
-      expect.objectContaining({ name: "", logo: "", url: "" }),
-    ]);
+    ["Dzień 2", "Kawa", "Jan"].forEach(openItem);
+    change(`${T}speakerName`, "Jan Kowalski");
+    expect(current.days).toEqual(nested({ speaker: { photo: "/nowe.png", name: "Jan Kowalski" } }));
+    expect(setContent).not.toHaveBeenCalled();
+  });
+});
+
+describe("EventScheduleEditor - profil prelegenta", () => {
+  const own = { name: "Wpisana ręcznie", photo: "/moje.png" };
+  it.each([
+    ["pełny profil", {}, { userId: "u-1", name: "Anna Nowak", photo: "/an.png" }],
+    ["pełny profil", own, { userId: "u-1", ...own }],
+    ["pusty profil", {}, { userId: "u-2", name: "", photo: "" }],
+    ["odepnij", { userId: "u-9", ...own }, { userId: "", ...own }],
+  ])("%s przy wpisie %j uzupełnia tylko puste pola", (action, stored, saved) => {
+    const { last } = renderEditor({
+      days: [day({ sessions: [session({ speakers: [speaker({ name: "", ...stored })] })] })],
+    });
+    fireEvent.click(screen.getByText(action));
+    expect(last("days")).toEqual([day({ sessions: [session({ speakers: [speaker(saved)] })] })]);
   });
 });

@@ -247,7 +247,7 @@ function PickList({
         onChange={(e) => setSearch(e.target.value)}
         aria-label={t("admin.menu.searchPlaceholder")}
         placeholder={t("admin.menu.searchPlaceholder")}
-        className="h-8 text-xs"
+        className="text-xs"
       />
       <div className="max-h-56 overflow-y-auto border border-border rounded bg-background">
         {rows.map((r) => (
@@ -289,7 +289,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
           value={href}
           onChange={(e) => setHref(e.target.value)}
           placeholder="https://... lub /sciezka"
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </div>
       <div>
@@ -300,7 +300,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
           aria-label={t("admin.menu.labelPl")}
           value={labelPl}
           onChange={(e) => setLabelPl(e.target.value)}
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </div>
       <div>
@@ -311,7 +311,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
           aria-label={t("admin.menu.labelEn")}
           value={labelEn}
           onChange={(e) => setLabelEn(e.target.value)}
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </div>
       <Button

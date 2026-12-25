@@ -7,10 +7,12 @@
 // (odpowiednik dawnego `default: return null`, ale wymuszony na etapie typów).
 
 import { useTranslation } from "react-i18next";
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, type CSSProperties, type ReactNode } from "react";
 import type { Block, BlockType } from "@/lib/blocks/types";
+import { cn } from "@/lib/utils";
 import type { BlockLang, BlockRenderContext, BlockRenderer } from "./context";
-import { alignClass } from "./data";
+import { blockClass, blockSpacing, hasOwnTop, type BlockSpacing } from "./data";
+import { useAnchorScope } from "@/lib/footnotes/anchorScope";
 import { useBlocksAuthoring } from "./authoring";
 import {
   renderButton,
@@ -237,6 +239,8 @@ export interface BlockViewProps {
   lang?: BlockLang;
   postId?: string;
   allBlocks?: readonly Block[];
+  /** Następny blok ma własny odstęp z góry (`hasOwnTop`). */
+  yields?: boolean;
 }
 
 /**
@@ -251,30 +255,66 @@ export function BlockView({
   lang = "pl",
   postId,
   allBlocks,
+  yields,
 }: BlockViewProps): ReactNode {
   const { t } = useTranslation();
   const authoring = useBlocksAuthoring();
-  if (block.style?.hidden) return null;
+  const anchorScope = useAnchorScope();
+  // Zagnieżdżony blok nieznanego typu (zapis z nowszego wdrożenia) znika sam,
+  // zamiast zabierać ze sobą cały kontener.
+  if (block.style?.hidden || !Object.hasOwn(BLOCK_RENDERERS, block.type)) return null;
   const list = allBlocks ?? [];
   const ctx: BlockRenderContext = {
     block,
-    cls: alignClass(block),
+    cls: blockClass(block),
     fnHtml,
     lang,
     postId,
     allBlocks: list,
+    anchorScope,
     t,
     authoring,
-    renderChild: (child) => (
-      <BlockView
-        key={child.id}
-        block={child}
-        fnHtml={fnHtml}
-        lang={lang}
-        postId={postId}
-        allBlocks={list}
-      />
-    ),
+    renderChildren: (children) =>
+      children.map((child, index) => (
+        <BlockView
+          key={child.id}
+          block={child}
+          fnHtml={fnHtml}
+          lang={lang}
+          postId={postId}
+          allBlocks={list}
+          yields={hasOwnTop(children[index + 1])}
+        />
+      )),
   };
-  return BLOCK_RENDERERS[block.type](ctx);
+  return withSpacing(BLOCK_RENDERERS[block.type](ctx), blockSpacing(block, yields));
+}
+
+/**
+ * Odstęp z opcji bloku. Trafia wprost na element bloku, bo opakowanie odbierało
+ * mu reguły „bezpośredniego dziecka" treści: akapit z marginesem tracił szerokość
+ * kolumny tekstu i odstęp z drugiej strony. Tylko blok, którego korzeniem jest
+ * komponent, dostaje otoczkę - z wyzerowanym własnym marginesem, żeby liczyła się
+ * wartość wpisana przez redaktora, a nie większa z dwóch. `data-block-frame` oddaje
+ * zawartości otoczki szerokość kolumny tekstu.
+ */
+function withSpacing(node: ReactNode, spacing: BlockSpacing | undefined): ReactNode {
+  if (!spacing || node === null) return node;
+  if (isValidElement<{ style?: CSSProperties }>(node) && typeof node.type === "string") {
+    return cloneElement(node, { ...spacing, style: { ...node.props.style, ...spacing.style } });
+  }
+  const { marginTop, marginBottom } = spacing.style;
+  return (
+    <div
+      {...spacing}
+      data-block-frame
+      className={cn(
+        marginTop !== undefined && "*:mt-0!",
+        (marginBottom !== undefined || spacing["data-block-spacing"].includes("yield")) &&
+          "*:mb-0!",
+      )}
+    >
+      {node}
+    </div>
+  );
 }

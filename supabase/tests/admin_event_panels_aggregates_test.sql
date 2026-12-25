@@ -1,4 +1,4 @@
--- pgTAP: panele „Stopka" (20261224110200) i „Piksele Ads" (20261224110300)
+-- pgTAP: panele „Stopka" (20261225110200) i „Piksele Ads" (20261225110300)
 -- liczone w bazie.
 --   1. Okna większe niż limit API (1000 wierszy) wchodzą w całości.
 --   2. Zastępstwa metadanych stopki jak w dotychczasowej agregacji.

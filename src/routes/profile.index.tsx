@@ -442,7 +442,7 @@ function ProfileInline() {
                   asChild
                   size="sm"
                   variant="outline"
-                  className="h-6 rounded-[6px] px-3 text-[10px] font-semibold gap-1 border-primary/20 hover:bg-primary/[0.05] hover:text-primary"
+                  className="h-6 px-3 text-[10px] font-semibold gap-1 border-primary/20 hover:bg-primary/[0.05] hover:text-primary"
                 >
                   <Link to="/admin" className="!text-foreground inline-flex items-center">
                     <ShieldCheck className="h-3 w-3" />

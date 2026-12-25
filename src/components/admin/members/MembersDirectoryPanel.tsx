@@ -131,25 +131,22 @@ export function MembersDirectoryPanel() {
         </div>
         {allowed ? (
           <div className="flex flex-wrap gap-2">
+            {" "}
             <Button
               type="button"
               variant="outline"
-              className="rounded-[6px]"
               onClick={() => void refetch()}
               disabled={isFetching}
             >
-              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-              {t("adminMembers.refresh")}
-            </Button>
-            <Button
-              type="button"
-              className="rounded-[6px]"
-              onClick={() => crmSync.mutate()}
-              disabled={crmSync.isPending}
-            >
-              <Users className="mr-2 h-4 w-4" aria-hidden="true" />
-              {crmSync.isPending ? t("adminMembers.crm.syncing") : t("adminMembers.crm.sync")}
-            </Button>
+              {" "}
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />{" "}
+              {t("adminMembers.refresh")}{" "}
+            </Button>{" "}
+            <Button type="button" onClick={() => crmSync.mutate()} disabled={crmSync.isPending}>
+              {" "}
+              <Users className="mr-2 h-4 w-4" aria-hidden="true" />{" "}
+              {crmSync.isPending ? t("adminMembers.crm.syncing") : t("adminMembers.crm.sync")}{" "}
+            </Button>{" "}
           </div>
         ) : null}
       </header>
@@ -196,13 +193,11 @@ export function MembersDirectoryPanel() {
               </SelectContent>
             </Select>
           </div>
-
           {isError ? (
             <p className="rounded-[6px] bg-destructive/10 p-4 text-sm text-destructive">
               {t("adminMembers.error")}
             </p>
           ) : null}
-
           <div className="overflow-x-auto rounded-[6px] border border-border">
             <table className="w-full min-w-[880px] text-left text-sm">
               <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
@@ -312,35 +307,36 @@ export function MembersDirectoryPanel() {
               </tbody>
             </table>
           </div>
-
           {isError ? null : (
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-              <span>{data ? t("adminMembers.table.count", { count: data.total }) : null}</span>
+              {" "}
+              <span>{data ? t("adminMembers.table.count", { count: data.total }) : null}</span>{" "}
               <div className="flex items-center gap-2">
+                {" "}
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-[6px]"
                   disabled={page <= 1}
                   onClick={() => setPage((value) => Math.max(1, value - 1))}
                 >
-                  {t("adminMembers.table.prev")}
-                </Button>
-                <span>{t("adminMembers.table.page", { page, pages })}</span>
+                  {" "}
+                  {t("adminMembers.table.prev")}{" "}
+                </Button>{" "}
+                <span>{t("adminMembers.table.page", { page, pages })}</span>{" "}
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-[6px]"
                   disabled={page >= pages}
                   onClick={() => setPage((value) => value + 1)}
                 >
-                  {t("adminMembers.table.next")}
-                </Button>
-              </div>
+                  {" "}
+                  {t("adminMembers.table.next")}{" "}
+                </Button>{" "}
+              </div>{" "}
             </div>
-          )}
+          )}{" "}
         </>
       ) : (
         <AdminOnlyNotice />

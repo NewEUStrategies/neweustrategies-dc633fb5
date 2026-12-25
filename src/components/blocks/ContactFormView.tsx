@@ -17,6 +17,7 @@ import {
 
 import { useServerFn } from "@tanstack/react-start";
 import { SubscribeButton } from "@/components/ui/subscribe-button";
+import { fieldWidth } from "@/lib/content-model/tileGrid";
 import { submitContactMessage } from "@/lib/contact.functions";
 import { newsletterConsentPayload, resolveNewsletterConsent } from "@/lib/newsletter/consentText";
 import { NewsletterConsentText } from "@/components/newsletter/NewsletterConsentText";
@@ -33,8 +34,9 @@ import { safeImageUrl, hardenStyleCss } from "@/lib/sanitize";
 import { floatingPlaceholder } from "@/components/ui/floating-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { trackFormConversion } from "@/lib/analytics/conversions";
-import { CONTACT_FIELD_LIMITS } from "@/lib/forms/contactLimits";
+import { CONTACT_FIELD_LIMITS, type ContactOptionalField } from "@/lib/forms/contactLimits";
 import { legibleConsentFontPx } from "@/lib/forms/consentTypography";
+import { surfaceInkCss } from "@/lib/theme/ownColor";
 import { CharacterCounter } from "@/components/forms/CharacterCounter";
 
 type Lang = "pl" | "en";
@@ -131,9 +133,23 @@ function renderConsentText(text: string): ReactNode {
   return <>{out}</>;
 }
 
-export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
+export function ContactFormView({
+  data,
+  lang,
+  widgetId,
+}: {
+  data: Cfg;
+  lang: Lang;
+  /**
+   * Stałe id węzła widgetu, wysyłane jako `form_id`. `useId` zależy od układu
+   * strony, więc warunek automatyzacji na konkretny formularz przestawał
+   * pasować po jej przebudowie.
+   */
+  widgetId?: string;
+}) {
   const t = T[lang];
   const submit = useServerFn(submitContactMessage);
+  // Tylko do identyfikatorów w HTML-u.
   const formId = useId();
   const [status, setStatus] = useState<"idle" | "sending" | "ok" | "err">("idle");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -146,8 +162,9 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   const variant = s(data, "variant", "card");
   const title = s(data, `title_${lang}`);
   const subtitle = s(data, `subtitle_${lang}`);
-  const submitLabel = s(data, `submitLabel_${lang}`, lang === "pl" ? "Wyślij" : "Send");
-  const successMsg = s(data, `successMsg_${lang}`, lang === "pl" ? "Wysłano!" : "Sent!");
+  // Wyczyszczone pole w panelu zapisuje pusty tekst - to też „użyj domyślnego".
+  const submitLabel = s(data, `submitLabel_${lang}`).trim() || (lang === "pl" ? "Wyślij" : "Send");
+  const successMsg = s(data, `successMsg_${lang}`).trim() || (lang === "pl" ? "Wysłano!" : "Sent!");
   const iconUrl = s(data, "iconUrl");
   // Pole „newsletter" (I9d-Y2b): etykieta pusta albo domyślna (rejestr
   // buildera kopiował ją do treści strony) = pełna treść zgody (b, bez
@@ -159,22 +176,22 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   const legacyShowName = data.showName === undefined ? null : bool(data, "showName", true);
   const showFirstName = bool(data, "showFirstName", legacyShowName ?? true);
   const showLastName = bool(data, "showLastName", legacyShowName ?? true);
-  const showEmail = bool(data, "showEmail", true);
   const showPhone = bool(data, "showPhone");
   const showCompany = bool(data, "showCompany");
   const showSubject = bool(data, "showSubject", true);
   const showMessage = bool(data, "showMessage", true);
-  // per-field "wymagane" (spójne z tabelą form_field_policies)
+  // per-field "wymagane" (spójne z tabelą form_field_policies). Adres e-mail
+  // nie ma przełączników: to jedyny kanał odpowiedzi i serwer zawsze go
+  // wymaga, więc dawne `showEmail`/`requireEmail` w treści nic nie znaczą.
   const requireFirstName = bool(data, "requireFirstName", true);
   const requireLastName = bool(data, "requireLastName", false);
-  const requireEmail = bool(data, "requireEmail", true);
   const requirePhone = bool(data, "requirePhone", false);
   const requireCompany = bool(data, "requireCompany", false);
   const requireSubject = bool(data, "requireSubject", false);
   const requireMessage = bool(data, "requireMessage", true);
   const requireConsent = bool(data, "requireConsent", true);
   const showNewsletter = bool(data, "showNewsletterOptIn");
-  const consentTextRaw = s(data, `consentText_${lang}`, t.consent);
+  const consentTextRaw = s(data, `consentText_${lang}`).trim() || t.consent;
 
   // Per-field label / placeholder overrides (fall back to defaults from `t`).
   const L = {
@@ -206,16 +223,14 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   );
 
   const columns = Math.max(1, Math.min(3, num(data, "columns", 2)));
-  const buttonAlign = s(data, "buttonAlign", "left") as "left" | "center" | "right" | "full";
+  // `left` to zapis domyślny: przycisk obok zgód, a na telefonie pod nimi.
+  const buttonAlign = s(data, "buttonAlign", "left") as
+    "left" | "start" | "center" | "right" | "full";
   const buttonPosition = s(data, "buttonPosition", "bottom") as "bottom" | "inline-right";
   const buttonVariant = s(data, "buttonVariant", "solid") as
     "solid" | "outline" | "ghost" | "gradient";
   const buttonSize = s(data, "buttonSize", "md") as "sm" | "md" | "lg";
 
-  // `recipient` (widget override) is intentionally ignored client-side; the
-  // server resolves the admin address from trusted contact_form_settings.
-  const _unusedRecipient = s(data, "recipient");
-  void _unusedRecipient;
   const bgLight = s(data, "bgLight");
   const bgDark = s(data, "bgDark");
   const textColor = s(data, "textColor");
@@ -227,6 +242,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   const bgImage = safeImageUrl(s(data, "bgImage"));
   const bgImageMobile = safeImageUrl(s(data, "bgImageMobile"));
   const bgOverlay = num(data, "bgOverlay", 0);
+  const phoneImageCss = `[data-cf-shell="${formId}"] .cf-bg--image{background-image:url("${bgImageMobile}") !important}`;
 
   // Font-size overrides (px). 0 = leave default.
   const titleSize = num(data, "titleSize", 0);
@@ -243,9 +259,10 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
       "--cf-bg-light": bgLight || "transparent",
       "--cf-bg-dark": bgDark || bgLight || "transparent",
       "--cf-radius": `${radiusPx}px`,
-      "--cf-padding": `${paddingPx}px`,
+      // Domyślny odstęp zwęża się w wąskiej kolumnie, wybrany w panelu zostaje dokładny.
+      "--cf-padding": paddingPx === 32 ? "min(32px, 12%)" : `${paddingPx}px`,
     };
-    if (textColor) css["--cf-text"] = textColor;
+    if (textColor) css["--cf-text"] = css["--own-color"] = textColor;
     if (borderColor) css["--cf-border"] = borderColor;
     return css as CSSProperties;
   }, [bgLight, bgDark, textColor, borderColor, radiusPx, paddingPx]);
@@ -253,20 +270,27 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   // Scoped CSS for per-instance font sizes. Empty (0) values are skipped so
   // Tailwind defaults still apply.
   const fontSizeCss = useMemo(() => {
-    const scope = `[data-cf-id="${formId}"].cf-inner`;
+    // Powtórzony atrybut: `!important` mają też rozmiary motywu (nagłówki na
+    // telefonie, etykiety, pola), więc rozstrzyga waga selektora.
+    const scope = `[data-cf-id="${formId}"].cf-inner${"[data-cf-id]".repeat(5)}`;
     const rules: string[] = [];
     // NOTE: `!important` is required so the per-instance font-size wins over
-    // `.cms-builder-compact ... .text-xs / .text-sm` builder overrides and any
+    // the theme `text-*` scale (`[data-theme-typography]` in styles.css) and any
     // Tailwind text-* utility on the element (labels/consent/subtitle).
     if (titleSize > 0)
       rules.push(`${scope} .cf-title{font-size:${titleSize}px !important;line-height:1.2;}`);
     if (descriptionSize > 0)
       rules.push(`${scope} .cf-subtitle{font-size:${descriptionSize}px !important;}`);
-    if (labelSize > 0) rules.push(`${scope} .cf-field-label{font-size:${labelSize}px !important;}`);
-    if (placeholderSize > 0)
+    if (labelSize > 0)
+      rules.push(`${scope} label:not(.cf-consent){font-size:${labelSize}px !important;}`);
+    if (placeholderSize > 0) {
       rules.push(
-        `${scope} :is(input.cf-input,select.cf-input){height:44px;font-size:${placeholderSize}px !important;line-height:1 !important;padding-top:0 !important;padding-bottom:0 !important;}${scope} textarea.cf-input{font-size:${placeholderSize}px !important;}${scope} .cf-input::placeholder{font-size:${placeholderSize}px !important;}`,
+        `${scope} .cf-input,${scope} .cf-input::placeholder{font-size:${placeholderSize}px !important;}`,
       );
+      // iOS przybliża stronę po wejściu w pole z pismem poniżej 16 px.
+      if (placeholderSize < 16)
+        rules.push(`@media (max-width:767px){${scope} .cf-input{font-size:16px !important;}}`);
+    }
     if (buttonFontSize > 0)
       rules.push(`${scope} .cf-submit{font-size:${buttonFontSize}px !important;}`);
     if (consentSize > 0) rules.push(`${scope} .cf-consent{font-size:${consentSize}px !important;}`);
@@ -281,7 +305,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     const pairs: Array<[string, string]> = [
       [".cf-title", "titleSize"],
       [".cf-subtitle", "descriptionSize"],
-      [".cf-field-label", "labelSize"],
+      ["label:not(.cf-consent)", "labelSize"],
       [".cf-input", "placeholderSize"],
       [".cf-submit", "buttonFontSize"],
       [".cf-consent", "consentSize"],
@@ -299,7 +323,9 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     if ((fd.get("website") as string)?.length) return; // honeypot
     const firstName = String(fd.get("firstName") ?? "").trim();
     const lastName = String(fd.get("lastName") ?? "").trim();
-    const rodoGiven = fd.get("consent") === "on";
+    // Zgoda istnieje tylko wtedy, gdy osoba widziała pole i je zaznaczyła
+    // (art. 7 ust. 1 RODO). Formularz bez pola wysyła `false`.
+    const rodoGiven = requireConsent && fd.get("consent") === "on";
     const newsletterGiven = showNewsletter && newsletterOptIn;
     const consents: Array<{
       key: string;
@@ -318,7 +344,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     const requiredMap: Record<string, boolean> = {
       firstName: showFirstName && requireFirstName,
       lastName: showLastName && requireLastName,
-      email: showEmail && requireEmail,
+      email: true,
       phone: showPhone && requirePhone,
       company: showCompany && requireCompany,
       subject: showSubject && requireSubject,
@@ -327,6 +353,11 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     const requiredFields = Object.entries(requiredMap)
       .filter(([, v]) => v)
       .map(([k]) => k);
+    const optionalFields: ContactOptionalField[] = [
+      ...(requiredMap.firstName || requiredMap.lastName ? [] : (["name"] as const)),
+      ...(requiredMap.message ? [] : (["message"] as const)),
+      ...(requireConsent ? [] : (["consent"] as const)),
+    ];
     const payload = {
       name: [firstName, lastName].filter(Boolean).join(" "),
       firstName: firstName || undefined,
@@ -336,28 +367,28 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
       company: String(fd.get("company") ?? "").trim() || undefined,
       subject: String(fd.get("subject") ?? "").trim() || undefined,
       message: String(fd.get("message") ?? "").trim(),
-      consent: rodoGiven || !requireConsent,
+      consent: rodoGiven,
       newsletterOptIn: newsletterGiven,
       lang,
       // `recipient` is intentionally omitted from the payload - see
       // contact.functions.ts, the admin address is resolved server-side to
       // prevent open email relay abuse.
       source: typeof window !== "undefined" ? window.location.pathname : undefined,
-      formId: formId,
+      formId: widgetId || undefined,
       formName: title || undefined,
       pageUrl: typeof window !== "undefined" ? window.location.href : undefined,
       referer: typeof document !== "undefined" ? document.referrer || undefined : undefined,
       consents,
       requiredFields,
+      optionalFields: optionalFields.length ? optionalFields : undefined,
       custom: collectCustomValues(customFields, fd),
     };
 
     const errs: Record<string, string> = {};
     if (requiredMap.firstName && !firstName) errs.firstName = t.required;
     if (requiredMap.lastName && !lastName) errs.lastName = t.required;
-    if (requiredMap.email && !payload.email) errs.email = t.required;
-    else if (showEmail && payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email))
-      errs.email = t.invalidEmail;
+    if (!payload.email) errs.email = t.required;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) errs.email = t.invalidEmail;
     if (requiredMap.phone && !payload.phone) errs.phone = t.required;
     if (requiredMap.company && !payload.company) errs.company = t.required;
     if (requiredMap.subject && !payload.subject) errs.subject = t.required;
@@ -377,7 +408,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
       await submit({ data: payload });
       setStatus("ok");
       // Konwersja liczy się TYLKO po potwierdzeniu zapisu przez serwer.
-      trackFormConversion({ formId, formName: title || undefined, lang });
+      trackFormConversion({ formId: widgetId || formId, formName: title || undefined, lang });
       (e.target as HTMLFormElement).reset();
       setNewsletterOptIn(false);
     } catch {
@@ -385,13 +416,8 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     }
   }
 
-  const widthCls = (w: 1 | 2 | 3) => {
-    if (columns === 1) return "sm:col-span-1";
-    if (columns === 2) return w >= 2 ? "sm:col-span-2" : "sm:col-span-1";
-    return w === 3 ? "sm:col-span-3" : w === 2 ? "sm:col-span-2" : "sm:col-span-1";
-  };
-  const gridCols =
-    columns === 1 ? "grid-cols-1" : columns === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3";
+  /** Szerokość pola: `span` z wybranych kolumn, a w wąskim miejscu cały wiersz. */
+  const field = (span: 1 | 2 | 3) => fieldWidth(Math.min(span, columns), columns);
 
   // Bazowy wygląd (kolor/animacja "bubbly") pochodzi z utility `btn-bubbly`
   // używanego również przez zapis do newslettera - tutaj dokładamy tylko
@@ -424,14 +450,23 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
           ? "block"
           : "flex justify-start";
 
+  // Bez wybranego koloru tekst sam dobiera się do własnego tła.
+  const autoInk = !textColor && Boolean(bgLight || bgDark);
+  const light = bgLight || "transparent";
+  const inkStyle = autoInk ? (
+    <style>{surfaceInkCss(`[data-cf-shell="${formId}"]`, light, bgDark || light)}</style>
+  ) : null;
+  const shellProps = {
+    className: `cf-shell cf-shell--${variant}`,
+    style: shellStyle,
+    "data-cf-shell": formId,
+    "data-own-color": textColor || autoInk ? "" : undefined,
+  };
+
   if (status === "ok") {
     return (
-      <div
-        className={`cf-shell cf-shell--${variant}`}
-        style={shellStyle}
-        role="status"
-        aria-live="polite"
-      >
+      <div {...shellProps} role="status" aria-live="polite">
+        {inkStyle}
         <div className="cf-inner text-center">
           <p className="text-lg font-semibold">{successMsg}</p>
         </div>
@@ -451,7 +486,8 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   );
 
   return (
-    <div className={`cf-shell cf-shell--${variant}`} style={shellStyle}>
+    <div {...shellProps}>
+      {inkStyle}
       {fontSizeCss && <style dangerouslySetInnerHTML={{ __html: fontSizeCss }} />}
       {/* Image background layer */}
       {(bgImage || bgImageMobile) && (
@@ -465,8 +501,10 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
           {bgImageMobile && (
             <style
               dangerouslySetInnerHTML={{
+                // `!important`: obraz komputerowy stoi w atrybucie `style`.
+                // Druga reguła pokazuje obraz także w telefonie na kanwie.
                 __html: hardenStyleCss(
-                  `@media(max-width:640px){[data-cf-id="${formId}"] .cf-bg--image{background-image:url("${bgImageMobile}")}}`,
+                  `@media(max-width:767px){${phoneImageCss}}[data-device="mobile"] ${phoneImageCss}`,
                 ),
               }}
             />
@@ -482,18 +520,25 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
 
       <form onSubmit={onSubmit} data-cf-id={formId} className="cf-inner relative" noValidate>
         {(iconUrl || title || subtitle) && (
-          <header className="space-y-2 mb-4">
+          <header className="mb-4">
             {iconUrl && (
               <img
                 src={iconUrl}
                 alt=""
                 width={48}
                 height={48}
-                className="rounded-md object-cover"
+                className={`rounded-md object-cover ${title || subtitle ? "mb-2" : ""}`.trim()}
               />
             )}
             {title && <h3 className="cf-title text-xl font-semibold leading-tight">{title}</h3>}
-            {subtitle && <p className="cf-subtitle text-sm opacity-80">{subtitle}</p>}
+            {subtitle && (
+              <p
+                className={`cf-subtitle text-sm opacity-80 ${title ? "mt-2" : ""}`.trim()}
+                data-typography-gap-target={title ? "" : undefined}
+              >
+                {subtitle}
+              </p>
+            )}
           </header>
         )}
 
@@ -507,14 +552,14 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
           aria-hidden="true"
         />
 
-        <div className={`grid grid-cols-1 ${gridCols} gap-3`}>
+        <div className="flex flex-wrap gap-3">
           {showFirstName && (
             <Field
               lang={lang}
               label={L.firstName}
               required={requireFirstName}
               error={errors.firstName}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="firstName"
@@ -531,7 +576,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               label={L.lastName}
               required={requireLastName}
               error={errors.lastName}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="lastName"
@@ -542,24 +587,22 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               />
             </Field>
           )}
-          {showEmail && (
-            <Field
-              lang={lang}
-              label={L.email}
-              required={requireEmail}
-              error={errors.email}
-              className={widthCls(showFirstName || showLastName ? 1 : 2)}
-            >
-              <input
-                name="email"
-                type="email"
-                required={requireEmail}
-                className="cf-input"
-                autoComplete="email"
-                placeholder={P.email}
-              />
-            </Field>
-          )}
+          <Field
+            lang={lang}
+            label={L.email}
+            required
+            error={errors.email}
+            style={field(showFirstName || showLastName ? 1 : 2)}
+          >
+            <input
+              name="email"
+              type="email"
+              required
+              className="cf-input"
+              autoComplete="email"
+              placeholder={P.email}
+            />
+          </Field>
 
           {showPhone && (
             <Field
@@ -567,7 +610,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               label={L.phone}
               required={requirePhone}
               error={errors.phone}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="phone"
@@ -585,7 +628,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               label={L.company}
               required={requireCompany}
               error={errors.company}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="company"
@@ -602,7 +645,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               label={L.subject}
               required={requireSubject}
               error={errors.subject}
-              className={widthCls(columns === 3 ? 3 : 2)}
+              style={field(3)}
             >
               <input
                 name="subject"
@@ -618,7 +661,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               label={L.message}
               required={requireMessage}
               error={errors.message}
-              className={widthCls(columns === 3 ? 3 : 2)}
+              style={field(3)}
             >
               <textarea
                 name="message"
@@ -635,13 +678,13 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
             const placeholder = pickPlaceholder(f, lang);
             const err = errors[f.id];
             const name = `custom_${f.id}`;
-            const span = widthCls(f.type === "textarea" ? (columns === 3 ? 3 : 2) : 1);
+            const width = field(f.type === "textarea" ? 3 : 1);
             if (f.type === "checkbox") {
               // Id z `useId` + pozycja pola: `f.id` z CMS może nie być
               // poprawnym id HTML.
               const boxId = `${formId}-cf${index}`;
               return (
-                <div key={f.id} className={span}>
+                <div key={f.id} style={width}>
                   <div className="widget-align-row flex items-start gap-2 text-xs opacity-90">
                     <Checkbox id={boxId} name={name} className="mt-0.5 shrink-0" />
                     <label htmlFor={boxId}>{label}</label>
@@ -658,7 +701,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
                   label={label}
                   required={f.required}
                   error={err}
-                  className={span}
+                  style={width}
                 >
                   <PlatformSelect
                     name={name}
@@ -686,7 +729,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
                   label={label}
                   required={f.required}
                   error={err}
-                  className={span}
+                  style={width}
                 >
                   <textarea
                     name={name}
@@ -709,7 +752,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
                 label={label}
                 required={f.required}
                 error={err}
-                className={span}
+                style={width}
               >
                 <input
                   name={name}
@@ -728,7 +771,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
 
           {/* Inline-right button slot inside grid */}
           {buttonPosition === "inline-right" && (
-            <div className={`${widthCls(columns === 3 ? 3 : 2)} flex items-end justify-end`}>
+            <div className="flex items-end justify-end" style={field(3)}>
               {submitButton}
             </div>
           )}
@@ -742,75 +785,90 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
           // reguła `label` nie daje odziedziczyć rozmiaru z wiersza. Id z
           // `useId` + krótki sufiks (`-c` zgoda, `-n` newsletter) - mniej
           // bajtów HTML-u.
-          const consentBlock =
-            requireConsent || showNewsletter ? (
-              <div className="space-y-1.5">
-                {requireConsent && (
-                  <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
-                    <Checkbox
-                      id={`${formId}-c`}
-                      name="consent"
-                      className="shrink-0"
-                      aria-invalid={errors.consent ? true : undefined}
-                      aria-describedby={errors.consent ? `${formId}-consent-error` : undefined}
-                    />
-                    <label htmlFor={`${formId}-c`} className="cf-consent">
-                      {renderConsentText(consentTextRaw)}
-                    </label>
-                  </div>
-                )}
-                {/* Zgoda nie ma ścieżki `Field` (etykieta-komunikat), więc błąd
+          //
+          // Obok zgód przycisk stoi zawsze po prawej (w wąskim miejscu schodzi pod nie), więc
+          // pozostałe wyrównania dostają własny wiersz pod zgodami. Bez zgód decyduje wyrównanie.
+          const consents = requireConsent || showNewsletter;
+          const beside =
+            consents &&
+            buttonPosition === "bottom" &&
+            (buttonAlign === "left" || buttonAlign === "right");
+          const consentBlock = consents ? (
+            <div className="min-w-0 space-y-1.5" style={beside ? { flex: "1 1 14rem" } : undefined}>
+              {requireConsent && (
+                <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
+                  <Checkbox
+                    id={`${formId}-c`}
+                    name="consent"
+                    className="shrink-0"
+                    aria-invalid={errors.consent ? true : undefined}
+                    aria-describedby={errors.consent ? `${formId}-consent-error` : undefined}
+                  />
+                  <label htmlFor={`${formId}-c`} className="cf-consent">
+                    {renderConsentText(consentTextRaw)}
+                  </label>
+                </div>
+              )}
+              {/* Zgoda nie ma ścieżki `Field` (etykieta-komunikat), więc błąd
                     wymaganej zgody stoi pod polem wyboru - inaczej odmowa
                     wysyłki byłaby cicha. */}
-                {requireConsent && errors.consent && (
-                  <span
-                    id={`${formId}-consent-error`}
-                    role="alert"
-                    className="block text-[11px] text-destructive"
-                  >
-                    {errors.consent}
-                  </span>
-                )}
+              {requireConsent && errors.consent && (
+                <span
+                  id={`${formId}-consent-error`}
+                  role="alert"
+                  className="block text-[11px] text-destructive"
+                >
+                  {errors.consent}
+                </span>
+              )}
 
-                {showNewsletter && (
-                  <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
-                    <Checkbox
-                      id={`${formId}-n`}
-                      name="newsletter_optin"
-                      className="shrink-0"
-                      checked={newsletterOptIn}
-                      onCheckedChange={(next) => {
-                        setNewsletterOptIn(next === true);
-                      }}
-                    />
-                    <label htmlFor={`${formId}-n`} className="cf-consent">
-                      {newsletterConsent.isDefault ? (
-                        <NewsletterConsentText lang={lang} />
-                      ) : (
-                        newsletterConsent.text
-                      )}
-                    </label>
-                  </div>
-                )}
-                {/* Osobne pole zgody na pomiar (I9d-Y2b) - pod polem
+              {showNewsletter && (
+                <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
+                  <Checkbox
+                    id={`${formId}-n`}
+                    name="newsletter_optin"
+                    className="shrink-0"
+                    checked={newsletterOptIn}
+                    onCheckedChange={(next) => {
+                      setNewsletterOptIn(next === true);
+                    }}
+                  />
+                  <label htmlFor={`${formId}-n`} className="cf-consent">
+                    {newsletterConsent.isDefault ? (
+                      <NewsletterConsentText lang={lang} />
+                    ) : (
+                      newsletterConsent.text
+                    )}
+                  </label>
+                </div>
+              )}
+              {/* Osobne pole zgody na pomiar (I9d-Y2b) - pod polem
                     newslettera, ta sama geometria; bez newslettera wyłączone. */}
-              </div>
-            ) : null;
+            </div>
+          ) : null;
 
           // Zgody wyśrodkowane w pionie względem wysokości przycisku, gdy
           // przycisk stoi pod formularzem; inaczej zostają samodzielnym blokiem.
           if (buttonPosition === "bottom") {
             return (
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                {consentBlock ?? <span />}
-                <div className={`${buttonWrapCls} sm:shrink-0`}>{submitButton}</div>
+              <div
+                className={`mt-4 flex gap-3 ${beside ? "flex-wrap items-center justify-between sm:gap-4" : "flex-col"}`}
+              >
+                {consentBlock}
+                <div className={`${buttonWrapCls} ${beside ? "w-full sm:w-auto" : ""}`}>
+                  {submitButton}
+                </div>
               </div>
             );
           }
           return consentBlock ? <div className="mt-3">{consentBlock}</div> : null;
         })()}
 
-        {status === "err" && <p className="mt-2 text-sm text-destructive">{t.error}</p>}
+        {status === "err" && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {t.error}
+          </p>
+        )}
       </form>
     </div>
   );
@@ -820,18 +878,27 @@ function Field({
   lang,
   label,
   error,
-  className,
+  style,
   children,
 }: {
   lang: Lang;
   label: string;
   required?: boolean;
   error?: string;
-  className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
-  const counterId = useId();
+  const baseId = useId();
+  const controlId = `${baseId}-i`;
+  const labelId = `${baseId}-l`;
+  const counterId = `${baseId}-n`;
   const [count, setCount] = useState(0);
+  // Komunikat walidacji nie jest osobnym wierszem - wchodzi w miejsce etykiety
+  // wewnątrz pola. Po kliknięciu (focus) etykieta wraca do normalnej nazwy pola,
+  // więc użytkownik od razu widzi, co ma wpisać. Brak dodatkowej wysokości =>
+  // zero przeskoków layoutu.
+  const [focused, setFocused] = useState(false);
+  const showError = Boolean(error) && !focused;
   let limit: number | undefined;
   // Floating-label: wstrzykuje klasę `.input` do dziecka
   // (<input>/<textarea>/<select>), dzięki czemu label unosi się na obramowaniu.
@@ -848,6 +915,9 @@ function Field({
       placeholder?: string;
       name?: string;
       maxLength?: number;
+      id?: string;
+      "aria-label"?: string;
+      "aria-invalid"?: boolean;
       "aria-describedby"?: string;
     }>;
     if (el.type === "input" || el.type === "textarea") {
@@ -862,18 +932,19 @@ function Field({
     injected = cloneElement(el, {
       className: merged,
       placeholder: floatingPlaceholder(el.props.placeholder),
-      ...(limit ? { maxLength: limit, "aria-describedby": counterId } : {}),
+      id: controlId,
+      // Komunikat błędu zajmuje miejsce etykiety, więc nazwa pola wraca przez
+      // `aria-label`, a komunikat staje się opisem.
+      "aria-label": showError ? label : undefined,
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby":
+        [showError && labelId, limit && counterId].filter(Boolean).join(" ") || undefined,
+      ...(limit ? { maxLength: limit } : {}),
     });
   }
-  // Komunikat walidacji nie jest osobnym wierszem - wchodzi w miejsce etykiety
-  // wewnątrz pola. Po kliknięciu (focus) etykieta wraca do normalnej nazwy pola,
-  // więc użytkownik od razu widzi, co ma wpisać. Brak dodatkowej wysokości =>
-  // zero przeskoków layoutu.
-  const [focused, setFocused] = useState(false);
-  const showError = Boolean(error) && !focused;
   return (
     <div
-      className={className}
+      style={style}
       onInputCapture={(event) => {
         const control = event.target;
         if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
@@ -888,7 +959,11 @@ function Field({
         onBlurCapture={() => setFocused(false)}
       >
         {injected}
-        <label className={`user-label${showError ? " text-destructive" : ""}`}>
+        <label
+          id={labelId}
+          htmlFor={controlId}
+          className={`user-label${showError ? " text-destructive" : ""}`}
+        >
           {showError ? error : label}
         </label>
       </div>

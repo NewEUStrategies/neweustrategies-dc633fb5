@@ -1,6 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
+import { act } from "react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StaticPageSeo } from "@/lib/queries/staticPageSeo";
 const h = vi.hoisted(() => ({
@@ -238,6 +240,26 @@ describe("cookie preferences", () => {
       expect(screen.getAllByText(lang === "pl" ? "Wyłączone" : "Disabled")).toHaveLength(2);
     },
   );
+});
+
+describe("cookies: decyzja zapisana w przeglądarce", () => {
+  it("pierwsza klatka zgadza się z HTML-em serwera, a zapisana decyzja pojawia się po starcie", async () => {
+    const Component = Cookies.options.component!;
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<Component />);
+    document.body.append(container);
+    h.state = {
+      categories: { necessary: true, preferences: false, analytics: true, marketing: false },
+    };
+    const recoverable: unknown[] = [];
+    const root = await act(async () =>
+      hydrateRoot(container, <Component />, { onRecoverableError: (e) => recoverable.push(e) }),
+    );
+    expect(recoverable).toEqual([]);
+    expect(within(container).getAllByText("Włączone")).toHaveLength(2);
+    act(() => root.unmount());
+    container.remove();
+  });
 });
 
 describe("addressable error route", () => {

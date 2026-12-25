@@ -11,8 +11,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
+import type { StyleTargets } from "@/lib/builder/drawnStyle";
 import type { WidgetTypography } from "@/lib/builder/types";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
+import { enterNumber } from "@/test/numberField";
 import { TypographyControl } from "../TypographyControl";
 
 vi.mock("react-i18next", async () => {
@@ -277,7 +279,7 @@ describe("TypographyControl - strzałki pól rozmiaru", () => {
     expect(last()?.fontSize?.desktop).toBe("20px");
   });
 
-  it("krok z pustego pola startuje od zera", () => {
+  it("krok z pustego pola bez pomiaru startuje od zera", () => {
     const { last } = renderTypography();
     fireEvent.keyDown(field(ARIA.title), { key: "ArrowUp" });
     expect(last()?.fontSize?.desktop).toBe("1px");
@@ -367,22 +369,147 @@ describe("TypographyControl - interlinia i światło", () => {
   });
 });
 
+// Puste pola pokazywały stałe 16, 26 i 14 px, których strona nie rysowała,
+// a pierwsza strzałka w pustym polu zapisywała 1 px.
+describe("TypographyControl - puste pole mówi, co rysuje strona", () => {
+  const measured = { title: 28, description: 15, lineHeight: 33.6, letterSpacing: 0 };
+  const renderMeasured = (device: "desktop" | "mobile", value: WidgetTypography = {}) => {
+    const onChange = vi.fn();
+    render(
+      <TypographyControl value={value} device={device} measured={measured} onChange={onChange} />,
+    );
+    return onChange;
+  };
+
+  it("podaje zmierzony rozmiar w polu urządzenia z podglądu, w drugim „auto”", () => {
+    renderMeasured("desktop");
+    expect(field(ARIA.title).placeholder).toBe("28");
+    expect(field(ARIA.desc).placeholder).toBe("15");
+    expect(field(ARIA.lineHeight).placeholder).toBe("33.6");
+    expect(field(ARIA.titleMobile).placeholder).toBe("auto");
+  });
+
+  it("w podglądzie telefonu pomiar trafia do pola telefonu", () => {
+    renderMeasured("mobile");
+    expect(field(ARIA.titleMobile).placeholder).toBe("28");
+    expect(field(ARIA.title).placeholder).toBe("auto");
+  });
+
+  it("telefon bez własnego rozmiaru pokazuje ten z komputera", () => {
+    renderMeasured("desktop", { fontSize: { desktop: "34px", tablet: "34px" } });
+    expect(field(ARIA.titleMobile).placeholder).toBe("34");
+  });
+
+  it("strzałka w pustym polu liczy od tego, co widać", () => {
+    const onChange = renderMeasured("desktop");
+    fireEvent.keyDown(field(ARIA.title), { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith({
+      fontSize: { desktop: "29px", tablet: "29px", mobile: "29px" },
+    });
+  });
+
+  it("bez pomiaru nie zgaduje", () => {
+    renderTypography();
+    expect(field(ARIA.title).placeholder).toBe("auto");
+    expect(field(ARIA.lineHeight).placeholder).toBe("auto");
+  });
+});
+
+describe("TypographyControl - tylko pola, które w widgecie coś zmienią", () => {
+  const ALL: StyleTargets = {
+    text: true,
+    align: true,
+    frameAlign: true,
+    lineHeight: true,
+    sizes: ["title", "description"],
+    gap: true,
+    icons: false,
+    activeIcons: false,
+  };
+  const renderTargets = (targets: Partial<StyleTargets>, value: WidgetTypography = {}) => {
+    const onChange = vi.fn();
+    render(
+      <TypographyControl
+        value={value}
+        device="desktop"
+        measured={{ title: 24, description: 15, targets: { ...ALL, ...targets } }}
+        onChange={onChange}
+      />,
+    );
+    return onChange;
+  };
+  const shown = (aria: string) => screen.queryByLabelText(aria) !== null;
+  const TEXT = "builder.typographyControl.textSizeAria";
+  const TEXT_MOBILE = "builder.typographyControl.textSizeMobileAria";
+  const SIZES = "builder.typographyControl.sizes";
+  const ALIGN = "builder.typographyControl.textAlign";
+
+  it("tytuł z opisem: oba rozmiary, odstęp, wyrównanie i interlinia", () => {
+    renderTargets({});
+    for (const aria of [ARIA.title, ARIA.titleMobile, ARIA.desc, ARIA.gap, ARIA.lineHeight]) {
+      expect(shown(aria), aria).toBe(true);
+    }
+    expect(screen.getByText("builder.typographyControl.sizesHint")).toBeTruthy();
+    expect(screen.getByText(ALIGN)).toBeTruthy();
+  });
+
+  it("jeden rodzaj napisu: jeden wiersz „Tekst”, bez podpowiedzi o dwóch rozmiarach", () => {
+    const onChange = renderTargets({ sizes: ["title"], gap: false });
+    expect(shown(ARIA.title) || shown(ARIA.desc) || shown(ARIA.gap)).toBe(false);
+    expect(shown(TEXT_MOBILE)).toBe(true);
+    expect(field(TEXT).placeholder).toBe("24");
+    expect(screen.queryByText("builder.typographyControl.sizesHint")).toBeNull();
+    enterNumber(field(TEXT), "30");
+    expect(onChange).toHaveBeenLastCalledWith({
+      fontSize: { desktop: "30px", tablet: "30px", mobile: "30px" },
+    });
+  });
+
+  it("sama zajawka zapisuje rozmiar opisu, bo tylko on na nią działa", () => {
+    const onChange = renderTargets({ sizes: ["description"], gap: false });
+    expect(field(TEXT).placeholder).toBe("15");
+    enterNumber(field(TEXT), "18");
+    expect(onChange).toHaveBeenLastCalledWith({
+      descriptionFontSize: { desktop: "18px", tablet: "18px", mobile: "18px" },
+    });
+  });
+
+  it("napisy o stałym rozmiarze i układzie zostawiają krój, grubość i styl", () => {
+    renderTargets({ sizes: [], gap: false, align: false, lineHeight: false });
+    expect(screen.queryByText(SIZES)).toBeNull();
+    expect(screen.queryByText(ALIGN)).toBeNull();
+    expect(shown(ARIA.gap) || shown(ARIA.lineHeight)).toBe(false);
+    expect(screen.getByLabelText("stos czcionek")).toBeTruthy();
+    expect(shown(ARIA.letterSpacing)).toBe(true);
+  });
+
+  it("zapisana wartość zostaje widoczna, choć widget jej teraz nie używa", () => {
+    const size = { desktop: "20px", tablet: "20px", mobile: "20px" };
+    renderTargets(
+      { sizes: [], gap: false, align: false, lineHeight: false },
+      { descriptionFontSize: size, titleDescriptionGapPx: 0, textAlign: "center", lineHeight: "2" },
+    );
+    expect(field(TEXT).value).toBe("20");
+    expect(field(ARIA.gap).value).toBe("0");
+    expect(shown(ARIA.lineHeight)).toBe(true);
+    expect(screen.getByText(ALIGN)).toBeTruthy();
+  });
+});
+
 describe("TypographyControl - wyrównanie i listy", () => {
-  it.each([
-    ["builder.common.left", "left"],
-    ["builder.common.center", "center"],
-    ["builder.common.right", "right"],
-    ["builder.typographyControl.justify", "justify"],
-  ] as const)("ustawia wyrównanie %s", (title, value) => {
+  const side = (name: string) => screen.getByRole("button", { name: `editorPanel.align.${name}` });
+
+  it.each(["left", "center", "right", "justify"] as const)("ustawia wyrównanie %s", (value) => {
     const { last } = renderTypography();
-    fireEvent.click(screen.getByTitle(title));
+    expect(side("auto")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(side(value));
     expect(last()?.textAlign).toBe(value);
   });
 
-  it("ponowny klik w aktywne wyrównanie je zdejmuje", () => {
+  it("„Auto” zdejmuje wyrównanie", () => {
     const { last } = renderTypography({ textAlign: "center" });
-    expect(screen.getByTitle("builder.common.center").className).toContain("bg-background");
-    fireEvent.click(screen.getByTitle("builder.common.center"));
+    expect(side("center")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(side("auto"));
     // Zdjęcie wyrównania oddaje decyzję motywowi - to nie to samo, co
     // wymuszenie „do lewej”.
     expect(last()?.textAlign).toBeUndefined();

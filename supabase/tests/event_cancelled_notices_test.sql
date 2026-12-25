@@ -1,4 +1,4 @@
--- pgTAP: zawiadomienie o odwolaniu wydarzenia (20261224102300_event_cancelled_notices.sql).
+-- pgTAP: zawiadomienie o odwolaniu wydarzenia (20261225102300_event_cancelled_notices.sql).
 --
 -- CO SPRAWDZA (na ciele sprzed migracji oblewa):
 --   1. Dzwonek dla kont z RSVP i ze zgloszen, po jednym na osobe; wycofane i odrzucone bez dzwonka.

@@ -84,7 +84,7 @@ describe("ImageEditor zna cały schemat obrazka", () => {
 
   it("renders a control for each of them", () => {
     renderEditor({});
-    for (const label of ["Podpis (opcjonalny) (PL)", "Wariant", "Dopasowanie", "Proporcje"]) {
+    for (const label of ["Podpis (PL)", "Wariant", "Dopasowanie obrazu", "Proporcje"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
   });
@@ -96,15 +96,15 @@ describe("ImageEditor zapisuje nowe ustawienia do treści", () => {
     ["en", "caption_en"],
   ] as const)("writes the caption of the active language (%s)", (lang, key) => {
     const calls = renderEditor({}, lang);
-    fireEvent.change(controlFor(`Podpis (opcjonalny) (${lang.toUpperCase()})`), {
+    fireEvent.change(controlFor(`Podpis (${lang.toUpperCase()})`), {
       target: { value: "Zdjęcie z konferencji" },
     });
     expect(calls).toEqual([[key, "Zdjęcie z konferencji"]]);
   });
 
   it.each([
-    ["Wariant", "okrąg", "variant", "circle"],
-    ["Dopasowanie", "contain", "objectFit", "contain"],
+    ["Wariant", "Okrąg", "variant", "circle"],
+    ["Dopasowanie obrazu", "Zmieść w całości", "objectFit", "contain"],
     ["Proporcje", "1:1", "ratio", "1/1"],
   ])("commits %s", (label, optionLabel, key, value) => {
     const calls = renderEditor({});
@@ -114,16 +114,16 @@ describe("ImageEditor zapisuje nowe ustawienia do treści", () => {
 
   it("shows the stored value instead of resetting the control", () => {
     renderEditor({ variant: "polaroid", ratio: "16/9", objectFit: "contain" });
-    expect(controlFor("Wariant").textContent).toBe("polaroid");
+    expect(controlFor("Wariant").textContent).toBe("Polaroid");
     expect(controlFor("Proporcje").textContent).toBe("16:9");
-    expect(controlFor("Dopasowanie").textContent).toBe("contain");
+    expect(controlFor("Dopasowanie obrazu").textContent).toBe("Zmieść w całości");
   });
 });
 
 describe("renderer honoruje to, co edytor zapisał", () => {
   it("paints the caption committed by the editor", () => {
     const calls = renderEditor({ src: "https://x/a.jpg" });
-    fireEvent.change(controlFor("Podpis (opcjonalny) (PL)"), { target: { value: "Podpis" } });
+    fireEvent.change(controlFor("Podpis (PL)"), { target: { value: "Podpis" } });
     cleanup();
 
     const content: WidgetContent = { src: "https://x/a.jpg" };
@@ -138,7 +138,7 @@ describe("renderer honoruje to, co edytor zapisał", () => {
     pickOption("Proporcje", "1:1");
     cleanup();
     renderEditor({ src: "https://x/a.jpg" });
-    pickOption("Dopasowanie", "contain");
+    pickOption("Dopasowanie obrazu", "Zmieść w całości");
     cleanup();
 
     const content: WidgetContent = { src: "https://x/a.jpg", ratio: "1/1", objectFit: "contain" };

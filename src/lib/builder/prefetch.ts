@@ -38,10 +38,11 @@ import { activePlansQueryOptions, pricingUsesPlansSource } from "@/lib/builder/p
 import { ratedListQueryOptions, ratedListUsesDynamicSource } from "@/lib/builder/ratedListQuery";
 import {
   speakersByIdsQueryOptions,
-  speakersQueryOptions,
+  speakersWidgetQueryOptions,
   speakersSource,
 } from "@/lib/builder/speakersQuery";
-import { worldMapProfileIds } from "@/lib/builder/worldMapContent";
+import { newsletterShowsForm } from "@/lib/builder/newsletterVariant";
+import { worldMapProfileIds } from "@/lib/builder/worldMapPeople";
 import { collectProfileSpeakerIds, parseScheduleDays } from "@/lib/events/schedule";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 
@@ -164,7 +165,7 @@ export type BuilderSectionQuery =
   | ReturnType<typeof menuWithItemsQueryOptions>
   | ReturnType<typeof eventsListQueryOptions>
   | ReturnType<typeof eventByIdQueryOptions>
-  | ReturnType<typeof speakersQueryOptions>
+  | ReturnType<typeof speakersWidgetQueryOptions>
   | ReturnType<typeof speakersByIdsQueryOptions>
   | ReturnType<typeof clubCardQueryOptions>
   | ReturnType<typeof clubThreadsQueryOptions>;
@@ -203,12 +204,6 @@ export function prefetchBuilderSectionQuery(
  *     "świeże" - brak odbicia po cichu wyłączałby klientowy prefetch przy
  *     przewijaniu dla całej sekcji.
  */
-/** Warianty newslettera renderujące realny formularz (reszta to sam trigger). */
-function newsletterUsesForm(content: unknown): boolean {
-  const variant = (content as { variant?: unknown } | undefined)?.variant;
-  return variant === undefined || variant === "inline" || variant === "card";
-}
-
 export function widgetQueryOptionsList(widget: WidgetNode, lang: Lang): BuilderSectionQuery[] {
   const out: BuilderSectionQuery[] = [];
   // Nawigacja (widget "menu" w chrome i dokumentach buildera): bez SSR-owego
@@ -279,7 +274,7 @@ export function widgetQueryOptionsList(widget: WidgetNode, lang: Lang): BuilderS
   // that differ from its SSR defaults and force React to replace the form.
   if (
     widget.type === "join-us" ||
-    (widget.type === "newsletter" && newsletterUsesForm(widget.content))
+    (widget.type === "newsletter" && newsletterShowsForm(widget.content?.variant))
   ) {
     out.push(newsletterInlineSettingsQueryOptions());
   }
@@ -305,7 +300,7 @@ export function widgetQueryOptionsList(widget: WidgetNode, lang: Lang): BuilderS
     if (eventId) out.push(eventByIdQueryOptions(eventId));
   }
   if (widget.type === "speakers" && speakersSource(widget.content) !== "manual") {
-    out.push(speakersQueryOptions(widget.content, lang));
+    out.push(speakersWidgetQueryOptions(widget.content, lang));
   }
   if (widget.type === "event-schedule") {
     const ids = collectProfileSpeakerIds(parseScheduleDays(widget.content));

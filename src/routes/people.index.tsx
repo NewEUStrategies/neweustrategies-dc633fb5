@@ -55,11 +55,7 @@ import { useOnlineUsers } from "@/lib/chat/presence";
 import { useDiscoverable, useSetDiscoverable } from "@/lib/chat/useDiscoverable";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useUserCounter } from "@/lib/counters/usePendingCounters";
-import {
-  NO_CONNECTION,
-  useConnectionStatuses,
-  type ConnectionState,
-} from "@/lib/network/useConnections";
+import { useConnectionStatuses, type ConnectionState } from "@/lib/network/useConnections";
 import {
   usePeopleDirectory,
   usePeopleFacets,
@@ -453,7 +449,7 @@ function PeopleInner() {
                 {t("network.networkLink")}
                 {pendingInvites > 0 && (
                   <span
-                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-semibold text-white"
+                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-semibold text-brand-foreground"
                     aria-label={t("network.pendingBadge", { count: pendingInvites })}
                   >
                     {pendingInvites}
@@ -492,7 +488,7 @@ function PeopleInner() {
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("people.searchPlaceholder")}
           aria-label={t("people.searchPlaceholder")}
-          className="h-10 w-full min-w-0 rounded-[6px] border border-input bg-muted/30 !pl-[42px] pr-3 text-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-4 sm:text-sm"
+          className="w-full min-w-0 rounded-[6px] border border-input bg-muted/30 !pl-[42px] pr-3 text-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-4 sm:text-sm"
         />
       </div>
 
@@ -659,11 +655,7 @@ function PeopleInner() {
                 person={person}
                 online={online.has(person.id)}
                 badges={badgesQ.data?.get(person.id)}
-                connection={
-                  connectionsQ.data
-                    ? (connectionsQ.data.get(person.id) ?? NO_CONNECTION)
-                    : undefined
-                }
+                connection={connectionsQ.data?.get(person.id)}
               />
             ))}
           </ul>

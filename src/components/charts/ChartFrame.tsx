@@ -27,6 +27,7 @@ import { Table2, TriangleAlert } from "lucide-react";
 import type { KindCaps } from "@/lib/charts/kindCaps";
 import type { ChartLang } from "@/lib/charts/format";
 import type { ChartMetric } from "@/lib/charts/types";
+import type { LegendMode } from "@/lib/charts/selection";
 import type { ChartPalette } from "@/lib/charts/seriesStyle";
 import {
   chicagoBibliography,
@@ -139,8 +140,14 @@ interface ChartFrameProps {
   /** Klucze pozycji legendy, których seria jest ukryta. */
   hiddenLegend?: ReadonlySet<string>;
   onToggleLegend?: (key: string) => void;
-  /** Serie nazywają etykiety przy końcu linii - legenda zbędna. */
-  legendSuppressed?: boolean;
+  /**
+   * `labels`: serie nazywają etykiety przy końcu linii, więc legenda jest zbędna. `null`: rysunek nie
+   * zna jeszcze swojej szerokości - od 600 px legendę chowa wtedy arkusz, więc nie znika ona dopiero
+   * po starcie i karta nie zmienia wysokości.
+   */
+  legendMode?: LegendMode | null;
+  /** To samo dla powiększenia, które ma własną szerokość. */
+  expandedLegendMode?: LegendMode | null;
   meta?: ChartPanelMeta;
   /** Rysunek w powiększeniu, w podanej wysokości. */
   renderExpanded?: (height: number) => ReactNode;
@@ -237,7 +244,8 @@ export function ChartFrame({
   className,
   hiddenLegend,
   onToggleLegend,
-  legendSuppressed = false,
+  legendMode = "legend",
+  expandedLegendMode = legendMode,
   meta,
   renderExpanded,
   variant = "panel",
@@ -262,8 +270,6 @@ export function ChartFrame({
   const titleId = useId();
   const panel = variant === "panel";
   const readKeys = meta?.family !== undefined ? READ_HELP_KEYS[meta.family] : READ_GENERIC_KEYS;
-  // Legenda przy jednej serii to szum - tytuł nazywa jedyny kolor.
-  const legendVisible = showLegend && legend.length >= 2 && !legendSuppressed;
   const legendPosition = legend.length > 4 ? "bottom" : "top";
 
   const sources = meta?.sources ?? [];
@@ -286,7 +292,9 @@ export function ChartFrame({
     sourceName !== ""
       ? `${t("panel.source", { source: sourceName })}${provenance !== null ? ` (${provenance})` : ""}`
       : "";
-  const subtitle = [unit ? `${unit}.` : "", sourcePart].filter(Boolean).join(" ");
+  // Kropka rozdziela jednostkę i źródło; sama jednostka stoi bez niej („%", „tys.").
+  const subtitle =
+    unit && sourcePart ? `${unit.replace(/\.$/, "")}. ${sourcePart}` : unit || sourcePart;
   const showHead = Boolean(
     title || description || metric || (panel && (subtitle || sources.length)),
   );
@@ -340,7 +348,12 @@ export function ChartFrame({
       const exportKey = meta?.exportKey;
       const klucz = exportKey
         ? kluczRysunku(figure, exportKey())
-        : [...figure.querySelectorAll(".neh-legend > li")].flatMap((li) => {
+        : [
+            // Legenda tego rysunku: karta i powiększenie mają po jednej.
+            ...(container?.closest(".neh-plot-stack") ?? figure).querySelectorAll(
+              ".neh-legend > li",
+            ),
+          ].flatMap((li) => {
             if (li.querySelector('[aria-pressed="false"]')) return [];
             const probka = li.querySelector(".neh-legend-swatch");
             const nazwa = probka?.nextElementSibling ?? null;
@@ -379,42 +392,45 @@ export function ChartFrame({
     }
   };
 
-  const legendList = legendVisible ? (
-    <ul
-      className="neh-legend"
-      data-position={legendPosition}
-      role="list"
-      aria-label={t("legend.label")}
-    >
-      {legend.map((item) => {
-        const swatch = (
-          <>
-            <span aria-hidden className="neh-legend-swatch" style={swatchStyle(item)} />
-            <span style={{ color: item.textColor }}>{item.name}</span>
-          </>
-        );
-        return (
-          <li key={item.key}>
-            {item.toggleable && onToggleLegend ? (
-              <button
-                type="button"
-                className="neh-legend-item"
-                aria-pressed={!hiddenLegend?.has(item.key)}
-                title={t("legend.toggle", { name: item.name })}
-                onClick={() => onToggleLegend(item.key)}
-              >
-                {swatch}
-              </button>
-            ) : (
-              <span className="neh-legend-item" style={{ cursor: "default" }}>
-                {swatch}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  ) : null;
+  // Legenda przy jednej serii to szum - tytuł nazywa jedyny kolor.
+  const legendList = (mode: LegendMode | null, position: "top" | "bottom"): ReactNode =>
+    position === legendPosition && showLegend && legend.length >= 2 && mode !== "labels" ? (
+      <ul
+        className="neh-legend"
+        data-position={legendPosition}
+        data-pending={mode === null ? "" : undefined}
+        role="list"
+        aria-label={t("legend.label")}
+      >
+        {legend.map((item) => {
+          const swatch = (
+            <>
+              <span aria-hidden className="neh-legend-swatch" style={swatchStyle(item)} />
+              <span style={{ color: item.textColor }}>{item.name}</span>
+            </>
+          );
+          return (
+            <li key={item.key}>
+              {item.toggleable && onToggleLegend ? (
+                <button
+                  type="button"
+                  className="neh-legend-item"
+                  aria-pressed={!hiddenLegend?.has(item.key)}
+                  title={t("legend.toggle", { name: item.name })}
+                  onClick={() => onToggleLegend(item.key)}
+                >
+                  {swatch}
+                </button>
+              ) : (
+                <span className="neh-legend-item" style={{ cursor: "default" }}>
+                  {swatch}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    ) : null;
 
   const readBox =
     notes.length > 0 ? (
@@ -424,7 +440,7 @@ export function ChartFrame({
           {notes.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd className="whitespace-pre-line">{value}</dd>
             </div>
           ))}
         </dl>
@@ -433,7 +449,7 @@ export function ChartFrame({
 
   const sourceList =
     sources.length > 0 ? (
-      <ol className="m-0 list-none p-0">
+      <ol role="list" className="m-0 list-none p-0">
         {sources.map((source, i) => (
           <li key={source.id} className="mb-1.5">
             <span className="mr-1 font-semibold tabular-nums">[{footnoteNumber(source, i)}]</span>
@@ -474,7 +490,9 @@ export function ChartFrame({
     >
       {showHead && (
         <figcaption className="neh-panel-head">
-          <div className="min-w-0 flex-1">
+          {/* Na telefonie i w wąskiej kolumnie przyciski schodzą pod tytuł: obok nich
+              zostawało mu 100 px, więc długie słowo wchodziło na przyciski. */}
+          <div className="min-w-0 grow basis-44 break-words">
             {title && (
               <div id={titleId} className="neh-panel-title">
                 {title}
@@ -508,7 +526,7 @@ export function ChartFrame({
                 <MetricTooltip metric={metric} lang={lang} />
               </div>
             )}
-            {description && <p className="neh-panel-sub m-0">{description}</p>}
+            {description && <p className="neh-panel-sub m-0 whitespace-pre-line">{description}</p>}
           </div>
           {panel && (
             <div className="neh-tools">
@@ -563,16 +581,16 @@ export function ChartFrame({
 
       <div className="neh-panel-body" data-has-read={readBox ? "true" : undefined}>
         <div className="neh-plot-stack">
-          {legendPosition === "top" && legendList}
+          {legendList(legendMode, "top")}
           <div ref={plotRef} className="neh-chart-body min-w-0">
             {children}
           </div>
-          {legendPosition === "bottom" && legendList}
+          {legendList(legendMode, "bottom")}
         </div>
         {readBox}
       </div>
 
-      {caption.caption && <p className="neh-caption">{caption.caption}</p>}
+      {caption.caption && <p className="neh-caption whitespace-pre-line">{caption.caption}</p>}
 
       {exportError && (
         <p role="status" className="mt-2 text-xs" style={{ color: "var(--chart-negative-text)" }}>
@@ -670,8 +688,12 @@ export function ChartFrame({
           size="wide"
         >
           <div className="neh-panel-body" data-has-read={readBox ? "true" : undefined}>
-            <div ref={expandedRef} className="min-w-0">
-              {expandedHeight !== null && renderExpanded(expandedHeight)}
+            <div className="neh-plot-stack">
+              {legendList(expandedLegendMode, "top")}
+              <div ref={expandedRef} className="min-w-0">
+                {expandedHeight !== null && renderExpanded(expandedHeight)}
+              </div>
+              {legendList(expandedLegendMode, "bottom")}
             </div>
             {readBox}
           </div>
@@ -792,7 +814,7 @@ export interface ChartNote {
 export function ChartNotes({ notes }: { notes: readonly ChartNote[] }) {
   if (notes.length === 0) return null;
   return (
-    <ul className="mt-2 space-y-1 text-xs">
+    <ul role="list" className="mt-2 space-y-1 text-xs">
       {notes.map((note) => (
         <li
           key={note.key}

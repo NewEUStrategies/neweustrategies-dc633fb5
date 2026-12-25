@@ -99,7 +99,7 @@ export function TodoPanel({ onClose }: { onClose: () => void }) {
           <button
             type="submit"
             disabled={title.trim().length === 0 || create.isPending}
-            className="ml-auto rounded-[6px] bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+            className="h-(--form-field-height) ml-auto rounded-[6px] bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"
           >
             {t("dock.todos.add")}
           </button>

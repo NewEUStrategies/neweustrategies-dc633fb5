@@ -40,6 +40,7 @@ describe("parseMemberProfile", () => {
     verified: false,
     is_self: false,
     is_author: false,
+    by_request: false,
   };
   it("zwraca null dla braku danych", () => {
     expect(parseMemberProfile(null)).toBeNull();
@@ -61,6 +62,7 @@ describe("memberProfileQueryOptions", () => {
     verified: true,
     is_self: false,
     is_author: false,
+    by_request: false,
   };
 
   /** Klient bez ponowień - błąd RPC ma wyjść od razu, a nie po trzech próbach. */

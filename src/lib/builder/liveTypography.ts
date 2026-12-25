@@ -69,8 +69,7 @@ const MIN_READABLE_FONT_PX = 6;
  * Rozmiar czcionki bywa zapisany per urządzenie z czasów, gdy panel pozwalał
  * ustawiać każdy breakpoint osobno - w danych zostały wartości typu `1px`
  * (przypadkowy klik w stepper), przez które etykieta sekcji na mobile była
- * praktycznie niewidoczna. Traktujemy taką wartość jak brak i schodzimy po
- * łańcuchu urządzeń do pierwszej czytelnej.
+ * praktycznie niewidoczna. Traktujemy taką wartość jak brak.
  */
 function isUnreadableFontSize(value: unknown): boolean {
   if (typeof value !== "string") return false;
@@ -80,13 +79,25 @@ function isUnreadableFontSize(value: unknown): boolean {
   return Number.isFinite(px) && px < MIN_READABLE_FONT_PX;
 }
 
+/**
+ * Skąd urządzenie bierze rozmiar. Telefon i tablet dziedziczą po komputerze,
+ * komputer po telefonie - nigdy: rozmiar wpisany tylko dla telefonu zmieniał też
+ * stronę na komputerze. Dawny zapis samego tabletu panel pokazuje jako komputer.
+ */
+const FONT_SIZE_SOURCES: Readonly<Record<Device, readonly Device[]>> = {
+  desktop: ["desktop", "tablet"],
+  tablet: ["tablet", "desktop"],
+  mobile: ["mobile", "desktop", "tablet"],
+};
+
 export function pickFontSize(
   value: { desktop?: string; tablet?: string; mobile?: string } | undefined,
   device: Device,
 ): string | undefined {
   if (!value) return undefined;
-  const chain = [value[device], value.desktop, value.tablet, value.mobile];
-  return chain.find((candidate) => candidate && !isUnreadableFontSize(candidate));
+  return FONT_SIZE_SOURCES[device]
+    .map((source) => value[source])
+    .find((candidate) => candidate && !isUnreadableFontSize(candidate));
 }
 
 export function cleanCssValue(value: string | undefined): string | undefined {

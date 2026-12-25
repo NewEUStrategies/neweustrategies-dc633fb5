@@ -12,7 +12,13 @@
 // Pusty (albo biały) placeholder z konfiguracji jest traktowany jak brak: inaczej
 // `:placeholder-shown` przestaje pasować i etykieta wisi uniesiona nad pustym
 // polem. `invalid` trafia też do `aria-invalid`, nie tylko na ramkę.
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  forwardRef,
+  useId,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 
 export interface FieldBoxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "className"> {
   /** Etykieta pływająca - w spoczynku w polu, po focusie na ramce. */
@@ -31,7 +37,11 @@ export const FieldBox = forwardRef<HTMLInputElement, FieldBoxProps>(function Fie
   const id = providedId ?? autoId;
 
   return (
-    <div className={`input-group min-w-0 ${className}`} data-invalid={invalid ? "true" : undefined}>
+    <div
+      className={`input-group min-w-0 ${className}`}
+      data-invalid={invalid ? "true" : undefined}
+      style={trailing ? ({ "--field-end": "2.75rem" } as CSSProperties) : undefined}
+    >
       <input
         aria-invalid={invalid || undefined}
         {...rest}
@@ -41,14 +51,15 @@ export const FieldBox = forwardRef<HTMLInputElement, FieldBoxProps>(function Fie
         /* Spacer, gdy pole nie ma własnej podpowiedzi: `:placeholder-shown`
            musi pozostać prawdziwe, bo na nim stoi cała mechanika pływania. */
         placeholder={placeholder?.trim() ? placeholder : " "}
-        className={`input${trailing ? " pr-11" : ""}`}
+        className="input"
       />
       <label htmlFor={id} className="user-label">
         {label}
         {required ? " *" : ""}
       </label>
       {trailing && (
-        <span className="absolute right-2 top-1/2 z-10 -translate-y-1/2">{trailing}</span>
+        // `flex`: w zwykłym bloku przycisk stałby na linii pisma, ponad osią pola.
+        <span className="absolute right-2 top-1/2 z-10 flex -translate-y-1/2">{trailing}</span>
       )}
     </div>
   );

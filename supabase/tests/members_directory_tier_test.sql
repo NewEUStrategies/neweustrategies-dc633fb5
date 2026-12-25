@@ -1,5 +1,5 @@
--- pgTAP: katalog członków z warstwą z bramek (20261224103400) i nadania
--- stronami (20261224103500).
+-- pgTAP: katalog członków z warstwą z bramek (20261225103400) i nadania
+-- stronami (20261225103500).
 --
 -- CO PRZYPINA:
 --   * warstwa wiersza = `_membership_tier_for_user` (subskrypcja `pending` nie

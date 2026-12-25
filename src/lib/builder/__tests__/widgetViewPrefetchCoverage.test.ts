@@ -93,7 +93,7 @@ const REGISTERED: ReadonlyArray<{
     types: [{ type: "event-countdown-card", content: { mode: "event", eventId: "ev-1" } }],
   },
   {
-    file: "EventCountdownView.tsx",
+    file: "useEventCountdown.ts",
     types: [{ type: "event-countdown", content: { mode: "event", eventId: "ev-1" } }],
   },
   {
@@ -173,17 +173,6 @@ const EXCLUDED: ReadonlyArray<{ file: string; reason: string }> = [
     // razem z asercją twierdzącą, że rejestr zwraca dla tego typu pustą listę.
     reason:
       "personalizowany: klucz gościa `[recommended-posts,anon,N]` jest po obu stronach identyczny, więc rozgrzewka anonimowa nadpisałaby personalizację na cały staleTime - patrz sectionPrefetch.test.ts",
-  },
-  {
-    file: "DynamicTagWidgets.tsx",
-    // `post-meta` czyta licznik odsłon: `postViewCountQueryOptions(ctx?.id)`,
-    // gdzie `ctx` to KONTEKST BIEŻĄCEGO WPISU z trasy, nie treść widgetu.
-    // `widgetQueryOptionsList(widget, lang)` dostaje wyłącznie węzeł widgetu,
-    // więc id wpisu jest dla rejestru niedostępne - to ograniczenie kształtu
-    // rejestru, nie zapomniana gałąź. Dodatkowo zapytanie jest bramkowane na
-    // `showViews` i pomijane, gdy kontekst już niesie licznik.
-    reason:
-      "klucz zależy od kontekstu trasy (id bieżącego wpisu), nie od treści widgetu - statyczny rejestr nie ma jak go wyrazić",
   },
   {
     file: "MeetingBookingView.tsx",
@@ -292,7 +281,6 @@ describe("spis pokrycia prefetchu SSR dla widoków widgetów", () => {
       { file: "AccountMenuWidget.tsx", type: "account-link" },
       { file: "PurchaseConfirmationView.tsx", type: "purchase-confirmation" },
       { file: "TailoredMustReadsView.tsx", type: "tailored-must-reads" },
-      { file: "DynamicTagWidgets.tsx", type: "post-meta" },
       { file: "MeetingBookingView.tsx", type: "meeting-booking" },
       { file: "mediaWidgets.tsx", type: "image" },
     ];

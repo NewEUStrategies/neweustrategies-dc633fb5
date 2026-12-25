@@ -40,6 +40,10 @@ vi.mock(
   () => import("@/test/eagerWidgetChunks"),
 );
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/hooks/useAuth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useAuth")>()),
   useRequiredTenant: () => "tenant-findings",
@@ -143,21 +147,19 @@ describe("2. przełącznik języka: etykieta jest tylko dla czytnika ekranu", ()
 });
 
 describe("3. panel karuzeli dostaje własny typ widgetu", () => {
-  it("carousel: sekcja autoodtwarzania jest w panelu", () => {
+  it("carousel: przełącznik samoczynnego przewijania jest w panelu", () => {
     renderPanel("carousel", {});
-    expect(screen.getByText("Karuzela")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Autoodtwarzanie" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Przewijaj samoczynnie" })).toBeInTheDocument();
   });
 
-  it("post-list: tej sekcji NIE MA (lista nie jest karuzelą)", () => {
+  it("post-list: tego przełącznika NIE MA (lista nie jest karuzelą)", () => {
     renderPanel("post-list", {});
-    expect(screen.queryByText("Karuzela")).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Autoodtwarzanie" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Przewijaj samoczynnie" })).toBeNull();
   });
 
   it("przełącznik zapisuje prawdziwy boolean, a nie string", () => {
     const state = renderPanel("carousel", {});
-    fireEvent.click(screen.getByRole("switch", { name: "Autoodtwarzanie" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Przewijaj samoczynnie" }));
     expect(state.content.autoplay).toBe(true);
   });
 
@@ -218,13 +220,16 @@ describe("5. social-icons: panel zapisuje klucz kanoniczny, czyta alias", () => 
   });
 
   it("panel pokazuje wartość zapisaną pod kluczem historycznym (zero pustych pól nad działającym ustawieniem)", () => {
-    renderPanel("social-icons", { twitter: "https://twitter.com/nes" });
+    renderPanel("social-icons", { linksSource: "own", twitter: "https://twitter.com/nes" });
     const inputs = [...document.querySelectorAll("input")].map((i) => i.getAttribute("value"));
     expect(inputs).toContain("https://twitter.com/nes");
   });
 
   it("pierwsza edycja migruje treść na klucz kanoniczny", () => {
-    const state = renderPanel("social-icons", { twitter: "https://twitter.com/nes" });
+    const state = renderPanel("social-icons", {
+      linksSource: "own",
+      twitter: "https://twitter.com/nes",
+    });
     const input = [...document.querySelectorAll("input")].find(
       (i) => i.getAttribute("value") === "https://twitter.com/nes",
     );
@@ -237,19 +242,14 @@ describe("5. social-icons: panel zapisuje klucz kanoniczny, czyta alias", () => 
 });
 
 describe("6. wyszukiwarka i logo: ustawienia renderera trafiły do panelu", () => {
-  it("search-button ma tryb i nagłówek", () => {
-    const keys = (WIDGET_SCHEMAS["search-button"] ?? []).map((f) => f.key);
-    expect(keys).toContain("mode");
-    expect(keys).toContain("heading");
-  });
-
-  it("tryby pokrywają dokładnie te, które rozumie renderer", () => {
-    const mode = (WIDGET_SCHEMAS["search-button"] ?? []).find((f) => f.key === "mode");
-    expect(mode?.options?.map((o) => o.value).sort()).toEqual([
-      "dropdown",
-      "fullscreen",
-      "standalone",
-    ]);
+  it("search-button nie ma pól, których pole wyszukiwania nie umie pokazać", () => {
+    const fields = WIDGET_SCHEMAS["search-button"] ?? [];
+    for (const dead of ["mode", "heading", "fontSize"]) {
+      expect(fields.map((f) => f.key)).not.toContain(dead);
+    }
+    // Zakresy z renderera: szerszy suwak nie zmieniałby niczego na stronie.
+    expect(fields.find((f) => f.key === "height")).toMatchObject({ min: 28, max: 36 });
+    expect(fields.find((f) => f.key === "radius")).toMatchObject({ min: 0, max: 6 });
   });
 
   it("obrazek ma wybór logo witryny z wariantami, które zna renderer", () => {

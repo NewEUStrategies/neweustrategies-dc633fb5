@@ -292,7 +292,6 @@ export function OnsiteBadgePrintPanel({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="rounded-md"
                         disabled={invalidate.isPending}
                         onClick={() => setPendingInvalidate(row)}
                       >
@@ -321,7 +320,6 @@ export function OnsiteBadgePrintPanel({
         <Button
           type="button"
           variant="outline"
-          className="rounded-md"
           disabled={rows.length === 0}
           onClick={() =>
             setSelected((current) => {
@@ -336,7 +334,6 @@ export function OnsiteBadgePrintPanel({
         <Button
           type="button"
           variant="ghost"
-          className="rounded-md"
           disabled={selectedIds.length === 0}
           onClick={() => setSelected({})}
         >
@@ -344,7 +341,6 @@ export function OnsiteBadgePrintPanel({
         </Button>
         <Button
           type="button"
-          className="rounded-md"
           disabled={selectedIds.length === 0 || issue.isPending}
           onClick={() => void run()}
         >

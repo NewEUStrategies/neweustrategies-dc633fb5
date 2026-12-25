@@ -6,11 +6,12 @@
 // wisiałby na liście rozmów bez drogi wysłania.
 import { useAuth } from "@/hooks/useAuth";
 import { appendDraft, removeFromDraft } from "@/lib/chat/drafts";
+import { sendErrorKey } from "@/lib/chat/sendErrors";
 import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
 import { useSendMessage } from "@/lib/chat/useMessages";
 
-export type ThreadShareSendResult =
-  { ok: true } | { ok: false; kind: "rateLimited" | "refused" | "generic" };
+/** `announced`: powód powiedział już `useSendMessage`, drugi komunikat byłby zbędny. */
+export type ThreadShareSendResult = { ok: true } | { ok: false; announced: boolean };
 
 export function useThreadShareSend() {
   const { user } = useAuth();
@@ -25,9 +26,10 @@ export function useThreadShareSend() {
       if (uid) removeFromDraft(uid, conversationId, body);
       return { ok: true };
     } catch (error) {
-      const kind = classifyStartConversationError(error);
-      if (uid && kind !== "refused") appendDraft(uid, conversationId, body);
-      return { ok: false, kind: kind === "rateLimited" || kind === "refused" ? kind : "generic" };
+      if (uid && classifyStartConversationError(error) !== "refused") {
+        appendDraft(uid, conversationId, body);
+      }
+      return { ok: false, announced: sendErrorKey(error) !== null };
     }
   };
 

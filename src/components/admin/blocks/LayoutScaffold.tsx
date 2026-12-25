@@ -7,6 +7,8 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
+import "@/lib/i18n-admin-layouts";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import {
   findLayout,
   coverAspectRatio,
@@ -33,7 +35,7 @@ interface Props {
 
 const ZONE = "rounded-md border border-dashed border-border/70 bg-muted/20";
 const ZONE_LABEL =
-  "absolute top-1.5 left-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/80 bg-background/90 px-1.5 py-0.5 rounded";
+  "absolute top-1.5 left-2 text-[11px] font-medium text-muted-foreground bg-background/90 px-1.5 py-0.5 rounded-[6px]";
 
 function ZoneTag({ label }: { label: string }) {
   return <span className={ZONE_LABEL}>{label}</span>;
@@ -65,10 +67,15 @@ function Cover({
     >
       <ZoneTag
         label={t("admin.layoutScaffold.cover.label", {
-          variant: preset.cover,
+          variant: t(`admin.layoutScaffold.cover.kinds.${preset.cover}`),
         })}
       />
-      <div className={`${ZONE} overflow-hidden`} style={{ aspectRatio: aspect }}>
+      {/* Bez okładki strefa jest niska: pusty kadr w pełnej proporcji spychał
+          pole pisania pod krawędź ekranu. */}
+      <div
+        className={`${ZONE} overflow-hidden ${url ? "" : "h-24"}`}
+        style={url ? { aspectRatio: aspect } : undefined}
+      >
         {url ? (
           <img src={url} alt="" className="w-full h-full object-cover" />
         ) : (
@@ -84,12 +91,7 @@ function Cover({
 // Meta bar zgodny 1:1 z <PostOverlayMeta /> (public): ikona + etykieta,
 // bez separatorów "|" i bez ikon social. Kolor/rozmiar via klasy nadrzędne.
 function ScaffoldMetaPreview() {
-  const { i18n } = useTranslation();
-  const lang = (i18n.language ?? "").startsWith("en") ? "en" : "pl";
-  const L = {
-    pl: { by: "Autor", published: "Opublikowano", read: "X min czytania", name: "Imię Nazwisko" },
-    en: { by: "By", published: "Published", read: "X min read", name: "First Last" },
-  }[lang];
+  const { t } = useTranslation();
   return (
     <>
       <span className="inline-flex items-center gap-1.5">
@@ -104,8 +106,8 @@ function ScaffoldMetaPreview() {
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c0-4 4-7 8-7s8 3 8 7" />
         </svg>
-        <span className="opacity-80">{L.by}</span>
-        <span className="font-medium underline">{L.name}</span>
+        <span className="opacity-80">{t("admin.layoutScaffold.meta.by")}</span>
+        <span className="font-medium underline">{t("admin.layoutScaffold.meta.name")}</span>
       </span>
       <span className="inline-flex items-center gap-1.5">
         <svg
@@ -119,7 +121,7 @@ function ScaffoldMetaPreview() {
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
-        <span className="opacity-80">{L.published}:</span>
+        <span className="opacity-80">{t("admin.layoutScaffold.meta.published")}</span>
         <span>DD/MM/YYYY</span>
       </span>
       <span className="inline-flex items-center gap-1.5">
@@ -134,7 +136,7 @@ function ScaffoldMetaPreview() {
           <circle cx="12" cy="12" r="9" />
           <path d="M12 7v5l3 2" />
         </svg>
-        <span>{L.read}</span>
+        <span>{t("admin.layoutScaffold.meta.readingTime")}</span>
       </span>
     </>
   );
@@ -143,7 +145,7 @@ function ScaffoldMetaPreview() {
 // Chip kategorii zgodny 1:1 z <CategoryBadges /> (public).
 function CategoryChipPreview({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center rounded-sm px-3 py-1 text-xs font-semibold uppercase tracking-wide shadow-sm bg-foreground/85 text-background">
+    <span className="inline-flex items-center rounded-[6px] px-3 py-1 text-xs font-semibold uppercase tracking-wide shadow-sm bg-foreground/85 text-background">
       {label}
     </span>
   );
@@ -323,7 +325,7 @@ function FooterBars({ s }: { s: PostLayoutSettings }) {
         {enabled.map(([label]) => (
           <span
             key={label}
-            className="text-[11px] px-2 py-0.5 rounded-full bg-brand/15 text-foreground/80 border border-brand/30"
+            className="text-[11px] px-2 py-0.5 rounded-[6px] bg-brand/15 text-foreground/80 border border-brand/30"
           >
             {label}
           </span>
@@ -341,9 +343,7 @@ function Sidebar() {
       <div className="h-6 rounded bg-muted/60" />
       <div className="h-16 rounded bg-muted/40" />
       <div className="h-24 rounded bg-muted/40" />
-      <p className="text-[10px] text-muted-foreground/70 italic">
-        {t("admin.layoutScaffold.sidebar.hint")}
-      </p>
+      <p className="text-[11px] text-muted-foreground">{t("admin.layoutScaffold.sidebar.hint")}</p>
     </aside>
   );
 }
@@ -438,24 +438,26 @@ export function LayoutScaffold({
         <span className="font-semibold text-foreground/80">
           {t("admin.layoutScaffold.summary.title")}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">{preset.label}</span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
+          {t(layoutNameKey(preset.id))}
+        </span>
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
           {t("admin.layoutScaffold.summary.format", {
-            value: format,
+            value: t(`admin.layoutScaffold.formats.${format}`),
           })}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
           {t("admin.layoutScaffold.summary.header", {
-            value: preset.header,
+            value: t(`admin.layoutScaffold.header.kinds.${preset.header}`),
           })}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">
+        <span className="px-1.5 py-0.5 rounded-[6px] bg-muted/60">
           {t("admin.layoutScaffold.summary.cover", {
-            value: preset.cover,
+            value: t(`admin.layoutScaffold.cover.kinds.${preset.cover}`),
           })}
         </span>
         {hasSidebar && (
-          <span className="px-1.5 py-0.5 rounded bg-brand/20">
+          <span className="px-1.5 py-0.5 rounded-[6px] bg-brand/20">
             {t("admin.layoutScaffold.summary.sidebar")}
           </span>
         )}

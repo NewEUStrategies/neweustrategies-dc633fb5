@@ -223,7 +223,70 @@ function alertBarElement(icon: string, style = "brand"): ReactElement {
 interface Site {
   id: string;
   element: (name: string) => ReactElement;
+  /** Zamierzona zmiana OBUDOWY ikony, cofana przed porównaniem z bazą. */
+  asBase?: (html: string) => string;
 }
+
+/**
+ * Newsletter z ikoną otwiera okienko z formularzem (grudzień 2026). Na bazie był
+ * odnośnikiem do `#newsletter`, którego nie ma na żadnej zwykłej stronie.
+ */
+const newsletterTriggerAsLink = (html: string): string =>
+  html
+    .replace(
+      /<button type="button" class="([^"]*) cursor-pointer"( style="[^"]*")( title="[^"]*") aria-haspopup="dialog" aria-expanded="false">/,
+      '<a href="#newsletter" class="$1"$2$3>',
+    )
+    .replace("</button>", "</a>");
+
+/**
+ * Ramka widgetu bierze wyrównanie z ustawienia kolumny (`--nes-col-align`). Bez niego
+ * napisy stoją na środku jak na bazie, a ramki i listy zajmują całą kolumnę.
+ */
+const frameAsBase = (html: string): string =>
+  html.replace(/align-items:var\(--nes-col-align, (?:center|stretch)\)/g, "align-items:center");
+
+/**
+ * Nagłówek bez adresu nie jest już linkiem; na bazie prowadził do `#`. Odstęp od
+ * opisu ustawia „Odstęp między tytułem a opisem”, więc obudowa nie ma `space-y-1`,
+ * a długi tytuł nie zgniata już ikony (`shrink-0`) ani nie wychodzi poza wąską
+ * kolumnę (`max-w-full`).
+ */
+const headingAsDeadLink = (html: string): string =>
+  html
+    .replace(" shrink-0 opacity-80", " opacity-80")
+    .replace(
+      '<div class="max-w-full"><span class="inline-flex max-w-full ',
+      '<div><span class="inline-flex ',
+    )
+    .replace(
+      /<div>(<span class="inline-flex items-center gap-2 ">.*<\/span>)(<\/div><\/div>)$/s,
+      '<div class="space-y-1"><a class="hover:opacity-80 transition" href="#">$1</a>$2',
+    );
+
+/** Przyciski i etykiety mają domyślnie 6 px; na bazie miały klasę `was`. */
+const radiusAsBase =
+  (was: "rounded" | "rounded-md") =>
+  (html: string): string =>
+    html.replaceAll("rounded-[6px]", was);
+
+/** Link-przycisk ma klasę `cms-button`, żeby nie brać koloru linków z treści artykułu. */
+const buttonAsBase = (html: string): string =>
+  radiusAsBase("rounded-md")(html).replace('class="cms-button ', 'class="');
+
+/** Długi temat przechodzi do kolejnej linii; na bazie w wąskiej kolumnie ucinał go wielokropek. */
+const hotTopicAsBase = (html: string): string =>
+  radiusAsBase("rounded")(html)
+    .replace("flex flex-wrap items-center gap-x-4 gap-y-2", "flex items-center gap-4")
+    .replace(
+      '<div class="flex items-center gap-4" style="flex:1 1 12rem"><p class="min-w-0 flex-1">',
+      '<p class="truncate flex-1">',
+    )
+    .replace('<span aria-hidden="true" class="block max-w-full" style="width:10rem"></span>', "")
+    .replace(/<\/div>$/, "");
+
+/** Kółka osi czasu nie zgniata już długie słowo we wpisie (`shrink-0`). */
+const timelineAsBase = (html: string): string => html.replace('"relative shrink-0 ', '"relative ');
 
 const SITES: Site[] = [
   {
@@ -236,6 +299,7 @@ const SITES: Site[] = [
       widgetElement("timeline", {
         entries: [{ type: "item", iconType: "lucide", iconName: n, title_pl: "Wpis" }],
       }),
+    asBase: timelineAsBase,
   },
   {
     id: "timeline (ikona tytułu)",
@@ -251,32 +315,38 @@ const SITES: Site[] = [
           },
         ],
       }),
+    asBase: timelineAsBase,
   },
   {
     id: "hot-topic-bar",
     element: (n) => widgetElement("hot-topic-bar", { title_pl: "Temat dnia", iconName: n }),
+    asBase: hotTopicAsBase,
   },
   {
     id: "newsletter (wariant icon)",
     element: (n) =>
       widgetElement("newsletter", { variant: "icon", title_pl: "Newsletter", iconName: n }),
+    asBase: (html) => radiusAsBase("rounded-md")(newsletterTriggerAsLink(html)),
   },
   {
     id: "heading",
     element: (n) => widgetElement("heading", { text_pl: "Nagłówek", tag: "h2", iconName: n }),
+    asBase: headingAsDeadLink,
   },
   {
     id: "button",
     element: (n) =>
       widgetElement("button", { label_pl: "Przycisk", href: "/kontakt", iconName: n }),
+    asBase: buttonAsBase,
   },
-  { id: "alert-bar", element: (n) => alertBarElement(n) },
+  { id: "alert-bar", element: (n) => alertBarElement(n), asBase: radiusAsBase("rounded") },
 ];
 
 /** Render odporny na wyjątek: nazwa wywracająca render to też wynik. */
 function safeRender(site: Site, name: string): string {
   try {
-    return renderToString(site.element(name));
+    const html = frameAsBase(renderToString(site.element(name)));
+    return site.asBase ? site.asBase(html) : html;
   } catch (error) {
     return `!błąd: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
   }
@@ -399,7 +469,8 @@ const EXTRA_SECTION = "alert-bar (auto wg stylu)";
 /** Pasek ogłoszeń w trybie „auto": nazwa ikony wynika ze stylu paska. */
 function alertBarAutoRows(): string[] {
   return ["brand", "info", "warning", "success", "nieznany", "constructor"].map(
-    (style) => `auto/${style} ${sha(asLucide0(renderToString(alertBarElement("auto", style))))}`,
+    (style) =>
+      `auto/${style} ${sha(asLucide0(radiusAsBase("rounded")(renderToString(alertBarElement("auto", style)))))}`,
   );
 }
 

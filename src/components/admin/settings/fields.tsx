@@ -7,7 +7,7 @@
 import { Button } from "@/components/ui/button";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ControlLabelContext, useControlLabel } from "@/components/admin/atoms/controlLabel";
+import { FieldLabelContext, useFieldLabel } from "@/components/ui/fieldLabel";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { Checkbox as AnimatedCheckbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ export function Field({
         ) : null}
       </label>
       <div className="min-w-0">
-        <ControlLabelContext.Provider value={labelId}>{children}</ControlLabelContext.Provider>
+        <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
         {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
       </div>
     </div>
@@ -70,7 +70,7 @@ export function Field({
 
 export function Text(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, type = "text", ...rest } = props;
-  const labelledBy = useControlLabel(rest);
+  const labelledBy = useFieldLabel(rest);
   return (
     <input
       type={type}
@@ -83,7 +83,7 @@ export function Text(props: React.InputHTMLAttributes<HTMLInputElement>) {
 
 export function NumberInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className, ...rest } = props;
-  const labelledBy = useControlLabel(rest);
+  const labelledBy = useFieldLabel(rest);
   return (
     <input
       type="number"
@@ -99,7 +99,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   // the rest of the admin UI (bg-popover, border, ring, dark mode) instead of
   // the browser's native gray dropdown.
   const { value, defaultValue, onChange, disabled, className, title, children } = props;
-  const labelledBy = useControlLabel(props);
+  const labelledBy = useFieldLabel(props);
   return (
     <AdminSelect
       value={value as string | number | undefined}

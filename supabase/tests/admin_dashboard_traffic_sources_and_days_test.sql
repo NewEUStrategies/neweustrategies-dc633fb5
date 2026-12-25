@@ -1,5 +1,5 @@
 -- pgTAP: „Ruch na stronie" bez własnej domeny wśród źródeł i bez dziur w szeregu
--- (20261224110400).
+-- (20261225110400).
 --
 --   1. Domena najemcy, jej wariant www, alias i adres z portem nie są źródłem
 --      ruchu; obcy portal i domena INNEGO najemcy - są.

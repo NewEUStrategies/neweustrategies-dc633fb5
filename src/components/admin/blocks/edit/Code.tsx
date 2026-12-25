@@ -1,8 +1,11 @@
+import { blockClass } from "@/components/blocks/renderer/data";
 import type { Block } from "@/lib/blocks/types";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { isHighlightableLang } from "@/lib/code/highlight";
 import "@/lib/i18n-admin-blocks";
-import { readText } from "./dataVizShared";
+import { displayText } from "@/lib/content-model/displayText";
+import { cn } from "@/lib/utils";
+import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
   block: Block;
@@ -12,20 +15,20 @@ interface Props {
 export function CodeBlock({ block, onChange }: Props) {
   const i18n = useBlocksI18n();
   const cc = (k: string, o?: Record<string, unknown>) => i18n.editor("code", k, o);
-  const code = readText(block.data.code);
+  const code = displayText(block.data.code);
   // BEZ wartości domyślnej „ts": renderer czyta pusty `lang` i rysuje kod bez
   // kolorów, więc pole też ma być puste (podpowiedź „ts" zostaje w placeholderze).
-  const lang = readText(block.data.lang);
+  const lang = displayText(block.data.lang);
   const highlightable = isHighlightableLang(lang);
   return (
-    <div className="rounded-md border border-border bg-muted/40 overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-muted/60">
-        <div className="flex items-center gap-2">
+    <div className={cn("code-block", blockClass(block))}>
+      <div className="code-block-bar">
+        <div className="code-block-lang flex items-center gap-2">
           <input
             type="text"
             value={lang}
             onChange={(e) => onChange({ ...block, data: { ...block.data, lang: e.target.value } })}
-            className="bg-transparent text-xs font-mono outline-none border-none p-0 w-20"
+            className="p-0 w-20"
             placeholder="ts"
           />
           {/* Sygnał, czy wpisany język dostanie kolory na froncie. */}
@@ -45,14 +48,22 @@ export function CodeBlock({ block, onChange }: Props) {
           {cc("charCount", { n: code.length })}
         </span>
       </div>
-      <textarea
-        value={code}
-        onChange={(e) => onChange({ ...block, data: { ...block.data, code: e.target.value } })}
-        placeholder={cc("codePh")}
-        spellCheck={false}
-        data-block-editable="true"
-        className="w-full bg-transparent font-mono text-sm p-3 outline-none focus:ring-0 border-none resize-y min-h-[120px]"
-      />
+      <pre>
+        {/* `1lh`: wysokość wiersza daje na stronie `pre`, a nie mniejszy `code`. */}
+        <code style={{ lineHeight: "1lh" }}>
+          {/* `wrap="off"`: długi wiersz kodu przewija się w bok, jak na stronie. */}
+          <AutoGrowTextarea
+            value={code}
+            onChange={(e) => onChange({ ...block, data: { ...block.data, code: e.target.value } })}
+            placeholder={cc("codePh")}
+            spellCheck={false}
+            data-block-editable="true"
+            wrap="off"
+            style={{ overflowX: "auto" }}
+            className="block w-full p-0"
+          />
+        </code>
+      </pre>
     </div>
   );
 }

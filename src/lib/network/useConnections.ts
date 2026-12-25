@@ -32,35 +32,7 @@ export type MyConnectionRow = Fns["my_connections"]["Returns"][number];
 export type ConnectionRequestRow = Fns["my_connection_requests"]["Returns"][number];
 export type NetworkCounts = Fns["my_network_counts"]["Returns"][number];
 
-/**
- * `mutual_visible_count` dołożone migracją 20260913172000 do OBU RPC stopnia.
- * Wygenerowany `types.ts` jeszcze go nie zna, bo regeneracja wymaga dostępu do
- * bazy i jest osobną zmianą (przepisuje ~20 tysięcy linii).
- *
- * DLACZEGO `Partial`, skoro baza zwraca tę kolumnę ZAWSZE. Bo w oknie wdrożenia
- * "kod nowy, baza jeszcze stara" jest ona realnie nieobecna, a typ ma opisywać
- * to, co może przyjść przez sieć, nie to, co powinno. Obietnica jest domykana
- * NIŻEJ - `ConnectionState.mutualVisibleCount` jest wymaganym `number`, bo
- * odczyt normalizuje brak do zera.
- *
- * Zero jest tu spadkiem BEZPIECZNYM w jedyną dopuszczalną stronę: podpowiedź
- * i przycisk wprowadzenia znikają. Odwrotny spadek (np. na `mutual_count`)
- * przywracałby dokładnie ten defekt, który ta migracja zamyka - link do listy,
- * która okaże się pusta.
- *
- * NIE POWTARZAMY tu błędu `bridge_avatar?: string` z useIntroductions: tam
- * augmentacja dokładała pole OPCJONALNE do wygenerowanego typu, który miał je
- * już jako WYMAGANE `string`, więc osłabiała kontrakt zamiast go uzupełnić.
- * Tutaj wygenerowany typ nie ma tego pola wcale.
- *
- * PRZY NAJBLIŻSZEJ REGENERACJI `types.ts`: usunąć `MutualVisible`, zdjąć
- * `?? 0` w `useConnectionStatuses` i w `SuggestionsTab` (src/routes/network.tsx).
- */
-type MutualVisible = { readonly mutual_visible_count: number };
-export type ConnectionStatusRow = Fns["connection_statuses"]["Returns"][number] &
-  Partial<MutualVisible>;
-export type ConnectionSuggestionRow = Fns["connection_suggestions"]["Returns"][number] &
-  Partial<MutualVisible>;
+export type ConnectionSuggestionRow = Fns["connection_suggestions"]["Returns"][number];
 
 /** Relacja wołającego z drugą osobą. Od v2 RPC zwraca wiersz także dla "none". */
 export type ConnectionStatus = "none" | "pending_out" | "pending_in" | "connected";
@@ -107,9 +79,16 @@ const PAGE_SIZE = 24;
 // klamrę i pętla dociągania nie miałaby jak się zatrzymać na właściwym wierszu.
 const REQUESTS_PAGE_SIZE = 24;
 
+/** `connection_statuses` czyta najwyżej tyle osób naraz; reszty nie oddaje bez słowa. */
+const STATUS_BATCH = 200;
+
+const STATUSES: readonly string[] = ["none", "pending_out", "pending_in", "connected"];
+const isStatus = (value: string): value is ConnectionStatus => STATUSES.includes(value);
+
 /**
- * Statusy relacji z partią widocznych profili (np. strona /people) - jeden
- * batchowany RPC zamiast zapytania per karta.
+ * Statusy relacji z listą osób (np. strona /people) - partiami, zamiast
+ * zapytania per karta. Osoby, której nie ma w mapie, NIE wolno pokazać jako
+ * „spoza sieci": jej status po prostu nie jest jeszcze znany.
  */
 export function useConnectionStatuses(
   userIds: ReadonlyArray<string>,
@@ -119,29 +98,35 @@ export function useConnectionStatuses(
     queryKey: networkKeys.statuses(user?.id, userIds),
     enabled: !!user && userIds.length > 0,
     staleTime: 15_000,
+    // Doczytanie kolejnej strony osób zmienia klucz - znane już statusy
+    // zostają na ekranie. Tylko w obrębie jednego konta.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === user?.id ? previous : undefined,
     queryFn: async (): Promise<ReadonlyMap<string, ConnectionState>> => {
-      const { data, error } = await supabase.rpc("connection_statuses", {
-        p_user_ids: [...userIds],
-      });
-      if (error) throw error;
+      const ids = [...new Set(userIds)].sort();
+      const batches: string[][] = [];
+      for (let i = 0; i < ids.length; i += STATUS_BATCH) {
+        batches.push(ids.slice(i, i + STATUS_BATCH));
+      }
+      const rows = await Promise.all(
+        batches.map(async (batch) => {
+          const { data, error } = await supabase.rpc("connection_statuses", { p_user_ids: batch });
+          if (error) throw error;
+          return data ?? [];
+        }),
+      );
       const map = new Map<string, ConnectionState>();
-      const rows: ReadonlyArray<ConnectionStatusRow> = data ?? [];
-      for (const row of rows) {
-        if (
-          row.status === "none" ||
-          row.status === "pending_out" ||
-          row.status === "pending_in" ||
-          row.status === "connected"
-        ) {
-          map.set(row.user_id, {
-            status: row.status,
-            connectionId: row.connection_id,
-            mutualCount: row.mutual_count,
-            mutualVisibleCount: row.mutual_visible_count ?? 0,
-            canInvite: row.can_invite,
-            ...readDegree(row),
-          });
-        }
+      for (const row of rows.flat()) {
+        if (!isStatus(row.status)) continue;
+        map.set(row.user_id, {
+          status: row.status,
+          connectionId: row.connection_id,
+          mutualCount: row.mutual_count,
+          mutualVisibleCount: row.mutual_visible_count,
+          // Baza oddaje NULL, gdy profil zniknął - to nie jest zgoda na zaproszenie.
+          canInvite: row.can_invite === true,
+          ...readDegree(row),
+        });
       }
       return map;
     },
@@ -248,8 +233,7 @@ export function useConnectionSuggestions(limit = 12): UseQueryResult<ConnectionS
         p_limit: limit,
       });
       if (error) throw error;
-      const rows: ConnectionSuggestionRow[] = data ?? [];
-      return rows;
+      return data ?? [];
     },
   });
 }

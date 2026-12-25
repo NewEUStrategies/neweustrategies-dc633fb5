@@ -54,7 +54,7 @@ export function SeriesRoleChip({ role, lang }: { role: number; lang?: EditorLang
   if (key === undefined) return null;
   return (
     <span
-      className="inline-flex shrink-0 items-center rounded-full border border-border px-1.5 py-px text-[10px] leading-4 text-muted-foreground"
+      className="inline-flex shrink-0 items-center rounded-[6px] border border-border px-1.5 py-px text-[10px] leading-4 text-muted-foreground"
       title={t("chartEditor.colors.roleTitle")}
     >
       {t(key)}
@@ -148,7 +148,7 @@ function Grupa({
               }}
               data-slot={n}
               className={cn(
-                "relative inline-flex h-7 w-7 items-center justify-center rounded border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 wybrany && "ring-2 ring-foreground/70",
               )}
               style={{ background: `var(--chart-${n})` }}
@@ -190,7 +190,7 @@ export function ChartColorPicker({
           aria-label={label}
           aria-haspopup="dialog"
           title={slotLabel(slot, t)}
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-muted"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] hover:bg-muted"
         >
           <ColorSwatch color={paint} />
         </button>

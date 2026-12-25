@@ -3,7 +3,8 @@
 // tokeny dark/light, rounding 6px. Molekuła: @/components/ui/circular-carousel.
 import type { CSSProperties } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import { CircularCarousel, type CircularCarouselLabels } from "@/components/ui/circular-carousel";
 import {
   clampInterval,
@@ -12,11 +13,6 @@ import {
   parseCircularCarouselItems,
 } from "@/lib/builder/circularCarousel";
 import { getBool, getNum, getStr, type Lang } from "./frame";
-
-const EMPTY_TEXT: Record<Lang, string> = {
-  pl: "Dodaj karty w panelu widgetu.",
-  en: "Add cards in the widget panel.",
-};
 
 const LABELS: Record<Lang, CircularCarouselLabels> = {
   pl: {
@@ -46,19 +42,13 @@ export function CircularCarouselView({
 }) {
   const items = parseCircularCarouselItems(c, lang).map((item) => ({
     ...item,
-    href: item.href ? safeUrl(item.href, "") : "",
+    href: realHref(item.href),
   }));
   const heading = getStr(c, `heading_${lang}`) || getStr(c, "heading_pl");
   const accent = getStr(c, "accentColor");
   const style = accent ? ({ "--circular-carousel-accent": accent } as CSSProperties) : undefined;
 
-  if (items.length === 0) {
-    return (
-      <div className="rounded-[6px] border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        {EMPTY_TEXT[lang]}
-      </div>
-    );
-  }
+  if (items.length === 0) return <EmptyWidgetHint reason="cardsEmpty" />;
 
   return (
     <div style={style} className="w-full">

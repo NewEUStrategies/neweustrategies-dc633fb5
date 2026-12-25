@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
+import { sendErrorKey } from "@/lib/chat/sendErrors";
 import { useConversationTargets } from "@/lib/chat/useConversationTargets";
 import { useSendMessage } from "@/lib/chat/useMessages";
 import type { ChatMessage } from "@/lib/chat/types";
@@ -90,10 +90,8 @@ function ForwardTargets({
       // Zamknięte w trakcie okno mogło już otworzyć się dla innej wiadomości.
       if (list.current) onClose();
     } catch (error) {
-      // Limit tempa ogłasza już `useSendMessage`.
-      if (classifyStartConversationError(error) !== "rateLimited") {
-        toast.error(t("chat.forward.error"));
-      }
+      // Znany powód (limit, blokada) ogłasza już `useSendMessage`.
+      if (!sendErrorKey(error)) toast.error(t("chat.forward.error"));
     } finally {
       lock.current = false;
     }
@@ -113,7 +111,7 @@ function ForwardTargets({
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t("chat.searchConversations")}
             aria-label={t("chat.searchConversations")}
-            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>

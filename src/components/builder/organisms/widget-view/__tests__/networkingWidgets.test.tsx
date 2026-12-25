@@ -29,20 +29,13 @@ vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: db.user }),
 }));
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (k: string, o?: { defaultValue?: string }) => o?.defaultValue ?? k,
-    i18n: { language: "pl" },
-  }),
-}));
-
-// Nakładka `dateTimePicker.*` (wspólny DateInput) rejestruje się side-effectem
-// na REALNEJ instancji i18next, której atrapa wyżej nie wystawia.
-vi.mock("@/lib/i18n-datetime-picker", () => ({}));
+vi.mock("react-i18next", async () => (await import("@/test/i18nReal")).reactI18nextMock("pl"));
 
 import { MeetingBookingView } from "../MeetingBookingView";
 import { EventSponsorsView } from "../EventSponsorsView";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
+// Za widokami: słownik panelu nie może wczytać się przed atrapą react-i18next.
+import "@/lib/i18n-builder";
 
 function renderWithClient(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -88,7 +81,7 @@ describe("MeetingBookingView", () => {
         </BuilderModeProvider>
       </QueryClientProvider>,
     );
-    expect(screen.getByText(/Wskaż hosta lub wydarzenie/)).toBeInTheDocument();
+    expect(screen.getByText(/Wskaż osobę lub wydarzenie/)).toBeInTheDocument();
   });
 
   it("shows day groups, a sign-in hint for anonymous visitors and disabled free chips", async () => {
@@ -194,8 +187,14 @@ describe("EventSponsorsView", () => {
     expect(screen.getByText("Media partners")).toBeInTheDocument();
   });
 
-  it("shows the authoring empty state without tiers", () => {
-    renderWithClient(<EventSponsorsView c={{ tiers: [] }} lang="pl" />);
+  it("bez logotypow: podpowiedz tylko w kanwie, na stronie nic", () => {
+    const { container } = renderWithClient(<EventSponsorsView c={{ tiers: [] }} lang="pl" />);
+    expect(container).toBeEmptyDOMElement();
+    render(
+      <BuilderModeProvider mode="light">
+        <EventSponsorsView c={{ tiers: [] }} lang="pl" />
+      </BuilderModeProvider>,
+    );
     expect(screen.getByText(/Dodaj poziomy sponsorskie/)).toBeInTheDocument();
   });
 });

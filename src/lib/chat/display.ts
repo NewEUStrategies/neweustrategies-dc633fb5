@@ -54,9 +54,8 @@ export function conversationDisplay(
  * Read/delivery state of "the other side" of a conversation, generalized to
  * groups with WhatsApp semantics: an own message counts as read/delivered
  * only when EVERY other member read/received it. A missing timestamp on any
- * member (including RLS-hidden rows - receipts off) yields null, capping the
- * tick at "sent" exactly like 1:1 hidden receipts do. For direct threads the
- * single peer row makes this identical to reading `peers[0]` directly.
+ * member (not yet, or receipts off) yields null, capping the tick at "sent"
+ * exactly like in a direct thread, where the single peer decides.
  */
 export function aggregatePeerReadState(view: ConversationView): {
   lastReadAt: string | null;

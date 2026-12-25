@@ -29,7 +29,7 @@ const ping: SignalNotificationRow = {
   href: "/club/klub/t/temat",
   read_at: null,
   created_at: "2026-11-20T11:59:59.000Z",
-  title_pl: "Poproszono Cie o zdanie",
+  title_pl: "Poproszono Cię o zdanie",
   title_en: EXPERT_PING_TITLE_EN,
   body_pl: 'Anna prosi o Twoje zdanie w temacie "Temat".',
   body_en: 'Anna is asking for your view on "Temat".',

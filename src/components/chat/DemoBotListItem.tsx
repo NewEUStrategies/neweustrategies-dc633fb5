@@ -1,4 +1,4 @@
-// Wirtualny wiersz "Demo bot" przypięty nad realną listą konwersacji.
+// Wirtualny wiersz „Demo bot" w skrzynce, w której nie ma jeszcze żadnej rozmowy.
 // Nie łączy się z bazą - służy wyłącznie do otwarcia lokalnego podglądu
 // (DemoBotChat). Wizualnie odpowiada ConversationListItem, żeby użytkownik
 // mógł oceniać UI listy bez wyodrębnionego "trybu demo".
@@ -19,17 +19,18 @@ export function DemoBotListItem({ active, onOpen }: DemoBotListItemProps) {
   return (
     <button
       type="button"
+      aria-current={active ? "true" : undefined}
       onClick={onOpen}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors",
-        active ? "bg-muted" : "hover:bg-muted/60",
+        "flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        active ? "bg-[var(--brand)]/10" : "hover:bg-muted/60",
       )}
       aria-label={t("chat.demoBot.openAria")}
     >
       <span className="relative inline-block shrink-0">
         <ChatAvatar name={name} avatarUrl={botAvatarUrl} online size="md" />
         <span
-          className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-md bg-[var(--brand)] text-white shadow-sm ring-2 ring-background"
+          className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-[6px] bg-brand text-brand-foreground shadow-sm ring-2 ring-background"
           aria-hidden
         >
           <Bot className="h-2.5 w-2.5" />
@@ -46,7 +47,7 @@ export function DemoBotListItem({ active, onOpen }: DemoBotListItemProps) {
               aria-label={t("chat.menu.pinnedBadge")}
             />
             <span
-              className="inline-flex items-center rounded-md border border-border/60 bg-muted px-1 py-[1px] text-[9px] font-medium uppercase tracking-wide text-muted-foreground"
+              className="inline-flex items-center rounded-[6px] border border-border/60 bg-muted px-1 py-[1px] text-[9px] font-medium uppercase tracking-wide text-muted-foreground"
               aria-hidden
             >
               {t("chat.demoBot.badge")}

@@ -477,14 +477,14 @@ function MenuNode({
             <span
               aria-hidden
               className="inline-block h-6 w-1 shrink-0 rounded-sm"
-              style={{ background: isMegaLike ? "var(--brand)" : "hsl(var(--border))" }}
+              style={{ background: isMegaLike ? "var(--brand)" : "var(--border)" }}
             />
           ) : null}
           <GripVertical className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
           <button
             type="button"
             onClick={() => onToggleExpanded(item.local_id)}
-            className="p-1 -m-1 hover:bg-muted rounded shrink-0 transition-colors"
+            className="p-1 -m-1 hover:bg-muted rounded-[6px] shrink-0 transition-colors"
             aria-label={isOpen ? "Zwiń" : "Rozwiń"}
           >
             {isOpen ? (
@@ -520,7 +520,7 @@ function MenuNode({
               {item.ref_broken ? (
                 // Martwy link: front tej pozycji (z poddrzewem) nie renderuje.
                 <span
-                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-destructive/10 text-destructive"
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px] bg-destructive/10 text-destructive"
                   title={t("admin.menu.brokenLinkHint")}
                 >
                   <AlertTriangle size={10} aria-hidden />
@@ -528,12 +528,12 @@ function MenuNode({
                   <span className="sr-only">: {t("admin.menu.brokenLinkHint")}</span>
                 </span>
               ) : null}
-              <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80 px-1.5 py-0.5 rounded bg-muted/60">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80 px-1.5 py-0.5 rounded-[6px] bg-muted/60">
                 {typeLabel}
               </span>
               {isMegaLike ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px]"
                   style={{
                     background: "color-mix(in oklab, var(--brand) 14%, transparent)",
                     color: "var(--brand)",
@@ -543,7 +543,7 @@ function MenuNode({
                   <Sparkles size={10} />
                   Mega
                   {usingDerivedMega ? (
-                    <span className="ml-1 rounded bg-brand/15 px-1 py-[1px] text-[8px] text-brand-ink">
+                    <span className="ml-1 rounded-[6px] bg-brand/15 px-1 py-[1px] text-[8px] text-brand-ink">
                       auto
                     </span>
                   ) : null}
@@ -551,7 +551,7 @@ function MenuNode({
               ) : null}
               {megaHasFeatured ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-brand/10 text-brand-ink"
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px] bg-brand/10 text-brand-ink"
                   title="Wyróżniony wpis skonfigurowany"
                 >
                   <Star size={10} />
@@ -629,21 +629,21 @@ function MenuNode({
                 <Input
                   value={item.label_pl}
                   onChange={(e) => onUpdate(item.local_id, { label_pl: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label={t("admin.menu.labelEn")}>
                 <Input
                   value={item.label_en}
                   onChange={(e) => onUpdate(item.local_id, { label_en: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label="URL">
                 <Input
                   value={item.href}
                   onChange={(e) => onUpdate(item.local_id, { href: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label={t("admin.menu.target")}>
@@ -685,11 +685,11 @@ function MenuNode({
                 <Input
                   value={item.css_class}
                   onChange={(e) => onUpdate(item.local_id, { css_class: e.target.value })}
-                  className="h-8 text-xs"
+                  className="text-xs"
                 />
               </Field>
               <Field label={t("admin.menu.icon")}>
-                <div className="h-8 flex items-center">
+                <div className="h-(--form-field-height) flex items-center">
                   <LucideIconPicker
                     value={item.icon}
                     onChange={(name) => onUpdate(item.local_id, { icon: name ?? "" })}
@@ -834,19 +834,19 @@ function MegaColumnsEditor({
                 value={col.title_pl}
                 onChange={(e) => updateColumn(idx, { title_pl: e.target.value })}
                 placeholder="Tytuł PL"
-                className="h-7 text-xs"
+                className="text-xs"
               />
               <Input
                 value={col.title_en}
                 onChange={(e) => updateColumn(idx, { title_en: e.target.value })}
                 placeholder="Tytuł EN"
-                className="h-7 text-xs"
+                className="text-xs"
               />
               <Input
                 value={col.href}
                 onChange={(e) => updateColumn(idx, { href: e.target.value })}
                 placeholder="href kolumny (opcjonalnie)"
-                className="h-7 text-xs"
+                className="text-xs"
               />
               <InternalContentPicker
                 onPick={(p) => updateColumn(idx, columnPickedContent(col, p))}
@@ -855,7 +855,7 @@ function MegaColumnsEditor({
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 text-destructive"
+                className="text-destructive"
                 aria-label={t("admin.delete")}
                 title={t("admin.delete")}
                 onClick={() => removeColumn(idx)}
@@ -871,7 +871,6 @@ function MegaColumnsEditor({
                     onChange={(name) =>
                       onChange(updateMegaLink(config, idx, li, { icon: name ?? "" }))
                     }
-                    className="h-7"
                     placeholder="Ikona"
                   />
                   <Input
@@ -880,7 +879,7 @@ function MegaColumnsEditor({
                       onChange(updateMegaLink(config, idx, li, { label_pl: e.target.value }))
                     }
                     placeholder="Etykieta PL"
-                    className="h-7 text-xs"
+                    className="text-xs"
                   />
                   <Input
                     value={l.label_en}
@@ -888,7 +887,7 @@ function MegaColumnsEditor({
                       onChange(updateMegaLink(config, idx, li, { label_en: e.target.value }))
                     }
                     placeholder="EN"
-                    className="h-7 text-xs"
+                    className="text-xs"
                   />
                   <Input
                     value={l.href}
@@ -896,7 +895,7 @@ function MegaColumnsEditor({
                       onChange(updateMegaLink(config, idx, li, { href: e.target.value }))
                     }
                     placeholder="href"
-                    className="h-7 text-xs"
+                    className="text-xs"
                   />
                   <InternalContentPicker
                     onPick={(p) =>
@@ -907,7 +906,7 @@ function MegaColumnsEditor({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-6 w-6 text-destructive"
+                    className="text-destructive"
                     aria-label={t("admin.delete")}
                     title={t("admin.delete")}
                     onClick={() => onChange(removeMegaLink(config, idx, li))}
@@ -1037,7 +1036,7 @@ function MegaPreview({
         <span className="text-xs font-semibold">
           {t("admin.menu.preview")}
           {usingDerived && hasContent ? (
-            <span className="ml-2 rounded bg-brand/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand-ink">
+            <span className="ml-2 rounded-[6px] bg-brand/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand-ink">
               {t("admin.menu.autoFromTree")}
             </span>
           ) : null}
@@ -1133,7 +1132,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_label_pl: e.target.value })}
                 placeholder="Wyróżniony wpis"
                 maxLength={MEGA_FEATURED_LABEL_MAX}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
             <Field label="Napis nad kartą (EN)">
@@ -1142,7 +1141,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_label_en: e.target.value })}
                 placeholder="Featured"
                 maxLength={MEGA_FEATURED_LABEL_MAX}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
             <Field label="Własny tytuł karty (PL)">
@@ -1151,7 +1150,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_title_pl: e.target.value })}
                 placeholder="Puste = tytuł wpisu"
                 maxLength={200}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
             <Field label="Własny tytuł karty (EN)">
@@ -1160,7 +1159,7 @@ function FeaturedCardSettings({
                 onChange={(e) => update({ featured_title_en: e.target.value })}
                 placeholder="Empty = post title"
                 maxLength={200}
-                className="h-8 text-xs"
+                className="text-xs"
               />
             </Field>
           </div>
@@ -1332,7 +1331,7 @@ function FeaturedPostPicker({
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Szukaj wpisu..."
             placeholder="Szukaj wpisu..."
-            className="h-7 text-xs"
+            className="text-xs"
           />
           <div className="max-h-56 overflow-y-auto rounded border border-border bg-background">
             {isFetching && (
@@ -1489,7 +1488,7 @@ function InternalContentPicker({
                 key={tbl}
                 type="button"
                 onClick={() => setTable(tbl)}
-                className={`flex-1 h-6 px-1 rounded text-[10px] font-medium border ${
+                className={`flex-1 h-6 px-1 rounded-[6px] text-[10px] font-medium border ${
                   table === tbl
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-muted-foreground border-border hover:bg-muted"
@@ -1511,7 +1510,7 @@ function InternalContentPicker({
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Szukaj..."
             placeholder="Szukaj..."
-            className="h-7 text-xs"
+            className="text-xs"
           />
           <div className="max-h-56 overflow-y-auto rounded border border-border bg-background">
             {isFetching && (

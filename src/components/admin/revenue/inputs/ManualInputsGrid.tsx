@@ -413,7 +413,7 @@ function InputRow({ kind, existing, currency, lang, pending, notice, onSave }: I
           }
           aria-invalid={error ? true : undefined}
           disabled={blocked}
-          className="h-8 w-36"
+          className="w-36"
         />
         {valueKind === "ratio" ? (
           <span className="mt-1 block text-xs text-muted-foreground">
@@ -429,7 +429,7 @@ function InputRow({ kind, existing, currency, lang, pending, notice, onSave }: I
           aria-describedby={noteCountId}
           aria-invalid={tooLong ? true : undefined}
           disabled={blocked}
-          className="h-8 w-56"
+          className="w-56"
         />
         <span
           id={noteCountId}

@@ -80,7 +80,7 @@ describe("ssrSanitizeHtml", () => {
 
   it("restricts target values and keeps boolean attributes", () => {
     expect(ssrSanitizeHtml('<a href="/x" target="_blank">x</a>')).toBe(
-      '<a href="/x" target="_blank">x</a>',
+      '<a href="/x" target="_blank" rel="noopener">x</a>',
     );
     expect(ssrSanitizeHtml('<a href="/x" target="frame">x</a>')).toBe('<a href="/x">x</a>');
     expect(ssrSanitizeHtml("<details open><summary>s</summary>b</details>")).toBe(

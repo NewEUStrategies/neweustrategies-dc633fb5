@@ -1,121 +1,71 @@
-import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // Organism: tab content editor (HTML per language).
-import { toJson } from "@/lib/builder/types";
-import type { WidgetNode, Json } from "@/lib/builder/types";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { PropField, ItemFrame } from "../../atoms";
-import { LucideIconPicker } from "../../molecules/LucideIconPicker";
-import { ListShell } from "./ListShell";
-import { itemsOf, type Item } from "./shared";
+import { LookSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { asOneOf } from "@/lib/content-model/contentValue";
+import { PropField } from "../../atoms";
+import { EditorParts } from "../EditorParts";
+import { SchemaItemList } from "./SchemaItemList";
+import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
-interface Props {
-  c: WidgetNode["content"];
-  lang: "pl" | "en";
-  setContent: (k: string, v: Json) => void;
-}
+const ORIENTATIONS = ["horizontal", "vertical"] as const;
+const ALIGNMENTS = ["left", "center", "right", "justify"] as const;
 
-export function TabsEditor({ c, lang, setContent }: Props) {
+export function TabsEditor(props: EditorProps) {
+  const { c, lang, setContent } = props;
   const { t } = useTranslation();
-  const tabs = itemsOf(c, "tabs");
-  const update = (next: Item[]) => setContent("tabs", toJson(next));
-  const orientation = c.orientation === "vertical" ? "vertical" : "horizontal";
-  const rawAlign = typeof c.tabAlign === "string" ? c.tabAlign : "left";
-  const tabAlign = (["left", "center", "right", "justify"] as const).includes(
-    rawAlign as "left" | "center" | "right" | "justify",
-  )
-    ? rawAlign
-    : "left";
-  const isPL = lang === "pl";
+  const orientation = asOneOf(c.orientation, ORIENTATIONS, "horizontal");
+  const layout = t("builder.tabsEditor.layout");
+  const align = t("builder.tabsEditor.align");
   return (
-    <ListShell
-      title={t("builder.tabsEditor.title")}
-      items={tabs}
-      onAdd={() =>
-        update([
-          ...tabs,
-          {
-            label_pl: "Nowa",
-            label_en: "New",
-            html_pl: "<p>Treść…</p>",
-            html_en: "<p>Content…</p>",
-          },
-        ])
+    <EditorParts
+      look={
+        <LookSection>
+          <PropField label={layout} hint={t(`builder.tabsEditor.${orientation}Hint`)}>
+            <SegmentedControl
+              label={layout}
+              value={orientation}
+              options={ORIENTATIONS.map((value) => ({
+                value,
+                label: t(`builder.tabsEditor.${value}`),
+              }))}
+              onChange={(value) => setContent("orientation", value)}
+            />
+          </PropField>
+          {orientation === "horizontal" ? (
+            <PropField label={align}>
+              <SegmentedControl
+                label={align}
+                value={asOneOf(c.tabAlign, ALIGNMENTS, "left")}
+                options={ALIGNMENTS.map((value) => ({
+                  value,
+                  label: t(`builder.tabsEditor.${value}`),
+                }))}
+                onChange={(value) => setContent("tabAlign", value)}
+              />
+            </PropField>
+          ) : null}
+        </LookSection>
       }
     >
-      <PropField label={isPL ? "Układ zakładek" : "Tabs layout"}>
-        <AdminSelect
-          value={orientation}
-          onChange={(e) => setContent("orientation", e.target.value)}
-          className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-        >
-          <option value="horizontal">
-            {isPL ? "Poziomy (tekst pod zakładkami)" : "Horizontal (text below tabs)"}
-          </option>
-          <option value="vertical">
-            {isPL ? "Pionowy (tekst po prawej)" : "Vertical (text on the right)"}
-          </option>
-        </AdminSelect>
-      </PropField>
-      {orientation === "horizontal" && (
-        <PropField label={isPL ? "Pozycjonowanie zakładek" : "Tabs alignment"}>
-          <AdminSelect
-            value={tabAlign}
-            onChange={(e) => setContent("tabAlign", e.target.value)}
-            className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-          >
-            <option value="left">{isPL ? "Do lewej" : "Left"}</option>
-            <option value="center">{isPL ? "Wyśrodkowane" : "Center"}</option>
-            <option value="right">{isPL ? "Do prawej" : "Right"}</option>
-            <option value="justify">{isPL ? "Wyjustowane" : "Justify"}</option>
-          </AdminSelect>
-        </PropField>
-      )}
-      <div className="space-y-2">
-        {tabs.map((it, i) => (
-          <ItemFrame
-            key={i}
-            title={t("builder.tabsEditor.item", { n: i + 1 })}
-            onRemove={() => update(tabs.filter((_, j) => j !== i))}
-          >
-            <PropField label={t("builder.tabsEditor.label", { lang: lang.toUpperCase() })}>
-              <Input
-                value={
-                  typeof it[`label_${lang}`] === "string" ? (it[`label_${lang}`] as string) : ""
-                }
-                onChange={(e) =>
-                  update(
-                    tabs.map((x, j) => (j === i ? { ...x, [`label_${lang}`]: e.target.value } : x)),
-                  )
-                }
-                className="h-8 text-xs"
-              />
-            </PropField>
-            <PropField label={t("builder.tabsEditor.html", { lang: lang.toUpperCase() })}>
-              <Textarea
-                rows={4}
-                value={typeof it[`html_${lang}`] === "string" ? (it[`html_${lang}`] as string) : ""}
-                onChange={(e) =>
-                  update(
-                    tabs.map((x, j) => (j === i ? { ...x, [`html_${lang}`]: e.target.value } : x)),
-                  )
-                }
-                className="text-xs font-mono"
-              />
-            </PropField>
-            <PropField label={isPL ? "Ikona (opcjonalna)" : "Icon (optional)"}>
-              <LucideIconPicker
-                value={typeof it.icon === "string" ? (it.icon as string) : ""}
-                onChange={(name) =>
-                  update(tabs.map((x, j) => (j === i ? { ...x, icon: name ?? "" } : x)))
-                }
-              />
-            </PropField>
-          </ItemFrame>
-        ))}
-      </div>
-    </ListShell>
+      <SchemaItemList
+        label={t("builder.tabsEditor.title")}
+        items={itemsOf(c, "tabs")}
+        onChange={saveItems("tabs", props)}
+        lang={lang}
+        title="label"
+        fields={() => [
+          { key: "label", type: "i18nText", label: t("builder.tabsEditor.label") },
+          { key: "icon", type: "icon", label: t("builder.tabsEditor.icon") },
+          { key: "html", type: "i18nHtml", label: t("builder.tabsEditor.html"), rows: 6 },
+        ]}
+        create={() => ({
+          label_pl: "Nowa",
+          label_en: "New",
+          html_pl: "<p>Treść…</p>",
+          html_en: "<p>Content…</p>",
+        })}
+      />
+    </EditorParts>
   );
 }

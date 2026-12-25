@@ -48,7 +48,10 @@ export function ChatAvatar({
             style={{ objectPosition }}
           />
         ) : null}
-        <AvatarFallback className="rounded-[6px] font-medium">{initial}</AvatarFallback>
+        {/* Nazwa stoi zawsze obok, więc czytnik nie musi czytać samej litery. */}
+        <AvatarFallback aria-hidden className="rounded-[6px] font-medium">
+          {initial}
+        </AvatarFallback>
       </Avatar>
       <PresenceDot online={online} className="absolute -bottom-0.5 -right-0.5" />
     </span>
@@ -58,7 +61,7 @@ export function ChatAvatar({
     <Link
       to={to}
       className="inline-flex items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-      aria-label={`${name} profile`}
+      aria-label={name}
     >
       {avatar}
     </Link>

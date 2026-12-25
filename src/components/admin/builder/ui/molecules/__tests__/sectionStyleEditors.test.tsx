@@ -25,6 +25,10 @@ import { ShapeEditor } from "../ShapeEditor";
 import { TypographyEditor } from "../TypographyEditor";
 import { MotionControl } from "../MotionControl";
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -35,12 +39,32 @@ vi.mock("@/components/ui/select", async () => {
   return radixSelectStub(React);
 });
 
+// Biblioteka mediów i slot obrazu mają własne testy; tu liczy się klucz, pod
+// który edytor zapisuje adres.
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+vi.mock("../../organisms/widget-properties/ImageSlot", () => ({
+  ImageSlot: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    onChange: (url: string) => void;
+  }) => (
+    <label>
+      {label}
+      <input value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  ),
+}));
+
 /** Pola tekstowe pickera kolorów - w tych edytorach jedyne z `font-mono`. */
 const colorInputs = (): HTMLInputElement[] =>
   Array.from(document.querySelectorAll<HTMLInputElement>("input.font-mono"));
 
 const numberInput = (index: number): HTMLInputElement => {
-  const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+  const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'));
   const found = all[index];
   if (!found) throw new Error(`test: brak pola liczbowego #${index}`);
   return found;
@@ -51,7 +75,7 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
     const applied: BackgroundSettings[] = [];
     render(
       <MutableHost<BackgroundSettings> initial={initial} onApplied={(n) => applied.push(n)}>
-        {(value, apply) => <BackgroundEditor value={value} onChange={apply} />}
+        {(value, apply) => <BackgroundEditor video value={value} onChange={apply} />}
       </MutableHost>,
     );
     return { last: () => applied.at(-1) };
@@ -59,25 +83,24 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
 
   it("oferuje pełną listę typów tła", () => {
     renderBg();
-    expect(optionValues(selectWithOption("slideshow"))).toEqual([
+    expect(optionValues(selectWithOption("gradient"))).toEqual([
       "none",
       "classic",
       "gradient",
       "video",
-      "slideshow",
     ]);
   });
 
   it("brak typu to none i żadnych dodatkowych pól", () => {
     renderBg();
-    expect(selectWithOption("slideshow").value).toBe("none");
+    expect(selectWithOption("gradient").value).toBe("none");
     expect(screen.queryByText("builder.common.color")).toBeNull();
     expect(screen.queryByText("builder.background.imageUrl")).toBeNull();
   });
 
   it("zapisuje wybrany typ", () => {
     const { last } = renderBg();
-    fireEvent.change(selectWithOption("slideshow"), { target: { value: "gradient" } });
+    fireEvent.change(selectWithOption("gradient"), { target: { value: "gradient" } });
     expect(last()?.type).toBe("gradient");
   });
 
@@ -100,8 +123,7 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
 
   it("tło klasyczne: adres obrazka, pozycja, powtarzanie, rozmiar, przyczepienie", () => {
     const { last } = renderBg({ type: "classic" });
-    const url = document.querySelector<HTMLInputElement>('input[placeholder="https://…"]');
-    if (!url) throw new Error("test: brak pola adresu obrazka");
+    const url = screen.getByLabelText("builder.background.imageUrl");
     fireEvent.change(url, { target: { value: "https://cdn.test/bg.jpg" } });
     expect(last()?.imageUrl).toBe("https://cdn.test/bg.jpg");
     fireEvent.change(url, { target: { value: "" } });
@@ -173,7 +195,7 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
 
   it("wideo: zapis i czyszczenie adresu", () => {
     const { last } = renderBg({ type: "video" });
-    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input.h-8"));
+    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input.input"));
     const videoUrl = inputs.at(-1);
     if (!videoUrl) throw new Error("test: brak pola adresu wideo");
     fireEvent.change(videoUrl, { target: { value: "https://cdn.test/v.mp4" } });
@@ -182,15 +204,18 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
     expect(last()?.videoUrl).toBeUndefined();
   });
 
-  it("pokaz slajdów: lista adresów z pola wieloliniowego", () => {
-    const { last } = renderBg({ type: "slideshow", slideshowImages: ["a.jpg"] });
-    const area = document.querySelector("textarea");
-    if (!area) throw new Error("test: brak pola listy obrazków");
-    expect((area as HTMLTextAreaElement).value).toBe("a.jpg");
-    fireEvent.change(area, { target: { value: " a.jpg \n\n b.jpg \n" } });
-    // Puste linie i spacje muszą wypaść - inaczej renderer dostaje pusty
-    // adres i przeglądarka strzela żądaniem po samą stronę.
-    expect(last()?.slideshowImages).toEqual(["a.jpg", "b.jpg"]);
+  it("typ bez własnego rysunku widać tylko tam, gdzie jest już zapisany", () => {
+    // Strona rysuje z niego sam kolor. Zapisany wybór musi mieć swoją pozycję
+    // na liście (inaczej pole jest puste), ale nowego nie da się wybrać.
+    renderBg({ type: "slideshow", slideshowImages: ["a.jpg"] });
+    expect(selectWithOption("gradient").value).toBe("slideshow");
+    expect(document.querySelector("textarea")).toBeNull();
+  });
+
+  it("film poza zwykłym tłem sekcji nie jest oferowany", () => {
+    render(<BackgroundEditor value={{ type: "video" }} onChange={vi.fn()} />);
+    expect(selectWithOption("gradient").value).toBe("video");
+    expect(screen.queryByText("builder.background.videoUrl")).toBeNull();
   });
 });
 
@@ -200,7 +225,7 @@ describe("edytory bez żadnego zapisu", () => {
   // jest więc stanem startowym każdej nowej sekcji, nie przypadkiem brzegowym.
   it("tło bez zapisu renderuje się na wartościach domyślnych", () => {
     render(<BackgroundEditor value={undefined} onChange={vi.fn()} />);
-    expect(selectWithOption("slideshow").value).toBe("none");
+    expect(selectWithOption("gradient").value).toBe("none");
   });
 
   it("ramka bez zapisu renderuje się na wartościach domyślnych", () => {
@@ -224,10 +249,10 @@ describe("edytory bez żadnego zapisu", () => {
     expect(selectWithOption("center").value).toBe("left");
   });
 
-  it("animacja bez zapisu ma brak efektu i włączone odtwarzanie raz", () => {
+  it("animacja bez zapisu ma brak efektu i żadnych dalszych pól", () => {
     render(<MotionControl value={undefined} onChange={vi.fn()} />);
     expect(selectWithOption("rubber").value).toBe("none");
-    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 
@@ -273,7 +298,9 @@ describe("BorderEditor", () => {
 
   it("zapisuje grubość, kolor, promień i cień", () => {
     const { last } = renderBorder({ style: "solid" });
-    const sides = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const sides = Array.from(
+      document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
+    );
     fireEvent.change(sides[0], { target: { value: "2" } });
     expect(last()?.width).toEqual({ top: 2 });
     fireEvent.change(colorInputs()[0], { target: { value: "#333333" } });
@@ -281,12 +308,11 @@ describe("BorderEditor", () => {
     // Promień to druga grupa czterech pól liczbowych.
     fireEvent.change(sides[4], { target: { value: "8" } });
     expect(last()?.radius).toEqual({ top: 8 });
-    const shadow = document.querySelector<HTMLInputElement>("input.font-mono:not([value])");
-    const shadowField = shadow ?? colorInputs().at(-1);
-    if (!shadowField) throw new Error("test: brak pola cienia");
-    fireEvent.change(shadowField, { target: { value: "0 2px 8px #000" } });
+    fireEvent.change(selectWithOption("soft"), { target: { value: "custom" } });
+    const css = screen.getByLabelText("builder.shadowField.css");
+    fireEvent.change(css, { target: { value: "0 2px 8px #000" } });
     expect(last()?.boxShadow).toBe("0 2px 8px #000");
-    fireEvent.change(shadowField, { target: { value: "" } });
+    fireEvent.change(css, { target: { value: "" } });
     expect(last()?.boxShadow).toBeUndefined();
   });
 });
@@ -426,6 +452,11 @@ describe("TypographyEditor", () => {
     expect(screen.getByText("builder.typography.align(device=mobile)")).toBeInTheDocument();
   });
 
+  it("telefon bez własnego wyrównania pokazuje wyrównanie z komputera, jak strona", () => {
+    renderTypo({ align: { desktop: "center" } }, "mobile");
+    expect(selectWithOption("center").value).toBe("center");
+  });
+
   it("czyta wyrównanie zapisane dla bieżącego urządzenia", () => {
     renderTypo({ align: { desktop: "right" } });
     expect(selectWithOption("center").value).toBe("right");
@@ -443,20 +474,26 @@ describe("MotionControl", () => {
     return { last: () => applied.at(-1) };
   }
 
-  it("oferuje dwadzieścia presetów i siedem krzywych", () => {
+  it("bez efektu nie ma czego ustawiać, więc widać sam wybór efektu", () => {
     renderMotion();
+    expect(document.querySelectorAll("select, input")).toHaveLength(1);
+  });
+
+  it("oferuje dwadzieścia presetów i siedem krzywych", () => {
+    renderMotion({ animation: "fade" });
     expect(optionValues(selectWithOption("rubber"))).toHaveLength(20);
     expect(optionValues(selectWithOption("spring"))).toHaveLength(7);
   });
 
-  it("domyślnie brak animacji i krzywa ease-out", () => {
+  it("domyślnie brak animacji, a wybrana ma krzywą ease-out", () => {
     renderMotion();
     expect(selectWithOption("rubber").value).toBe("none");
+    fireEvent.change(selectWithOption("rubber"), { target: { value: "fade" } });
     expect(selectWithOption("spring").value).toBe("ease-out");
-    // Etykiety domyślnych opcji są tłumaczone, pozostałe zostają angielskie
-    // (nazwy własne efektów) - to celowa asymetria katalogu presetów.
-    expect(screen.getByText("builder.motion.presetNone")).toBeInTheDocument();
-    expect(screen.getByText("builder.motion.easingEaseOutDefault")).toBeInTheDocument();
+    // Każda pozycja ma nazwę ze słownika - surowe „slide-up" nic nie mówiło.
+    expect(screen.getByText("builder.motion.presets.none")).toBeInTheDocument();
+    expect(screen.getByText("builder.motion.presets.slide-up")).toBeInTheDocument();
+    expect(screen.getByText("builder.motion.easings.ease-out")).toBeInTheDocument();
   });
 
   it("zapisuje preset i krzywą", () => {
@@ -484,36 +521,43 @@ describe("MotionControl", () => {
     expect(screen.queryByText("builder.motion.distance") !== null).toBe(visible);
   });
 
+  const amount = (key: string) => screen.getByLabelText(`builder.motion.${key}`);
+
   it("zapisuje czas trwania, opóźnienie i dystans", () => {
     const { last } = renderMotion({ animation: "slide-up" });
-    fireEvent.change(numberInput(0), { target: { value: "800" } });
+    fireEvent.change(amount("duration"), { target: { value: "800" } });
     expect(last()?.animationDuration).toBe(800);
-    fireEvent.change(numberInput(1), { target: { value: "150" } });
+    fireEvent.change(amount("delay"), { target: { value: "150" } });
     expect(last()?.animationDelay).toBe(150);
-    fireEvent.change(numberInput(2), { target: { value: "48" } });
+    fireEvent.change(amount("distance"), { target: { value: "48" } });
     expect(last()?.animationDistance).toBe(48);
   });
 
   it.each([
-    ["czas trwania", 0, "animationDuration"],
-    ["opóźnienie", 1, "animationDelay"],
-    ["dystans", 2, "animationDistance"],
-  ] as const)("odrzuca wartość ujemną: %s", (_label, index, key) => {
+    ["duration", "animationDuration"],
+    ["delay", "animationDelay"],
+    ["distance", "animationDistance"],
+  ] as const)("wartość ujemna w polu „%s” nie trafia do dokumentu", (key, stored) => {
     const { last } = renderMotion({ animation: "slide-up" });
-    fireEvent.change(numberInput(index), { target: { value: "-1" } });
-    expect(last()?.[key]).toBeUndefined();
+    fireEvent.change(amount(key), { target: { value: "-1" } });
+    fireEvent.blur(amount(key));
+    expect(last()?.[stored] ?? 0).toBeGreaterThanOrEqual(0);
   });
 
-  it("wyczyszczenie pola czasu zapisuje zero - ten sam wzorzec co w HoverControl", () => {
-    // Kontrola dodatnia do udokumentowanego błędu (`Number("") === 0`):
-    // przypina stan faktyczny, więc naprawa w produkcji od razu tu zaświeci.
-    const { last } = renderMotion({ animation: "fade", animationDuration: 600 });
-    fireEvent.change(numberInput(0), { target: { value: "" } });
-    expect(last()?.animationDuration).toBe(0);
+  it("wyczyszczenie pola czasu wraca do domyślnych 600 ms, a nie zapisuje zera", () => {
+    // Zero oznaczało animację bez czasu trwania - efekt po prostu znikał.
+    const { last } = renderMotion({ animation: "fade", animationDuration: 900 });
+    const duration = amount("duration");
+    fireEvent.focus(duration);
+    fireEvent.change(duration, { target: { value: "" } });
+    fireEvent.blur(duration);
+    expect(last()).not.toHaveProperty("animationDuration", 0);
+    expect(last()?.animationDuration).toBeUndefined();
+    expect(duration).toHaveAttribute("placeholder", "600");
   });
 
   it("odtwarzanie raz jest domyślnie włączone i daje się wyłączyć", () => {
-    const { last } = renderMotion();
+    const { last } = renderMotion({ animation: "fade" });
     const box = screen.getByRole("checkbox") as HTMLInputElement;
     // `animationOnce !== false` - brak zapisu znaczy „raz”, nie „w kółko”.
     expect(box.checked).toBe(true);
@@ -522,7 +566,7 @@ describe("MotionControl", () => {
   });
 
   it("wyłączone odtwarzanie raz daje się włączyć", () => {
-    const { last } = renderMotion({ animationOnce: false });
+    const { last } = renderMotion({ animation: "fade", animationOnce: false });
     fireEvent.click(screen.getByRole("checkbox"));
     expect(last()?.animationOnce).toBe(true);
   });

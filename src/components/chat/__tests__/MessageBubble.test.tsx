@@ -1,30 +1,10 @@
-// Dymek pojedynczej wiadomości - MACIERZ STANÓW JEDNEJ WIADOMOŚCI.
+// Dymek jednej wiadomości: co widać i co da się kliknąć w każdym jej stanie
+// (moja i cudza, wysyłana, nieudana, edytowana, usunięta, przekazana, z cytatem,
+// z załącznikiem, z samych emotek) oraz z jaką wiadomością wychodzi handler.
 //
-// PO CO TEN PLIK. `MessageBubble` stał na 67,1% linii i 13/31 funkcji, a
-// nietrafione gałęzie skupiały się dokładnie tam, gdzie użytkownik traci
-// najwięcej: potwierdzenia odbioru, nagrobek po cofnięciu wiadomości, reakcje
-// i menu kontekstowe. Ten sam JSX obsługuje kilkanaście stanów naraz (moja
-// kontra cudza, wysyłana, nieudana, edytowana, cofnięta, przekazana, z cytatem,
-// z załącznikiem, samo emoji), więc pojedynczy "renderuje się" niczego tu nie
-// dowodzi - dowodem jest RÓŻNICA między stanami.
-//
-// PRZEDMIOT DOWODU: co użytkownik WIDZI i co MOŻE KLIKNĄĆ w danym stanie, oraz
-// z jaką wiadomością wychodzi handler. Każdy blok pilnuje jednej reguły, której
-// złamanie jest odczuwalne: cofnięta wiadomość nie może zostawić treści w DOM,
-// cudza wiadomość nie może dać przycisku usuwania, potwierdzenia nie mogą
-// pokazywać się przy cudzych dymkach (wyciek informacji o odczycie).
-//
-// POZA ZAKRESEM (świadomie): atomy załącznika (`AttachmentContent` ma własny
-// plik testowy i ciąga podpisane URL-e ze storage - tutaj są atrapami
-// wystawiającymi swój kontrakt propsów), czysta arytmetyka potwierdzeń
-// (`src/lib/chat/__tests__/receipts...`), reguła `isEmojiOnly` i wariant
-// załącznika (`attachmentPresentation`) - tu sprawdzamy tylko ICH SKLEJENIE
-// z DOM-em.
-//
-// RODO: żadnych prawdziwych osób - nadawcy to identyfikatory z `CHAT_IDS`,
-// nazwy zmyślone ("Zofia Testowa", "Jan Przykładowy"), treści zmyślone.
+// Załączniki mają własne testy, tu są atrapą pokazującą otrzymane dane.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -34,47 +14,15 @@ import { QUICK_REACTIONS } from "@/lib/chat/emojiQuick";
 import type { ReceiptState } from "@/lib/chat/receipts";
 import { clockTime } from "@/lib/chat/time";
 
-// Atomy załącznika mają WŁASNY plik testowy i rozwiązują podpisane URL-e przez
-// `useAttachmentUrl` (react-query + storage). Tutaj są atrapami, które wystawiają
-// swój kontrakt propsów przez `data-*` - dymek ma dowieść, że podaje właściwą
-// ścieżkę i właściwy wariant, a nie wyrenderować odtwarzacz po raz drugi.
-vi.mock("../AttachmentContent", () => ({
-  AttachmentImage: (props: { path: string; name: string | null; mine: boolean }) => (
-    <div
-      data-testid="attachment-image"
-      data-path={props.path}
-      data-name={props.name ?? ""}
-      data-mine={String(props.mine)}
-    />
-  ),
-  AttachmentAudio: (props: { path: string; duration: number | null; mine: boolean }) => (
-    <div
-      data-testid="attachment-audio"
-      data-path={props.path}
-      data-duration={String(props.duration)}
-      data-mine={String(props.mine)}
-    />
-  ),
-  AttachmentFile: (props: {
-    path: string;
-    name: string | null;
-    mime: string | null;
-    size: number | null;
-    mine: boolean;
-    lang: string;
-  }) => (
-    <div
-      data-testid="attachment-file"
-      data-path={props.path}
-      data-name={props.name ?? ""}
-      data-mime={props.mime ?? ""}
-      data-size={String(props.size)}
-      data-lang={props.lang}
-    />
+vi.mock("../MessageAttachments", () => ({
+  MessageAttachments: ({ message, mine }: { message: ChatMessage; mine: boolean }) => (
+    <div data-testid="attachments" data-message={message.id} data-mine={String(mine)} />
   ),
 }));
 
-import { MessageBubble, type MessageBubbleProps, type ReactorProfile } from "../MessageBubble";
+import type { ReactorProfile } from "@/lib/chat/thread";
+import type { ChatMessage } from "@/lib/chat/types";
+import { MessageBubble, type MessageBubbleProps } from "../MessageBubble";
 
 const t = chatPl.chat;
 const BODY = "Zdanie testowe o niczym";
@@ -109,11 +57,11 @@ function renderBubble(overrides: Partial<MessageBubbleProps> = {}) {
   return { ...view, props };
 }
 
-/** Korzeń dymka - niesie kierunek (`flex-row-reverse`) i przygaszenie wysyłki. */
-function rootOf(container: HTMLElement): Element {
-  const root = container.firstElementChild;
-  if (!root) throw new Error("test: dymek nie wyrenderował korzenia");
-  return root;
+/** Powierzchnia dymka: kolor, promień i marker, od którego rusza lot wiadomości. */
+function surface(container: HTMLElement): HTMLElement {
+  const found = container.querySelector<HTMLElement>("[data-chat-bubble]");
+  if (!found) throw new Error("test: brak dymka");
+  return found;
 }
 
 /** Prawy przycisk myszy na treści dymka - zdarzenie bąbelkuje do wyzwalacza. */
@@ -124,6 +72,11 @@ function openContextMenu(target: Element): HTMLElement {
 
 function menuItem(name: string): HTMLElement {
   return screen.getByRole("menuitem", { name });
+}
+
+/** Nazwa cytatu to polecenie, autor i treść; szukamy po samym poleceniu. */
+function quote(): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${t.jumpToReplied}`) });
 }
 
 /** Etykieta chipa reakcji składa się z tytułu, listy osób i podpowiedzi. */
@@ -161,43 +114,39 @@ afterEach(() => {
 });
 
 describe("kierunek dymka i własność wiadomości", () => {
-  it("własna wiadomość idzie w prawo i daje usuwanie", () => {
-    const { container } = renderBubble({ mine: true, message: chatMessage({ body: BODY }) });
-    expect(rootOf(container).className).toContain("flex-row-reverse");
-    expect(screen.getByRole("button", { name: t.deleteMessage })).toBeTruthy();
+  it("własna wiadomość stoi po prawej w kolorze motywu i daje się usunąć", () => {
+    const { container, props } = renderBubble({ mine: true });
+    expect(container.firstElementChild).toHaveClass("items-end");
+    expect(surface(container).className).toContain("--chat-user-from");
+    openContextMenu(screen.getByText(BODY));
+    fireEvent.click(menuItem(t.deleteMessage));
+    expect(props.onDelete).toHaveBeenCalledWith(props.message);
   });
 
-  it("cudza wiadomość idzie w lewo i NIE ma czym usuwać cudzej treści", () => {
+  it("cudza wiadomość stoi po lewej na neutralnej powierzchni i NIE ma czym jej usunąć", () => {
     const { container } = renderBubble({ mine: false });
-    expect(rootOf(container).className).not.toContain("flex-row-reverse");
-    expect(screen.queryByRole("button", { name: t.deleteMessage })).toBeNull();
+    expect(container.firstElementChild).toHaveClass("items-start");
+    expect(surface(container).className).toContain("--chat-peer-surface");
+    openContextMenu(screen.getByText(BODY));
+    expect(screen.queryByRole("menuitem", { name: t.deleteMessage })).toBeNull();
   });
 
-  it("usunięcie woła handler z TĄ wiadomością, nie z identyfikatorem", () => {
-    const message = chatMessage({ id: "msg-do-usuniecia", body: BODY });
-    const { props } = renderBubble({ mine: true, message });
-    fireEvent.click(screen.getByRole("button", { name: t.deleteMessage }));
-    expect(props.onDelete).toHaveBeenCalledWith(message);
+  it("dymek w środku serii zwęża wspólne narożniki po SWOJEJ stronie", () => {
+    const middle = { groupStart: false, groupEnd: false };
+    const own = renderBubble({ mine: true, ...middle });
+    expect(surface(own.container)).toHaveClass("rounded-[16px]", "rounded-tr-[5px]");
+    expect(surface(own.container)).toHaveClass("rounded-br-[5px]");
+    expect(surface(own.container).className).not.toMatch(/rounded-[tb]l-/);
+    own.unmount();
+
+    const theirs = renderBubble({ mine: false, ...middle });
+    expect(surface(theirs.container)).toHaveClass("rounded-tl-[5px]", "rounded-bl-[5px]");
+    expect(surface(theirs.container).className).not.toMatch(/rounded-[tb]r-/);
   });
 
-  it("dymek w środku serii tępi wspólną krawędź po SWOJEJ stronie", () => {
-    // Zaokrąglenie 3px na sklejonej krawędzi to jedyny sygnał, że wiadomości
-    // są jednym blokiem tej samej osoby.
-    const mineView = renderBubble({
-      mine: true,
-      groupStart: false,
-      groupEnd: false,
-      message: chatMessage({ body: BODY }),
-    });
-    const mineBubble = screen.getByText(BODY).parentElement;
-    expect(mineBubble?.className).toContain("rounded-tr-[3px]");
-    expect(mineBubble?.className).toContain("rounded-br-[3px]");
-    mineView.unmount();
-
-    renderBubble({ mine: false, groupStart: false, groupEnd: false });
-    const theirBubble = screen.getByText(BODY).parentElement;
-    expect(theirBubble?.className).toContain("rounded-tl-[3px]");
-    expect(theirBubble?.className).toContain("rounded-bl-[3px]");
+  it("pojedyncza wiadomość ma wszystkie narożniki pełne", () => {
+    const { container } = renderBubble({ mine: true });
+    expect(surface(container).className).not.toContain("[5px]");
   });
 });
 
@@ -214,55 +163,47 @@ describe("potwierdzenia odbioru", () => {
     expect(screen.getByLabelText(t.receipt[state])).toBeTruthy();
   });
 
-  it("każdy stan ma INNĄ ikonę, a przeczytane dokłada kolor marki", () => {
-    const iconClasses = new Map<ReceiptState, string>();
+  it("potwierdzenie to opisany obraz, a kolejne stany nie zmieniają jego miejsca", () => {
+    const drawings = new Map<ReceiptState, string>();
+    const boxes = new Set<string>();
     for (const { state, over } of cases) {
       const view = renderBubble({ mine: true, ...over });
-      const icon = screen.getByLabelText(t.receipt[state]).querySelector("svg");
-      if (!icon) throw new Error(`test: potwierdzenie ${state} bez ikony`);
-      iconClasses.set(state, icon.getAttribute("class") ?? "");
-      const style = icon.getAttribute("style") ?? "";
-      if (state === "read") expect(style).toContain("--chat-user-tick-read");
-      else expect(style).not.toContain("--chat-user-tick-read");
+      const mark = screen.getByRole("img", { name: t.receipt[state] });
+      drawings.set(state, mark.innerHTML);
+      boxes.add(mark.className);
+      expect((mark.getAttribute("style") ?? "").includes("--chat-user-tick-read")).toBe(
+        state === "read",
+      );
       view.unmount();
     }
-    // Dostarczone i przeczytane mają tę samą podwójną fajkę - różni je kolor,
-    // sprawdzony wyżej. Wysyłanie, wysłane i dostarczone MUSZĄ się różnić.
-    const distinct = new Set([
-      iconClasses.get("pending"),
-      iconClasses.get("sent"),
-      iconClasses.get("delivered"),
-    ]);
-    expect(distinct.size).toBe(3);
+    // Ta sama szerokość w każdym stanie: przejście zegar -> fajka nie rusza tekstu.
+    expect(boxes.size).toBe(1);
+    // Stan widać z samego rysunku, nie tylko z koloru.
+    expect(new Set(drawings.values()).size).toBe(4);
   });
 
-  it("godzina i „przekazano” na dymku biorą kolor tekstu dymka, nie szarość strony", () => {
-    // Motyw witryny koloruje `p` wprost: bez własnego koloru godzina w ciemnym
-    // motywie była jasnoszara na pomarańczowym tle.
-    renderBubble({ mine: true, message: chatMessage({ body: BODY, forwarded: true }) });
-    const time = screen.getByText(clockTime(BASE_ISO, "pl")).closest("p");
-    const forwarded = screen.getByText(t.forward.tag);
-    for (const line of [time, forwarded]) {
-      expect(line?.getAttribute("style")).toContain("--chat-user-foreground");
-      expect(line?.className).not.toContain("text-muted-foreground");
-      expect(line?.className).not.toContain("opacity-90");
-    }
+  it("godzina i „przekazano” na własnym dymku biorą kolor jego tekstu, nie szarość strony", () => {
+    // Motyw witryny koloruje `p` wprost, więc na dymku nie może stać żaden akapit.
+    const { container } = renderBubble({
+      mine: true,
+      message: chatMessage({ body: BODY, forwarded: true }),
+    });
+    const bubble = surface(container);
+    expect(bubble.className).toContain("--chat-user-foreground");
+    expect(bubble.querySelector("p, .text-muted-foreground")).toBeNull();
+    expect(within(bubble).getByText(clockTime(BASE_ISO, "pl"))).toBeTruthy();
+    expect(within(bubble).getByText(t.forward.tag)).toBeTruthy();
   });
 
-  it("poza pomarańczowym dymkiem fajka bierze kolor dla neutralnej powierzchni", () => {
-    // Stopka zdjęcia bez podpisu i samych emoji leży wprost na tle rozmowy.
-    for (const message of [
-      chatMessage({ kind: "image", body: null, attachment_path: `${CHAT_IDS.tenant}/foto.png` }),
-      chatMessage({ body: "👍" }),
-    ]) {
-      const view = renderBubble({ mine: true, message, peerLastReadAt: isoOffset(1) });
-      const style = screen
-        .getByLabelText(t.receipt.read)
-        .querySelector("svg")
-        ?.getAttribute("style");
-      expect(style).toContain("--chat-tick-read-surface");
-      view.unmount();
-    }
+  it("godzina samych emotek stoi na neutralnej powierzchni i stamtąd bierze kolory", () => {
+    renderBubble({
+      mine: true,
+      message: chatMessage({ body: "👍" }),
+      peerLastReadAt: isoOffset(1),
+    });
+    const mark = screen.getByRole("img", { name: t.receipt.read });
+    expect(mark.getAttribute("style")).toContain("--chat-tick-read-surface");
+    expect(mark.parentElement).toHaveClass("text-muted-foreground");
   });
 
   it("cudza wiadomość NIE pokazuje potwierdzeń (to stan mojego odczytu)", () => {
@@ -282,10 +223,12 @@ describe("potwierdzenia odbioru", () => {
     expect(screen.queryByLabelText(t.receipt.sent)).toBeNull();
   });
 
-  it("nieudana wysyłka nie udaje wysłanej - zostaje przy zegarku", () => {
+  it("nieudana wysyłka nie udaje ani wysłanej, ani wysyłanej", () => {
     renderBubble({ mine: true, message: chatMessage({ body: BODY, failed: true }) });
-    expect(screen.getByLabelText(t.receipt.pending)).toBeTruthy();
-    expect(screen.queryByLabelText(t.receipt.sent)).toBeNull();
+    for (const state of ["pending", "sent"] as const) {
+      expect(screen.queryByLabelText(t.receipt[state])).toBeNull();
+    }
+    expect(screen.getByText(t.sendFailed)).toBeTruthy();
   });
 });
 
@@ -360,7 +303,7 @@ it("cytat, reakcje i ponowienie wysyłki mają pod palcem 44 px", () => {
     onRetryFailed: vi.fn(),
     onDiscardFailed: vi.fn(),
   });
-  expect(screen.getByRole("button", { name: t.jumpToReplied })).toBeInTheDocument();
+  expect(quote()).toBeInTheDocument();
   expect(smallTouchTargets(container)).toEqual([]);
   cleanup();
 
@@ -375,21 +318,16 @@ describe("cytat odpowiedzi", () => {
     const repliedMessage = chatMessage({ id: "msg-oryginal", body: "Pytanie o termin" });
     renderBubble({ repliedMessage, repliedAuthorName: "Zofia Testowa", onJumpToReply });
 
-    fireEvent.click(screen.getByRole("button", { name: t.jumpToReplied }));
+    fireEvent.click(quote());
     expect(onJumpToReply).toHaveBeenCalledWith("msg-oryginal");
   });
 
-  it("REGRESJA: pole dotyku cytatu nie zabiera góry dymka", () => {
+  it("nazwa cytatu mówi, dokąd prowadzi: autor i treść oryginału", () => {
     renderBubble({
       repliedMessage: chatMessage({ id: "msg-oryginal", body: "Pytanie o termin" }),
-      onJumpToReply: vi.fn(),
+      repliedAuthorName: "Zofia Testowa",
     });
-    // 40 px przycisku i po 2 px zapasu: tyle ma odstęp nad dymkiem.
-    expect(screen.getByRole("button", { name: t.jumpToReplied })).toHaveClass(
-      "pointer-coarse:min-h-10",
-      "pointer-coarse:after:-inset-y-0.5",
-      "mb-0.5",
-    );
+    expect(quote()).toHaveAccessibleName(`${t.jumpToReplied}: Zofia Testowa, Pytanie o termin`);
   });
 
   it("cytat pokazuje autora i treść oryginału", () => {
@@ -422,6 +360,20 @@ describe("cytat odpowiedzi", () => {
     expect(screen.getByText(t.photo)).toBeTruthy();
   });
 
+  it("cytat głosówki nazywa ją wiadomością głosową, a nie plikiem", () => {
+    renderBubble({
+      repliedMessage: chatMessage({
+        id: "msg-glos",
+        kind: "audio",
+        body: null,
+        attachment_name: "nagranie.webm",
+      }),
+      repliedAuthorName: "Zofia Testowa",
+    });
+    expect(screen.getByText(t.voice.message)).toBeTruthy();
+    expect(screen.queryByText("nagranie.webm")).toBeNull();
+  });
+
   it("cytat pliku bez podpisu nazywa rodzaj", () => {
     renderBubble({
       repliedMessage: chatMessage({ id: "msg-plik", kind: "file", body: null }),
@@ -435,96 +387,59 @@ describe("cytat odpowiedzi", () => {
       repliedMessage: chatMessage({ id: "msg-oryginal", body: "Pytanie o termin" }),
       repliedAuthorName: undefined,
     });
-    expect(() =>
-      fireEvent.click(screen.getByRole("button", { name: t.jumpToReplied })),
-    ).not.toThrow();
+    expect(() => fireEvent.click(quote())).not.toThrow();
   });
 
   it("wiadomość bez odpowiedzi nie dokłada przycisku skoku", () => {
     renderBubble();
-    expect(screen.queryByRole("button", { name: t.jumpToReplied })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(t.jumpToReplied) })).toBeNull();
   });
 });
 
 describe("załączniki", () => {
-  it("zdjęcie trafia do atomu obrazu ze ścieżką i nazwą", () => {
-    renderBubble({
+  it.each(["image", "audio", "file"])("%s stoi w dymku razem z godziną", (kind) => {
+    const { container } = renderBubble({
       mine: true,
-      message: chatMessage({
-        kind: "image",
-        body: null,
-        attachment_path: `${CHAT_IDS.tenant}/foto.png`,
-        attachment_name: "foto.png",
-      }),
+      message: chatMessage({ id: "msg-plik", kind, body: null }),
     });
-    const atom = screen.getByTestId("attachment-image");
-    expect(atom.getAttribute("data-path")).toBe(`${CHAT_IDS.tenant}/foto.png`);
-    expect(atom.getAttribute("data-name")).toBe("foto.png");
-    expect(atom.getAttribute("data-mine")).toBe("true");
+    const atom = within(surface(container)).getByTestId("attachments");
+    expect(atom.dataset).toMatchObject({ message: "msg-plik", mine: "true" });
+    expect(within(surface(container)).getByText(clockTime(BASE_ISO, "pl"))).toBeTruthy();
   });
 
-  it("nagranie głosowe trafia do odtwarzacza z długością", () => {
-    renderBubble({
-      message: chatMessage({
-        kind: "audio",
-        body: null,
-        attachment_path: `${CHAT_IDS.tenant}/nagranie.webm`,
-        attachment_duration: 12,
-      }),
-    });
-    expect(screen.getByTestId("attachment-audio").getAttribute("data-duration")).toBe("12");
+  it("wiadomość tekstowa nie montuje załączników", () => {
+    renderBubble();
+    expect(screen.queryByTestId("attachments")).toBeNull();
   });
 
-  it("dokument trafia do kafla pliku z MIME, rozmiarem i językiem formatowania", () => {
-    renderBubble({
-      lang: "en",
-      message: chatMessage({
-        kind: "file",
-        body: null,
-        attachment_path: `${CHAT_IDS.tenant}/raport.pdf`,
-        attachment_name: "raport.pdf",
-        attachment_mime: "application/pdf",
-        attachment_size: 2048,
-      }),
+  it("podpis stoi w tym samym dymku co zdjęcie, z jedną godziną", () => {
+    const { container } = renderBubble({
+      message: chatMessage({ kind: "image", body: "Podpis pod zdjęciem" }),
     });
-    const atom = screen.getByTestId("attachment-file");
-    expect(atom.getAttribute("data-mime")).toBe("application/pdf");
-    expect(atom.getAttribute("data-size")).toBe("2048");
-    expect(atom.getAttribute("data-lang")).toBe("en");
+    expect(within(surface(container)).getByText("Podpis pod zdjęciem")).toBeTruthy();
+    expect(screen.getAllByText(clockTime(BASE_ISO, "pl"))).toHaveLength(1);
   });
 
-  it("wiersz z rodzajem załącznika BEZ ścieżki pokazuje sam podpis", () => {
-    // Nieudane przesyłanie zostawia `kind: image` bez `attachment_path`.
-    // Połamany obrazek byłby gorszy niż sam tekst.
-    renderBubble({
-      message: chatMessage({ kind: "image", body: "Podpis pod zdjęciem", attachment_path: null }),
+  it("podpis i cytat łamią się do szerokości zdjęcia, zamiast rozpychać dymek", () => {
+    const { container } = renderBubble({
+      message: chatMessage({ kind: "image", body: "Długi podpis pod zdjęciem" }),
+      repliedMessage: chatMessage({ id: "cytowana", body: "Długi cytat" }),
     });
-    expect(screen.queryByTestId("attachment-image")).toBeNull();
-    expect(screen.getByText("Podpis pod zdjęciem")).toBeTruthy();
+    expect(container.querySelector("[data-bubble-text]")).toHaveClass("w-0", "min-w-full");
+    expect(quote()).toHaveClass("w-0", "min-w-full");
+    cleanup();
+
+    const text = renderBubble();
+    expect(text.container.querySelector("[data-bubble-text]")).not.toHaveClass("w-0");
   });
 
-  it("załącznik bez podpisu ma samą stopkę, bez pustego dymka", () => {
-    renderBubble({
-      message: chatMessage({
-        kind: "image",
-        body: "   ",
-        attachment_path: `${CHAT_IDS.tenant}/foto.png`,
-      }),
-    });
-    expect(screen.getByTestId("attachment-image")).toBeTruthy();
-    expect(screen.getByText(clockTime(BASE_ISO, "pl"))).toBeTruthy();
-    expect(screen.queryByText("   ")).toBeNull();
+  it("podpis z samych spacji nie zostawia pustej linii", () => {
+    const { container } = renderBubble({ message: chatMessage({ kind: "image", body: "   " }) });
+    expect(container.querySelector("[data-bubble-text]")).toBeNull();
   });
 
   it("przekazany załącznik też nosi znacznik przekazania", () => {
-    renderBubble({
-      message: chatMessage({
-        kind: "file",
-        body: null,
-        forwarded: true,
-        attachment_path: `${CHAT_IDS.tenant}/raport.pdf`,
-      }),
-    });
+    renderBubble({ message: chatMessage({ kind: "file", body: null, forwarded: true }) });
     expect(screen.getByText(t.forward.tag)).toBeTruthy();
   });
 });
@@ -557,25 +472,40 @@ describe("adresy w treści", () => {
   });
 });
 
-describe("wiadomość z samych emoji", () => {
-  it("emoji renderuje się powiększone i BEZ dymka", () => {
-    const { container } = renderBubble({ message: chatMessage({ body: "🎉" }) });
-    const enlarged = screen.getByText("🎉");
-    expect(enlarged.className).toContain("text-[2rem]");
-    expect(enlarged.getAttribute("title")).toBe(clockTime(BASE_ISO, "pl"));
-    // Brak tła dymka - to cały sens powiększenia.
-    expect(container.querySelector(".bg-card")).toBeNull();
+describe("wiadomość z samych emotek", () => {
+  const sizeOf = (body: string): string => {
+    const view = renderBubble({ message: chatMessage({ body }) });
+    const size = /text-\[([\d.]+)rem\]/.exec(screen.getByText(body).className)?.[1] ?? "";
+    view.unmount();
+    return size;
+  };
+
+  it("stoi bez dymka, tym większa, im mniej emotek", () => {
+    const { container, unmount } = renderBubble({ message: chatMessage({ body: "🎉" }) });
+    expect(surface(container).className).not.toMatch(/--chat-(user|peer)-/);
+    unmount();
+    const [one, five, eight] = ["🎉", "🎉🎉🎉🎉🎉", "🎉🎉🎉🎉🎉🎉🎉🎉"].map(
+      (body) => +sizeOf(body),
+    );
+    expect(one).toBeGreaterThan(five);
+    expect(five).toBeGreaterThan(eight);
   });
 
-  it("emoji z tekstem zostaje zwykłą wiadomością w dymku", () => {
+  it("emotka z tekstem zostaje zwykłą wiadomością w dymku", () => {
     const { container } = renderBubble({ message: chatMessage({ body: "🎉 gratulacje" }) });
-    expect(screen.getByText("🎉 gratulacje").className).not.toContain("text-[2rem]");
-    expect(container.querySelector(".bg-card")).not.toBeNull();
+    expect(surface(container).className).toContain("--chat-peer-surface");
+    expect(screen.getByText("🎉 gratulacje").className).not.toContain("rem]");
   });
 
-  it("emoji przekazane nadal nosi znacznik przekazania", () => {
-    renderBubble({ message: chatMessage({ body: "🎉", forwarded: true }) });
-    expect(screen.getByText(t.forward.tag)).toBeTruthy();
+  it("przekazana albo z cytatem wraca do dymka, bo znacznik potrzebuje powierzchni", () => {
+    for (const over of [
+      { message: chatMessage({ body: "🎉", forwarded: true }) },
+      { message: chatMessage({ body: "🎉" }), repliedMessage: chatMessage({ id: "m-0" }) },
+    ]) {
+      const { container, unmount } = renderBubble(over);
+      expect(surface(container).className).toContain("--chat-peer-surface");
+      unmount();
+    }
   });
 });
 
@@ -599,11 +529,11 @@ describe("reakcje", () => {
     expect(container.querySelector("[data-emoji]")).toBeNull();
   });
 
-  it("chipy grupują po emoji i liczą osoby", () => {
+  it("chipy grupują po emotce, a liczba pojawia się od dwóch osób", () => {
     const { container } = renderBubble({ reactions: mixed, reactorProfiles: profiles });
     expect(container.querySelectorAll("[data-emoji]")).toHaveLength(2);
     expect(chip("👍").textContent).toContain("2");
-    expect(chip("❤️").textContent).toContain("1");
+    expect(chip("❤️").textContent).toBe("❤️");
   });
 
   it("własna reakcja jest ogłoszona jako wciśnięta, cudza nie", () => {
@@ -641,12 +571,11 @@ describe("reakcje", () => {
     expect(own).toContain(t.reactions.removeHint);
   });
 
-  it("tooltip wymienia reagujących: avatar z URL, inicjał bez avatara, „Ty” dla siebie", () => {
+  it("tooltip wymienia reagujących z nazwy, a inicjał jest dekoracją", () => {
     renderBubble({
       reactions: [
         reactionRow({ id: "rx-1", user_id: CHAT_IDS.peer, emoji: "👍" }),
-        reactionRow({ id: "rx-2", user_id: CHAT_IDS.peerTwo, emoji: "👍" }),
-        reactionRow({ id: "rx-3", user_id: CHAT_IDS.me, emoji: "👍" }),
+        reactionRow({ id: "rx-2", user_id: CHAT_IDS.me, emoji: "👍" }),
       ],
       reactorProfiles: profiles,
     });
@@ -654,19 +583,13 @@ describe("reakcje", () => {
 
     const tip = screen.getByRole("tooltip");
     expect(within(tip).getByText(t.reactions.tooltip)).toBeTruthy();
-    expect(within(tip).getByText("Zofia Testowa")).toBeTruthy();
-    expect(within(tip).getByText(t.reactions.you)).toBeTruthy();
-    // Jan ma avatar - obraz jest dekoracją, znaczenie niesie tekst obok.
-    const avatar = tip.querySelector("img");
-    expect(avatar?.getAttribute("src")).toBe("https://example.org/jan.png");
-    expect(avatar?.getAttribute("aria-hidden")).toBe("true");
-    // Zofia nie ma avatara - zostaje inicjał.
-    expect(within(tip).getByText("Z")).toBeTruthy();
-    // Ja też nie mam profilu w mapie - inicjał liczy się z etykiety „Ty".
-    expect(within(tip).getByText(initialOf(t.reactions.you))).toBeTruthy();
+    for (const name of ["Zofia Testowa", t.reactions.you]) {
+      expect(within(tip).getByText(name)).toBeTruthy();
+      expect(within(tip).getByText(initialOf(name)).closest('[aria-hidden="true"]')).toBeTruthy();
+    }
   });
 
-  it("reagujący bez profilu jest „Ktoś”, a profil z pustą nazwą daje znak zapytania", () => {
+  it("reagujący bez profilu albo z pustą nazwą jest „Ktoś”", () => {
     renderBubble({
       reactions: [
         reactionRow({ id: "rx-1", user_id: CHAT_IDS.peer, emoji: "👍" }),
@@ -682,46 +605,34 @@ describe("reakcje", () => {
     fireEvent.focus(chip("👍"));
     const tip = screen.getByRole("tooltip");
     expect(within(tip).getAllByText(t.reactions.someone)).toHaveLength(2);
-    // Profil z pustą nazwą: brak inicjału do pokazania.
-    expect(within(tip).getByText("?")).toBeTruthy();
-    // Brak profilu: inicjał liczy się z wyświetlanej etykiety („Ktoś").
-    expect(within(tip).getByText(initialOf(t.reactions.someone))).toBeTruthy();
-  });
-});
-
-describe("gwiazdka", () => {
-  it("bez handlera gwiazdki nie ma czym oznaczać", () => {
-    renderBubble();
-    expect(screen.queryByRole("button", { name: t.star.add })).toBeNull();
-    expect(screen.queryByRole("button", { name: t.star.remove })).toBeNull();
-  });
-
-  it("nieoznaczona wiadomość proponuje dodanie i ogłasza stan", () => {
-    const onToggleStar = vi.fn();
-    const { props } = renderBubble({ onToggleStar, starred: false });
-    const button = screen.getByRole("button", { name: t.star.add });
-    expect(button.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(button);
-    expect(onToggleStar).toHaveBeenCalledWith(props.message, false);
-  });
-
-  it("oznaczona wiadomość proponuje zdjęcie gwiazdki", () => {
-    const onToggleStar = vi.fn();
-    const { props } = renderBubble({ onToggleStar, starred: true });
-    const button = screen.getByRole("button", { name: t.star.remove });
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(button);
-    expect(onToggleStar).toHaveBeenCalledWith(props.message, true);
   });
 });
 
 describe("wysyłka w toku i nieudana", () => {
-  it("wiadomość w locie jest przygaszona i nie daje akcji ani menu", () => {
-    const { container } = renderBubble({
+  it("potwierdzenie wysyłki nie wymienia dymka, więc lot nie urywa się w połowie", () => {
+    const props = bubbleProps({
       mine: true,
       message: chatMessage({ body: BODY, pending: true }),
     });
-    expect(rootOf(container).className).toContain("opacity-60");
+    const view = render(<MessageBubble {...props} />, { wrapper: TooltipProvider });
+    const before = surface(view.container);
+    view.rerender(<MessageBubble {...props} message={{ ...props.message, pending: false }} />);
+    expect(surface(view.container)).toBe(before);
+  });
+
+  it("wiadomość w locie wygląda jak wysłana, ale nie daje akcji ani menu", () => {
+    const { container, unmount } = renderBubble({
+      mine: true,
+      message: chatMessage({ body: BODY, pending: true }),
+    });
+    const inFlight = surface(container).className;
+    unmount();
+    // Przygaszenie dawało błysk przy każdym „Wyślij"; stan mówi zegar w stopce.
+    const sent = renderBubble({ mine: true });
+    expect(surface(sent.container).className).toBe(inFlight);
+    sent.unmount();
+
+    renderBubble({ mine: true, message: chatMessage({ body: BODY, pending: true }) });
     expect(screen.queryByRole("button", { name: t.reply })).toBeNull();
     expect(screen.queryByRole("button", { name: t.react })).toBeNull();
 
@@ -756,24 +667,6 @@ describe("wysyłka w toku i nieudana", () => {
   });
 });
 
-describe("powierzchnia stuknięcia", () => {
-  it("znacznik `data-chat-bubble` nosi tylko dymek, na którym wolno działać", () => {
-    const view = renderBubble();
-    expect(screen.getByText(BODY).closest("[data-chat-bubble]")).not.toBeNull();
-    view.unmount();
-
-    for (const message of [
-      chatMessage({ body: BODY, pending: true }),
-      chatMessage({ body: BODY, failed: true }),
-      chatMessage({ body: BODY, deleted_at: isoOffset(1) }),
-    ]) {
-      const { container, unmount } = renderBubble({ mine: true, message });
-      expect(container.querySelector("[data-chat-bubble]")).toBeNull();
-      unmount();
-    }
-  });
-});
-
 describe("rząd akcji przy dymku", () => {
   it("odpowiedź woła handler z wiadomością", () => {
     const { props } = renderBubble();
@@ -781,37 +674,28 @@ describe("rząd akcji przy dymku", () => {
     expect(props.onReply).toHaveBeenCalledWith(props.message);
   });
 
-  it("edycja jest dostępna TYLKO w oknie edycji własnej wiadomości", () => {
-    const view = renderBubble({ mine: true, editable: false });
-    expect(screen.queryByRole("button", { name: t.editMessage })).toBeNull();
-    view.unmount();
-
-    const { props } = renderBubble({ mine: true, editable: true });
-    fireEvent.click(screen.getByRole("button", { name: t.editMessage }));
-    expect(props.onEdit).toHaveBeenCalledWith(props.message);
+  it("reszta działań jest w menu: „Działania wiadomości” otwiera to samo, co prawy przycisk", () => {
+    renderBubble({ mine: true, editable: true, onToggleStar: vi.fn(), onForward: vi.fn() });
+    const more = screen.getByRole("button", { name: t.messageActions });
+    expect(more).toHaveAttribute("aria-haspopup", "menu");
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      t.react,
+      t.reply,
+      t.copyMessage,
+      t.star.add,
+      t.forward.action,
+      t.editMessage,
+      t.deleteMessage,
+    ]);
   });
 
-  it("przekazywanie dotyczy tylko tekstu - załącznika nie da się przekazać", () => {
-    const onForward = vi.fn();
-    const view = renderBubble({ onForward });
-    fireEvent.click(screen.getByRole("button", { name: t.forward.action }));
-    expect(onForward).toHaveBeenCalledTimes(1);
-    view.unmount();
-
-    renderBubble({
-      onForward,
-      message: chatMessage({
-        kind: "image",
-        body: null,
-        attachment_path: `${CHAT_IDS.tenant}/foto.png`,
-      }),
-    });
-    expect(screen.queryByRole("button", { name: t.forward.action })).toBeNull();
-  });
-
-  it("bez handlera przekazywania nie ma przycisku przekazywania", () => {
-    renderBubble();
-    expect(screen.queryByRole("button", { name: t.forward.action })).toBeNull();
+  it("w zablokowanej rozmowie nie ma na co odpowiedzieć", () => {
+    renderBubble({ onReply: undefined });
+    expect(screen.queryByRole("button", { name: t.reply })).toBeNull();
+    openContextMenu(screen.getByText(BODY));
+    expect(screen.queryByRole("menuitem", { name: t.reply })).toBeNull();
   });
 
   it("pasek szybkich reakcji wysyła emoji i zamyka się po wyborze", () => {
@@ -842,6 +726,23 @@ describe("menu kontekstowe", () => {
     expect(props.onReply).toHaveBeenCalledWith(props.message);
   });
 
+  it("edycja z menu zostawia ognisko w polu wiadomości, a nie na przycisku menu", async () => {
+    const field = document.body.appendChild(document.createElement("textarea"));
+    // Pole bierze ognisko klatkę później, jak w kompozytorze.
+    renderBubble({
+      mine: true,
+      editable: true,
+      onEdit: () => requestAnimationFrame(() => field.focus()),
+    });
+    screen.getAllByRole("button")[0]!.focus();
+    openContextMenu(screen.getByText(BODY));
+    fireEvent.click(menuItem(t.editMessage));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(field).toHaveFocus();
+    field.remove();
+  });
+
   it("kopiowanie wkłada treść do schowka", () => {
     renderBubble();
     openContextMenu(screen.getByText(BODY));
@@ -849,27 +750,21 @@ describe("menu kontekstowe", () => {
     expect(clipboardWrite).toHaveBeenCalledWith(BODY);
   });
 
-  it("kopiowanie jest WYŁĄCZONE dla wiadomości bez treści", () => {
-    renderBubble({
-      message: chatMessage({
-        kind: "image",
-        body: null,
-        attachment_path: `${CHAT_IDS.tenant}/foto.png`,
-      }),
-    });
-    openContextMenu(screen.getByTestId("attachment-image"));
-    const copy = menuItem(t.copyMessage);
-    expect(copy.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(copy);
-    expect(clipboardWrite).not.toHaveBeenCalled();
+  it("wiadomość bez treści nie proponuje kopiowania", () => {
+    renderBubble({ message: chatMessage({ kind: "image", body: null }) });
+    openContextMenu(screen.getByTestId("attachments"));
+    expect(screen.queryByRole("menuitem", { name: t.copyMessage })).toBeNull();
   });
 
-  it("gwiazdka w menu woła handler z aktualnym stanem", () => {
+  it.each([
+    { starred: false, label: t.star.add },
+    { starred: true, label: t.star.remove },
+  ])("gwiazdka (jest: $starred) woła handler z aktualnym stanem", ({ starred, label }) => {
     const onToggleStar = vi.fn();
-    const { props } = renderBubble({ onToggleStar, starred: true });
+    const { props } = renderBubble({ onToggleStar, starred });
     openContextMenu(screen.getByText(BODY));
-    fireEvent.click(menuItem(t.star.remove));
-    expect(onToggleStar).toHaveBeenCalledWith(props.message, true);
+    fireEvent.click(menuItem(label));
+    expect(onToggleStar).toHaveBeenCalledWith(props.message, starred);
   });
 
   it("przekazanie w menu jest tylko dla tekstu", () => {
@@ -882,51 +777,14 @@ describe("menu kontekstowe", () => {
 
     renderBubble({
       onForward,
-      message: chatMessage({
-        kind: "file",
-        body: null,
-        attachment_path: `${CHAT_IDS.tenant}/raport.pdf`,
-      }),
+      message: chatMessage({ kind: "file", body: null }),
     });
-    openContextMenu(screen.getByTestId("attachment-file"));
+    openContextMenu(screen.getByTestId("attachments"));
     expect(screen.queryByRole("menuitem", { name: t.forward.action })).toBeNull();
   });
 
-  // STRAŻNIK ZAŁOŻENIA dla testu poniżej. Tamten sprawdza SKUTEK kliknięcia,
-  // ten trzyma osobno samą OBECNOŚĆ pozycji: gdyby „Dodaj reakcję" zniknęła
-  // albo została wyłączona, czerwieni się TU, a nie w teście paska - i wiadomo
-  // od razu, czy pasek się nie otworzył, czy nie było w co kliknąć.
-  it("pozycja „reaguj” JEST w menu i jest klikalna", () => {
-    renderBubble();
-    openContextMenu(screen.getByText(BODY));
-    const item = menuItem(t.react);
-    expect(item.getAttribute("aria-disabled")).not.toBe("true");
-    expect(item.getAttribute("data-disabled")).toBeNull();
-  });
-
-  // DEFEKT NAPRAWIONY. Stał tu jako `it.fails` z adnotacją, że pasek montuje
-  // się i znika w tej samej interakcji (węzeł DODANY i natychmiast USUNIĘTY,
-  // `reactOpen` z powrotem na `false`), a naprawa należy do komponentu.
-  // Naprawa przyszła skądinąd i komponentu nikt nie ruszył: przyczyną był
-  // rozjazd drzewa zależności, nie kompozycja menu z popoverem.
-  //
-  // `@radix-ui/react-focus-scope` trzyma stos aktywnych pułapek fokusu w
-  // zmiennej modułowej (`dist/index.mjs`, `var focusScopesStack = ...`). Drzewo
-  // miało CZTERY kopie tego modułu, czyli cztery niezależne stosy. Menu i
-  // pasek trafiały na różne kopie, więc pułapka menu nie dostawała `pause()`
-  // i przy oddawaniu ogniska odrzucała świeżo otwarty pasek. Dla użytkownika
-  // pozycja menu była MARTWA - klikał i nic się nie działo.
-  //
-  // `overrides` w `package.json` sprowadza `react-focus-scope` do JEDNEJ kopii,
-  // czyli do jednego stosu. Zmierzone na tym samym pliku: przy czterech kopiach
-  // pasek się nie otwierał, przy jednej otwiera się i ten test przechodzi
-  // zwyczajnie.
-  //
-  // KONTRAKT: po wybraniu „Dodaj reakcję" pasek sześciu szybkich reakcji
-  // zostaje OTWARTY - dokładnie tak, jak po kliknięciu ikony uśmiechu w
-  // rzędzie akcji (test wyżej w „rząd akcji przy dymku"). Test jest teraz
-  // strażnikiem warunku „jedna kopia `focus-scope`": zaczerwieni się, gdy
-  // drzewo znów rozjedzie się na dwie.
+  // Strażnik jednej kopii `@radix-ui/react-focus-scope`: przy kilku kopiach pułapka
+  // menu odrzucała świeżo otwarty pasek reakcji i pozycja była martwa.
   it("pozycja „reaguj” otwiera pasek szybkich reakcji", () => {
     renderBubble();
     openContextMenu(screen.getByText(BODY));
@@ -989,19 +847,13 @@ describe("menu kontekstowe", () => {
 });
 
 describe("zgłoszenie wiadomości", () => {
-  const reportButton = () => screen.queryByRole("button", { name: t.reportMessage });
-
-  it("na cudzej wiadomości stoi w rzędzie i w menu, i oddaje TĘ wiadomość", () => {
+  it("na cudzej wiadomości stoi w menu i oddaje TĘ wiadomość", () => {
     const message = chatMessage({ id: "msg-zla", body: BODY });
     const onReport = vi.fn();
     renderBubble({ message, onReport });
-
-    fireEvent.click(reportButton() as HTMLElement);
-    expect(onReport).toHaveBeenLastCalledWith(message);
-
     openContextMenu(screen.getByText(BODY));
     fireEvent.click(menuItem(t.reportMessage));
-    expect(onReport).toHaveBeenCalledTimes(2);
+    expect(onReport).toHaveBeenCalledWith(message);
   });
 
   it.each<[string, Partial<MessageBubbleProps>]>([
@@ -1010,13 +862,8 @@ describe("zgłoszenie wiadomości", () => {
     ["nieudana", { message: chatMessage({ body: BODY, failed: true }) }],
     ["bez handlera", { onReport: undefined }],
   ])("%s wiadomość nie ma czym się zgłosić", (_label, over) => {
-    renderBubble({ onReport: vi.fn(), ...over });
-    expect(reportButton()).toBeNull();
-  });
-
-  it("własna wiadomość nie ma tej pozycji także w menu", () => {
-    renderBubble({ mine: true, onReport: vi.fn() });
-    openContextMenu(screen.getByText(BODY));
+    const { container } = renderBubble({ onReport: vi.fn(), ...over });
+    fireEvent.contextMenu(surface(container));
     expect(screen.queryByRole("menuitem", { name: t.reportMessage })).toBeNull();
   });
 });
@@ -1031,7 +878,7 @@ describe("wzmianki członków kręgu", () => {
     expect(mark()?.textContent).toBe("@Anna Testowa");
     cleanup();
     renderBubble({
-      message: chatMessage({ kind: "image", body: RAW, attachment_path: "t/foto.png" }),
+      message: chatMessage({ kind: "image", body: RAW }),
       mentionNames,
     });
     expect(mark()?.textContent).toBe("@Anna Testowa");

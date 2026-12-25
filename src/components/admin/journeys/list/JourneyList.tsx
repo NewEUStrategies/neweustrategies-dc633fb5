@@ -311,7 +311,7 @@ export function JourneyList({
                     <td className="px-3 py-2 align-top">
                       <span
                         data-status={item.status}
-                        className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium"
+                        className="inline-flex items-center gap-1 rounded-[6px] border border-border px-2 py-0.5 text-[11px] font-medium"
                       >
                         <StatusIcon className="h-3 w-3" aria-hidden="true" />
                         {t(JOURNEY_STATUS_LABEL_KEY[item.status])}

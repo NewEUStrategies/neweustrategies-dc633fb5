@@ -76,7 +76,9 @@ TTL (`expires_at`) i czyszczenie historii per uczestnik (`cleared_before`)
 egzekwowane W POLITYCE, stemplowanie nadawcy przy zapisie, członkowski odczyt
 reakcji kontra właścicielski odczyt gwiazdek, brak ścieżki zapisu dla
 `authenticated` na `conversations`, `conversation_participants` i
-`conversation_nicknames` oraz właścicielski zakres `user_blocks`.
+`conversation_nicknames`, własny wiersz uczestnika jako jedyny widoczny, brak
+dostępu redakcji i administratora do cudzych rozmów oraz właścicielski zakres
+`user_blocks`.
 
 ### Dwa zamki, rozdzielone w asercjach
 

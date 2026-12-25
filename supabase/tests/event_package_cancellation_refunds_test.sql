@@ -1,5 +1,5 @@
 -- pgTAP: oplacone pakiety grupowe przy usuwaniu i odwolaniu wydarzenia
--- (20261224102000_event_package_orders_cancellation_refunds.sql).
+-- (20261225102000_event_package_orders_cancellation_refunds.sql).
 --
 -- CO SPRAWDZA (kazdy punkt oblewa na ciele sprzed migracji):
 --   1. Oplacony pakiet blokuje usuniecie wydarzenia; nieoplacony nie blokuje.

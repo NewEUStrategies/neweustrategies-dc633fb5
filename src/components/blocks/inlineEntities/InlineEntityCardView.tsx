@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-public";
 import { Building2, ExternalLink, Factory, Globe, MapPin, Target, UserRound } from "lucide-react";
 import { Facebook, Instagram, Linkedin, Twitter, Youtube } from "@/lib/lucide-shim";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import {
   countryFlagEmoji,
   inlineEntityDisplayName,
@@ -81,27 +81,19 @@ function ExternalAnchor({ href, children }: { href: string; children: ReactNode 
 }
 
 function CardAvatar({ entity }: { entity: InlineEntity }) {
-  const src = entity.image?.src;
-  if (!src) {
-    return (
-      <span
-        aria-hidden="true"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-[6px] bg-muted text-sm font-semibold text-muted-foreground ring-1 ring-foreground/10"
-      >
-        {inlineEntityInitials(entity)}
-      </span>
-    );
-  }
-  const srcSet = buildAvatarSrcSet(src, CARD_AVATAR_PX);
   return (
-    <img
-      alt=""
+    <PersonPhoto
+      src={entity.image?.src}
+      px={CARD_AVATAR_PX}
       className="size-11 shrink-0 rounded-[6px] object-cover ring-1 ring-foreground/10"
-      decoding="async"
-      height={CARD_AVATAR_PX}
-      src={buildAvatarSrc(src, CARD_AVATAR_PX)}
-      srcSet={srcSet || undefined}
-      width={CARD_AVATAR_PX}
+      fallback={
+        <span
+          aria-hidden="true"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-[6px] bg-muted text-sm font-semibold text-muted-foreground ring-1 ring-foreground/10"
+        >
+          {inlineEntityInitials(entity)}
+        </span>
+      }
     />
   );
 }
@@ -215,7 +207,7 @@ export const InlineEntityCardView = forwardRef<HTMLDivElement, Props>(function I
       {socials.length > 0 ? (
         <div className="mt-3 border-t border-foreground/10 pt-3">
           <p className="sr-only">{t("inlineEntity.socials")}</p>
-          <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+          <ul role="list" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
             {socials.map((network) => {
               const Icon = SOCIAL_ICONS[network];
               const networkName = t(`inlineEntity.networks.${network}`);

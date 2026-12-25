@@ -1,4 +1,4 @@
--- pgTAP: podglad odwolania wydarzenia (20261224102100_event_cancel_preview.sql).
+-- pgTAP: podglad odwolania wydarzenia (20261225102100_event_cancel_preview.sql).
 --
 -- CO SPRAWDZA:
 --   1. Liczby i kwoty osobno dla waluty: wspolna wplata grupy raz, zaksiegowany przelew i pakiet

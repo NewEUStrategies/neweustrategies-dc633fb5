@@ -122,6 +122,7 @@ vi.mock("@/lib/admin/community", () => ({
       status: input.status,
       ends_at: input.ends_at,
       post_id: null,
+      club_thread_id: null,
       created_by: null,
       created_at: "2026-09-01T09:00:00.000Z",
       updated_at: "2026-09-01T09:00:00.000Z",
@@ -144,7 +145,7 @@ vi.mock("sonner", () => ({
   },
 }));
 
-import { parsePollOptions } from "@/lib/pollOptions";
+import { parsePollOptions } from "@/lib/queries/pollOptions";
 import { renderRoute, routeHead } from "@/test/routeHarness";
 import { realT } from "@/test/i18nReal";
 import { axeViolations, summarize } from "@/test/axe";
@@ -170,6 +171,7 @@ function pollRow(over: Partial<PollRow> = {}): PollRow {
     status: "open",
     ends_at: null,
     post_id: null,
+    club_thread_id: null,
     created_by: null,
     created_at: "2026-08-01T09:00:00.000Z",
     updated_at: "2026-08-01T09:00:00.000Z",

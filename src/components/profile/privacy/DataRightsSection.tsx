@@ -22,7 +22,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Download, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { exportMyData } from "@/lib/profile/export.functions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,6 +47,7 @@ export function DataRightsSection() {
   ensureProfileI18n();
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { signOut } = useAuth();
 
   const [exportBusy, setExportBusy] = useState(false);
   const [delPw, setDelPw] = useState("");
@@ -91,7 +92,7 @@ export function DataRightsSection() {
           : t("profile.security.danger.deleted"),
       );
       // Konto już nie istnieje - czyścimy lokalną sesję i wracamy na stronę główną.
-      await supabase.auth.signOut().catch(() => {});
+      await signOut().catch(() => {});
       navigate({ to: "/" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("profile.security.danger.failed"));

@@ -6,12 +6,14 @@
 // (`16rem` -> `17px` psuje typografię całej strony). Oba przypadki mają tu
 // własne asercje, a nie tylko przypadkowe pokrycie linii.
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NumberInput } from "../NumberInput";
 import { StepperInput } from "../StepperInput";
 import { StepperButtons } from "../StepperButtons";
 import { SidesInput } from "../SidesInput";
 import type { BoxSides } from "@/lib/builder/types";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -37,7 +39,7 @@ describe("NumberInput - wpisywanie", () => {
   it("puste pole zapisuje undefined, a nie zero", () => {
     const onChange = vi.fn();
     render(<NumberInput value={10} onChange={onChange} ariaLabel="rozmiar" />);
-    fireEvent.change(screen.getByLabelText("rozmiar"), { target: { value: "" } });
+    enterNumber(screen.getByLabelText("rozmiar"), "");
     // Zero i „brak wartości" to w dokumencie DWA różne stany: 0 znaczy
     // „zeruj odstęp", undefined znaczy „dziedzicz / auto".
     expect(onChange).toHaveBeenLastCalledWith(undefined);
@@ -52,12 +54,26 @@ describe("NumberInput - wpisywanie", () => {
     expect((screen.getByLabelText("rozmiar") as HTMLInputElement).value).toBe("0");
   });
 
-  it("przekazuje zakres i krok do kontrolki", () => {
-    render(<NumberInput value={2} onChange={vi.fn()} min={0} max={5} step={0.5} ariaLabel="r" />);
+  it("podaje zakres czytnikowi ekranu, a krok strzałkom", () => {
+    const onChange = vi.fn();
+    render(<NumberInput value={2} onChange={onChange} min={0} max={5} step={0.5} ariaLabel="r" />);
+    const input = screen.getByRole("spinbutton", { name: "r" });
+    expect(input).toHaveAttribute("aria-valuemin", "0");
+    expect(input).toHaveAttribute("aria-valuemax", "5");
+    expect(input).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith(2.5);
+  });
+
+  it("wartość spoza zakresu domyka dopiero po wyjściu z pola", () => {
+    const onChange = vi.fn();
+    render(<NumberInput value={2} onChange={onChange} min={0} max={5} ariaLabel="r" />);
     const input = screen.getByLabelText("r");
-    expect(input).toHaveAttribute("min", "0");
-    expect(input).toHaveAttribute("max", "5");
-    expect(input).toHaveAttribute("step", "0.5");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "40" } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(5);
   });
 
   it("rysuje sufiks jednostki, gdy podany", () => {
@@ -249,16 +265,62 @@ describe("StepperInput - jednostki", () => {
   it("wyczyszczenie pola zapisuje undefined", () => {
     const onChange = vi.fn();
     render(<StepperInput value="16px" onChange={onChange} />);
-    fireEvent.change(value(), { target: { value: "" } });
+    enterNumber(value(), "");
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
-  it("przepuszcza wpisywanie w trakcie, bez normalizacji", () => {
+  function Host({ initial, ...props }: { initial?: string; min?: number; max?: number }) {
+    const [size, setSize] = useState<string | undefined>(initial);
+    return (
+      <>
+        <StepperInput value={size} onChange={setSize} {...props} />
+        <output>{size ?? "brak"}</output>
+      </>
+    );
+  }
+  const saved = () => screen.getByRole("status").textContent;
+  const type = (text: string) => fireEvent.change(value(), { target: { value: text } });
+
+  it("dokument dostaje długość z jednostką, a pole trzyma to, co wpisano", () => {
+    render(<Host />);
+    type("2");
+    expect([value().value, saved()]).toEqual(["2", "2px"]);
+    type("24");
+    expect([value().value, saved()]).toEqual(["24", "24px"]);
+    fireEvent.blur(value());
+    expect(value().value).toBe("24px");
+  });
+
+  it("liczba bez jednostki zachowuje jednostkę wartości, a wpisana jednostka wygrywa", () => {
+    render(<Host initial="1.5rem" />);
+    enterNumber(value(), "2");
+    expect(saved()).toBe("2rem");
+    enterNumber(value(), "2,5em");
+    expect(saved()).toBe("2.5em");
+  });
+
+  it("wartość spoza zakresu domyka po wyjściu z pola", () => {
+    render(<Host initial="10px" min={8} max={40} />);
+    type("4");
+    expect(saved()).toBe("10px");
+    type("400");
+    fireEvent.keyDown(value(), { key: "Enter" });
+    expect(saved()).toBe("40px");
+  });
+
+  it("strzałka liczy od wpisywanej właśnie wartości", () => {
+    render(<Host initial="1rem" />);
+    type("3");
+    fireEvent.keyDown(value(), { key: "ArrowUp", shiftKey: true });
+    expect([value().value, saved()]).toEqual(["13rem", "13rem"]);
+  });
+
+  it("samo przejście przez pole niczego nie zapisuje", () => {
     const onChange = vi.fn();
-    render(<StepperInput value="" onChange={onChange} />);
-    fireEvent.change(value(), { target: { value: "1.2" } });
-    // Normalizacja w locie („1.2" -> „1.2px") uniemożliwiłaby dopisanie „rem".
-    expect(onChange).toHaveBeenLastCalledWith("1.2");
+    render(<StepperInput value="120ch" onChange={onChange} />);
+    fireEvent.focus(value());
+    fireEvent.blur(value());
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("placeholder: domyślny i własny", () => {
@@ -277,40 +339,37 @@ describe("StepperInput - jednostki", () => {
 });
 
 describe("SidesInput", () => {
-  const cell = (label: string): HTMLInputElement => {
-    const el = document.querySelector<HTMLInputElement>(`input[placeholder="${label}"]`);
-    if (!el) throw new Error(`test: brak pola ${label}`);
-    return el;
-  };
+  const cell = (side: string, unit = "px") =>
+    screen.getByLabelText<HTMLInputElement>(`builder.common.${side} (${unit})`);
 
   it("rysuje cztery strony z jednostką", () => {
     render(<SidesInput value={{ top: 1, right: 2, bottom: 3, left: 4 }} onChange={vi.fn()} />);
-    expect(cell("T").value).toBe("1");
-    expect(cell("R").value).toBe("2");
-    expect(cell("B").value).toBe("3");
-    expect(cell("L").value).toBe("4");
-    expect(screen.getByText("top (px)")).toBeInTheDocument();
+    expect(cell("top").value).toBe("1");
+    expect(cell("right").value).toBe("2");
+    expect(cell("bottom").value).toBe("3");
+    expect(cell("left").value).toBe("4");
+    expect(screen.getByText("builder.common.top (px)")).toBeInTheDocument();
   });
 
   it("pokazuje własną jednostkę", () => {
     render(<SidesInput value={{}} onChange={vi.fn()} suffix="%" />);
-    expect(screen.getByText("left (%)")).toBeInTheDocument();
+    expect(cell("left", "%")).toBeInTheDocument();
   });
 
   it("bez wartości pokazuje cztery puste pola", () => {
     render(<SidesInput onChange={vi.fn()} />);
-    for (const k of ["T", "R", "B", "L"]) expect(cell(k).value).toBe("");
+    for (const side of ["top", "right", "bottom", "left"]) expect(cell(side).value).toBe("");
   });
 
   it.each([
-    ["top", "T", 5],
-    ["right", "R", 6],
-    ["bottom", "B", 7],
-    ["left", "L", 8],
-  ])("zapisuje stronę %s zachowując pozostałe", (side, label, next) => {
+    ["top", 5],
+    ["right", 6],
+    ["bottom", 7],
+    ["left", 8],
+  ])("zapisuje stronę %s zachowując pozostałe", (side, next) => {
     const onChange = vi.fn<(v: BoxSides) => void>();
     render(<SidesInput value={{ top: 1, right: 1, bottom: 1, left: 1 }} onChange={onChange} />);
-    fireEvent.change(cell(label), { target: { value: String(next) } });
+    fireEvent.change(cell(side), { target: { value: String(next) } });
     // Zapis MUSI być scalający - inaczej ustawienie góry zerowałoby resztę.
     expect(onChange).toHaveBeenLastCalledWith({
       top: 1,
@@ -324,9 +383,9 @@ describe("SidesInput", () => {
   it("zero jest wartością, pustka jest brakiem wartości", () => {
     const onChange = vi.fn<(v: BoxSides) => void>();
     render(<SidesInput value={{ top: 4 }} onChange={onChange} />);
-    fireEvent.change(cell("T"), { target: { value: "0" } });
+    fireEvent.change(cell("top"), { target: { value: "0" } });
     expect(onChange).toHaveBeenLastCalledWith({ top: 0 });
-    fireEvent.change(cell("T"), { target: { value: "" } });
+    enterNumber(cell("top"), "");
     expect(onChange).toHaveBeenLastCalledWith({ top: undefined });
   });
 });

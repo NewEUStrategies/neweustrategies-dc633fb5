@@ -1,4 +1,4 @@
--- pgTAP: audytorium liczone w bazie (20261224110000).
+-- pgTAP: audytorium liczone w bazie (20261225110000).
 --   1. Okno większe niż limit API (1000 wierszy) wchodzi w całości.
 --   2. Podział i unikalni: zalogowani po `user_id`, anonimowi po `viewer_hash`.
 --   3. Top 10 z podziałem na segmenty i stałą kolejnością przy remisie.

@@ -18,6 +18,8 @@ import {
   subscribeWidgetTypography,
   widgetTypographyTemplate,
 } from "../liveTypography";
+import { buildLegacyWidgetTypographyCss } from "../typographyCss";
+import type { Device } from "../types";
 import {
   broadcastWidgetTypography,
   clearAllLiveWidgetTypography,
@@ -70,9 +72,23 @@ describe("widgetTypographyTemplate - tokeny i zmienne", () => {
   });
 
   it("sam rozmiar opisu daje wyłącznie `dfs`", () => {
-    expect(widgetTypographyTemplate({ descriptionFontSize: { mobile: "12px" } }).tokens).toBe(
+    expect(widgetTypographyTemplate({ descriptionFontSize: { desktop: "12px" } }).tokens).toBe(
       "dfs",
     );
+  });
+
+  it("rozmiar tylko dla telefonu nie zmienia komputera ani tabletu", () => {
+    const typography = { fontSize: { mobile: "12px" } };
+    // Szablon wymaga trzech wartości, więc pisze go generator.
+    expect(widgetTypographyTemplate(typography)).toMatchObject({
+      tokens: undefined,
+      legacyFontSize: true,
+    });
+    const css = (device: Device) =>
+      buildLegacyWidgetTypographyCss({ widgetId: "w", typography, device });
+    expect(css("desktop")).toBe("");
+    expect(css("tablet")).toBe("");
+    expect(css("mobile")).toContain("font-size:12px");
   });
 
   it("odstęp tytuł-opis to token `g` (wartość niesie styl ramki)", () => {

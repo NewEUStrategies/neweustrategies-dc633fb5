@@ -2,6 +2,7 @@
 // Podgląd to funkcjonalność OPCJONALNA: gdy `preview` = false, blok renderuje
 // zwykłe linki (bez hover-card i bez zewnętrznego zapytania o zrzut ekranu).
 
+import { linkHref } from "@/lib/content/linkAddress";
 import type { Json } from "./types";
 
 export type LinkPreviewLang = "pl" | "en";
@@ -54,14 +55,10 @@ export function isSafeHttpUrl(raw: string): boolean {
   }
 }
 
-/** Dokleja https:// gdy użytkownik wpisał "example.com". */
+/** Adres na stronie albo pełny http(s); dopełniony tak samo jak w innych polach. */
 export function normalizeUrl(raw: string): string {
-  const value = raw.trim();
-  if (!value) return "";
-  if (/^https?:\/\//i.test(value)) return isSafeHttpUrl(value) ? value : "";
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return ""; // inny protokół -> odrzucamy
-  const candidate = `https://${value}`;
-  return isSafeHttpUrl(candidate) ? candidate : "";
+  const url = linkHref(raw);
+  return url.startsWith("/") || isSafeHttpUrl(url) ? url : "";
 }
 
 export function pickLabel(item: LinkPreviewItem, lang: LinkPreviewLang): string {
@@ -90,7 +87,7 @@ export interface ScreenshotOptions {
   colorScheme?: "light" | "dark";
 }
 
-/** URL zrzutu ekranu strony (Microlink) - używany gdy brak statycznego obrazka. */
+/** URL zrzutu ekranu strony (Microlink) - używany, gdy brak statycznego obrazka. */
 export function microlinkScreenshotUrl(opts: ScreenshotOptions): string {
   const params = encodeQuery({
     url: opts.url,
@@ -113,6 +110,8 @@ export function previewImageUrl(
 ): string {
   const staticSrc = item.imageSrc.trim();
   if (staticSrc) return staticSrc;
+  // Zrzut robi zewnętrzna usługa, a ścieżki `/kontakt` nie ma skąd otworzyć.
+  if (!isSafeHttpUrl(item.url)) return "";
   return microlinkScreenshotUrl({
     url: item.url,
     width: data.width,
@@ -151,11 +150,14 @@ export function normalizeLinkPreviewData(data: Record<string, Json>): LinkPrevie
     if (item) items.push(item);
   }
   const layout: LinkPreviewLayout = data.layout === "list" ? "list" : "inline";
+  // Podstrona serwisu bez własnego obrazka nie ma czego pokazać w dymku.
+  const hasPreview =
+    !items.length || items.some((item) => item.imageSrc || isSafeHttpUrl(item.url));
   return {
     introPl: str(data.introPl),
     introEn: str(data.introEn),
     items,
-    preview: data.preview !== false,
+    preview: data.preview !== false && hasPreview,
     layout,
     width: clampPreviewSide(data.width, LINK_PREVIEW_DEFAULT_WIDTH),
     height: clampPreviewSide(data.height, LINK_PREVIEW_DEFAULT_HEIGHT),

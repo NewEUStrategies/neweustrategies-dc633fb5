@@ -195,7 +195,7 @@ function MobileBottomBarSettings() {
             onClick={() =>
               setDraft({ ...draft, items: [...items, newBottomBarItem(items.length)] })
             }
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-3 text-xs transition-colors hover:bg-muted disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-border px-3 text-xs transition-colors hover:bg-muted disabled:opacity-50"
           >
             <Plus size={14} /> {t("mobileBottomBar.addItem")}
           </button>
@@ -217,7 +217,7 @@ function MobileBottomBarSettings() {
                       type="button"
                       aria-label={t("mobileBottomBar.moveUp")}
                       onClick={() => moveItem(index, -1)}
-                      className="rounded-md border border-border p-1.5 transition-colors hover:bg-muted"
+                      className="rounded-[6px] border border-border p-1.5 transition-colors hover:bg-muted"
                     >
                       <ArrowUp size={14} />
                     </button>
@@ -225,7 +225,7 @@ function MobileBottomBarSettings() {
                       type="button"
                       aria-label={t("mobileBottomBar.moveDown")}
                       onClick={() => moveItem(index, 1)}
-                      className="rounded-md border border-border p-1.5 transition-colors hover:bg-muted"
+                      className="rounded-[6px] border border-border p-1.5 transition-colors hover:bg-muted"
                     >
                       <ArrowDown size={14} />
                     </button>
@@ -235,7 +235,7 @@ function MobileBottomBarSettings() {
                       onClick={() =>
                         setDraft({ ...draft, items: items.filter((_, i) => i !== index) })
                       }
-                      className="rounded-md border border-border p-1.5 text-destructive transition-colors hover:bg-muted"
+                      className="rounded-[6px] border border-border p-1.5 text-destructive transition-colors hover:bg-muted"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -364,7 +364,7 @@ function MobileBottomBarSettings() {
           <button
             type="button"
             onClick={() => setPreviewTheme((s) => (s === "light" ? "dark" : "light"))}
-            className="h-8 rounded-md border border-border px-3 text-xs transition-colors hover:bg-muted"
+            className="h-8 rounded-[6px] border border-border px-3 text-xs transition-colors hover:bg-muted"
           >
             {previewTheme === "light"
               ? t("mobileBottomBar.previewLight")

@@ -123,17 +123,21 @@ export function RequestIntroductionDialog({
       }}
     >
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <UsersRound className="h-4 w-4 text-primary" />
-            {t("network.introductions.requestTitle", { name: targetName })}
+        {/* `min-w-0`: długie stanowisko na liście rozpychało okno poza ekran telefonu.
+            `pr-6`: długa nazwa osoby nie wchodzi pod krzyżyk okna. */}
+        <DialogHeader className="min-w-0 pr-6 text-left">
+          <DialogTitle className="flex items-center gap-2 text-base leading-snug">
+            <UsersRound className="h-4 w-4 shrink-0 text-primary" />
+            <span className="min-w-0 break-words">
+              {t("network.introductions.requestTitle", { name: targetName })}
+            </span>
           </DialogTitle>
-          <DialogDescription className="text-xs leading-relaxed">
-            {t("network.introductions.requestSubtitle")}
+          <DialogDescription className="break-words text-xs leading-relaxed">
+            {t("network.introductions.requestSubtitle", { name: targetName })}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div>
             <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               {t("network.introductions.bridgeLabel")}
@@ -144,7 +148,7 @@ export function RequestIntroductionDialog({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("network.searchPlaceholder")}
-                className="h-9 pl-8 text-sm"
+                className="pl-8 text-sm"
               />
             </div>
             <div className="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-md border border-border bg-background/60">
@@ -214,9 +218,11 @@ export function RequestIntroductionDialog({
               rows={5}
               className="resize-none text-sm"
             />
-            <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="mt-1 flex items-start justify-between gap-3 text-[11px] text-muted-foreground">
               <span>{t("network.introductions.messageHint")}</span>
-              <span className={cn("tabular-nums", !inRange && len > 0 && "text-destructive")}>
+              <span
+                className={cn("shrink-0 tabular-nums", !inRange && len > 0 && "text-destructive")}
+              >
                 {len} / {INTRO_MESSAGE_MAX}
               </span>
             </div>

@@ -1,9 +1,7 @@
-// Conversation personalization hub (direct + group threads): shared color
-// theme, wallpaper and quick emoji plus per-member nicknames - all applied
-// optimistically with a live preview strip rendered in the selected theme.
-// Every choice is server-validated (chat_set_appearance / chat_set_nickname);
-// this dialog only relays intent.
-import { useState } from "react";
+// Personalizacja rozmowy: wspólny motyw, tapeta i szybka emotka oraz pseudonimy
+// uczestników. Każdy wybór działa od razu, a sprawdza go serwer
+// (chat_set_appearance, chat_set_nickname).
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Palette, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +34,7 @@ import {
 import { usePeerProfiles, useSetConversationAppearance } from "@/lib/chat/useConversations";
 import type { ConversationView, PeerProfile } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
+import { bubbleRadius, OWN_SURFACE, PEER_SURFACE } from "./bubbleSurface";
 import { ChatAvatar } from "./ChatAvatar";
 
 export interface ChatAppearanceDialogProps {
@@ -44,25 +43,20 @@ export interface ChatAppearanceDialogProps {
   onClose: () => void;
 }
 
-/** Live sample of the selected theme + wallpaper (two bubbles, no data). */
+/** Dwa dymki w wybranym motywie i na wybranej tapecie. */
 function ThemePreview({ theme, wallpaper }: { theme: ChatThemeId; wallpaper: ChatWallpaperId }) {
   const { t } = useTranslation();
+  const bubble = "max-w-[75%] px-3 py-1.5 text-[13px] leading-5";
   return (
     <div className={themeClass(theme)}>
       <div
-        className={cn("flex flex-col gap-1.5 rounded-[6px] px-3 py-3", wallpaperClass(wallpaper))}
+        className={cn("flex flex-col gap-2 rounded-[6px] px-3 py-3", wallpaperClass(wallpaper))}
         aria-hidden
       >
-        <div className="max-w-[75%] self-start rounded-[6px] border border-border/60 bg-card text-foreground shadow-sm dark:bg-secondary px-3 py-1.5 text-[12px]">
+        <div className={cn(bubble, "self-start", bubbleRadius(false, true, true), PEER_SURFACE)}>
           {t("chat.appearance.previewIncoming")}
         </div>
-        <div
-          className="max-w-[75%] self-end rounded-[6px] px-3 py-1.5 text-[12px] shadow-sm"
-          style={{
-            background: "linear-gradient(135deg, var(--chat-user-from), var(--chat-user-to))",
-            color: "var(--chat-user-foreground)",
-          }}
-        >
+        <div className={cn(bubble, "self-end", bubbleRadius(true, true, true), OWN_SURFACE)}>
           {t("chat.appearance.previewOutgoing")}
         </div>
       </div>
@@ -70,39 +64,104 @@ function ThemePreview({ theme, wallpaper }: { theme: ChatThemeId; wallpaper: Cha
   );
 }
 
-/** One member row with inline nickname editing. */
+const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+interface ChoicesProps<Value extends string> {
+  label: string;
+  values: readonly Value[];
+  value: string;
+  onPick: (value: Value) => void;
+  /** Nazwa opcji dla czytnika i w dymku, gdy sama treść jej nie niesie. */
+  nameOf: (value: Value) => string;
+  className: string;
+  optionClassName: string;
+  children: (value: Value, active: boolean) => ReactNode;
+}
+
+/**
+ * Wybór jednej opcji. Strzałki tylko przenoszą fokus, a zatwierdza Enter albo
+ * spacja: wybór zapisuje się od razu u wszystkich uczestników rozmowy.
+ */
+function Choices<Value extends string>(props: ChoicesProps<Value>) {
+  const { label, values, value, onPick, nameOf, className, optionClassName, children } = props;
+  const tabStop = Math.max(0, values.indexOf(value as Value));
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = STEP[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const options = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")];
+    const at = options.findIndex((option) => option === document.activeElement);
+    options[(at + step + options.length) % options.length]?.focus();
+  };
+  return (
+    <div role="radiogroup" aria-label={label} className={className} onKeyDown={onKeyDown}>
+      {values.map((id, index) => {
+        const active = id === value;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={nameOf(id)}
+            title={nameOf(id)}
+            tabIndex={index === tabStop ? 0 : -1}
+            onClick={() => !active && onPick(id)}
+            className={cn(
+              "group rounded-[6px] border transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+              active
+                ? "border-ring bg-muted/60"
+                : "border-border/60 hover:border-border hover:bg-muted/40",
+              optionClassName,
+            )}
+          >
+            {children(id, active)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const TILE = "flex flex-col items-center gap-1 p-1.5";
+const TILE_NAME = "w-full truncate text-center text-[11px] leading-tight text-muted-foreground";
+
+/** Osoba z pseudonimem edytowanym w miejscu. */
 function NicknameRow({
   conversationId,
   userId,
   isMe,
   profile,
   nickname,
+  editing,
+  onEditingChange,
 }: {
   conversationId: string;
   userId: string;
   isMe: boolean;
   profile: PeerProfile | undefined;
   nickname: string | null;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 }) {
   const { t } = useTranslation();
   const setNickname = useSetNickname();
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const returnFocus = useRef(false);
 
   const realName = profile?.display_name ?? "...";
   const shownName = nickname ?? realName;
 
   const startEdit = () => {
     setDraft(nickname ?? "");
-    setEditing(true);
+    returnFocus.current = true;
+    onEditingChange(true);
   };
 
   const save = () => {
     const trimmed = draft.trim();
-    if (trimmed === (nickname ?? "")) {
-      setEditing(false);
-      return;
-    }
+    onEditingChange(false);
+    if (trimmed === (nickname ?? "")) return;
     setNickname.mutate(
       { conversationId, userId, nickname: trimmed },
       {
@@ -113,7 +172,6 @@ function NicknameRow({
         onError: () => toast.error(t("chat.appearance.nicknameError")),
       },
     );
-    setEditing(false);
   };
 
   return (
@@ -129,11 +187,13 @@ function NicknameRow({
             placeholder={t("chat.appearance.nicknamePlaceholder")}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") save();
-              if (e.key === "Escape") setEditing(false);
+              if (e.key !== "Enter") return;
+              // Bez tego ten sam Enter naciska ołówek, na który wraca skupienie.
+              e.preventDefault();
+              save();
             }}
             aria-label={t("chat.appearance.nicknameEdit", { name: realName })}
-            className="h-8 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="!h-8 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <button
             type="button"
@@ -147,7 +207,7 @@ function NicknameRow({
           </button>
           <button
             type="button"
-            onClick={() => setEditing(false)}
+            onClick={() => onEditingChange(false)}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 border border-border/60 text-muted-foreground transition-colors hover:bg-muted"
             aria-label={t("chat.close")}
             title={t("chat.close")}
@@ -172,8 +232,13 @@ function NicknameRow({
           </span>
           <button
             type="button"
+            ref={(button) => {
+              if (!button || !returnFocus.current) return;
+              returnFocus.current = false;
+              button.focus();
+            }}
             onClick={startEdit}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label={t("chat.appearance.nicknameEdit", { name: realName })}
             title={t("chat.appearance.nicknameEdit", { name: realName })}
           >
@@ -199,38 +264,26 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
   const nicknamesQ = useNicknames();
   const setAppearance = useSetConversationAppearance();
 
-  const appearanceError = () => toast.error(t("chat.appearance.error"));
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const pickTheme = (next: ChatThemeId) => {
-    if (next === theme) return;
-    setAppearance.mutate(
-      { conversationId, theme: themeDbValue(next) },
-      { onError: appearanceError },
-    );
-  };
-  const pickWallpaper = (next: ChatWallpaperId) => {
-    if (next === wallpaper) return;
-    setAppearance.mutate(
-      { conversationId, wallpaper: wallpaperDbValue(next) },
-      { onError: appearanceError },
-    );
-  };
-  const pickQuickEmoji = (next: string) => {
-    if (next === quickEmoji) return;
-    setAppearance.mutate(
-      { conversationId, quickEmoji: next === DEFAULT_QUICK_EMOJI ? null : next },
-      { onError: appearanceError },
-    );
-  };
+  const save = (change: Parameters<typeof setAppearance.mutate>[0]) =>
+    setAppearance.mutate(change, { onError: () => toast.error(t("chat.appearance.error")) });
 
   const sectionHeading = "text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-md gap-0 p-0">
-        <DialogHeader className="border-b border-border/60 px-4 py-3">
-          <DialogTitle className="flex items-center gap-2 text-sm">
-            <Palette className="h-4 w-4 text-muted-foreground" aria-hidden />
+      <DialogContent
+        className="max-w-md gap-0 p-0"
+        onEscapeKeyDown={(event) => {
+          if (editingId === null) return;
+          event.preventDefault();
+          setEditingId(null);
+        }}
+      >
+        <DialogHeader className="border-b border-border/60 py-3 pl-4 pr-12 text-left">
+          <DialogTitle className="flex min-h-6 items-center gap-2 text-sm">
+            <Palette className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             {t("chat.appearance.title")}
           </DialogTitle>
           <DialogDescription className="text-[12px]">
@@ -245,93 +298,61 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
 
           <section>
             <h3 className={cn(sectionHeading, "mb-2")}>{t("chat.appearance.themeSection")}</h3>
-            <div
+            <Choices
+              label={t("chat.appearance.themeSection")}
+              values={CHAT_THEMES}
+              value={theme}
+              onPick={(id) => save({ conversationId, theme: themeDbValue(id) })}
+              nameOf={(id) => t(themeLabelKey(id))}
               className="grid grid-cols-4 gap-2"
-              role="radiogroup"
-              aria-label={t("chat.appearance.themeSection")}
+              optionClassName={TILE}
             >
-              {CHAT_THEMES.map((id) => {
-                const active = id === theme;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => pickTheme(id)}
-                    className={cn(
-                      "group flex flex-col items-center gap-1 rounded-[6px] border p-1.5 transition-colors",
-                      active
-                        ? "border-ring bg-muted/60"
-                        : "border-border/60 hover:border-border hover:bg-muted/40",
-                    )}
-                    title={t(themeLabelKey(id))}
-                  >
-                    <span className={themeClass(id)}>
-                      <span
-                        className="relative flex h-9 w-9 items-center justify-center rounded-full shadow-sm motion-safe:transition-transform motion-safe:group-hover:scale-105"
-                        style={{
-                          background:
-                            "linear-gradient(135deg, var(--chat-user-from), var(--chat-user-to))",
-                          color: "var(--chat-user-foreground)",
-                        }}
-                        data-icon-inherit
-                        aria-hidden
-                      >
-                        {active && <Check className="h-4 w-4" aria-hidden />}
-                      </span>
+              {(id, active) => (
+                <>
+                  <span className={themeClass(id)}>
+                    <span
+                      className={cn(
+                        OWN_SURFACE,
+                        "flex h-9 w-9 items-center justify-center rounded-full motion-safe:transition-transform motion-safe:group-hover:scale-105",
+                      )}
+                      data-icon-inherit
+                      aria-hidden
+                    >
+                      {active && <Check className="h-4 w-4" aria-hidden />}
                     </span>
-                    <span className="w-full truncate text-center text-[10.5px] leading-tight text-muted-foreground">
-                      {t(themeLabelKey(id))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                  </span>
+                  <span className={TILE_NAME}>{t(themeLabelKey(id))}</span>
+                </>
+              )}
+            </Choices>
           </section>
 
           <section>
             <h3 className={cn(sectionHeading, "mb-2")}>{t("chat.appearance.wallpaperSection")}</h3>
-            <div
+            <Choices
+              label={t("chat.appearance.wallpaperSection")}
+              values={CHAT_WALLPAPERS}
+              value={wallpaper}
+              onPick={(id) => save({ conversationId, wallpaper: wallpaperDbValue(id) })}
+              nameOf={(id) => t(wallpaperLabelKey(id))}
               className={cn("grid grid-cols-4 gap-2", themeClass(theme))}
-              role="radiogroup"
-              aria-label={t("chat.appearance.wallpaperSection")}
+              optionClassName={TILE}
             >
-              {CHAT_WALLPAPERS.map((id) => {
-                const active = id === wallpaper;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => pickWallpaper(id)}
+              {(id, active) => (
+                <>
+                  <span
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-[6px] border p-1.5 transition-colors",
-                      active
-                        ? "border-ring bg-muted/60"
-                        : "border-border/60 hover:border-border hover:bg-muted/40",
+                      "flex h-9 w-full items-center justify-center rounded-[6px] border border-border/40",
+                      wallpaperClass(id),
                     )}
-                    title={t(wallpaperLabelKey(id))}
+                    aria-hidden
                   >
-                    <span
-                      className={cn(
-                        "relative h-9 w-full overflow-hidden rounded-[6px] border border-border/40",
-                        wallpaperClass(id),
-                      )}
-                      aria-hidden
-                    >
-                      {active && (
-                        <Check className="absolute inset-0 m-auto h-4 w-4 text-foreground/70" />
-                      )}
-                    </span>
-                    <span className="w-full truncate text-center text-[10.5px] leading-tight text-muted-foreground">
-                      {t(wallpaperLabelKey(id))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {active && <Check className="h-4 w-4 text-foreground/70" />}
+                  </span>
+                  <span className={TILE_NAME}>{t(wallpaperLabelKey(id))}</span>
+                </>
+              )}
+            </Choices>
           </section>
 
           <section>
@@ -339,32 +360,19 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
             <p className="mb-2 text-[11px] text-muted-foreground">
               {t("chat.appearance.quickEmojiHint")}
             </p>
-            <div
+            <Choices
+              label={t("chat.appearance.quickEmojiSection")}
+              values={QUICK_EMOJI_CHOICES}
+              value={quickEmoji}
+              onPick={(emoji) =>
+                save({ conversationId, quickEmoji: emoji === DEFAULT_QUICK_EMOJI ? null : emoji })
+              }
+              nameOf={(emoji) => emoji}
               className="flex flex-wrap gap-1"
-              role="radiogroup"
-              aria-label={t("chat.appearance.quickEmojiSection")}
+              optionClassName="flex h-9 w-9 items-center justify-center text-lg leading-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
-              {QUICK_EMOJI_CHOICES.map((emoji) => {
-                const active = emoji === quickEmoji;
-                return (
-                  <button
-                    key={emoji}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => pickQuickEmoji(emoji)}
-                    className={cn(
-                      "flex h-9 w-9 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 border text-lg leading-none transition-colors",
-                      "motion-safe:transition-transform motion-safe:hover:scale-110",
-                      active ? "border-ring bg-muted" : "border-border/60 hover:bg-muted/60",
-                    )}
-                    aria-label={emoji}
-                  >
-                    {emoji}
-                  </button>
-                );
-              })}
-            </div>
+              {(emoji) => emoji}
+            </Choices>
           </section>
 
           <section>
@@ -384,6 +392,8 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
                   isMe={id === user?.id}
                   profile={profilesQ.data?.get(id)}
                   nickname={nicknameFor(nicknamesQ.data, conversationId, id)}
+                  editing={editingId === id}
+                  onEditingChange={(editing) => setEditingId(editing ? id : null)}
                 />
               ))}
             </ul>

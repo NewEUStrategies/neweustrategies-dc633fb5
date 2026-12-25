@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import "@/lib/i18n-public";
+import { asStr } from "@/lib/content-model/contentValue";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import {
   useNewsletterInlineSettings,
@@ -47,6 +48,19 @@ import {
   validateCustom,
   type CustomField,
 } from "@/lib/content-model/formFields";
+import { BOX_PADDING, tileGrid } from "@/lib/content-model/tileGrid";
+
+/** Ramka formularza: karta z odstępem zależnym od szerokości kolumny albo pasek między liniami. */
+const shellProps = (variant: "card" | "inline") =>
+  variant === "card"
+    ? {
+        className: "border border-border rounded-lg bg-transparent",
+        style: { padding: BOX_PADDING },
+      }
+    : { className: "border-t border-b border-border py-8" };
+
+/** Pole w jednym wierszu z przyciskiem; w wąskim miejscu zajmuje cały wiersz. */
+const IN_ROW: React.CSSProperties = { flex: "999 1 10rem" };
 
 function BuilderInlineWrapper({
   settings,
@@ -60,12 +74,13 @@ function BuilderInlineWrapper({
   variant: "card" | "inline";
 }) {
   if (!settings.inline_doc) return null;
-  const containerCls =
-    variant === "card"
-      ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-      : "border-t border-b border-border py-8";
+  const shell = shellProps(variant);
   return (
-    <section className={containerCls + " nl-shell nl-shell--" + variant} aria-label="Newsletter">
+    <section
+      {...shell}
+      className={`${shell.className} w-full nl-shell nl-shell--${variant}`}
+      aria-label="Newsletter"
+    >
       <NewsletterDocRenderer
         doc={settings.inline_doc}
         settings={settings}
@@ -105,6 +120,7 @@ export function NewsletterForm({
   // newsletter is disabled - otherwise it silently vanishes mid-edit.
   const inBuilder = useBuilderMode() !== null;
   const cfg = widgetConfig ?? {};
+  const headingId = useId();
 
   // ALL hooks must run before any conditional return: settings load async, so
   // the inline_doc branch below can flip between renders - an early return
@@ -151,12 +167,8 @@ export function NewsletterForm({
   // pokazujemy stan subskrypcji (lewa kolumna) i sam wybór tematów (prawa).
   const { data: myStatus } = useMyNewsletterStatus();
   if (myStatus?.subscribed === true && !inBuilder) {
-    const shellCls =
-      variant === "card"
-        ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-        : "border-t border-b border-border py-8";
     return (
-      <section className={shellCls} aria-label="Newsletter">
+      <section {...shellProps(variant)} aria-label="Newsletter">
         <NewsletterSubscribedPanel status={myStatus} lang={lang} />
       </section>
     );
@@ -182,7 +194,6 @@ export function NewsletterForm({
   const requireCompany = boolCfg(cfg, "requireCompany", false);
   const requirePosition = boolCfg(cfg, "requirePosition", false);
   const requirePhone = boolCfg(cfg, "requirePhone", false);
-  const requireEmail = boolCfg(cfg, "requireEmail", true);
 
   if (!s || !s.enabled) {
     if (!inBuilder) return null;
@@ -246,9 +257,9 @@ export function NewsletterForm({
     const custom = collectCustomValues(customFields, fd);
 
     const errs: Record<string, string> = {};
-    if (requireEmail && !trimmedEmail) errs.email = requiredText;
-    else if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))
-      errs.email = invalidEmailText;
+    // Adres jest zawsze wymagany: bez niego serwer nie ma czego zapisać.
+    if (!trimmedEmail) errs.email = requiredText;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errs.email = invalidEmailText;
     if (showFirstName && requireFirstName && !firstName.trim()) errs.firstName = requiredText;
     if (showLastName && requireLastName && !lastName.trim()) errs.lastName = requiredText;
     if (showCompany && requireCompany && !company.trim()) errs.company = requiredText;
@@ -329,8 +340,12 @@ export function NewsletterForm({
     }
   };
 
-  const heading = pickLocalized(s, "heading", lang);
-  const description = pickLocalized(s, "description", lang);
+  // Tekst wpisany w widgecie wygrywa z ustawieniami newslettera. Bez zapasu z
+  // drugiego języka: ustawienia mają nagłówek w obu.
+  const own = (key: string) => asStr(cfg[`${key}_${lang}`]).trim();
+  const heading = own("title") || pickLocalized(s, "heading", lang);
+  const description = own("description") || pickLocalized(s, "description", lang);
+  const submitLabel = own("cta") || t("newsletterForm.subscribe");
   // Puste pole i dawna treść domyślna -> bieżąca treść (b, bez pomiaru -
   // pomiar ma osobne pole) z jednego źródła; dotąd przy pustym polu formularz
   // nie pokazywał żadnej treści, a zapisywał w rejestrze tekst ze słownika -
@@ -338,10 +353,7 @@ export function NewsletterForm({
   const consent = resolveNewsletterConsent(pickLocalized(s, "policy_html", lang), lang);
   const success = pickLocalized(s, "success_message", lang);
 
-  const containerCls =
-    (variant === "card"
-      ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-      : "border-t border-b border-border py-8") + ` nl-shell nl-shell--${variant}`;
+  const shell = shellProps(variant);
 
   const inputCls = "px-3 py-2 rounded border border-input bg-background text-sm w-full";
   const hasExtras =
@@ -354,11 +366,22 @@ export function NewsletterForm({
     showInterests;
 
   return (
-    <section className={containerCls} aria-labelledby="newsletter-heading">
-      <h3 id="newsletter-heading" className="font-display text-2xl mb-2">
+    <section
+      {...shell}
+      className={`${shell.className} w-full nl-shell nl-shell--${variant}`}
+      aria-labelledby={headingId}
+    >
+      <h3 id={headingId} className={`font-display text-2xl ${description ? "" : "mb-2"}`.trim()}>
         {heading}
       </h3>
-      {description && <p className="text-sm text-muted-foreground mb-4">{description}</p>}
+      {description && (
+        <p
+          className="text-sm text-muted-foreground mt-2 mb-4 whitespace-pre-line"
+          data-typography-gap-target=""
+        >
+          {description}
+        </p>
+      )}
       {state === "ok" ? (
         (() => {
           // Jasny stan sukcesu: ikona + nagłówek + co dalej (DOI / już zapisany).
@@ -388,13 +411,10 @@ export function NewsletterForm({
           );
         })()
       ) : (
-        <form
-          onSubmit={onSubmit}
-          className={hasExtras ? "space-y-2" : "grid sm:grid-cols-[1fr_1fr_auto] gap-2"}
-        >
+        <form onSubmit={onSubmit} className={hasExtras ? "space-y-2" : "flex flex-wrap gap-2"}>
           {hasExtras ? (
             <>
-              <div className="grid sm:grid-cols-2 gap-2">
+              <div className="grid gap-2" {...tileGrid(2, 160)}>
                 {showFirstName && (
                   <FieldWrap
                     label={L.firstName}
@@ -484,15 +504,10 @@ export function NewsletterForm({
                   </FieldWrap>
                 )}
 
-                <FieldWrap
-                  label={L.email}
-                  required={requireEmail}
-                  showMark={inBuilder}
-                  error={errors.email}
-                >
+                <FieldWrap label={L.email} required showMark={inBuilder} error={errors.email}>
                   <input
                     type="email"
-                    required={requireEmail}
+                    required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={P.email}
@@ -528,12 +543,12 @@ export function NewsletterForm({
                 loadingLabel="…"
                 className="w-full sm:w-auto"
               >
-                {t("newsletterForm.subscribe")}
+                {submitLabel}
               </SubscribeButton>
             </>
           ) : (
             <>
-              <FieldWrap label={P.name}>
+              <FieldWrap label={P.name} style={IN_ROW}>
                 <input
                   type="text"
                   value={name}
@@ -541,7 +556,7 @@ export function NewsletterForm({
                   maxLength={120}
                 />
               </FieldWrap>
-              <FieldWrap label={L.email} required error={errors.email}>
+              <FieldWrap label={L.email} required error={errors.email} style={IN_ROW}>
                 <input
                   type="email"
                   required
@@ -553,10 +568,10 @@ export function NewsletterForm({
               </FieldWrap>
               <SubscribeButton
                 loading={state === "loading"}
-                aria-label={t("newsletterForm.subscribe")}
-                className="!min-h-0 !py-0 !px-6 self-stretch sm:col-start-3 sm:row-start-1"
+                aria-label={submitLabel}
+                className="grow !px-6"
               >
-                {t("newsletterForm.subscribe")}
+                {submitLabel}
               </SubscribeButton>
             </>
           )}
@@ -599,6 +614,7 @@ function FieldWrap({
   label,
   showMark: _showMark,
   error,
+  style,
   children,
 }: {
   label: string;
@@ -606,14 +622,17 @@ function FieldWrap({
   /** Legacy builder option retained for schema compatibility. */
   showMark?: boolean;
   error?: string;
+  style?: React.CSSProperties;
   children: React.ReactElement<{
     className?: string;
     placeholder?: string;
-    "aria-labelledby"?: string;
+    id?: string;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
   }>;
 }) {
-  // Podpis stoi obok pola, nie wokół niego - bez powiązania pole nie ma nazwy.
-  const labelId = React.useId();
+  const id = useId();
+  const errorId = `${id}-e`;
   // Floating-label wrapper: wstrzykuje klasę `.input` do dziecka, dzięki czemu
   // label unosi się na obramowanie po focus / gdy pole ma wartość.
   // Placeholder z ustawień widgetu przechodzi dalej bez zmian - CSS ukrywa go,
@@ -623,17 +642,23 @@ function FieldWrap({
   // Semantyczne tokeny (border/ring/destructive/background) => light+dark OK.
   const injectedClass = ["input", children.props.className].filter(Boolean).join(" ");
   const cloned = React.cloneElement(children, {
+    id,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? errorId : undefined,
     className: injectedClass,
-    "aria-labelledby": labelId,
     placeholder: floatingPlaceholder(children.props.placeholder),
   });
   return (
-    <div className="input-group" data-invalid={error ? "true" : undefined}>
+    <div className="input-group" data-invalid={error ? "true" : undefined} style={style}>
       {cloned}
-      <label id={labelId} className="user-label">
+      <label htmlFor={id} className="user-label">
         {label}
       </label>
-      {error && <span className="mt-1.5 block pl-1 text-[11px] text-destructive">{error}</span>}
+      {error && (
+        <span id={errorId} className="mt-1.5 block pl-1 text-[11px] text-destructive">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -730,13 +755,15 @@ function ConsentCheckboxField({
   const [checked, setChecked] = useState(false);
   const boxId = useId();
   return (
-    <div className="sm:col-span-2">
+    <div className="col-span-full">
       <div className="widget-align-row nl-fineprint flex items-center gap-2">
         <Checkbox
           id={boxId}
           checked={checked}
           onCheckedChange={(v) => setChecked(v === true)}
           aria-required={required || undefined}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={err ? `${boxId}-e` : undefined}
           className="h-[16px] w-[16px] shrink-0"
         />
         <label
@@ -750,7 +777,11 @@ function ConsentCheckboxField({
         />
       </div>
       {checked && <input type="hidden" name={name} value="1" />}
-      {err && <span className="mt-1 block text-[11px] text-destructive">{err}</span>}
+      {err && (
+        <span id={`${boxId}-e`} className="mt-1 block text-[11px] text-destructive">
+          {err}
+        </span>
+      )}
     </div>
   );
 }

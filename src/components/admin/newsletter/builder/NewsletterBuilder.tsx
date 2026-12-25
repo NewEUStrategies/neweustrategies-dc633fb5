@@ -309,12 +309,12 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+            <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
               <button
                 type="button"
                 onClick={() => history.undo()}
                 disabled={!history.canUndo}
-                className="p-1.5 rounded hover:bg-background disabled:opacity-40"
+                className="rounded px-1.5 hover:bg-background disabled:opacity-40"
                 aria-label="Cofnij"
               >
                 <Undo className="w-4 h-4" />
@@ -323,7 +323,7 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
                 type="button"
                 onClick={() => history.redo()}
                 disabled={!history.canRedo}
-                className="p-1.5 rounded hover:bg-background disabled:opacity-40"
+                className="rounded px-1.5 hover:bg-background disabled:opacity-40"
                 aria-label="Ponow"
               >
                 <Redo className="w-4 h-4" />
@@ -342,7 +342,7 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
           <aside className="bg-card border border-border rounded-xl flex flex-col overflow-hidden max-h-[80vh]">
             <div
               role="tablist"
-              className="flex items-center gap-1 p-1 m-2 rounded-md bg-muted/50 border border-border/60"
+              className="flex items-center gap-1 p-1 m-2 rounded-[6px] bg-muted/50 border border-border/60"
             >
               <button
                 role="tab"
@@ -616,7 +616,7 @@ export function NewsletterBuilder({ variant }: { variant: "inline" | "popup" }) 
                             e.stopPropagation();
                             addSection(section.id);
                           }}
-                          className="opacity-60 hover:opacity-100 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-primary flex items-center gap-1 px-2 py-1 rounded border border-dashed border-border/60 hover:border-primary/40 transition-all"
+                          className="opacity-60 hover:opacity-100 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-primary flex items-center gap-1 px-2 py-1 rounded-[6px] border border-dashed border-border/60 hover:border-primary/40 transition-all"
                         >
                           <Plus className="w-3 h-3" />
                           {lang === "pl" ? "Dodaj sekcje" : "Add section"}
@@ -690,7 +690,7 @@ function DeviceSwitch({ value, onChange }: { value: Device; onChange: (d: Device
     { v: "mobile", icon: Smartphone, label: "Mobile" },
   ];
   return (
-    <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+    <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
       {items.map((it) => {
         const Icon = it.icon;
         const active = value === it.v;
@@ -701,7 +701,7 @@ function DeviceSwitch({ value, onChange }: { value: Device; onChange: (d: Device
             aria-label={it.label}
             onClick={() => onChange(it.v)}
             className={
-              "p-1.5 rounded " +
+              "rounded px-1.5 " +
               (active ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")
             }
           >
@@ -715,14 +715,14 @@ function DeviceSwitch({ value, onChange }: { value: Device; onChange: (d: Device
 
 function LangSwitch({ value, onChange }: { value: NlLang; onChange: (l: NlLang) => void }) {
   return (
-    <div className="flex items-center gap-1 p-1 rounded-md bg-muted/60 border border-border/60">
+    <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
       {(["pl", "en"] as const).map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => onChange(l)}
           className={
-            "px-2 py-1 text-xs rounded uppercase font-semibold " +
+            "rounded px-2 text-xs font-semibold uppercase " +
             (value === l
               ? "bg-background shadow-sm"
               : "text-muted-foreground hover:text-foreground")

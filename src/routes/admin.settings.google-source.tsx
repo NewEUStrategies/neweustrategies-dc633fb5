@@ -140,7 +140,7 @@ function GoogleSourceSettings() {
           <button
             type="button"
             onClick={() => setPreviewTheme((s) => (s === "light" ? "dark" : "light"))}
-            className="h-8 px-3 rounded-md border border-border text-xs hover:bg-muted transition-colors"
+            className="h-(--form-field-height) px-3 rounded-[6px] border border-border text-xs hover:bg-muted transition-colors"
           >
             {previewTheme === "light" ? "Logo: jasne" : "Logo: ciemne"}
           </button>

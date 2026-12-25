@@ -37,8 +37,8 @@ export function LinkPreviewBlockView({ data, lang }: Props) {
   if (model.layout === "list") {
     return (
       <div className="not-prose my-6 space-y-2">
-        {intro ? <p className="text-base text-foreground">{intro}</p> : null}
-        <ul className="list-disc space-y-1 pl-5 text-base text-foreground">
+        {intro ? <p className="text-base text-foreground whitespace-pre-line">{intro}</p> : null}
+        <ul role="list" className="list-disc space-y-1 pl-5 text-base text-foreground">
           {links.map((link, index) => (
             <li key={`li-${index}`}>{link}</li>
           ))}
@@ -49,7 +49,7 @@ export function LinkPreviewBlockView({ data, lang }: Props) {
 
   return (
     <p className="not-prose my-6 text-base leading-relaxed text-foreground">
-      {intro ? <span>{intro} </span> : null}
+      {intro ? <span className="whitespace-pre-line">{intro} </span> : null}
       {links.map((link, index) => (
         <span key={`in-${index}`}>
           {index > 0 ? <span>, </span> : null}

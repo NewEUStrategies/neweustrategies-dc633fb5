@@ -61,7 +61,7 @@ export function ConsentReopenButton({ variant, className }: ConsentReopenButtonP
         title={label}
         data-consent-reopen="dock"
         className={cn(
-          "group flex items-center justify-center rounded-md px-2 py-1",
+          "group flex items-center justify-center rounded-[6px] px-2 py-1",
           "text-muted-foreground/80 transition-colors hover:text-foreground",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           className,

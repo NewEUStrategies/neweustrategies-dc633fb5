@@ -40,7 +40,7 @@ export function XQuoteShare({ text, via, hashtags, url, lang = "pl" }: Props) {
       >
         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
       </svg>
-      <blockquote className="text-lg md:text-xl font-semibold leading-snug pr-8 mb-3">
+      <blockquote className="text-lg md:text-xl font-semibold leading-snug pr-8 mb-3 whitespace-pre-line">
         "{text}"
       </blockquote>
       <a

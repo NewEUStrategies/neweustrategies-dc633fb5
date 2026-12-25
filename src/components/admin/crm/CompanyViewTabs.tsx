@@ -97,7 +97,7 @@ export function CompanyViewTabs({
                 <button
                   type="button"
                   aria-label={t("Opcje widoku", "View options")}
-                  className="mr-1 grid h-5 w-5 place-items-center rounded opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100 focus:opacity-100"
+                  className="mr-1 grid h-5 w-5 place-items-center rounded-[6px] opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100 focus:opacity-100"
                 >
                   <MoreHorizontal className="h-3 w-3" aria-hidden />
                 </button>
@@ -153,7 +153,7 @@ export function CompanyViewTabs({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={t("np. Firmy z UE", "e.g. EU companies")}
-              className="h-8 text-[12px]"
+              className="text-[12px]"
               autoFocus
             />
           </div>
@@ -197,7 +197,7 @@ export function CompanyViewTabs({
             <Input
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              className="h-8 text-[12px]"
+              className="text-[12px]"
               autoFocus
             />
             <div className="flex justify-end gap-2">

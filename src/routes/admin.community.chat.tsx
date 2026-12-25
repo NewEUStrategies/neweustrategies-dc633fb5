@@ -1,287 +1,179 @@
-// /admin/community/chat — moderacja konwersacji i wiadomości.
-// - Lista konwersacji z liczbą uczestników / wiadomości / ostatnim preview
-// - Drill-in: podgląd wiadomości + soft-delete
-// - Delete konwersacji (cascade)
-// - Purge wygasłych wiadomości
-import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
-import { createFileRoute } from "@tanstack/react-router";
+// /admin/community/chat - rozmowy najemcy w liczbach. Rozmowy są prywatne, więc
+// baza oddaje redakcji sam ich obraz statystyczny (`admin_list_conversations`):
+// bez treści, tytułów i uczestników. Zgłoszone wiadomości ma kolejka zgłoszeń
+// na /admin/community.
 import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { formatDistanceToNow } from "date-fns";
-import { pl as plLocale, enGB } from "date-fns/locale";
-import { MessageCircle, EyeOff, X } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  deleteConversation,
-  fetchAdminConversations,
-  fetchConversationMessages,
-  softDeleteMessage,
-  type ConversationListItem,
-} from "@/lib/admin/community";
-import {
-  DeleteConversationButton,
-  PurgeExpiredMessagesButton,
-} from "@/components/admin/community/ChatModerationActions";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { fetchAdminConversations, type AdminConversation } from "@/lib/admin/community";
+import { USER_REPORTS_ANCHOR } from "@/lib/admin/network";
+import { adminPageHead } from "@/lib/adminPageHead";
+import { formatDateTime, formatDateTimeAttr, formatNumber } from "@/lib/i18n/format";
+import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
 
 export const Route = createFileRoute("/admin/community/chat")({
-  head: () => ({ meta: [{ title: "Chat · Community · Admin" }] }),
+  head: () =>
+    adminPageHead(
+      "Rozmowy w czacie - Społeczność",
+      "Liczba osób i wiadomości, ostatnia aktywność i otwarte zgłoszenia, bez wglądu w treść rozmów. Panel administracyjny New European Strategies.",
+    ),
   component: AdminCommunityChat,
 });
 
+const DAY_SECONDS = 86_400;
+
 function AdminCommunityChat() {
   ensureAdminCommunityI18n();
-  const { t, i18n } = useTranslation();
-  // Obiekt locale date-fns (format daty), nie etykieta interfejsu - dlatego
-  // zostaje wyborem na podstawie jezyka, a nie kluczem slownika.
-  const locale = (i18n.language ?? "pl").startsWith("pl") ? plLocale : enGB;
-  const qc = useQueryClient();
-  const [q, setQ] = useState("");
-  const [selected, setSelected] = useState<ConversationListItem | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const conversationsQ = useQuery({
-    queryKey: ["admin-community-conversations", q],
-    queryFn: () => fetchAdminConversations({ search: q }),
+    queryKey: ["admin-community-conversations", page, pageSize],
+    queryFn: () => fetchAdminConversations({ page, pageSize }),
+    placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
-
-  const messagesQ = useQuery({
-    queryKey: ["admin-community-messages", selected?.id],
-    queryFn: () => fetchConversationMessages(selected!.id),
-    enabled: !!selected,
-    staleTime: 5_000,
-  });
-
-  const deleteM = useMutation({
-    mutationFn: (id: string) => deleteConversation(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-community-conversations"] });
-      qc.invalidateQueries({ queryKey: ["admin-community-stats"] });
-      toast.success(t("adminCommunity.chat.conversationDeleted"));
-      setConfirmDeleteId(null);
-      setSelected(null);
-    },
-    onError: () => toast.error(t("adminCommunity.chat.deleteFailed")),
-  });
-
-  const softDeleteM = useMutation({
-    mutationFn: (id: string) => softDeleteMessage(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-community-messages"] });
-      qc.invalidateQueries({ queryKey: ["admin-community-conversations"] });
-      toast.success(t("adminCommunity.chat.messageHidden"));
-    },
-    onError: () => toast.error(t("adminCommunity.chat.failed")),
-  });
-
-  const rows = conversationsQ.data ?? [];
+  const conversations = conversationsQ.data;
 
   return (
     <div className="space-y-4">
       <AdminPageHeader
-        title={t("adminCommunity.chat.chatModeration")}
-        description={t("adminCommunity.chat.allConversationsDatabaseWith")}
-        actions={
+        title={t("adminCommunity.chat.title")}
+        description={
           <>
-            <Input
-              aria-label={t("adminCommunity.chat.searchPreview")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t("adminCommunity.chat.searchPreview")}
-              className="w-[240px]"
-            />
-            <PurgeExpiredMessagesButton
-              onPurged={() =>
-                void qc.invalidateQueries({ queryKey: ["admin-community-conversations"] })
-              }
-            />
+            {t("adminCommunity.chat.privacyNote")}{" "}
+            <Link
+              to="/admin/community"
+              hash={USER_REPORTS_ANCHOR}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {t("adminCommunity.chat.reportsLink")}
+            </Link>
           </>
         }
       />
 
       <Card>
         <CardContent className="p-0">
-          {conversationsQ.isLoading ? (
-            <div className="p-6 text-sm text-muted-foreground">
-              {t("adminCommunity.chat.loading")}
-            </div>
-          ) : conversationsQ.isError ? (
-            <div role="alert" className="p-6 text-sm text-destructive text-center">
-              {t("adminCommunity.chat.loadFailed")}
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="p-6 text-sm text-muted-foreground text-center">
-              {t("adminCommunity.chat.noConversations")}
-            </div>
+          {!conversations ? (
+            conversationsQ.isError ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-3 p-6 text-sm text-destructive"
+              >
+                {t("adminCommunity.chat.loadFailed")}
+                <Button size="sm" variant="outline" onClick={() => conversationsQ.refetch()}>
+                  {t("adminCommunity.chat.retry")}
+                </Button>
+              </div>
+            ) : (
+              <p className="p-6 text-sm text-muted-foreground">
+                {t("adminCommunity.chat.loading")}
+              </p>
+            )
+          ) : conversations.rows.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">{t("adminCommunity.chat.empty")}</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {rows.map((c) => (
-                <li key={c.id} className="p-3 hover:bg-muted/40 transition-colors">
-                  <div className="flex items-start justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSelected(c)}
-                      className="flex-1 text-left space-y-1"
-                    >
-                      <div className="flex items-center gap-2 text-sm">
-                        <MessageCircle className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span className="font-medium truncate">
-                          {c.title ?? t("adminCommunity.chat.directChat")}
-                        </span>
-                        <Badge variant="secondary" className="text-[10px]">
-                          {c.kind}
-                        </Badge>
-                        {c.message_ttl_seconds && (
-                          <Badge variant="outline" className="text-[10px]">
-                            TTL {c.message_ttl_seconds / 3600}h
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {c.last_message_preview ?? t("adminCommunity.chat.noContent")}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground flex items-center gap-3">
-                        <span>
-                          {t("adminCommunity.chat.participants")}: {c.participants_count ?? "-"}
-                        </span>
-                        <span>
-                          {t("adminCommunity.chat.msgs")}: {c.messages_count ?? "-"}
-                        </span>
-                        {c.last_message_at && (
-                          <span>
-                            {formatDistanceToNow(new Date(c.last_message_at), {
-                              addSuffix: true,
-                              locale,
-                            })}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                    <DeleteConversationButton iconOnly onDelete={() => setConfirmDeleteId(c.id)} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ConversationsTable rows={conversations.rows} />
+              <AdminPagination
+                page={page}
+                pageSize={pageSize}
+                total={conversations.total}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+              />
+            </>
           )}
         </CardContent>
       </Card>
-
-      {/* Podgląd wiadomości */}
-      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{selected?.title ?? t("adminCommunity.chat.conversation")}</DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto space-y-2">
-            {messagesQ.isLoading ? (
-              <div className="text-sm text-muted-foreground">
-                {t("adminCommunity.chat.loading")}
-              </div>
-            ) : messagesQ.isError ? (
-              <div role="alert" className="text-sm text-destructive">
-                {t("adminCommunity.chat.loadFailed")}
-              </div>
-            ) : (messagesQ.data ?? []).length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                {t("adminCommunity.chat.noMessages")}
-              </div>
-            ) : (
-              (messagesQ.data ?? []).map((m) => (
-                <div
-                  key={m.id}
-                  className={
-                    "p-2 rounded-md border text-sm space-y-1 " +
-                    (m.deleted_at
-                      ? "bg-muted/30 border-dashed opacity-70"
-                      : "bg-background border-border")
-                  }
-                >
-                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <Badge variant="outline" className="text-[10px]">
-                      {m.kind}
-                    </Badge>
-                    <span>
-                      {formatDistanceToNow(new Date(m.created_at), { addSuffix: true, locale })}
-                    </span>
-                    {m.forwarded && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        ↪
-                      </Badge>
-                    )}
-                    <span className="ml-auto font-mono">{m.sender_id.slice(0, 8)}</span>
-                    {!m.deleted_at && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => softDeleteM.mutate(m.id)}
-                        title={t("adminCommunity.chat.hideMessage")}
-                      >
-                        <EyeOff className="w-3 h-3" />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="whitespace-pre-wrap break-words">
-                    {m.deleted_at ? (
-                      <span className="italic text-muted-foreground">
-                        {t("adminCommunity.chat.hidden")}
-                      </span>
-                    ) : (
-                      (m.body ?? (m.attachment_name ? `📎 ${m.attachment_name}` : "-"))
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSelected(null)}>
-              <X className="w-4 h-4 mr-2" />
-              {t("adminCommunity.chat.close")}
-            </Button>
-            {selected && (
-              <DeleteConversationButton onDelete={() => setConfirmDeleteId(selected.id)} />
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Confirm delete */}
-      <Dialog open={!!confirmDeleteId} onOpenChange={(open) => !open && setConfirmDeleteId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("adminCommunity.chat.deleteConfirmTitle")}</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            {t("adminCommunity.chat.willRemoveConversationWith")}
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDeleteId(null)}>
-              {t("adminCommunity.chat.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => confirmDeleteId && deleteM.mutate(confirmDeleteId)}
-              disabled={deleteM.isPending}
-            >
-              {t("adminCommunity.chat.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
+  );
+}
+
+function ConversationsTable({ rows }: { rows: AdminConversation[] }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  return (
+    <Table className="min-w-[44rem]">
+      <caption className="sr-only">{t("adminCommunity.chat.title")}</caption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">{t("adminCommunity.chat.kind")}</TableHead>
+          <TableHead scope="col">{t("adminCommunity.chat.people")}</TableHead>
+          <TableHead scope="col">{t("adminCommunity.chat.messages")}</TableHead>
+          <TableHead scope="col">{t("adminCommunity.chat.lastActivity")}</TableHead>
+          <TableHead scope="col">{t("adminCommunity.chat.disappearing")}</TableHead>
+          <TableHead scope="col">{t("adminCommunity.chat.openReports")}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.id}>
+            <TableCell className="font-medium">
+              {t(
+                row.kind === "group"
+                  ? "adminCommunity.chat.kindCircle"
+                  : "adminCommunity.chat.kindDirect",
+              )}
+            </TableCell>
+            <TableCell className="tabular-nums">
+              {formatNumber(row.participant_count, lang)}
+            </TableCell>
+            <TableCell className="tabular-nums">{formatNumber(row.message_count, lang)}</TableCell>
+            <TableCell>
+              {row.last_message_at ? (
+                <time dateTime={formatDateTimeAttr(row.last_message_at)}>
+                  {formatDateTime(row.last_message_at, lang)}
+                </time>
+              ) : (
+                <span className="text-muted-foreground">{t("adminCommunity.chat.noActivity")}</span>
+              )}
+            </TableCell>
+            <TableCell>
+              {row.message_ttl_seconds ? (
+                t("adminCommunity.chat.disappearAfter", {
+                  count: Math.round(row.message_ttl_seconds / DAY_SECONDS),
+                })
+              ) : (
+                <span className="text-muted-foreground">
+                  {t("adminCommunity.chat.disappearOff")}
+                </span>
+              )}
+            </TableCell>
+            <TableCell className="tabular-nums">
+              {row.open_reports > 0 ? (
+                <Link
+                  to="/admin/community"
+                  hash={USER_REPORTS_ANCHOR}
+                  aria-label={t("adminCommunity.chat.openReportsLink", { count: row.open_reports })}
+                  className="inline-flex min-h-6 min-w-6 items-center font-semibold text-destructive underline underline-offset-4"
+                >
+                  {formatNumber(row.open_reports, lang)}
+                </Link>
+              ) : (
+                formatNumber(0, lang)
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

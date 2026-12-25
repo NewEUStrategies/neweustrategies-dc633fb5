@@ -1,14 +1,21 @@
 // Build a scoped :hover CSS block for a widget from its HoverStyle.
+import { valueOnDevice } from "./deviceValue";
 import type { CommonStyle, Device, HoverStyle, Mode } from "./types";
 import { isThemedValue, pickMode, pickShared } from "./themed";
 
 const escape = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "");
 
-function pickFontSize(t: HoverStyle["typography"], device: Device): string | undefined {
-  const fs = t?.fontSize;
-  if (!fs) return undefined;
-  return fs[device] ?? fs.desktop ?? fs.tablet ?? fs.mobile;
-}
+/**
+ * Cała treść ramki bierze jej kolor tekstu, także napisy z własnym kolorem.
+ * Dziedziczenie zamiast powtórzonej wartości: przejście koloru ramki obejmuje
+ * napisy, a okrąg czy linia w ikonie idą za kolorem swojej ikony.
+ */
+export const inheritTextColorCss = (frame: string): string =>
+  `${frame} *:not(svg):not(path):not([data-keep-color]){color:inherit !important}` +
+  `${frame} svg:not([data-keep-color]){color:inherit}`;
+
+/** Bez kursora `:hover` zostaje po dotknięciu, więc element nie wracał do zwykłego wyglądu. */
+export const CURSOR_ONLY = "@media (hover: hover)";
 
 export function hoverCss(
   widgetId: string,
@@ -29,20 +36,22 @@ export function hoverCss(
   const id = escape(widgetId);
   if (!id) return "";
 
+  // Zwykły wygląd ramki jest stylem inline albo ma `!important`, więc bez
+  // `!important` tutaj najechanie zmieniałoby tylko to, czego widget nie ustawił.
   const rules: string[] = [];
-  if (h.bgColor) rules.push(`background: ${h.bgColor}`);
-  if (h.textColor) rules.push(`color: ${h.textColor}`);
-  if (h.borderRadius) rules.push(`border-radius: ${h.borderRadius}`);
-  if (h.shadow) rules.push(`box-shadow: ${h.shadow}`);
+  if (h.bgColor) rules.push(`background: ${h.bgColor} !important`);
+  if (h.textColor) rules.push(`color: ${h.textColor} !important`);
+  if (h.borderRadius) rules.push(`border-radius: ${h.borderRadius} !important`);
+  if (h.shadow) rules.push(`box-shadow: ${h.shadow} !important`);
   const transforms: string[] = [];
   if (h.translateY) transforms.push(`translateY(${h.translateY})`);
   if (typeof h.scale === "number" && h.scale !== 1) transforms.push(`scale(${h.scale})`);
-  if (transforms.length) rules.push(`transform: ${transforms.join(" ")}`);
+  if (transforms.length) rules.push(`transform: ${transforms.join(" ")} !important`);
 
   const t = h.typography;
   if (t) {
     if (t.fontFamily) rules.push(`font-family: ${t.fontFamily}`);
-    const size = pickFontSize(t, device);
+    const size = valueOnDevice(t.fontSize, device);
     if (size) rules.push(`font-size: ${size}`);
     if (t.fontWeight) rules.push(`font-weight: ${t.fontWeight}`);
     if (t.fontStyle) rules.push(`font-style: ${t.fontStyle}`);
@@ -54,7 +63,10 @@ export function hoverCss(
 
   if (!rules.length) return "";
 
-  const duration = h.transitionMs ?? 200;
+  const transition = `transition: all ${h.transitionMs ?? 200}ms ease-out`;
+  // Animacja wejścia ma własne `transition` w stylu inline.
+  rules.push(`${transition} !important`);
   const sel = `[data-w-id="${id}"]`;
-  return `${sel}{transition: all ${duration}ms ease-out}${sel}:hover{${rules.join("; ")}}`;
+  const text = h.textColor ? inheritTextColorCss(`${sel}:hover`) : "";
+  return `${sel}{${transition}}${CURSOR_ONLY}{${sel}:hover{${rules.join("; ")}}${text}}`;
 }

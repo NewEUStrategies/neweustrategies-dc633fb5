@@ -110,7 +110,7 @@ export function CampaignCreateDialog({
             aria-label={t("adminCoupons.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-10 rounded-[6px]"
+            className="rounded-[6px]"
             placeholder="Q1 2026 - VIP subscribers"
           />
         </div>
@@ -131,7 +131,7 @@ export function CampaignCreateDialog({
               value={prefix}
               onChange={(e) => setPrefix(e.target.value.toUpperCase())}
               placeholder="NES-"
-              className="h-10 rounded-[6px] uppercase"
+              className="rounded-[6px] uppercase"
             />
           </div>
           <div>
@@ -143,7 +143,7 @@ export function CampaignCreateDialog({
               max={24}
               value={codeLength}
               onChange={(e) => setCodeLength(Number(e.target.value))}
-              className="h-10 rounded-[6px]"
+              className="rounded-[6px]"
             />
           </div>
           <div>
@@ -155,7 +155,7 @@ export function CampaignCreateDialog({
               max={10000}
               value={codeCount}
               onChange={(e) => setCodeCount(Number(e.target.value))}
-              className="h-10 rounded-[6px]"
+              className="rounded-[6px]"
             />
           </div>
         </div>
@@ -186,7 +186,7 @@ export function CampaignCreateDialog({
                 max={100}
                 value={percent}
                 onChange={(e) => setPercent(Number(e.target.value))}
-                className="h-10 rounded-[6px]"
+                className="rounded-[6px]"
               />
             </div>
           ) : (
@@ -199,7 +199,7 @@ export function CampaignCreateDialog({
                   min={1}
                   value={cents}
                   onChange={(e) => setCents(Number(e.target.value))}
-                  className="h-10 rounded-[6px]"
+                  className="rounded-[6px]"
                 />
               </div>
               <div>
@@ -209,7 +209,7 @@ export function CampaignCreateDialog({
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
                   maxLength={4}
-                  className="h-10 rounded-[6px]"
+                  className="rounded-[6px]"
                 />
               </div>
             </div>
@@ -254,7 +254,7 @@ export function CampaignCreateDialog({
               value={durationDays}
               onChange={(e) => setDurationDays(e.target.value)}
               disabled={!tierKey}
-              className="h-10 rounded-[6px]"
+              className="rounded-[6px]"
             />
           </div>
         </div>
@@ -292,7 +292,7 @@ export function CampaignCreateDialog({
         </div>
       </div>
       <DialogFooter>
-        <Button onClick={submit} disabled={busy} className="h-10 rounded-[6px]">
+        <Button onClick={submit} disabled={busy} className="h-10">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("adminCoupons.createCampaign")}
         </Button>
       </DialogFooter>

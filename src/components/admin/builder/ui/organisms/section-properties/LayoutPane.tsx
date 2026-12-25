@@ -8,34 +8,40 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type {
-  SectionNode,
   SectionLayout,
   ContentWidth,
   ColumnsGap,
   SectionHeight,
   VerticalAlign,
-  OverflowMode,
   HtmlTag,
 } from "@/lib/builder/types";
 import { Row, NumberInput } from "../../atoms";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
-type Mut = (mut: (s: SectionNode) => void) => void;
-const ensure = <T extends object>(v: T | undefined): T => v ?? ({} as T);
+const SPREAD_LABEL: Partial<Record<VerticalAlign, string>> = {
+  "space-between": "vaBetween",
+  "space-around": "vaAround",
+  "space-evenly": "vaEvenly",
+};
 
-export function LayoutPane({ section, onChange }: { section: SectionNode; onChange: Mut }) {
+interface Props {
+  layout: SectionLayout | undefined;
+  onChange: (mut: (layout: SectionLayout) => void) => void;
+  /**
+   * Sekcja wewnętrzna: leży w kolumnie rodzica, więc nie rozciąga się na ekran
+   * i zawsze jest zwykłym blokiem - tych dwóch pól renderer dla niej nie czyta.
+   */
+  nested?: boolean;
+}
+
+export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
   const { t } = useTranslation();
   const lp = (k: string) => t(`builder.layoutPane.${k}`);
-  const L = section.layout ?? {};
-  const setL = (mut: (l: SectionLayout) => void) =>
-    onChange((s) => {
-      s.layout = ensure(s.layout);
-      mut(s.layout!);
-    });
+  const L = layout ?? {};
 
   return (
-    <>
+    <div className="space-y-3 p-3">
       <Row label={lp("contentWidth")} hint={lp("contentWidthHint")}>
         <Select
           value={L.contentWidth ?? "boxed"}
@@ -45,7 +51,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger aria-label={lp("contentWidth")} className="h-8 text-xs">
+          <SelectTrigger className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -58,7 +64,6 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {(L.contentWidth ?? "boxed") === "boxed" && (
         <Row label={lp("width")} hint={lp("widthHint")}>
           <NumberInput
-            aria-label={lp("width")}
             value={L.width}
             onChange={(n) =>
               setL((l) => {
@@ -81,7 +86,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger aria-label={lp("columnsGap")} className="h-8 text-xs">
+          <SelectTrigger className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -98,8 +103,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.columnsGap === "custom" && (
         <Row label={lp("customGap")}>
           <NumberInput
-            aria-label={lp("customGap")}
-            value={L.columnsGapCustom}
+            value={L.columnsGapCustom ?? 20}
             onChange={(n) =>
               setL((l) => {
                 l.columnsGapCustom = n;
@@ -121,7 +125,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger aria-label={lp("height")} className="h-8 text-xs">
+          <SelectTrigger className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -135,7 +139,6 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.height === "fit-screen" && (
         <Row label={lp("heightVh")} hint={lp("heightVhHint")}>
           <NumberInput
-            aria-label={lp("heightVh")}
             value={L.heightValue ?? 100}
             onChange={(n) =>
               setL((l) => {
@@ -151,8 +154,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.height === "min-height" && (
         <Row label={lp("heightMin")} hint={lp("heightMinHint")}>
           <NumberInput
-            aria-label={lp("heightMin")}
-            value={L.heightValue ?? 400}
+            value={L.heightValue ?? 40}
             onChange={(n) =>
               setL((l) => {
                 l.heightValue = n;
@@ -167,7 +169,6 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.height === "fixed" && (
         <Row label={lp("heightPx")} hint={lp("heightPxHint")}>
           <NumberInput
-            aria-label={lp("heightPx")}
             value={L.heightValue ?? 400}
             onChange={(n) =>
               setL((l) => {
@@ -183,8 +184,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
 
       <Row label={lp("marginTop")} hint={lp("marginTopHint")}>
         <NumberInput
-          aria-label={lp("marginTop")}
-          value={L.marginTop ?? 5}
+          value={L.marginTop ?? 0}
           onChange={(n) =>
             setL((l) => {
               l.marginTop = n;
@@ -197,8 +197,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       </Row>
       <Row label={lp("marginBottom")} hint={lp("marginBottomHint")}>
         <NumberInput
-          aria-label={lp("marginBottom")}
-          value={L.marginBottom ?? 5}
+          value={L.marginBottom ?? 0}
           onChange={(n) =>
             setL((l) => {
               l.marginBottom = n;
@@ -219,7 +218,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger aria-label={lp("vAlign")} className="h-8 text-xs">
+          <SelectTrigger className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -227,67 +226,55 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             <SelectItem value="top">{t("builder.common.top")}</SelectItem>
             <SelectItem value="middle">{t("builder.common.center")}</SelectItem>
             <SelectItem value="bottom">{t("builder.common.bottom")}</SelectItem>
-            <SelectItem value="space-between">{lp("vaBetween")}</SelectItem>
-            <SelectItem value="space-around">{lp("vaAround")}</SelectItem>
-            <SelectItem value="space-evenly">{lp("vaEvenly")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </Row>
-
-      <Row label={lp("overflow")}>
-        <Select
-          value={L.overflow ?? "default"}
-          onValueChange={(v) =>
-            setL((l) => {
-              l.overflow = v as OverflowMode;
-            })
-          }
-        >
-          <SelectTrigger aria-label={lp("overflow")} className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="default">{lp("ovDefault")}</SelectItem>
-            <SelectItem value="hidden">{lp("ovHidden")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </Row>
-
-      <Row label={lp("stretch")} hint={lp("stretchHint")}>
-        <Switch
-          aria-label={lp("stretch")}
-          checked={!!L.stretch}
-          onCheckedChange={(v) =>
-            setL((l) => {
-              l.stretch = v;
-            })
-          }
-        />
-      </Row>
-
-      <Row label={lp("htmlTag")}>
-        <Select
-          value={L.htmlTag ?? "section"}
-          onValueChange={(v) =>
-            setL((l) => {
-              l.htmlTag = v as HtmlTag;
-            })
-          }
-        >
-          <SelectTrigger aria-label={lp("htmlTag")} className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(
-              ["div", "section", "header", "footer", "main", "article", "aside", "nav"] as const
-            ).map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
+            {/* Kolumny wypełniają cały rząd, więc rozkład wolnego miejsca nic nie
+                zmienia. Zapisany wybór zostaje widoczny, nowego nie oferujemy. */}
+            {L.verticalAlign && L.verticalAlign in SPREAD_LABEL ? (
+              <SelectItem value={L.verticalAlign}>
+                {lp(SPREAD_LABEL[L.verticalAlign] ?? "")}
               </SelectItem>
-            ))}
+            ) : null}
           </SelectContent>
         </Select>
       </Row>
-    </>
+
+      {nested ? null : (
+        <>
+          <Row label={lp("stretch")} hint={lp("stretchHint")}>
+            <Switch
+              checked={!!L.stretch}
+              onCheckedChange={(v) =>
+                setL((l) => {
+                  l.stretch = v;
+                })
+              }
+            />
+          </Row>
+
+          <Row label={lp("htmlTag")}>
+            <Select
+              value={L.htmlTag ?? "section"}
+              onValueChange={(v) =>
+                setL((l) => {
+                  l.htmlTag = v as HtmlTag;
+                })
+              }
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(
+                  ["div", "section", "header", "footer", "main", "article", "aside", "nav"] as const
+                ).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        </>
+      )}
+    </div>
   );
 }

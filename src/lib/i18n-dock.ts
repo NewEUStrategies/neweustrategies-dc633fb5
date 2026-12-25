@@ -22,13 +22,10 @@ export const dockPl = {
     },
     chat: {
       title: "Czat",
-      searchPlaceholder: "Szukaj osób i rozmów...",
       sections: {
-        online: "Online",
         direct: "Wiadomości prywatne",
-        groups: "Kanały i grupy",
+        groups: "Kręgi",
       },
-      empty: "Brak rozmów. Wyszukaj osobę, żeby zacząć.",
       openAll: "Otwórz wiadomości",
       start: "Napisz",
       hideInbox: "Ukryj listę rozmów",
@@ -45,6 +42,8 @@ export const dockPl = {
       minimizedMore_many: "Jeszcze {{count}} zminimalizowanych rozmów",
       minimizedMore_other: "Jeszcze {{count}} zminimalizowanej rozmowy",
       restore: "Przywróć rozmowę: {{name}}",
+      minimizedGroup: "Zminimalizowane rozmowy",
+      dismissMinimized: "Zamknij zminimalizowaną rozmowę: {{name}}",
     },
     todos: {
       title: "Zadania",
@@ -137,13 +136,10 @@ export const dockEn = {
     },
     chat: {
       title: "Chat",
-      searchPlaceholder: "Search people and conversations...",
       sections: {
-        online: "Online",
         direct: "Direct messages",
-        groups: "Channels and groups",
+        groups: "Circles",
       },
-      empty: "No conversations yet. Search for someone to start.",
       openAll: "Open messages",
       start: "Message",
       hideInbox: "Hide conversation list",
@@ -153,6 +149,8 @@ export const dockEn = {
       minimizedMore_one: "{{count}} more minimized conversation",
       minimizedMore_other: "{{count}} more minimized conversations",
       restore: "Restore conversation: {{name}}",
+      minimizedGroup: "Minimized conversations",
+      dismissMinimized: "Close minimized conversation: {{name}}",
     },
     todos: {
       title: "Tasks",

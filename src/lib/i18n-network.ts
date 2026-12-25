@@ -130,7 +130,6 @@ export const networkPl = {
     pendingBadge_few: "{{count}} oczekujące zaproszenia",
     pendingBadge_many: "{{count}} oczekujących zaproszeń",
     pendingBadge_other: "{{count}} oczekujących zaproszeń",
-    startError: "Nie udało się rozpocząć rozmowy.",
     suggestionsHint:
       "Sugestie łączą wspólne kontakty, wspólne dossier i wydarzenia oraz podobieństwo profilu w obrębie Twojej organizacji.",
     sharedDossiers_one: "{{count}} wspólne dossier",
@@ -169,12 +168,19 @@ export const networkPl = {
     dossierFollowersTitle: "Kto jeszcze śledzi ten plik",
     dossierFollowersHint:
       "Widoczni członkowie obserwujący to dossier - nawiąż kontakt wokół wspólnego tematu.",
-    eventGroupCreate: "Utwórz grupę uczestników",
-    eventGroupOpen: "Otwórz grupę uczestników",
+    eventGroupTitle: "Grupa uczestników",
+    eventGroupOpen: "Utwórz lub otwórz grupę",
     eventGroupHint:
-      "Trwały krąg czatu dla uczestników z RSVP - rozmowa nie kończy się z wydarzeniem.",
-    eventGroupCreated: "Grupa uczestników gotowa",
-    eventGroupEmpty: "Brak uczestników z potwierdzonym udziałem.",
+      "Krąg w czacie dla osób, które potwierdziły udział przed jego utworzeniem. Uczestnicy zobaczą w nim nawzajem swoje nazwiska.",
+    eventGroupCreated: "Grupa uczestników jest gotowa.",
+    eventGroupEmpty:
+      "Nie ma kogo dodać do grupy. Uczestnicy nie potwierdzili jeszcze udziału albo ich ustawienia prywatności na to nie pozwalają.",
+    eventGroupChatham:
+      "To wydarzenie odbywa się zgodnie z regułą Chatham House. Grupa ujawniłaby listę uczestników, więc jej nie tworzymy.",
+    eventGroupNotMember:
+      "Grupa uczestników już istnieje, ale do niej nie należysz. Poproś jej właściciela o dodanie.",
+    eventGroupForbidden: "Grupę może utworzyć tylko prowadzący wydarzenie albo redakcja.",
+    eventGroupError: "Nie udało się utworzyć grupy. Spróbuj ponownie.",
     report: "Zgłoś osobę",
     reportTitle: "Zgłoś {{name}} do moderacji",
     reportBody:
@@ -231,19 +237,20 @@ export const networkPl = {
       title: "Wprowadzenia",
       subtitle: "Poproś kogoś ze swojej sieci o wprowadzenie - lub odpowiedz na prośby innych.",
       requestCta: "Poproś o wprowadzenie",
-      requestTitle: "Poproś o wprowadzenie do {{name}}",
+      requestTitle: "Poproś o wprowadzenie: {{name}}",
       requestSubtitle:
-        "Wskaż wspólną osobę z Twojej sieci, która zna {{name}} i napisz krótką notkę - most zdecyduje, czy przekazać prośbę dalej.",
+        "Wskaż osobę ze swojej sieci, którą zna też {{name}}, i napisz krótką notkę. Ta osoba zdecyduje, czy przekazać prośbę dalej.",
       bridgeLabel: "Kto Cię wprowadzi?",
       bridgeUsed: "aktywne",
       noBridges: "Brak osób w Twojej sieci - dodaj kontakty, żeby móc prosić o wprowadzenia.",
-      messageLabel: "Notka do mostu i osoby docelowej",
+      messageLabel: "Notka dla obu osób",
       messagePlaceholder: "Napisz krótko: skąd znasz mnie i dlaczego chcesz poznać {{name}}...",
-      messageHint: "Od 20 do 600 znaków. Zobaczą ją most i osoba docelowa (po akceptacji).",
+      messageHint:
+        "Od 20 do 600 znaków. Najpierw przeczyta ją osoba, która Cię wprowadza, a po jej zgodzie także druga strona.",
       send: "Wyślij prośbę",
       sending: "Wysyłanie...",
       cancel: "Anuluj",
-      requestedToast: "Prośba wysłana - most otrzyma powiadomienie",
+      requestedToast: "Prośba wysłana. Osoba, która ma Cię wprowadzić, dostanie powiadomienie.",
       requestError: "Nie udało się wysłać prośby o wprowadzenie",
       tabBridge: "Do mnie",
       tabRequester: "Wysłane",
@@ -419,7 +426,6 @@ export const networkEn = {
     backToProfileOf: "Back to {{name}}'s profile",
     pendingBadge_one: "{{count}} pending invitation",
     pendingBadge_other: "{{count}} pending invitations",
-    startError: "Could not start the conversation.",
     suggestionsHint:
       "Suggestions combine mutual connections, shared dossiers and events, and profile affinity within your organization.",
     sharedDossiers_one: "{{count}} shared dossier",
@@ -444,12 +450,19 @@ export const networkEn = {
     },
     dossierFollowersTitle: "Who else is tracking this file",
     dossierFollowersHint: "Visible members following this dossier - connect around a shared topic.",
-    eventGroupCreate: "Create attendee group",
-    eventGroupOpen: "Open attendee group",
+    eventGroupTitle: "Attendee group",
+    eventGroupOpen: "Create or open the group",
     eventGroupHint:
-      "A persistent chat circle for RSVP attendees - the conversation outlives the event.",
-    eventGroupCreated: "Attendee group is ready",
-    eventGroupEmpty: "No attendees with a confirmed RSVP.",
+      "A chat circle for people who confirmed attendance before it was created. Attendees will see each other's names in it.",
+    eventGroupCreated: "The attendee group is ready.",
+    eventGroupEmpty:
+      "There is nobody to add to the group. Attendees have not confirmed yet or their privacy settings do not allow it.",
+    eventGroupChatham:
+      "This event follows the Chatham House Rule. A group would reveal the list of attendees, so we do not create one.",
+    eventGroupNotMember:
+      "The attendee group already exists, but you do not belong to it. Ask its owner to add you.",
+    eventGroupForbidden: "Only the event host or the editorial team can create the group.",
+    eventGroupError: "Could not create the group. Please try again.",
     report: "Report user",
     reportTitle: "Report {{name}} to moderation",
     reportBody:
@@ -508,18 +521,18 @@ export const networkEn = {
       requestCta: "Request introduction",
       requestTitle: "Request an introduction to {{name}}",
       requestSubtitle:
-        "Pick a mutual contact who knows {{name}} and write a short note - the bridge decides whether to pass the request along.",
+        "Pick someone in your network who also knows {{name}} and write a short note. That person decides whether to pass your request along.",
       bridgeLabel: "Who should introduce you?",
       bridgeUsed: "active",
       noBridges: "You have no connections yet - add some before requesting introductions.",
-      messageLabel: "Note for the bridge and the recipient",
+      messageLabel: "Note for both people",
       messagePlaceholder: "Briefly: how do you know me and why do you want to meet {{name}}...",
       messageHint:
-        "Between 20 and 600 characters. Visible to the bridge and to the recipient once accepted.",
+        "Between 20 and 600 characters. The person introducing you reads it first, the other person only after they agree.",
       send: "Send request",
       sending: "Sending...",
       cancel: "Cancel",
-      requestedToast: "Request sent - the bridge will be notified",
+      requestedToast: "Request sent. The person introducing you will be notified.",
       requestError: "Could not send the introduction request",
       tabBridge: "To me",
       tabRequester: "Sent",

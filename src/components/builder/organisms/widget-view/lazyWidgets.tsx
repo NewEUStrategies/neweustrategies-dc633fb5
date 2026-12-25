@@ -78,9 +78,10 @@ import {
 } from "@/lib/performance/hydrationIsland";
 import { hasStoredAuthSession } from "@/integrations/supabase/sessionHint";
 
-import type { Editable as EditableImpl } from "../../molecules/Editable";
+import { useCanvasTools, type CanvasTools } from "../../inlineEditContext";
 
 import type { NewsletterForm as NewsletterFormImpl } from "@/components/NewsletterForm";
+import type { NewsletterDialog as NewsletterDialogImpl } from "./NewsletterDialog";
 import type { ContactFormView as ContactFormViewImpl } from "@/components/blocks/ContactFormView";
 import type { AuthFormWidget as AuthFormWidgetImpl } from "./AuthFormWidget";
 import type { JoinUsForm as JoinUsFormImpl } from "@/components/interests/JoinUsForm";
@@ -119,10 +120,10 @@ import type {
   RiskMatrixWidgetView as RiskMatrixWidgetViewImpl,
   IndicatorWidgetView as IndicatorWidgetViewImpl,
   NetworkWidgetView as NetworkWidgetViewImpl,
-  CorridorMapWidgetView as CorridorMapWidgetViewImpl,
   SourcesWidgetView as SourcesWidgetViewImpl,
   MethodologyWidgetView as MethodologyWidgetViewImpl,
 } from "./FeatureWidgets";
+import type { CorridorMapWidgetView as CorridorMapWidgetViewImpl } from "./CorridorMapWidget";
 import type { PostListView as PostListViewImpl } from "./PostListView";
 import type { TailoredMustReadsView as TailoredMustReadsViewImpl } from "./TailoredMustReadsView";
 import type { EventCountdownCardView as EventCountdownCardViewImpl } from "./EventCountdownCardView";
@@ -148,6 +149,7 @@ import type { AccordionWidget as AccordionWidgetImpl } from "./AccordionWidget";
 import type { SectionLabelWidgetView as SectionLabelWidgetViewImpl } from "@/lib/builder/sectionLabelVariants";
 import type { PostsSliderWidget as PostsSliderWidgetImpl } from "./PostsSliderWidget";
 import type { CounterWidget as CounterWidgetImpl } from "./CounterWidget";
+import type { TestimonialWidget as TestimonialWidgetImpl } from "./TestimonialWidget";
 
 // `LazyFallback` i `withSuspense` żyją w `./lazySuspense`, żeby pojedynczy
 // leniwy komponent dał się skonsumować bez importu całego rejestru (patrz
@@ -199,6 +201,11 @@ const NewsletterFormLazy = lazy(() =>
   import("@/components/NewsletterForm").then((m) => ({ default: m.NewsletterForm })),
 ) as ComponentType<ComponentProps<typeof NewsletterFormImpl>>;
 export const NewsletterForm = withSuspense(NewsletterFormLazy);
+
+const NewsletterDialogLazy = lazy(() =>
+  import("./NewsletterDialog").then((m) => ({ default: m.NewsletterDialog })),
+) as ComponentType<ComponentProps<typeof NewsletterDialogImpl>>;
+export const NewsletterDialog = withSuspense(NewsletterDialogLazy);
 
 const JoinUsFormLazy = lazy(() =>
   import("@/components/interests/JoinUsForm").then((m) => ({ default: m.JoinUsForm })),
@@ -413,7 +420,7 @@ const NetworkWidgetViewLazy = lazy(() =>
 export const NetworkWidgetView = withSuspense(NetworkWidgetViewLazy);
 
 const CorridorMapWidgetViewLazy = lazy(() =>
-  import("./FeatureWidgets").then((m) => ({ default: m.CorridorMapWidgetView })),
+  import("./CorridorMapWidget").then((m) => ({ default: m.CorridorMapWidgetView })),
 ) as ComponentType<ComponentProps<typeof CorridorMapWidgetViewImpl>>;
 export const CorridorMapWidgetView = withSuspense(CorridorMapWidgetViewLazy);
 
@@ -668,13 +675,12 @@ const SectionLabelWidgetViewLazy = serverReadingWidgets
     ) as ComponentType<ComponentProps<typeof SectionLabelWidgetViewImpl>>);
 export const SectionLabelWidgetView = withSuspense(SectionLabelWidgetViewLazy);
 
-// Kanwowy click-to-edit: renderuje się WYŁĄCZNIE przy canEdit (kanwa buildera);
-// statyczny import w WidgetView wciągał go (wtedy razem z node-html-parserem)
-// do chunku wejściowego każdej strony publicznej.
-const EditableLazy = lazy(() =>
-  import("../../molecules/Editable").then((m) => ({ default: m.Editable })),
-) as ComponentType<ComponentProps<typeof EditableImpl>>;
-export const Editable = withSuspense(EditableLazy);
+// Kanwowy click-to-edit: komponent podaje kanwa (`CanvasTools`), więc kod strony
+// nie zna go nawet przez `import()`. Renderuje się WYŁĄCZNIE przy canEdit.
+export function Editable(props: ComponentProps<CanvasTools["Editable"]>) {
+  const Tool = useCanvasTools()?.Editable;
+  return Tool ? <Tool {...props} /> : null;
+}
 
 // --- 2026-08-31: dwa statyczne importy rozstrzygniete jako PRZEOCZENIA ------
 // Przeglad wszystkich 96 renderowalnych typow widgetow (71 leniwych / 25
@@ -694,6 +700,11 @@ const CounterWidgetLazy = lazy(() =>
   import("./CounterWidget").then((m) => ({ default: m.CounterWidget })),
 ) as ComponentType<ComponentProps<typeof CounterWidgetImpl>>;
 export const CounterWidget = withSuspense(CounterWidgetLazy);
+
+const TestimonialWidgetLazy = lazy(() =>
+  import("./TestimonialWidget").then((m) => ({ default: m.TestimonialWidget })),
+) as ComponentType<ComponentProps<typeof TestimonialWidgetImpl>>;
+export const TestimonialWidget = withSuspense(TestimonialWidgetLazy);
 
 // `text-rotate` - ROZWAZONE I ODRZUCONE NA PODSTAWIE POMIARU, nie przeczucia.
 // Modul (240 linii) wygladal na blizniaczy przypadek `counter`: `animated-heading`

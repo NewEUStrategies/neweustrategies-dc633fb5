@@ -248,15 +248,12 @@ describe("parseGutenberg - atrybuty i tokenizer", () => {
     expect(d.blocks[0].data.level).toBe(2);
   });
 
-  it("atrybuty będące TABLICĄ JSON nie pasują do wzorca - dokument spada na parser HTML", () => {
-    // `OPEN_RE` wymaga atrybutów w klamrach `{…}`, więc `[1,2]` nie jest ani
-    // atrybutem, ani poprawnym otwarciem bloku: tokenizer nic nie znajduje
-    // i całość idzie przez `htmlToBlocks` (bezstratnie, ze znacznikami wp:
-    // zachowanymi jako treść akapitu).
+  it("atrybuty będące TABLICĄ JSON nie otwierają bloku - treść czyta parser HTML", () => {
+    // Atrybuty stoją w klamrach `{…}`, więc `[1,2]` nie otwiera bloku. Zostaje
+    // nagłówek z HTML-a, bez pustych akapitów z samych komentarzy.
     const d = parseGutenberg("<!-- wp:heading [1,2] --><h2>T</h2><!-- /wp:heading -->");
-    expect(d.meta).toEqual({ migratedFrom: "html" });
-    expect(d.blocks.map((b) => b.type)).toEqual(["paragraph", "heading", "paragraph"]);
-    expect(d.blocks[1].data.level).toBe(2);
+    expect(d.blocks.map((b) => b.type)).toEqual(["heading"]);
+    expect(d.blocks[0].data.level).toBe(2);
   });
 
   it("atrybuty z niepoprawnym JSON-em w klamrach są ignorowane, blok zostaje blokiem wp:", () => {
@@ -272,7 +269,7 @@ describe("parseGutenberg - atrybuty i tokenizer", () => {
 
   it("znacznik samodomykający daje token o pustym wnętrzu", () => {
     const d = parseGutenberg('<!-- wp:spacer {"height":40} /-->');
-    expect(d.blocks.map((b) => b.type)).toEqual(["separator"]);
+    expect(d.blocks.map((b) => [b.type, b.data.height])).toEqual([["spacer", 40]]);
   });
 
   it("blok samodomykający z pustym wnętrzem nie daje bloku - dokument spada na parser HTML", () => {
@@ -291,8 +288,8 @@ describe("parseGutenberg - atrybuty i tokenizer", () => {
       "<!-- wp:paragraph --><p>a</p><!-- /wp:paragraph --><!-- wp:quote --><blockquote>bez zamknięcia",
     );
     expect(d.blocks.map((b) => b.type)).toEqual(["paragraph", "quote"]);
-    // Cytat bez zamknięcia dostaje puste wnętrze, nie resztę dokumentu.
-    expect(d.blocks[1].data.text).toBe("");
+    // Znacznik bez pary jest pomijany, ale tekst po nim zostaje we wpisie.
+    expect(d.blocks[1].data.text).toBe("bez zamknięcia");
   });
 
   it("zagnieżdżone bloki o TEJ SAMEJ nazwie domykają się poprawnie", () => {
@@ -314,9 +311,8 @@ describe("parseGutenberg - atrybuty i tokenizer", () => {
     });
   });
 
-  it("core/image BEZ src i bez atrybutu url nie daje bloku - fallback na parser HTML", () => {
+  it("core/image BEZ src i bez atrybutu url nie daje bloku obrazu", () => {
     const d = parseGutenberg("<!-- wp:image --><figure></figure><!-- /wp:image -->");
-    expect(d.meta).toEqual({ migratedFrom: "html" });
     // Bezstratnie: sama <figure> przeżywa jako blok html.
     expect(d.blocks.map((b) => b.type)).toContain("html");
   });
@@ -385,8 +381,8 @@ describe("parseGutenberg - mapowanie typów", () => {
     [2, 2],
     [3, 3],
     [4, 4],
-    [5, 4],
-    [6, 4],
+    [5, 5],
+    [6, 5],
   ])("core/heading level %i klampuje się na %i", (level, expected) => {
     const d = parseGutenberg(
       `<!-- wp:heading {"level":${level}} --><h${level}>T</h${level}><!-- /wp:heading -->`,
@@ -414,11 +410,11 @@ describe("parseGutenberg - mapowanie typów", () => {
     expect(d.blocks[0].data.items).toEqual([]);
   });
 
-  it.each(["quote", "pullquote", "verse"])("core/%s BEZ cite daje pusty cite", (name) => {
+  it.each(["quote", "pullquote"])("core/%s BEZ cite daje pusty cite", (name) => {
     const d = parseGutenberg(
       `<!-- wp:${name} --><blockquote><p>T</p></blockquote><!-- /wp:${name} -->`,
     );
-    expect(d.blocks[0].type).toBe("quote");
+    expect(d.blocks[0].type).toBe(name);
     expect(d.blocks[0].data.cite).toBe("");
     expect(d.blocks[0].data.text).toBe("T");
   });
@@ -466,7 +462,7 @@ describe("parseGutenberg - mapowanie typów", () => {
     expect(d.blocks[0].data.caption).toBe("Cap");
   });
 
-  it.each(["code", "preformatted", "syntaxhighlighter-code"])(
+  it.each(["code", "syntaxhighlighter-code"])(
     "core/%s BEZ atrybutu language dostaje pusty język w OBU kluczach",
     (name) => {
       const d = parseGutenberg(`<!-- wp:${name} --><pre><code>x</code></pre><!-- /wp:${name} -->`);
@@ -491,9 +487,9 @@ describe("parseGutenberg - mapowanie typów", () => {
     expect(d.blocks[0].data.language).toBe("ts");
   });
 
-  it.each(["separator", "spacer"])("core/%s daje separator", (name) => {
+  it.each(["separator", "spacer"])("core/%s daje własny typ bloku", (name) => {
     const d = parseGutenberg(`<!-- wp:${name} --><hr/><!-- /wp:${name} -->`);
-    expect(d.blocks[0].type).toBe("separator");
+    expect(d.blocks[0].type).toBe(name);
   });
 
   it.each(["html", "shortcode", "freeform"])("core/%s z treścią daje blok html", (name) => {
@@ -568,7 +564,7 @@ describe("parseGutenberg - mapowanie typów", () => {
       `<!-- wp:${name} --><div><a href="/c">Klik</a></div><!-- /wp:${name} -->`,
     );
     expect(d.blocks[0].type).toBe("button");
-    expect(d.blocks[0].data).toEqual({ href: "/c", text: "Klik", variant: "primary" });
+    expect(d.blocks[0].data).toEqual({ href: "/c", label: "Klik", variant: "default" });
   });
 
   it("core/button BEZ href dostaje pusty href", () => {
@@ -602,8 +598,8 @@ describe("blocksToGutenberg - serializator", () => {
   });
 
   it("nagłówek BEZ level serializuje h2 i nie dokłada atrybutu anchor", () => {
-    const out = blocksToGutenberg(doc([block("heading", { text: "T" })]));
-    expect(out).toContain('<!-- wp:heading {"level":2} -->');
+    const out = blocksToGutenberg(doc([block("heading", { text: "T", anchor: "" })]));
+    expect(out).toContain('<!-- wp:heading {"level":2,');
     expect(out).toContain("<h2>T</h2>");
     expect(out).not.toContain("anchor");
   });
@@ -615,19 +611,19 @@ describe("blocksToGutenberg - serializator", () => {
   });
 
   it("nagłówek z PUSTYM anchor nie dokłada atrybutu (fałszywe, ale prawidłowe)", () => {
-    const out = blocksToGutenberg(doc([block("heading", { anchor: "", text: "T" })]));
+    const out = blocksToGutenberg(doc([block("heading", { level: 2, anchor: "", text: "T" })]));
     expect(out).not.toContain("anchor");
     expect(out).toContain("<h2>T</h2>");
   });
 
-  it("nagłówek escapuje tekst", () => {
-    expect(blocksToGutenberg(doc([block("heading", { text: "A & <b>" })]))).toContain(
-      "A &amp; &lt;b&gt;",
-    );
+  it("nagłówek escapuje zwykły tekst, a formatowanie zostawia znacznikiem", () => {
+    const markup = (text: string) => blocksToGutenberg(doc([block("heading", { text })]));
+    expect(markup("A & B < C")).toContain("<h2>A &amp; B &lt; C</h2>");
+    expect(markup("A <b>b</b>")).toContain("<h2>A <b>b</b></h2>");
   });
 
   it("lista nieuporządkowana nie dokłada atrybutu ordered", () => {
-    const out = blocksToGutenberg(doc([block("list", { items: ["a"] })]));
+    const out = blocksToGutenberg(doc([block("list", { ordered: false, items: ["a"] })]));
     expect(out).toContain("<!-- wp:list -->");
     expect(out).toContain("<ul><li>a</li></ul>");
   });
@@ -655,7 +651,7 @@ describe("blocksToGutenberg - serializator", () => {
   });
 
   it("kod BEZ języka nie dokłada atrybutu", () => {
-    const out = blocksToGutenberg(doc([block("code", { code: "x" })]));
+    const out = blocksToGutenberg(doc([block("code", { code: "x", lang: "", language: "" })]));
     expect(out).toBe(
       "<!-- wp:code -->\n" +
         '<pre class="wp-block-code"><code>x</code></pre>\n' +
@@ -664,21 +660,19 @@ describe("blocksToGutenberg - serializator", () => {
   });
 
   it("kod z językiem dokłada atrybut language", () => {
-    expect(blocksToGutenberg(doc([block("code", { code: "x", language: "ts" })]))).toContain(
-      '{"language":"ts"}',
-    );
+    const data = { code: "x", lang: "ts", language: "ts" };
+    expect(blocksToGutenberg(doc([block("code", data)]))).toContain('{"language":"ts"}');
   });
 
   it("obraz BEZ url nie dokłada atrybutu url", () => {
     const out = blocksToGutenberg(doc([block("image", {})]));
-    expect(out).toContain("<!-- wp:image -->");
+    expect(out).not.toContain('"url"');
     expect(out).toContain('src="" alt=""');
   });
 
   it("obraz z url dokłada atrybut", () => {
-    expect(blocksToGutenberg(doc([block("image", { url: "/a.jpg" })]))).toContain(
-      '{"url":"/a.jpg"}',
-    );
+    const data = { url: "/a.jpg", alt: "", caption: "", href: "" };
+    expect(blocksToGutenberg(doc([block("image", data)]))).toContain('{"url":"/a.jpg"}');
   });
 
   it("obraz BEZ caption nie wstawia pustego figcaption", () => {
@@ -692,11 +686,13 @@ describe("blocksToGutenberg - serializator", () => {
   });
 
   it("separator serializuje się bez atrybutów", () => {
-    expect(blocksToGutenberg(doc([block("separator")]))).toContain("<!-- wp:separator -->");
+    expect(blocksToGutenberg(doc([block("separator", { variant: "line" })]))).toContain(
+      "<!-- wp:separator -->",
+    );
   });
 
   it("osadzenie BEZ url serializuje pusty URL", () => {
-    expect(blocksToGutenberg(doc([block("embed")]))).toContain('{"url":""}');
+    expect(blocksToGutenberg(doc([block("embed")]))).toContain('{"url":"",');
   });
 
   it("przycisk BEZ href dostaje '#'", () => {
@@ -713,13 +709,15 @@ describe("blocksToGutenberg - serializator", () => {
     expect(blocksToGutenberg(doc([block("html", { html: "<i>x</i>" })]))).toContain("<i>x</i>");
   });
 
-  it("blok html BEZ treści serializuje pusty wp:html", () => {
-    expect(blocksToGutenberg(doc([block("html")]))).toBe("<!-- wp:html -->\n\n<!-- /wp:html -->");
+  it("pusty blok html zostaje blokiem html, mimo że nie ma czego odczytać", () => {
+    const out = blocksToGutenberg(doc([block("html")]));
+    expect(out).toBe('<!-- wp:html {"nes":{"type":"html"}} -->\n\n<!-- /wp:html -->');
   });
 
-  it("typ NIEOBSŁUGIWANY spada na wp:html (bezstratność serializacji)", () => {
-    const out = blocksToGutenberg(doc([block("countdown", { html: "<x/>" })]));
-    expect(out).toContain("<!-- wp:html -->");
+  it("typ bez odpowiednika w WordPressie zapisuje się z całymi danymi", () => {
+    // Wcześniej był to pusty `wp:html`: dane leżą w innych polach niż `html`.
+    const out = blocksToGutenberg(doc([block("countdown", { target: "2027-01-01" })]));
+    expect(out).toBe('<!-- wp:nes/countdown {"data":{"target":"2027-01-01"}} /-->');
   });
 
   it("wiele bloków rozdziela pustą linią", () => {

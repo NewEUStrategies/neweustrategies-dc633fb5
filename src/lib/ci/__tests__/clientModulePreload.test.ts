@@ -80,6 +80,7 @@ describe("nazwy chunków bootu - z definicji grup, nie z ręcznej listy", () => 
     // zdjęcie z list zrobiłoby kaskadę na każdej stronie, która je ładuje.
     for (const lazy of [
       "vendor-lucide",
+      "vendor-lucide-admin",
       "vendor-radix",
       "vendor-radix-select",
       "vendor-radix-slider",

@@ -46,7 +46,7 @@ export function SerpPreview({
     <div className="rounded-lg border border-border bg-background p-4 relative overflow-hidden">
       {noindex && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-background/85 backdrop-blur-[1px]">
-          <span className="text-xs font-medium text-destructive border border-destructive/40 rounded-full px-3 py-1">
+          <span className="text-xs font-medium text-destructive border border-destructive/40 rounded-[6px] px-3 py-1">
             noindex
           </span>
         </div>

@@ -18,11 +18,14 @@ import {
   onSupabaseClientCreated,
   urlHasAuthParams,
 } from "@/integrations/supabase/sessionHint";
+import { endSession, withinSignOutLimit } from "@/integrations/supabase/endSession";
 import { hasAnonPersonalization, mergeAnonPersonalization } from "@/lib/personalization/anonMerge";
+import { activeUserId, setActiveUser } from "@/integrations/supabase/activeUser";
 import { AUTH_DEFAULTS, AUTH_SETTINGS_KEY } from "@/lib/authSettings";
 import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { clearReservedSpace } from "@/lib/dock/reservedSpace";
 import { useHydrating } from "@/lib/performance/hydrationIsland";
+import { onInteractionOrQuiet } from "@/lib/performance/interactionOrQuiet";
 
 export type Role = "super_admin" | "admin" | "editor" | "author" | "user";
 
@@ -69,6 +72,11 @@ export const SESSION_SETTLE_TIMEOUT_MS = 5_000;
  */
 export const ROLE_SETTLE_TIMEOUT_MS = 8_000;
 
+const cleanUp = async (uid: string): Promise<void> => {
+  const { cleanUpBeforeSignOut } = await import("@/lib/auth/signOutCleanup");
+  await cleanUpBeforeSignOut(uid);
+};
+
 /**
  * Pusty zestaw ról jako JEDNA stała. `setRoles([])` z nową tablicą za każdym
  * razem to nowa wartość dla Reacta (`Object.is([], []) === false`), więc każde
@@ -89,7 +97,8 @@ interface AuthCtx {
   signOut: () => Promise<void>;
 }
 
-const Ctx = createContext<AuthCtx>({
+/** Tyle wie serwer: magazyn sesji jest w przeglądarce, więc jego HTML to „nie wiemy". */
+const SERVER_AUTH: AuthCtx = {
   session: null,
   user: null,
   roles: [],
@@ -99,7 +108,9 @@ const Ctx = createContext<AuthCtx>({
   isAdmin: false,
   isSuperAdmin: false,
   signOut: async () => {},
-});
+};
+
+const Ctx = createContext<AuthCtx>(SERVER_AUTH);
 
 // ── ROZRUCH GOŚCIA (P1.7 + I2 w P2.2) ────────────────────────────────────────
 //
@@ -350,8 +361,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }, 0);
     };
     const onAuthEvent = (event: AuthChangeEvent, s: Session | null) => {
-      setSession(s);
       const uid = s?.user?.id ?? null;
+      setActiveUser(uid);
+      setSession(s);
       // Gość od startu ma `sessionLoading` zamrożone na wartości z serwera
       // (STAŁA WARTOŚĆ KONTEKSTU). Pierwsza sesja kończy zamrożenie - od niej
       // kontekst zmienia się normalnie (`loading` czeka już tylko na role).
@@ -487,6 +499,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // hydrate. Initial auth settlement can wait; later identity changes
             // and logout remain urgent.
             answerSession();
+            setActiveUser(data.session?.user?.id ?? null);
             startTransition(() => {
               setSession(data.session);
               ensureContext(data.session?.user?.id ?? null);
@@ -524,6 +537,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Porządki przy wylogowaniu muszą zadziałać także bez sieci, więc ich moduł
+  // czeka w pamięci, zanim ktoś naciśnie „Wyloguj".
+  const signedInId = session?.user.id;
+  useEffect(() => {
+    if (!signedInId) return;
+    return onInteractionOrQuiet(
+      () => void import("@/lib/auth/signOutCleanup").catch(() => undefined),
+    );
+  }, [signedInId]);
+
   const signOut = useCallback(async () => {
     // Resolve the admin-configured post-logout destination BEFORE clearing the
     // cache (the bulk settings map is almost always already cached, so this is
@@ -537,13 +560,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* settings unavailable - fall back to the homepage */
     }
-    await supabase.auth.signOut();
+    const uid = activeUserId();
+    if (uid) await withinSignOutLimit(cleanUp(uid));
+    await endSession();
     // Rezerwacja dolnej krawędzi jest odtwarzana PRZED pierwszym malowaniem
     // z zapamiętanej wysokości paska doku (`lib/dock/reservedSpace.ts`).
     // Po wylogowaniu paska nie ma, więc znacznik musi zniknąć razem z sesją -
     // inaczej każda następna strona dostałaby pas pustego miejsca pod niczym.
     // To jedyne miejsce w kodzie, które wie o wylogowaniu.
     clearReservedSpace();
+    setActiveUser(null);
     setSession(null);
     setRoles(NO_ROLES);
     setTenantId(null);
@@ -602,6 +628,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  *     `startTransition` (tylko on się renderuje), a ten, który nie przeczytał,
  *     nie renderuje się wcale - jego późniejsze odczyty widzą już `false`;
  *   * świeży montaż po przyjęciu gościa - od razu `loading: false`.
+ *
+ * Zalogowany: granica Suspense uwodniona PO odczycie sesji ma już konto w
+ * kontekście, a jej HTML z serwera - jeszcze nie. Taki konsument renderuje się
+ * najpierw jak serwer i przechodzi na konto zaraz po commicie. Inaczej React
+ * odrzucał HTML całej granicy: na stronie wpisu wystarczał do tego dzwonek
+ * powiadomień w pasku czytania.
  */
 export function useAuth(): AuthCtx {
   const value = useContext(Ctx);
@@ -613,6 +645,12 @@ export function useAuth(): AuthCtx {
       ? { read: false, released: false, view: null, viewOf: null }
       : null,
   );
+  const [late, setLate] = useState(
+    () => hydrating && resolution === undefined && (value.session !== null || !value.loading),
+  );
+  useEffect(() => {
+    if (late) startTransition(() => setLate(false));
+  }, [late]);
   const frozen = resolution !== undefined;
   useEffect(() => {
     if (hold === null || !frozen || hold.released) return;
@@ -624,6 +662,7 @@ export function useAuth(): AuthCtx {
       hold.released = true;
     }
   }, [hold, frozen]);
+  if (late) return SERVER_AUTH;
   if (resolution === undefined) return value;
   return hold !== null ? heldView(value, hold) : resolution.resolved;
 }

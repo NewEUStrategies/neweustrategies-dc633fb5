@@ -3,18 +3,22 @@
 // Wzorzec "EU Coalition Explorer" (ECFR): mapa choropletowa Europy koduje
 // stanowisko każdego państwa (za / przeciw / podzielone / brak stanowiska)
 // kolorem kategorycznym z palety wykresów. Geometria NIE podróżuje w bundlu -
-// współdzielimy pre-projektowany zasób public/geo/europe-50m.v2.json
+// współdzielimy pre-projektowany zasób public/geo/europe-50m.v3.json
 // z ChoroplethMap (fetch + cache React Query, ISO2 = klucz kraju).
 //
-// Dostępność jak w ChoroplethMap: kraje ze stanowiskiem są fokusowalne
-// (tooltip na focus), a pełne wartości niesie przełączana tabela ChartFrame -
-// tooltip nigdy nie jest jedyną drogą do danych. SSR renderuje ramę + tabelę,
+// Granice, obrys i wskazywanie (mysz, dotyk, klawiatura) są te same co na mapie danych.
+// Kraje ze stanowiskiem są fokusowalne, a pełne wartości niesie przełączana tabela
+// ChartFrame - tooltip nigdy nie jest jedyną drogą do danych. SSR renderuje ramę + tabelę,
 // SVG dogrywa się po hydracji w miejsce shimmera o stałym aspekcie.
-import { useMemo, useState, type PointerEvent } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { mapAspect, mapBox } from "@/lib/charts/geoAspect";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
 import { ChartFrame, CHART_TABLE_CLS } from "@/components/charts/ChartFrame";
-import { ChartTooltip } from "@/components/charts/ChartTooltip";
+import { MapBorderStyles, MapOutline } from "@/components/charts/MapOutline";
+import { MAP_NODATA_SWATCH } from "@/components/charts/mapPaint";
+import { MovingMapTooltip } from "@/components/charts/MovingMapTooltip";
+import { useMapInteraction } from "@/components/charts/useMapInteraction";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import {
   euCountryName,
@@ -31,17 +35,30 @@ const L = {
     country: "Państwo",
     note: "Nota",
     loadError: "Nie udało się wczytać mapy.",
+    help: {
+      elements:
+        "Każde państwo z zestawienia ma kolor swojego stanowiska z legendy. Państwa spoza zestawienia są jaśniejszym tłem i pokazują tylko nazwę.",
+      colours:
+        "Znaczenie kolorów i liczbę państw podaje legenda nad mapą. Kolor oznacza stanowisko, a nie jego siłę.",
+      interactions:
+        "Najedź na państwo albo stuknij je, aby zobaczyć stanowisko i notę. Stuknięcie poza mapą albo Escape zamyka tooltip. Pełny wykaz jest w tabeli danych.",
+    },
   },
   en: {
     stance: "Position",
     country: "Country",
     note: "Note",
     loadError: "Map failed to load.",
+    help: {
+      elements:
+        "Each country in this overview has the colour of its position in the legend. Countries outside it are a paler background and show only their name.",
+      colours:
+        "The legend above the map explains the colours and counts the countries. A colour stands for the position, not for its strength.",
+      interactions:
+        "Hover over or tap a country to see its position and note. A tap outside the map or Escape closes the tooltip. The data table holds the full list.",
+    },
   },
 } as const;
-
-/** Aspekt viewBoxu zasobu europe - trzymać w zgodzie z generatorem map. */
-const EUROPE_ASPECT = 825 / 960;
 
 interface PolicyPositionsMapProps {
   positions: PolicyPosition[];
@@ -49,12 +66,6 @@ interface PolicyPositionsMapProps {
   title: string;
   description?: string;
   className?: string;
-}
-
-interface ActiveCountry {
-  code: string;
-  x: number;
-  y: number;
 }
 
 /** Porządek sortowania tabeli: za -> przeciw -> podzielone -> brak. */
@@ -83,7 +94,6 @@ export function PolicyPositionsMap({
 }: PolicyPositionsMapProps) {
   const t = L[lang];
   const { ref: widthRef, width } = useContainerWidth<HTMLDivElement>(720);
-  const [active, setActive] = useState<ActiveCountry | null>(null);
 
   const geo = useQuery({
     ...geoAssetQueryOptions("europe"),
@@ -96,6 +106,14 @@ export function PolicyPositionsMap({
     return m;
   }, [positions]);
 
+  const { svgRef, tooltip, shown, outlined, handlers, onFocus, setFocused } = useMapInteraction({
+    geo: geo.data,
+    regional: false,
+    detailed: false,
+    valueById: byCountry,
+    drawWidth: width,
+  });
+
   const counts = useMemo(() => {
     const c: Record<PositionStance, number> = { support: 0, oppose: 0, mixed: 0, undecided: 0 };
     for (const p of positions) {
@@ -107,18 +125,12 @@ export function PolicyPositionsMap({
 
   if (positions.length === 0) return null;
 
-  const mapHeight = Math.round(width * EUROPE_ASPECT);
+  const aspect = mapAspect("europe", geo.data);
+  const mapHeight = Math.round(width * aspect);
 
   const noteOf = (p: PolicyPosition): string | null => {
     const note = lang === "en" ? p.note_en || p.note_pl : p.note_pl || p.note_en;
     return note?.trim() ? note.trim() : null;
-  };
-
-  const onPointerMove = (e: PointerEvent<SVGPathElement>, code: string) => {
-    const host = e.currentTarget.ownerSVGElement?.parentElement;
-    if (!host) return;
-    const rect = host.getBoundingClientRect();
-    setActive({ code, x: e.clientX - rect.left, y: e.clientY - rect.top });
   };
 
   const sorted = [...positions].sort((a, b) => {
@@ -160,8 +172,16 @@ export function PolicyPositionsMap({
     </table>
   );
 
-  const activePosition = active ? byCountry.get(active.code) : undefined;
-  const activeNote = activePosition ? noteOf(activePosition) : null;
+  const legend = STANCE_META.map((s) => ({
+    color: s.cssVar,
+    label: `${lang === "en" ? s.en : s.pl} (${counts[s.key]})`,
+  }));
+
+  const shownPosition = shown ? byCountry.get(shown.id) : undefined;
+  const shownNote = shownPosition ? noteOf(shownPosition) : null;
+  const shownName = shownPosition
+    ? euCountryName(shownPosition.country_code, lang)
+    : geo.data?.countries.find((c) => c.id === shown?.id)?.[lang];
 
   return (
     <ChartFrame
@@ -184,6 +204,18 @@ export function PolicyPositionsMap({
       }}
       table={table}
       className={className}
+      meta={{
+        family: "map",
+        help: t.help,
+        // Legenda stoi nad rysunkiem, więc plik PNG i SVG dostaje ją osobno.
+        exportKey: () => legend,
+        demo: false,
+        provenance: null,
+        sources: [],
+        hasBand: false,
+        hasTarget: false,
+        zoomable: false,
+      }}
     >
       {/* Legenda kategoryczna z licznikami - zawsze widoczna (4 kategorie). */}
       <ul className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5" role="list">
@@ -200,13 +232,20 @@ export function PolicyPositionsMap({
         ))}
       </ul>
 
-      <div ref={widthRef} className="relative w-full" style={{ height: mapHeight }}>
+      <div
+        ref={widthRef}
+        data-chart-canvas
+        className="neh-map-canvas relative w-full"
+        style={mapBox(aspect)}
+      >
+        <MapBorderStyles />
         {geo.isError ? (
           <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-muted/30 text-sm text-muted-foreground">
             {t.loadError}
           </div>
         ) : geo.data ? (
           <svg
+            ref={svgRef}
             width={width}
             height={mapHeight}
             viewBox={geo.data.viewBox}
@@ -224,11 +263,13 @@ export function PolicyPositionsMap({
                     key={c.id}
                     d={c.d}
                     className="neh-country"
-                    style={{ fill: "var(--secondary)" }}
+                    data-pale="both"
+                    fillOpacity={0.5}
+                    style={{ fill: MAP_NODATA_SWATCH }}
                     fillRule="evenodd"
-                  >
-                    <title>{lang === "en" ? c.en : c.pl}</title>
-                  </path>
+                    vectorEffect="non-scaling-stroke"
+                    {...handlers(c.id, false)}
+                  />
                 ))}
               {geo.data.countries
                 .filter((c) => byCountry.has(c.id))
@@ -240,32 +281,22 @@ export function PolicyPositionsMap({
                       key={c.id}
                       d={c.d}
                       className="neh-country"
-                      data-active={active?.code === c.id || undefined}
+                      data-pale={meta.key === "undecided" ? "both" : undefined}
                       fill={meta.hex}
                       style={{ fill: meta.cssVar }}
                       fillRule="evenodd"
+                      vectorEffect="non-scaling-stroke"
                       tabIndex={0}
                       role="img"
                       aria-label={`${euCountryName(c.id, lang)}: ${stanceLabel(position.stance, lang)}`}
-                      onPointerMove={(e) => onPointerMove(e, c.id)}
-                      onPointerLeave={() => setActive(null)}
-                      onFocus={(e) => {
-                        const box = e.currentTarget.getBBox();
-                        const svg = e.currentTarget.ownerSVGElement;
-                        const vb = svg?.viewBox.baseVal;
-                        if (!vb || vb.width === 0) return;
-                        const scale = width / vb.width;
-                        setActive({
-                          code: c.id,
-                          x: (box.x + box.width / 2) * scale,
-                          y: (box.y + box.height / 2) * scale,
-                        });
-                      }}
-                      onBlur={() => setActive(null)}
+                      {...handlers(c.id, true)}
+                      onFocus={(e) => onFocus(e, c.id)}
+                      onBlur={() => setFocused(null)}
                     />
                   );
                 })}
             </g>
+            <MapOutline shapes={outlined} />
           </svg>
         ) : (
           <div
@@ -275,30 +306,35 @@ export function PolicyPositionsMap({
           />
         )}
 
-        <ChartTooltip
-          visible={active !== null && activePosition !== undefined}
-          x={active?.x ?? 0}
-          y={active?.y ?? 0}
+        <MovingMapTooltip
+          key={`${shown?.source}/${shown?.id}`}
+          handle={tooltip}
+          visible={shown !== null}
+          x={shown?.x ?? 0}
+          y={shown?.y ?? 0}
           containerWidth={width}
-          title={active ? euCountryName(active.code, lang) : ""}
+          nameOnly={shownPosition === undefined}
+          title={shownName ?? ""}
           rows={
-            activePosition
+            shownPosition
               ? [
                   {
                     name: t.stance,
                     colorSlot: null,
-                    value: stanceLabel(activePosition.stance, lang),
+                    color: stanceMeta(shownPosition.stance).cssVar,
+                    value: stanceLabel(shownPosition.stance, lang),
                   },
-                  ...(activeNote
-                    ? [
-                        {
-                          name: t.note,
-                          colorSlot: null,
-                          value:
-                            activeNote.length > 140 ? `${activeNote.slice(0, 137)}…` : activeNote,
-                        },
-                      ]
-                    : []),
+                ]
+              : []
+          }
+          facts={
+            shownNote
+              ? [
+                  {
+                    label: t.note,
+                    value: shownNote.length > 140 ? `${shownNote.slice(0, 137)}…` : shownNote,
+                    wide: true,
+                  },
                 ]
               : []
           }

@@ -64,7 +64,9 @@ import { Bookmark, CalendarDays, ListTodo, NotebookPen } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { onOpenChatWindow } from "@/lib/chat/chatDockBus";
+import { showsThread } from "@/lib/chat/messagesSearch";
 import { minimizedChatsStore } from "@/lib/chat/minimizedChats";
+import { useChatListRealtime } from "@/lib/chat/useConversations";
 import { dismissIncomingChatToast, useIncomingChatToasts } from "@/lib/chat/useIncomingChatToasts";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { stripLangPrefix } from "@/lib/i18n/localePath";
@@ -72,6 +74,7 @@ import { useNotificationPreferences } from "@/lib/notifications/preferencesQuery
 import { useIncomingSignalToasts } from "@/lib/notifications/useIncomingSignalToasts";
 import { type DockToolId } from "@/lib/dock/types";
 import { dockReducer, initialDockState, readLastTool, writeLastTool } from "@/lib/dock/dockState";
+import { useDockPanelSpace } from "@/lib/dock/useDockPanelSpace";
 import { useDockReservedSpace } from "@/lib/dock/useDockReservedSpace";
 import { useDockPresence } from "@/lib/dock/useDockPresence";
 import { useDockEscape, useDockFocusReturn } from "@/lib/dock/useDockDismiss";
@@ -140,13 +143,6 @@ const DRAWER_ID = "workspace-dock-chat";
 /** Wysokość zapasowa, gdy pomiar jeszcze nie doszedł (pasek ma ~33-38 px). */
 const FALLBACK_BAR_HEIGHT = 40;
 
-/**
- * Wysokość otwartego panelu narzędzia, publikowana na `<html>`. Region toastów
- * (`ui/sonner.tsx`) dodaje ją do `--mbb-reserve`, więc toast staje NAD panelem,
- * zamiast na 6 s zasłaniać jego dół (pole dodawania zadania czy notatki).
- */
-const PANEL_SPACE_PROP = "--wd-panel-space";
-
 export function WorkspaceDock() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -194,6 +190,9 @@ export function WorkspaceDock() {
       notificationPrefs.allow_messages_from !== "nobody"
     : prefsQuery.isError;
   useIncomingChatToasts(chatEnabled && messageToastsAllowed);
+  // Żywa lista rozmów przez całą sesję członka, nie tylko przy otwartej skrzynce:
+  // z niej liczą się plakietka „Czaty" i liczniki zminimalizowanych rozmów.
+  useChatListRealtime(chatEnabled);
 
   // Jedyna powierzchnia rozmów: kliknięcie "Napisz" gdziekolwiek w serwisie
   // (szyna chatDockBus) otwiera lewą skrzynkę z wybraną konwersacją.
@@ -222,11 +221,21 @@ export function WorkspaceDock() {
     void navigateRef.current({ href });
   });
   const onMessages = stripLangPrefix(pathname).pathname === "/messages";
-  const onMessagesRef = useRef(onMessages);
-  onMessagesRef.current = onMessages;
+  const threadOnPage =
+    useRouterState({ select: (s) => showsThread(s.location.search) }) && onMessages;
+  // Wyłączony moduł nie ma skrzynki; żądanie rozmowy prowadzi wtedy na stronę,
+  // która mówi, że czat jest wyłączony.
+  const chatOnPage = onMessages || !chatEnabled;
+  const chatOnPageRef = useRef(chatOnPage);
+  chatOnPageRef.current = chatOnPage;
   useEffect(() => {
-    if (onMessages && stateRef.current.open === "chat") dispatch({ type: "close" });
-  }, [onMessages]);
+    if (chatOnPage && stateRef.current.open === "chat") dispatch({ type: "close" });
+  }, [chatOnPage]);
+  // Zamknięta skrzynka zapomina, o którą rozmowę proszono: następne otwarcie
+  // zakładką ma pokazać listę.
+  useEffect(() => {
+    if (state.open !== "chat") setPendingChat(null);
+  }, [state.open]);
   useEffect(
     () =>
       onOpenChatWindow((request) => {
@@ -235,7 +244,7 @@ export function WorkspaceDock() {
         dismissIncomingChatToast(conversationId);
         const { minimized } = minimizedChatsStore.getSnapshot();
         const isMinimized = minimized.some((chat) => chat.id === conversationId);
-        if (onMessagesRef.current) {
+        if (chatOnPageRef.current) {
           if (isMinimized) minimizedChatsStore.remove(conversationId);
           void navigateRef.current({ to: "/messages", search: { c: conversationId } });
           return;
@@ -255,7 +264,10 @@ export function WorkspaceDock() {
     MOBILE_BOTTOM_BAR_SETTINGS_KEY,
     MOBILE_BOTTOM_BAR_DEFAULTS,
   );
-  const shortcuts = useMemo(() => visibleBottomBarItems(rawConfig), [rawConfig]);
+  const shortcuts = useMemo(
+    () => visibleBottomBarItems(rawConfig).filter((item) => chatEnabled || item.id !== "chats"),
+    [rawConfig, chatEnabled],
+  );
   const activeShortcut = activeBottomBarIndex(shortcuts, pathname);
   const shortcutById = useMemo(() => {
     const map = new Map<string, (typeof shortcuts)[number]>();
@@ -333,7 +345,7 @@ export function WorkspaceDock() {
   const onChatPrefetch = useCallback(() => warm("chat"), [warm]);
 
   const openInbox = useCallback(() => {
-    if (onMessagesRef.current) {
+    if (chatOnPageRef.current) {
       const { requested } = minimizedChatsStore.getSnapshot();
       minimizedChatsStore.clearRequest();
       if (requested) void navigateRef.current({ to: "/messages", search: { c: requested } });
@@ -350,24 +362,8 @@ export function WorkspaceDock() {
   const panel = useDockPresence(toolOpen, "panel");
   const drawer = useDockPresence(state.open === "chat", "drawer");
 
-  // Toast nad otwartym panelem: pomiar węzła panelu i publikacja jego
-  // wysokości, dopóki panel jest otwarty. Zamknięcie zdejmuje zmienną od razu,
-  // więc toast wraca nad pasek razem z wyjściem panelu. Zmiana narzędzia nie
-  // przemontowuje węzła - nową wysokość łapie obserwator.
   const panelRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const node = panelRef.current;
-    if (!toolOpen || !panel.mounted || !node) return;
-    const root = document.documentElement;
-    const publish = () => root.style.setProperty(PANEL_SPACE_PROP, `${node.offsetHeight}px`);
-    publish();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
-    observer?.observe(node);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty(PANEL_SPACE_PROP);
-    };
-  }, [toolOpen, panel.mounted]);
+  useDockPanelSpace(panelRef, toolOpen && panel.mounted);
 
   // JEDEN nasłuch Escape na całą powierzchnię doku - nie dwa, jak wcześniej
   // (panel przez `DockPanelShell`, skrzynka u siebie). Reducer trzyma
@@ -523,6 +519,15 @@ export function WorkspaceDock() {
           viewTransitionName: "workspace-dock",
         }}
       >
+        {/* Dymki stoją nad całym paskiem, także nad rzędem audio, i ustępują
+            otwartej skrzynce, panelowi narzędzia i wątkowi na stronie. */}
+        {chatEnabled ? (
+          <MinimizedChats
+            surface="phone"
+            onOpenInbox={openInbox}
+            chatOnScreen={state.open !== null || threadOnPage}
+          />
+        ) : null}
         {/* Root-owned player portals its controls here without moving the
             audio engine. The shared reservation measures both rows. */}
         <div data-workspace-audio-slot />
@@ -538,29 +543,39 @@ export function WorkspaceDock() {
             hydratacji. Jeden landmark wokół obu rzędów rozwiązuje to
             bezwarunkowo - grupa narzędzi zostaje osobnym `role="toolbar"`
             z własną nazwą, co jest poprawnym zagnieżdżeniem. */}
-        <nav aria-label={t("dock.workspace")} className="relative">
-          <MinimizedChats
-            onOpenInbox={openInbox}
-            chatOnScreen={state.open === "chat" || onMessages}
-          />
+        {/* Szeroki ekran: pigułki, zakładki i ikona cookies w trzech torach.
+            Zakładki stoją na środku, dopóki pigułki im na to pozwalają - potem
+            ustępują w prawo, zamiast chować się pod nimi. */}
+        <nav
+          aria-label={t("dock.workspace")}
+          className="sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center"
+        >
+          {chatEnabled ? (
+            <MinimizedChats
+              surface="desktop"
+              onOpenInbox={openInbox}
+              chatOnScreen={state.open === "chat" || onMessages}
+            />
+          ) : null}
           {/* Mobile: Home dokładnie na środku, po lewej Network i Czat,
             po prawej Zapisane i Klub - wszystkie jako rozwijane zakładki
-            z odstępem 6px. */}
+            z odstępem 6px. Bez modułu czatu jego miejsce zajmuje Profil, żeby
+            Home został na środku. */}
           <div className="wd-nav flex items-center justify-between gap-1 px-2 py-1 sm:hidden">
             {shortcutTab("network", { compact: true })}
-            {shortcutTab("chats", { compact: true })}
+            {shortcutTab(chatEnabled ? "chats" : "profile", { compact: true })}
             {shortcutTab("home", { center: true, compact: true })}
             {toolTab("saved", { compact: true })}
             {shortcutTab("clubs", { compact: true })}
           </div>
 
           {/* Desktop: skróty | separator | narzędzia, jedna wycentrowana grupa. */}
-          <div className="hidden items-center justify-center gap-2 px-4 py-1.5 sm:flex">
+          <div className="col-start-2 hidden items-center justify-center gap-2 px-1 py-1.5 sm:flex md:px-4">
             {/* Hierarchia: skróty nawigacyjne jako główna grupa... */}
             <div
               role="group"
               aria-label={t("dock.shortcuts")}
-              className="wd-nav flex items-center gap-1.5"
+              className="wd-nav flex items-center gap-1 md:gap-1.5"
             >
               {shortcuts.map((item) => shortcutTab(item.id))}
             </div>
@@ -574,7 +589,7 @@ export function WorkspaceDock() {
               aria-orientation="horizontal"
               aria-label={t("dock.toolbar")}
               className={cn(
-                "wd-nav flex items-center gap-1.5 rounded-md bg-muted/40 px-1.5 py-0.5",
+                "wd-nav flex items-center gap-1 rounded-[6px] bg-muted/40 px-1 py-0.5 md:gap-1.5 md:px-1.5",
               )}
             >
               {MEMBER_TOOLS.map((tool) => toolTab(tool))}
@@ -582,7 +597,7 @@ export function WorkspaceDock() {
           </div>
           {/* Ikona cookies w prawym końcu paska (desktop) - poza wycentrowaną
               grupą, więc jej obecność nie przesuwa zakładek. */}
-          <div className="pointer-events-auto absolute bottom-0 right-2 top-0 hidden items-center sm:flex">
+          <div className="pointer-events-auto col-start-3 mr-2 hidden items-center justify-self-end sm:flex">
             <ConsentReopenButton variant="dock" />
           </div>
         </nav>

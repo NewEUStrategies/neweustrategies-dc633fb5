@@ -50,7 +50,7 @@ export function FeatureFrame({
             )}
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>
-          {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-2">{toolbar}</div>}
+          {toolbar && <div className="flex max-w-full flex-wrap items-center gap-2">{toolbar}</div>}
         </figcaption>
       )}
 
@@ -83,7 +83,7 @@ export const FEATURE_TABLE_CLS = {
 export function FeatureDataTable({ label, children }: { label: string; children: ReactNode }) {
   return (
     <details className="group">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
         <span aria-hidden className="transition-transform group-open:rotate-90">
           ▸
         </span>

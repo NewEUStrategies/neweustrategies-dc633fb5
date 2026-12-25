@@ -71,7 +71,7 @@ function LinkedItemRow({ item }: { item: LinkedItem }) {
         <span className="font-medium">{item.label ?? item.itemId.slice(0, 8)}</span>
       </span>
       {relationKey && (
-        <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+        <span className="shrink-0 rounded-[6px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
           {t(relationKey)}
         </span>
       )}

@@ -16,16 +16,14 @@
 //
 // SSR: zapytanie o profile jest zarejestrowane w `lib/builder/prefetch.ts`, więc
 // serwer renderuje komplet etykiet - bez dociągania po hydratacji.
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { WidgetContent } from "@/lib/builder/types";
 import { speakersByIdsQueryOptions } from "@/lib/builder/speakersQuery";
-import {
-  worldMapArcs,
-  worldMapProfileIds,
-  worldMapView,
-  type WorldMapProfile,
-} from "@/lib/builder/worldMapContent";
+import { worldMapArcs, worldMapView, type WorldMapProfile } from "@/lib/builder/worldMapContent";
+import { worldMapProfileIds } from "@/lib/builder/worldMapPeople";
 import { WorldMap } from "@/components/maps/WorldMap";
+import type { MapArc } from "@/lib/maps/worldMapGeo";
 import type { Lang } from "./frame";
 
 export function WorldMapWidgetView({ c, lang }: { c: WidgetContent; lang: Lang }) {
@@ -47,7 +45,10 @@ export function WorldMapWidgetView({ c, lang }: { c: WidgetContent; lang: Lang }
     role: (lang === "pl" ? row.headline_pl : row.headline_en) || row.job_title || "",
   }));
 
-  const arcs = worldMapArcs(c, lang, profiles);
+  // Edytor po każdej zmianie strony podaje nową kopię treści; bez tego mapa liczyłaby układ nazw
+  // od nowa także przy pisaniu w innym elemencie.
+  const key = JSON.stringify(worldMapArcs(c, lang, profiles));
+  const arcs = useMemo(() => JSON.parse(key) as MapArc[], [key]);
 
   return (
     <div className="nes-world-map-widget not-prose w-full">
@@ -69,6 +70,7 @@ export function WorldMapWidgetView({ c, lang }: { c: WidgetContent; lang: Lang }
         dots={arcs}
         lang={lang}
         fit={view.fit}
+        dotted={view.dotted}
         lineColor={view.lineColor || undefined}
         dotColor={view.dotColor}
         pointColor={view.pointColor}

@@ -199,7 +199,6 @@ export function SubscriptionRepricingCard() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-[6px]"
             disabled={runM.isPending}
             onClick={() => start("preview")}
           >
@@ -208,7 +207,6 @@ export function SubscriptionRepricingCard() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-[6px]"
             disabled={!canExecute}
             onClick={() => {
               setPhrase("");
@@ -221,7 +219,6 @@ export function SubscriptionRepricingCard() {
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-[6px]"
               disabled={runM.isPending}
               onClick={() =>
                 runM.mutate({ mode: result.mode, cursor: result.nextCursor, previous: result })
@@ -230,12 +227,7 @@ export function SubscriptionRepricingCard() {
               {t("adminRepricing.resume")}
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="rounded-[6px]"
-            onClick={() => setLogOpen((open) => !open)}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setLogOpen((open) => !open)}>
             {logOpen ? t("adminRepricing.hideLog") : t("adminRepricing.showLog")}
           </Button>
           {runM.isPending ? (

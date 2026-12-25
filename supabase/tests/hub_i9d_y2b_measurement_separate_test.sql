@@ -329,7 +329,7 @@ SELECT '19db0000-0000-4000-8000-0000000000a0', k || '@i9d-y2b.test', 'pending', 
        jsonb_build_array(pg_temp.nl(l), pg_temp.tick(l)), md5(k)
   FROM (VALUES ('p1', 'pl'), ('p2', 'en')) x(k, l);
 SELECT ok(
-  -- Od 20261224104100 zgoda trafia do rejestru przy potwierdzeniu, nie wcześniej.
+  -- Od 20261225104100 zgoda trafia do rejestru przy potwierdzeniu, nie wcześniej.
   pg_temp.n_log('p1', 'newsletter') = 0 AND pg_temp.n_log('p1', 'email_measurement') = 0
   AND NOT pg_temp.consent('p1')
   AND (SELECT NOT s.measured FROM public.email_measurement_status('19db0000-0000-4000-8000-0000000000a0',

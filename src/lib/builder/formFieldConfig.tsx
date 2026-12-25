@@ -20,6 +20,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { FormSelect } from "@/components/atoms/FormSelect";
 import { MessageComposerField } from "@/components/forms/MessageComposerField";
+import { CONTACT_FIELD_LIMITS } from "@/lib/forms/contactLimits";
 import { cn } from "@/lib/utils";
 import {
   resolveCustomFieldLabel,
@@ -81,6 +82,11 @@ export function CustomFieldsRenderer({
             : fallbackFieldLabel(lang, index);
         const placeholder = resolveCustomFieldPlaceholder(f, lang);
         const value = values[f.id] ?? "";
+        // Ten sam limit co serwer: dłuższy wpis i tak byłby odrzucony.
+        const maxLength = Math.min(
+          f.maxLength ?? (f.type === "textarea" ? CONTACT_FIELD_LIMITS.custom : 300),
+          CONTACT_FIELD_LIMITS.custom,
+        );
         // Trwały znacznik wymagalności - ten sam we wszystkich typach z widoczną
         // etykietą (podpowiedź znika przy pierwszym znaku, więc nie może go nieść).
         const requiredMark = f.required ? <span className="ml-1 text-destructive">*</span> : null;
@@ -95,7 +101,7 @@ export function CustomFieldsRenderer({
               onChange={(next) => onChange(f.id, next)}
               placeholder={placeholder}
               required={f.required}
-              maxLength={f.maxLength ?? 2000}
+              maxLength={maxLength}
               rows={4}
               lang={lang}
               textareaClassName="min-h-[80px]"
@@ -181,7 +187,7 @@ export function CustomFieldsRenderer({
               required={f.required}
               aria-required={f.required || undefined}
               aria-label={label}
-              maxLength={f.maxLength ?? 300}
+              maxLength={maxLength}
               className={baseInput}
               style={inputStyle}
               data-edit-target={inputEditTarget}

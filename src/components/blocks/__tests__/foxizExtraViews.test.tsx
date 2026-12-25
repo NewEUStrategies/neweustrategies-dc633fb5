@@ -9,13 +9,13 @@
 //    zmiana zdania ZASTĘPUJE głos zamiast dokładać drugi, skala z importu
 //    przycięta do 1..10,
 //  * przycisk logowania: gość dostaje link, zalogowany awatar/inicjał i
-//    wylogowanie przez klienta Supabase,
+//    wylogowanie wspólną ścieżką z `useAuth`,
 //  * polecane wpisy: wejście zapytania (strategia, limit, kategoria z
 //    kontekstu), odfiltrowanie bieżącego wpisu i przycięcie do 2..12.
 //
 // GRANICE. Atrapy tylko na brzegach: `useAuth` (jedyny AuthProvider żyje
-// w `__root`), `supabase.auth.signOut`, fabryka zapytania `more-posts`
-// (warstwa danych - jej SQL ma własne testy). Kontekst wpisu, i18n bloku
+// w `__root`), fabryka zapytania `more-posts`
+// i licznika odsłon (warstwa danych - jej SQL ma własne testy). Kontekst wpisu, i18n bloku
 // i formatowanie dat są prawdziwe.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -25,14 +25,22 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
 const h = vi.hoisted(() => ({
   user: null as null | { email?: string; user_metadata?: Record<string, unknown> },
-  signOut: vi.fn(async () => ({ error: null })),
+  signOut: vi.fn(async () => {}),
   posts: [] as unknown[],
   queryInputs: [] as unknown[],
+  views: null as number | null,
+  viewCalls: [] as string[],
 }));
 
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user }) }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { signOut: () => h.signOut() } },
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user, signOut: h.signOut }) }));
+vi.mock("@/lib/builder/postViewCountQuery", () => ({
+  postViewCountQueryOptions: (id: string) => ({
+    queryKey: ["views", id],
+    queryFn: async () => {
+      h.viewCalls.push(id);
+      return h.views;
+    },
+  }),
 }));
 vi.mock("@/lib/queries/blocks", () => ({
   morePostsBlockQueryOptions: (input: unknown) => {
@@ -76,6 +84,8 @@ beforeEach(() => {
   h.user = null;
   h.posts = [];
   h.queryInputs = [];
+  h.views = null;
+  h.viewCalls = [];
   h.signOut.mockClear();
   window.localStorage.clear();
 });
@@ -83,19 +93,19 @@ afterEach(cleanup);
 
 describe("PostStatsView - pasek meta wpisu", () => {
   it("poza kontekstem wpisu nie renderuje niczego (bez zmyślonego „1 min”)", () => {
-    const { container } = render(<PostStatsView />);
+    const { container } = renderWithQueryClient(<PostStatsView />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("domyślnie: data, autor i czas czytania - w tej kolejności, rozdzielone separatorem", () => {
-    const { container } = render(inPost(POST, <PostStatsView lang="pl" />));
+    const { container } = renderWithQueryClient(inPost(POST, <PostStatsView lang="pl" />));
     expect(metaParts(container)).toEqual(["19 sierpnia 2026", "przez Anna Nowak", "7 min"]);
     // Separator tylko MIĘDZY pozycjami, schowany przed czytnikiem ekranu.
     expect(metaSeparators(container)).toEqual(["•", "•"]);
   });
 
   it("własna lista i separator; kategoria to pierwsza z listy, a „comments” nie ma danych", () => {
-    const { container } = render(
+    const { container } = renderWithQueryClient(
       inPost(
         POST,
         <PostStatsView items={["category", "comments", "author"]} separator="|" lang="en" />,
@@ -107,7 +117,7 @@ describe("PostStatsView - pasek meta wpisu", () => {
 
   it("pozycje bez danych znikają: zła data, brak autora i kategorii", () => {
     const ctx: CurrentPostCtx = { kind: "post", id: "p", publishedAt: "nie-data" };
-    const { container } = render(
+    const { container } = renderWithQueryClient(
       inPost(ctx, <PostStatsView items={["date", "author", "category"]} />),
     );
     expect(container).toBeEmptyDOMElement();
@@ -121,23 +131,29 @@ describe("PostStatsView - pasek meta wpisu", () => {
       excerpt_pl: "krótko",
       excerpt_en: words(660),
     };
-    const en = render(inPost(ctx, <PostStatsView items={["reading"]} lang="en" />));
+    const en = renderWithQueryClient(inPost(ctx, <PostStatsView items={["reading"]} lang="en" />));
     expect(text(en.container)).toBe("3 min");
     en.unmount();
-    const pl = render(inPost(ctx, <PostStatsView items={["reading"]} lang="pl" />));
+    const pl = renderWithQueryClient(inPost(ctx, <PostStatsView items={["reading"]} lang="pl" />));
     expect(text(pl.container)).toBe("1 min");
   });
 
   // NAPRAWIONE 2026-10-18: trasa publiczna nie podaje `viewCount`, a widok
   // malował wtedy każdemu wpisowi „0 wyświetleń". Pozycja wymaga licznika.
-  it("wyświetlenia tylko z licznikiem w kontekście, sformatowane w locale bloku", () => {
-    const counted = render(
+  it("wyświetlenia z kontekstu, a bez niego z bazy; nieznane znikają", async () => {
+    const counted = renderWithQueryClient(
       inPost({ ...POST, viewCount: 12345 }, <PostStatsView items={["views"]} lang="en" />),
     );
     expect(text(counted.container)).toBe("12,345 views");
+    expect(h.viewCalls).toEqual([]);
     counted.unmount();
-    const unknown = render(inPost(POST, <PostStatsView items={["views"]} lang="pl" />));
-    expect(unknown.container).toBeEmptyDOMElement();
+    h.views = 17;
+    const fetched = renderWithQueryClient(
+      inPost(POST, <PostStatsView items={["views"]} lang="pl" />),
+    );
+    expect(fetched.container).toBeEmptyDOMElement();
+    await waitFor(() => expect(text(fetched.container)).toBe("17 wyświetleń"));
+    expect(h.viewCalls).toEqual(["post-1"]);
   });
 });
 
@@ -234,10 +250,10 @@ describe("LoginOutView - logowanie / wylogowanie", () => {
     expect(screen.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/logowanie");
     unmount();
     render(<LoginOutView lang="en" />);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
-  it("zalogowany: awatar z nazwą, a „Wyloguj” woła `signOut` klienta", async () => {
+  it("zalogowany: awatar z nazwą, a „Wyloguj” woła `signOut` z `useAuth`", async () => {
     h.user = {
       email: "anna@nes.test",
       user_metadata: { avatar_url: "https://cdn.test/a.jpg", display_name: "Anna" },

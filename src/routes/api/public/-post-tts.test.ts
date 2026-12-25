@@ -828,7 +828,7 @@ describe("post-tts - treść do syntezy", () => {
             version: 1,
             blocks: [
               { id: "h1", type: "heading", data: { level: 2, text: "Nagłówek z bloku" } },
-              { id: "p1", type: "paragraph", data: { text: "Akapit z bloku" } },
+              { id: "p1", type: "paragraph", data: { html: "<p>Akapit z <b>bloku</b></p>" } },
             ],
           },
         },
@@ -837,7 +837,7 @@ describe("post-tts - treść do syntezy", () => {
     };
     await handle(req({ postId: POST_ID, lang: "pl" }));
     const text = String((h.state.fetchCalls[0].body as { text: string }).text);
-    expect(text).toContain("Nagłówek z bloku");
+    expect(text).toContain("Nagłówek z bloku. Akapit z bloku.");
     expect(text).not.toContain("Treść polska artykułu");
   });
 

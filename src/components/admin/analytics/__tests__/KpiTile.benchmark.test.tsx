@@ -43,7 +43,7 @@ function tile(props: Partial<KpiTileProps> = {}) {
 }
 
 function chip(container: HTMLElement): HTMLElement | null {
-  return container.querySelector("[class*='rounded-md'][class*='bg-muted/60']");
+  return container.querySelector("[class*='rounded-[6px]'][class*='bg-muted/60']");
 }
 
 beforeEach(async () => {

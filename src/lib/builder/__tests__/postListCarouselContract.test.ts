@@ -55,11 +55,19 @@ describe("carouselAutoplayIntervalMs", () => {
   });
 });
 
-describe("martwe schematy post-listy i karuzeli sa usuniete", () => {
-  // `WidgetProperties.ContentFields` zwraca `PostListEditor` dla obu typow i
-  // NIGDY nie dochodzi do renderu schematu - kazde pole zadeklarowane tutaj
-  // bylo obietnica bez pokrycia.
-  it.each(["post-list", "carousel"] as const)("%s nie ma schematu sterowanego danymi", (type) => {
-    expect(WIDGET_SCHEMAS[type]).toBeUndefined();
+describe("schemat listy i karuzeli ma tylko ustawienia, które dany widget rysuje", () => {
+  const keys = (type: "post-list" | "carousel") =>
+    (WIDGET_SCHEMAS[type] ?? []).map((field) => field.key);
+
+  it("samoczynne przewijanie ma tylko karuzela", () => {
+    expect(keys("carousel")).toEqual(expect.arrayContaining(["autoplay", "autoplayIntervalMs"]));
+    expect(keys("post-list")).not.toContain("autoplay");
+  });
+
+  it("kolumny, przewijanie w bok i numeracja nie działają w karuzeli", () => {
+    for (const key of ["columns", "mobileHorizontalScroll", "indexSizePx"]) {
+      expect(keys("post-list")).toContain(key);
+      expect(keys("carousel")).not.toContain(key);
+    }
   });
 });

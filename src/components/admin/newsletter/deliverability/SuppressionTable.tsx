@@ -305,7 +305,7 @@ export function SuppressionTable({ locale }: SuppressionTableProps) {
                           setPendingRelease(row);
                           setResubscribe(false);
                         }}
-                        className="text-muted-foreground hover:bg-muted p-1.5 rounded"
+                        className="text-muted-foreground hover:bg-muted p-1.5 rounded-[6px]"
                         aria-label={t("adminDeliverability.list.releaseAction")}
                         title={t("adminDeliverability.list.releaseAction")}
                       >

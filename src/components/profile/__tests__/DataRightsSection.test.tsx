@@ -37,8 +37,8 @@ vi.mock("@/lib/account.functions", () => ({
     h.deleteMyAccount(input),
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { signOut: (): Promise<void> => h.signOut() } },
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ signOut: (): Promise<void> => h.signOut() }),
 }));
 
 vi.mock("@tanstack/react-router", () => ({

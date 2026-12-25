@@ -3184,252 +3184,322 @@
       "idx": 454,
       "version": "7",
       "when": 1796375098979,
-      "tag": "0454_crm_policies_tenant_scope",
+      "tag": "0454_search_index_visible_text",
       "breakpoints": true
     },
     {
       "idx": 455,
       "version": "7",
       "when": 1796375158979,
-      "tag": "0455_builder_legacy_policies_role_gate",
+      "tag": "0455_chat_tier_entitlement_single_source",
       "breakpoints": true
     },
     {
       "idx": 456,
       "version": "7",
       "when": 1796375218979,
-      "tag": "0456_scheduled_publish_at_requires_publisher",
+      "tag": "0456_chat_access_gates_and_circles",
       "breakpoints": true
     },
     {
       "idx": 457,
       "version": "7",
       "when": 1796375278979,
-      "tag": "0457_post_relations_require_post_ownership",
+      "tag": "0457_chat_attachments_batch_and_retention",
       "breakpoints": true
     },
     {
       "idx": 458,
       "version": "7",
       "when": 1796375338979,
-      "tag": "0458_content_access_requires_content_ownership",
+      "tag": "0458_chat_message_integrity",
       "breakpoints": true
     },
     {
       "idx": 459,
       "version": "7",
       "when": 1796375398979,
-      "tag": "0459_super_admin_rpc_tenant_scope",
+      "tag": "0459_chat_private_reads_and_moderation",
       "breakpoints": true
     },
     {
       "idx": 460,
       "version": "7",
       "when": 1796375458979,
-      "tag": "0460_email_suppression_admin_or_editor",
+      "tag": "0460_people_and_contacts_search",
       "breakpoints": true
     },
     {
       "idx": 461,
       "version": "7",
       "when": 1796375518979,
-      "tag": "0461_events_lifecycle_admin_only_direct_writes",
+      "tag": "0461_club_private_poll_and_ping_leaks",
       "breakpoints": true
     },
     {
       "idx": 462,
       "version": "7",
       "when": 1796375578979,
-      "tag": "0462_name_dictionary_platform_admin",
+      "tag": "0462_hidden_photo_public_lists",
       "breakpoints": true
     },
     {
       "idx": 463,
       "version": "7",
       "when": 1796375638979,
-      "tag": "0463_admin_users_directory",
+      "tag": "0463_hidden_photo_event_lists",
       "breakpoints": true
     },
     {
       "idx": 464,
       "version": "7",
       "when": 1796375698979,
-      "tag": "0464_event_package_orders_cancellation_refunds",
+      "tag": "0464_club_triggers_static_check",
       "breakpoints": true
     },
     {
       "idx": 465,
       "version": "7",
       "when": 1796375758979,
-      "tag": "0465_event_cancel_preview",
+      "tag": "0465_crm_policies_tenant_scope",
       "breakpoints": true
     },
     {
       "idx": 466,
       "version": "7",
       "when": 1796375818979,
-      "tag": "0466_event_list_counts_registrations",
+      "tag": "0466_builder_legacy_policies_role_gate",
       "breakpoints": true
     },
     {
       "idx": 467,
       "version": "7",
       "when": 1796375878979,
-      "tag": "0467_event_cancelled_notices",
+      "tag": "0467_scheduled_publish_at_requires_publisher",
       "breakpoints": true
     },
     {
       "idx": 468,
       "version": "7",
       "when": 1796375938979,
-      "tag": "0468_admin_notification_stats",
+      "tag": "0468_post_relations_require_post_ownership",
       "breakpoints": true
     },
     {
       "idx": 469,
       "version": "7",
       "when": 1796375998979,
-      "tag": "0469_admin_conversation_counts",
+      "tag": "0469_content_access_requires_content_ownership",
       "breakpoints": true
     },
     {
       "idx": 470,
       "version": "7",
       "when": 1796376058979,
-      "tag": "0470_coupon_money_one_definition",
+      "tag": "0470_super_admin_rpc_tenant_scope",
       "breakpoints": true
     },
     {
       "idx": 471,
       "version": "7",
       "when": 1796376118979,
-      "tag": "0471_monetization_dashboard_live_money",
+      "tag": "0471_email_suppression_admin_or_editor",
       "breakpoints": true
     },
     {
       "idx": 472,
       "version": "7",
       "when": 1796376178979,
-      "tag": "0472_admin_dashboard_live_revenue",
+      "tag": "0472_events_lifecycle_admin_only_direct_writes",
       "breakpoints": true
     },
     {
       "idx": 473,
       "version": "7",
       "when": 1796376238979,
-      "tag": "0473_revenue_lead_currency_by_amount",
+      "tag": "0473_name_dictionary_platform_admin",
       "breakpoints": true
     },
     {
       "idx": 474,
       "version": "7",
       "when": 1796376298979,
-      "tag": "0474_members_directory_tier_in_sql",
+      "tag": "0474_admin_users_directory",
       "breakpoints": true
     },
     {
       "idx": 475,
       "version": "7",
       "when": 1796376358979,
-      "tag": "0475_membership_grants_page",
+      "tag": "0475_event_package_orders_cancellation_refunds",
       "breakpoints": true
     },
     {
       "idx": 476,
       "version": "7",
       "when": 1796376418979,
-      "tag": "0476_monetization_ledger_totals",
+      "tag": "0476_event_cancel_preview",
       "breakpoints": true
     },
     {
       "idx": 477,
       "version": "7",
       "when": 1796376478979,
-      "tag": "0477_public_forms_keep_existing_crm_card",
+      "tag": "0477_event_list_counts_registrations",
       "breakpoints": true
     },
     {
       "idx": 478,
       "version": "7",
       "when": 1796376538979,
-      "tag": "0478_newsletter_consent_log_follows_status",
+      "tag": "0478_event_cancelled_notices",
       "breakpoints": true
     },
     {
       "idx": 479,
       "version": "7",
       "when": 1796376598979,
-      "tag": "0479_staff_consent_grant_with_evidence",
+      "tag": "0479_admin_notification_stats",
       "breakpoints": true
     },
     {
       "idx": 480,
       "version": "7",
       "when": 1796376658979,
-      "tag": "0480_crm_leads_company_link_by_name",
+      "tag": "0480_coupon_money_one_definition",
       "breakpoints": true
     },
     {
       "idx": 481,
       "version": "7",
       "when": 1796376718979,
-      "tag": "0481_suppression_release_restores_with_evidence",
+      "tag": "0481_monetization_dashboard_live_money",
       "breakpoints": true
     },
     {
       "idx": 482,
       "version": "7",
       "when": 1796376778979,
-      "tag": "0482_post_views_audience_segments",
+      "tag": "0482_admin_dashboard_live_revenue",
       "breakpoints": true
     },
     {
       "idx": 483,
       "version": "7",
       "when": 1796376838979,
-      "tag": "0483_web_vitals_report",
+      "tag": "0483_revenue_lead_currency_by_amount",
       "breakpoints": true
     },
     {
       "idx": 484,
       "version": "7",
       "when": 1796376898979,
-      "tag": "0484_admin_footer_analytics",
+      "tag": "0484_members_directory_tier_in_sql",
       "breakpoints": true
     },
     {
       "idx": 485,
       "version": "7",
       "when": 1796376958979,
-      "tag": "0485_admin_ad_pixels_daily",
+      "tag": "0485_membership_grants_page",
       "breakpoints": true
     },
     {
       "idx": 486,
       "version": "7",
       "when": 1796377018979,
-      "tag": "0486_admin_dashboard_traffic_sources_and_days",
+      "tag": "0486_monetization_ledger_totals",
       "breakpoints": true
     },
     {
       "idx": 487,
       "version": "7",
       "when": 1796377078979,
-      "tag": "0487_content_revisions_insert_guard",
+      "tag": "0487_public_forms_keep_existing_crm_card",
       "breakpoints": true
     },
     {
       "idx": 488,
       "version": "7",
       "when": 1796377138979,
-      "tag": "0488_media_usage_scan_og_audio_logo",
+      "tag": "0488_newsletter_consent_log_follows_status",
       "breakpoints": true
     },
     {
       "idx": 489,
       "version": "7",
       "when": 1796377198979,
-      "tag": "0489_coupon_valid_until_whole_last_day",
+      "tag": "0489_staff_consent_grant_with_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1796377258979,
+      "tag": "0490_crm_leads_company_link_by_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1796377318979,
+      "tag": "0491_suppression_release_restores_with_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1796377378979,
+      "tag": "0492_post_views_audience_segments",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1796377438979,
+      "tag": "0493_web_vitals_report",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1796377498979,
+      "tag": "0494_admin_footer_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1796377558979,
+      "tag": "0495_admin_ad_pixels_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1796377618979,
+      "tag": "0496_admin_dashboard_traffic_sources_and_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 497,
+      "version": "7",
+      "when": 1796377678979,
+      "tag": "0497_content_revisions_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1796377738979,
+      "tag": "0498_media_usage_scan_og_audio_logo",
+      "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1796377798979,
+      "tag": "0499_coupon_valid_until_whole_last_day",
       "breakpoints": true
     }
   ]

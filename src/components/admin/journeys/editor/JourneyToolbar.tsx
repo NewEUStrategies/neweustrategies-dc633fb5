@@ -164,7 +164,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
             <Button
               key={value}
               type="button"
-              size="sm"
               variant={active ? "secondary" : "ghost"}
               aria-pressed={active}
               data-view-option={value}
@@ -185,7 +184,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
         >
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             aria-label={t("adminJourneys.canvas.zoom.out")}
             disabled={zoom <= JOURNEY_ZOOM.min}
@@ -195,7 +193,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
           </Button>
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             className="min-w-10 tabular-nums"
             aria-label={t("adminJourneys.canvas.zoom.reset", { value: zoomLabel })}
@@ -205,7 +202,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
           </Button>
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             aria-label={t("adminJourneys.canvas.zoom.in")}
             disabled={zoom >= JOURNEY_ZOOM.max}
@@ -215,7 +211,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
           </Button>
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             aria-label={t("adminJourneys.canvas.zoom.fit")}
             onClick={props.onZoomFit}
@@ -289,7 +284,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
         {props.issues ? (
           <Button
             type="button"
-            size="sm"
             variant="outline"
             aria-expanded={props.issues.open}
             aria-controls={props.issues.controls}
@@ -306,7 +300,7 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
           </Button>
         ) : null}
         {props.onSimulate ? (
-          <Button type="button" size="sm" variant="outline" onClick={props.onSimulate}>
+          <Button type="button" variant="outline" onClick={props.onSimulate}>
             <FlaskConical aria-hidden="true" />
             {t("adminJourneys.editor.toolbar.simulate")}
           </Button>
@@ -314,7 +308,6 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
         {props.test ? (
           <Button
             type="button"
-            size="sm"
             variant="outline"
             aria-expanded={props.test.open}
             aria-controls={props.test.controls}
@@ -325,7 +318,7 @@ export function JourneyToolbar(props: JourneyToolbarProps) {
           </Button>
         ) : null}
         {props.onSettings ? (
-          <Button type="button" size="sm" variant="outline" onClick={props.onSettings}>
+          <Button type="button" variant="outline" onClick={props.onSettings}>
             {t("adminJourneys.editor.toolbar.settings")}
           </Button>
         ) : null}

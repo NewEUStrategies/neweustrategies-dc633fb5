@@ -719,7 +719,7 @@ export function RegistrationPayAction({
                 spellCheck={false}
                 onChange={(event) => setPromo(event.target.value.toUpperCase())}
                 placeholder={t("eventRegistration.payment.promoPlaceholder")}
-                className="h-10 w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
             <Button type="button" variant="outline" disabled={busy || !ready} onClick={applyCode}>
@@ -813,7 +813,7 @@ export function RegistrationPayAction({
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setAccessInput(event.target.value.toUpperCase())}
-              className="h-10 w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-[6px] border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" variant="outline" disabled={busy} onClick={applyAccessCode}>

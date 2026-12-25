@@ -23,9 +23,9 @@ import {
   type WebhookHealth,
 } from "@/lib/billing/webhookHealthApi";
 import { resendRegistrationNotifications } from "@/lib/events/outcomeResend.functions";
-import { ensureI18n as ensureTicketsI18n } from "@/lib/i18n-participant-tickets";
+import { ensureI18n as ensureWebhookHealthI18n } from "@/lib/i18n-admin-webhook-health";
 
-ensureTicketsI18n();
+ensureWebhookHealthI18n();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

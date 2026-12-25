@@ -645,7 +645,7 @@ function RuntimeWidget({
         <button
           type="submit"
           className={
-            "px-4 py-2 rounded text-sm font-medium transition-opacity hover:opacity-90 " +
+            "px-4 py-2 rounded-[6px] text-sm font-medium transition-opacity hover:opacity-90 " +
             (w.fullWidth ? "w-full" : "")
           }
           style={{
@@ -714,7 +714,7 @@ function RuntimeWidget({
             target={w.target ?? "_self"}
             rel={w.target === "_blank" ? "noopener noreferrer" : undefined}
             className={
-              "inline-flex items-center justify-center px-4 py-2.5 rounded text-sm font-medium transition-opacity hover:opacity-90 " +
+              "inline-flex items-center justify-center px-4 py-2.5 rounded-[6px] text-sm font-medium transition-opacity hover:opacity-90 " +
               (w.fullWidth ? "w-full" : "")
             }
             style={{
@@ -799,7 +799,7 @@ function CouponWidgetView({
       <button
         type="button"
         onClick={() => void onCopy()}
-        className="text-[11px] px-3 py-1.5 rounded font-medium shrink-0 transition-opacity hover:opacity-90"
+        className="text-[11px] px-3 py-1.5 rounded-[6px] font-medium shrink-0 transition-opacity hover:opacity-90"
         style={{
           backgroundColor: widget.accent ?? "var(--primary)",
           color: "var(--primary-foreground)",

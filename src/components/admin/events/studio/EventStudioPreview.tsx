@@ -449,7 +449,7 @@ function DeviceTab({
       aria-pressed={active}
       onClick={onSelect}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+        "inline-flex items-center gap-2 rounded-[6px] px-3 py-1 text-xs font-medium transition-colors",
         active ? "bg-brand text-neutral-900" : "text-white/70 hover:text-white",
       )}
     >

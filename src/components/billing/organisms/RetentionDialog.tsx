@@ -427,7 +427,7 @@ function ReasonOption({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
+        "flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-sm transition-colors",
         checked ? "border-primary bg-primary/5" : "border-border/60 hover:bg-muted/40",
       )}
     >

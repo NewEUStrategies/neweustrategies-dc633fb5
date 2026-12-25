@@ -20,27 +20,15 @@ describe("useBlocksI18n", () => {
     expect(result.current.t("common.save")).toBe("common.save");
   });
 
-  it.each([
-    ["field", "urlPh", "blocks.fields.urlPh"],
-    ["ui", "addBlock", "blocks.ui.addBlock"],
-    ["viewer", "loadMore", "blocks.viewers.loadMore"],
-  ] as const)("%s() prefiksuje klucz na %s -> %s", (method, key, expected) => {
-    const { result } = renderHook(() => useBlocksI18n());
-    expect(result.current[method](key)).toBe(expected);
-  });
-
   it("editor() składa prefiks z grupy i klucza", () => {
     const { result } = renderHook(() => useBlocksI18n());
     expect(result.current.editor("gallery", "columns")).toBe("blocks.editors.gallery.columns");
   });
 
-  it.each(["t", "field", "ui", "viewer"] as const)(
-    "%s() przekazuje parametry interpolacji do i18next",
-    (method) => {
-      const { result } = renderHook(() => useBlocksI18n());
-      expect(result.current[method]("k", { count: 3 })).toContain("count=3");
-    },
-  );
+  it("t() przekazuje parametry interpolacji do i18next", () => {
+    const { result } = renderHook(() => useBlocksI18n());
+    expect(result.current.t("k", { count: 3 })).toContain("count=3");
+  });
 
   it("editor() przekazuje parametry interpolacji", () => {
     const { result } = renderHook(() => useBlocksI18n());
@@ -52,7 +40,6 @@ describe("useBlocksI18n", () => {
   // innego klucza niż ten, który jest w pliku tłumaczeń.
   it("zachowuje kropki także dla pustego klucza i pustej grupy", () => {
     const { result } = renderHook(() => useBlocksI18n());
-    expect(result.current.field("")).toBe("blocks.fields.");
     expect(result.current.editor("", "")).toBe("blocks.editors..");
   });
 });

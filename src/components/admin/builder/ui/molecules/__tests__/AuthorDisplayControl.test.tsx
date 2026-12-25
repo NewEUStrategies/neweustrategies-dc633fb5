@@ -24,7 +24,8 @@ import type { Json, WidgetContent } from "@/lib/builder/types";
 // nie da: `@/lib/i18n` sam importuje `react-i18next`, więc atrapa sięgająca po
 // słownik zamyka cykl importów i test wisi bez komunikatu.
 
-import { AuthorDisplayControl } from "../AuthorDisplayControl";
+import { AuthorDisplayControl, AuthorSection } from "../AuthorDisplayControl";
+import { enterNumber } from "@/test/numberField";
 
 function renderControl(
   c: WidgetContent = {},
@@ -96,17 +97,17 @@ describe("AuthorDisplayControl - pola zależne od stanu", () => {
     renderControl();
     const nameSize = screen.getByLabelText("Rozmiar czcionki autora (px)");
     const avatarSize = screen.getByLabelText("Rozmiar zdjęcia autora (px)");
-    expect(nameSize).toHaveValue(12);
-    expect(avatarSize).toHaveValue(20);
+    expect(nameSize).toHaveValue("12");
+    expect(avatarSize).toHaveValue("20");
   });
 
   it("etykieta pojawia się WYŁĄCZNIE bez zdjęcia (wtedy byline to sam tekst)", () => {
     const withAvatar = renderControl();
-    expect(screen.queryByLabelText("Etykieta autora (i18n)")).toBeNull();
+    expect(screen.queryByLabelText("Napis przed nazwiskiem")).toBeNull();
     withAvatar.unmount();
 
     renderControl({ showAuthorAvatar: false });
-    expect(screen.getByLabelText("Etykieta autora (i18n)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Napis przed nazwiskiem")).toBeInTheDocument();
   });
 
   it("rozmiar zdjęcia znika, gdy zdjęcia nie ma", () => {
@@ -155,7 +156,7 @@ describe("AuthorDisplayControl - zapis rozmiarów", () => {
     ["rozmiar zdjęcia", "Rozmiar zdjęcia autora (px)", "authorAvatarSizePx", 20],
   ])("wyczyszczenie pola wraca do wartości domyślnej: %s", (_label, field, key, fallback) => {
     const { written } = renderControl({ authorSizePx: 22, authorAvatarSizePx: 60 });
-    fireEvent.change(screen.getByLabelText(field), { target: { value: "" } });
+    enterNumber(screen.getByLabelText(field), "");
     // Pusty rozmiar autora nie może zostać w dokumencie jako `undefined`:
     // renderer wstawiłby wtedy `undefinedpx` do arkusza instancji. Zamiast tego
     // wracamy do wartości bazowej.
@@ -164,8 +165,8 @@ describe("AuthorDisplayControl - zapis rozmiarów", () => {
 
   it("baseline widgetu nadpisuje wartości globalne w polach i w resecie", () => {
     const { written } = renderControl({}, { nameSizePx: 16, avatarSizePx: 40 });
-    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue(16);
-    expect(screen.getByLabelText("Rozmiar zdjęcia autora (px)")).toHaveValue(40);
+    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue("16");
+    expect(screen.getByLabelText("Rozmiar zdjęcia autora (px)")).toHaveValue("40");
     fireEvent.click(screen.getByRole("button", { name: /Przywróć domyślne/ }));
     // „Przywróć” musi wrócić do baseline WIDGETU (np. slider ma większe
     // zdjęcie), a nie do globalnych 12/20.
@@ -185,7 +186,7 @@ describe("AuthorDisplayControl - zapis rozmiarów", () => {
 describe("AuthorDisplayControl - etykieta autora", () => {
   it("zapisuje etykietę pod klucz języka treści", () => {
     const { written } = renderControl({ showAuthorAvatar: false });
-    fireEvent.change(screen.getByLabelText("Etykieta autora (i18n)"), {
+    fireEvent.change(screen.getByLabelText("Napis przed nazwiskiem"), {
       target: { value: "Tekst" },
     });
     expect(written().authorLabel_pl).toBe("Tekst");
@@ -196,7 +197,7 @@ describe("AuthorDisplayControl - etykieta autora", () => {
     render(
       <AuthorDisplayControl c={{ showAuthorAvatar: false }} lang="en" setContent={setContent} />,
     );
-    fireEvent.change(screen.getByLabelText("Etykieta autora (i18n)"), {
+    fireEvent.change(screen.getByLabelText("Napis przed nazwiskiem"), {
       target: { value: "Written by" },
     });
     expect(setContent).toHaveBeenCalledWith("authorLabel_en", "Written by");
@@ -204,19 +205,19 @@ describe("AuthorDisplayControl - etykieta autora", () => {
 
   it("czyta zapisaną etykietę i podpowiada domyślną", () => {
     renderControl({ showAuthorAvatar: false, authorLabel_pl: "Redakcja" });
-    const field = screen.getByLabelText("Etykieta autora (i18n)") as HTMLInputElement;
+    const field = screen.getByLabelText("Napis przed nazwiskiem") as HTMLInputElement;
     expect(field.value).toBe("Redakcja");
     expect(field.placeholder).toBe("Autor");
   });
 
   it("etykieta nietekstowa w dokumencie daje puste pole", () => {
     renderControl({ showAuthorAvatar: false, authorLabel_pl: 7 });
-    expect((screen.getByLabelText("Etykieta autora (i18n)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Napis przed nazwiskiem") as HTMLInputElement).value).toBe("");
   });
 
   it("wyczyszczenie etykiety zapisuje pusty napis", () => {
     const { written } = renderControl({ showAuthorAvatar: false, authorLabel_pl: "Redakcja" });
-    fireEvent.change(screen.getByLabelText("Etykieta autora (i18n)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Napis przed nazwiskiem"), { target: { value: "" } });
     // Pusty napis, nie brak klucza - renderer rozumie to jako „użyj domyślnej”.
     expect(written().authorLabel_pl).toBe("");
   });
@@ -234,15 +235,15 @@ describe("AuthorDisplayControl - etykieta autora", () => {
   it("bez nazwy autora nie ma ani rozmiaru, ani etykiety", () => {
     renderControl({ showAuthorName: false, showAuthorAvatar: false });
     expect(screen.queryByLabelText("Rozmiar czcionki autora (px)")).toBeNull();
-    expect(screen.queryByLabelText("Etykieta autora (i18n)")).toBeNull();
+    expect(screen.queryByLabelText("Napis przed nazwiskiem")).toBeNull();
   });
 });
 
 describe("AuthorDisplayControl - wpisany rozmiar widać w kanwie i podglądzie", () => {
   it("pole rozmiaru jest widoczne także w trybie „tytuł minus 2 px” (z podpowiedzią)", () => {
     renderControl({ authorSizeRelativeToTitle: true });
-    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue(12);
-    expect(screen.getByText(/Wpisana wartość wyłącza/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue("12");
+    expect(screen.getByText(/Wpisany rozmiar wyłącza/)).toBeInTheDocument();
   });
 
   it("wpisanie rozmiaru przełącza na rozmiar stały, wyczyszczenie wraca do tytułu", () => {
@@ -253,7 +254,7 @@ describe("AuthorDisplayControl - wpisany rozmiar widać w kanwie i podglądzie",
     expect(setContent).toHaveBeenCalledWith("authorSizePx", 11);
     expect(setContent).toHaveBeenLastCalledWith("authorSizeRelativeToTitle", false);
 
-    fireEvent.change(field, { target: { value: "" } });
+    enterNumber(field, "");
     expect(setContent).toHaveBeenCalledWith("authorSizePx", 12);
     expect(setContent).toHaveBeenLastCalledWith("authorSizeRelativeToTitle", true);
   });
@@ -285,7 +286,7 @@ describe("AuthorDisplayControl - pole nie przeskakuje pod palcami", () => {
       fireEvent.change(field, { target: { value: typedSoFar } });
       expect(field.value).toBe(typedSoFar);
     }
-    expect(field).toHaveValue(Number(value));
+    expect(field).toHaveValue(value);
   });
 
   it("wpisany rozmiar zdjęcia (także bazowe 20 px) zapisuje znacznik dosłowności", () => {
@@ -294,7 +295,7 @@ describe("AuthorDisplayControl - pole nie przeskakuje pod palcami", () => {
     fireEvent.change(field, { target: { value: "20" } });
     expect(setContent).toHaveBeenCalledWith("authorAvatarSizePx", 20);
     expect(setContent).toHaveBeenLastCalledWith("authorAvatarSizeExact", true);
-    fireEvent.change(field, { target: { value: "" } });
+    enterNumber(field, "");
     expect(setContent).toHaveBeenLastCalledWith("authorAvatarSizeExact", false);
   });
 
@@ -302,5 +303,38 @@ describe("AuthorDisplayControl - pole nie przeskakuje pod palcami", () => {
     const { written } = renderControl({ authorAvatarSizePx: 30, authorAvatarSizeExact: true });
     fireEvent.click(screen.getByRole("button", { name: /Przywróć domyślne/ }));
     expect(written()).toMatchObject({ authorAvatarSizePx: 20, authorAvatarSizeExact: false });
+  });
+});
+
+describe("AuthorSection - podział na zakładki „Treść” i „Styl”", () => {
+  const SIZE = "Rozmiar czcionki autora (px)";
+  const renderPart = (part: "content" | "style", c: WidgetContent = {}) => {
+    const setContent = vi.fn<(k: string, v: Json) => void>();
+    const view = render(<AuthorSection part={part} c={c} lang="pl" setContent={setContent} />);
+    return { ...view, keys: () => setContent.mock.calls.map(([key]) => key) };
+  };
+
+  it("„Treść” mówi, co pokazać, a „Styl” - jak duże", () => {
+    renderPart("content");
+    expect(screen.getByRole("switch", { name: "Imię i nazwisko autora" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(SIZE)).toBeNull();
+    cleanup();
+
+    renderPart("style");
+    expect(screen.queryByRole("switch", { name: "Imię i nazwisko autora" })).toBeNull();
+    expect(screen.getByLabelText(SIZE)).toBeInTheDocument();
+  });
+
+  it("„Styl” nie pokazuje pustej sekcji, gdy widget autora nie rysuje", () => {
+    const { container } = renderPart("style", { showAuthorName: false, showAuthorAvatar: false });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("„Przywróć domyślne” w „Styl” zmienia rozmiary, nie to, co widać", () => {
+    const { keys } = renderPart("style", { authorSizePx: 30, showAuthorAvatar: false });
+    fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne" }));
+    expect(keys()).toContain("authorSizePx");
+    expect(keys()).not.toContain("showAuthorName");
+    expect(keys()).not.toContain("showAuthorAvatar");
   });
 });

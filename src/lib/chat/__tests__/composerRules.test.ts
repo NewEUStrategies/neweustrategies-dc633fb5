@@ -1,16 +1,10 @@
-// Reguły kompozytora czatu - czysty moduł wyjęty z `ChatComposer.tsx`.
-//
-// PO CO OSOBNY PLIK. Kompozytor stał na 0/160 linii i 0/40 funkcji, bo każda
-// jego decyzja mieszkała w domknięciu komponentu: żeby sprawdzić, czy Enter
-// wysyła, trzeba było wyrenderować organizm z sesją, tenantem, kanałem realtime
-// i atrapą `MediaRecorder`. Reguły są teraz funkcjami i mają tu własne dowody -
-// render kompozytora sprawdza SKLEJENIE (osobny plik), a nie arytmetykę progów.
+// Reguły pola wiadomości bez renderowania czegokolwiek. Sklejenie ich z ekranem
+// sprawdza `ChatComposer.test.tsx`.
 //
 // RODO: żadnych prawdziwych osób ani treści - nadawcy to identyfikatory
 // z `CHAT_IDS`, a treści wiadomości są zmyślone.
 import { describe, expect, it } from "vitest";
 import { chatMessage } from "@/test/chat/fixtures";
-import { MAX_ATTACHMENT_BYTES } from "../attachments";
 import {
   MAX_BODY_LENGTH,
   MAX_CAPTION_LENGTH,
@@ -20,20 +14,13 @@ import {
   composerSubmitPlan,
   keyIntentPreventsDefault,
   keyIntentStopsPropagation,
+  limitIsNear,
+  pastedFiles,
   quickEmojiVisible,
   replyBarState,
   shouldEmitTyping,
-  stageFileDecision,
-  uploadErrorKey,
-  uploadLooksLikeImage,
+  textLimit,
 } from "../composerRules";
-
-/** Plik o zadanym typie i rozmiarze - bez alokowania 30 MB w pamięci testu. */
-function fileOfSize(name: string, type: string, size: number): File {
-  const file = new File([], name, { type });
-  Object.defineProperty(file, "size", { value: size, configurable: true });
-  return file;
-}
 
 describe("composerKeyIntent", () => {
   const idle = { editing: false, staged: false };
@@ -146,104 +133,48 @@ describe("shouldEmitTyping", () => {
   });
 });
 
-describe("stageFileDecision - walidacja pliku z okna wyboru", () => {
-  it("obraz z allowlisty wchodzi i dostaje podgląd", () => {
-    const decision = stageFileDecision(fileOfSize("wykres.png", "image/png", 1024));
-    expect(decision).toEqual({ outcome: "stage", kind: "image", needsPreviewUrl: true });
+describe("pastedFiles - schowek", () => {
+  const shot = new File(["x"], "image.png", { type: "image/png" });
+  const clipboard = (text: Record<string, string>, files: File[]) =>
+    ({ files, getData: (type: string) => text[type] ?? "" }) as unknown as DataTransfer;
+
+  it("zrzut ekranu i pliki skopiowane z folderu trafiają do wiadomości", () => {
+    expect(pastedFiles(clipboard({}, [shot]))).toEqual([shot]);
+    // Obrazek skopiowany ze strony niesie obok siebie sam znacznik HTML.
+    expect(pastedFiles(clipboard({ "text/html": "<img>" }, [shot]))).toEqual([shot]);
   });
 
-  it("dokument wchodzi BEZ podglądu (obiektowy URL byłby wyciekiem bez odbiorcy)", () => {
-    const decision = stageFileDecision(fileOfSize("raport.pdf", "application/pdf", 2048));
-    expect(decision).toEqual({ outcome: "stage", kind: "file", needsPreviewUrl: false });
-  });
-
-  it("nagranie głosowe jest rodzajem `audio`, choć nie ma go w ATTACHMENT_ACCEPT", () => {
-    const decision = stageFileDecision(fileOfSize("nagranie.webm", "audio/webm", 4096));
-    expect(decision).toEqual({ outcome: "stage", kind: "audio", needsPreviewUrl: false });
-  });
-
-  it("SVG odpada na TYPIE - to aktywna treść, nie obrazek", () => {
-    expect(stageFileDecision(fileOfSize("ikona.svg", "image/svg+xml", 512))).toEqual({
-      outcome: "reject",
-      messageKey: "chat.attachmentWrongType",
-    });
-  });
-
-  it("plik bez rozpoznanego typu MIME odpada na typie, nie na rozmiarze", () => {
-    expect(stageFileDecision(fileOfSize("dane", "", 512))).toEqual({
-      outcome: "reject",
-      messageKey: "chat.attachmentWrongType",
-    });
-    expect(stageFileDecision(fileOfSize("skrypt.exe", "application/x-msdownload", 512))).toEqual({
-      outcome: "reject",
-      messageKey: "chat.attachmentWrongType",
-    });
-  });
-
-  it("dokładnie 30 MB jeszcze wchodzi, bajt więcej już nie", () => {
-    expect(
-      stageFileDecision(fileOfSize("duzy.pdf", "application/pdf", MAX_ATTACHMENT_BYTES)).outcome,
-    ).toBe("stage");
-    expect(
-      stageFileDecision(fileOfSize("duzy.pdf", "application/pdf", MAX_ATTACHMENT_BYTES + 1)),
-    ).toEqual({ outcome: "reject", messageKey: "chat.attachmentTooLarge" });
-  });
-
-  it("nazwa z przejściem katalogowym nie zmienia decyzji - ścieżkę buduje upload", () => {
-    // Decyzja dotyczy TYPU i ROZMIARU. Higiena nazwy (`sanitizeFileName`)
-    // mieszka w `uploadChatAttachment`, więc reguła kompozytora nie ma prawa
-    // odrzucić pliku za nazwę ani jej po cichu przepisać.
-    const decision = stageFileDecision(
-      fileOfSize("../../../etc/passwd.pdf", "application/pdf", 128),
-    );
-    expect(decision).toEqual({ outcome: "stage", kind: "file", needsPreviewUrl: false });
-  });
-
-  it.fails("DEFEKT: plik zerowej długości dostaje komunikat »za duży« zamiast własnego", () => {
-    // ZŁAMANY KONTRAKT: `validateAttachment` zwraca `\"size\"` dla obu końców
-    // przedziału (`file.size <= 0 || file.size > MAX`), więc pusty plik
-    // dostaje `chat.attachmentTooLarge` - komunikat, który mówi
-    // użytkownikowi dokładnie odwrotność prawdy.
-    // OCZEKIWANY KONTRAKT: pusty plik ma własny powód odrzucenia
-    // (np. `chat.attachmentEmpty`), bo „za duży" nie da się naprawić
-    // zmniejszeniem pliku, który już ma zero bajtów.
-    expect(stageFileDecision(fileOfSize("pusty.pdf", "application/pdf", 0))).toEqual({
-      outcome: "reject",
-      messageKey: "chat.attachmentEmpty",
-    });
+  it("komórki z arkusza wklejają się jako tekst, a nie jako obrazek tych komórek", () => {
+    const cells = { "text/plain": "1\t2", "text/html": "<table></table>" };
+    expect(pastedFiles(clipboard(cells, [shot]))).toEqual([]);
   });
 });
 
-describe("uploadErrorKey", () => {
-  it("limit tempa ma własny komunikat - »spróbuj ponownie« byłoby złą radą", () => {
-    expect(uploadErrorKey(new Error("chat-attachment:rate-limited"))).toBe(
-      "chat.uploadRateLimited",
-    );
+describe("textLimit - ile tekstu się zmieści", () => {
+  const plain = { text: "", editing: null, attached: false };
+
+  it("wiadomość ma 8000 znaków, podpis pod plikami 2000", () => {
+    expect(textLimit({ ...plain, text: "abc" })).toEqual({ field: "body", max: 8000, left: 7997 });
+    expect(textLimit({ ...plain, text: "abc", attached: true })).toEqual({
+      field: "caption",
+      max: 2000,
+      left: 1997,
+    });
   });
 
-  it("każdy inny błąd to zwykła porażka przesyłania", () => {
-    expect(uploadErrorKey(new Error("chat-attachment:network"))).toBe("chat.uploadFailed");
-    expect(uploadErrorKey(new Error("HTTP 500"))).toBe("chat.uploadFailed");
+  it("liczy tak jak baza: emotka to jeden znak, a spacje z brzegów odpadają", () => {
+    expect(textLimit({ ...plain, text: "  👍👍  " }).left).toBe(MAX_BODY_LENGTH - 2);
   });
 
-  it("odrzucenie NIE-błędem nie wywraca kompozytora", () => {
-    expect(uploadErrorKey("rate-limited")).toBe("chat.uploadFailed");
-    expect(uploadErrorKey(null)).toBe("chat.uploadFailed");
-    expect(uploadErrorKey(undefined)).toBe("chat.uploadFailed");
-  });
-});
-
-describe("uploadLooksLikeImage - ikona paska postępu", () => {
-  it("rozpoznaje rozszerzenia obrazów bez względu na wielkość liter", () => {
-    for (const name of ["a.jpg", "a.JPEG", "b.png", "c.gif", "d.svg", "e.WEBP"]) {
-      expect(uploadLooksLikeImage(name)).toBe(true);
-    }
+  it("poprawiany podpis ma limit podpisu, choć nad polem nie ma plików", () => {
+    const editing = chatMessage({ kind: "image", body: "Podpis" });
+    expect(textLimit({ text: "Podpis", editing, attached: false }).max).toBe(MAX_CAPTION_LENGTH);
   });
 
-  it("dokument zostaje dokumentem, także gdy udaje obraz w środku nazwy", () => {
-    for (const name of ["raport.pdf", "arkusz.xlsx", "foto.png.pdf", "bez-rozszerzenia"]) {
-      expect(uploadLooksLikeImage(name)).toBe(false);
-    }
+  it("licznik pojawia się dopiero, gdy zostało najwyżej 10% miejsca", () => {
+    expect(limitIsNear({ field: "caption", max: 2000, left: 201 })).toBe(false);
+    expect(limitIsNear({ field: "caption", max: 2000, left: 200 })).toBe(true);
+    expect(limitIsNear({ field: "caption", max: 2000, left: -5 })).toBe(true);
   });
 });
 
@@ -276,15 +207,13 @@ describe("replyBarState", () => {
     });
   });
 
-  it("PUSTY podpis zostaje pustym podpisem, a nie zastępnikiem »plik«", () => {
-    // `??`, nie `||`: zdjęcie z pustym podpisem ma pokazać pusty wiersz,
-    // dokładnie jak przed wyjęciem reguły z komponentu.
+  it("pusty podpis pod zdjęciem to nie cytat - pasek mówi, że to zdjęcie", () => {
     const state = replyBarState({
       editing: false,
-      replyTo: chatMessage({ body: "", kind: "image", attachment_path: "t/c/u/a.png" }),
+      replyTo: chatMessage({ body: " ", kind: "image", attachment_path: "t/c/u/a.png" }),
       replyToAuthor: null,
     });
-    expect(state).toEqual({ kind: "reply", author: null, preview: { kind: "body", body: "" } });
+    expect(state).toEqual({ kind: "reply", author: null, preview: { kind: "photo" } });
   });
 
   it("załącznik bez podpisu dostaje zastępnik zależny od rodzaju", () => {
@@ -302,13 +231,12 @@ describe("replyBarState", () => {
     });
     expect(file).toMatchObject({ preview: { kind: "file" } });
 
-    // Nagranie głosowe nie jest zdjęciem - wpada w gałąź „plik".
     const voice = replyBarState({
       editing: false,
       replyTo: chatMessage({ body: null, kind: "audio", attachment_path: "t/c/u/a.webm" }),
       replyToAuthor: null,
     });
-    expect(voice).toMatchObject({ preview: { kind: "file" } });
+    expect(voice).toMatchObject({ preview: { kind: "voice" } });
   });
 
   it("cytat wiadomości cofniętej pokazuje nagrobek, NIE treść", () => {
@@ -322,7 +250,8 @@ describe("replyBarState", () => {
 });
 
 describe("composerSubmitPlan", () => {
-  const empty = { text: "", editing: null, hasStaged: false, canUpload: true };
+  const empty = { text: "", editing: null, files: null };
+  const ready = { preparing: false, tooHeavy: false };
 
   it("puste pole bez załącznika nie wysyła nic", () => {
     expect(composerSubmitPlan(empty)).toEqual({ kind: "none" });
@@ -336,11 +265,15 @@ describe("composerSubmitPlan", () => {
     });
   });
 
-  it("treść ponad limit kolumny jest ucinana, a nie odrzucana", () => {
-    const plan = composerSubmitPlan({ ...empty, text: "x".repeat(MAX_BODY_LENGTH + 500) });
-    expect(plan).toMatchObject({ kind: "send-text" });
-    if (plan.kind !== "send-text") throw new Error("test: oczekiwano planu wysyłki tekstu");
-    expect(plan.body).toHaveLength(MAX_BODY_LENGTH);
+  it("za długi tekst zatrzymuje wysyłkę - końcówka nigdy nie ginie po cichu", () => {
+    const tooLong = "x".repeat(MAX_BODY_LENGTH + 1);
+    expect(composerSubmitPlan({ ...empty, text: tooLong })).toEqual({ kind: "blocked" });
+    expect(composerSubmitPlan({ ...empty, text: tooLong.slice(1) })).toMatchObject({
+      kind: "send-text",
+    });
+    // Poprawka zapisuje się na tych samych zasadach.
+    const editing = chatMessage({ id: "msg-edit", body: "Stara treść" });
+    expect(composerSubmitPlan({ ...empty, editing, text: tooLong })).toEqual({ kind: "blocked" });
   });
 
   it("zapis edycji leci tylko przy ZMIENIONEJ treści", () => {
@@ -389,40 +322,33 @@ describe("composerSubmitPlan", () => {
   it("edycja WYGRYWA z czekającym załącznikiem", () => {
     const editing = chatMessage({ id: "msg-edit", body: "Stara treść" });
     expect(
-      composerSubmitPlan({ ...empty, editing, text: "Nowa treść", hasStaged: true }),
+      composerSubmitPlan({ ...empty, editing, text: "Nowa treść", files: ready }),
     ).toMatchObject({ kind: "save-edit" });
   });
 
-  it("załącznik bez podpisu leci z `undefined`, nie z pustym stringiem", () => {
-    expect(composerSubmitPlan({ ...empty, hasStaged: true })).toEqual({
-      kind: "send-attachment",
+  it("pliki bez podpisu lecą z `undefined`, nie z pustym stringiem", () => {
+    expect(composerSubmitPlan({ ...empty, files: ready, text: "   " })).toEqual({
+      kind: "send-files",
       caption: undefined,
     });
-    expect(composerSubmitPlan({ ...empty, hasStaged: true, text: "   " })).toEqual({
-      kind: "send-attachment",
-      caption: undefined,
+    expect(composerSubmitPlan({ ...empty, files: ready, text: " Podpis " })).toEqual({
+      kind: "send-files",
+      caption: "Podpis",
     });
   });
 
-  it("podpis ponad limit kolumny jest ucinany do 2000 znaków", () => {
-    const plan = composerSubmitPlan({
-      ...empty,
-      hasStaged: true,
-      text: "y".repeat(MAX_CAPTION_LENGTH + 100),
-    });
-    if (plan.kind !== "send-attachment") throw new Error("test: oczekiwano planu z załącznikiem");
-    expect(plan.caption).toHaveLength(MAX_CAPTION_LENGTH);
+  it("podpis dłuższy niż 2000 znaków zatrzymuje wysyłkę, choć jako wiadomość by się zmieścił", () => {
+    const text = "y".repeat(MAX_CAPTION_LENGTH + 1);
+    expect(composerSubmitPlan({ ...empty, files: ready, text })).toEqual({ kind: "blocked" });
+    expect(composerSubmitPlan({ ...empty, text })).toMatchObject({ kind: "send-text" });
   });
 
-  it("bez sesji albo bez tenanta upload NIE startuje - nie ma dokąd wgrać pliku", () => {
-    expect(composerSubmitPlan({ ...empty, hasStaged: true, canUpload: false })).toEqual({
-      kind: "none",
+  it("nieprzygotowane zdjęcia odkładają wysyłkę, a za ciężkie pliki ją zatrzymują", () => {
+    expect(composerSubmitPlan({ ...empty, files: { preparing: true, tooHeavy: false } })).toEqual({
+      kind: "wait",
     });
-    // ...a wiadomość tekstowa w tej samej sytuacji nadal leci: wysyłkę
-    // autoryzuje warstwa danych, nie kompozytor.
-    expect(composerSubmitPlan({ ...empty, text: "Bez pliku", canUpload: false })).toEqual({
-      kind: "send-text",
-      body: "Bez pliku",
+    expect(composerSubmitPlan({ ...empty, files: { preparing: true, tooHeavy: true } })).toEqual({
+      kind: "blocked",
     });
   });
 });

@@ -237,21 +237,26 @@ function Inboxes({ L }: { L: typeof PL }) {
                 )}
               >
                 <span className="flex items-center gap-2">
+                  {" "}
                   {!m.read_at && (
                     <span
                       role="img"
                       aria-label={L.unreadDot}
                       className="size-1.5 shrink-0 rounded-full bg-brand"
                     />
-                  )}
-                  <span className="flex-1 truncate text-xs font-medium">{m.subject || m.name}</span>
+                  )}{" "}
+                  <span className="flex-1 truncate text-xs font-medium">
+                    {" "}
+                    {m.subject || m.name || m.email}{" "}
+                  </span>{" "}
                   <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                     {new Date(m.created_at).toLocaleDateString()}
                   </span>
-                </span>
+                </span>{" "}
                 <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                  {m.name} · {m.email}
-                </span>
+                  {" "}
+                  {[m.name, m.email].filter(Boolean).join(" · ")}{" "}
+                </span>{" "}
                 <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
                   {m.message}
                 </span>

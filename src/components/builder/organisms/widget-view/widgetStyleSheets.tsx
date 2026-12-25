@@ -21,7 +21,7 @@
 // UWAGA: `href` musi być STAŁY i unikalny dla treści. Arkusz parametryzowany
 // (np. klatki animacji zależne od liczby elementów) dokleja parametr do `href`,
 // żeby dwie różne treści nie zjadły się nawzajem pod jednym kluczem.
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
 /** Jedna warstwa precedencji dla wszystkich stałych arkuszy widgetów. */
 export const WIDGET_SHEET_PRECEDENCE = "nes-widgets";
@@ -36,4 +36,28 @@ export function WidgetStyleSheet({ name, css }: { name: string; css: string }): 
       {css}
     </style>
   );
+}
+
+/**
+ * Stały arkusz trzymany w pliku, żeby jego treść nie jechała w kodzie JS. Przeglądarka pobiera plik,
+ * a HTML serwera niesie sam tekst (`css`): widget z `<link>` React odkłada na koniec dokumentu
+ * i odsłania dopiero po pobraniu pliku, więc treść pod nim przeskakiwała.
+ */
+export function WidgetSheetFile({
+  name,
+  url,
+  css,
+}: {
+  name: string;
+  url: string;
+  /** Treść arkusza; ma ją tylko serwer. */
+  css: string | null;
+}): ReactElement | null {
+  const [served] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.querySelector(`style[data-href~="${name}"]`) !== null,
+  );
+  if (css) return <WidgetStyleSheet name={name} css={css} />;
+  return served ? null : <link rel="stylesheet" href={url} precedence="default" />;
 }

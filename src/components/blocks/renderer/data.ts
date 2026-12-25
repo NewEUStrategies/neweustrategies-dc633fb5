@@ -3,9 +3,13 @@
 // `as any` - wszędzie zawężanie z `unknown`. Wydzielone z BlocksRenderer, żeby
 // warstwy atoms / molecules / organisms miały jedno źródło prawdy.
 
-import type { Block, Json } from "@/lib/blocks/types";
+import type { CSSProperties } from "react";
+import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { cn } from "@/lib/utils";
+import { schemeOn } from "@/lib/a11y/contrast";
 import { slugifyAnchor } from "@/lib/content/anchorSlug";
+import { linkHref } from "@/lib/content/linkAddress";
 
 // ---------------------------------------------------------------------------
 // Otypowane czytniki Json (bez rzutowań na `any`)
@@ -17,12 +21,19 @@ export function str(data: Record<string, Json>, key: string, fallback = ""): str
   return typeof v === "string" ? v : fallback;
 }
 
+/** Adres z `data[key]` gotowy do `href`; pusty = brak albo niedozwolony schemat. */
+export const link = (data: Record<string, Json>, key: string): string => linkHref(data[key]);
+
 /** Wartość `data[key]` jako skończona liczba; `fallback` gdy się nie da. */
 export function num(data: Record<string, Json>, key: string, fallback: number): number {
   const v = data[key];
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
   return Number.isFinite(n) ? n : fallback;
 }
+
+/** Liczba kolumn siatki z zapisu bloku: całkowita, od 1 do 6. */
+export const columnCount = (data: Record<string, Json>, fallback = 3): number =>
+  Math.min(6, Math.max(1, Math.round(num(data, "columns", fallback))));
 
 /**
  * Wartość `data[key]` jako boolean z jawną wartością domyślną. Wzorzec
@@ -65,32 +76,119 @@ export function objList<T>(
   return out;
 }
 
-/** Wyciąga zagnieżdżone bloki (children / left / right) z pola Json. */
-export function readBlocksArray(raw: Json | undefined): Block[] {
-  if (!Array.isArray(raw)) return [];
-  const out: Block[] = [];
-  for (const x of raw) {
-    if (x && typeof x === "object" && !Array.isArray(x) && "type" in x && "id" in x) {
-      // Kształt bloku został już zweryfikowany przez safeParseBlocks na wejściu
-      // dokumentu; tu jedynie zawężamy Json -> Block bez utraty bezpieczeństwa.
-      out.push(x as unknown as Block);
-    }
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------------------
 // Pomocniki prezentacyjne
 // ---------------------------------------------------------------------------
+
+/**
+ * Tło i odstęp grupy, wiersza, stosu i siatki. Bloki nie mają koloru tekstu, więc na
+ * wybranym tle obowiązują kolory tego motywu, którego tekst jest na nim czytelny.
+ */
+export function containerBox({ type, data }: Block): { className: string; style: CSSProperties } {
+  const background = str(data, "background");
+  const scheme = schemeOn(background);
+  const padding = Math.min(120, Math.max(0, num(data, "padding", type === "group" ? 16 : 0)));
+  return {
+    className: cn("rounded-lg", scheme && `${scheme} text-foreground`),
+    style: {
+      backgroundColor: background || undefined,
+      colorScheme: scheme || undefined,
+      padding: padding || type === "group" ? `${padding}px` : undefined,
+    },
+  };
+}
+
+const CALLOUT_TONES: Record<string, string> = {
+  info: "bg-muted border-border text-foreground",
+  warning: "bg-brand/10 border-brand/30 text-foreground",
+  success: "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
+  danger: "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300",
+};
+
+/** Wygląd bloku „ramka" - ten sam na stronie i w kanwie edytora. */
+export const calloutClass = (block: Block): string =>
+  `rounded-md border px-4 py-3 ${CALLOUT_TONES[str(block.data, "variant")] ?? CALLOUT_TONES.info}`;
 
 /** Klasy wyrównania bloku wg `style.align`. */
 export function alignClass(block: Block): string {
   const a = block.style?.align;
   if (a === "center") return "text-center mx-auto";
   if (a === "right") return "text-right ml-auto";
+  if (a === "justify") return "text-justify";
   if (a === "wide") return "mx-auto w-full max-w-5xl";
   if (a === "full") return "w-full";
   return "";
+}
+
+/** Tekst artykułu i przerwy: odstępy ustala sama treść. */
+const TEXT_BLOCKS: ReadonlySet<BlockType> = new Set([
+  "paragraph",
+  "heading",
+  "list",
+  "quote",
+  "html",
+  "separator",
+  "spacer",
+  "page-break",
+  "read-more",
+]);
+
+/** Bloki, w których stoi tekst artykułu. */
+const TEXT_CONTAINERS: ReadonlySet<BlockType> = new Set([
+  "table",
+  "spoiler",
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid",
+]);
+
+/**
+ * Klasy elementu bloku: wyrównanie oraz
+ * - `cms-block` - blok stoi od sąsiadów w odstępie akapitu, jeśli nie ma własnego (`styles.css`);
+ * - `cms-composed` - blok ma własny układ (karta, hero, formularz), więc odstępy akapitów,
+ *   nagłówków i list artykułu nie działają w jego wnętrzu (`ARTICLE_TEXT_ONLY`).
+ */
+export function blockClass(block: Block): string {
+  if (TEXT_BLOCKS.has(block.type)) return alignClass(block);
+  return cn(alignClass(block), "cms-block", !TEXT_CONTAINERS.has(block.type) && "cms-composed");
+}
+
+/** Atrybuty elementu bloku, przy którym nadpisano odstęp w opcjach. */
+export interface BlockSpacing {
+  /**
+   * `top`, `bottom` - strony nadpisane w tym bloku; `yield` - własny odstęp z góry ma blok
+   * następny, więc ten oddaje mu swój margines. Czytają je reguły `styles.css`, a sąsiada wskazuje
+   * renderer, bo arkusz publiczny nie używa `:has()`.
+   */
+  "data-block-spacing": string;
+  style: CSSProperties;
+}
+
+/** Blok ma własny odstęp z góry, więc blok przed nim oddaje mu swój margines. */
+export function hasOwnTop(block: Block | undefined): boolean {
+  return block?.style?.marginTop != null;
+}
+
+/** `undefined` = blok ma zwykłe odstępy treści. `yields` = `hasOwnTop` bloku następnego. */
+export function blockSpacing(
+  { style }: Pick<Block, "style">,
+  yields = false,
+): BlockSpacing | undefined {
+  const { marginTop, marginBottom } = style ?? {};
+  const sides = [
+    marginTop != null ? "top" : "",
+    marginBottom != null ? "bottom" : yields ? "yield" : "",
+  ];
+  if (!sides.some(Boolean)) return undefined;
+  return {
+    "data-block-spacing": sides.filter(Boolean).join(" "),
+    style: {
+      ...(marginTop != null ? { marginTop: `${marginTop}px` } : {}),
+      ...(marginBottom != null ? { marginBottom: `${marginBottom}px` } : {}),
+    },
+  };
 }
 
 /**

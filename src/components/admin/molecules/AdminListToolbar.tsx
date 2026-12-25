@@ -89,7 +89,7 @@ export function AdminListToolbar({
           onChange={(e) => onSearch(e.target.value)}
           aria-label={searchPlaceholder ?? t("admin.list.search")}
           placeholder={searchPlaceholder ?? t("admin.list.search")}
-          className="h-8 text-xs"
+          className="text-xs"
           style={{ paddingLeft: "2.75rem" }}
         />
       </div>
@@ -144,7 +144,7 @@ export function AdminListToolbar({
       )}
 
       {isFiltered && (
-        <Button variant="ghost" size="sm" onClick={clearAll} className="h-8 text-xs">
+        <Button variant="ghost" onClick={clearAll} className="text-xs">
           <X className="w-3.5 h-3.5 mr-1" /> {t("admin.list.clear")}
         </Button>
       )}

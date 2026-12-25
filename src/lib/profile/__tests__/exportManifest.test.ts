@@ -71,6 +71,7 @@ describe("kompletność zakresu (finding 2026-08-06)", () => {
     // czat
     "chat_conversations",
     "chat_participation",
+    "chat_conversation_members",
     "chat_messages_sent",
     "chat_nicknames_set",
     "chat_blocks",
@@ -100,11 +101,10 @@ describe("kompletność zakresu (finding 2026-08-06)", () => {
     expect(EXPORT_SECTION_IDS).toContain(id);
   });
 
-  it("format nosi wersję v3 - zmiana zakresu jest zmianą kontraktu", () => {
-    // v3 dodało `truncated` do manifestu. Nowe POLE manifestu jest zmianą
-    // kontraktu przenoszalności (art. 20), więc wersja musiała się ruszyć -
-    // konsument czyta ten napis, żeby wiedzieć, czego się spodziewać.
-    expect(PERSONAL_DATA_EXPORT_FORMAT).toBe("nes.personal-data-export.v3");
+  it("format nosi wersję v4 - zmiana zakresu jest zmianą kontraktu", () => {
+    // Konsument czyta ten napis, żeby wiedzieć, czego się spodziewać: v3 dodało
+    // `truncated` do manifestu, v4 - uczestników rozmów i pliki wiadomości.
+    expect(PERSONAL_DATA_EXPORT_FORMAT).toBe("nes.personal-data-export.v4");
   });
 });
 

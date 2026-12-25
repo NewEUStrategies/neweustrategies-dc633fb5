@@ -1,5 +1,5 @@
 -- pgTAP: publiczny formularz nie zmienia cudzej karty CRM
--- (migracja 20261224104000_public_forms_keep_existing_crm_card.sql).
+-- (migracja 20261225104000_public_forms_keep_existing_crm_card.sql).
 --
 -- Defekt: `crm_upsert_lead` szukała po e-mailu LUB telefonie i podmieniała imię oraz firmę.
 -- Kandydat, który podał telefon istniejącego leada, zmienił jego nazwisko, a sam nie dostał karty.

@@ -209,7 +209,7 @@ const DEFAULTS: ThemeOptions = {
   },
   buttons: {
     default_variant: "solid",
-    radius: 8,
+    radius: 6,
     padding_x: 16,
     padding_y: 10,
     font_weight: 600,
@@ -219,7 +219,7 @@ const DEFAULTS: ThemeOptions = {
   text_fields: {
     style: "outline",
     radius: 6,
-    height: 40,
+    height: 35,
     border_width: 1,
     focus_ring: "brand",
     focus_ring_width: 2,
@@ -552,7 +552,7 @@ export function ThemeOptionsPane() {
                     aria-label={t("themeOptions.alertBar.messagePl")}
                     value={draft.header.alert_bar.message_pl}
                     onChange={(e) => patchAlert({ message_pl: e.target.value })}
-                    className="w-[320px] h-9 text-xs"
+                    className="w-[320px] text-xs"
                     placeholder="Nowa publikacja dostępna…"
                   />
                 </Row>
@@ -561,7 +561,7 @@ export function ThemeOptionsPane() {
                     aria-label={t("themeOptions.alertBar.messageEn")}
                     value={draft.header.alert_bar.message_en}
                     onChange={(e) => patchAlert({ message_en: e.target.value })}
-                    className="w-[320px] h-9 text-xs"
+                    className="w-[320px] text-xs"
                     placeholder="New publication available…"
                   />
                 </Row>
@@ -573,7 +573,7 @@ export function ThemeOptionsPane() {
                     aria-label={t("themeOptions.alertBar.link")}
                     value={draft.header.alert_bar.link_url}
                     onChange={(e) => patchAlert({ link_url: e.target.value })}
-                    className="w-[320px] h-9 text-xs"
+                    className="w-[320px] text-xs"
                     placeholder="/blog"
                   />
                 </Row>
@@ -636,7 +636,7 @@ export function ThemeOptionsPane() {
                     aria-label={t("themeOptions.alertBar.ctaPl")}
                     value={draft.header.alert_bar.cta_label_pl}
                     onChange={(e) => patchAlert({ cta_label_pl: e.target.value })}
-                    className="w-[320px] h-9 text-xs"
+                    className="w-[320px] text-xs"
                     placeholder="Czytaj więcej"
                   />
                 </Row>
@@ -645,7 +645,7 @@ export function ThemeOptionsPane() {
                     aria-label={t("themeOptions.alertBar.ctaEn")}
                     value={draft.header.alert_bar.cta_label_en}
                     onChange={(e) => patchAlert({ cta_label_en: e.target.value })}
-                    className="w-[320px] h-9 text-xs"
+                    className="w-[320px] text-xs"
                     placeholder="Read more"
                   />
                 </Row>
@@ -700,7 +700,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={12}
                     max={32}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.header.socials.size}
                     onChange={(e) => patchSocials({ size: Number(e.target.value) || 16 })}
                   />
@@ -733,7 +733,7 @@ export function ThemeOptionsPane() {
                           ThemeOptions["header"]["socials"]
                         >)
                       }
-                      className="w-[320px] h-9 text-xs"
+                      className="w-[320px] text-xs"
                       placeholder={k === "email" ? "kontakt@example.com" : `https://${k}.com/...`}
                     />
                   </Row>
@@ -776,7 +776,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={999}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.buttons.radius}
                     onChange={(e) => patchButtons({ radius: Number(e.target.value) || 0 })}
                   />
@@ -787,7 +787,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={64}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.buttons.padding_x}
                     onChange={(e) => patchButtons({ padding_x: Number(e.target.value) || 0 })}
                   />
@@ -798,7 +798,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={48}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.buttons.padding_y}
                     onChange={(e) => patchButtons({ padding_y: Number(e.target.value) || 0 })}
                   />
@@ -842,7 +842,7 @@ export function ThemeOptionsPane() {
                     min={-2}
                     max={8}
                     step={0.1}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.buttons.letter_spacing}
                     onChange={(e) => patchButtons({ letter_spacing: Number(e.target.value) || 0 })}
                   />
@@ -884,7 +884,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={32}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.text_fields.radius}
                     onChange={(e) => patchInputs({ radius: Number(e.target.value) || 0 })}
                   />
@@ -895,9 +895,9 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={28}
                     max={72}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.text_fields.height}
-                    onChange={(e) => patchInputs({ height: Number(e.target.value) || 40 })}
+                    onChange={(e) => patchInputs({ height: Number(e.target.value) || 35 })}
                   />
                 </Row>
                 <Row label={t("themeOptions.inputs.borderWidth")}>
@@ -906,7 +906,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={4}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.text_fields.border_width}
                     onChange={(e) => patchInputs({ border_width: Number(e.target.value) || 0 })}
                   />
@@ -938,7 +938,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={6}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.text_fields.focus_ring_width}
                     onChange={(e) => patchInputs({ focus_ring_width: Number(e.target.value) || 0 })}
                   />
@@ -985,7 +985,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={24}
                     max={96}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.toggles.width}
                     onChange={(e) => patchToggles({ width: Number(e.target.value) || 44 })}
                   />
@@ -996,7 +996,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={14}
                     max={48}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.toggles.height}
                     onChange={(e) => patchToggles({ height: Number(e.target.value) || 24 })}
                   />
@@ -1007,7 +1007,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={0}
                     max={999}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.toggles.radius}
                     onChange={(e) => patchToggles({ radius: Number(e.target.value) || 0 })}
                   />
@@ -1036,7 +1036,7 @@ export function ThemeOptionsPane() {
                     type="number"
                     min={10}
                     max={24}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.toggles.label_size}
                     onChange={(e) => patchToggles({ label_size: Number(e.target.value) || 14 })}
                   />
@@ -1048,7 +1048,7 @@ export function ThemeOptionsPane() {
                     min={300}
                     max={800}
                     step={100}
-                    className="w-[120px] h-9 text-xs"
+                    className="w-[120px] text-xs"
                     value={draft.toggles.label_weight}
                     onChange={(e) => patchToggles({ label_weight: Number(e.target.value) || 500 })}
                   />
@@ -1211,7 +1211,7 @@ function ThemeOptionsBody({
                 data-sidebar="menu-button"
                 data-active={isActive ? "true" : "false"}
                 title={t(s.labelKey)}
-                className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left border-l-2 transition ${
+                className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-sm text-left border-l-2 transition ${
                   isActive
                     ? "border-brand bg-brand/10 text-brand font-medium"
                     : "border-transparent hover:bg-muted text-foreground"
@@ -1249,7 +1249,7 @@ function LogoTabs({
     { id: "sidebar", label: t("themeOptions.logoTabs.sidebar"), icon: LayoutDashboard },
   ];
   return (
-    <div className="inline-flex flex-wrap gap-1 rounded-md border border-border p-1 bg-muted/30">
+    <div className="inline-flex flex-wrap gap-1 rounded-[6px] border border-border p-1 bg-muted/30">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const active = value === tab.id;
@@ -1320,7 +1320,7 @@ function PageLayoutSection({
           step={1}
           disabled={disabled}
           aria-label={t("themeOptions.pageLayout.widthPct")}
-          className="w-[120px] h-9 text-xs"
+          className="w-[120px] text-xs"
           value={value.width_pct}
           onChange={(e) =>
             onChange({ width_pct: Number(e.target.value) || DEFAULT_PAGE_WIDTH_PCT })
@@ -1357,7 +1357,7 @@ function PageLayoutSection({
           step={10}
           disabled={disabled}
           aria-label={t("themeOptions.pageLayout.maxWidth")}
-          className="w-[120px] h-9 text-xs"
+          className="w-[120px] text-xs"
           value={value.max_width}
           onChange={(e) =>
             onChange({ max_width: Number(e.target.value) || DEFAULT_PAGE_MAX_WIDTH_PX })

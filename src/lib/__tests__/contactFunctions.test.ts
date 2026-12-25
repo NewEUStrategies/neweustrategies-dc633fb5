@@ -789,6 +789,72 @@ describe("formularz kontaktowy - polityka pól wymaganych", () => {
     expect(await rejection({ requiredFields: ["phone"] })).toBe("policy_violation:required:phone");
   });
 
+  // Redaktor może ukryć imię, wiadomość i zgodę. Domyślna polityka najemcy
+  // wymaga dwóch ostatnich od każdego formularza, więc bez deklaracji takie
+  // zgłoszenia ginęły z ogólnym błędem.
+  it("pola zadeklarowane jako nieobowiązkowe mogą być puste, a brak zgody zostaje brakiem", async () => {
+    planHappyPath({ default_recipient: PII.adminInbox });
+    h.rpcData.enforce_form_field_policy = ["required:message", "required:consent"];
+    await submit({
+      name: "",
+      message: "",
+      consent: false,
+      optionalFields: ["name", "message", "consent"],
+    });
+    expect(insertedRow()).toMatchObject({ name: "", message: "", consent: false });
+    const [reply, notice] = sentEmails();
+    expect(reply.html).toContain("Cześć,");
+    expect(reply.html).not.toContain("blockquote");
+    expect(notice.html).not.toContain(">Name<");
+  });
+
+  it("deklaracja zwalnia tylko z wypełnienia: inne pola i długość obowiązują dalej", async () => {
+    h.rpcData.enforce_form_field_policy = ["required:message", "max_length:subject"];
+    expect(await rejection({ message: "", optionalFields: ["message"] })).toBe(
+      "policy_violation:max_length:subject",
+    );
+    expect(() =>
+      validateServerFnInput(submitContactMessage, payload({ optionalFields: ["email"] })),
+    ).toThrow(ZodError);
+    expect(() =>
+      validateServerFnInput(
+        submitContactMessage,
+        payload({ message: "x".repeat(8001), optionalFields: ["message"] }),
+      ),
+    ).toThrow(ZodError);
+  });
+
+  it("pole jednocześnie wymagane i nieobowiązkowe jest wymagane", async () => {
+    expect(
+      await rejection({ message: "", optionalFields: ["message"], requiredFields: ["message"] }),
+    ).toBe("policy_violation:required:message");
+  });
+
+  it("zgłoszenie bez imienia przywraca nazwisko, które wyzwalacz wyczyścił na karcie", async () => {
+    planHappyPath();
+    db().setResponse("crm_leads", (chain) =>
+      chain.has("limit") && !chain.has("maybeSingle")
+        ? ok([{ id: IDS.lead, last_name: "Nazwisko" }])
+        : ok(null),
+    );
+    await submit({ name: "", phone: "+48 600 100 200", optionalFields: ["name"] });
+    const updates = db()
+      .chainsFor("crm_leads")
+      .filter((chain) => chain.has("update"));
+    expect(updates).toHaveLength(1);
+    expect(updates[0].argsOf("update")?.[0]).toEqual({ last_name: "Nazwisko" });
+    // Tylko karta wyczyszczona przez to zgłoszenie i tylko u tego najemcy.
+    expect(updates[0].calls.filter((c) => c.method === "eq").map((c) => c.args)).toEqual([
+      ["id", IDS.lead],
+      ["tenant_id", IDS.tenant],
+      ["last_name", ""],
+    ]);
+    const lookups = db()
+      .chainsFor("crm_leads")
+      .flatMap((chain) => chain.calls.filter((c) => c.method === "eq").map((c) => c.args));
+    expect(lookups).toContainEqual(["phone_norm", "+48600100200"]);
+  });
+
   it("nazwa pola nieznana ładunkowi polityki też jest naruszeniem", async () => {
     expect(await rejection({ requiredFields: ["nieistniejace"] })).toBe(
       "policy_violation:required:nieistniejace",

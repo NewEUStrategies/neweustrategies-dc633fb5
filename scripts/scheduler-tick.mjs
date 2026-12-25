@@ -152,6 +152,10 @@ function summarize(payload) {
       parts.push(`${label}: ${value.sent ?? 0}/${value.claimed ?? 0}`);
     }
   }
+  const chatFiles = payload.chatAttachments;
+  if (chatFiles && typeof chatFiles === "object" && !chatFiles.error) {
+    parts.push(`pliki czatu usunięte: ${chatFiles.deleted ?? 0}`);
+  }
   if (typeof payload.eventReminders === "number") {
     parts.push(`przypomnienia o wydarzeniach: ${payload.eventReminders}`);
   }

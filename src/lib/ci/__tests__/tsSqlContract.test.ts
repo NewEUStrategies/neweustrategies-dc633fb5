@@ -1575,7 +1575,7 @@ describe("stan repozytorium", () => {
     }
   });
 
-  it("eksport danych RODO (`profile/export.functions.ts`): 34 odczyty i 14 RPC w kontrakcie (zgłoszenia przez `user_reports_export_my_data`), nic wstrzymanego", () => {
+  it("eksport danych RODO (`profile/export.functions.ts`): 35 odczytów i 15 RPC w kontrakcie (zgłoszenia przez `user_reports_export_my_data`), nic wstrzymanego", () => {
     // Do listopada 2026 plik parsowany jako TSX nie dawał ŻADNEGO faktu, potem
     // był wyłączony w całości, a potem wstrzymany był jego odczyt
     // `user_reports` (tabela RPC-only - 42501 w każdym eksporcie). Dziś
@@ -1588,13 +1588,15 @@ describe("stan repozytorium", () => {
     expect(tables.filter((t) => t.table === "user_reports")).toEqual([]);
     // 32 -> 34: akceptacje dokumentów prawnych i dziennik powiadomień o
     // zmianach (20261124103000, SELECT dla authenticated z polityką własnych).
-    expect(tables).toHaveLength(34);
+    // 34 -> 35 i 14 -> 15 RPC: identyfikatory moich rozmów, a potem ich skład
+    // z `my_conversation_members` (cudzych wierszy tabela nie oddaje).
+    expect(tables).toHaveLength(35);
     expect(new Set(tables.map((t) => `${t.op}:${t.role}`))).toEqual(
       new Set(["select:authenticated"]),
     );
     expect(tables.filter((t) => t.star).map((t) => t.table)).toEqual(["notification_preferences"]);
     const rpcs = repo.rpcs.filter((r) => r.file === file);
-    expect(rpcs).toHaveLength(14);
+    expect(rpcs).toHaveLength(15);
     expect(new Set(rpcs.map((r) => r.role))).toEqual(new Set(["authenticated"]));
     expect(rpcs.filter((r) => r.name === "user_reports_export_my_data")).toEqual([
       { name: "user_reports_export_my_data", keys: ["p_limit"], role: "authenticated", file },

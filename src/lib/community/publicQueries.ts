@@ -3,11 +3,11 @@
 // zapisy i dane wrażliwe WYŁĄCZNIE przez utwardzone RPC (rate limity, limit
 // miejsc pod FOR UPDATE, bramki warstw, anti-anchoring ankiet, anonimowość
 // Chatham House) - nigdy bezpośrednimi insertami do tabel.
-import { parsePollOptions, type PollOption } from "@/lib/pollOptions";
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { edgeTtlCache } from "@/lib/ssrCache";
+import { parsePollOptions, type PollOption } from "@/lib/queries/pollOptions";
 import { postHref, type PostParentPage } from "@/lib/routing/postHref";
 import { readPostsWithParentPage } from "@/lib/routing/postParentPageRead";
 
@@ -341,18 +341,35 @@ export interface PublicPoll {
   ends_at: string | null;
 }
 
+const POLL_COLUMNS = "id, question_pl, question_en, options, status, ends_at";
+
+function toPublicPoll(row: Omit<PublicPoll, "options"> & { options: unknown }): PublicPoll {
+  return { ...row, options: parsePollOptions(row.options) };
+}
+
+/** Bez ankiet klubowych: członkowi klubu baza by je oddała, a tu nie ma ich miejsca. */
 export async function fetchPublicPolls(): Promise<PublicPoll[]> {
   const { data, error } = await supabase
     .from("polls")
-    .select("id, question_pl, question_en, options, status, ends_at")
+    .select(POLL_COLUMNS)
+    .is("club_thread_id", null)
     .in("status", ["open", "closed"])
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    ...row,
-    options: parsePollOptions(row.options),
-  }));
+  return (data ?? []).map(toPublicPoll);
+}
+
+/** Ankieta wątku klubu; `null`, gdy jej nie ma albo pytający nie czyta tego wątku. */
+async function fetchClubPoll(pollId: string): Promise<PublicPoll | null> {
+  const { data, error } = await supabase
+    .from("polls")
+    .select(POLL_COLUMNS)
+    .eq("id", pollId)
+    .in("status", ["open", "closed"])
+    .maybeSingle();
+  if (error) throw error;
+  return data && toPublicPoll(data);
 }
 
 /**
@@ -364,20 +381,8 @@ export interface PollResults {
   visible: boolean;
   my_vote: number | null;
   total: number;
-  counts: number[];
-}
-
-/**
- * `get_poll_results` oddaje liczby jako obiekt `{"0": 3, "2": 1}` - opcji bez
- * głosu w nim nie ma. Odczyt samej tablicy dawał 0% przy każdej odpowiedzi.
- */
-function parsePollCounts(raw: unknown): number[] {
-  if (Array.isArray(raw)) return raw.map((n) => (typeof n === "number" ? n : 0));
-  const counts: number[] = [];
-  for (const [index, n] of Object.entries((raw ?? {}) as Record<string, unknown>)) {
-    if (/^\d+$/.test(index) && typeof n === "number") counts[Number(index)] = n;
-  }
-  return Array.from(counts, (n) => n ?? 0);
+  /** Indeks wariantu -> liczba głosów. Wariantu bez głosów tu nie ma. */
+  counts: Readonly<Record<number, number>>;
 }
 
 function parsePollResult(raw: unknown): PollResults {
@@ -386,7 +391,10 @@ function parsePollResult(raw: unknown): PollResults {
     visible: obj.visible === true,
     my_vote: typeof obj.my_vote === "number" ? obj.my_vote : null,
     total: typeof obj.total === "number" ? obj.total : 0,
-    counts: parsePollCounts(obj.counts),
+    counts:
+      obj.counts !== null && typeof obj.counts === "object"
+        ? (obj.counts as Record<number, number>)
+        : {},
   };
 }
 
@@ -420,6 +428,17 @@ export const publicPollsQueryOptions = () =>
   queryOptions({
     queryKey: ["public-polls"],
     queryFn: fetchPublicPolls,
+    staleTime: 60_000,
+  });
+
+/**
+ * Ankieta klubu ma klucz osoby, bo o jej widoczności decyduje członkostwo:
+ * po zmianie konta nie może zostać na ekranie treść z poprzedniego.
+ */
+export const clubPollQueryOptions = (pollId: string, userId: string | null) =>
+  queryOptions({
+    queryKey: ["club-poll", pollId, userId ?? "anon"],
+    queryFn: () => fetchClubPoll(pollId),
     staleTime: 60_000,
   });
 

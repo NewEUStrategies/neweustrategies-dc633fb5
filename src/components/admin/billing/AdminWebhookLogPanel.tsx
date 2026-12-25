@@ -225,7 +225,7 @@ export function AdminWebhookLogPanel() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label={t("adminBilling.searchTypeIdUser")}
             placeholder={t("adminBilling.searchTypeIdUser")}
-            className="h-9 max-w-xs rounded-[6px] text-[0.8125rem]"
+            className="max-w-xs rounded-[6px] text-[0.8125rem]"
           />
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger className="h-9 w-40 rounded-[6px] text-[0.8125rem]">
@@ -249,13 +249,7 @@ export function AdminWebhookLogPanel() {
               <SelectItem value="live">{t("adminBilling.live")}</SelectItem>
             </SelectContent>
           </Select>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 rounded-[6px]"
-            onClick={() => void q.refetch()}
-          >
+          <Button type="button" variant="outline" onClick={() => void q.refetch()}>
             <RefreshCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             {t("adminBilling.refresh")}
           </Button>
@@ -343,7 +337,7 @@ export function AdminWebhookLogPanel() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="h-8 rounded-[6px]"
+                              className="h-8"
                               disabled={retry.isPending}
                               onClick={() => retry.mutate(row.id)}
                             >

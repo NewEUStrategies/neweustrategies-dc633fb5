@@ -24,8 +24,11 @@
 // różne daty dla tego samego wieczoru i React wyrzuciłby całe drzewo.
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
+import { BRAND_INK, inkOn } from "@/lib/a11y/contrast";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { asNumInRange, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { AppLink } from "@/components/atoms/AppLink";
@@ -78,7 +81,7 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   // porównuje zbiór kluczy panelu ze zbiorem kluczy odczytanych przy renderze.
   const mode = asOneOf<PromoCardMode>(c.mode, PROMO_CARD_MODES, d.mode);
   const eventId = getStr(c, "eventId");
-  const manualHref = safeUrl(getStr(c, "href"), "");
+  const manualHref = realHref(c.href);
   const newTab = getBool(c, "newTab", false);
   const showEventMeta = getBool(c, "showEventMeta", true);
 
@@ -166,9 +169,7 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
     // czytelnika, więc ma iść za ustawieniem edytora.
     return (
       <section className="cms-promo-card">
-        <p className="rounded-[6px] border border-dashed border-border/70 p-8 text-center text-sm text-muted-foreground">
-          {t("promoCard.builderEmpty")}
-        </p>
+        <CanvasHint>{t("promoCard.builderEmpty")}</CanvasHint>
       </section>
     );
   }
@@ -204,11 +205,12 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
             target={newTab ? "_blank" : undefined}
             rel={newTab ? "noopener noreferrer" : undefined}
             style={{
-              ...(buttonBg ? { background: buttonBg } : null),
+              ...(buttonBg ? { background: buttonBg, color: inkOn(buttonBg, BRAND_INK) } : null),
               ...(buttonTextColor ? { color: buttonTextColor } : null),
             }}
             className={
-              "inline-flex items-center justify-center rounded-[6px] px-5 py-2.5 text-sm font-semibold " +
+              // `cms-button`: bez niej napis brał kolor linków, czyli barwę tła.
+              "cms-button inline-flex items-center justify-center rounded-[6px] px-5 py-2.5 text-sm font-semibold " +
               "bg-[color:var(--brand)] text-[color:var(--brand-foreground,white)] shadow-sm " +
               "transition-opacity duration-200 hover:opacity-90 " +
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"

@@ -28,14 +28,16 @@ import DOMPurify from "dompurify";
 
 import { ssrSanitizeHtml } from "./ssrSanitizeHtml";
 import { assertSanitizerEngine, escapeHtmlToText } from "./sanitizeEngineGuard";
+import { safeInlineStyle, safeLink } from "./sanitizeAttributes";
 
 // ---------- HTML ----------
 
-/** Polityka HTML treści blokowych/builderowych (najostrzejsza). */
+/** Polityka HTML treści blokowych/builderowych (najostrzejsza; `style` przez `safeInlineStyle`). */
 const HTML_POLICY: Parameters<typeof DOMPurify.sanitize>[1] = {
   USE_PROFILES: { html: true },
   FORBID_TAGS: ["style", "script", "iframe", "object", "embed", "form"],
-  FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover", "style"],
+  FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover"],
+  ADD_ATTR: ["target"],
 };
 
 /** Polityka HTML dla treści markdownowych (dopuszcza atrybut `style`). */
@@ -43,11 +45,50 @@ const MARKDOWN_POLICY: Parameters<typeof DOMPurify.sanitize>[1] = {
   USE_PROFILES: { html: true },
   FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "style"],
   FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover"],
+  ADD_ATTR: ["target"],
 };
 
-const purifyWithHtmlPolicy = (dirty: string): string => DOMPurify.sanitize(dirty, HTML_POLICY);
+type Engine = ReturnType<typeof DOMPurify>;
+
+const setOrRemove = (node: Element, name: string, value: string): void => {
+  if (value) node.setAttribute(name, value);
+  else node.removeAttribute(name);
+};
+
+/** DOMPurify domyślnie gubi `target`, a serwer go zostawiał: ten sam link działał na dwa sposoby. */
+function withSafeLinks(engine: Engine): Engine {
+  engine.addHook("afterSanitizeAttributes", (node) => {
+    if (node.nodeName.toLowerCase() !== "a") {
+      node.removeAttribute("target");
+      return;
+    }
+    const read = (name: string) => node.getAttribute(name) ?? "";
+    const link = safeLink(read("href"), read("target"), read("rel"));
+    setOrRemove(node, "href", link.href);
+    setOrRemove(node, "target", link.target);
+    setOrRemove(node, "rel", link.rel);
+  });
+  return engine;
+}
+
+function withSafeStyles(engine: Engine): Engine {
+  engine.addHook("uponSanitizeAttribute", (_node, attr) => {
+    if (attr.attrName !== "style") return;
+    attr.attrValue = safeInlineStyle(attr.attrValue);
+    attr.keepAttr = attr.attrValue !== "";
+  });
+  return engine;
+}
+
+// Haki DOMPurify są wspólne dla całej instancji, więc każda polityka ma własną:
+// reguły treści nie mogą dotknąć importu dokumentów biurowych.
+let htmlEngine: Engine | null = null;
+let markdownEngine: Engine | null = null;
+
+const purifyWithHtmlPolicy = (dirty: string): string =>
+  (htmlEngine ??= withSafeStyles(withSafeLinks(DOMPurify(window)))).sanitize(dirty, HTML_POLICY);
 const purifyWithMarkdownPolicy = (dirty: string): string =>
-  DOMPurify.sanitize(dirty, MARKDOWN_POLICY);
+  (markdownEngine ??= withSafeLinks(DOMPurify(window))).sanitize(dirty, MARKDOWN_POLICY);
 
 /** Sanitize a string of HTML, preserving safe markup only. */
 export function sanitizeHtml(dirty: string): string {

@@ -7,12 +7,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { rateLimitIpSubject } from "@/lib/http/rateLimit";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import {
   PUBLIC_LEAD_FRESH_WINDOW_MS,
   planPublicLeadSync,
   publicLeadEmailNorm,
+  publicLeadPhoneNorm,
 } from "@/lib/crm/publicFormLead";
-import { CONTACT_FIELD_LIMITS, contactTextSchema } from "@/lib/forms/contactLimits";
+import {
+  CONTACT_FIELD_LIMITS,
+  CONTACT_OPTIONAL_FIELDS,
+  contactTextSchema,
+} from "@/lib/forms/contactLimits";
 import { REBUILD_WAITLIST_FORM_ID, rebuildWaitlistPayload } from "@/lib/forms/rebuildWaitlist";
 import { hasMeasurementDeclaration, sanitizeConsentEntries } from "@/lib/newsletter/consentText";
 import { CONSENT_ENTRIES_MAX } from "@/lib/newsletter/consentLimits";
@@ -46,29 +53,40 @@ const ConsentEntry = z.object({
   lang: z.string().trim().max(8).optional(),
 });
 
-const ContactInput = contactTextSchema.extend({
-  firstName: z.string().trim().max(CONTACT_FIELD_LIMITS.firstName).optional(),
-  lastName: z.string().trim().max(CONTACT_FIELD_LIMITS.lastName).optional(),
-  phone: z.string().trim().max(CONTACT_FIELD_LIMITS.phone).optional(),
-  company: z.string().trim().max(CONTACT_FIELD_LIMITS.company).optional(),
-  consent: z.boolean(),
-  newsletterOptIn: z.boolean().optional(),
-  lang: z.enum(["pl", "en"]),
-  source: z.string().trim().max(500).optional(),
-  formId: z.string().trim().max(120).optional(),
-  formName: z.string().trim().max(200).optional(),
-  pageUrl: z.string().trim().max(2000).optional(),
-  referer: z.string().trim().max(2000).optional(),
-  // Wspólny limit klienta i serwera (`consentLimits.ts`, I9d-Y2b).
-  consents: z.array(ConsentEntry).max(CONSENT_ENTRIES_MAX).optional(),
-  // Widget-declared "wymagane" set. Server merges with tenant policy floor
-  // via public.enforce_form_field_policy - client tampering cannot loosen
-  // rules below what the tenant admin configured in form_field_policies.
-  requiredFields: z.array(z.string().trim().max(64)).max(20).optional(),
-  // Widget-defined "custom" hybrid fields → forwarded to CRM under
-  // aliases.custom.<id> via crm_upsert_from_form(_custom).
-  custom: z.record(z.string().max(64), z.string().max(CONTACT_FIELD_LIMITS.custom)).optional(),
-});
+const ContactInput = contactTextSchema
+  .extend({
+    // Puste wartości przechodzą tylko po deklaracji w `optionalFields` (niżej).
+    name: z.string().trim().max(CONTACT_FIELD_LIMITS.name),
+    message: z.string().trim().max(CONTACT_FIELD_LIMITS.message),
+    optionalFields: z.array(z.enum(CONTACT_OPTIONAL_FIELDS)).max(10).optional(),
+    firstName: z.string().trim().max(CONTACT_FIELD_LIMITS.firstName).optional(),
+    lastName: z.string().trim().max(CONTACT_FIELD_LIMITS.lastName).optional(),
+    phone: z.string().trim().max(CONTACT_FIELD_LIMITS.phone).optional(),
+    company: z.string().trim().max(CONTACT_FIELD_LIMITS.company).optional(),
+    consent: z.boolean(),
+    newsletterOptIn: z.boolean().optional(),
+    lang: z.enum(["pl", "en"]),
+    source: z.string().trim().max(500).optional(),
+    formId: z.string().trim().max(120).optional(),
+    formName: z.string().trim().max(200).optional(),
+    pageUrl: z.string().trim().max(2000).optional(),
+    referer: z.string().trim().max(2000).optional(),
+    // Wspólny limit klienta i serwera (`consentLimits.ts`, I9d-Y2b).
+    consents: z.array(ConsentEntry).max(CONSENT_ENTRIES_MAX).optional(),
+    // Widget-declared "wymagane" set. Server merges with tenant policy floor
+    // via public.enforce_form_field_policy - client tampering cannot loosen
+    // rules below what the tenant admin configured in form_field_policies.
+    requiredFields: z.array(z.string().trim().max(64)).max(20).optional(),
+    // Widget-defined "custom" hybrid fields → forwarded to CRM under
+    // aliases.custom.<id> via crm_upsert_from_form(_custom).
+    custom: z.record(z.string().max(64), z.string().max(CONTACT_FIELD_LIMITS.custom)).optional(),
+  })
+  .superRefine((data, ctx) => {
+    for (const key of ["name", "message"] as const) {
+      if (data[key] || data.optionalFields?.includes(key)) continue;
+      ctx.addIssue({ code: "custom", path: [key], message: "required" });
+    }
+  });
 
 type ContactPayload = z.infer<typeof ContactInput>;
 
@@ -141,6 +159,12 @@ function hexToken(bytes = 32): string {
   return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Powitanie w mailu; formularz bez pola imienia dostaje samo „Cześć,". */
+function greeting(p: ContactPayload): string {
+  const hello = p.lang === "pl" ? "Cześć" : "Hi";
+  return p.name ? `${hello} ${esc(p.name)},` : `${hello},`;
+}
+
 function buildAutoReply(
   p: ContactPayload,
   settings: Record<string, unknown> | null,
@@ -156,15 +180,19 @@ function buildAutoReply(
         ? "Dziękujemy za kontakt - odpowiemy najszybciej jak to możliwe."
         : "Thanks for reaching out - we will reply as soon as possible."),
   );
-  const hi = lang === "pl" ? `Cześć ${esc(p.name)},` : `Hi ${esc(p.name)},`;
+  const hi = greeting(p);
   const yourMsg = lang === "pl" ? "Twoja wiadomość" : "Your message";
+  // Formularz bez pola wiadomości: pusty cytat byłby tylko resztką szablonu.
+  const quote = p.message
+    ? `
+      <hr style="border:none;border-top:1px solid #eee;margin:16px 0" />
+      <p style="color:#666;font-size:13px">${yourMsg}:</p>
+      <blockquote style="margin:8px 0;padding:8px 12px;border-left:3px solid #ccc;color:#444;font-size:13px;white-space:pre-wrap">${esc(p.message)}</blockquote>`
+    : "";
   const html = `
     <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111;max-width:560px">
       <p>${hi}</p>
-      <p>${esc(body)}</p>
-      <hr style="border:none;border-top:1px solid #eee;margin:16px 0" />
-      <p style="color:#666;font-size:13px">${yourMsg}:</p>
-      <blockquote style="margin:8px 0;padding:8px 12px;border-left:3px solid #ccc;color:#444;font-size:13px;white-space:pre-wrap">${esc(p.message)}</blockquote>
+      <p>${esc(body)}</p>${quote}
     </div>`;
   return { subject, html };
 }
@@ -172,7 +200,7 @@ function buildAutoReply(
 function buildAdminNotice(p: ContactPayload): { subject: string; html: string } {
   const subject = `[Contact] ${p.subject || (p.lang === "pl" ? "Nowa wiadomość" : "New message")}`;
   const rows: Array<[string, string]> = [
-    ["Name", p.name],
+    ...(p.name ? [["Name", p.name] as [string, string]] : []),
     ["Email", p.email],
     ...(p.phone ? [["Phone", p.phone] as [string, string]] : []),
     ...(p.company ? [["Company", p.company] as [string, string]] : []),
@@ -201,7 +229,7 @@ function buildDoiEmail(
 ): { subject: string; html: string } {
   const pl = p.lang === "pl";
   const subject = pl ? "Potwierdź zapis do newslettera" : "Confirm your newsletter subscription";
-  const hi = pl ? `Cześć ${esc(p.name)},` : `Hi ${esc(p.name)},`;
+  const hi = greeting(p);
   const intro = pl
     ? "Dziękujemy za chęć zapisu do naszego newslettera. Aby dokończyć rejestrację, potwierdź swój adres e-mail klikając poniższy przycisk:"
     : "Thanks for signing up to our newsletter. To complete your subscription please confirm your email by clicking the button below:";
@@ -233,6 +261,49 @@ function buildDoiEmail(
         <span style="word-break:break-all">${esc(confirmUrl)}</span></p>
     </div>`;
   return { subject, html };
+}
+
+/**
+ * Zgłoszenie bez imienia nie może skasować nazwiska z karty kontaktu.
+ *
+ * Wyzwalacz `contact_messages_to_lead` wylicza nazwisko z `name`, a z pustego
+ * wychodzi pusty tekst, który nadpisuje nazwisko kontaktu o tym samym adresie
+ * albo telefonie. Zapamiętujemy je przed zapisem i przywracamy tylko wtedy, gdy
+ * naprawdę zniknęło.
+ */
+async function rememberLeadLastName(
+  admin: SupabaseClient<Database>,
+  tenantId: string,
+  email: string,
+  phone: string | undefined,
+): Promise<() => Promise<void>> {
+  const lookups: Array<["email_norm" | "phone_norm", string]> = [
+    ["email_norm", publicLeadEmailNorm(email)],
+  ];
+  const phoneNorm = publicLeadPhoneNorm(phone ?? "");
+  if (phoneNorm) lookups.push(["phone_norm", phoneNorm]);
+  const known = new Map<string, string>();
+  for (const [column, value] of lookups) {
+    const { data } = await admin
+      .from("crm_leads")
+      .select("id, last_name")
+      .eq("tenant_id", tenantId)
+      .eq(column, value)
+      .not("last_name", "is", null)
+      .limit(5);
+    for (const lead of data ?? []) if (lead.last_name) known.set(lead.id, lead.last_name);
+  }
+  return async () => {
+    for (const [id, lastName] of known) {
+      const { error } = await admin
+        .from("crm_leads")
+        .update({ last_name: lastName })
+        .eq("id", id)
+        .eq("tenant_id", tenantId)
+        .eq("last_name", "");
+      if (error) console.error("[contact] crm last name restore failed", error);
+    }
+  };
 }
 
 export const submitContactMessage = createServerFn({ method: "POST" })
@@ -294,7 +365,15 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     if (policyErr) {
       console.error("[contact] policy check failed", policyErr);
     }
-    const violations: string[] = Array.isArray(policyErrors) ? [...policyErrors] : [];
+    // Domyślna polityka najemcy wymaga wiadomości i zgody od KAŻDEGO formularza,
+    // także takiego, w którym redaktor tych pól nie pokazał. Formularz deklaruje
+    // je wtedy jako nieobowiązkowe i odpada wyłącznie wymóg wypełnienia: długość,
+    // format i pozostałe pola polityki obowiązują dalej, a brak zgody zapisuje
+    // się jako brak zgody. Listę zamyka schemat (`CONTACT_OPTIONAL_FIELDS`).
+    const waived = new Set((data.optionalFields ?? []).map((key) => `required:${key}`));
+    const violations: string[] = Array.isArray(policyErrors)
+      ? policyErrors.filter((entry: string) => !waived.has(entry))
+      : [];
     if (Array.isArray(data.requiredFields)) {
       for (const key of data.requiredFields) {
         const v = (policyPayload[key] ?? "").trim();
@@ -446,6 +525,9 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("[contact] crm lookup threw", e);
     }
+    const keepLastName = data.name
+      ? null
+      : await rememberLeadLastName(supabaseAdmin, hostTenantId, data.email, data.phone);
 
     const { data: inserted, error } = await supabaseAdmin
       .from("contact_messages")
@@ -477,6 +559,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       .select("id, tenant_id")
       .single();
     if (error || !inserted) throw new Error(error?.message ?? "insert failed");
+    await keepLastName?.();
 
     if (isRebuildWaitlist) {
       const { notifyOwner } = await import("@lovable.dev/email-js");

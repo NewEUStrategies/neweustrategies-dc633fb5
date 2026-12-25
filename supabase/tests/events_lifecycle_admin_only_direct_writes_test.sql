@@ -1,6 +1,6 @@
 -- pgTAP: bezpośredni zapis do events nie zmienia statusu ani limitu miejsc i nie usuwa
 -- wydarzenia bez roli administratora
--- (migracja 20261224100700_events_lifecycle_admin_only_direct_writes.sql).
+-- (migracja 20261225100700_events_lifecycle_admin_only_direct_writes.sql).
 --
 -- Defekt: polityka "events staff write" jest FOR ALL także dla redaktora, więc zwykłym PATCH
 -- omijał on admin_event_set_status: odwoływał wydarzenie (zwroty pieniędzy), publikował szkic,

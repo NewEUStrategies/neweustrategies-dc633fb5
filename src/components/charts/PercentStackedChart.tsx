@@ -102,7 +102,9 @@ import {
 import { bandIndex, pointerToPlot } from "@/lib/charts/plot";
 import { barStyleHasEdge, resolveBarStyle, type BarStyle } from "@/lib/charts/palette";
 import { estimateLabelWidth } from "@/lib/charts/measureText";
-import { WRAP_LINE_EM, planCategoryLabels } from "@/lib/charts/labels";
+import { LABEL_GAP, WRAP_LINE_EM, planCategoryLabels } from "@/lib/charts/labels";
+import { axisName, clipToWidth } from "@/lib/charts/pointLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -347,6 +349,7 @@ export function PercentStackedChart({
   const hintId = `${baseId}-hint`;
   const summaryId = `${baseId}-sum`;
   const height = config.height;
+  const textWidth = useTextWidth();
 
   const clearActive = useCallback(() => {
     setActiveBar(null);
@@ -367,25 +370,56 @@ export function PercentStackedChart({
     // pętli. Mierzymy, potem układamy (sekcja 4): margines wychodzi ze
     // szerokości napisu, nie odwrotnie, inaczej liczba wychodzi za płytę.
     const tickW = estimateLabelWidth(formatPercent(1, lang), FONT_AXIS);
-    const padLeft = Math.max(PAD_LEFT_MIN, Math.ceil(tickW) + PAD_SIDE);
-    const innerW = Math.max(MIN_INNER_W, width - padLeft - PAD_SIDE);
-    const n = config.categories.length;
-    const band = n > 0 ? innerW / n : innerW;
+    const axisW = Math.max(PAD_LEFT_MIN, Math.ceil(tickW) + PAD_SIDE);
+    const plotW = Math.max(MIN_INNER_W, width - axisW - PAD_SIDE);
+    const n = Math.max(1, config.categories.length);
     // DRABINA ETYKIET KATEGORII - ta sama co w kartezjańskim, bo to ta sama
     // oś: kategorie w poziomie, jedna pod każdym słupkiem. Budżet na margines
     // dolny jest twardy, żeby obrócona etykieta nie zeszła z płótna na podpis
     // pod wykresem.
     const bottomBudget = Math.max(PAD_BOTTOM, height - padTop - MIN_INNER_H);
     const plan = planCategoryLabels(config.categories, {
-      slotWidth: band,
+      slotWidth: plotW / n,
       fontSize: FONT_AXIS,
       measure: (text: string) => estimateLabelWidth(text, FONT_AXIS),
       maxBottomSpace: bottomBudget,
     });
-    const padBottom = Math.min(bottomBudget, Math.max(PAD_BOTTOM, snapToGrid(plan.bottomSpace)));
+    const nameWidth = (text: string): number => textWidth(text, FONT_AXIS);
+    const slanted = plan.rotation !== 0;
+    // SKOŚNA NAZWA biegnie w lewo od swojego słupka, więc przy krawędzi zaczęłaby
+    // się przed rysunkiem i karta ucięłaby jej początek. Najpierw odsuwa się pole
+    // (najwyżej o dziesiątą część szerokości), a nazwa za długa i na to jest
+    // skracana.
+    const missing = plan.visible.map((i) => {
+      const at = (i + 0.5) / n;
+      const reach = nameWidth(plan.labels[i]) * Math.SQRT1_2 + FONT_AXIS / 2;
+      return (reach - axisW - at * plotW) / (1 - at);
+    });
+    const shift = slanted
+      ? Math.min(Math.ceil(Math.max(0, ...missing)), width / 10, plotW - MIN_INNER_W)
+      : 0;
+    const padLeft = axisW + shift;
+    const innerW = plotW - shift;
+    const band = innerW / n;
+    const catCenter = (i: number): number => padLeft + band * (i + 0.5);
+    const names = plan.labels.map((name, i) => {
+      const x = catCenter(i);
+      if (slanted)
+        return { x, text: clipToWidth(name, (x - FONT_AXIS / 2) * Math.SQRT2, nameWidth) };
+      // Skrajne nazwy stoją zawsze, więc przy kilku kategoriach dzieli je mniej niż krok.
+      const room = Math.min(plan.step, Math.max(1, n - 1)) * band;
+      return axisName(name, { x, half: (room - LABEL_GAP) / 2, width }, nameWidth);
+    });
+    const longest = (texts: string[]): number => Math.max(0, ...texts.map(nameWidth));
+    const saved = slanted
+      ? (longest(plan.labels) - longest(names.map((name) => name.text))) * Math.SQRT1_2
+      : 0;
+    const padBottom = Math.min(
+      bottomBudget,
+      Math.max(PAD_BOTTOM, snapToGrid(plan.bottomSpace - saved)),
+    );
     const innerH = Math.max(MIN_INNER_H, height - padTop - padBottom);
     const value = linearScale(zakres.min, zakres.max, padTop + innerH, padTop);
-    const catCenter = (i: number): number => padLeft + band * (i + 0.5);
     // Słupek nigdy nie wychodzi ze swojego pasma: przy wielu kategoriach
     // pasmo jest węższe niż etykieta udziału i wtedy to etykieta ustępuje,
     // a nie sąsiedni słupek.
@@ -406,11 +440,13 @@ export function PercentStackedChart({
       barW,
       ticks,
       plan,
+      names,
       labelMinShare,
     };
-  }, [config, height, width, lang]);
+  }, [config, height, width, lang, textWidth]);
 
-  const { padTop, padLeft, innerW, innerH, value, band, catCenter, barW, ticks, plan } = geometry;
+  const { padTop, padLeft, innerW, innerH, value, band, catCenter, barW, ticks, plan, names } =
+    geometry;
 
   const model = useMemo(
     () => percentStackedModelFromConfig(config, { labelMinShare: geometry.labelMinShare }),
@@ -1172,6 +1208,11 @@ export function PercentStackedChart({
                       textAnchor="middle"
                       fontSize={FONT_AXIS}
                       fill="var(--foreground)"
+                      // Obwódka jak na tarczy: tusz ginął na ciemnym segmencie.
+                      stroke="var(--card)"
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                      paintOrder="stroke"
                       className="neh-fade neh-value-label tabular-nums"
                       pointerEvents="none"
                     >
@@ -1213,12 +1254,11 @@ export function PercentStackedChart({
               wszystkie, potem zawinięcie, przerzedzenie, skrót i obrót. Nigdy
               wielokropek bez podpowiedzi - pełna treść jedzie w `<title>`. */}
           {plan.visible.map((i) => {
-            const label = plan.labels[i] ?? config.categories[i] ?? "";
-            const full = plan.full[i] ?? label;
+            const full = plan.full[i];
             const y = padTop + innerH + 16;
             const obrocona = plan.rotation !== 0;
             const linie = plan.mode === "wrapped" ? plan.lines?.[i] : undefined;
-            const c = catCenter(i);
+            const { text: label, x: c } = linie ? { text: full, x: catCenter(i) } : names[i];
             return (
               <text
                 key={i}

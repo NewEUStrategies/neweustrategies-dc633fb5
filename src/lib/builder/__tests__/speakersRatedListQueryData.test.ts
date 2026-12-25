@@ -496,13 +496,15 @@ describe("lista oceniana: algebra include/exclude", () => {
     expect(posts?.calls.filter((c) => c.method === "is").map((c) => c.args)).toEqual([
       ["tx_exc_category_0", null],
       ["tx_exc_tag_1", null],
+      ["deleted_at", null],
     ]);
     // Wpisy wykluczonych terminow NIE jada przez adres URL - tylko jawne id.
     expect(posts?.argsOf("not")).toEqual(["id", "in", "(p-1)"]);
 
     await run(ratedListQueryOptions({ source: "dynamic" }, "pl"));
     expect(db().lastChain("posts")?.has("not")).toBe(false);
-    expect(db().lastChain("posts")?.has("is")).toBe(false);
+    // Bez wykluczeń zostaje sam filtr kosza.
+    expect(db().lastChain("posts")?.argsOf("is")).toEqual(["deleted_at", null]);
   });
 
   it("odmowa odczytu slownika przy WYKLUCZENIU daje pusta liste, a nie liste bez wykluczen", async () => {

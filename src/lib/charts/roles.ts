@@ -136,4 +136,5 @@ export const TOOLTIP_STATUS_TEXT = {
   "--chart-negative-text": "#f07070",
   "--chart-warn": "#b49cf0",
   "--chart-s-alt-t": "#9aa6b5",
+  "--chart-ink3": "#b9b2ab",
 } as const;

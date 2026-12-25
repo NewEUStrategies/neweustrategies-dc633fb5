@@ -80,11 +80,10 @@ import type { CommunityModulesSettings, CommunityStats } from "@/lib/admin/commu
 import type { NetworkStats, UserReportRow } from "@/lib/admin/network";
 
 const h = vi.hoisted(() => ({
-  platformAdmin: true,
-  confirm: true,
-  confirmCalls: 0,
-  /** Role oddawane przez atrapę `useAuth` - czyta je wyłącznie `AdminBiStrip`. */
+  /** Role oddawane przez atrapę `useAuth` - czytają je `AdminBiStrip` i akcje serwisowe. */
   roles: ["admin"] as string[],
+  /** Zalogowany - kolejka zgłoszeń rozpoznaje po nim sprawy, których nie rozstrzygnie. */
+  userId: null as string | null,
   stats: null as CommunityStats | null,
   statsFails: false,
   statsCalls: 0,
@@ -100,16 +99,18 @@ const h = vi.hoisted(() => ({
   reportsCalls: [] as string[],
   resolveCalls: [] as { id: string; action: string }[],
   resolveFails: false,
+  removeCalls: [] as string[],
+  removeError: null as { message: string } | null,
   purgeCalls: 0,
   purgeCount: 0,
   purgeHolds: false,
   releasePurge: null as (() => void) | null,
-  purgeFails: false,
+  purgeFails: null as string | null,
   remindersCalls: 0,
   remindersCount: 0,
   remindersHolds: false,
   releaseReminders: null as (() => void) | null,
-  remindersFails: false,
+  remindersFails: null as string | null,
   toastSuccess: [] as string[],
   toastError: [] as string[],
 }));
@@ -144,7 +145,7 @@ vi.mock("@/lib/admin/community", () => ({
         h.releasePurge = resolve;
       });
     }
-    if (h.purgeFails) throw new Error("test: purge odrzucony");
+    if (h.purgeFails) throw new Error(h.purgeFails);
     return h.purgeCount;
   },
   runEventReminders: async (): Promise<number> => {
@@ -154,13 +155,13 @@ vi.mock("@/lib/admin/community", () => ({
         h.releaseReminders = resolve;
       });
     }
-    if (h.remindersFails) throw new Error("test: przypomnienia odrzucone");
+    if (h.remindersFails) throw new Error(h.remindersFails);
     return h.remindersCount;
   },
 }));
 
 // Granica danych numer dwa: metryki sieci kontaktów i kolejka zgłoszeń.
-// `reportedMessageOf` zostaje PRAWDZIWE: to czysty parser kopii wiadomości.
+// Czyste funkcje (parser kopii, konflikt, klucze błędów) zostają PRAWDZIWE.
 vi.mock("@/lib/admin/network", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/admin/network")>()),
   fetchNetworkStats: async (...args: unknown[]): Promise<NetworkStats | null> => {
@@ -177,20 +178,22 @@ vi.mock("@/lib/admin/network", async (importOriginal) => ({
     h.resolveCalls.push({ id, action });
     if (h.resolveFails) throw new Error("test: rozstrzygnięcie odrzucone");
   },
-}));
-
-// Sesja: TYLKO role, które czyta pasek analityki (`roles`, `loading`). Trasa
-// sama `useAuth` nie woła (przypięte niżej odczytem pliku), a brak `user`
-// trzyma prawdziwy `useCurrentTenantId` na nieustalonym najemcy bez zapytania.
-vi.mock("@/lib/admin/platformAdmin", () => ({ usePlatformAdmin: () => h.platformAdmin }));
-vi.mock("@/lib/appDialogs", () => ({
-  confirmDialog: async () => {
-    h.confirmCalls += 1;
-    return h.confirm;
+  removeReportedMessage: async (id: string): Promise<void> => {
+    h.removeCalls.push(id);
+    if (h.removeError) throw h.removeError;
   },
 }));
+
+// Sesja: role dla paska analityki i identyfikator zalogowanego dla kolejki
+// zgłoszeń. Trasa sama `useAuth` nie woła (przypięte niżej odczytem pliku),
+// a brak `tenantId` trzyma prawdziwy `useCurrentTenantId` bez zapytania.
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ roles: h.roles, loading: false, user: null }),
+  useAuth: () => ({
+    roles: h.roles,
+    isSuperAdmin: h.roles.includes("super_admin"),
+    loading: false,
+    user: h.userId ? { id: h.userId } : null,
+  }),
 }));
 
 vi.mock("sonner", () => ({
@@ -255,6 +258,7 @@ function modules(over: Partial<CommunityModulesSettings> = {}): CommunityModules
     expert_requests_enabled: true,
     clubs_enabled: false,
     default_message_ttl_seconds: null,
+    attachment_retention_days: 90,
     ...over,
   };
 }
@@ -286,6 +290,9 @@ function userReport(over: Partial<UserReportRow> = {}): UserReportRow {
     resolved_at: "",
     resolution_note: "",
     total_count: 1,
+    message_id: null,
+    conversation_id: null,
+    message_snapshot: null,
     ...over,
   };
 }
@@ -319,20 +326,13 @@ function statValue(label: string): string {
   return valueRow.textContent ?? "";
 }
 
-/**
- * Przełącznik modułu po etykiecie.
- *
- * STRAŻNIK, nie rzutowanie: napis „Sieć kontaktów" występuje na tym ekranie
- * DWA razy (etykieta przełącznika i tytuł karty sieci), więc helper sprawdza
- * w runtime, przy którym z nich faktycznie stoi przełącznik.
- */
+/** Przełącznik modułu po nazwie dostępnej, która zaczyna się od etykiety. */
 function toggleSwitch(label: string): HTMLElement {
-  for (const node of screen.getAllByText(label)) {
-    const row = node.parentElement?.parentElement;
-    const found = row ? within(row).queryByRole("switch") : null;
-    if (found) return found;
-  }
-  throw new Error(`test: brak przełącznika przy etykiecie „${label}"`);
+  const found = screen
+    .getAllByRole("switch")
+    .find((node) => node.closest("label")?.textContent?.startsWith(label));
+  if (!found) throw new Error(`test: brak przełącznika przy etykiecie „${label}"`);
+  return found;
 }
 
 /** Otwiera listę Radiksa klawiaturą - pointer events nie działają w happy-dom. */
@@ -341,14 +341,8 @@ function openSelect(trigger: HTMLElement): HTMLElement {
   return screen.getByRole("listbox");
 }
 
-/** Atrapa natywnego `confirm` - happy-dom go nie implementuje. */
-const confirmSpy = vi.fn<(message?: string) => boolean>(() => true);
-
 beforeEach(() => {
   h.roles = ["admin"];
-  h.platformAdmin = true;
-  h.confirm = true;
-  h.confirmCalls = 0;
   h.stats = communityStats();
   h.statsFails = false;
   h.statsCalls = 0;
@@ -364,32 +358,21 @@ beforeEach(() => {
   h.reportsCalls = [];
   h.resolveCalls = [];
   h.resolveFails = false;
+  h.removeCalls = [];
+  h.removeError = null;
+  h.userId = null;
   h.purgeCalls = 0;
   h.purgeCount = 0;
   h.purgeHolds = false;
   h.releasePurge = null;
-  h.purgeFails = false;
+  h.purgeFails = null;
   h.remindersCalls = 0;
   h.remindersCount = 0;
   h.remindersHolds = false;
   h.releaseReminders = null;
-  h.remindersFails = false;
+  h.remindersFails = null;
   h.toastSuccess = [];
   h.toastError = [];
-  confirmSpy.mockReset();
-  confirmSpy.mockReturnValue(true);
-  // Definiujemy na OBU obiektach: komponent wołałby gołe `confirm(...)`, więc
-  // liczy się `globalThis`, a helpery testowe sięgają po `window`.
-  Object.defineProperty(globalThis, "confirm", {
-    configurable: true,
-    writable: true,
-    value: confirmSpy,
-  });
-  Object.defineProperty(window, "confirm", {
-    configurable: true,
-    writable: true,
-    value: confirmSpy,
-  });
 });
 
 afterEach(() => cleanup());
@@ -398,10 +381,11 @@ describe("pulpit społeczności - sklejenie trasy i gdzie stoi bramka uprawnień
   it("head() ustawia tytuł karty przeglądarki", async () => {
     // Czytamy DWIEMA drogami: wprost (kontrakt funkcji) i przez zamontowany
     // router (to, co faktycznie trafiłoby do `<HeadContent/>`).
-    expect(routeHead(CommunityIndexRoute).meta).toContainEqual({ title: "Community · Admin" });
+    const title = "Społeczność | New European Strategies";
+    expect(routeHead(CommunityIndexRoute).meta).toContainEqual({ title });
 
     const { meta } = await mountOverview();
-    expect(meta()).toContainEqual({ title: "Community · Admin" });
+    expect(meta()).toContainEqual({ title });
   });
 
   it("ta trasa NIE bramkuje dostępu sama - renderuje się bez pytania o rolę", async () => {
@@ -596,7 +580,7 @@ describe("pulpit społeczności - globalne przełączniki modułów", () => {
     // całego obiektu z ekranu nadpisałoby zmiany zrobione w międzyczasie
     // przez innego administratora.
     await mountOverview();
-    await waitFor(() => expect(h.modules).not.toBeNull());
+    await screen.findAllByRole("switch");
     fireEvent.click(toggleSwitch(t("adminCommunity.overview.polls")));
     await waitFor(() => expect(h.savedPatches).toEqual([{ polls_enabled: false }]));
   });
@@ -650,7 +634,7 @@ describe("pulpit społeczności - globalne przełączniki modułów", () => {
       [t("adminCommunity.overview.chat"), "chat_enabled"],
       [t("adminCommunity.overview.network"), "connections_enabled"],
       [t("adminCommunity.overview.events"), "events_enabled"],
-      ["Q&A", "qa_enabled"],
+      [t("adminCommunity.overview.qa"), "qa_enabled"],
       [t("adminCommunity.overview.polls"), "polls_enabled"],
       [t("adminCommunity.overview.contributorProgram"), "contributor_program_enabled"],
       [t("adminCommunity.overview.badges"), "badges_enabled"],
@@ -660,6 +644,7 @@ describe("pulpit społeczności - globalne przełączniki modułów", () => {
     ];
     for (const [label, key] of expected) {
       h.savedPatches = [];
+      await waitFor(() => expect(toggleSwitch(label)).toBeEnabled());
       fireEvent.click(toggleSwitch(label));
       await waitFor(() => expect(h.savedPatches).toHaveLength(1));
       expect(Object.keys(h.savedPatches[0] ?? {})).toEqual([key]);
@@ -668,12 +653,8 @@ describe("pulpit społeczności - globalne przełączniki modułów", () => {
 });
 
 describe("pulpit społeczności - czas życia wiadomości", () => {
-  const ttlTrigger = () => {
-    const label = screen.getByText(t("adminCommunity.overview.defaultMessageTtl"));
-    const block = label.parentElement;
-    if (!block) throw new Error("test: sekcja TTL nie ma kontenera");
-    return within(block).getByRole("combobox");
-  };
+  const ttlTrigger = () =>
+    screen.getByRole("combobox", { name: t("adminCommunity.overview.defaultMessageTtl") });
 
   it("brak TTL pokazuje „bez limitu”, a nie pustą listę", async () => {
     h.modules = modules({ default_message_ttl_seconds: null });
@@ -719,7 +700,67 @@ describe("pulpit społeczności - czas życia wiadomości", () => {
   });
 });
 
+describe("pulpit społeczności - przechowywanie plików z czatu", () => {
+  const retention = () =>
+    screen.findByRole("combobox", { name: t("adminCommunity.overview.attachmentRetention") });
+
+  it("pokazuje zapisany okres i mówi, że zmiana dotyczy tylko nowych plików", async () => {
+    h.modules = modules({ attachment_retention_days: 180 });
+    await mountOverview();
+    expect(await retention()).toHaveTextContent(
+      t("adminCommunity.overview.retentionDays", { count: 180 }),
+    );
+    expect(
+      screen.getByText(t("adminCommunity.overview.attachmentRetentionHint")),
+    ).toBeInTheDocument();
+  });
+
+  it("daje pięć okresów, a „bez limitu” zapisuje jako zero", async () => {
+    await mountOverview();
+    const list = openSelect(await retention());
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      ...[30, 90, 180, 365].map((count) => t("adminCommunity.overview.retentionDays", { count })),
+      t("adminCommunity.overview.retentionForever"),
+    ]);
+    fireEvent.click(
+      within(list).getByRole("option", { name: t("adminCommunity.overview.retentionForever") }),
+    );
+    await waitFor(() => expect(h.savedPatches).toEqual([{ attachment_retention_days: 0 }]));
+  });
+});
+
 describe("pulpit społeczności - akcje serwisowe", () => {
+  // Zadania działają w całej instalacji, więc serwer wpuszcza tylko administratora platformy.
+  beforeEach(() => {
+    h.roles = ["super_admin"];
+  });
+
+  it.each(["admin", "editor"])("%s nie widzi akcji, których serwer mu odmówi", async (role) => {
+    h.roles = [role];
+    await mountOverview();
+    await screen.findByText(t("adminCommunity.overview.noOpenReports"));
+    expect(screen.queryByText(t("adminCommunity.overview.maintenanceActions"))).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("adminCommunity.overview.runEventReminders") }),
+    ).toBeNull();
+  });
+
+  it("odmowa z powodu roli mówi, kto może to zrobić", async () => {
+    h.purgeFails = "Forbidden: platform admin role (super_admin) required";
+    await mountOverview();
+    fireEvent.click(purgeButton());
+    await waitFor(() =>
+      expect(h.toastError).toEqual([t("adminCommunity.overview.platformAdminOnly")]),
+    );
+  });
+
   const purgeButton = () =>
     screen.getByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") });
   const remindersButton = () =>
@@ -763,7 +804,7 @@ describe("pulpit społeczności - akcje serwisowe", () => {
   });
 
   it("odmowa czyszczenia mówi o błędzie - cisza sugerowałaby, że kolejka zniknęła", async () => {
-    h.purgeFails = true;
+    h.purgeFails = "test: purge odrzucony";
     await mountOverview();
     fireEvent.click(purgeButton());
     await waitFor(() => expect(h.toastError).toContain(t("adminCommunity.overview.purgeFailed")));
@@ -798,7 +839,7 @@ describe("pulpit społeczności - akcje serwisowe", () => {
   });
 
   it("odmowa przypomnień mówi o błędzie zamiast udawać wysyłkę", async () => {
-    h.remindersFails = true;
+    h.remindersFails = "test: przypomnienia odrzucone";
     await mountOverview();
     fireEvent.click(remindersButton());
     await waitFor(() =>
@@ -816,9 +857,10 @@ describe("pulpit społeczności - kolejka zgłoszeń użytkowników", () => {
 
   it("kolejka pokazuje strony sporu, powód i szczegóły oraz LICZNIK otwartych", async () => {
     h.reports = [
-      userReport({ id: "report-1", reason: "spam" }),
+      userReport({ id: "report-1", reason: "spam", total_count: 64 }),
       userReport({
         id: "report-2",
+        total_count: 64,
         reporter_name: "Cezary Fikcyjny",
         reported_name: "Dorota Nieistniejąca",
         reason: "harassment",
@@ -828,11 +870,17 @@ describe("pulpit społeczności - kolejka zgłoszeń użytkowników", () => {
     await mountOverview();
     expect(await screen.findByText("Anna Przykładowa → Bogdan Zmyślony")).toBeInTheDocument();
     expect(screen.getByText("Cezary Fikcyjny → Dorota Nieistniejąca")).toBeInTheDocument();
-    expect(screen.getByText("spam")).toBeInTheDocument();
+    // Powód słowem, a nie kodem z bazy.
+    expect(screen.getByText(t("adminCommunity.overview.reasonSpam"))).toBeInTheDocument();
+    expect(screen.getByText(t("adminCommunity.overview.reasonHarassment"))).toBeInTheDocument();
     expect(screen.getByText("Zmyślona treść zgłoszenia do testu.")).toBeInTheDocument();
-    // Plakietka z liczbą - bez niej rosnąca kolejka wygląda jak pusta.
-    const heading = screen.getByText(t("adminCommunity.overview.userReports"));
-    expect(heading.parentElement?.textContent).toContain("2");
+    // Plakietka liczy CAŁĄ kolejkę, nie to, co się zmieściło na liście.
+    expect(
+      screen.getByRole("heading", { name: `${t("adminCommunity.overview.userReports")} 64` }),
+    ).toHaveAttribute("id", "user-reports");
+    expect(
+      screen.getByText(t("adminCommunity.overview.reportsShown", { shown: 2, total: 64 })),
+    ).toBeInTheDocument();
   });
 
   it("rozstrzygnięcie idzie do RPC z akcją `resolved`, unieważnia kolejkę i potwierdza się", async () => {
@@ -876,6 +924,50 @@ describe("pulpit społeczności - kolejka zgłoszeń użytkowników", () => {
     await waitFor(() => expect(h.toastError).toContain(t("adminCommunity.overview.failedResolve")));
     expect(h.toastSuccess).toEqual([]);
   });
+
+  it("odmowa odczytu kolejki nie udaje pustej kolejki i pozwala spróbować ponownie", async () => {
+    h.reportsFails = true;
+    await mountOverview();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(t("adminCommunity.overview.reportsFailed"));
+    expect(screen.queryByText(t("adminCommunity.overview.noOpenReports"))).toBeNull();
+
+    h.reportsFails = false;
+    fireEvent.click(
+      within(alert).getByRole("button", { name: t("adminCommunity.overview.retry") }),
+    );
+    expect(await screen.findByText(t("adminCommunity.overview.noOpenReports"))).toBeInTheDocument();
+  });
+
+  it("odnośnik do kolejki przewija dopiero po wczytaniu zgłoszeń", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    h.reports = [userReport()];
+    window.location.hash = "#user-reports";
+    try {
+      await mountOverview();
+      await screen.findByText("Anna Przykładowa → Bogdan Zmyślony");
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+      expect((scrolled.mock.contexts[0] as Element).id).toBe("user-reports");
+    } finally {
+      window.location.hash = "";
+      scrolled.mockRestore();
+    }
+  });
+
+  it.each([
+    ["zgłoszenie na mnie", "user-zglaszany", "conflictReported"],
+    ["moje zgłoszenie", "user-zglaszajacy", "conflictReporter"],
+  ])("%s: zamiast przycisków zdanie, kto je rozstrzygnie", async (_label, userId, key) => {
+    h.userId = userId;
+    h.reports = [userReport()];
+    await mountOverview();
+    expect(await screen.findByText(t(`adminCommunity.overview.${key}`))).toBeInTheDocument();
+    for (const action of ["resolve", "dismiss", "removeMessage"]) {
+      expect(
+        screen.queryByRole("button", { name: t(`adminCommunity.overview.${action}`) }),
+      ).toBeNull();
+    }
+  });
 });
 
 describe("pulpit społeczności - zgłoszona wiadomość", () => {
@@ -911,24 +1003,89 @@ describe("pulpit społeczności - zgłoszona wiadomość", () => {
     expect(screen.getByText(o("reportedInDirect"))).toBeInTheDocument();
   });
 
-  it.each([
-    [
-      "plik",
-      { kind: "file", attachment_name: "raport.pdf" },
-      o("reportedMessageAttachment", { name: "raport.pdf" }),
-    ],
-    ["nagranie", { kind: "audio", attachment_duration: 12 }, o("reportedMessageVoice")],
-  ])("%s: sama nazwa, bez linku do pliku", async (_label, snapshot, text) => {
-    h.reports = [messageReport(snapshot)];
+  it("paczka plików: każda nazwa z rozmiarem, bez linku do pliku", async () => {
+    h.reports = [
+      messageReport({
+        kind: "file",
+        attachments: [
+          { name: "raport.pdf", size: 2048 },
+          { name: "tabela.xlsx", size: 512 },
+        ],
+      }),
+    ];
     await mountOverview();
-    const label = await screen.findByText(text);
-    expect(label.closest("li")?.querySelector("a")).toBeNull();
+    const files = (await screen.findByText(o("reportedMessageFiles"))).parentElement;
+    if (!files) throw new Error("test: lista plików nie ma kontenera");
+    expect(
+      within(files)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["raport.pdf2,0 KB", "tabela.xlsx512 B"]);
+    expect(files.querySelector("a")).toBeNull();
+  });
+
+  it("nagranie: „wiadomość głosowa”, a nie techniczna nazwa pliku", async () => {
+    h.reports = [
+      messageReport({ kind: "audio", attachments: [{ name: "voice-1.webm", size: 900 }] }),
+    ];
+    await mountOverview();
+    expect(await screen.findByText(o("reportedMessageVoice"))).toBeInTheDocument();
+    expect(screen.queryByText(/voice-1/)).toBeNull();
+  });
+
+  const openRemoval = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: o("removeMessage") }));
+    return screen.findByRole("alertdialog", { name: o("removeMessageTitle") });
+  };
+
+  it("usunięcie wiadomości: potwierdzenie, RPC z jej identyfikatorem, ślad na liście", async () => {
+    h.reports = [messageReport({ kind: "text", body: "Fikcyjna treść" })];
+    await mountOverview();
+    const dialog = await openRemoval();
+    expect(dialog).toHaveAccessibleDescription(o("removeMessageBody"));
+    expect(h.removeCalls).toEqual([]);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: o("removeMessage") }));
+    await waitFor(() => expect(h.removeCalls).toEqual(["msg-1"]));
+    await waitFor(() => expect(h.toastSuccess).toContain(o("messageRemoved")));
+    // Zgłoszenie zostaje w kolejce: usunięcie wiadomości go nie rozstrzyga.
+    expect(await screen.findByText(o("messageRemoved"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: o("resolve") })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: o("removeMessage") })).toBeNull();
+  });
+
+  it("rezygnacja w oknie niczego nie usuwa", async () => {
+    h.reports = [messageReport({ kind: "text", body: "Fikcyjna treść" })];
+    await mountOverview();
+    const dialog = await openRemoval();
+    fireEvent.click(within(dialog).getByRole("button", { name: t("common.cancel") }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(h.removeCalls).toEqual([]);
+  });
+
+  it("odmowa bazy ma zrozumiały tekst, a przycisk zostaje", async () => {
+    h.removeError = { message: "chat: message not reported" };
+    h.reports = [messageReport({ kind: "text", body: "Fikcyjna treść" })];
+    await mountOverview();
+    const dialog = await openRemoval();
+    fireEvent.click(within(dialog).getByRole("button", { name: o("removeMessage") }));
+    await waitFor(() => expect(h.toastError).toEqual([o("removeNotReported")]));
+    expect(await screen.findByRole("button", { name: o("removeMessage") })).toBeEnabled();
+  });
+
+  it("zgłoszenie osoby nie ma czego usuwać", async () => {
+    h.reports = [userReport()];
+    await mountOverview();
+    await screen.findByRole("button", { name: o("resolve") });
+    expect(screen.queryByRole("button", { name: o("removeMessage") })).toBeNull();
   });
 
   it("rola bez prawa do treści dostaje wyjaśnienie zamiast pustego miejsca", async () => {
     h.reports = [messageReport(null, { conversation_id: null })];
     await mountOverview();
     expect(await screen.findByText(new RegExp(o("reportedMessageRestricted")))).toBeInTheDocument();
+    // Ta sama rola nie może też usunąć wiadomości.
+    expect(screen.queryByRole("button", { name: o("removeMessage") })).toBeNull();
   });
 
   it("zgłoszenie dotyczące czytającego nie zdradza, kto je wysłał", async () => {
@@ -986,6 +1143,25 @@ describe("pulpit społeczności - nawigacja do podstron", () => {
 });
 
 describe("pulpit społeczności - dostępność", () => {
+  it("nie ma naruszeń axe - z kolejką zgłoszeń i ustawieniami", async () => {
+    h.reports = [userReport()];
+    const { container } = await mountOverview();
+    await screen.findByText("Anna Przykładowa → Bogdan Zmyślony");
+    await screen.findAllByRole("switch");
+    const violations = await axeViolations(container);
+    expect(violations, summarize(violations)).toEqual([]);
+  });
+
+  it("każdy przełącznik i lista mają nazwę dostępną", async () => {
+    await mountOverview();
+    const controls = [
+      ...(await screen.findAllByRole("switch")),
+      ...screen.getAllByRole("combobox"),
+    ];
+    expect(controls).toHaveLength(12);
+    for (const control of controls) expect(control).toHaveAccessibleName();
+  });
+
   /**
    * DEFEKT ZAMKNIĘTY, NIE WYCISZONY - `it`, nie `it.fails`.
    *
@@ -1056,82 +1232,18 @@ describe("pulpit społeczności - dostępność", () => {
   });
 });
 
-describe("pulpit społeczności - zadania instalacji", () => {
-  it("czyszczenie wygasłych wiadomości pyta o potwierdzenie", async () => {
-    h.confirm = false;
+describe("pulpit społeczności - nieznany stan ustawień", () => {
+  it("odmowa odczytu modułów mówi o błędzie, zamiast rysować zmyślone „włączone”", async () => {
+    h.modulesFails = true;
     await mountOverview();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(t("adminCommunity.overview.modulesFailed"));
+    expect(screen.queryAllByRole("switch")).toEqual([]);
+
+    h.modulesFails = false;
     fireEvent.click(
-      screen.getByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") }),
+      within(alert).getByRole("button", { name: t("adminCommunity.overview.retry") }),
     );
-    await waitFor(() => expect(h.confirmCalls).toBe(1));
-    expect(h.purgeCalls).toBe(0);
+    expect(await screen.findAllByRole("switch")).toHaveLength(10);
   });
-
-  it("zadania instalacji widzi tylko administrator platformy", async () => {
-    h.platformAdmin = false;
-    await mountOverview();
-    expect(screen.queryByText(t("adminCommunity.overview.maintenanceActions"))).toBeNull();
-  });
-
-  it("odmowa odczytu modułów mówi o błędzie i nie pokazuje zmyślonego „włączone”", async () => {
-    h.modulesFails = true;
-    await mountOverview();
-    expect(
-      await screen.findByText(t("adminCommunity.overview.modulesLoadFailed")),
-    ).toBeInTheDocument();
-    const switches = screen.getAllByRole("switch");
-    expect(switches).toHaveLength(10);
-    for (const control of switches) {
-      expect(control).toHaveAttribute("aria-checked", "false");
-      expect(control).toBeDisabled();
-    }
-  });
-
-  it("kafelki po nieudanym odczycie pokazują „-”, nie zero", async () => {
-    h.modulesFails = true;
-    h.statsFails = true;
-    await mountOverview();
-    await screen.findByText(t("adminCommunity.overview.conversations"));
-    expect(statValue(t("adminCommunity.overview.conversations"))).toBe("-");
-  });
-
-  it("odmowa odczytu kolejki zgłoszeń NIE udaje pustej kolejki", async () => {
-    h.reportsFails = true;
-    await mountOverview();
-    await waitFor(() => expect(h.reportsCalls.length).toBeGreaterThan(0));
-    await waitFor(() =>
-      expect(screen.queryByText(t("adminCommunity.overview.noOpenReports"))).toBeNull(),
-    );
-  });
-
-  it("kontrola dodatnia: przy UDANYM pustym odczycie ten komunikat jest prawdą", async () => {
-    h.reports = [];
-    await mountOverview();
-    expect(await screen.findByText(t("adminCommunity.overview.noOpenReports"))).toBeInTheDocument();
-  });
-
-  it("pulpit nie ma naruszeń axe", async () => {
-    const { container } = await mountOverview();
-    await screen.findByText(t("adminCommunity.overview.moduleAvailability"));
-    const violations = await axeViolations(container);
-    expect(violations, summarize(violations)).toEqual([]);
-  });
-
-  it("każda z jedenastu kontrolek ma nazwę dostępną", async () => {
-    await mountOverview();
-    await screen.findByText(t("adminCommunity.overview.moduleAvailability"));
-    const controls = [...screen.getAllByRole("switch"), ...screen.getAllByRole("combobox")];
-    expect(controls).toHaveLength(11);
-    for (const control of controls) {
-      expect(control).toHaveAccessibleName();
-    }
-  });
-
-  // PRZESKOK POZIOMU NAGŁÓWKA (`h1` -> `h3`) BYŁ CZWARTYM DEFEKTEM TEJ SEKCJI.
-  // Został zamknięty - najpierw `<h2>` paska analityki, od 2026-10 `<h2>`
-  // tytułu karty sieci kontaktów (pasek widzi już tylko admin) - więc oba
-  // przypadki (`it.fails` i jego kontrola dodatnia) przeniosły się w górę,
-  // do sekcji „pulpit społeczności - dostępność", i tam pilnują dziś BRAKU
-  // przeskoku dla obu ról. Pełna historia i mechanizm stoją w komentarzu nad
-  // „kolejność poziomów nagłówków nie przeskakuje poziomu".
 });

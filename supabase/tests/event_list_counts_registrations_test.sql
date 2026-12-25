@@ -1,5 +1,5 @@
 -- pgTAP: liczniki listy wydarzen i przegladu zaangazowania z obu zrodel zapisu
--- (20261224102200_event_list_counts_registrations.sql). Przed migracja lista liczyla tylko
+-- (20261225102200_event_list_counts_registrations.sql). Przed migracja lista liczyla tylko
 -- event_rsvps i event_speakers, wiec kazde KRYTERIUM ponizej oblewa.
 BEGIN;
 SELECT plan(8);

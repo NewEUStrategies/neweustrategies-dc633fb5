@@ -1,5 +1,5 @@
 -- pgTAP: wspólny słownik imion zmienia tylko administrator platformy
--- (migracja 20261224100800_name_dictionary_platform_admin.sql).
+-- (migracja 20261225100800_name_dictionary_platform_admin.sql).
 --
 -- Defekt: name_dictionary jest jeden dla całej instalacji, a zapis wymagał roli super_admin,
 -- którą nadaje się W NAJEMCY - super administrator dowolnego najemcy zmieniał imiona wszystkim.

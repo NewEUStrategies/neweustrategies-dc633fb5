@@ -445,7 +445,6 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
                 ? t("adminPostPanes.access.newPasswordPlaceholder")
                 : t("adminPostPanes.access.enterPasswordPlaceholder")
             }
-            className="h-9"
           />
           <p className="text-[11px] text-muted-foreground">
             {t("adminPostPanes.access.passwordHashedHelper")}
@@ -460,7 +459,6 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
                 aria-label={t("adminPostPanes.access.hintPl")}
                 value={pwd.hintPl}
                 onChange={(e) => setPwd({ ...pwd, hintPl: e.target.value })}
-                className="h-9"
               />
             </div>
             <div>
@@ -469,7 +467,6 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
                 aria-label={t("adminPostPanes.access.hintEn")}
                 value={pwd.hintEn}
                 onChange={(e) => setPwd({ ...pwd, hintEn: e.target.value })}
-                className="h-9"
               />
             </div>
           </div>
@@ -521,7 +518,6 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
                 onChange={(e) =>
                   setRule({ ...rule, one_time_price_cents: Number(e.target.value) || null })
                 }
-                className="h-9"
               />
             </div>
             <div>
@@ -530,7 +526,6 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
                 aria-label={t("adminPostPanes.access.currency")}
                 value={rule.one_time_currency ?? "PLN"}
                 onChange={(e) => setRule({ ...rule, one_time_currency: e.target.value })}
-                className="h-9"
               />
             </div>
           </div>

@@ -189,3 +189,28 @@ describe("bramki chunków wobec wyjścia Oxc - korzeń bootu w artefakcie serwer
     expect(staticImportersOfChunk(chunks, "_libs/stripe.mjs")).toEqual(["_ssr/router-BBB.mjs"]);
   });
 });
+
+describe("check:entry-purity - znaczniki ciężkich słowników", () => {
+  // Bramka szuka zdania ze słownika w chunkach startowych. Zdanie przeredagowane
+  // albo usunięte zostawiało ją zieloną bez względu na to, co trafiło do bootu
+  // (tak nie działał wpis słownika buildera: „Ustawienia widgetu").
+  it("każdy znacznik stoi w źródle słownika, który bramka nazywa", () => {
+    const source = readFileSync("scripts/check-entry-purity.ts", "utf8");
+    const block = source.slice(
+      source.indexOf("const HEAVY_DICTIONARIES"),
+      source.indexOf("const HEAVY_MODULES"),
+    );
+    const entries = [
+      ...block.matchAll(/label: "(i18n-[\w-]+)[^"]*",\s*markers: \[([^\]]+)\]/g),
+    ].map(([, name, markers]) => ({
+      name: name!,
+      markers: [...markers!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!),
+    }));
+    expect(entries.length).toBe(block.match(/markers:/g)?.length);
+    const missing = entries.flatMap(({ name, markers }) => {
+      const dictionary = readFileSync(`src/lib/${name}.ts`, "utf8");
+      return markers.filter((marker) => !dictionary.includes(marker)).map((m) => `${name}: ${m}`);
+    });
+    expect(missing).toEqual([]);
+  });
+});

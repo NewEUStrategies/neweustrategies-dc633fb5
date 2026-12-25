@@ -240,7 +240,6 @@ function CastEditor({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7"
                   aria-label={t("adminEventAgenda.sessionSpeakers.moveUp", { name })}
                   disabled={index === 0}
                   onClick={() => update(moveCastMember(cast, index, -1))}
@@ -251,7 +250,6 @@ function CastEditor({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7"
                   aria-label={t("adminEventAgenda.sessionSpeakers.moveDown", { name })}
                   disabled={index === cast.length - 1}
                   onClick={() => update(moveCastMember(cast, index, 1))}
@@ -262,7 +260,7 @@ function CastEditor({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-destructive"
+                  className="text-destructive"
                   aria-label={t("adminEventAgenda.sessionSpeakers.remove", { name })}
                   onClick={() => update(cast.filter((_item, i) => i !== index))}
                 >

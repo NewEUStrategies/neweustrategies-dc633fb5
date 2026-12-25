@@ -88,7 +88,7 @@ export function CareerRoleCard({
         <div className="flex min-w-0 flex-col gap-2 overflow-visible md:col-span-3">
           <Button
             onClick={() => onApply(role.id)}
-            className="group/cta h-11 min-w-0 w-full justify-center gap-2 overflow-visible rounded-[6px] px-3 text-sm font-bold transition-[background-color] duration-300 ease-out hover:bg-primary/92 motion-reduce:transition-none"
+            className="group/cta h-11 min-w-0 w-full justify-center gap-2 overflow-visible px-3 text-sm font-bold transition-[background-color] duration-300 ease-out hover:bg-primary/92 motion-reduce:transition-none"
           >
             {t("careers.roles.apply")}
             <ArrowRight
@@ -99,7 +99,7 @@ export function CareerRoleCard({
           <Button
             variant="outline"
             onClick={() => onDetails(role.id)}
-            className="h-11 min-w-0 w-full justify-center gap-2 overflow-visible rounded-[6px] border-border/70 px-3 text-sm font-bold transition-[border-color,background-color] duration-300 ease-out hover:border-primary/50 hover:bg-primary/5 motion-reduce:transition-none"
+            className="h-11 min-w-0 w-full justify-center gap-2 overflow-visible border-border/70 px-3 text-sm font-bold transition-[border-color,background-color] duration-300 ease-out hover:border-primary/50 hover:bg-primary/5 motion-reduce:transition-none"
           >
             <FileText className="h-4 w-4" aria-hidden />
             {t("careers.roles.details")}

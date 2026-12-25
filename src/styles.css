@@ -1,8 +1,17 @@
 @import "tailwindcss" source(none);
 @source "../src";
+/* Pliki panelu: katalogi `/admin` i te ze wspólnych katalogów, które ładuje
+   wyłącznie panel. Ich klasy trafiają do `admin-styles.css`; ta sama lista stoi
+   w `scripts/lib/adminCssPlugin.ts` (pilnuje `adminOnlyStyleRules.test.ts`). */
 @source not "../src/components/admin/**";
 @source not "../src/routes/admin*";
 @source not "../src/lib/admin/**";
+@source not "../src/components/clubs/organisms/{ClubElementsGallery,ClubThreadList}.tsx";
+@source not "../src/components/mobile/bottomBar/{BottomBarTab,MobileBottomBarView}.tsx";
+@source not "../src/components/molecules/{BulkActionBar,LinkedItemsCard,PresenceIndicator,ReputationMeter}.tsx";
+@source not "../src/components/patterns/PatternPicker.tsx";
+@source not "../src/components/ui/{alert,breadcrumb,datetime-picker,sheet}.tsx";
+@source not "../src/lib/careers/recruitmentLayer.ts";
 @source not "../src/**/*.{test,spec}.{ts,tsx}";
 /* Test fixtures contain illustrative snippets such as arbitrary Tailwind
    values with an ellipsis placeholder. They are not application content and
@@ -21,12 +30,12 @@
 
 /* UnreadBadge: neutralizuje `font-size: 14px !important` z reguł
    `[data-w-id] span:not(...)` widgetów Theme Design, aby licznik
-   powiadomień/wiadomości zachował ustawiony rozmiar (6-7 px). */
+   powiadomień/wiadomości zachował ustawiony rozmiar (10-12 px). */
 [data-unread-badge][data-unread-badge][data-unread-badge] {
   font-size: inherit;
 }
 span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge] {
-  font-size: var(--unread-badge-fs, 6px) !important;
+  font-size: var(--unread-badge-fs, 10px) !important;
 }
 
 /* Red Hat Display z własnego serwera (zmienna oś wag 400-900) zamiast arkusza
@@ -322,17 +331,26 @@ html body[data-scroll-locked] {
   .single-post-content *,
   .post-content * {
     min-width: 0;
-    max-width: 100%;
     overflow-wrap: anywhere;
+  }
+  /* Przy `anywhere` kolumna tabeli zwężała się do dwóch liter; szersza tabela się przewija. */
+  :is(.blocks-content, .single-post-content, .post-content) :is(table, table *) {
+    overflow-wrap: break-word;
+  }
+
+  /* Blok sam podaje wymiary: obraz z klasą `object-*` wypełnia ramkę, a tabela
+     z klasą `w-full` zajmuje całą szerokość. */
+  :is(.blocks-content, .single-post-content, .post-content)
+    *:where(:not(img[class*="object-"], .max-w-none)) {
+    max-width: 100%;
   }
 
   :is(.blocks-content, .single-post-content, .post-content)
-    :is(img, video, iframe, canvas, svg, object) {
-    max-width: 100%;
+    :is(img, video, iframe, canvas, svg, object):where(:not([class*="object-"])) {
     height: auto;
   }
 
-  :is(.blocks-content, .single-post-content, .post-content) :is(pre, table) {
+  :is(.blocks-content, .single-post-content, .post-content) :is(pre, table):where(:not(.w-full)) {
     display: block;
     width: max-content;
     min-width: 100%;
@@ -341,7 +359,8 @@ html body[data-scroll-locked] {
     overscroll-behavior-inline: contain;
   }
 
-  :is(.blocks-content, .single-post-content, .post-content) :is(ul, ol) {
+  /* `role="list"` = lista bloku (kroki, FAQ, cennik), nie punkty w tekście. */
+  :is(.blocks-content, .single-post-content, .post-content) :is(ul, ol):where(:not([role="list"])) {
     padding-inline-start: 1.25rem;
   }
 }
@@ -491,11 +510,10 @@ html body[data-scroll-locked] {
      Nadpisz per-widget ustawiając te zmienne na shellu widgetu
      (np. .cf-shell{ --form-input-height: 3rem }) lub inline
      style={{ ['--form-input-height' as string]: '3rem' }} */
-  /* JEDEN wzorzec wysokości dla WSZYSTKICH pól formularzy na platformie.
-     Wzorcem jest droplist wyboru tematów (py-2 + text-sm + 1.5px ramki
-     = 35px), więc floating-label inputy (`.input-group > .input`) i zwykłe
-     kontrolki muszą mieć dokładnie tę samą wysokość. */
-  --form-field-height: 35px;
+  /* JEDEN wzorzec wysokości dla WSZYSTKICH pól formularzy na platformie i dla
+     przycisków obok nich. Bierze „Pola tekstowe → Wysokość” z motywu, a bez
+     zapisu 35px. To wymiar domyślny: klasa wysokości na samym polu wygrywa. */
+  --form-field-height: var(--to-input-height, 35px);
   --form-label-height: 1.25rem;
   --form-input-height: var(--form-field-height);
   --input-group-height: var(--form-field-height);
@@ -547,7 +565,7 @@ html body[data-scroll-locked] {
   --slider-arrow-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
   --accent: oklch(0.92 0 0);
   --accent-foreground: oklch(0.18 0 0);
-  --destructive: oklch(0.6 0.22 25);
+  --destructive: oklch(0.57 0.22 25);
   --destructive-foreground: oklch(1 0 0);
   --status-success: oklch(0.52 0.15 155);
   --status-warning: oklch(0.58 0.15 65);
@@ -584,6 +602,13 @@ html body[data-scroll-locked] {
      Pilnuje src/lib/chat/__tests__/tickContrast.test.ts. */
   --chat-user-tick-read: #1e40af;
   --chat-tick-read-surface: #1e40af;
+  /* Dymek rozmówcy ma własną powierzchnię, bo karta w ciemnym motywie zlewa się
+     z tłem wątku. `inset` to tło cytatu wewnątrz dymka: pod ciemnym tekstem
+     rozjaśnia, pod białym (motywy rozmów) przyciemnia - kontrast tylko rośnie. */
+  --chat-peer-surface: #ffffff;
+  --chat-peer-inset: rgb(0 0 0 / 0.05);
+  --chat-peer-shadow: 0 1px 2px rgb(20 20 20 / 0.1);
+  --chat-user-inset: rgb(255 255 255 / 0.3);
   --cat-military: oklch(0.62 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
   --cat-transport: oklch(0.8 0.15 75);
@@ -1216,6 +1241,9 @@ html body[data-scroll-locked] {
   --chat-user-foreground: var(--brand-foreground);
   --chat-user-tick-read: #1e40af;
   --chat-tick-read-surface: #7ee2ff;
+  --chat-peer-surface: #282828;
+  --chat-peer-inset: rgb(255 255 255 / 0.07);
+  --chat-peer-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
 
   --cat-military: oklch(0.68 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
@@ -1817,17 +1845,6 @@ html body[data-scroll-locked] {
 /* MARTWY KOD USUNIĘTY 2026-09-21: `.section-rule` - klasy nie wypisuje
    żaden komponent ani dokument buildera. */
 
-/* -----------------------------------------------------------------------
- * Widget Properties panel - compact density
- * Scoped to `.wp-compact` so it doesn't bleed into the rest of the admin.
- * Goal: small fonts, short rows, tight spacing so the panel surfaces more
- * controls without scrolling. Every change still lives in design tokens.
- * ----------------------------------------------------------------------- */
-
-/* Compact CMS Builder UI - smaller fonts and tighter spacing across the whole builder shell. */
-/* Canvas content must render identically to the public site - neutralize ALL
-   .cms-builder-compact overrides (fonts, spacing, paddings) inside the live preview. */
-
 .post-list-numbered-index.post-list-numbered-index.post-list-numbered-index {
   position: absolute;
   left: 0;
@@ -1883,22 +1900,24 @@ html body[data-scroll-locked] {
     opacity 240ms ease-out,
     filter 320ms ease;
 }
-.oi-hover-zoom:hover .oi-img {
-  transform: scale(1.06);
-  transition:
-    transform 480ms ease-out,
-    opacity 240ms ease-out,
-    filter 320ms ease;
-}
-.oi-hover-fade:hover .oi-img {
-  opacity: 0.85;
-  filter: brightness(0.95);
-}
 .oi-hover-slide .oi-img {
   transform: translateX(0);
 }
-.oi-hover-slide:hover .oi-img {
-  transform: translateX(-3%) scale(1.03);
+@media (hover: hover) {
+  .oi-hover-zoom:hover .oi-img {
+    transform: scale(1.06);
+    transition:
+      transform 480ms ease-out,
+      opacity 240ms ease-out,
+      filter 320ms ease;
+  }
+  .oi-hover-fade:hover .oi-img {
+    opacity: 0.85;
+    filter: brightness(0.95);
+  }
+  .oi-hover-slide:hover .oi-img {
+    transform: translateX(-3%) scale(1.03);
+  }
 }
 
 /* `.oi-fade-in` (OptimizedImage.tsx: każdy obraz bez `priority`) CELOWO bez
@@ -2136,11 +2155,13 @@ html body[data-scroll-locked] {
 
 /* Preview / builder: allow the zoom hover effect to be visible while editing
    so authors see the same animation that visitors see on the live site. */
-:is([data-builder-renderer], [data-visual-canvas])
-  [data-widget-media]
-  .oi-hover-zoom:hover
-  .oi-img {
-  transform: scale(1.06) !important;
+@media (hover: hover) {
+  :is([data-builder-renderer], [data-visual-canvas])
+    [data-widget-media]
+    .oi-hover-zoom:hover
+    .oi-img {
+    transform: scale(1.06) !important;
+  }
 }
 /* MARTWY KOD USUNIĘTY 2026-09-21: `.widget-media-scrim` - ta sama przyczyna
    co `.widget-media-bg` wyżej. */
@@ -2148,34 +2169,50 @@ html body[data-scroll-locked] {
   object-fit: var(--widget-media-fit, cover) !important;
   object-position: center !important;
   transform: none !important;
-  z-index: 2;
 }
 
 /* Widget grids: collapse to fewer columns on small viewports so tiles stay
    large and readable. Inline `grid-template-columns: repeat(N, 1fr)` set on
    the widget needs !important to be overridden. `cms-mobile-hscroll` opts
-   into a horizontal scroller instead and is left untouched. */
+   into a horizontal scroller instead and is left untouched. `column-count`
+   is the same limit for the masonry gallery and text columns. */
 @media (max-width: 767px) {
+  .cms-text-columns,
   [data-widget-grid]:not(.cms-mobile-hscroll) {
     grid-template-columns: minmax(0, 1fr) !important;
+    column-count: 1 !important;
   }
 }
 
 /* Musi pozostać na końcu arkusza: widgetowe reguły Theme Design używają
    !important i są generowane później niż bazowe style atomu. */
 span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge] {
-  font-size: var(--unread-badge-fs, 6px) !important;
+  font-size: var(--unread-badge-fs, 10px) !important;
 }
+/* Tablet: najwyżej dwie kolumny, a w wąskim miejscu jedna (`fitColumns` podaje najmniejszy
+   kafelek). Siatka z jedną zostaje przy jednej. */
 @media (min-width: 768px) and (max-width: 1023px) {
-  [data-widget-grid]:not(.cms-mobile-hscroll) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  .cms-text-columns,
+  [data-widget-grid]:not(.cms-mobile-hscroll, [data-widget-grid="1"]) {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(var(--tile-min, 4.5rem), 50% - 1.5rem)), 1fr)
+    ) !important;
+    column-count: 2 !important;
   }
 }
-[data-builder-renderer][data-device="mobile"] [data-widget-grid]:not(.cms-mobile-hscroll) {
+[data-builder-renderer][data-device="mobile"]
+  :is(.cms-text-columns, [data-widget-grid]:not(.cms-mobile-hscroll)) {
   grid-template-columns: minmax(0, 1fr) !important;
+  column-count: 1 !important;
 }
-[data-builder-renderer][data-device="tablet"] [data-widget-grid]:not(.cms-mobile-hscroll) {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+[data-builder-renderer][data-device="tablet"]
+  :is(.cms-text-columns, [data-widget-grid]:not(.cms-mobile-hscroll, [data-widget-grid="1"])) {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(var(--tile-min, 4.5rem), 50% - 1.5rem)), 1fr)
+  ) !important;
+  column-count: 2 !important;
 }
 
 /* Mobile: horizontal scroll for grid widgets (post-list etc.) */
@@ -2200,50 +2237,11 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
 .cms-block-heading {
   font-size: var(--td-bh-size, 18px);
   font-weight: var(--td-bh-weight, 700);
-  color: var(--td-bh-color, var(--foreground));
+  color: var(--own-heading, var(--td-bh-color, var(--foreground)));
   text-transform: var(--td-bh-transform, none);
   letter-spacing: var(--td-bh-spacing, 0);
   margin-bottom: var(--td-bh-mb, 16px);
   line-height: 1.2;
-}
-.cms-thumb {
-  border-radius: var(--td-thumb-radius, 8px);
-  aspect-ratio: var(--td-thumb-ratio, 16/9);
-  box-shadow: var(--td-thumb-shadow, none);
-  overflow: hidden;
-}
-.cms-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition:
-    transform 0.35s ease,
-    opacity 0.35s ease;
-}
-.cms-thumb:hover img {
-  transform: scale(1.05);
-}
-.cms-read-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--td-rm-bg, transparent);
-  /* Fallback = atrament marki: tekst/obrys na tle strony musi przechodzić AA;
-     nadpisania z CMS (--td-rm-*) nadal wygrywają. */
-  color: var(--td-rm-color, var(--brand-ink));
-  border: 1px solid var(--td-rm-border, var(--brand-ink));
-  border-radius: var(--td-rm-radius, 9999px);
-  padding: var(--td-rm-py, 8px) var(--td-rm-px, 16px);
-  font-weight: var(--td-rm-weight, 600);
-  text-transform: var(--td-rm-transform, none);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
-}
-.cms-read-more:hover {
-  background: var(--td-rm-color, var(--brand-ink));
-  color: var(--td-rm-bg, var(--background));
 }
 .cms-meta-info {
   display: inline-flex;
@@ -2254,7 +2252,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
      Rozmiary czcionek. Theme Design (--td-meta-*) nadal wygrywa, gdy ustawiony. */
   font-size: var(--td-meta-size, var(--fs-small, 13px));
   line-height: var(--td-meta-lh, var(--lh-small, 1.4));
-  color: var(--td-meta-color, var(--muted-foreground));
+  color: var(--own-muted, var(--td-meta-color, var(--muted-foreground)));
   text-transform: var(--td-meta-transform, none);
 }
 /* Auto-separator between adjacent meta children. Uses --td-meta-sep so the
@@ -2288,7 +2286,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
   font-size: var(--td-pt-size, 15px);
   font-weight: var(--td-pt-weight, 600);
   line-height: var(--td-pt-lh, 1.4);
-  color: var(--td-pt-color, var(--foreground));
+  color: var(--own-heading, var(--td-pt-color, var(--foreground)));
   text-transform: var(--td-pt-transform, none);
   letter-spacing: var(--td-pt-spacing, 0);
 
@@ -2319,7 +2317,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
   .cms-post-title:hover,
   *:hover > .cms-post-title {
     background-size: 100% var(--cms-underline-thickness, 2px);
-    color: var(--td-pt-hover, var(--gc-link-hover, var(--brand)));
+    color: var(--own-heading, var(--td-pt-hover, var(--gc-link-hover, var(--brand))));
   }
 }
 @media not all and (hover: hover) {
@@ -2410,7 +2408,7 @@ a:active > * > .cms-title-underline {
   font-size: var(--td-pe-size, 13px);
   font-weight: var(--td-pe-weight, 400);
   line-height: var(--td-pe-lh, 1.5);
-  color: var(--td-pe-color, var(--muted-foreground));
+  color: var(--own-color, var(--td-pe-color, var(--muted-foreground)));
   margin-top: var(--td-pe-mt, 6px);
 }
 
@@ -2419,14 +2417,14 @@ a:active > * > .cms-title-underline {
    / `text-sm` na sztywno. Podwojenie selektora dla specyficzności. */
 .cms-meta.cms-meta {
   font-size: var(--td-meta-size, var(--fs-small, 13px));
-  color: var(--td-meta-color, var(--muted-foreground));
+  color: var(--own-muted, var(--td-meta-color, var(--muted-foreground)));
   line-height: var(--td-meta-lh, var(--lh-small, 1.4));
 }
 
 /* Spis treści (sidebar, blok i widget) - typografia z Admin -> Opcje motywu ->
    Rozmiary czcionek (token "mały tekst"). Jedno źródło prawdy zamiast
    twardych text-[13px]/text-sm rozsianych po wariantach. */
-.cms-toc-heading.cms-toc-heading {
+.cms-toc-heading.cms-toc-heading.cms-toc-heading {
   font-size: calc(var(--fs-small, 13px) + 2px);
   line-height: var(--lh-small, 1.4);
 }
@@ -2476,7 +2474,7 @@ a:active > * > .cms-title-underline {
   h2:not(.cms-post-title, .cms-sl) {
   font-size: var(--td-bh-size, 17px);
   font-weight: var(--td-bh-weight, 700);
-  color: var(--td-bh-color, inherit);
+  color: var(--own-heading, var(--td-bh-color, inherit));
   text-transform: var(--td-bh-transform, none);
   letter-spacing: var(--td-bh-spacing, 0);
   line-height: 1.25;
@@ -2484,7 +2482,7 @@ a:active > * > .cms-title-underline {
 :is(:is([data-builder-renderer], [data-visual-canvas]), .cms-widget) h3:not(.cms-post-title) {
   font-size: calc(var(--td-bh-size, 17px) - 2px);
   font-weight: var(--td-bh-weight, 700);
-  color: var(--td-bh-color, inherit);
+  color: var(--own-heading, var(--td-bh-color, inherit));
   text-transform: var(--td-bh-transform, none);
   letter-spacing: var(--td-bh-spacing, 0);
   line-height: 1.3;
@@ -2792,12 +2790,25 @@ select option {
   max-width: 100%;
   overflow-x: clip;
 }
-[data-builder-renderer] * {
-  min-width: 0;
+/* Słowo dłuższe niż kolumna łamie się, zamiast znikać za ramką karty. */
+[data-builder-renderer],
+.blocks-content {
+  overflow-wrap: break-word;
 }
-[data-builder-renderer] :is(video, iframe, svg, canvas, object) {
-  max-width: 100%;
-  height: auto;
+/* W warstwie bazowej, żeby klasa rozmiaru z widgetu wygrywała. Bez warstwy
+   mapa i film z YouTube miały 150 px wysokości, a karty Web Stories 2 px
+   szerokości. */
+@layer base {
+  [data-builder-renderer] * {
+    min-width: 0;
+  }
+  [data-builder-renderer] .lucide {
+    flex-shrink: 0;
+  }
+  [data-builder-renderer] :is(video, iframe, svg, canvas, object) {
+    max-width: 100%;
+    height: auto;
+  }
 }
 [data-builder-renderer] img {
   max-width: 100%;
@@ -2819,50 +2830,37 @@ select option {
   white-space: pre-wrap;
   word-break: break-word;
 }
-[data-builder-renderer] table {
+/* Tabela z klasą `w-full` ma własne przewijanie i wypełnia kartę wierszami. */
+[data-builder-renderer] table:where(:not(.w-full)) {
   max-width: 100%;
   display: block;
   overflow-x: auto;
 }
 
 @media (max-width: 767px) {
+  /* Jedna kolumna; wiersz kart osób ma dwie albo trzy (`peopleColsVar`). */
   [data-builder-renderer] [data-columns-row] {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: repeat(var(--people-cols, 1), minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
   [data-builder-renderer] [data-column-slot] {
-    grid-column: 1 / -1 !important;
+    grid-column: auto !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-  }
-  /* People-card grids keep 3 columns on mobile so they remain readable. */
-  [data-builder-renderer] [data-section-kind="people"] [data-columns-row] {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 8px !important;
-  }
-  [data-builder-renderer] [data-section-kind="people"] [data-column-slot] {
-    grid-column: auto !important;
   }
 }
 /* Apply the same mobile layout when the renderer's container is mobile-sized
    (e.g. admin canvas constrained to 390px while the browser window is wide). */
 [data-builder-renderer][data-device="mobile"] [data-columns-row] {
-  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-columns: repeat(var(--people-cols, 1), minmax(0, 1fr)) !important;
   gap: 10px !important;
 }
 [data-builder-renderer][data-device="mobile"] [data-column-slot] {
-  grid-column: 1 / -1 !important;
+  grid-column: auto !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
-}
-[data-builder-renderer][data-device="mobile"] [data-section-kind="people"] [data-columns-row] {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-}
-[data-builder-renderer][data-device="mobile"] [data-section-kind="people"] [data-column-slot] {
-  grid-column: auto !important;
 }
 /* Kolor kolumny nadpisany per tryb (`{ light, dark }` z ColumnProperties):
    wartości przychodzą zmiennymi inline z renderera, tu wybór trybu. */
@@ -2873,10 +2871,81 @@ select option {
   background: var(--nes-col-bg-dark);
 }
 [data-col-id][data-col-fg] {
+  --own-color: var(--nes-col-fg);
   color: var(--nes-col-fg);
 }
 .dark [data-col-id][data-col-fg] {
+  --own-color: var(--nes-col-fg-dark);
   color: var(--nes-col-fg-dark);
+}
+
+/* Kontener z własnym kolorem tekstu: sekcja, kolumna, CTA, podpis na zdjęciu.
+   Motyw koloruje nagłówki, akapity, tytuły wpisów i ikony wprost, więc sam
+   `color` kontenera do nich nie dochodzi. Reguły motywu czytają dlatego
+   najpierw `--own-*`, a tekst drugoplanowy, tło pomocnicze i linie liczą się
+   z koloru kontenera. Kolor idzie zmienną, nie przez `currentcolor`: tytuł
+   w odnośniku wziąłby wtedy kolor linków. Powierzchnia z własnym tłem (karta,
+   kolumna, pole wyszukiwania) wraca do kolorów strony. Jej lista musi zgadzać
+   się z `OWN_SURFACE` w `sectionStyles.tsx`. */
+:root,
+.light,
+.dark {
+  --page-foreground: var(--foreground);
+  --page-muted-foreground: var(--muted-foreground);
+  --page-muted: var(--muted);
+  --page-border: var(--border);
+}
+[data-own-color] {
+  --own-color: currentcolor;
+  --own-heading: var(--own-color);
+  --own-muted: color-mix(in oklab, var(--own-color) 75%, transparent);
+  --foreground: var(--own-color);
+  --muted-foreground: var(--own-muted);
+  --muted: color-mix(in oklab, var(--own-color) 8%, transparent);
+  --border: color-mix(in oklab, var(--own-color) 24%, transparent);
+  --slider-arrow-ink: var(--own-color);
+  --slider-arrow-hover: color-mix(in oklab, var(--own-color) 20%, transparent);
+}
+[data-own-color].text-white {
+  --own-color: #fff;
+}
+[data-own-color].text-brand-foreground {
+  --own-color: var(--brand-foreground);
+}
+@layer utilities {
+  :where(
+    [data-own-color]
+      :is(
+        [data-own-surface],
+        .builder-search-widget .input-group,
+        .bg-card,
+        .bg-card\/50,
+        .bg-card\/60,
+        .bg-card\/80,
+        .bg-card\/95,
+        .bg-background,
+        .bg-background\/50,
+        .bg-background\/60,
+        .bg-background\/70,
+        .bg-background\/80,
+        .bg-background\/85,
+        .bg-background\/90,
+        .bg-background\/95,
+        .bg-popover,
+        .bg-popover\/95,
+        .bg-foreground
+      ):not([data-own-color])
+  ) {
+    --own-color: initial;
+    --own-heading: initial;
+    --own-muted: initial;
+    --foreground: var(--page-foreground);
+    --muted-foreground: var(--page-muted-foreground);
+    --muted: var(--page-muted);
+    --border: var(--page-border);
+    --slider-arrow-ink: var(--page-foreground);
+    color: var(--foreground);
+  }
 }
 
 [data-builder-renderer][data-device="mobile"] [data-col-id] {
@@ -2892,7 +2961,7 @@ select option {
   max-width: 100% !important;
 }
 [data-builder-renderer][data-device="mobile"] [data-widget-id][data-widget-layout="block"] {
-  width: 100% !important;
+  width: var(--widget-phone-width, 100%) !important;
 }
 [data-builder-renderer][data-device="mobile"] [data-widget-id][data-widget-layout="inline"] {
   flex: 0 1 auto;
@@ -2962,16 +3031,19 @@ select option {
   display: inline-flex !important;
   padding: 4px 6px !important;
 }
-[data-builder-renderer][data-device="mobile"] h1:not(.cms-post-title) {
-  font-size: clamp(1.4rem, 7vw, 2rem) !important;
+/* `--cms-heading-size`: rozmiar wybrany w widgecie „Nagłówek". Na telefonie
+   działa, dopóki mieści się w limicie poziomu; większy zmniejsza się do limitu.
+   Pozostałe tytuły biorą rozmiar z motywu, który ma własne wartości dla telefonu. */
+[data-builder-renderer][data-device="mobile"] h1[style*="--cms-heading-size"] {
+  font-size: min(var(--cms-heading-size), clamp(1.4rem, 7vw, 2rem)) !important;
   line-height: 1.15 !important;
 }
-[data-builder-renderer][data-device="mobile"] h2:not(.cms-post-title, .cms-sl) {
-  font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
+[data-builder-renderer][data-device="mobile"] h2[style*="--cms-heading-size"] {
+  font-size: min(var(--cms-heading-size), clamp(1.25rem, 6vw, 1.75rem)) !important;
   line-height: 1.2 !important;
 }
-[data-builder-renderer][data-device="mobile"] h3:not(.cms-post-title) {
-  font-size: clamp(1.1rem, 5vw, 1.5rem) !important;
+[data-builder-renderer][data-device="mobile"] h3[style*="--cms-heading-size"] {
+  font-size: min(var(--cms-heading-size), clamp(1.1rem, 5vw, 1.5rem)) !important;
   line-height: 1.25 !important;
 }
 /* Search widget fills the column on mobile */
@@ -2983,98 +3055,16 @@ select option {
    must already match before ResizeObserver/hydration; the device selectors
    below also support a narrow editor canvas inside a wide browser window. */
 @media (max-width: 767px) {
-  [data-builder-renderer] [data-col-id] {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    padding: 8px !important;
-  }
-  [data-builder-renderer] [data-widget-id] {
-    max-width: 100% !important;
-  }
-  [data-builder-renderer] [data-widget-id][data-widget-layout="block"] {
-    width: 100% !important;
-  }
-  [data-builder-renderer] [data-widget-id][data-widget-layout="inline"] {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 100%;
-  }
-  [data-builder-renderer] [data-col-id] > .flex {
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    row-gap: 8px !important;
-    column-gap: 8px !important;
-    width: 100% !important;
-  }
-  /* Mobile fluid imagery: only shrink images that don't already declare a fixed
-     crop (object-cover/object-fill) or an explicit height utility. Post-list
-     covers, slider tiles, and hero backgrounds keep their constrained aspect
-     ratio; only logos and free-flowing media auto-scale. */
-  [data-builder-renderer]
-    img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not(
-      [data-fill-image]
-    ),
-  [data-builder-renderer] svg:not([class*="h-"]) {
-    max-width: 100% !important;
-    height: auto !important;
-    object-fit: contain !important;
-  }
-  [data-builder-renderer] img:is([class*="object-cover"], [class*="object-fill"]) {
-    max-width: 100% !important;
-  }
-  [data-builder-renderer] img[data-fill-image] {
-    max-width: 100% !important;
-    width: 100% !important;
-    height: 100% !important;
-  }
-  [data-builder-renderer] [data-widget-id] figure {
-    width: 100% !important;
-    align-items: center !important;
-  }
-  [data-builder-renderer] :is(a, button) {
-    white-space: normal !important;
-    overflow-wrap: break-word;
-    word-break: normal;
-    hyphens: manual;
-    -webkit-hyphens: manual;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    max-width: 100% !important;
-  }
-  [data-builder-renderer] nav :is(ul, ol),
-  [data-builder-renderer] [role="menubar"] {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 6px 12px !important;
-    width: 100% !important;
-    padding: 0 !important;
-  }
-  [data-builder-renderer] nav li,
-  [data-builder-renderer] [role="menubar"] > * {
-    width: auto !important;
-    text-align: center !important;
-  }
-  [data-builder-renderer] nav a {
-    display: inline-flex !important;
-    padding: 4px 6px !important;
-  }
-  [data-builder-renderer] h1:not(.cms-post-title) {
-    font-size: clamp(1.4rem, 7vw, 2rem) !important;
+  [data-builder-renderer] h1[style*="--cms-heading-size"] {
+    font-size: min(var(--cms-heading-size), clamp(1.4rem, 7vw, 2rem)) !important;
     line-height: 1.15 !important;
   }
-  [data-builder-renderer] h2:not(.cms-post-title, .cms-sl) {
-    font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
+  [data-builder-renderer] h2[style*="--cms-heading-size"] {
+    font-size: min(var(--cms-heading-size), clamp(1.25rem, 6vw, 1.75rem)) !important;
     line-height: 1.2 !important;
   }
-  [data-builder-renderer] h3:not(.cms-post-title) {
-    font-size: clamp(1.1rem, 5vw, 1.5rem) !important;
+  [data-builder-renderer] h3[style*="--cms-heading-size"] {
+    font-size: min(var(--cms-heading-size), clamp(1.1rem, 5vw, 1.5rem)) !important;
     line-height: 1.25 !important;
   }
   /* Search widget fills the column on mobile */
@@ -3091,7 +3081,7 @@ select option {
   height: var(--search-h, 36px) !important;
   min-height: 0 !important;
   line-height: 1 !important;
-  border-radius: 6px !important;
+  border-radius: var(--field-radius, 6px) !important;
   border-width: 1px;
   border-color: var(--border);
   background: var(--background);
@@ -3118,8 +3108,6 @@ select option {
 }
 
 /* Wyszukiwarka w nagłówku musi mieć wystarczająco długie pole tekstowe.
-   Globalny reset `[data-builder-renderer] * { min-width: 0; }` ma wyższą
-   specyficzność niż atom Tailwinda, dlatego wymuszamy min-width tutaj.
    Wartość `min(..., 100%)` pilnuje, aby na wąskich kolumnach nie wystawała. */
 [data-builder-renderer] .builder-search-widget {
   min-width: min(220px, 100%);
@@ -3151,7 +3139,7 @@ select option {
     max-width: 100% !important;
   }
   [data-builder-renderer] [data-widget-id][data-widget-layout="block"] {
-    width: 100% !important;
+    width: var(--widget-phone-width, 100%) !important;
   }
   [data-builder-renderer] [data-widget-id][data-widget-layout="inline"] {
     flex: 0 1 auto;
@@ -3292,18 +3280,6 @@ select option {
     text-wrap: pretty;
   }
 
-  [data-builder-renderer] h1:not(.cms-post-title) {
-    font-size: clamp(1.4rem, 7vw, 2rem) !important;
-    line-height: 1.15 !important;
-  }
-  [data-builder-renderer] h2:not(.cms-post-title, .cms-sl) {
-    font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
-    line-height: 1.2 !important;
-  }
-  [data-builder-renderer] h3:not(.cms-post-title) {
-    font-size: clamp(1.1rem, 5vw, 1.5rem) !important;
-    line-height: 1.25 !important;
-  }
   /* Inline groups (account-link, lang switcher) keep items together */
   [data-builder-renderer] .inline-flex {
     max-width: 100% !important;
@@ -3661,48 +3637,43 @@ select option {
   padding: 0;
   color: var(--foreground);
 }
-.code-block .tok-comment {
-  color: #6a737d;
+/* Barwy składni idą za motywem kontenera: jasna grupa na ciemnej stronie ma jasne. */
+:root,
+.light {
+  --tok-comment: #6a737d;
+  --tok-string: #22863a;
+  --tok-keyword: #d73a49;
+  --tok-number: #005cc5;
+  --tok-property: #6f42c1;
+  --tok-variable: #e36209;
+}
+.dark {
+  --tok-comment: #8b949e;
+  --tok-string: #7ee787;
+  --tok-keyword: #ff7b72;
+  --tok-number: #79c0ff;
+  --tok-property: #d2a8ff;
+  --tok-variable: #ffa657;
+}
+.tok-comment {
+  color: var(--tok-comment);
   font-style: italic;
 }
-.code-block .tok-string {
-  color: #22863a;
+.tok-string {
+  color: var(--tok-string);
 }
-.code-block .tok-keyword {
-  color: #d73a49;
+.tok-keyword {
+  color: var(--tok-keyword);
 }
-.code-block .tok-number {
-  color: #005cc5;
+.tok-number {
+  color: var(--tok-number);
 }
-.code-block .tok-property {
-  color: #6f42c1;
+.tok-property,
+.tok-type {
+  color: var(--tok-property);
 }
-.code-block .tok-variable {
-  color: #e36209;
-}
-.code-block .tok-type {
-  color: #6f42c1;
-}
-.dark .code-block .tok-comment {
-  color: #8b949e;
-}
-.dark .code-block .tok-string {
-  color: #7ee787;
-}
-.dark .code-block .tok-keyword {
-  color: #ff7b72;
-}
-.dark .code-block .tok-number {
-  color: #79c0ff;
-}
-.dark .code-block .tok-property {
-  color: #d2a8ff;
-}
-.dark .code-block .tok-variable {
-  color: #ffa657;
-}
-.dark .code-block .tok-type {
-  color: #d2a8ff;
+.tok-variable {
+  color: var(--tok-variable);
 }
 @media print {
   /* Druk: pasek narzędzi zbędny, kod bez ucięcia w poziomie. */
@@ -3715,6 +3686,20 @@ select option {
   .code-block code {
     white-space: pre-wrap;
     word-break: break-word;
+  }
+}
+
+/* Tabela w treści (blok „Tabela", tabela z HTML albo importu). Bez odstępów
+   liczba zlewała się z tekstem sąsiedniej kolumny. Tabele z własną klasą
+   (wykresy, porównanie, kalendarz) mają swój wygląd. */
+@layer components {
+  .cms-rich-content table:not([class]) :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .cms-rich-content table:not([class]) th:not([align]) {
+    text-align: start;
   }
 }
 
@@ -3793,9 +3778,9 @@ select option {
   grid-column: 1 / -1;
 }
 
-/* Primary action: full-width modern pill */
+/* Primary action: full width */
 .profile-shell button[type="submit"] {
-  border-radius: 8px;
+  border-radius: 6px;
   height: 2.5rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -3961,7 +3946,7 @@ textarea::placeholder {
      w sobie NIE wystarcza. Warstwą docelową są `components`, nie `base`:
      w `base` siedzi preflight Tailwinda, którego `input { font: inherit }`
      ma wyższą specyficzność niż `:where(input)` i zjadłby font-size pól.
-     Gwarantuje to test src/lib/ci/__tests__/cssLayers.test.ts.
+     Pilnuje tego src/components/ui/__tests__/controlShape.gate.test.ts.
      ============================================================ */
   :where(
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
@@ -3970,6 +3955,9 @@ textarea::placeholder {
   ),
   :where(select) {
     height: var(--form-input-height);
+    /* Bez luki na dolne wydłużenia liter: opakowanie pola ma jego wysokość,
+       więc ikona ustawiona na środku opakowania leży w osi pola. */
+    vertical-align: middle;
     padding-inline: var(--form-input-padding-x);
     font-size: var(--form-input-font-size);
     line-height: var(--form-input-line-height);
@@ -4108,20 +4096,20 @@ textarea::placeholder {
 @layer components {
   /* CMS/Elementor widgets and live previews share one field geometry, including
      native/schema-driven fields that do not render through the React Input atom. */
-  :where([data-w-id], .cms-widget-form, .cf-shell, .nl-shell, .auth-shell, .join-us-shell)
+  :where([data-w-id], .cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
       textarea,
       select
     ) {
-    border-radius: 6px !important;
+    border-radius: var(--field-radius, 6px) !important;
   }
 }
 
 /* ============================================================
    Global input-label font-size — unified across every widget.
    ============================================================ */
-:is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell) label {
+:is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell) label {
   font-size: var(--gc-label-font-size, 0.75rem);
 }
 
@@ -4139,7 +4127,7 @@ textarea::placeholder {
      decyduje kolejność w pliku, a `.input` jest niżej - czyli wygrywa,
      dokładnie jak przed wprowadzeniem warstw.
      ============================================================ */
-  :is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
     :where(input, select, textarea) {
     font-size: var(--gc-input-font-size, 14px);
     line-height: var(--gc-input-line-height, 1.4);
@@ -4156,14 +4144,14 @@ textarea::placeholder {
   ):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]) {
   text-align: left !important;
 }
-:is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+:is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
   :where(input, select, textarea)::placeholder {
   font-size: 0.8125rem;
   color: var(--gc-input-placeholder, oklch(0.72 0 0));
   opacity: 1;
 }
 .dark
-  :is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
   :where(input, select, textarea)::placeholder {
   color: var(--gc-input-placeholder-dark, oklch(0.65 0 0));
 }
@@ -4202,9 +4190,9 @@ input.icon-input-with-action {
    Zakres: wszystko wewnątrz [data-w-id] (każdy widget builder-a).
    Wyzwalacze: inline style text-align, .text-center/.text-right
    na wrapperze widgetu, oraz opt-in klasy:
-     .join-us-perks / .widget-perks / .widget-align-row
+     .join-us-perks / .widget-align-row
    ============================================================ */
-:where([data-w-id]) :where(.join-us-perks, .widget-perks) > li,
+:where([data-w-id]) :where(.join-us-perks) > li,
 :where([data-w-id]) .widget-align-row {
   justify-content: flex-start;
 }
@@ -4222,7 +4210,7 @@ input.icon-input-with-action {
     [style*="text-align:right"],
     .text-right
   )
-  :where(.join-us-perks, .widget-perks) {
+  :where(.join-us-perks) {
   display: inline-block;
   width: auto;
   max-width: 100%;
@@ -4240,7 +4228,7 @@ input.icon-input-with-action {
     [style*="text-align:right"],
     .text-right
   )
-  :where(.join-us-perks, .widget-perks)
+  :where(.join-us-perks)
   > li
   + li {
   margin-top: 0.5rem;
@@ -4256,7 +4244,7 @@ input.icon-input-with-action {
     [style*="text-align:right"],
     .text-right
   )
-  :where(.join-us-perks, .widget-perks)
+  :where(.join-us-perks)
   > li {
   justify-content: flex-start;
   text-align: left;
@@ -4318,6 +4306,26 @@ input.icon-input-with-action {
   list-style-type: lower-alpha;
 }
 
+/* Krótki tekst z formatowaniem w widgecie (`RichText`): znaczniki list daje
+   `.cms-rich-content`, rozmiar pisma idzie z otoczenia (np. `text-sm` akordeonu),
+   a nie z `[data-builder-renderer] :is(p, li)`. */
+.cms-widget-richtext > :is(p, div, blockquote) + *,
+.cms-widget-richtext > * + :is(p, div, blockquote) {
+  margin-top: 0.75em;
+}
+.cms-widget-richtext a {
+  text-decoration: underline;
+}
+.cms-widget-richtext blockquote {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--border);
+  font-style: italic;
+}
+[data-builder-renderer] .cms-widget-richtext :is(p, li, blockquote) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 /* Chrome autofill: kill the blue/yellow background + inner shadow that some
    themes paint on inputs after the browser fills in credentials. */
 :where(input):-webkit-autofill,
@@ -4339,7 +4347,7 @@ input.icon-input-with-action {
      baseline'ie geometrii wyżej: sam `:where()` tego nie załatwia,
      bezwarstwowa reguła bije każdą warstwę.
      ============================================================ */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="checkbox"], input[type="radio"]) {
     appearance: none;
     -webkit-appearance: none;
@@ -4358,37 +4366,33 @@ input.icon-input-with-action {
       background-color 0.15s ease;
     flex-shrink: 0;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="checkbox"]) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="checkbox"]) {
     border-radius: 4px;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="radio"]) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="radio"]) {
     border-radius: 999px;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="checkbox"]:hover, input[type="radio"]:hover) {
     border-color: color-mix(in oklab, var(--foreground) 55%, transparent);
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="checkbox"]:checked, input[type="radio"]:checked) {
     border-color: var(--primary);
     background-color: var(--primary);
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="checkbox"]:checked) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="checkbox"]:checked) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
     background-size: 80% 80%;
     background-position: center;
     background-repeat: no-repeat;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="radio"]:checked) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="radio"]:checked) {
     box-shadow: inset 0 0 0 3px var(--background);
   }
 
   /* Date / time inputs — match text input sizing */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input[type="date"],
       input[type="datetime-local"],
@@ -4407,7 +4411,7 @@ input.icon-input-with-action {
     color: var(--foreground);
     font-family: inherit;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input[type="date"],
       input[type="datetime-local"],
@@ -4418,7 +4422,7 @@ input.icon-input-with-action {
     filter: invert(0);
   }
   .dark
-    :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+    :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input[type="date"],
       input[type="datetime-local"],
@@ -4428,8 +4432,7 @@ input.icon-input-with-action {
   }
 
   /* File inputs — uniform look across widgets */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="file"]) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="file"]) {
     height: auto;
     min-height: var(--form-input-height);
     padding: 0.4rem 0.5rem;
@@ -4443,7 +4446,7 @@ input.icon-input-with-action {
     cursor: pointer;
     width: 100%;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="file"])::file-selector-button {
     margin-right: 0.75rem;
     padding: 0.4rem 0.85rem;
@@ -4458,13 +4461,13 @@ input.icon-input-with-action {
       background-color 0.15s ease,
       opacity 0.15s ease;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="file"])::file-selector-button:hover {
     opacity: 0.9;
   }
 
   /* Textarea — match input border/background inside widget shells */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell) :where(textarea) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(textarea) {
     border: 1.5px solid var(--border);
     border-radius: var(--form-input-radius);
 
@@ -4475,7 +4478,7 @@ input.icon-input-with-action {
   }
 
   /* Select — match input styling */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell) :where(select) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(select) {
     border: 1.5px solid var(--border);
     border-radius: var(--form-input-radius);
 
@@ -4483,20 +4486,6 @@ input.icon-input-with-action {
     color: var(--foreground);
     font-family: inherit;
     cursor: pointer;
-  }
-
-  /* Field labels — checkbox/radio wrapper alignment. Etykieta opakowująca
-     natywny checkbox/radio nosi klasę `.cms-check-label` (opt-in); dawne
-     `label:has(> input[type=checkbox])` nie pasowało do żadnego markupu w
-     repozytorium, a `:has()` jest w publicznym CSS zakazane. */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(label.cms-check-label) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    font-size: 0.875rem;
-    line-height: 1.35;
   }
 }
 
@@ -4527,74 +4516,6 @@ input.icon-input-with-action {
     transform 550ms cubic-bezier(0.22, 0.61, 0.36, 1);
   transition-delay: calc(var(--nes-i, 0) * 50ms);
   transform: none;
-}
-
-/* Sankey: wstęgi półprzezroczyste, podświetlenie po najechaniu. */
-.nes-sankey-band {
-  stroke-opacity: 0.45;
-  cursor: pointer;
-  transition: stroke-opacity 160ms ease;
-}
-.nes-sankey-band[data-active="true"] {
-  stroke-opacity: 0.85;
-}
-.nes-sankey-band[data-dim="true"] {
-  stroke-opacity: 0.14;
-}
-.nes-sankey-node {
-  fill: var(--foreground);
-}
-.nes-sankey-label {
-  fill: var(--foreground);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-/* Sieć powiązań: krawędzie przygaszone, węzeł rośnie po najechaniu/focusie. */
-.nes-network-edge {
-  stroke-opacity: 0.4;
-  transition: stroke-opacity 160ms ease;
-}
-.nes-network-edge[data-dim="true"] {
-  stroke-opacity: 0.08;
-}
-.nes-network-node {
-  cursor: pointer;
-  outline: none;
-  transition: opacity 160ms ease;
-}
-.nes-network-node[data-dim="true"] {
-  opacity: 0.3;
-}
-.nes-network-node circle {
-  transition: r 120ms ease;
-}
-.nes-network-node:is(:hover, :focus-visible) circle {
-  r: 8;
-}
-.nes-network-label {
-  fill: var(--foreground);
-  font-size: 11px;
-  pointer-events: none;
-}
-
-/* Mapa korytarzy: kraje jak w choroplecie, linie i markery na wierzchu. */
-.nes-corridor-map .neh-country {
-  stroke: var(--card);
-  stroke-width: 0.6;
-}
-.nes-corridor-line {
-  stroke-opacity: 0.9;
-}
-.nes-marker {
-  fill: var(--brand);
-  stroke: var(--card);
-  stroke-width: 1.5;
-  cursor: pointer;
-  outline: none;
-}
-.nes-marker:is(:focus-visible, :hover) {
-  stroke: var(--foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4650,12 +4571,12 @@ input.icon-input-with-action {
   border-color: var(--gc-input-border, var(--border));
 }
 .light
-  :is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
   :where(input, select, textarea)::placeholder {
   color: var(--gc-input-placeholder, oklch(0.72 0 0));
 }
 .light
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
   :where(
     input[type="date"],
     input[type="datetime-local"],
@@ -4880,7 +4801,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
  * sensible fallbacks so nothing breaks before a save.
  * ------------------------------------------------------------- */
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h1,
-.cms-post-content .cms-h1,
 [data-builder-renderer] .prose h1 {
   font-size: var(--fs-h1, 2.5rem);
   line-height: var(--lh-h1, 1.15);
@@ -4890,7 +4810,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
 }
 /* `.cms-sl` w `:where()`: bez wzrostu wagi, reguła nagłówków widgetów (0,2,1) dalej wygrywa. */
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h2:where(:not(.cms-sl)),
-.cms-post-content .cms-h2,
 [data-builder-renderer] .prose h2 {
   font-size: var(--fs-h2, 2rem);
   line-height: var(--lh-h2, 1.2);
@@ -4899,7 +4818,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h2, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h3,
-.cms-post-content .cms-h3,
 [data-builder-renderer] .prose h3 {
   font-size: var(--fs-h3, 1.625rem);
   line-height: var(--lh-h3, 1.25);
@@ -4908,7 +4826,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h3, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h4,
-.cms-post-content .cms-h4,
 [data-builder-renderer] .prose h4 {
   font-size: var(--fs-h4, 1.375rem);
   line-height: var(--lh-h4, 1.3);
@@ -4917,7 +4834,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h4, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h5,
-.cms-post-content .cms-h5,
 [data-builder-renderer] .prose h5 {
   font-size: var(--fs-h5, 1.125rem);
   line-height: var(--lh-h5, 1.4);
@@ -4926,13 +4842,41 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h5, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h6,
-.cms-post-content .cms-h6,
 [data-builder-renderer] .prose h6 {
   font-size: var(--fs-h6, 1rem);
   line-height: var(--lh-h6, 1.45);
   letter-spacing: var(--ls-h6, 0.5px);
   font-weight: var(--fw-h6, 600);
   text-transform: var(--tt-h6, uppercase);
+}
+
+/* Nagłówek w treści bez rozmiaru z Global Colors bierze go stąd; bez tego wyglądał jak akapit.
+   Waga (0,0,1): klasa rozmiaru na tytule karty dalej wygrywa. */
+@layer utilities {
+  :where(.blocks-content, .single-post-content, .block-canvas) h1 {
+    font-size: var(--gc-h1-size, var(--fs-h1));
+    font-weight: var(--gc-h1-weight, var(--fw-h1));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h2 {
+    font-size: var(--gc-h2-size, var(--fs-h2));
+    font-weight: var(--gc-h2-weight, var(--fw-h2));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h3 {
+    font-size: var(--gc-h3-size, var(--fs-h3));
+    font-weight: var(--gc-h3-weight, var(--fw-h3));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h4 {
+    font-size: var(--gc-h4-size, var(--fs-h4));
+    font-weight: var(--gc-h4-weight, var(--fw-h4));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h5 {
+    font-size: var(--gc-h5-size, var(--fs-h5));
+    font-weight: var(--gc-h5-weight, var(--fw-h5));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h6 {
+    font-size: var(--gc-h6-size, var(--fs-h6));
+    font-weight: var(--gc-h6-weight, var(--fw-h6));
+  }
 }
 
 [data-builder-renderer] .prose :is(p, li),
@@ -4943,6 +4887,10 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
 [data-builder-renderer] .prose {
   font-size: var(--fs-body, 1rem);
   line-height: var(--lh-body, 1.65);
+}
+/* Rozmiar tekstu z ustawień motywu nie spłaszcza wariantów cytatu ani nie odróżnia listy od akapitu. */
+:is([data-builder-renderer] .prose, :root) :is(p.cms-quote-text, .cms-content-list > li) {
+  font-size: inherit;
 }
 /* Text widget renders bare text + <br> inside .prose (no <p>). Ensure the
  * widget wrapper itself carries the theme body size so raw text inherits it,
@@ -5046,7 +4994,7 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   /* H2 w treści: ok. 2em nad, 0,6em pod. */
   [data-reading="article"][data-reading]
     :is(.blocks-content, .single-post-content, .cms-elementor-richtext)
-    h2 {
+    h2:where(:not(.cms-composed *), .cms-composed .prose *) {
     margin-top: 2em;
     margin-bottom: 0.6em;
   }
@@ -5060,7 +5008,7 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
     font-size: inherit;
   }
   [data-reading="article"]
-    :is(.blocks-content, .single-post-content, .cms-elementor-richtext)
+    :is(.blocks-content, .single-post-content, .cms-elementor-richtext, :where(.blocks-content > [data-block-frame]))
     > :is([data-block-type]:not([data-block-wide]), p, h2, h3, h4, h5, h6, ul, ol, blockquote, .footnotes):not(
       .w-full
     ),
@@ -5070,13 +5018,41 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
     margin-inline: max(0px, 50% - var(--article-measure) / 2);
   }
 }
+/* Blok (obraz, tabela, karta) stoi od sąsiadów w odstępie akapitu. Warstwa: margines z klas bloku
+   (`my-6`) i motywu wygrywa. `.cms-flow` = kolumna i grupa; wiersz, stos i siatka mają `gap`. */
+@layer components {
+  :is(.blocks-content, .cms-flow) > .cms-block,
+  :is(.blocks-content, .cms-flow) > [data-block-frame] > .cms-block {
+    margin-block: var(--cms-paragraph-spacing);
+  }
+  :is(.blocks-content, .cms-flow) > :is(.cms-block:first-child, :is(h2, h3, h4) + .cms-block) {
+    margin-top: 0;
+  }
+  :is(.blocks-content, .cms-flow) > .cms-block:last-child {
+    margin-bottom: 0;
+  }
+}
+/* Odstęp wpisany w opcjach bloku ZASTĘPUJE zwykły odstęp treści. Marginesy
+   sąsiadów się zlewają (wygrywa większy), więc bez tych reguł wartość mniejsza
+   od zwykłego odstępu nie zmieniała niczego. */
+:is(.blocks-content, .block-canvas)
+  [data-block-spacing~="bottom"]
+  + :not([data-block-spacing~="top"]) {
+  margin-top: 0 !important;
+}
+[data-block-spacing~="yield"],
+[data-block-type]:is([data-block-spacing~="yield"], [data-block-spacing~="bottom"]) > p:last-child {
+  margin-bottom: 0 !important;
+}
 /* Wpis z sidebarem obok tekstu (od `lg`): tekst wypełnia całą kolumnę
    artykułu - od lewej krawędzi nagłówka do sidebara - zamiast stać w mierze
    pośrodku (szerokie, puste marginesy po obu stronach). Miara 100% zeruje
-   marginesy kolumny tekstu i zrównuje nagłówek z kolumną. */
+   marginesy kolumny tekstu i zrównuje nagłówek z kolumną. Sekcja rozciągnięta
+   zostaje w tej kolumnie, żeby nie wejść na sidebar. */
 @media (min-width: 1024px) {
   [data-layout-sidebar="true"] {
     --article-measure: 100%;
+    --nes-stretch: 50%;
   }
 }
 
@@ -5153,6 +5129,9 @@ textarea::placeholder {
    trzymają z nim kontrast >= 4.5:1 w obu trybach; lista dozwolonych id
    lustrzana z conversations_theme_check (obu rzeczy pilnuje test
    src/lib/chat/__tests__/themes.test.ts). */
+[class*="chat-theme-"] {
+  --chat-user-inset: rgb(0 0 0 / 0.18);
+}
 .chat-theme-ocean {
   --chat-user-foreground: #ffffff;
   --chat-user-from: #2475d3;
@@ -5261,51 +5240,17 @@ textarea::placeholder {
 }
 
 /* ---- Animacje czatu ---------------------------------------------------------
-   Ręczne keyframes (bez bibliotek JS - budżet bundle): wejścia dymków z
-   kierunkiem nadawcy, pop reakcji z przestrzeleniem, fala kropek "pisze...",
-   wejścia drobnych elementów. Wszystko wyłączane przy reduced motion. */
-@keyframes chat-msg-in-mine-kf {
-  from {
-    opacity: 0;
-    transform: translate3d(14px, 10px, 0) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes chat-msg-in-theirs-kf {
-  from {
-    opacity: 0;
-    transform: translate3d(-14px, 10px, 0) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.chat-msg-enter-mine {
-  animation: chat-msg-in-mine-kf 260ms cubic-bezier(0.21, 1.02, 0.55, 1);
-}
-.chat-msg-enter-theirs {
-  animation: chat-msg-in-theirs-kf 260ms cubic-bezier(0.21, 1.02, 0.55, 1);
-}
-
+   Ruch wiadomości (lot z pola do wątku, dosunięcie historii, wejście dymka)
+   liczy Web Animations API w src/lib/chat/{sendMotion,threadMotion}.ts, bo zna
+   pozycje dopiero w chwili wysłania. Tu zostają drobne stany stałe. */
 @keyframes chat-reaction-pop-kf {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(0.4);
-  }
-  70% {
-    transform: scale(1.16);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
+    transform: scale(0.5);
   }
 }
 .chat-reaction-pop {
-  animation: chat-reaction-pop-kf 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: chat-reaction-pop-kf 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
 }
 
 @keyframes chat-typing-dot-kf {
@@ -5433,8 +5378,6 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-msg-enter-mine,
-  .chat-msg-enter-theirs,
   .chat-reaction-pop,
   .chat-typing-dot,
   .chat-pane-in,
@@ -5457,15 +5400,13 @@ textarea::placeholder {
   transform: translate3d(0, 0, 0);
   cursor: pointer;
 }
-.lov-check::before {
-  content: none;
-}
 
+/* Obrys niezaznaczonego pola: co najmniej 3:1 do tła (WCAG 1.4.11). */
 .lov-check__svg {
   position: relative;
   z-index: 1;
   fill: none;
-  stroke: var(--border);
+  stroke: color-mix(in oklab, var(--foreground) 50%, transparent);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -5505,10 +5446,6 @@ textarea::placeholder {
   stroke-dashoffset: 0;
   transition: all 0.2s linear;
   transition-delay: 0.1s;
-}
-
-.dark .lov-check::before {
-  content: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5711,7 +5648,7 @@ textarea::placeholder {
     display: block;
     width: 100%;
     border: 1.5px solid var(--border);
-    border-radius: 6px !important;
+    border-radius: var(--field-radius, 6px) !important;
     background: transparent;
     /* Wysokość kontrolki wynika z `min-height`, a NIE z pionowego paddingu.
        Globalna reguła `:where(input) { height: var(--form-input-height) }`
@@ -5811,7 +5748,8 @@ textarea::placeholder {
        offset from the line-box center does not depend on line-height. */
     line-height: 1.4;
     padding: 0;
-    max-width: calc(100% - 1.7rem);
+    /* `--field-end` on the wrapper: room for the icon or button lying on the field. */
+    max-width: calc(100% - 0.85rem - var(--field-end, 0.85rem));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6037,7 +5975,7 @@ textarea::placeholder {
   .input {
     width: 100%;
     border: 1.5px solid var(--border);
-    border-radius: 6px !important;
+    border-radius: var(--field-radius, 6px) !important;
     background: transparent;
     padding: 0.55rem 0.75rem;
     font-size: 0.875rem;
@@ -6100,15 +6038,6 @@ textarea::placeholder {
   cursor: pointer;
   font-size: var(--toggle-size);
   -webkit-tap-highlight-color: transparent;
-}
-
-.lang-switch,
-.lang-switch *,
-.lang-switch *::before,
-.lang-switch *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
 /* MARTWY KOD USUNIĘTY 2026-09-21: pigułka-przełącznik (`__container`,
@@ -6247,6 +6176,7 @@ textarea::placeholder {
     position: absolute;
     content: "";
     width: 150%;
+    top: 0;
     left: 50%;
     height: 100%;
     transform: translateX(-50%);
@@ -6255,8 +6185,9 @@ textarea::placeholder {
     background-repeat: no-repeat;
   }
 
+  /* `translate`, nie `top`: zmiana położenia pod kursorem liczy się do przesunięć układu (CLS). */
   &:hover:not(:disabled)::before {
-    top: -70%;
+    translate: 0 -70%;
     background-image:
       radial-gradient(circle, var(--brand) 20%, transparent 20%),
       radial-gradient(circle, transparent 20%, var(--brand) 20%, transparent 30%),
@@ -6282,7 +6213,7 @@ textarea::placeholder {
   }
 
   &:hover:not(:disabled)::after {
-    bottom: -70%;
+    translate: 0 70%;
     background-image:
       radial-gradient(circle, var(--brand) 20%, transparent 20%),
       radial-gradient(circle, var(--brand) 20%, transparent 20%),
@@ -6472,7 +6403,7 @@ textarea::placeholder {
 .menu-card-item__badge {
   margin-left: auto;
   padding: 1px 5px;
-  border-radius: 999px;
+  border-radius: 6px;
   border: 1px solid color-mix(in oklab, var(--brand) 40%, transparent);
   background: color-mix(in oklab, var(--background) 60%, transparent);
   color: var(--brand);
@@ -6767,7 +6698,7 @@ textarea[data-chat-composer-input][data-chat-composer-input] {
   width: 6px;
   height: 6px;
   border-radius: 6px;
-  background: var(--brand, hsl(var(--primary)));
+  background: var(--brand);
   transform: translateY(-50%);
 }
 .cms-bullet-list > li {
@@ -6781,7 +6712,7 @@ textarea[data-chat-composer-input][data-chat-composer-input] {
   top: 0.375rem;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--brand, hsl(var(--primary)));
+  color: var(--brand);
 }
 :is(.cms-spec-list, .cms-bullet-list) > li > strong {
   font-weight: 600;
@@ -7088,12 +7019,14 @@ html {
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Mobilny przełącznik języka "taśma": hover / focus / tap odsłania język
-   docelowy, przesuwając pionowy tor o jedną wysokość okna. */
-.lang-switch {
-  --ls-h: 34px;
+   docelowy, przesuwając pionowy tor o jedną z dwóch pozycji. Wysokość podaje
+   miejsce użycia (`[--ls-h:…]`), żeby przełącznik był równy sąsiednim
+   przyciskom; 34 px to wartość domyślna. */
+.lang-switch__window,
+.lang-switch__item {
+  height: var(--ls-h, 34px);
 }
 .lang-switch__window {
-  height: var(--ls-h);
   overflow: hidden;
 }
 .lang-switch__track {
@@ -7102,11 +7035,10 @@ html {
   transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .lang-switch__item {
-  height: var(--ls-h);
   flex: none;
 }
 .lang-switch:is(:hover, :focus-visible, :active) .lang-switch__track {
-  transform: translateY(calc(-1 * var(--ls-h)));
+  transform: translateY(-50%);
 }
 @media (prefers-reduced-motion: reduce) {
   .lang-switch__track {
@@ -8286,6 +8218,15 @@ html[data-mbb="on"] [data-site-shell] {
   animation-play-state: paused !important;
 }
 
+/* Kto ograniczył ruch w systemie, nie dostaje pętli wcale: także koła, animowanej
+   ikony i kropek „na żywo", które nie miały własnego wyłącznika. */
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-loop],
+  .animate-ping {
+    animation: none !important;
+  }
+}
+
 /* Warianty widgetu "Etykieta sekcji" (21 Ticker Strip, 22 Underline Sweep).
    Trzymane globalnie, bo renderer jest wspólny dla buildera i strony publicznej. */
 @keyframes nes-ticker-dot-kf {
@@ -8336,8 +8277,6 @@ html[data-mbb="on"] [data-site-shell] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nes-ticker-dot,
-  .nes-ticker-halo,
   .nes-underline-sweep {
     animation: none;
     transform: none;
@@ -8359,8 +8298,9 @@ html[data-mbb="on"] [data-site-shell] {
     opacity 0.45s ease;
 }
 
+/* Wyrównaną etykietę mierzy ramka widgetu (`frameMeasuresLabel` w ChromeWidgetView.tsx). */
 .nes-kinetic-shell {
-  container-type: inline-size;
+  container-type: var(--nes-label-box, inline-size);
 }
 
 .nes-kinetic-row {
@@ -8395,9 +8335,16 @@ html[data-mbb="on"] [data-site-shell] {
     column-gap: 8px !important;
   }
 
+  /* Kreski i tytuł zostają w jednym wierszu, a dłuższy tytuł łamie się obok
+     kresek zamiast uciekać za krawędź. Szerokość liczy kreski po rozsunięciu
+     (21 + 8 px), więc hover nie zmienia podziału na linie, a margines trzyma dla
+     nich miejsce w etykiecie zwiniętej do treści. */
   .nes-kinetic-row [data-title-root] {
+    max-width: calc(100% - 29px);
+    margin-right: 5px;
     font-size: 10px !important;
     letter-spacing: 0 !important;
+    white-space: normal;
   }
 
   [data-w-id][data-w-id][data-w-id] .nes-kinetic-shell .nes-kinetic-action,
@@ -8409,7 +8356,7 @@ html[data-mbb="on"] [data-site-shell] {
 }
 
 .nes-kinetic-action {
-  color: var(--nes-kinetic-action, var(--muted-foreground));
+  color: var(--own-muted, var(--nes-kinetic-action));
   transition: color 0.3s ease-in-out;
   /* „więcej" nie może zostać podkreślone w żadnym stanie (spoczynek, hover,
      focus, kliknięcie): text-decoration rodzica - np. hover Theme Designu na
@@ -8822,11 +8769,14 @@ sup.fn-ref {
 
 /* Przypisy: pełna treść bez clamp/ellipsis. Portal do body omija overflow
  * kontenerów wpisu, a viewport-aware pozycjonowanie pilnuje krawędzi ekranu. */
-[data-footnote-tooltip],
-[data-footnote-tooltip] * {
-  font-size: 9px !important;
-  line-height: 1.35 !important;
+[data-footnote-tooltip] {
+  font-size: var(--gc-fn-tooltip-text-size, 13px);
+  line-height: 1.45;
   overflow-wrap: anywhere;
+}
+[data-footnote-tooltip] * {
+  font-size: inherit !important;
+  line-height: inherit !important;
   text-overflow: clip !important;
   -webkit-line-clamp: unset !important;
 }
@@ -8838,19 +8788,29 @@ sup.fn-ref {
  * Publiczny widok (prose) ma własne marginesy akapitów; tu wyrównujemy kanwę. */
 
 /* CMS content lists - jeden kontrakt dla buildera Elementor-style,
- * edytora blokowego, preview i publikacji. Checklisty są celowo wyłączone. */
+ * edytora blokowego, preview i publikacji. Checklisty są celowo wyłączone.
+ *
+ * Kontrakt dotyczy list w TREŚCI. Lista gotowego widgetu (FAQ, karty wpisów,
+ * legenda, okruszki) ma własny układ i `role="list"` - oddaje semantykę listy
+ * w VoiceOver, a tu wyłącza style. Bez tego każda pozycja stawała się siatką
+ * z wąską kolumną na kropkę i np. odpowiedź FAQ łamała się po jednym słowie. */
 .cms-content-list,
-.cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list) {
+.cms-rich-content
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  ) {
   --cms-list-marker-col: 1.65rem;
   --cms-list-lh: var(--lh-body, 1.65);
   --cms-list-accent: #fa9346;
-  margin-block: 0.85em;
+  margin-block: 0.85em var(--cms-list-gap, 0.85em);
   padding: 0 !important;
   list-style: none !important;
 }
 .cms-content-list > li::marker,
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li:not(.task-list-item)::marker {
   content: "";
   font-size: 0;
@@ -8858,7 +8818,9 @@ sup.fn-ref {
 .cms-content-list .cms-list-item,
 .cms-block-list-editor__item,
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li:not(.task-list-item) {
   position: relative;
   display: grid;
@@ -8871,7 +8833,9 @@ sup.fn-ref {
 .cms-content-list .cms-list-item + .cms-list-item,
 .cms-block-list-editor__item + .cms-block-list-editor__item,
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li:not(.task-list-item)
   + li:not(.task-list-item) {
   margin-top: 0.4em;
@@ -8986,22 +8950,27 @@ sup.fn-ref {
 /* Gdy renderer dostarcza własny marker (span.cms-list-number / .cms-list-bullet),
  * pseudo-marker CSS musi zniknąć - inaczej numeracja nakłada się na siebie. */
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li.cms-list-item::before {
   content: none !important;
   display: none !important;
 }
 
-.cms-rich-content ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list) {
+.cms-rich-content
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  ) {
   counter-reset: cms-ordered-list;
 }
 .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item) {
   counter-increment: cms-ordered-list;
 }
 .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item)::before {
   box-sizing: border-box;
   content: counter(cms-ordered-list);
@@ -9031,20 +9000,20 @@ sup.fn-ref {
     color 180ms ease;
 }
 .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   transform: scale(1.12);
   background: color-mix(in oklab, var(--cms-list-accent, #fa9346) 26%, transparent);
 }
 .dark
   .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   background: color-mix(in oklab, var(--cms-list-accent, #fa9346) 40%, transparent);
   color: color-mix(in oklab, var(--cms-list-accent, #fa9346) 45%, white);
 }
 .cms-rich-content
-  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item)::before {
   content: "";
   grid-column: 1;
@@ -9060,19 +9029,23 @@ sup.fn-ref {
     background-color 180ms ease;
 }
 .cms-rich-content
-  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   transform: scale(1.3);
   background: var(--cms-list-accent, #fa9346);
 }
-.cms-rich-content li > :is(ul, ol):not(.task-list):not(.contains-task-list) {
+.cms-rich-content
+  li
+  > :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  ) {
   grid-column: 2;
   width: 100%;
   margin-block: 0.4rem 0.15rem;
 }
 .cms-rich-content
-  ul:not(.task-list):not(.contains-task-list)
-  ul:not(.task-list):not(.contains-task-list)
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item)::before {
   width: 5px !important;
   height: 5px !important;
@@ -9082,8 +9055,8 @@ sup.fn-ref {
   transform: none !important;
 }
 .cms-rich-content
-  ul:not(.task-list):not(.contains-task-list)
-  ul:not(.task-list):not(.contains-task-list)
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   background: color-mix(in oklab, var(--cms-list-accent, #fa9346) 70%, transparent) !important;
   transform: scale(1.3) !important;
@@ -9142,7 +9115,9 @@ h3 .cms-inline-status-icon {
 @media (max-width: 767px) {
   .cms-content-list,
   .cms-rich-content
-    :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list) {
+    :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+      :not([role="list"])
+    ) {
     --cms-list-marker-col: 1.45rem;
   }
 }
@@ -9217,8 +9192,9 @@ select:not([multiple]):not([size]) option,
   line-height: var(--form-input-line-height);
 }
 @media (pointer: coarse) {
-  :root {
-    --form-field-height: 44px;
+  :root,
+  .light {
+    --form-field-height: max(44px, var(--to-input-height, 35px));
   }
 }
 /* Natywne atomy (PlatformSelect, DateInput, TimeInput): lista systemowa
@@ -9378,14 +9354,19 @@ select:not([multiple]):not([size]) option,
    GLOBAL ATOM RULE: every input and label uses 12px text platform-wide,
    including the admin panel and floating (`.user-label`) labels. Covers native
    fields, shadcn Input/Textarea, labels, search fields and contenteditable.
+   Wyjątek: tekst edytowany wprost na kanwie obu edytorów to treść strony, nie
+   pole formularza - ma mieć rozmiar, jaki zobaczy czytelnik (inaczej każdy
+   nagłówek kreatora stoi na 12 px, cokolwiek wpisze redaktor). `:where` nie
+   podnosi specyficzności reguły.
 --------------------------------------------------------------------------- */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(
     [type="submit"]
   ):not([type="button"]),
 textarea,
 label,
-[role="textbox"],
-[contenteditable="true"],
+:is([role="textbox"], [contenteditable="true"]):where(
+  :not([data-visual-canvas] *, .block-canvas *)
+),
 .input-group > .user-label {
   font-size: var(--fs-input) !important;
 }
@@ -9397,7 +9378,7 @@ label,
 
 input::placeholder,
 textarea::placeholder,
-[contenteditable="true"]:empty::before {
+[contenteditable="true"]:where(:not([data-visual-canvas] *, .block-canvas *)):empty::before {
   font-size: var(--fs-placeholder);
 }
 
@@ -9473,7 +9454,9 @@ button,
   min-height: var(--input-group-height, 3rem) !important;
   height: auto !important;
   padding-block: 0 !important;
-  padding-inline: 0.9rem !important;
+  /* Miejsce na flagę, ikonę albo przycisk leżący na polu podają zmienne: własny odstęp
+     pola przegrywa z tą regułą i tekst wchodzi pod ikonę. */
+  padding-inline: var(--field-start, 0.9rem) var(--field-end, 0.9rem) !important;
 }
 
 /* Wyjątek: pasek wyszukiwania w nagłówku to akcesorium nawigacji, nie pole
@@ -9770,7 +9753,7 @@ button,
   min-height: 34px !important;
   padding: 0 !important;
   border: 1px solid transparent !important;
-  border-radius: 5px !important;
+  border-radius: 6px !important;
   background: var(--slider-arrow-bg, transparent) !important;
   color: var(--slider-arrow-ink) !important;
   box-shadow: none !important;

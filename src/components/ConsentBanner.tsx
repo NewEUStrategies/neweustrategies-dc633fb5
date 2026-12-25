@@ -136,7 +136,7 @@ function CategoryRow({
           disabled={locked}
           onClick={() => !locked && onToggle()}
           className={cn(
-            "mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded border transition-colors",
+            "mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--cb-accent,var(--primary))]/50",
             locked
               ? "cursor-not-allowed border-transparent bg-[color:var(--cb-accent,var(--primary))]/40 text-[color:var(--cb-accent-fg,var(--primary-foreground))]"
@@ -156,7 +156,7 @@ function CategoryRow({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className={TX.heading}>{name}</p>
             {locked && (
-              <span className="rounded bg-[color:var(--cb-accent,var(--primary))]/12 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[color:var(--cb-fg,var(--card-foreground))]">
+              <span className="rounded-[6px] bg-[color:var(--cb-accent,var(--primary))]/12 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[color:var(--cb-fg,var(--card-foreground))]">
                 {requiredLabel}
               </span>
             )}
@@ -429,6 +429,15 @@ export function ConsentBanner({ configOverride, takeover, onReady }: ConsentBann
     save({ functional: draft.functional, analytics: false, marketing: false });
 
   const bannerEnabled = privacy.cookie_banner && banner.enabled;
+  // Karta zajmuje na telefonie miejsce nad dolnym paskiem: dymki zminimalizowanych
+  // rozmów ustępują jej po tym atrybucie (`:has()` w publicznym arkuszu odpada).
+  const cardShown = consentSurfaceVisible && bannerEnabled && !detailsOpen;
+  useEffect(() => {
+    if (!cardShown) return;
+    const root = document.documentElement;
+    root.setAttribute("data-consent-open", "");
+    return () => root.removeAttribute("data-consent-open");
+  }, [cardShown]);
   const styleVars = useMemo(() => bannerStyleVars(banner.colors), [banner.colors]);
   if (!mounted) return null;
   if (decided && !detailsOpen && !dismissing && !reopened) return null;
@@ -714,7 +723,7 @@ export function ConsentBanner({ configOverride, takeover, onReady }: ConsentBann
                               <td className="max-w-[10rem] break-words whitespace-normal px-3 py-2 text-[color:var(--cb-fg,var(--card-foreground))]">
                                 {v.name}
                                 {v.auto && (
-                                  <span className="ml-1 rounded bg-[color:var(--cb-accent,var(--primary))]/12 px-1 py-0.5 font-sans text-[9px] uppercase">
+                                  <span className="ml-1 rounded-[6px] bg-[color:var(--cb-accent,var(--primary))]/12 px-1 py-0.5 font-sans text-[9px] uppercase">
                                     {"auto"}
                                   </span>
                                 )}

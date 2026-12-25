@@ -13,7 +13,6 @@ import {
   estimateLabelWidth,
   estimateMaxLabelWidth,
   measureLabelWidth,
-  measureMaxLabelWidth,
   resetTextMeasureCache,
   resolveChartFontFamily,
 } from "@/lib/charts/measureText";
@@ -44,14 +43,6 @@ describe("measureText - brak kanwy zwraca null, nie zero", () => {
     // happy-dom nie implementuje kontekstu 2D. `null` znaczy "nie wiem",
     // więc wywołujący zostaje przy heurystyce.
     expect(measureLabelWidth("Województwo", 11)).toBeNull();
-  });
-
-  it("maksimum bez kanwy też jest `null`, ale PUSTY zestaw daje zero", () => {
-    resetTextMeasureCache();
-    expect(measureMaxLabelWidth(["a", "b"], 11)).toBeNull();
-    // Pusty zestaw nie potrzebuje kanwy - jego maksimum to zero i to jest
-    // prawda, nie brak wiedzy.
-    expect(measureMaxLabelWidth([], 11)).toBe(0);
   });
 
   it("rodzina czcionki ma awaryjną wartość, gdy token nie jest rozwiązany", () => {

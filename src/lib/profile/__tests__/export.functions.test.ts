@@ -65,6 +65,7 @@ vi.mock("@/lib/profile/exportManifest", async (importOriginal) => {
 import { exportMyData } from "@/lib/profile/export.functions";
 import {
   EXPORT_EXCLUSIONS,
+  EXPORT_MESSAGE_LIMIT,
   EXPORT_PROFILE_VIEWERS_LIMIT,
   EXPORT_ROW_LIMIT,
   EXPORT_SECTION_GROUPS,
@@ -73,6 +74,7 @@ import {
 } from "@/lib/profile/exportManifest";
 import { asServerFn, callServerFn, serverFnMiddlewareNames } from "@/test/serverFnHarness";
 import { fail, ok, supabaseFromStub, supabaseRpcStub, type SupabaseResult } from "@/test/supabase";
+import type { RecordedChain } from "@/test/supabaseChain";
 import { DZIEN, FIXED_NOW_ISO, freezeClock, relativeIso } from "@/test/time";
 
 freezeClock();
@@ -114,6 +116,8 @@ const OWNER_FILTERS: ReadonlyArray<readonly [table: string, ownerColumn: string 
   ["profile_skill_endorsements", "endorser_id"],
   ["profile_skill_endorsements", "recipient_id"],
   ["conversations", null],
+  // Dwa razy: mój wiersz uczestnictwa i identyfikatory rozmów dla listy uczestników.
+  ["conversation_participants", "user_id"],
   ["conversation_participants", "user_id"],
   ["messages", "sender_id"],
   ["conversation_nicknames", "set_by"],
@@ -180,7 +184,8 @@ beforeEach(() => {
   rpc.setData("list_recommendations", []);
   rpc.setData("my_profile_viewers", []);
   rpc.setData("profile_view_stats", [{ views_total: 0, views_30d: 0 }]);
-  rpc.setData("list_my_inmails", []);
+  rpc.setData("list_my_expert_requests", []);
+  rpc.setData("my_conversation_members", []);
   rpc.setData("club_export_my_data", {});
   rpc.setData("event_cfp_export_my_data", {});
   rpc.setData("user_reports_export_my_data", []);
@@ -256,14 +261,167 @@ describe("eksport RODO - zakres właściciela w wywołaniu", () => {
     from.setResponse("profile_skill_endorsements", (chain) =>
       ok([{ id: chain.argsOf("eq")?.[0] === "endorser_id" ? "udzielone" : "otrzymane" }]),
     );
-    rpc.setResponse("list_my_inmails", (call) => ok([{ box: call.arg("p_box") }]));
+    rpc.setResponse("list_my_expert_requests", (call) => ok([{ id: call.arg("p_box") }]));
 
     const { sections } = await runExport();
 
     expect(sections.skill_endorsements_given).toEqual([{ id: "udzielone" }]);
     expect(sections.skill_endorsements_received).toEqual([{ id: "otrzymane" }]);
-    expect(sections.expert_requests_sent).toEqual([{ box: "sent" }]);
-    expect(sections.expert_requests_received).toEqual([{ box: "received" }]);
+    expect(sections.expert_requests_sent).toMatchObject([{ id: "sent" }]);
+    expect(sections.expert_requests_received).toMatchObject([{ id: "received" }]);
+  });
+});
+
+describe("eksport RODO - czat", () => {
+  /** Odpowiedź jak API z limitem projektu: najwyżej `cap` wierszy z żądanego zakresu. */
+  const paged = (all: readonly unknown[], cap: number) => (chain: RecordedChain) => {
+    const [start, end] = chain.argsOf("range") as [number, number];
+    return ok(all.slice(start, Math.min(end + 1, start + cap)));
+  };
+
+  it("wiadomości: kolejne strony aż do końca, mimo że API oddaje najwyżej 1000 wierszy", async () => {
+    const mine = rows(2_300, "msg");
+    from.setResponse("messages", paged(mine, 1_000));
+
+    const { sections, manifest } = await runExport();
+
+    expect(sections.chat_messages_sent).toEqual(mine);
+    expect(manifest.truncated).toEqual([]);
+    expect(from.chainsFor("messages").map((chain) => chain.argsOf("range"))).toEqual([
+      [0, EXPORT_MESSAGE_LIMIT - 1],
+      [1_000, EXPORT_MESSAGE_LIMIT - 1],
+      [2_000, EXPORT_MESSAGE_LIMIT - 1],
+      [2_300, EXPORT_MESSAGE_LIMIT - 1],
+    ]);
+  });
+
+  it("wiadomości na sufcie: nie więcej niż sufit i jawny wpis w `truncated`", async () => {
+    from.setResponse("messages", paged(rows(EXPORT_MESSAGE_LIMIT + 700, "msg"), 1_000));
+
+    const { sections, manifest } = await runExport();
+
+    expect(sections.chat_messages_sent).toHaveLength(EXPORT_MESSAGE_LIMIT);
+    expect(manifest.truncated).toEqual([
+      { id: "chat_messages_sent", limit: EXPORT_MESSAGE_LIMIT, returned: EXPORT_MESSAGE_LIMIT },
+    ]);
+  });
+
+  it("odmowa w środku stronicowania oblewa sekcję, nie oddaje jej połowy", async () => {
+    from.setResponse("messages", (chain) =>
+      (chain.argsOf("range") as [number, number])[0] === 0
+        ? ok(rows(1_000, "msg"))
+        : fail("canceling statement due to statement timeout"),
+    );
+
+    const result = await runExport();
+
+    expect(result.sections).not.toHaveProperty("chat_messages_sent");
+    expect(result.manifest.failed).toEqual(["chat_messages_sent"]);
+  });
+
+  it("wiadomości niosą całą paczkę plików i daty ich usunięcia", async () => {
+    await runExport();
+    const columns = String(from.chainsFor("messages")[0]?.argsOf("select")?.[0]).split(", ");
+    expect(columns).toEqual(
+      expect.arrayContaining(["attachments", "attachment_expires_at", "attachment_purged_at"]),
+    );
+  });
+
+  it("uczestnicy: tylko moje rozmowy, bez informacji, kiedy ktoś czytał", async () => {
+    from.setResponse(
+      "conversation_participants",
+      paged([{ conversation_id: "conv-1" }, { conversation_id: "conv-2" }], 1_000),
+    );
+    rpc.setData("my_conversation_members", [
+      {
+        conversation_id: "conv-1",
+        members: [
+          {
+            user_id: "osoba-b",
+            role: "member",
+            joined_at: "2026-08-01T08:00:00Z",
+            last_read_at: "2026-08-02T08:00:00Z",
+            last_delivered_at: "2026-08-02T08:00:00Z",
+          },
+        ],
+      },
+    ]);
+
+    const { sections } = await runExport();
+
+    expect(rpc.callsFor("my_conversation_members").map((call) => call.args)).toEqual([
+      { p_conversation_ids: ["conv-1", "conv-2"] },
+    ]);
+    expect(sections.chat_conversation_members).toEqual([
+      {
+        conversation_id: "conv-1",
+        members: [{ user_id: "osoba-b", role: "member", joined_at: "2026-08-01T08:00:00Z" }],
+      },
+    ]);
+  });
+
+  it("wiele rozmów: uczestnicy pobierani partiami po 500", async () => {
+    from.setResponse(
+      "conversation_participants",
+      paged(
+        Array.from({ length: 1_100 }, (_, i) => ({ conversation_id: `conv-${i}` })),
+        1_000,
+      ),
+    );
+    await runExport();
+    expect(
+      rpc
+        .callsFor("my_conversation_members")
+        .map((call) => (call.arg("p_conversation_ids") as string[]).length),
+    ).toEqual([500, 500, 100]);
+  });
+
+  it("osoba bez rozmów: pusta lista, bez pytania o uczestników", async () => {
+    const { sections } = await runExport();
+    expect(sections.chat_conversation_members).toEqual([]);
+    expect(rpc.callsFor("my_conversation_members")).toEqual([]);
+  });
+});
+
+describe("eksport RODO - zapytania do ekspertów (list_my_expert_requests)", () => {
+  it("treść zapytania i imię drugiej osoby, bez jej bieżącego profilu", async () => {
+    const request = {
+      id: "req-1",
+      sender_id: USER_ID,
+      recipient_id: "osoba-b",
+      subject: "Temat",
+      reason: "Powód",
+      questions: ["Pytanie?"],
+      expected_answers: null,
+      external_links: [],
+      status: "pending",
+      decline_reason: null,
+      responded_at: null,
+      converted_conversation_id: null,
+      created_at: relativeIso(-DZIEN),
+      updated_at: relativeIso(-DZIEN),
+      counterpart_name: "Osoba B",
+    };
+    rpc.setResponse("list_my_expert_requests", (call) =>
+      ok(
+        call.arg("p_box") === "sent"
+          ? [
+              {
+                ...request,
+                counterpart_avatar: "https://cdn.example/a.png",
+                counterpart_slug: "osoba-b",
+                counterpart_title: "Analityk",
+                counterpart_company: "Firma",
+              },
+            ]
+          : [],
+      ),
+    );
+
+    const { sections } = await runExport();
+
+    expect(sections.expert_requests_sent).toEqual([request]);
+    expect(sections.expert_requests_received).toEqual([]);
   });
 });
 
@@ -824,7 +982,7 @@ describe("eksport RODO - awaria jest jawna, sekcja po sekcji", () => {
   });
 
   it("odrzucenie (wyjątek zamiast odpowiedzi) też jest wpisem w `errors`, nie wywraca eksportu", async () => {
-    rpc.setResponse("list_my_inmails", (call) => {
+    rpc.setResponse("list_my_expert_requests", (call) => {
       if (call.arg("p_box") === "received") throw new TypeError("fetch failed");
       return ok([]);
     });

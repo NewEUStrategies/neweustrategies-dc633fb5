@@ -75,7 +75,7 @@ export function ProfileCompletenessCard({
         </span>
         <span
           className={cn(
-            "rounded-[4px] border px-1.5 py-0.5 text-[11px] font-medium",
+            "rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium",
             status.grade === "strong"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
               : status.grade === "partial"

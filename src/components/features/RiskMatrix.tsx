@@ -168,7 +168,7 @@ export function RiskMatrix({ config, lang, className }: Props) {
                 return (
                   <div
                     key={`${likelihood}-${impact}`}
-                    className="nes-feature-reveal relative flex aspect-[4/3] items-center justify-center gap-1 rounded-md p-1 text-center"
+                    className="nes-feature-reveal relative flex aspect-[4/3] flex-wrap items-center justify-center gap-1 rounded-md py-1 text-center"
                     // Fala po przekątnej (lewy górny -> prawy dolny): 9 kroków
                     // zamiast 25, więc macierz wchodzi w ok. 0,4 s.
                     style={{ background: cellColor(score), ["--nes-i" as string]: rowIdx + colIdx }}
@@ -177,7 +177,7 @@ export function RiskMatrix({ config, lang, className }: Props) {
                       <span
                         key={idx}
                         title={pickBi(config.items[idx].name, lang)}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/85 text-xs font-bold text-foreground shadow-sm"
+                        className="inline-flex aspect-square w-6 items-center justify-center rounded-full bg-background/85 text-xs font-bold text-foreground shadow-sm"
                       >
                         {idx + 1}
                       </span>
@@ -200,7 +200,7 @@ export function RiskMatrix({ config, lang, className }: Props) {
       <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {config.items.slice(0, 8).map((it, idx) => (
           <li key={idx} className="flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-foreground">
+            <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-foreground">
               {idx + 1}
             </span>
             {pickBi(it.name, lang)}

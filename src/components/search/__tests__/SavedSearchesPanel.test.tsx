@@ -244,10 +244,7 @@ describe("SavedSearchesPanel - zapisywanie", () => {
     fireEvent.change(screen.getByPlaceholderText("Nazwa wyszukiwania"), {
       target: { value: "Energia" },
     });
-    const confirm = screen
-      .getAllByRole("button")
-      .find((b) => !b.hasAttribute("disabled") && b.className.includes("h-8"));
-    fireEvent.click(confirm!);
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz wyszukiwanie" }));
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
   });
 

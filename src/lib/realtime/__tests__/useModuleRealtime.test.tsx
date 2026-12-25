@@ -524,7 +524,8 @@ describe("useDomainEventInvalidation", () => {
     );
     act(() => vi.advanceTimersByTime(250));
 
-    expect(seen).toContainEqual(["pending-counters", "user", h.auth.uid]);
+    // Sama lista rozmów ma własny kanał; drugi sygnał pobierałby ją dwa razy.
+    expect(seen).toEqual([["pending-counters", "user", h.auth.uid]]);
 
     unmount();
   });

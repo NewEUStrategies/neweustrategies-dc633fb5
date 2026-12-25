@@ -1,5 +1,5 @@
 -- pgTAP: termin zaplanowanego wpisu i strony zmienia tylko osoba z prawem publikacji
--- (migracja 20261224100200_scheduled_publish_at_requires_publisher.sql).
+-- (migracja 20261225100200_scheduled_publish_at_requires_publisher.sql).
 --
 -- Defekt: enforce_post_workflow() pytała o can_publish_content() tylko przy zmianie statusu,
 -- więc redaktor albo autor przestawiał publish_at zaplanowanej pozycji na teraz, a cron

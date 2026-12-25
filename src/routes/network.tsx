@@ -36,6 +36,7 @@ import { useOnlineUsers } from "@/lib/chat/presence";
 import { currentLang } from "@/lib/i18n/localeRuntime";
 import {
   NO_CONNECTION,
+  useConnectionStatuses,
   useConnectionRequests,
   useConnectionSuggestions,
   useMyConnections,
@@ -52,7 +53,11 @@ import {
   useRestoreSuggestions,
 } from "@/lib/network/useSuggestionFeedback";
 import { IntentChip } from "@/components/atoms/IntentChip";
-import { profileIntentLabelKey, type ProfileIntentCode } from "@/lib/profile/intents";
+import {
+  normalizeProfileIntents,
+  profileIntentLabelKey,
+  type ProfileIntentCode,
+} from "@/lib/profile/intents";
 import { cn } from "@/lib/utils";
 import { ensureI18n as ensureNetworkI18n } from "@/lib/i18n-network";
 import { ensureI18n as ensureProfileIntentI18n } from "@/lib/i18n-profile-intent";
@@ -354,7 +359,7 @@ function ConnectionsTab({ highlightId }: { highlightId?: string }) {
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("network.searchPlaceholder")}
           aria-label={t("network.searchPlaceholder")}
-          className="h-10 w-full min-w-0 rounded-[6px] border border-input bg-muted/30 !pl-[42px] pr-3 text-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-4 sm:text-sm"
+          className="w-full min-w-0 rounded-[6px] border border-input bg-muted/30 !pl-[42px] pr-3 text-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-4 sm:text-sm"
         />
       </div>
       {connectionsQ.isError ? (
@@ -656,9 +661,11 @@ function SuggestionsTab() {
       </Button>
     ) : null;
 
+  const rows = suggestionsQ.data ?? [];
+  const statusesQ = useConnectionStatuses(rows.map((row) => row.user_id));
+
   if (suggestionsQ.isError) return <ErrorBox retry={() => void suggestionsQ.refetch()} />;
   if (suggestionsQ.isLoading) return <LoadingList />;
-  const rows = suggestionsQ.data ?? [];
 
   // Pusta lista przy niezerowym liczniku ukrytych to INNY stan niż "brak
   // kandydatów": użytkownik sam ją opróżnił i musi mieć drogę powrotu.
@@ -703,13 +710,14 @@ function SuggestionsTab() {
             // wreszcie MÓWI, dlaczego kogoś proponuje (patrz migracja
             // 20260807100000), zamiast liczyć drugi stopień po cichu.
             {...readDegree(s)}
+            intents={normalizeProfileIntents(s.open_to)}
             meta={
               [
                 // Ta sama reguła, co w MutualConnectionsHint: pokazujemy liczbę
                 // mostów MOŻLIWYCH DO WSKAZANIA, nie fakt grafu (ten steruje
                 // rankingiem wyżej w bazie). Patrz migracja 20260913172000.
-                (s.mutual_visible_count ?? 0) > 0
-                  ? t("network.mutual", { count: s.mutual_visible_count ?? 0 })
+                s.mutual_visible_count > 0
+                  ? t("network.mutual", { count: s.mutual_visible_count })
                   : null,
                 s.shared_follows > 0
                   ? t("network.sharedDossiers", { count: s.shared_follows })
@@ -720,14 +728,15 @@ function SuggestionsTab() {
                 .join(" \u00b7 ") || undefined
             }
           >
-            <MessageOrConnectButton
-              userId={s.user_id}
-              displayName={s.display_name}
-              displayAvatar={s.avatar_url}
-              compact
-              iconOnly
-            />
-            <ConnectButton userId={s.user_id} displayName={s.display_name} compact iconOnly />
+            {statusesQ.data?.get(s.user_id) && (
+              <ConnectButton
+                userId={s.user_id}
+                displayName={s.display_name}
+                state={statusesQ.data.get(s.user_id)}
+                compact
+                iconOnly
+              />
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -844,25 +853,25 @@ function NetworkInner() {
         <TabsList className="grid h-auto w-full max-w-full grid-cols-2 gap-1 overflow-visible rounded-[6px] bg-muted/40 sm:inline-flex sm:h-9 sm:w-auto sm:grid-cols-none">
           <TabsTrigger
             value="connections"
-            className="h-8 w-full min-w-0 rounded-[4px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
+            className="h-8 w-full min-w-0 rounded-[6px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
           >
             {tabLabel("connections", Number(counts?.connections ?? 0) || undefined)}
           </TabsTrigger>
           <TabsTrigger
             value="received"
-            className="h-8 w-full min-w-0 rounded-[4px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
+            className="h-8 w-full min-w-0 rounded-[6px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
           >
             {tabLabel("received", Number(counts?.pending_in ?? 0) || undefined)}
           </TabsTrigger>
           <TabsTrigger
             value="sent"
-            className="h-8 w-full min-w-0 rounded-[4px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
+            className="h-8 w-full min-w-0 rounded-[6px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
           >
             {tabLabel("sent", Number(counts?.pending_out ?? 0) || undefined)}
           </TabsTrigger>
           <TabsTrigger
             value="suggestions"
-            className="h-8 w-full min-w-0 rounded-[4px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
+            className="h-8 w-full min-w-0 rounded-[6px] px-2 text-[11px] sm:h-full sm:w-auto sm:shrink-0 sm:px-3 sm:text-xs"
           >
             {tabLabel("suggestions", undefined)}
           </TabsTrigger>

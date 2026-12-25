@@ -890,6 +890,7 @@ function AdminNamesPage() {
                   </td>
                   {CASE_FIELDS.map((field) => (
                     <td key={field} className="px-2 py-1.5">
+                      {" "}
                       {canEdit ? (
                         <Input
                           defaultValue={r[field] ?? ""}

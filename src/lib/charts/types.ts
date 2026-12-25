@@ -15,14 +15,11 @@
  * rodzaju w jednym miejscu rozszerza jednocześnie typ i walidację, a rozjazd
  * przestaje być wyrażalny.
  *
- * POZOSTAŁE KOPIE TEJ LISTY - i jest ich cztery - żyją poza tym modułem, bo są
- * powierzchniami autorskimi i słownikami: toolbar wariantów
- * (`src/lib/blocks/variants.ts`), edytor bloku (`KIND_OPTIONS`
- * w `DataVizBlocks.tsx`), schemat widgetu buildera (`schemas.ts`) i słownik
- * PL/EN (`i18n-admin-blocks.ts`). Ich zgodności z tą listą pilnuje bramka
- * `src/lib/charts/__tests__/chartKinds.test.ts` - bo TypeScript ich nie widzi,
- * a rozjazd między nimi już raz zaszedł: `waterfall` był w typie i w edytorze,
- * ale nie w toolbarze wariantów ani w schemacie buildera.
+ * NAZWY RODZAJÓW mają dwie powierzchnie: `CHART_KIND_LABELS`
+ * (`src/lib/blocks/variants.ts`) - opcje bloku i szybki przełącznik nad nim,
+ * typowane `Record<ChartKind, …>`, więc kompletność sprawdza kompilator - oraz
+ * schemat widgetu (`dataVizSchemas/chart.ts`), którego napisów TypeScript nie
+ * widzi. Drugiej pilnuje bramka `src/lib/charts/__tests__/chartKinds.test.ts`.
  */
 export const CHART_KINDS = [
   "line",
@@ -347,11 +344,9 @@ export interface ChartMetric {
  * ...>`, więc region bez adresu zasobu albo bez aspektu startowego NIE
  * SKOMPILUJE SIĘ - tych dwóch kopii nie trzeba niczym pilnować.
  *
- * POZOSTAŁE KOPIE TEJ LISTY - cztery - są poza zasięgiem TypeScriptu, bo to
- * powierzchnie autorskie i słowniki: edytor bloku CMS (`DataMapBlock`
- * w `DataVizBlocks.tsx`), schemat widgetu buildera (`schemas.ts`) oraz słownik
- * PL i EN (`i18n-admin-blocks.ts`). Ich zgodności z tą listą pilnuje bramka
- * `src/lib/charts/__tests__/mapRegions.test.ts`.
+ * Tak samo typowane są nazwy regionów w opcjach bloku (`forms/charts.ts`)
+ * i widgetu (`dataVizSchemas/shared.ts`). Czy naprawdę dojeżdżają do pola,
+ * sprawdza bramka `src/lib/charts/__tests__/mapRegions.test.ts`.
  */
 export const MAP_REGIONS = [
   "europe",
@@ -374,17 +369,6 @@ export type MapRegion = (typeof MAP_REGIONS)[number];
  */
 export function isMapRegion(raw: unknown): raw is MapRegion {
   return typeof raw === "string" && (MAP_REGIONS as readonly string[]).includes(raw);
-}
-
-/**
- * Klucz słownikowy regionu. Identyfikatory są w kebab-case (jadą do treści
- * bloku), a klucze i18n w camelCase - konwersja jest CZĘŚCIĄ KONTRAKTU, tak
- * samo jak przy rodzajach wykresu (`bar-horizontal` -> `barHorizontal`).
- * Stoi tu, a nie w edytorze, żeby bramka i edytor liczyły ten sam klucz
- * z tej samej funkcji, zamiast dwa razy zgadywać tę samą regułę.
- */
-export function mapRegionLabelKey(region: MapRegion): string {
-  return region.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
 export interface MapDatum {
@@ -511,6 +495,8 @@ export interface GeoAssetCountry {
   main?: Pick<GeoAssetCountry, "d" | "context" | "divisions">;
   context?: string;
   divisions?: MapDivision[];
+  /** Otoczenie regionu (np. Algieria na mapie Europy): bez danych jest tłem, z danymi - krajem. */
+  near?: true;
   id: string;
   pl: string;
   en: string;
@@ -550,10 +536,10 @@ export interface GeoAsset {
  * Po zmianie geometrii należy podbić numer w nazwie pliku.
  */
 export const GEO_ASSET_URL: Record<MapRegion, string> = {
-  europe: "/geo/europe-50m.v2.json",
-  world: "/geo/world-50m.v2.json",
+  europe: "/geo/europe-50m.v3.json",
+  world: "/geo/world-50m.v3.json",
   africa: "/geo/africa-50m.v1.json",
-  asia: "/geo/asia-50m.v1.json",
+  asia: "/geo/asia-50m.v2.json",
   "north-america": "/geo/north-america-50m.v1.json",
   "south-america": "/geo/south-america-50m.v1.json",
   oceania: "/geo/oceania-50m.v2.json",

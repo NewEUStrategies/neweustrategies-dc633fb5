@@ -79,7 +79,7 @@ export function cancelTouchesMoney(preview: EventCancelPreview): boolean {
 }
 
 export async function fetchEventCancelPreview(eventId: string): Promise<EventCancelPreview> {
-  // Sygnatura wejdzie do `types.ts` po wdrożeniu migracji 20261224102100.
+  // Sygnatura wejdzie do `types.ts` po wdrożeniu migracji 20261225102100.
   const { data, error } = await (supabase as unknown as RpcCallable).rpc(
     "admin_event_cancel_preview",
     { p_event_id: eventId },

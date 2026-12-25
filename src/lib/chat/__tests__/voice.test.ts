@@ -338,6 +338,85 @@ describe("useVoiceRecorder", () => {
     expect(lastRecorder().state).toBe("inactive");
   });
 
+  describe("zgoda na mikrofon, która przychodzi za późno", () => {
+    /** Prompt przeglądarki czeka na decyzję, aż test ją poda. */
+    function pendingPrompt() {
+      installMediaStack({ supported: ["audio/webm"] });
+      const track = fakeTrack();
+      let resolve: (stream: unknown) => void = () => {};
+      let reject: (error: Error) => void = () => {};
+      getUserMedia.mockReturnValueOnce(
+        new Promise((allow, deny) => {
+          resolve = allow;
+          reject = deny;
+        }),
+      );
+      const settle = (answer: () => void) =>
+        act(async () => {
+          answer();
+          await Promise.resolve();
+        });
+      return {
+        track,
+        allow: () => settle(() => resolve({ getTracks: () => [track] })),
+        deny: () => settle(() => reject(new Error("NotAllowedError"))),
+      };
+    }
+
+    it("po zamknięciu rozmowy od razu zwalnia mikrofon", async () => {
+      const prompt = pendingPrompt();
+      const { result, unmount } = renderHook(() => useVoiceRecorder());
+      act(() => void result.current.start());
+      unmount();
+      await prompt.allow();
+      expect(prompt.track.stopped).toBe(true);
+      expect(FakeMediaRecorder.instances).toHaveLength(0);
+    });
+
+    it("po anulowaniu nie zaczyna nagrywać", async () => {
+      const prompt = pendingPrompt();
+      const { result } = renderHook(() => useVoiceRecorder());
+      act(() => void result.current.start());
+      expect(result.current.state).toBe("requesting");
+      act(() => result.current.cancel());
+      await prompt.allow();
+      expect(prompt.track.stopped).toBe(true);
+      expect(result.current.state).toBe("idle");
+      expect(FakeMediaRecorder.instances).toHaveLength(0);
+    });
+
+    it("spóźniona odmowa nie zgłasza błędu ani nie przerywa nowego nagrania", async () => {
+      const prompt = pendingPrompt();
+      const onError = vi.fn();
+      const { result } = renderHook(() => useVoiceRecorder({ onError }));
+      act(() => void result.current.start());
+      act(() => result.current.cancel());
+      await act(() => result.current.start());
+      await prompt.deny();
+      expect(onError).not.toHaveBeenCalled();
+      expect(result.current.state).toBe("recording");
+    });
+  });
+
+  it("nagrywarka, której nie da się utworzyć, zwalnia mikrofon i zgłasza brak wsparcia", async () => {
+    installMediaStack({ supported: ["audio/webm"] });
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        static isTypeSupported = () => true;
+        constructor() {
+          throw new Error("NotSupportedError");
+        }
+      },
+    );
+    const onError = vi.fn();
+    const { result } = renderHook(() => useVoiceRecorder({ onError }));
+    await act(() => result.current.start());
+    expect(onError).toHaveBeenCalledWith("unsupported");
+    expect(tracks[0]?.stopped).toBe(true);
+    expect(result.current.state).toBe("idle");
+  });
+
   it("pusty fragment nie trafia do nagrania", async () => {
     installMediaStack({ supported: ["audio/webm"] });
     const { result } = renderHook(() => useVoiceRecorder());

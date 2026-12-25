@@ -1,69 +1,44 @@
 // Molekuła: rząd działań pod dotkniętym dymkiem (cele 44 px).
 //
-// Boczny rząd z `MessageBubble` pokazuje się po najechaniu, więc na dotyku był
-// niewidoczny, a mimo to przyjmował stuknięcia. Ten sam zestaw działań stoi tu
-// wprost pod dymkiem; geometria dymka i awatara się nie zmienia.
-import type { Ref } from "react";
+// Przyciski obok dymka pokazują się po najechaniu, więc na dotyku ich nie ma.
+// Ten sam zestaw co w menu dymka stoi tu wprost pod nim; geometria dymka
+// i awatara się nie zmienia.
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Copy,
-  Flag,
-  Forward,
-  Pencil,
-  Reply,
-  SmilePlus,
-  Star,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
-import { copyMessage } from "@/lib/chat/copyMessage";
+import { SmilePlus } from "lucide-react";
 import { QUICK_REACTIONS } from "@/lib/chat/emojiQuick";
-import type { MentionNames } from "@/lib/chat/messageMentions";
 import type { ChatMessage } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
+import { messageActions, type MessageActionState } from "./messageActions";
 
 export type TouchActionsMode = "actions" | "react";
 
-export interface MessageTouchActionsProps {
+export interface MessageTouchActionsProps extends MessageActionState {
   ref?: Ref<HTMLDivElement>;
   /** Cel `aria-controls` przełącznika dla czytników ekranu. */
   id: string;
-  message: ChatMessage;
-  mine: boolean;
-  editable: boolean;
-  starred: boolean;
-  /** Krąg: slug -> nazwa członka, do kopii treści. */
-  mentionNames?: MentionNames;
   myReaction: string | null;
   mode: TouchActionsMode;
   onModeChange: (mode: TouchActionsMode) => void;
   onClose: () => void;
   onReact: (message: ChatMessage, emoji: string, current: string | null) => void;
-  onReply?: (message: ChatMessage) => void;
-  onEdit: (message: ChatMessage) => void;
-  onDelete: (message: ChatMessage) => void;
-  onToggleStar?: (message: ChatMessage, starred: boolean) => void;
-  onForward?: (message: ChatMessage) => void;
-  onReport?: (message: ChatMessage) => void;
 }
 
 const BUTTON_CLASS =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex h-11 w-11 min-w-9 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function ActionButton({
-  icon: Icon,
   label,
   pressed,
   className,
-  iconClassName,
   onClick,
+  children,
 }: {
-  icon: LucideIcon;
   label: string;
   pressed?: boolean;
   className?: string;
-  iconClassName?: string;
   onClick: () => void;
+  children: ReactNode;
 }) {
   return (
     <button
@@ -73,34 +48,15 @@ function ActionButton({
       aria-label={label}
       aria-pressed={pressed}
     >
-      <Icon className={cn("h-5 w-5", iconClassName)} aria-hidden />
+      {children}
     </button>
   );
 }
 
-export function MessageTouchActions({
-  ref,
-  id,
-  message,
-  mine,
-  editable,
-  starred,
-  mentionNames,
-  myReaction,
-  mode,
-  onModeChange,
-  onClose,
-  onReact,
-  onReply,
-  onEdit,
-  onDelete,
-  onToggleStar,
-  onForward,
-  onReport,
-}: MessageTouchActionsProps) {
+export function MessageTouchActions(props: MessageTouchActionsProps) {
+  const { ref, id, message, mine, myReaction, mode, onModeChange, onClose, onReact } = props;
   const { t } = useTranslation();
   const reacting = mode === "react";
-  const { body } = message;
 
   // Najpierw zamknięcie, potem działanie: zamknięcie oddaje fokus przełącznikowi,
   // a edycja i usunięcie zabierają go dalej - do pola wpisywania albo dialogu.
@@ -124,100 +80,57 @@ export function MessageTouchActions({
         data-icon-inherit
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
-          // Escape w oknie rozmowy zamyka całe okno, a w doku - szufladę: ta słucha na
-          // dokumencie, razem z Reactem, i ustępuje tylko `defaultPrevented`.
+          // Escape w doku zamyka szufladę: ta słucha na dokumencie, razem
+          // z Reactem, i ustępuje tylko `defaultPrevented`.
           event.preventDefault();
           event.stopPropagation();
           onClose();
         }}
         className={cn(
-          "flex min-w-0 flex-wrap rounded-[6px] border border-border/60 bg-card shadow-sm",
-          mine && "ml-auto justify-end",
+          "flex min-w-0 rounded-[6px] bg-[var(--chat-peer-surface)] shadow-md ring-1 ring-border/60",
+          "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150",
+          mine && "ml-auto",
         )}
       >
         {/* Zostaje na miejscu w obu trybach: podmiana na emotki nie gubi fokusu
             i da się z niej wrócić. */}
         <ActionButton
-          icon={SmilePlus}
           label={t("chat.react")}
           pressed={reacting}
           className={reacting ? "bg-muted text-foreground" : undefined}
           onClick={() => onModeChange(reacting ? "actions" : "react")}
-        />
-        {reacting ? (
-          QUICK_REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={run(() => onReact(message, emoji, myReaction))}
-              className={cn(
-                BUTTON_CLASS,
-                "text-xl leading-none",
-                myReaction === emoji && "bg-muted",
-              )}
-              aria-label={emoji}
-              aria-pressed={myReaction === emoji}
-            >
-              {emoji}
-            </button>
-          ))
-        ) : (
-          <>
-            {onReply && (
+        >
+          <SmilePlus className="h-5 w-5" aria-hidden />
+        </ActionButton>
+        {reacting
+          ? QUICK_REACTIONS.map((emoji) => (
               <ActionButton
-                icon={Reply}
-                label={t("chat.reply")}
-                onClick={run(() => onReply(message))}
-              />
-            )}
-            {body && (
+                key={emoji}
+                label={emoji}
+                pressed={myReaction === emoji}
+                className={cn("text-xl leading-none", myReaction === emoji && "bg-muted")}
+                onClick={run(() => onReact(message, emoji, myReaction))}
+              >
+                {emoji}
+              </ActionButton>
+            ))
+          : messageActions(props, t).map((action) => (
               <ActionButton
-                icon={Copy}
-                label={t("chat.copyMessage")}
-                onClick={run(() => void copyMessage(body, t, mentionNames))}
-              />
-            )}
-            {onToggleStar && (
-              <ActionButton
-                icon={Star}
-                label={starred ? t("chat.star.remove") : t("chat.star.add")}
-                pressed={starred}
-                className={starred ? "text-brand" : undefined}
-                iconClassName={starred ? "fill-current" : undefined}
-                onClick={run(() => onToggleStar(message, starred))}
-              />
-            )}
-            {onForward && message.kind === "text" && (
-              <ActionButton
-                icon={Forward}
-                label={t("chat.forward.action")}
-                onClick={run(() => onForward(message))}
-              />
-            )}
-            {editable && (
-              <ActionButton
-                icon={Pencil}
-                label={t("chat.editMessage")}
-                onClick={run(() => onEdit(message))}
-              />
-            )}
-            {mine && (
-              <ActionButton
-                icon={Trash2}
-                label={t("chat.deleteMessage")}
-                className="text-destructive"
-                onClick={run(() => onDelete(message))}
-              />
-            )}
-            {!mine && onReport && (
-              <ActionButton
-                icon={Flag}
-                label={t("chat.reportMessage")}
-                onClick={run(() => onReport(message))}
-              />
-            )}
-          </>
-        )}
+                key={action.id}
+                label={action.label}
+                pressed={action.pressed}
+                className={cn(
+                  action.pressed && "text-brand",
+                  action.destructive && "text-destructive",
+                )}
+                onClick={run(action.run)}
+              >
+                <action.icon
+                  className={cn("h-5 w-5", action.pressed && "fill-current")}
+                  aria-hidden
+                />
+              </ActionButton>
+            ))}
       </div>
     </div>
   );

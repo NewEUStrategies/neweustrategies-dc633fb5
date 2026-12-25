@@ -98,11 +98,11 @@ export function SaveArticleButton({
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50",
         variant === "icon"
           ? cn(
-              "h-7 w-7 rounded-md",
+              "h-7 w-7 rounded-[6px]",
               isSaved ? "text-brand" : "text-foreground hover:text-brand hover:bg-muted",
             )
           : cn(
-              "cms-widget-label h-11 w-full gap-1.5 rounded-[5px] font-semibold tracking-tight",
+              "cms-widget-label h-11 w-full gap-1.5 rounded-[6px] font-semibold tracking-tight",
               isSaved
                 ? "border border-brand/40 bg-brand/10 text-brand"
                 : "border border-border bg-background text-foreground hover:bg-muted",

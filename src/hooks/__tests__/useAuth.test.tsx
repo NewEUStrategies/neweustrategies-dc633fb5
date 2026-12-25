@@ -38,7 +38,13 @@ const h = vi.hoisted(() => ({
   touches: 0,
   getSessionCalls: 0,
   subscribeCalls: 0,
+  cleanUp: vi.fn<(uid: string) => Promise<void>>(),
+  /** Zapisy na „gdy strona się uspokoi": tak wczytuje się moduł porządków. */
+  whenQuiet: vi.fn<(callback: () => void) => () => void>(),
 }));
+
+vi.mock("@/lib/performance/interactionOrQuiet", () => ({ onInteractionOrQuiet: h.whenQuiet }));
+vi.mock("@/lib/auth/signOutCleanup", () => ({ cleanUpBeforeSignOut: h.cleanUp }));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { markSupabaseClientCreated } = await import("@/integrations/supabase/sessionHint");
@@ -117,6 +123,8 @@ import {
   useAuth,
   useRequiredTenant,
 } from "@/hooks/useAuth";
+import { SIGN_OUT_STEP_LIMIT_MS } from "@/integrations/supabase/endSession";
+import { activeUserId } from "@/integrations/supabase/activeUser";
 import {
   __resetSupabaseClientRegistryForTests,
   markSupabaseClientCreated,
@@ -201,6 +209,7 @@ beforeEach(() => {
   h.profilePromise = null;
   h.hasAnon.mockReset().mockReturnValue(false);
   h.mergeAnon.mockReset().mockResolvedValue(undefined);
+  h.whenQuiet.mockReset().mockReturnValue(() => {});
   h.settingsMap = {};
   h.settingsShouldReject = false;
   h.throwOnSubscribe = false;
@@ -209,6 +218,7 @@ beforeEach(() => {
   h.touches = 0;
   h.getSessionCalls = 0;
   h.subscribeCalls = 0;
+  h.cleanUp.mockReset().mockResolvedValue(undefined);
   window.localStorage.clear();
   // Domyślnie klient już istnieje (patrz nagłówek pliku).
   __resetSupabaseClientRegistryForTests();
@@ -534,6 +544,85 @@ describe("AuthProvider - signOut()", () => {
     fireEvent.click(screen.getByRole("button", { name: "wyloguj" }));
     await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/"));
     expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuthProvider - porządki przed końcem sesji", () => {
+  async function signIn(uid = "u9") {
+    renderProbe();
+    await act(async () => h.authCb!("SIGNED_IN", makeSession(uid)));
+    await waitFor(() => expect(screen.getByTestId("uid")).toHaveTextContent(uid));
+  }
+  const clickSignOut = () => fireEvent.click(screen.getByRole("button", { name: "wyloguj" }));
+
+  afterEach(() => vi.useRealTimers());
+
+  it("biegną z ważną sesją: baza zamknie dostęp dopiero po nich", async () => {
+    const cleaned = createDeferred<void>();
+    h.cleanUp.mockReturnValue(cleaned.promise);
+    await signIn();
+    clickSignOut();
+    await waitFor(() => expect(h.cleanUp).toHaveBeenCalledWith("u9"));
+    expect(h.signOutMock).not.toHaveBeenCalled();
+
+    await act(async () => cleaned.resolve());
+    await waitFor(() => expect(h.signOutMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("REGRESJA: ich moduł czeka w pamięci, bo wylogowanie bez sieci już by go nie pobrało", async () => {
+    renderProbe();
+    await act(async () => h.authCb!("INITIAL_SESSION", null));
+    expect(h.whenQuiet).not.toHaveBeenCalled();
+    await act(async () => h.authCb!("SIGNED_IN", makeSession("u9")));
+    expect(h.whenQuiet).toHaveBeenCalledTimes(1);
+  });
+
+  it("nie zatrzymują wylogowania dłużej niż dwie sekundy", async () => {
+    h.cleanUp.mockReturnValue(new Promise(() => {}));
+    await signIn();
+    vi.useFakeTimers();
+    clickSignOut();
+    await act(() => vi.advanceTimersByTimeAsync(SIGN_OUT_STEP_LIMIT_MS - 1));
+    expect(h.cleanUp).toHaveBeenCalledTimes(1);
+    expect(h.signOutMock).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("ich błąd nie zatrzymuje wylogowania", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.cleanUp.mockRejectedValue(new Error("offline"));
+    await signIn();
+    clickSignOut();
+    await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/"));
+    expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["serwer nie przyjął wylogowania", async () => ({ error: new Error("Failed to fetch") })],
+    ["sieć rzuciła błędem", async () => Promise.reject(new Error("offline"))],
+    ["sieć nie odpowiada", () => new Promise(() => {})],
+  ])("%s: sesja i tak znika z tej przeglądarki", async (_, answer) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.signOutMock.mockImplementation(answer);
+    await signIn();
+    localStorage.setItem("sb-test-auth-token", "sesja");
+    localStorage.setItem("theme", "dark");
+    vi.useFakeTimers();
+    clickSignOut();
+    await act(() => vi.advanceTimersByTimeAsync(2 * SIGN_OUT_STEP_LIMIT_MS));
+    expect(h.signOutMock.mock.calls).toEqual([[], [{ scope: "local" }]]);
+    expect(Object.keys(localStorage)).toEqual(["theme"]);
+    expect(window.location.assign).toHaveBeenCalledWith("/");
+    localStorage.clear();
+  });
+
+  it("wygasła sesja ich nie uruchamia: szkice czekają na ponowne logowanie", async () => {
+    await signIn();
+    await act(async () => h.authCb!("SIGNED_OUT", null));
+    await waitFor(() => expect(screen.getByTestId("uid")).toHaveTextContent("anon"));
+    expect(h.cleanUp).not.toHaveBeenCalled();
+    expect(activeUserId()).toBeNull();
   });
 });
 

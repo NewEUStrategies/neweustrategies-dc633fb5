@@ -8,11 +8,12 @@ import type { ExpertRequestQuota } from "@/lib/chat/useExpertRequests";
 
 const h = vi.hoisted(() => ({
   user: { id: "me" } as { id: string } | null,
-  modules: { expert_requests_enabled: true },
+  modules: { chat_enabled: true, expert_requests_enabled: true },
   quota: {
     data: undefined as ExpertRequestQuota | undefined,
     isPending: false,
   },
+  blocks: { data: new Set<string>() as ReadonlySet<string> | undefined, isPending: false },
   openDialog: vi.fn(),
 }));
 
@@ -36,6 +37,8 @@ vi.mock("@/lib/community/useCommunityModules", () => ({
 vi.mock("@/lib/chat/useExpertRequests", () => ({
   useMyExpertRequestQuota: () => h.quota,
 }));
+
+vi.mock("@/lib/chat/useBlocks", () => ({ useMyBlocks: () => h.blocks }));
 
 vi.mock("@/lib/chat/expertRequestDialogBus", () => ({
   openExpertRequestDialog: (...args: unknown[]) => h.openDialog(...args),
@@ -62,8 +65,9 @@ function quotaFor(overrides: Partial<ExpertRequestQuota>): ExpertRequestQuota {
 
 beforeEach(() => {
   h.user = { id: "me" };
-  h.modules = { expert_requests_enabled: true };
+  h.modules = { chat_enabled: true, expert_requests_enabled: true };
   h.quota = { data: undefined, isPending: false };
+  h.blocks = { data: new Set(), isPending: false };
   h.openDialog.mockClear();
 });
 
@@ -81,8 +85,14 @@ describe("ExpertRequestButton - macierz", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("globalna bramka wylaczona (tenant): nic sie nie renderuje", () => {
-    h.modules = { expert_requests_enabled: false };
+  it.each([
+    ["zapytania", { chat_enabled: true, expert_requests_enabled: false }],
+    [
+      "czat, ktory otwiera przyjete zapytanie",
+      { chat_enabled: false, expert_requests_enabled: true },
+    ],
+  ])("tenant wylaczyl %s: nic sie nie renderuje", (_, modules) => {
+    h.modules = modules;
     h.quota = { data: quotaFor({ quota: 5, remaining: 3 }), isPending: false };
     const { container } = renderButton();
     expect(container).toBeEmptyDOMElement();
@@ -95,6 +105,26 @@ describe("ExpertRequestButton - macierz", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-hidden");
     expect(h.openDialog).not.toHaveBeenCalled();
+  });
+
+  it("ekspert zablokowany przeze mnie: nic sie nie renderuje", () => {
+    h.quota = { data: quotaFor({ quota: 3, remaining: 2 }), isPending: false };
+    h.blocks = { data: new Set(["expert-1"]), isPending: false };
+    expect(renderButton().container).toBeEmptyDOMElement();
+  });
+
+  it("lista blokad w drodze: placeholder zamiast przycisku, ktory zaraz zniknie", () => {
+    h.quota = { data: quotaFor({ quota: 3, remaining: 2 }), isPending: false };
+    h.blocks = { data: undefined, isPending: true };
+    renderButton();
+    expect(screen.getByRole("button", { hidden: true })).toBeDisabled();
+  });
+
+  it("nieudany odczyt blokad nie zabiera przycisku", () => {
+    h.quota = { data: quotaFor({ quota: 3, remaining: 2 }), isPending: false };
+    h.blocks = { data: undefined, isPending: false };
+    renderButton();
+    expect(screen.getByRole("button", { name: /expertRequest.cta/ })).toBeEnabled();
   });
 
   it("tier free/essential (brak puli, quota=0): przycisk niewidoczny (quota.direct=false, quota=0 -> chowa sie? nie - brak allowance ale wciaz widoczny bez licznika)", () => {
@@ -130,13 +160,17 @@ describe("ExpertRequestButton - macierz", () => {
     expect(h.openDialog).toHaveBeenCalledTimes(1);
   });
 
-  it("tier vip/ekspert (direct=true): CTA znika - pisza wprost, bez zapytania", () => {
+  // Ekspert moze nie przyjmowac nowych rozmow - wtedy "Napisz" konczy sie odmowa
+  // i zapytanie jest jedyna droga, takze miedzy osobami w sieci.
+  it("plan z pisaniem do ekspertow wprost (direct=true): przycisk zostaje, bez licznika", () => {
     h.quota = {
-      data: quotaFor({ quota: 0, remaining: 0, direct: true, unlimited: true }),
+      data: quotaFor({ quota: 100000, remaining: 100000, direct: true, unlimited: true }),
       isPending: false,
     };
-    const { container } = renderButton();
-    expect(container).toBeEmptyDOMElement();
+    renderButton();
+    const button = screen.getByRole("button", { name: /expertRequest.cta/ });
+    expect(button).toBeEnabled();
+    expect(button.textContent).not.toMatch(/\d/);
   });
 
   it("pula nieograniczona (unlimited, ponizej progu direct): brak licznika, klikalny", () => {

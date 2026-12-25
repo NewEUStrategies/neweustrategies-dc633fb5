@@ -39,6 +39,7 @@ import {
   overlaySearchQueryOptions,
   type OverlayTab,
 } from "@/lib/search/overlayTabs";
+import { revealRow } from "@/lib/search/revealRow";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFocusTrap } from "@/lib/a11y/useFocusTrap";
 import { trackSearch } from "@/lib/analytics/track";
@@ -82,6 +83,12 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
   const listboxId = useId();
   useFocusTrap(panelRef, open && mode !== "dropdown");
   const optionId = (i: number): string => `${listboxId}-opt-${i}`;
+  // Lista podąża za strzałkami, ale nie za myszą: wiersz uciekałby spod wskaźnika.
+  const byKey = useRef(false);
+  useEffect(() => {
+    if (byKey.current) revealRow(`${listboxId}-opt-${active}`);
+    byKey.current = false;
+  }, [active, listboxId]);
 
   const selectAndClose = (query: string) => {
     addRecentSearch(query);
@@ -166,9 +173,11 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowDown") {
         e.preventDefault();
+        byKey.current = true;
         setActive((i) => Math.min(i + 1, Math.max(0, tabResults.length - 1)));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
+        byKey.current = true;
         setActive((i) => Math.max(i - 1, 0));
       } else if (e.key === "Enter") {
         const r = tabResults[active];
@@ -273,6 +282,7 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
           </div>
           <div
             id={listboxId}
+            data-search-results=""
             role="listbox"
             aria-label={t("searchOverlay.resultsLabel") as string}
             className={`overflow-y-auto py-1 ${mode === "dropdown" ? "max-h-[60vh]" : "max-h-[52vh]"}`}
@@ -325,8 +335,9 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
           </div>
           <ul role="list">
             {recent.map((term) => (
-              <li key={term} role="presentation">
+              <li key={term}>
                 <SuggestRow
+                  plain
                   href={`/search?q=${encodeURIComponent(term)}`}
                   label={term}
                   icon={Clock}
@@ -392,10 +403,8 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
             type="button"
             title={hint[lang]}
             aria-label={`${label[lang]}: ${hint[lang]}`}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              insertOperator(insert, caret);
-            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertOperator(insert, caret)}
             style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
             className="inline-flex shrink-0 items-center rounded-[6px] border border-border/60 bg-background px-1.5 py-0.5 !text-[10px] !leading-[14px] font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)] sm:px-1 sm:py-px sm:!text-[9px] sm:!leading-[12px]"
           >
@@ -542,7 +551,7 @@ function SearchBar({
       {q && !loading && (
         <button
           onClick={() => setQ("")}
-          className="rounded px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground sm:px-1.5 sm:py-0.5 sm:text-[10px]"
+          className="rounded-[6px] px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground sm:px-1.5 sm:py-0.5 sm:text-[10px]"
         >
           {t("searchOverlay.clear") as string}
         </button>
@@ -550,7 +559,7 @@ function SearchBar({
       <button
         onClick={onClose}
         aria-label={t("searchOverlay.close") as string}
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground sm:h-7 sm:w-7 pointer-coarse:h-9 pointer-coarse:w-9"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition hover:bg-muted hover:text-foreground sm:h-7 sm:w-7 pointer-coarse:h-9 pointer-coarse:w-9"
       >
         <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
       </button>

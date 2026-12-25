@@ -8,6 +8,7 @@ import { trackFormConversion } from "@/lib/analytics/conversions";
 // Limity wspólne z walidatorem server fn - formularz nie przyjmuje więcej,
 // niż serwer zapisze (inaczej długi tekst kończył się ogólnym błędem).
 import { CONTACT_FIELD_LIMITS } from "@/lib/forms/contactLimits";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 
 type Lang = "pl" | "en";
 
@@ -23,6 +24,8 @@ interface ContactFormProps {
   successMessage?: string;
   lang?: Lang;
   cls?: string;
+  /** Stałe id bloku - po nim automatyzacje rozpoznają formularz. */
+  formId?: string;
 }
 
 const CONTACT_L = {
@@ -64,6 +67,7 @@ export function ContactFormView({
   successMessage,
   lang = "pl",
   cls,
+  formId,
 }: ContactFormProps) {
   const t = CONTACT_L[lang];
   const submit = useServerFn(submitContactMessage);
@@ -72,7 +76,7 @@ export function ContactFormView({
   const [phone, setPhone] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [consent, setConsent] = useState(!requireConsent);
+  const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "err">("idle");
   const [errMsg, setErrMsg] = useState("");
 
@@ -96,7 +100,10 @@ export function ContactFormView({
           phone: phone.trim() || undefined,
           subject: subject.trim() || undefined,
           message: message.trim(),
-          consent,
+          // Bez pola zgody nikt jej nie udzielił - rejestr dostaje `false`.
+          consent: requireConsent && consent,
+          optionalFields: requireConsent ? undefined : ["consent"],
+          formId,
           lang,
           source: typeof window !== "undefined" ? window.location.pathname : undefined,
           pageUrl: typeof window !== "undefined" ? window.location.href : undefined,
@@ -113,7 +120,7 @@ export function ContactFormView({
       setPhone("");
       setSubject("");
       setMessage("");
-      if (requireConsent) setConsent(false);
+      setConsent(false);
     } catch {
       setStatus("err");
       setErrMsg(t.error);
@@ -121,22 +128,26 @@ export function ContactFormView({
   };
 
   const success = successMessage || t.success;
+  // Trzecie pole zajmuje cały wiersz zamiast zostawiać obok siebie puste miejsce.
+  const lone = showPhone !== showSubject ? "col-span-full" : "";
 
   return (
     <div className={`rounded-2xl border border-border bg-card p-6 ${cls ?? ""}`}>
       {title ? (
         <h2 className="font-serif text-xl md:text-2xl font-bold text-foreground">{title}</h2>
       ) : null}
-      {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      {description ? (
+        <p className="mt-1 text-sm text-muted-foreground whitespace-pre-line">{description}</p>
+      ) : null}
       <form onSubmit={onSubmit} className="mt-4 space-y-3">
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3" {...tileGrid(2, 160)}>
           <label className="block text-xs text-muted-foreground">
             {t.name}
             <input
               required
               autoComplete="name"
               maxLength={CONTACT_FIELD_LIMITS.name}
-              className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2 h-10"
+              className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -148,30 +159,30 @@ export function ContactFormView({
               type="email"
               autoComplete="email"
               maxLength={CONTACT_FIELD_LIMITS.email}
-              className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2 h-10"
+              className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
           {showPhone ? (
-            <label className="block text-xs text-muted-foreground">
+            <label className={`block text-xs text-muted-foreground ${lone}`}>
               {t.phone}
               <input
                 type="tel"
                 autoComplete="tel"
                 maxLength={CONTACT_FIELD_LIMITS.phone}
-                className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2 h-10"
+                className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
               />
             </label>
           ) : null}
           {showSubject ? (
-            <label className="block text-xs text-muted-foreground">
+            <label className={`block text-xs text-muted-foreground ${lone}`}>
               {t.subject}
               <input
                 maxLength={CONTACT_FIELD_LIMITS.subject}
-                className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2 h-10"
+                className="mt-1 w-full text-sm bg-background border border-border rounded px-3 py-2"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
               />

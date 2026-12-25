@@ -781,7 +781,7 @@ function LeadsTab({ L }: { L: typeof PL }) {
             onChange={(e) => setSearch(e.target.value)}
             aria-label={L.search}
             placeholder={L.search}
-            className="pl-8 h-8 text-[13px]"
+            className="pl-8 text-[13px]"
           />
         </div>
         <LeadColumnManager lang={lang} active={config.columns} onChange={setColumns} />
@@ -800,15 +800,15 @@ function LeadsTab({ L }: { L: typeof PL }) {
             />
             Live
           </span>
-          <Button variant="outline" size="sm" onClick={() => q.refetch()}>
+          <Button variant="outline" onClick={() => q.refetch()}>
             <RefreshCw className="w-3.5 h-3.5 mr-1" />
             {L.refresh}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
             <Upload className="w-3.5 h-3.5 mr-1" />
             {L.importCsv}
           </Button>
-          <Button variant="outline" size="sm" onClick={onExport}>
+          <Button variant="outline" onClick={onExport}>
             <Download className="w-3.5 h-3.5 mr-1" />
             {L.export}
           </Button>
@@ -816,7 +816,6 @@ function LeadsTab({ L }: { L: typeof PL }) {
           <AssignUnassignedTasksButton />
           <Button
             variant="outline"
-            size="sm"
             onClick={async () => {
               const { data, error } = await supabase.rpc("crm_backfill_all_leads");
               if (error) {
@@ -935,7 +934,7 @@ function LeadsTab({ L }: { L: typeof PL }) {
                     <button
                       type="button"
                       onClick={() => setOpenId(l.id)}
-                      className="inline-grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="inline-grid h-6 w-6 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
                       aria-label={lang === "pl" ? "Szybki podgląd" : "Quick preview"}
                       title={lang === "pl" ? "Szybki podgląd" : "Quick preview"}
                     >
@@ -979,7 +978,7 @@ function LeadsTab({ L }: { L: typeof PL }) {
                   key={s}
                   type="button"
                   onClick={() => bulkUpdate.mutate({ stage: s })}
-                  className="flex items-center justify-between rounded px-2 py-1.5 text-left text-[12px] hover:bg-muted"
+                  className="flex items-center justify-between rounded-[6px] px-2 py-1.5 text-left text-[12px] hover:bg-muted"
                 >
                   <span>{L.stage[s]}</span>
                   <StageBadge stage={s} L={L} />
@@ -1025,12 +1024,12 @@ function LeadsTab({ L }: { L: typeof PL }) {
               <Input
                 name="add"
                 placeholder={lang === "pl" ? "Dodaj" : "Add"}
-                className="h-8 text-[12px]"
+                className="text-[12px]"
               />
               <Input
                 name="remove"
                 placeholder={lang === "pl" ? "Usuń" : "Remove"}
-                className="h-8 text-[12px]"
+                className="text-[12px]"
               />
               <Button type="submit" size="sm" className="h-7 w-full text-[11px]">
                 {lang === "pl" ? "Zastosuj" : "Apply"}
@@ -1247,7 +1246,7 @@ function StageBadge({ stage, L }: { stage: Stage; L: typeof PL }) {
   };
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${map[stage]}`}
+      className={`inline-flex items-center px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium ${map[stage]}`}
     >
       {L.stage[stage]}
     </span>
@@ -1732,27 +1731,19 @@ function OverviewForm({
   return (
     <div className="grid grid-cols-2 gap-2">
       <Field label={L.detail.firstName}>
-        <Input
-          value={first}
-          onChange={(e) => setFirst(e.target.value)}
-          className="h-8 text-[13px]"
-        />
+        <Input value={first} onChange={(e) => setFirst(e.target.value)} className="text-[13px]" />
       </Field>
       <Field label={L.detail.lastName}>
-        <Input value={last} onChange={(e) => setLast(e.target.value)} className="h-8 text-[13px]" />
+        <Input value={last} onChange={(e) => setLast(e.target.value)} className="text-[13px]" />
       </Field>
       <Field label={L.detail.phone}>
-        <Input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          className="h-8 text-[13px]"
-        />
+        <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="text-[13px]" />
       </Field>
       <Field label={L.detail.company}>
         <Input
           value={company}
           onChange={(e) => setCompany(e.target.value)}
-          className="h-8 text-[13px]"
+          className="text-[13px]"
         />
       </Field>
       <Field label={L.detail.stage}>
@@ -1772,11 +1763,7 @@ function OverviewForm({
       <Field label={L.detail.tags}>
         <div className="flex items-center gap-1">
           <TagIcon className="w-3 h-3 text-muted-foreground" />
-          <Input
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            className="h-8 text-[13px]"
-          />
+          <Input value={tags} onChange={(e) => setTags(e.target.value)} className="text-[13px]" />
         </div>
       </Field>
       <div className="col-span-2 flex justify-end pt-1">

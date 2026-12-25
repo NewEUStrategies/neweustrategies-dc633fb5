@@ -154,7 +154,7 @@ function WidgetView(
               <li key={tag.slug}>
                 <a
                   href={`/tag/${tag.slug}`}
-                  className="cms-widget-label inline-flex items-center px-2 py-1 rounded-[5px] border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition"
+                  className="cms-widget-label inline-flex items-center px-2 py-1 rounded-[6px] border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition"
                 >
                   #{tag.name}
                 </a>

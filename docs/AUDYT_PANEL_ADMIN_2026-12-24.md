@@ -52,21 +52,26 @@ Wzory układu z 21st.dev, bez przejmowania ich stylu: [Collapsible](https://21st
 
 ## Wdrożenie
 
-Baza musi dostać migracje **przed** kodem. Wpisy dziennika: idx 454-489 (`0454_crm_policies_tenant_scope` … `0489_coupon_valid_until_whole_last_day`), jednym wyzwalaczem według `docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
+Baza musi dostać migracje **przed** kodem. Wpisy dziennika: idx 465-499 (`0465_crm_policies_tenant_scope` … `0499_coupon_valid_until_whole_last_day`), jednym wyzwalaczem według `docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
+
+Numery przesunęły się po scaleniu PR #567 i #569 (wcześniej 454-489). Jeśli ich migracje (454-464) nie są jeszcze wdrożone, ten sam wyzwalacz wykona je najpierw.
 
 Kupon założony starym panelem po migracji, a przed publikacją kodu, nadal zgaśnie na początku ostatniego dnia. Kopie kuponów wysłane wcześniej do Stripe zachowują starą datę.
 
 ## Weryfikacja
 
-| Sprawdzenie                                    | Wynik                                                                                                    |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 215 ekranów, komputer i telefon, jasny motyw   | Bez błędów strony, surowych kluczy i wylewającej się treści                                              |
-| 215 ekranów, komputer, ciemny motyw            | Bez błędów strony, surowych kluczy i wylewającej się treści                                              |
-| Role redaktora i autora, 90 ekranów na rolę    | Ekran spoza uprawnień mówi, kto ma dostęp; reszta działa                                                 |
-| Testy plików zależnych od zmian                | Przechodzą (1210 plików). Pełnego zestawu repozytorium nie uruchomiono w jednym przebiegu                |
-| Kontrola typów i ESLint na zmienionych plikach | Bez błędów                                                                                               |
-| Testy bazy (pgTAP), 327 plików                 | 323 przechodzą; 4 oblewają tak samo na bazie bez tych migracji, bo brakuje tu `pg_net` i `plpgsql_check` |
-| 18 statycznych kontroli bazy i migracji        | Przechodzą                                                                                               |
+| Sprawdzenie                                                                                                        | Wynik                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| 215 ekranów, komputer i telefon, jasny motyw                                                                       | Bez błędów strony, surowych kluczy i wylewającej się treści                                              |
+| 215 ekranów, komputer, ciemny motyw                                                                                | Bez błędów strony, surowych kluczy i wylewającej się treści                                              |
+| Role redaktora i autora, 90 ekranów na rolę                                                                        | Ekran spoza uprawnień mówi, kto ma dostęp; reszta działa                                                 |
+| Testy plików zależnych od zmian                                                                                    | Przechodzą (1210 plików). Pełnego zestawu repozytorium nie uruchomiono w jednym przebiegu                |
+| Kontrola typów i ESLint na zmienionych plikach                                                                     | Bez błędów                                                                                               |
+| Testy bazy (pgTAP), 327 plików                                                                                     | 323 przechodzą; 4 oblewają tak samo na bazie bez tych migracji, bo brakuje tu `pg_net` i `plpgsql_check` |
+| Po scaleniu z PR #567 i #569: 1116 plików testów, 215 ekranów (każdy raz: komputer albo telefon), 335 plików pgTAP | Przechodzą poza 4 plikami pgTAP z wiersza wyżej                                                          |
+| 18 statycznych kontroli bazy i migracji                                                                            | Przechodzą                                                                                               |
+
+Budżet paczki jest przekroczony: `overall` 5739,3 KB przy limicie 5700 KB i `css` 104,4 KB przy limicie 104 KB (sam `main` ma 5688,9 KB). Podniesienie progu jest decyzją właściciela.
 
 GitHub Actions kończy każde zadanie bez uruchomienia, bo budżet organizacji jest wyczerpany. Wyniki pochodzą więc z lokalnego środowiska i nie mają niezależnego potwierdzenia.
 
@@ -83,7 +88,7 @@ GitHub Actions kończy każde zadanie bez uruchomienia, bo budżet organizacji j
 ## Decyzje podjęte (2026-12-24)
 
 - **Cena biletu:** redaktor może zmieniać cenę, link do spotkania i tryb zapisów. Baza na to pozwala i pilnuje tego test. Studio wydarzenia otwiera tylko administrator, więc redaktor ma na liście wydarzeń osobne okno „Cena i zapisy” z tymi polami (przy rejestracji zewnętrznej także z jej adresem). Okno nie nadpisuje zmian, które ktoś zapisał w międzyczasie.
-- **Kupony:** istniejące kody z samą datą działają do końca ostatniego dnia (wpis 0489). Kody biletowe z godziną zostają bez zmian.
+- **Kupony:** istniejące kody z samą datą działają do końca ostatniego dnia (wpis 0499). Kody biletowe z godziną zostają bez zmian.
 - **Ustawienia bez efektu:** usunięte z panelu, a zapisane wartości zostają w bazie. Zniknęły: ikona, logo i adres strony, e-mail administratora, język, strefa, formaty daty i czasu oraz pierwszy dzień tygodnia; w opcjach motywu układ nagłówka, menu główne, wyszukiwarka, nagłówek mobilny, przyciski logowania, logo organizacji, zakładki, domyślny rozmiar przycisku i etykieta nad polem. Pole „Logo wydawcy” w SEO pokazuje teraz tylko to, czego używa strona.
 
 ## Decyzje do podjęcia

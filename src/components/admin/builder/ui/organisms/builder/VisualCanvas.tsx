@@ -1,6 +1,8 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuilderDocument, Device, WidgetType } from "@/lib/builder/types";
+import { nodePath } from "@/lib/builder/nodePath";
+import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import { WIDGET_MAP } from "@/lib/builder/registry";
 import { parseGlobalWidgetData, type GlobalWidgetData } from "@/lib/builder/globalWidgets";
 import {
@@ -8,9 +10,14 @@ import {
   BuilderEmptyPickerProvider,
 } from "@/components/builder/organisms/BuilderRenderer";
 import { InlineEditProvider } from "@/components/builder/inlineEditContext";
+import { UsedPostIdsProvider } from "@/lib/builder/usedPostIds";
 import { SectionDropZone } from "./SectionDropZone";
 import { WidgetResizeOverlay } from "./WidgetResizeOverlay";
+import { CANVAS_TOOLS } from "./canvasTools";
+import { canvasNodeAt } from "./canvasNode";
 import type { Selection } from "./types";
+import { useDevicePreviewCss } from "./useDevicePreviewCss";
+import { useRevealSelection } from "./useRevealSelection";
 import { isKnownWidgetType, safeParseBuilderDoc } from "@/lib/builder/schema";
 import { SECTION_STRUCTURE_MIME } from "@/lib/builder/dndMime";
 import "@/lib/i18n-builder";
@@ -136,8 +143,27 @@ export function VisualCanvas({
   onWidgetResize?: (widgetId: string, heightPx: number, device: Device) => void;
 }) {
   const { t } = useTranslation();
+  const label = useBuilderLabel();
   const safeDoc = safeParseBuilderDoc(doc);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  useRevealSelection(rootRef, selection);
+  useDevicePreviewCss(device);
+  // Zakładka kontenera, w której leży zaznaczony element.
+  const path = nodePath(safeDoc, selection.kind, selection.id);
+  const [container, child] = path;
+  const selected = path[path.length - 1];
+  const selectedName =
+    selected?.kind === "widget"
+      ? (label(WIDGET_MAP[selected.node.type]?.label) ?? selected.node.type)
+      : "";
+  const revealSectionId = container?.kind === "section" ? container.node.id : null;
+  const revealTabId =
+    child?.kind === "column" || child?.kind === "inner-section" ? child.node.tabId : undefined;
+  const revealTab = useMemo(
+    () =>
+      revealSectionId && revealTabId ? { sectionId: revealSectionId, tabId: revealTabId } : null,
+    [revealSectionId, revealTabId],
+  );
   const dragRef = useRef<{ kind: "widget" | "section"; id: string } | null>(null);
   const autoScrollSpeedRef = useRef(0);
   const autoScrollRafRef = useRef<number | null>(null);
@@ -175,45 +201,24 @@ export function VisualCanvas({
       e.stopPropagation();
       return;
     }
-    const el = e.target as HTMLElement;
-    const w = el.closest("[data-widget-id]") as HTMLElement | null;
-    if (w?.dataset.widgetId) {
-      const id = w.dataset.widgetId;
-      if (e.shiftKey && onMultiSelectionChange) {
-        onMultiSelectionChange(new Set([id]), "add");
-        setSelection({ kind: null, id: null });
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && onMultiSelectionChange) {
-        onMultiSelectionChange(new Set([id]), "toggle");
-        setSelection({ kind: null, id: null });
-        return;
+    const target = e.target as Element;
+    const node = canvasNodeAt(doc, target);
+    // Puszczenie uchwytu wysokości kończy się kliknięciem w uchwyt, nie w tło.
+    if (!node && target.closest("[data-builder-chrome]")) return;
+    if (node) {
+      if (node.kind === "widget" && onMultiSelectionChange) {
+        const mode = e.shiftKey ? "add" : e.metaKey || e.ctrlKey ? "toggle" : null;
+        if (mode) {
+          onMultiSelectionChange(new Set([node.id]), mode);
+          setSelection({ kind: null, id: null });
+          return;
+        }
       }
       // Regular click clears any active multi-selection so users don't have
       // to hit Escape before editing a single widget.
-      if (multi.size > 0 && onMultiSelectionChange) {
-        onMultiSelectionChange(EMPTY_SET, "replace");
-      }
-      setSelection({ kind: "widget", id });
-      return;
+      if (multi.size > 0) onMultiSelectionChange?.(EMPTY_SET, "replace");
     }
-    const c = el.closest("[data-col-id]") as HTMLElement | null;
-    if (c?.dataset.colId) {
-      if (multi.size > 0 && onMultiSelectionChange) {
-        onMultiSelectionChange(EMPTY_SET, "replace");
-      }
-      setSelection({ kind: "column", id: c.dataset.colId });
-      return;
-    }
-    const s = el.closest("[data-sec-id]") as HTMLElement | null;
-    if (s?.dataset.secId) {
-      if (multi.size > 0 && onMultiSelectionChange) {
-        onMultiSelectionChange(EMPTY_SET, "replace");
-      }
-      setSelection({ kind: "section", id: s.dataset.secId });
-      return;
-    }
-    setSelection({ kind: null, id: null });
+    setSelection(node ?? { kind: null, id: null });
   };
 
   const justMarqueedRef = useRef(false);
@@ -350,6 +355,7 @@ export function VisualCanvas({
     };
   }, []);
 
+  const sectionLabel = t("builder.canvas.section");
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -369,7 +375,8 @@ export function VisualCanvas({
     cols.forEach((c: HTMLElement) => {
       c.classList.toggle(
         "is-selected",
-        c.dataset.colId === selection.id && selection.kind === "column",
+        c.dataset.colId === selection.id &&
+          (selection.kind === "column" || selection.kind === "inner-section"),
       );
     });
     sections.forEach((s: HTMLElement) => {
@@ -493,14 +500,19 @@ export function VisualCanvas({
 
     const onDragStart = (e: DragEvent) => {
       const t = e.target as HTMLElement;
-      const w = t.closest?.("[data-widget-id]") as HTMLElement | null;
-      if (w && w.dataset.widgetId) {
+      const w = t.closest?.("[data-widget-id],[data-drag-widget-id]") as HTMLElement | null;
+      const widgetId = w?.dataset.widgetId ?? w?.dataset.dragWidgetId;
+      if (w && widgetId) {
         e.stopPropagation();
-        dragRef.current = { kind: "widget", id: w.dataset.widgetId };
-        e.dataTransfer?.setData("text/plain", w.dataset.widgetId);
+        dragRef.current = { kind: "widget", id: widgetId };
+        e.dataTransfer?.setData("text/plain", widgetId);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
         const type = w.dataset.debugType as WidgetType | undefined;
-        setDragGhost(e, (type && WIDGET_MAP[type]?.label) || "Widget");
+        // Uchwyt zaznaczenia nie zna typu - nosi za to gotową nazwę widgetu.
+        const name = w.dataset.dragWidgetId
+          ? w.textContent
+          : type && label(WIDGET_MAP[type]?.label);
+        setDragGhost(e, name || "Widget");
         setDragging(true);
         return;
       }
@@ -509,7 +521,7 @@ export function VisualCanvas({
         dragRef.current = { kind: "section", id: s.dataset.secId };
         e.dataTransfer?.setData("text/plain", s.dataset.secId);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-        setDragGhost(e, lang === "pl" ? "Sekcja" : "Section");
+        setDragGhost(e, sectionLabel);
         setDragging(true);
       }
     };
@@ -770,7 +782,8 @@ export function VisualCanvas({
     safeDoc,
     selection,
     multi,
-    lang,
+    label,
+    sectionLabel,
     onMoveWidget,
     onMoveWidgetToColumn,
     onMoveWidgetToSection,
@@ -876,18 +889,19 @@ export function VisualCanvas({
       transition:opacity .12s ease, transform .12s ease;
       cursor:grab;pointer-events:none;
     }
-    [data-visual-canvas] [data-widget-id]:hover::before,
-    [data-visual-canvas] [data-widget-id].is-selected::before{
+    /* Zaznaczony widget ma uchwyt z nazwą w WidgetResizeOverlay. */
+    [data-visual-canvas] [data-widget-id]:hover:not(.is-selected)::before{
       opacity:1;transform:scale(1) translate(0,0);
     }
     [data-visual-canvas] [data-widget-id]:active::before{cursor:grabbing}
     [data-visual-canvas] [data-sec-id]{position:relative}
     /* Plakietka sekcji stoi WEWNĄTRZ jej ramki (jak wstążka testu A/B):
        sekcja ma \`overflow-hidden\` (to samo co na stronie), więc plakietka
-       nad krawędzią była ucinana. Na wierzchu treści i uchwytów widgetów -
-       może je przykrywać, bo widać ją tylko przy najechaniu / zaznaczeniu. */
+       nad krawędzią była ucinana. Przykrywa treść, więc widać ją tylko, gdy
+       kursor wskazuje samą sekcję, a nie widget czy pasek zakładek w środku;
+       zaznaczoną sekcję pokazuje ramka i nagłówek opcji. */
     [data-visual-canvas] [data-sec-id]:not([data-ab-variant])::before{
-      content:${cssText("⋮⋮ " + t("builder.canvas.section"))};
+      content:${cssText("⋮⋮ " + sectionLabel)};
       position:absolute;top:6px;left:8px;z-index:60;
       padding:2px 8px;border-radius:999px;
       background:color-mix(in oklab, var(--brand) 92%, black 8%);
@@ -898,8 +912,7 @@ export function VisualCanvas({
       transition:opacity .12s ease, transform .12s ease;
       cursor:grab;pointer-events:none;
     }
-    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]):hover::before,
-    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]).is-selected::before{
+    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]):hover:not(:has([data-widget-id]:hover, [role="tablist"]:hover))::before{
       opacity:1;transform:translateY(0);
     }
     [data-visual-canvas][data-canvas-dragging="1"] [data-widget-id]::before,
@@ -949,7 +962,7 @@ export function VisualCanvas({
       outline-offset:2px;
     }
     [data-visual-canvas] [data-widget-id][data-widget-global="1"]::after{
-      content:"Globalny";
+      content:${cssText(t("builder.canvas.global"))};
       position:absolute;top:-8px;right:6px;z-index:40;
       padding:1px 6px;border-radius:999px;
       background:#FA9346;color:#1c1917;
@@ -969,8 +982,8 @@ export function VisualCanvas({
       font-size:9px;line-height:1.4;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
       pointer-events:none;
     }
-    [data-visual-canvas] [data-sec-id][data-ab-variant="a"]::before{content:"Test A/B - wariant A"}
-    [data-visual-canvas] [data-sec-id][data-ab-variant="b"]::before{content:"Test A/B - wariant B"}
+    [data-visual-canvas] [data-sec-id][data-ab-variant="a"]::before{content:${cssText(t("builder.canvas.abVariant", { name: "A" }))}}
+    [data-visual-canvas] [data-sec-id][data-ab-variant="b"]::before{content:${cssText(t("builder.canvas.abVariant", { name: "B" }))}}
     /* Section separator becomes prominent during any drag operation */
     [data-visual-canvas][data-canvas-dragging="1"] [data-section-inserter]{
       margin-top:10px;margin-bottom:10px;
@@ -999,6 +1012,9 @@ export function VisualCanvas({
     }
     [data-visual-canvas] a{pointer-events:none}
     [data-visual-canvas] button{pointer-events:none}
+    /* Klik w ramkę (mapa, film, osadzony wpis) nie wychodzi poza nią, więc
+       takiego widgetu nie dałoby się zaznaczyć ani przeciągnąć. */
+    [data-visual-canvas] iframe{pointer-events:none}
     [data-visual-canvas] [data-section-inserter] button,
     [data-visual-canvas] [data-section-inserter] a,
     [data-visual-canvas] [data-builder-chrome],
@@ -1015,22 +1031,6 @@ export function VisualCanvas({
       outline-offset:2px;
       border-radius:3px;
     }
-    [data-visual-canvas] img{max-width:100% !important;}
-    [data-visual-canvas] img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not([data-fill-image]){height:auto;object-fit:contain;}
-    [data-visual-canvas] img[data-fill-image]{width:100%;height:100%;}
-    [data-visual-canvas] video,
-    [data-visual-canvas] iframe,
-    [data-visual-canvas] svg{max-width:100% !important;height:auto;}
-    [data-visual-canvas] *{max-width:100%;min-width:0;}
-    /* Mobile: cap every widget to the column width but DON'T force 100% so inline widgets (logo, lang, buttons) keep intrinsic sizes */
-    [data-visual-canvas][data-device="mobile"] [data-widget-id]{max-width:100% !important;}
-    [data-visual-canvas][data-device="mobile"] [data-widget-id][data-widget-layout="block"]{width:100% !important;}
-    [data-visual-canvas][data-device="mobile"] img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not([data-fill-image]),
-    [data-visual-canvas][data-device="mobile"] svg:not([class*="h-"]){max-width:100% !important;height:auto !important;object-fit:contain !important;}
-    [data-visual-canvas][data-device="mobile"] img[class*="object-cover"],
-    [data-visual-canvas][data-device="mobile"] img[class*="object-fill"]{max-width:100% !important;}
-    [data-visual-canvas][data-device="mobile"] img[data-fill-image]{max-width:100% !important;width:100% !important;height:100% !important;}
-    [data-visual-canvas][data-device="tablet"] [data-widget-id]{max-width:100% !important;}
     /* Divider/spacer have ~2px intrinsic height which makes them un-clickable
        and "invisible" on the canvas. Give them a real hit target + a persistent
        outline in the builder so they don't appear to vanish after blur. */
@@ -1069,6 +1069,7 @@ export function VisualCanvas({
     <div
       data-visual-canvas
       data-device={device}
+      data-preview-device={device === "desktop" ? undefined : device}
       onClickCapture={onClickCapture}
       onPointerDown={onCanvasPointerDown}
       onPointerMove={onCanvasPointerMove}
@@ -1085,6 +1086,7 @@ export function VisualCanvas({
       <style dangerouslySetInnerHTML={{ __html: ringCss }} />
       <div style={frameStyle}>
         <BuilderEmptyPickerProvider
+          revealTab={revealTab}
           box={EmptyContainerPickerBox}
           onPick={(sectionId, tabId, spans) => {
             if (tabId) onInsertSectionToTab?.(sectionId, tabId, spans);
@@ -1120,12 +1122,18 @@ export function VisualCanvas({
                 ))}
               </>
             );
-            return onWidgetContentChange ? (
-              <InlineEditProvider onContentChange={onWidgetContentChange}>
-                {body}
-              </InlineEditProvider>
-            ) : (
-              body
+            // Każda sekcja ma tu własny `BuilderRenderer`, a strona jeden na całość:
+            // wspólny rejestr wpisów daje te same „bez powtórek” co publicznie.
+            return (
+              <UsedPostIdsProvider doc={safeDoc}>
+                {onWidgetContentChange ? (
+                  <InlineEditProvider onContentChange={onWidgetContentChange} tools={CANVAS_TOOLS}>
+                    {body}
+                  </InlineEditProvider>
+                ) : (
+                  body
+                )}
+              </UsedPostIdsProvider>
             );
           })()}
         </BuilderEmptyPickerProvider>
@@ -1152,6 +1160,7 @@ export function VisualCanvas({
         <WidgetResizeOverlay
           containerRef={rootRef}
           widgetId={selection.kind === "widget" ? selection.id : null}
+          name={selectedName}
           device={device}
           onResize={onWidgetResize}
         />

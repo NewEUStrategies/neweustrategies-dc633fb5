@@ -171,7 +171,7 @@ export function addCalendarMonthsUtc(from: Date, months: number): Date {
   );
 }
 
-/** Wiersz `admin_members_directory` (kształt ustala migracja 20261224103400). */
+/** Wiersz `admin_members_directory` (kształt ustala migracja 20261225103400). */
 interface DirectoryRpcRow {
   user_id: string;
   email: string | null;

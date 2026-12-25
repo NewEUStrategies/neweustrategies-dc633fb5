@@ -61,7 +61,7 @@ export function LivePreviewStage({
             }}
           >
             <span
-              className="absolute left-3 top-3 rounded-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
+              className="absolute left-3 top-3 rounded-[6px] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
               style={{ background: "rgba(0,0,0,.65)", color: "#fff" }}
             >
               {copy.category}
@@ -282,7 +282,7 @@ export function LivePreviewStage({
               }}
             />
             <span
-              className="absolute left-4 top-4 rounded-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
+              className="absolute left-4 top-4 rounded-[6px] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
               style={{ background: "rgba(0,0,0,.65)", color: "#fff" }}
             >
               {copy.overlayCategory}

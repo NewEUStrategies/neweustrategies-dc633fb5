@@ -28,6 +28,8 @@ export const memberProfileSchema = z.object({
   verified: z.boolean(),
   is_self: z.boolean(),
   is_author: z.boolean(),
+  /** Do tej osoby dociera się przez „Zapytanie do eksperta" i przyjmuje ona zapytania. */
+  by_request: z.boolean(),
 });
 
 export type MemberProfile = z.infer<typeof memberProfileSchema>;

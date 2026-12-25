@@ -687,7 +687,7 @@ function threadRow(overrides: Partial<ThreadRow> = {}): ThreadRow {
     title: "Ceny energii w pakiecie zimowym",
     body: "Treść postu otwierającego.",
     kind: "discussion",
-    status: "published",
+    status: "open",
     topic: "energy",
     icon: null,
     anchor_type: null,
@@ -1525,7 +1525,12 @@ describe("strona wątku - sondaż tylko przy wątku `poll` Z ankietą", () => {
     h.user = { id: CLUB_IDS.me };
     await mount();
     await waitFor(() => expect(screen.getByTestId("poll")).toBeTruthy());
-    expect(h.props.poll).toMatchObject({ pollId: "poll-1", lang: "pl", userId: CLUB_IDS.me });
+    expect(h.props.poll).toMatchObject({
+      pollId: "poll-1",
+      lang: "pl",
+      userId: CLUB_IDS.me,
+      canVote: true,
+    });
   });
 
   it("gość dostaje sondaż BEZ tożsamości - anti-anchoring nie ma wtedy kogo pamiętać", async () => {
@@ -1534,6 +1539,13 @@ describe("strona wątku - sondaż tylko przy wątku `poll` Z ankietą", () => {
     await mount();
     await waitFor(() => expect(screen.getByTestId("poll")).toBeTruthy());
     expect(h.props.poll.userId).toBeNull();
+  });
+
+  it("prawo głosu w sondażu to prawo odpowiedzi w wątku", async () => {
+    h.thread = threadRow({ kind: "poll", poll_id: "poll-1", can_reply: false });
+    await mount();
+    await waitFor(() => expect(screen.getByTestId("poll")).toBeTruthy());
+    expect(h.props.poll.canVote).toBe(false);
   });
 
   it("wątek `poll` BEZ ankiety nie rysuje sondażu - kolumna `poll_id` jest tu autorytetem", async () => {
@@ -1598,8 +1610,12 @@ describe("strona wątku - panel ekspertów", () => {
     expect(h.props.experts).toMatchObject({ threadId: CLUB_IDS.thread, canAsk: true });
   });
 
-  it("wątek bez prawa odpowiedzi nie pozwala prosić o zdanie", async () => {
-    h.thread = threadRow({ can_reply: false });
+  it.each<[string, Partial<ThreadRow>]>([
+    ["bez prawa odpowiedzi", { can_reply: false }],
+    ["zablokowany", { locked_at: CLUB_BASE_ISO }],
+    ["czekający na akceptację", { status: "pending" }],
+  ])("wątek %s nie pozwala prosić o zdanie", async (_name, thread) => {
+    h.thread = threadRow(thread);
     await mount();
     await waitFor(() => expect(screen.getByTestId("experts")).toBeTruthy());
     expect(h.props.experts.canAsk).toBe(false);

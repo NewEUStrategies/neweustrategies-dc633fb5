@@ -120,6 +120,13 @@ export function subscribeToTable(
   };
 }
 
+/** Ile kanałów tabeli nasłuchuje. Wzrost = kanał właśnie się połączył albo wrócił. */
+export function joinedTableChannels(table: string): number {
+  return [...entries.values()].filter(
+    (entry) => entry.table === table && entry.status === "SUBSCRIBED",
+  ).length;
+}
+
 /**
  * Czy któryś żywy kanał tabeli jest przerwany (błąd, przekroczony czas,
  * zamknięcie po stronie serwera). Kanał, który jeszcze się łączy, nie jest

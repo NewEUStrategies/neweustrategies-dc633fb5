@@ -44,8 +44,11 @@ export type JsonValue =
  * braku. Art. 15 ust. 3 RODO mówi o kopii danych, nie o pierwszych dwóch
  * tysiącach, więc brak tej informacji był defektem kompletności - a nie
  * szczegółem implementacyjnym.
+ *
+ * v4 (2026-12-23): uczestnicy rozmów (`chat_conversation_members`), pełna lista
+ * plików wiadomości i daty ich usunięcia.
  */
-export const PERSONAL_DATA_EXPORT_FORMAT = "nes.personal-data-export.v3" as const;
+export const PERSONAL_DATA_EXPORT_FORMAT = "nes.personal-data-export.v4" as const;
 
 /** Sufit wierszy sekcji strumieniowej - eksport ma być plikiem, nie zrzutem bazy. */
 export const EXPORT_ROW_LIMIT = 2000;
@@ -53,6 +56,8 @@ export const EXPORT_ROW_LIMIT = 2000;
 export const EXPORT_MESSAGE_LIMIT = 5000;
 /** Lista odwiedzających profil jest zawężona mocniej - to dane o INNYCH osobach. */
 export const EXPORT_PROFILE_VIEWERS_LIMIT = 200;
+/** Sufit w ciele RPC `list_my_expert_requests` - osobno dla każdej skrzynki. */
+export const EXPORT_EXPERT_REQUESTS_LIMIT = 200;
 
 /**
  * Sekcje z sufitem wierszy i jego wysokość.
@@ -72,7 +77,11 @@ export const EXPORT_SECTION_LIMITS: Readonly<Record<string, number>> = Object.fr
   reading_history: EXPORT_ROW_LIMIT,
   comments: EXPORT_ROW_LIMIT,
   chat_conversations: EXPORT_ROW_LIMIT,
+  chat_participation: EXPORT_ROW_LIMIT,
+  chat_conversation_members: EXPORT_ROW_LIMIT,
   chat_messages_sent: EXPORT_MESSAGE_LIMIT,
+  expert_requests_sent: EXPORT_EXPERT_REQUESTS_LIMIT,
+  expert_requests_received: EXPORT_EXPERT_REQUESTS_LIMIT,
   notifications: EXPORT_ROW_LIMIT,
   invitations_sent: EXPORT_ROW_LIMIT,
   // Zgłoszenia złożone: sufit w RPC (`user_reports_export_my_data`, p_limit) -
@@ -151,10 +160,11 @@ export const EXPORT_SECTION_GROUPS = {
     "profile_viewers",
     "profile_view_stats",
   ],
-  /** Czat: metadane rozmów, własne wiadomości, ustawienia par. */
+  /** Czat: metadane rozmów i ich uczestnicy, własne wiadomości, ustawienia par. */
   chat: [
     "chat_conversations",
     "chat_participation",
+    "chat_conversation_members",
     "chat_messages_sent",
     "chat_nicknames_set",
     "chat_blocks",
@@ -244,6 +254,11 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       "Messages written by the people you talk to. GDPR art. 15(4) - the right to a copy must not adversely affect the rights and freedoms of others. We export your own messages plus the metadata of conversations you take part in.",
   },
   {
+    id: "chat_messages_outside_view",
+    reason_pl: `Twoje wiadomości z rozmów, w których już nie uczestniczysz, i te sprzed wyczyszczenia przez Ciebie historii rozmowy. Aplikacja nie pokazuje Ci tych rozmów, a eksport widzi dokładnie to samo co Ty. Udostępniamy je ${ON_REQUEST_PL}. Wiadomości, którym minął czas znikania, usuwamy na stałe.`,
+    reason_en: `Your messages from conversations you no longer take part in and from before you cleared a conversation's history. The app does not show you those conversations, and the export sees exactly what you see. They are provided ${ON_REQUEST_EN}. Messages whose disappearing time has passed are deleted for good.`,
+  },
+  {
     id: "club_content_authored_by_others",
     reason_pl:
       "Wypowiedzi innych uczestników w klubach dyskusyjnych, w tym wpisy anonimowe i objęte regułą Chatham House. Art. 15 ust. 4 RODO - prawo do kopii nie może naruszać praw i wolności innych osób, a w klubie ochrona autorstwa jest dodatkowo warunkiem samej rozmowy. Eksportujemy Twoje członkostwa oraz Twoje wypowiedzi - także te opublikowane anonimowo, bo pozostają Twoimi danymi.",
@@ -268,9 +283,9 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
   {
     id: "attachment_binaries",
     reason_pl:
-      "Treść binarna załączników i plików CV. W eksporcie są metadane i ścieżki w magazynie plików - same pliki pobierzesz z rozmowy lub z profilu, w oryginalnym formacie.",
+      "Treść binarna załączników i plików CV. W eksporcie są metadane i ścieżki w magazynie plików - same pliki pobierzesz z rozmowy lub z profilu, w oryginalnym formacie. Plik z czatu przechowujemy do daty z pola attachment_expires_at; gdy go usuniemy, pole attachment_purged_at podaje kiedy, a w eksporcie zostają nazwa, typ i rozmiar.",
     reason_en:
-      "Binary contents of attachments and CV files. The export carries their metadata and storage paths - download the files themselves from the conversation or your profile, in their original format.",
+      "Binary contents of attachments and CV files. The export carries their metadata and storage paths - download the files themselves from the conversation or your profile, in their original format. A chat file is kept until the date in attachment_expires_at; once we remove it, attachment_purged_at says when, and the export keeps its name, type and size.",
   },
   {
     id: "published_authored_content",

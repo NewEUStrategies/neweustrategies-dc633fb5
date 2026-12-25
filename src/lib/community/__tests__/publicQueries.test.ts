@@ -109,6 +109,7 @@ import {
   fetchLibraryResources,
   fetchPollResults,
   fetchPublicEventBySlug,
+  clubPollQueryOptions,
   fetchPublicPolls,
   fetchPublicQaQuestions,
   fetchPublicQaSessionBySlug,
@@ -671,6 +672,8 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
 
     const chain = chainOf("polls");
     expect(chain.argsOf("in")).toEqual(["status", ["open", "closed"]]);
+    // Ankieta klubu ma swój wątek - członek klubu nie widzi jej na /polls.
+    expect(chain.argsOf("is")).toEqual(["club_thread_id", null]);
     expect(chain.argsOf("order")).toEqual(["created_at", { ascending: false }]);
     expect(chain.argsOf("limit")).toEqual([100]);
     expect(selectedColumns(chain)).toEqual([
@@ -683,31 +686,9 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
     ]);
   });
 
-  it("opcje zapisane przez panel (`label_pl`/`label_en`) mają podpis w obu językach", async () => {
-    db().setResponse(
-      "polls",
-      ok([
-        {
-          ...pollRow,
-          options: [
-            { id: "a", label_pl: "Tak", label_en: "Yes" },
-            null,
-            { id: "c", label_pl: "Nie wiem", label_en: "" },
-          ],
-        },
-      ]),
-    );
-
-    // Uszkodzona pozycja zostaje pusta, ale na swoim miejscu: numer opcji to treść głosu.
-    expect((await fetchPublicPolls())[0]?.options).toEqual([
-      { pl: "Tak", en: "Yes" },
-      { pl: "", en: "" },
-      { pl: "Nie wiem", en: "" },
-    ]);
-  });
-
-  it("opcje przychodzą jako tablica i przechodzą bez zmian", async () => {
-    db().setResponse("polls", ok([pollRow]));
+  it("odpowiedzi z panelu mają treść, a nie puste pola", async () => {
+    const fromPanel = [{ label_pl: "Tak", label_en: "Yes" }];
+    db().setResponse("polls", ok([{ ...pollRow, options: fromPanel }]));
 
     const polls = await fetchPublicPolls();
 
@@ -736,6 +717,23 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
     await expect(fetchPublicPolls()).rejects.toThrow("permission denied for table polls");
   });
 
+  it("ankietę klubu czyta po identyfikatorze, z kluczem osoby", async () => {
+    db().setResponse("polls", ok({ ...pollRow, options: { pl: "Tak" } }));
+
+    const poll = await runQueryFn<{ options: unknown } | null>(clubPollQueryOptions("p1", "u1"));
+
+    expect(chainOf("polls").argsOf("eq")).toEqual(["id", "p1"]);
+    expect(poll?.options).toEqual([]);
+    // Po zmianie konta nie może zostać treść widoczna dla poprzedniego członka.
+    expect(clubPollQueryOptions("p1", "u1").queryKey).not.toEqual(
+      clubPollQueryOptions("p1", "u2").queryKey,
+    );
+    expect(clubPollQueryOptions("p1", null).queryKey).toEqual(["club-poll", "p1", "anon"]);
+
+    db().setResponse("polls", ok(null));
+    await expect(runQueryFn<unknown>(clubPollQueryOptions("wycofana", "u1"))).resolves.toBeNull();
+  });
+
   it("queryFn listy ankiet czyta tabelę BEZ pośrednictwa TTL cache", async () => {
     db().setResponse("polls", ok([]));
 
@@ -756,19 +754,26 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
 
   it("indeksuje wyniki po poll_id i parsuje każdy wiersz", async () => {
     rpc().setData("get_poll_results_bulk", [
-      { poll_id: "p1", result: { visible: true, my_vote: 1, total: 9, counts: [4, 5] } },
+      // Kształt z bazy (`jsonb_object_agg`): wariant bez głosów w obiekcie nie występuje.
+      { poll_id: "p1", result: { visible: true, my_vote: 2, total: 9, counts: { 0: 4, 2: 5 } } },
       { poll_id: "p2", result: { visible: false } },
     ]);
 
     const results = await fetchPollResults(["p1", "p2"]);
 
     expect(rpc().lastCall("get_poll_results_bulk")?.arg("p_poll_ids")).toEqual(["p1", "p2"]);
-    expect(results.get("p1")).toEqual({ visible: true, my_vote: 1, total: 9, counts: [4, 5] });
-    expect(results.get("p2")).toEqual({ visible: false, my_vote: null, total: 0, counts: [] });
+    expect(results.get("p1")).toEqual({
+      visible: true,
+      my_vote: 2,
+      total: 9,
+      counts: { 0: 4, 2: 5 },
+    });
+    expect(results.get("p2")).toEqual({ visible: false, my_vote: null, total: 0, counts: {} });
   });
 
-  it("liczby głosów z bazy (`{ indeks: liczba }`) trafiają pod swoje opcje, brak to zero", async () => {
-    // Kształt z `jsonb_object_agg` w `get_poll_results`: opcja 1 nie ma głosu.
+  it("liczby głosów z bazy (`{ indeks: liczba }`) trafiają pod swoje opcje", async () => {
+    // Kształt z `jsonb_object_agg` w `get_poll_results`: opcja 1 nie ma głosu, więc
+    // nie ma jej w obiekcie. Zero dopisuje karta ankiety (`PollCard`).
     rpc().setData("get_poll_results_bulk", [
       {
         poll_id: "p1",
@@ -776,7 +781,7 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
       },
     ]);
 
-    expect((await fetchPollResults(["p1"])).get("p1")?.counts).toEqual([3, 0, 4]);
+    expect((await fetchPollResults(["p1"])).get("p1")?.counts).toEqual({ 0: 3, 2: 4 });
   });
 
   it("visible zapala się TYLKO na literalnym true - nic prawdziwościowego", async () => {
@@ -784,7 +789,7 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
     // przyjmował wartości prawdziwościowe, `visible: 1` albo `"true"` z jednego
     // starszego wiersza odsłoniłby liczby wbrew regule serwera.
     rpc().setData("get_poll_results_bulk", [
-      { poll_id: "p1", result: { visible: 1, total: 9, counts: [4, 5] } },
+      { poll_id: "p1", result: { visible: 1, total: 9, counts: { 0: 4, 1: 5 } } },
       { poll_id: "p2", result: { visible: "true" } },
     ]);
 
@@ -801,11 +806,11 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
       visible: false,
       my_vote: null,
       total: 0,
-      counts: [],
+      counts: {},
     });
   });
 
-  it("counts o złym typie schodzą do pustej tablicy", async () => {
+  it("counts o złym typie znaczą brak liczb", async () => {
     rpc().setData("get_poll_results_bulk", [
       { poll_id: "p1", result: { visible: true, counts: "4,5", total: "9", my_vote: "1" } },
     ]);
@@ -814,7 +819,7 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
       visible: true,
       my_vote: null,
       total: 0,
-      counts: [],
+      counts: {},
     });
   });
 
@@ -842,14 +847,14 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
 
 describe("głosowanie", () => {
   it("przekazuje ankietę i indeks opcji, oddaje świeże wyniki", async () => {
-    rpc().setData("vote_poll", { visible: true, my_vote: 0, total: 1, counts: [1, 0] });
+    rpc().setData("vote_poll", { visible: true, my_vote: 0, total: 1, counts: { 0: 1 } });
 
     const results = await votePoll("p1", 0);
 
     const call = rpc().lastCall("vote_poll");
     expect(call?.arg("p_poll_id")).toBe("p1");
     expect(call?.arg("p_option_idx")).toBe(0);
-    expect(results).toEqual({ visible: true, my_vote: 0, total: 1, counts: [1, 0] });
+    expect(results).toEqual({ visible: true, my_vote: 0, total: 1, counts: { 0: 1 } });
   });
 
   it("odmowa (zamknięte okno, zła opcja) leci dalej jako błąd", async () => {
@@ -865,7 +870,7 @@ describe("głosowanie", () => {
       visible: false,
       my_vote: null,
       total: 0,
-      counts: [],
+      counts: {},
     });
   });
 });

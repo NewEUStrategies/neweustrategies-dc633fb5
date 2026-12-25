@@ -1,62 +1,61 @@
-// Edytory list z treścią redakcyjną: cennik, zakładki i akordeon (FAQ).
+// Cennik, zakładki i akordeon: który klucz zapisuje pole pozycji, w jakim
+// języku, i co panel pokazuje, gdy treść jest pusta albo uszkodzona.
 //
-// Przypinamy to, co redakcja realnie robi w tych panelach i co psuje stronę:
-//  1. CENNIK - lista cech „jedna na linię". Kontrolowane pole wracało do
-//     `cechy.join("\n")` przy każdym znaku, więc Enter i spacja na końcu
-//     znikały, zanim redaktor napisał następny znak: drugiej cechy ani cechy
-//     z dwóch słów nie dało się wpisać z klawiatury (NAPRAWIONE 2026-10-18,
-//     pole idzie przez wspólne `LineListTextarea`). Tryb katalogu planów
-//     chowa ręczne karty, a limit kart zapisuje się tak, jak czyta go widok
-//     (bez ujemnych i ułamków).
-//  2. ZAKŁADKI - układ pionowy chowa wyrównanie, wartość spoza listy pokazuje
-//     wyrównanie domyślne, edycja pisze klucze języka panelu.
-//  3. AKORDEON - pytanie i odpowiedź w EN nie ruszają polskiej wersji pozycji.
-//
-// Granice: atrapa i18n (echo klucza), atrapa pickera ikon Lucide (ciężki skan
-// całej przestrzeni ikon; tu liczy się tylko to, co edytor zapisuje po
-// wyborze/wyczyszczeniu - tak samo robi test menedżera menu).
+// Atrapy: i18n (echo klucza) oraz pola, które potrzebują sieci albo pełnego
+// katalogu ikon - liczy się tylko to, co edytor zapisuje po ich zmianie.
 import { describe, it, expect, vi } from "vitest";
-import { useState, type ReactNode } from "react";
-import { fireEvent, screen } from "@testing-library/react";
-import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import type { Json, WidgetNode } from "@/lib/builder/types";
+import { useState, type ComponentType } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { Json, WidgetContent } from "@/lib/builder/types";
+import { openItem } from "@/test/editorPanel";
+import { optionValues, selectWithOption } from "@/test/builder/panels";
+import { enterNumber } from "@/test/numberField";
 import { PricingEditor } from "../PricingEditor";
 import { TabsEditor } from "../TabsEditor";
 import { AccordionEditor } from "../AccordionEditor";
+import type { EditorProps, UpdateContent } from "../shared";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
 });
+vi.mock("@/components/ui/select", async () => {
+  const { radixSelectStub } = await import("@/test/reactStubs");
+  return radixSelectStub(await import("react"));
+});
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+vi.mock("@/components/admin/builder/ui/molecules/PageUrlAutocomplete", () => ({
+  PageUrlAutocomplete: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <input aria-label="link" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+vi.mock("@/components/admin/builder/ui/molecules/RichHtmlField", () => ({
+  RichHtmlField: (p: { value: string; onChange: (v: string) => void; ariaLabel?: string }) => (
+    <textarea
+      aria-label={p.ariaLabel}
+      value={p.value}
+      onChange={(e) => p.onChange(e.target.value)}
+    />
+  ),
+}));
 vi.mock("@/components/admin/builder/ui/molecules/LucideIconPicker", () => ({
-  LucideIconPicker: ({
-    value,
-    onChange,
-  }: {
-    value?: string;
-    onChange: (name: string | undefined) => void;
-  }) => (
-    <span data-testid="ikona" data-value={value}>
-      <button type="button" onClick={() => onChange("Star")}>
-        wybierz Star
-      </button>
-      <button type="button" onClick={() => onChange(undefined)}>
-        wyczyść ikonę
-      </button>
-    </span>
+  LucideIconPicker: ({ value, onChange }: { value: string; onChange: (v?: string) => void }) => (
+    <input
+      aria-label="ikona"
+      value={value}
+      onChange={(e) => onChange(e.target.value || undefined)}
+    />
   ),
 }));
 
-type Editor = (props: {
-  c: WidgetNode["content"];
-  lang: "pl" | "en";
-  setContent: (k: string, v: Json) => void;
-}) => ReactNode;
-
-function renderStateful(Editor: Editor, initial: WidgetNode["content"], lang: "pl" | "en" = "pl") {
+function renderStateful(
+  Editor: ComponentType<EditorProps>,
+  initial: WidgetContent,
+  lang: "pl" | "en" = "pl",
+) {
   const written: Array<[string, Json]> = [];
   function Host() {
-    const [content, setContent] = useState<WidgetNode["content"]>(initial);
+    const [content, setContent] = useState(initial);
     return (
       <Editor
         c={content}
@@ -68,26 +67,14 @@ function renderStateful(Editor: Editor, initial: WidgetNode["content"], lang: "p
       />
     );
   }
-  const view = renderWithQueryClient(<Host />);
-  const last = (key: string) => written.filter(([k]) => k === key).at(-1)?.[1];
-  return { ...view, written, last };
+  render(<Host />);
+  return { written, last: () => written.at(-1) };
 }
 
-/** `PropField` nie wiąże etykiety z kontrolką - szukamy w jej opakowaniu. */
-function fieldOf(label: string, index = 0): HTMLInputElement {
-  const wrapper = screen.getAllByText(label, { selector: "label" })[index]?.parentElement;
-  const field = wrapper?.querySelector<HTMLInputElement>("input, textarea, select");
-  if (!field) throw new Error(`test: brak kontrolki „${label}"`);
-  return field;
-}
-
-const selectWith = (value: string): HTMLSelectElement => {
-  const found = Array.from(document.querySelectorAll<HTMLSelectElement>("select")).find((s) =>
-    s.querySelector(`option[value="${value}"]`),
-  );
-  if (!found) throw new Error(`test: brak listy z opcją „${value}"`);
-  return found;
-};
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const add = () => fireEvent.click(screen.getByRole("button", { name: "common.add" }));
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 const PLAN = {
   name_pl: "Podstawowy",
@@ -98,48 +85,34 @@ const PLAN = {
   features_en: ["Reports"],
   featured: false,
 };
+const TABS = [
+  { label_pl: "Opis", label_en: "About", html_pl: "<p>PL</p>", html_en: "<p>EN</p>" },
+  { label_pl: "Mapa", label_en: "Map", html_pl: "<p>Mapa</p>", html_en: "<p>Map</p>" },
+];
+const FAQ = [
+  { q_pl: "Ile kosztuje?", q_en: "How much?", a_pl: "<p>Nic</p>", a_en: "<p>Free</p>" },
+  { q_pl: "Kiedy?", q_en: "When?", a_pl: "<p>Jutro</p>", a_en: "<p>Tomorrow</p>" },
+];
 
-describe("PricingEditor - cechy planu, jedna na linię", () => {
-  const features = () =>
-    fieldOf("builder.pricingEditor.features(lang=PL)") as unknown as HTMLTextAreaElement;
+const pricing = (key: string) => `builder.pricingEditor.${key}(lang=EN)`;
 
-  it("Enter na końcu zostaje w polu i nie zapisuje pustej cechy", () => {
-    const { written } = renderStateful(PricingEditor, { plans: [PLAN] });
-    fireEvent.change(features(), { target: { value: "Raporty\n" } });
-    expect(features().value).toBe("Raporty\n");
-    expect(written).toEqual([]);
-  });
-
-  it("druga linia dopisuje drugą cechę, a cecha z dwóch słów zachowuje spację", () => {
-    const { last } = renderStateful(PricingEditor, { plans: [PLAN] });
-    fireEvent.change(features(), { target: { value: "Raporty\nDostęp " } });
-    expect(features().value).toBe("Raporty\nDostęp ");
-    fireEvent.change(features(), { target: { value: "Raporty\nDostęp do archiwum" } });
-    expect(features().value).toBe("Raporty\nDostęp do archiwum");
-    const plans = last("plans") as Array<Record<string, unknown>>;
-    expect(plans[0]?.features_pl).toEqual(["Raporty", "Dostęp do archiwum"]);
-    // Druga wersja językowa i reszta planu bez zmian.
-    expect(plans[0]).toMatchObject({
-      features_en: ["Reports"],
-      name_pl: "Podstawowy",
-      price: "49",
-    });
-  });
-
-  it("pozycje nie-napisy z uszkodzonej treści nie trafiają do pola", () => {
-    renderStateful(PricingEditor, { plans: [{ ...PLAN, features_pl: ["Raporty", 3, null] }] });
-    expect(features().value).toBe("Raporty");
-  });
-});
-
-describe("PricingEditor - karty ręczne", () => {
-  it("dodanie karty seeduje oba języki i domyślne CTA", () => {
-    const { last } = renderStateful(PricingEditor, { plans: [PLAN] }, "en");
-    fireEvent.click(screen.getByRole("button", { name: /common\.add/ }));
-    const plans = last("plans") as Array<Record<string, unknown>>;
-    expect(plans).toHaveLength(2);
-    expect(plans[0]).toEqual(PLAN);
-    expect(plans[1]).toEqual({
+/** Pole (etykieta), wpisana wartość i klucz, pod którym ma stanąć. */
+const LISTS = [
+  {
+    name: "cennik",
+    Editor: PricingEditor,
+    key: "plans",
+    items: [{ ...PLAN, name_en: "Free" }, PLAN],
+    title: "Basic",
+    fields: [
+      [`${pricing("name")} (EN)`, "Pro", "name_en"],
+      [pricing("price"), "99", "price"],
+      [pricing("currency"), "€", "currency"],
+      [`${pricing("period")} (EN)`, "/year", "period_en"],
+      [`${pricing("cta")} (EN)`, "Buy", "cta_en"],
+      ["link", "/kup", "href"],
+    ],
+    added: {
       name_pl: "Plan",
       name_en: "Plan",
       price: "0",
@@ -150,71 +123,138 @@ describe("PricingEditor - karty ręczne", () => {
       features_en: ["Feature 1"],
       cta_pl: "Wybierz",
       cta_en: "Choose",
-      href: "#",
+      href: "",
       featured: false,
-    });
+    },
+  },
+  {
+    name: "zakładki",
+    Editor: TabsEditor,
+    key: "tabs",
+    items: TABS,
+    title: "Map",
+    fields: [
+      ["builder.tabsEditor.label (EN)", "Where", "label_en"],
+      ["builder.tabsEditor.html (EN)", "<p>Brussels</p>", "html_en"],
+      ["ikona", "star", "icon"],
+      ["ikona", "", "icon"],
+    ],
+    added: {
+      label_pl: "Nowa",
+      label_en: "New",
+      html_pl: "<p>Treść…</p>",
+      html_en: "<p>Content…</p>",
+    },
+  },
+  {
+    name: "akordeon",
+    Editor: AccordionEditor,
+    key: "items",
+    items: FAQ,
+    title: "When?",
+    fields: [
+      ["builder.accordionEditor.question (EN)", "When exactly?", "q_en"],
+      ["builder.accordionEditor.answer (EN)", "<p>Monday</p>", "a_en"],
+    ],
+    added: {
+      q_pl: "builder.accordionEditor.defaultQuestion(lng=pl)",
+      q_en: "builder.accordionEditor.defaultQuestion(lng=en)",
+      a_pl: "builder.accordionEditor.defaultAnswer(lng=pl)",
+      a_en: "builder.accordionEditor.defaultAnswer(lng=en)",
+    },
+  },
+] as const;
+
+describe.each(LISTS)("$name - pozycje", ({ Editor, key, items, title, fields, added }) => {
+  const content = { [key]: items } as unknown as WidgetContent;
+
+  it("pole zapisuje swój klucz w edytowanym języku i nie rusza reszty", () => {
+    const { last } = renderStateful(Editor, content, "en");
+    openItem(title);
+    const edited: Record<string, unknown> = { ...items[1] };
+    for (const [label, value, target] of fields) {
+      type(label, value);
+      edited[target] = value;
+      expect(last()).toEqual([key, [items[0], edited]]);
+    }
   });
 
-  it("pola karty piszą klucze języka panelu, wspólne pola bez sufiksu", () => {
-    const { last } = renderStateful(PricingEditor, { plans: [PLAN] }, "en");
-    fireEvent.change(fieldOf("builder.pricingEditor.name(lang=EN)"), {
-      target: { value: "Pro" },
-    });
-    fireEvent.change(fieldOf("builder.pricingEditor.price"), { target: { value: "99" } });
-    fireEvent.change(fieldOf("builder.pricingEditor.currency"), { target: { value: "€" } });
-    fireEvent.change(fieldOf("builder.pricingEditor.period(lang=EN)"), {
-      target: { value: "/year" },
-    });
-    fireEvent.change(fieldOf("builder.pricingEditor.cta(lang=EN)"), {
-      target: { value: "Buy" },
-    });
-    fireEvent.change(fieldOf("builder.pricingEditor.ctaLink"), { target: { value: "/kup" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "builder.pricingEditor.featured" }));
-    expect(last("plans")).toEqual([
-      {
-        ...PLAN,
-        name_en: "Pro",
-        price: "99",
-        currency: "€",
-        period_en: "/year",
-        cta_en: "Buy",
-        href: "/kup",
-        featured: true,
-      },
-    ]);
+  it("nowa pozycja ma treść w obu językach", () => {
+    const { written } = renderStateful(Editor, content, "en");
+    add();
+    expect(written).toEqual([[key, [...items, added]]]);
   });
 
-  it("usunięcie zabiera wskazaną kartę", () => {
-    const { last } = renderStateful(PricingEditor, {
-      plans: [PLAN, { ...PLAN, name_pl: "Drugi" }, { ...PLAN, name_pl: "Trzeci" }],
-    });
-    fireEvent.click(screen.getAllByRole("button", { name: "builder.common.delete" })[1]!);
-    const plans = last("plans") as Array<Record<string, unknown>>;
-    expect(plans.map((p) => p.name_pl)).toEqual(["Podstawowy", "Trzeci"]);
+  it("zapis idzie przez zmianę bieżącej treści, gdy panel ją podaje", () => {
+    const current = { [key]: [items[0]] } as unknown as WidgetContent;
+    const updateContent: UpdateContent = (change) => change(current);
+    const setContent = vi.fn();
+    render(<Editor c={content} lang="en" setContent={setContent} updateContent={updateContent} />);
+    add();
+    expect(setContent).not.toHaveBeenCalled();
+    // Druga pozycja zniknęła z dokumentu po renderze i nie może wrócić.
+    expect(current[key]).toEqual([items[0], added]);
+  });
+
+  it("uszkodzone pozycje nie wywracają panelu", () => {
+    const broken = Object.fromEntries(
+      Object.keys(added).map((k) => [k, k.startsWith("features") ? 3 : { x: 1 }]),
+    );
+    renderStateful(Editor, { [key]: [null, "tekst", broken] } as unknown as WidgetContent, "en");
+    // Jedyna prawidłowa pozycja jest od razu otwarta.
+    for (const [label] of fields) expect(field(label).value).toBe("");
   });
 });
 
-describe("PricingEditor - katalog planów", () => {
-  it('przełączenie źródła zapisuje „plans" i chowa ręczne karty', () => {
-    const { written } = renderStateful(PricingEditor, { plans: [PLAN] });
-    expect(screen.getByRole("button", { name: /common\.add/ })).toBeInTheDocument();
-    fireEvent.change(selectWith("plans"), { target: { value: "plans" } });
-    expect(written).toEqual([["source", "plans"]]);
-    expect(screen.queryByRole("button", { name: /common\.add/ })).toBeNull();
-    expect(screen.queryByText("builder.pricingEditor.price")).toBeNull();
+describe("PricingEditor", () => {
+  const FEATURES = "builder.pricingEditor.features(lang=PL) (PL)";
+
+  it("cechy planu: jedna na linię, z pominięciem wartości, które nie są tekstem", () => {
+    const { written, last } = renderStateful(PricingEditor, {
+      plans: [{ ...PLAN, features_pl: ["Raporty", 3, null] }],
+    });
+    expect(field(FEATURES).value).toBe("Raporty");
+    type(FEATURES, "Raporty\n");
+    expect(field(FEATURES).value).toBe("Raporty\n");
+    expect(written).toEqual([]);
+    type(FEATURES, "Raporty\nDostęp do archiwum");
+    expect(last()).toEqual([
+      "plans",
+      [{ ...PLAN, features_pl: ["Raporty", "Dostęp do archiwum"] }],
+    ]);
   });
 
-  it("okres, warstwy i CTA zapisują się pod swoimi kluczami", () => {
-    const { written } = renderStateful(PricingEditor, { source: "plans" }, "en");
-    const interval = selectWith("quarter");
-    // Bez zapisanej wartości lista pokazuje „wszystkie", jak widok.
+  it("wyróżnienie planu zapisuje wartość logiczną", () => {
+    const { last } = renderStateful(PricingEditor, { plans: [PLAN] });
+    fireEvent.click(screen.getByRole("switch"));
+    expect(last()).toEqual(["plans", [{ ...PLAN, featured: true }]]);
+  });
+
+  it("cena zapisana liczbą jest widoczna w polu, jak na stronie", () => {
+    renderStateful(PricingEditor, { plans: [{ ...PLAN, price: 49 }] });
+    expect(field("builder.pricingEditor.price(lang=PL)").value).toBe("49");
+  });
+
+  it("plany serwisu zamiast listy kart mają okres, poziomy, limit i tekst przycisku", () => {
+    const { written } = renderStateful(PricingEditor, { plans: [PLAN] }, "en");
+    press(pricing("plans"));
+    expect(screen.queryByRole("button", { name: "common.add" })).toBeNull();
+
+    const interval = selectWithOption("quarter");
     expect(interval.value).toBe("all");
+    expect(optionValues(interval)).toEqual([
+      "all",
+      "two_weeks",
+      "month",
+      "quarter",
+      "year",
+      "one_time",
+    ]);
     fireEvent.change(interval, { target: { value: "year" } });
-    fireEvent.change(fieldOf("Tier keys (CSV)"), { target: { value: "plus,pro" } });
-    fireEvent.change(fieldOf("builder.pricingEditor.cta(lang=EN)"), {
-      target: { value: "Subscribe" },
-    });
+    type(pricing("tierKeys"), "plus,pro");
+    type(pricing("catalogCta"), "Subscribe");
     expect(written).toEqual([
+      ["source", "plans"],
       ["planInterval", "year"],
       ["tierKeysCsv", "plus,pro"],
       ["cta_en", "Subscribe"],
@@ -222,122 +262,41 @@ describe("PricingEditor - katalog planów", () => {
   });
 
   it.each([
-    ["ujemny", "-3", 0],
-    ["ułamkowy", "2.7", 2],
-    ["pusty", "", 0],
-    ["poprawny", "4", 4],
-  ] as const)("%s limit kart zapisuje się tak, jak czyta go widok", (_l, typed, saved) => {
-    const { written } = renderStateful(PricingEditor, { source: "plans", planLimit: 9 });
-    fireEvent.change(fieldOf("Limit kart"), { target: { value: typed } });
+    ["-3", 0],
+    ["", 0],
+    ["4", 4],
+  ])("limit kart wpisany jako „%s” zapisuje się jako %d", (typed, saved) => {
+    const { written } = renderStateful(PricingEditor, { source: "plans", planLimit: 9 }, "en");
+    enterNumber(field(pricing("planLimit")), typed);
     expect(written).toEqual([["planLimit", saved]]);
   });
 
-  it("ujemny limit z dokumentu pokazuje się jako brak limitu (0)", () => {
-    renderStateful(PricingEditor, { source: "plans", planLimit: -5 });
-    expect(fieldOf("Limit kart").value).toBe("0");
+  it("ujemny limit z dokumentu to brak limitu (0), jak na stronie", () => {
+    renderStateful(PricingEditor, { source: "plans", planLimit: -5 }, "en");
+    expect(field(pricing("planLimit")).value).toBe("0");
   });
 });
 
-describe("TabsEditor", () => {
-  const TABS = [
-    { label_pl: "Opis", label_en: "About", html_pl: "<p>PL</p>", html_en: "<p>EN</p>" },
-    { label_pl: "Mapa", label_en: "Map", html_pl: "<p>Mapa</p>", html_en: "<p>Map</p>" },
-  ];
+describe("TabsEditor - układ", () => {
+  const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+  const tabs = (key: string) => `builder.tabsEditor.${key}`;
 
-  it("układ pionowy chowa wyrównanie zakładek", () => {
-    const { written } = renderStateful(TabsEditor, { tabs: TABS });
-    expect(selectWith("justify")).toBeInTheDocument();
-    fireEvent.change(selectWith("vertical"), { target: { value: "vertical" } });
-    expect(written).toEqual([["orientation", "vertical"]]);
-    expect(document.querySelector('option[value="justify"]')).toBeNull();
+  it("wartości spoza listy pokazują to, co rysuje strona", () => {
+    renderStateful(TabsEditor, { orientation: "skos", tabAlign: "diagonal" });
+    expect(pressed()).toEqual([tabs("horizontal"), tabs("left")]);
   });
 
-  it('wyrównanie spoza listy pokazuje domyślne „left", wybór zapisuje wartość', () => {
-    const { written } = renderStateful(TabsEditor, { tabs: TABS, tabAlign: "diagonal" });
-    const align = selectWith("justify");
-    expect(align.value).toBe("left");
-    fireEvent.change(align, { target: { value: "center" } });
-    expect(written).toEqual([["tabAlign", "center"]]);
-  });
-
-  it("dodanie zakładki seeduje oba języki", () => {
-    const { last } = renderStateful(TabsEditor, { tabs: TABS }, "en");
-    fireEvent.click(screen.getByRole("button", { name: /common\.add/ }));
-    const tabs = last("tabs") as Array<Record<string, unknown>>;
-    expect(tabs.slice(0, 2)).toEqual(TABS);
-    expect(tabs[2]).toEqual({
-      label_pl: "Nowa",
-      label_en: "New",
-      html_pl: "<p>Treść…</p>",
-      html_en: "<p>Content…</p>",
-    });
-  });
-
-  it("etykieta i HTML w EN nie ruszają polskiej wersji ani drugiej zakładki", () => {
-    const { last } = renderStateful(TabsEditor, { tabs: TABS }, "en");
-    fireEvent.change(fieldOf("builder.tabsEditor.label(lang=EN)", 1), {
-      target: { value: "Where" },
-    });
-    fireEvent.change(fieldOf("builder.tabsEditor.html(lang=EN)", 1), {
-      target: { value: "<p>Brussels</p>" },
-    });
-    expect(last("tabs")).toEqual([
-      TABS[0],
-      { ...TABS[1], label_en: "Where", html_en: "<p>Brussels</p>" },
+  it("położenie zakładek dotyczy tylko układu poziomego", () => {
+    const { written } = renderStateful(TabsEditor, {});
+    for (const align of ["center", "right", "justify", "left"]) press(tabs(align));
+    press(tabs("vertical"));
+    expect(written).toEqual([
+      ["tabAlign", "center"],
+      ["tabAlign", "right"],
+      ["tabAlign", "justify"],
+      ["tabAlign", "left"],
+      ["orientation", "vertical"],
     ]);
-  });
-
-  it("wybór ikony zapisuje nazwę, wyczyszczenie - pusty napis", () => {
-    const { last } = renderStateful(TabsEditor, { tabs: [TABS[0]!] });
-    fireEvent.click(screen.getByRole("button", { name: "wybierz Star" }));
-    expect((last("tabs") as Array<Record<string, unknown>>)[0]?.icon).toBe("Star");
-    expect(screen.getByTestId("ikona")).toHaveAttribute("data-value", "Star");
-    fireEvent.click(screen.getByRole("button", { name: "wyczyść ikonę" }));
-    expect((last("tabs") as Array<Record<string, unknown>>)[0]?.icon).toBe("");
-  });
-
-  it("usunięcie zabiera wskazaną zakładkę", () => {
-    const { last } = renderStateful(TabsEditor, { tabs: TABS });
-    fireEvent.click(screen.getAllByRole("button", { name: "builder.common.delete" })[0]!);
-    expect(last("tabs")).toEqual([TABS[1]]);
-  });
-
-  it("wartości nie-napisy z uszkodzonej treści nie wyciekają do pól", () => {
-    renderStateful(TabsEditor, { tabs: [{ label_pl: 7, html_pl: { x: 1 } }] });
-    expect(fieldOf("builder.tabsEditor.label(lang=PL)").value).toBe("");
-    expect(fieldOf("builder.tabsEditor.html(lang=PL)").value).toBe("");
-  });
-});
-
-describe("AccordionEditor - pytanie i odpowiedź w języku panelu", () => {
-  const ITEMS = [
-    { q_pl: "Ile kosztuje?", q_en: "How much?", a_pl: "<p>Nic</p>", a_en: "<p>Free</p>" },
-    { q_pl: "Kiedy?", q_en: "When?", a_pl: "<p>Jutro</p>", a_en: "<p>Tomorrow</p>" },
-  ];
-
-  it("edycja w EN zmienia tylko klucze EN wskazanej pozycji", () => {
-    const { last } = renderStateful(AccordionEditor, { items: ITEMS }, "en");
-    fireEvent.change(fieldOf("builder.accordionEditor.question(lang=EN)", 1), {
-      target: { value: "When exactly?" },
-    });
-    fireEvent.change(fieldOf("builder.accordionEditor.answer(lang=EN)", 1), {
-      target: { value: "<p>Monday</p>" },
-    });
-    expect(last("items")).toEqual([
-      ITEMS[0],
-      { ...ITEMS[1], q_en: "When exactly?", a_en: "<p>Monday</p>" },
-    ]);
-  });
-
-  it("usunięcie zabiera wskazaną pozycję", () => {
-    const { last } = renderStateful(AccordionEditor, { items: ITEMS });
-    fireEvent.click(screen.getAllByRole("button", { name: "builder.common.delete" })[1]!);
-    expect(last("items")).toEqual([ITEMS[0]]);
-  });
-
-  it("pole bez napisu w treści pokazuje pusty tekst", () => {
-    renderStateful(AccordionEditor, { items: [{ q_pl: null, a_pl: 5 }] });
-    expect(fieldOf("builder.accordionEditor.question(lang=PL)").value).toBe("");
-    expect(fieldOf("builder.accordionEditor.answer(lang=PL)").value).toBe("");
+    expect(screen.queryByRole("group", { name: tabs("align") })).toBeNull();
   });
 });

@@ -72,7 +72,7 @@ afterEach(() => cleanup());
 
 it("porażka chunku: miniatury zostają, siatka dostaje błąd, ponowny klik w TĘ SAMĄ miniaturę otwiera", async () => {
   const GalleryBlock = await gallery();
-  render(<GalleryBlock images={IMAGES} />);
+  render(<GalleryBlock images={IMAGES} lang="pl" />);
   fireEvent.click(screen.getByRole("button", { name: "Drugie" }));
   await flush();
 
@@ -88,7 +88,7 @@ it("porażka chunku: miniatury zostają, siatka dostaje błąd, ponowny klik w T
 
 it("po porażce ponowny render rodzica NIE otwiera lightboxa sam z siebie", async () => {
   const GalleryBlock = await gallery();
-  const view = render(<GalleryBlock images={IMAGES} />);
+  const view = render(<GalleryBlock images={IMAGES} lang="pl" />);
   fireEvent.click(screen.getByRole("button", { name: "Pierwsze" }));
   await flush();
   await vi.waitFor(() => expect(state.reloads).toHaveLength(1));
@@ -96,7 +96,7 @@ it("po porażce ponowny render rodzica NIE otwiera lightboxa sam z siebie", asyn
   // Bez ponowienia w tle: zamknięty, niewczytany lightbox nie jest renderowany - jedna próba
   // na kliknięcie, więc i jeden raport.
   state.fail = false;
-  view.rerender(<GalleryBlock images={[...IMAGES]} />);
+  view.rerender(<GalleryBlock images={[...IMAGES]} lang="pl" />);
   await flush();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(state.attempts).toBe(1);
@@ -109,7 +109,7 @@ it("po porażce ponowny render rodzica NIE otwiera lightboxa sam z siebie", asyn
 it("błąd spoza ładowania chunku idzie do raportu platformy, nie do przeładowania", async () => {
   state.chunkError = false;
   const GalleryBlock = await gallery();
-  render(<GalleryBlock images={IMAGES} />);
+  render(<GalleryBlock images={IMAGES} lang="pl" />);
   fireEvent.click(screen.getByRole("button", { name: "Pierwsze" }));
   await flush();
 
@@ -120,7 +120,7 @@ it("błąd spoza ładowania chunku idzie do raportu platformy, nie do przeładow
 
 it("porażka rozgrzania trafia do kliknięcia - bez montażu lightboxa bez arkusza", async () => {
   const GalleryBlock = await gallery();
-  render(<GalleryBlock images={IMAGES} />);
+  render(<GalleryBlock images={IMAGES} lang="pl" />);
   fireEvent.pointerEnter(screen.getByRole("button", { name: "Drugie" }));
   await flush();
   expect(state.reloads).toEqual([]);

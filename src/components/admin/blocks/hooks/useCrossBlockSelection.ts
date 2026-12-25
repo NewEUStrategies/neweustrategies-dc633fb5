@@ -40,6 +40,8 @@ import {
   isEditableTarget,
 } from "@/lib/blocks/selectionDom";
 import { toggleInSelection } from "@/lib/blocks/selection";
+import { blockPath } from "@/lib/blocks/tree";
+import { ownsShortcut } from "@/components/admin/editor-panel/shortcutScope";
 import { canvasOwnsEvent, useCanvasStack, type CanvasRef } from "./canvasStack";
 
 /** Atrybut kanwy na czas przeciągania - CSS gasi natywne podświetlenie tekstu. */
@@ -107,6 +109,11 @@ export function useCrossBlockSelection(args: UseCrossBlockSelectionArgs): BlockS
   useCanvasStack(rootRef);
 
   const docIds = useCallback((): string[] => docRef.current.blocks.map((b) => b.id), [docRef]);
+  /** Zaznaczenie wielu bloków obejmuje CAŁE bloki dokumentu - dziecko wskazuje kontener. */
+  const rootOf = useCallback(
+    (id: string): string => blockPath(docRef.current.blocks, id)[0]?.id ?? id,
+    [docRef],
+  );
 
   /**
    * Jedyne miejsce zapisu zaznaczenia. `selectedIdsRef` aktualizujemy
@@ -137,33 +144,36 @@ export function useCrossBlockSelection(args: UseCrossBlockSelectionArgs): BlockS
     const ids = docIds();
     const range = currentSelectionRange(ids, selectedIdsRef.current, endsRef.current);
     if (range) return range;
-    const active = activeIdRef.current;
-    return active ? { anchorId: active, focusId: active } : null;
-  }, [docIds, selectedIdsRef, activeIdRef]);
+    if (!activeIdRef.current) return null;
+    const active = rootOf(activeIdRef.current);
+    return { anchorId: active, focusId: active };
+  }, [docIds, rootOf, selectedIdsRef, activeIdRef]);
 
   const anchorTo = useCallback(
     (id: string) => {
-      endsRef.current = { anchorId: id, focusId: id };
+      const root = rootOf(id);
+      endsRef.current = { anchorId: root, focusId: root };
       if (selectedIdsRef.current.length) {
         selectedIdsRef.current = [];
         onSelectedIdsChange([]);
       }
       onSelect(id);
     },
-    [selectedIdsRef, onSelectedIdsChange, onSelect],
+    [rootOf, selectedIdsRef, onSelectedIdsChange, onSelect],
   );
 
   const extendTo = useCallback(
     (id: string): boolean => {
-      const anchor = endsRef.current.anchorId ?? activeIdRef.current;
-      if (!anchor || anchor === id) return false;
-      const range = makeSelectionRange(docIds(), anchor, id);
+      const anchor = endsRef.current.anchorId ?? ends()?.anchorId;
+      const target = rootOf(id);
+      if (!anchor || anchor === target) return false;
+      const range = makeSelectionRange(docIds(), anchor, target);
       if (!range) return false;
       enterBlockSelectionMode(rootRef.current);
       applyRange(range);
       return true;
     },
-    [activeIdRef, docIds, rootRef, applyRange],
+    [ends, rootOf, docIds, rootRef, applyRange],
   );
 
   const selectRange = useCallback(
@@ -178,19 +188,21 @@ export function useCrossBlockSelection(args: UseCrossBlockSelectionArgs): BlockS
 
   const toggle = useCallback(
     (id: string) => {
+      const active = activeIdRef.current;
       const base = selectedIdsRef.current.length
         ? selectedIdsRef.current
-        : activeIdRef.current
-          ? [activeIdRef.current]
+        : active
+          ? [rootOf(active)]
           : [];
-      const next = toggleInSelection(docIds(), base, id);
+      const target = rootOf(id);
+      const next = toggleInSelection(docIds(), base, target);
       enterBlockSelectionMode(rootRef.current);
       // Zaznaczenie punktowe bywa NIECIĄGŁE - kotwicę zostawiamy pierwszą,
       // a ognisko przesuwamy na ostatnio kliknięty blok (dalsze Shift+strzałki
       // ruszają właśnie nim, jak w WP).
-      commit(next, { anchorId: endsRef.current.anchorId ?? id, focusId: id });
+      commit(next, { anchorId: endsRef.current.anchorId ?? target, focusId: target });
     },
-    [selectedIdsRef, activeIdRef, docIds, rootRef, commit],
+    [selectedIdsRef, activeIdRef, rootOf, docIds, rootRef, commit],
   );
 
   const selectAll = useCallback(() => {
@@ -204,6 +216,8 @@ export function useCrossBlockSelection(args: UseCrossBlockSelectionArgs): BlockS
   const extendFromBlock = useCallback(
     (blockId: string, dir: SelectionDirection): boolean => {
       const ids = docIds();
+      // W kontenerze Shift+strzałka zostaje zaznaczaniem tekstu.
+      if (!ids.includes(blockId)) return false;
       const base = selectedIdsRef.current.length
         ? currentSelectionRange(ids, selectedIdsRef.current, endsRef.current)
         : { anchorId: blockId, focusId: blockId };
@@ -296,7 +310,7 @@ export function useCrossBlockSelection(args: UseCrossBlockSelectionArgs): BlockS
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (!ownsShortcut(event, rootRef.current)) return;
       if (isEditableTarget(event.target)) return; // edytory inline mają swoją obsługę
       if (!ownsKeyboard(event.target)) return;
 

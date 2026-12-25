@@ -372,7 +372,7 @@ function AdminCrmDetailPage() {
         <h1 className="m-0 min-w-0 break-words text-[13px] font-medium">{displayName}</h1>
         <div className="ml-auto flex items-center gap-2">
           <span
-            className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-medium ${STAGE_STYLE[lead.stage]}`}
+            className={`inline-flex h-6 items-center rounded-[6px] px-2 text-[11px] font-medium ${STAGE_STYLE[lead.stage]}`}
           >
             {lead.stage}
           </span>
@@ -410,14 +410,14 @@ function AdminCrmDetailPage() {
                       <Input
                         value={form.first_name ?? ""}
                         onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))}
-                        className="h-7 text-[12px]"
+                        className="text-[12px]"
                       />
                     </Field>
                     <Field label={t("Nazwisko", "Last")}>
                       <Input
                         value={form.last_name ?? ""}
                         onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))}
-                        className="h-7 text-[12px]"
+                        className="text-[12px]"
                       />
                     </Field>
                   </div>
@@ -425,28 +425,28 @@ function AdminCrmDetailPage() {
                     <Input
                       value={form.phone ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label={t("Stanowisko", "Position")}>
                     <Input
                       value={form.position ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label={t("Firma", "Company")}>
                     <Input
                       value={form.company ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label={t("Kraj", "Country")}>
                     <Input
                       value={form.country ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <Field label="LinkedIn URL">
@@ -455,7 +455,7 @@ function AdminCrmDetailPage() {
                       placeholder="https://linkedin.com/in/..."
                       value={form.linkedin_url ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, linkedin_url: e.target.value }))}
-                      className="h-7 text-[12px]"
+                      className="text-[12px]"
                     />
                   </Field>
                   <div className="flex justify-end gap-1.5 pt-1">
@@ -921,7 +921,7 @@ function InfoRow({
         <button
           type="button"
           onClick={onCopy}
-          className="grid h-5 w-5 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="grid h-5 w-5 place-items-center rounded-[6px] text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Copy"
         >
           <Copy className="h-3 w-3" />

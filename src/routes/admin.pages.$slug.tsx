@@ -13,6 +13,7 @@ import { useHistory } from "@/hooks/useHistory";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { AutosaveBar } from "@/components/admin/AutosaveBar";
+import { useFormHistoryShortcuts } from "@/components/admin/editor-panel/useFormHistoryShortcuts";
 import { Button } from "@/components/ui/button";
 import { isoToLocalInput, localInputToIso } from "@/lib/content/workflow";
 import { FloatingInput } from "@/components/ui/floating-input";
@@ -217,22 +218,7 @@ function EditPage() {
     loadForm(page);
   }, [page, loadForm]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const meta = e.ctrlKey || e.metaKey;
-      if (!meta) return;
-      const k = e.key.toLowerCase();
-      if (k === "z" && !e.shiftKey) {
-        e.preventDefault();
-        history.undo();
-      } else if ((k === "z" && e.shiftKey) || k === "y") {
-        e.preventDefault();
-        history.redo();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [history.undo, history.redo]);
+  useFormHistoryShortcuts(history.undo, history.redo);
 
   // Czysta baza szkicu: ostatni zapis tej sesji albo wiersz z otwarcia.
   const lastSavedRef = useRef<PageForm | null>(null);
@@ -875,7 +861,7 @@ function EditPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          <PageBuilderPane form={form} set={set} />
+          <PageBuilderPane form={form} set={set} homepage={isHomepage} />
         </div>
       )}
     </div>
@@ -885,9 +871,11 @@ function EditPage() {
 function PageBuilderPane({
   form,
   set,
+  homepage,
 }: {
   form: { builder_data: BuilderDocument | null };
   set: (k: "builder_data", v: BuilderDocument) => void;
+  homepage: boolean;
 }) {
   // Seed the canvas language from the admin UI language so an English admin
   // does not land on the Polish content tab (and Polish editor chrome).
@@ -899,6 +887,7 @@ function PageBuilderPane({
       onChange={(v) => set("builder_data", v)}
       lang={lang}
       onLangChange={setLang}
+      homepage={homepage}
     />
   );
 }

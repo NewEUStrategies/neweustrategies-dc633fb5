@@ -127,7 +127,10 @@ async function fetchPlacementRows(
  * w cache'u izolatu do 5 x TTL (patrz `PLACEMENTS_TTL_MS`). Granica nieczytelna
  * (`Date.parse` -> NaN) nie zawęża okna: rozstrzygnęła ją już baza.
  */
-function isWithinEmissionWindow(placement: AdPlacement, now: number): boolean {
+function isWithinEmissionWindow(
+  placement: Pick<AdPlacement, "starts_at" | "ends_at">,
+  now: number,
+): boolean {
   const startsAt = placement.starts_at ? Date.parse(placement.starts_at) : Number.NaN;
   const endsAt = placement.ends_at ? Date.parse(placement.ends_at) : Number.NaN;
   return !(startsAt > now) && !(endsAt < now);

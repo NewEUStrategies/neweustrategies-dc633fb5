@@ -58,6 +58,11 @@ export function forgetUnsent(uid: string, isDone: (id: string) => boolean): void
   if (left.length < rows.length) write(uid, left);
 }
 
+/** Wylogowanie: treść niewysłanych wiadomości nie zostaje na urządzeniu. */
+export function clearUnsent(uid: string): void {
+  write(uid, []);
+}
+
 /** Wiadomości tej rozmowy bez potwierdzenia, gotowe do ponowienia. */
 export function storedUnsent(uid: string, conversationId: string): ChatMessage[] {
   return read(uid)

@@ -63,19 +63,8 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 
-// `initReactI18next` MUSI byc w atrapie, choc zaden widget go nie wola wprost.
-// `EventScheduleView` importuje `SpeakerProfileDialog`, ten od commita `145ed72`
-// wspolna plakietke eksperta, a ta - nakladke `i18n-event-front`, ktora przy
-// zaladowaniu modulu robi `i18n.use(initReactI18next)`. Bez tej linii CALA suita
-// nie wstaje ("No initReactI18next export is defined on the react-i18next mock"),
-// czyli zielony przebieg oznaczalby zero uruchomionych testow.
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (k: string, o?: { defaultValue?: string }) => o?.defaultValue ?? k,
-    i18n: { language: "pl" },
-  }),
-  initReactI18next: { type: "3rdParty", init: () => {} },
-}));
+// Prawdziwy slownik: liczebniki i podpowiedzi kanwy maja byc zdaniami, nie kluczami.
+vi.mock("react-i18next", async () => (await import("@/test/i18nReal")).reactI18nextMock("pl"));
 
 vi.mock("@tanstack/react-router", async (orig) => {
   const actual = await orig<typeof import("@tanstack/react-router")>();
@@ -99,6 +88,8 @@ import { EventScheduleView } from "../EventScheduleView";
 import { SpeakersWidget } from "../SpeakersWidget";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { __openMotionGateForTests, __resetMotionGateForTests } from "@/lib/performance/motionGate";
+// Za widokami: słownik panelu nie może wczytać się przed atrapą react-i18next.
+import "@/lib/i18n-builder";
 
 function renderWithClient(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -214,14 +205,14 @@ describe("EventsListView", () => {
       <EventsListView c={{ variant: "cards", columns: "4" }} lang="pl" />,
     );
     await screen.findByText("Szczyt Cyber");
-    expect(container.querySelector(".lg\\:grid-cols-4")).not.toBeNull();
+    expect(container.querySelector('[data-widget-grid="4"]')).not.toBeNull();
   });
 
   it("shows RSVP counts when enabled", async () => {
     db.tables.events = [eventRow()];
     db.rpc.get_event_rsvp_counts = [{ event_id: "e-1", going: 42, interested: 3 }];
     renderWithClient(<EventsListView c={{ showRsvpCount: true }} lang="pl" />);
-    expect(await screen.findByText(/42 zapisanych/)).toBeInTheDocument();
+    expect(await screen.findByText("42 zapisane osoby")).toBeInTheDocument();
   });
 });
 
@@ -317,6 +308,8 @@ describe("EventCountdownView", () => {
     expect(cta.getAttribute("href")).toBe("/events/cyber-summit");
   });
 });
+
+const MEDIA = "https://cdn.example/storage/v1/object/public/media";
 
 const scheduleContent = (): WidgetContent => ({
   heading_pl: "Agenda",
@@ -425,8 +418,37 @@ describe("EventScheduleView", () => {
     expect(fullProfile.getAttribute("href")).toBe("/author/jan-kowalski");
   });
 
-  it("shows an authoring hint when the schedule is empty", () => {
-    renderWithClient(<EventScheduleView c={{ days: [] }} lang="pl" />);
+  it.each([
+    ["wgrane w ustawieniach", `${MEDIA}/t-1/users/u-1/avatar-1.jpg`],
+    ["z zaproszenia", `${MEDIA}/t-1/invites/avatar-1.jpg`],
+    ["z logowania Google", "https://lh3.googleusercontent.com/a/avatar-1.jpg"],
+  ])("zdjęcie z konta (%s) ukryte po zapisaniu agendy nie wraca", async (_, own) => {
+    const typed = `${MEDIA}/t-1/team/jan.jpg`;
+    const withPhoto = (photo: string): WidgetContent => {
+      const content = JSON.parse(JSON.stringify(scheduleContent()));
+      content.days[0].sessions[0].speakers[1].photo = photo;
+      return content;
+    };
+    db.rpc.get_public_speakers = [speakerRpcRow({ avatar_url: null })];
+
+    const hidden = renderWithClient(<EventScheduleView c={withPhoto(own)} lang="pl" />);
+    await screen.findByRole("button", { name: /Jan Kowalski/ });
+    expect(hidden.container.innerHTML).not.toContain("avatar-1.jpg");
+    hidden.unmount();
+
+    // Zdjęcie wgrane ręcznie do agendy zostaje.
+    const manual = renderWithClient(<EventScheduleView c={withPhoto(typed)} lang="pl" />);
+    await screen.findByRole("button", { name: /Jan Kowalski/ });
+    expect(manual.container.innerHTML).toContain("jan.jpg");
+  });
+
+  it("pusta agenda: podpowiedz tylko w kanwie, na stronie nic", () => {
+    const { container, unmount } = renderWithClient(
+      <EventScheduleView c={{ days: [] }} lang="pl" />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    renderInBuilder(<EventScheduleView c={{ days: [] }} lang="pl" />);
     expect(screen.getByText(/Dodaj dni i sesje agendy/)).toBeInTheDocument();
   });
 
@@ -599,14 +621,16 @@ describe("SpeakersWidget - data sources", () => {
     expect(await screen.findByText("No public speaker profiles.")).toBeInTheDocument();
   });
 
-  it("event source without a picked event renders the empty state, not the directory", async () => {
+  it("zrodlo „wydarzenie” bez wyboru: na stronie nic, w kanwie prosba o wybor", async () => {
     // Katalog jest niepusty - gdyby p_event_id=null przeszlo do RPC,
     // widget pokazalby caly katalog zamiast stanu nieskonfigurowanego.
     db.rpc.get_public_speakers = [speakerRpcRow()];
-    renderWithClient(
-      <SpeakersWidget node={speakersNode({ source: "event", eventId: "" })} lang="pl" />,
-    );
-    expect(await screen.findByText("Brak publicznych profili prelegentów.")).toBeInTheDocument();
+    const node = speakersNode({ source: "event", eventId: "" });
+    const { container, unmount } = renderWithClient(<SpeakersWidget node={node} lang="pl" />);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    renderInBuilder(<SpeakersWidget node={node} lang="pl" />);
+    expect(await screen.findByText("Wybierz wydarzenie w panelu widgetu.")).toBeInTheDocument();
     expect(screen.queryByText("Jan Kowalski")).not.toBeInTheDocument();
     expect(rpcSpy).not.toHaveBeenCalledWith("get_public_speakers", expect.anything());
   });

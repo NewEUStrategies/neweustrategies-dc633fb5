@@ -1,20 +1,18 @@
-// „Zapytanie do eksperta" - jawny CTA na profilu eksperta (hub autora).
-// Otwiera globalny ExpertRequestDialog (bus) z prefillem odbiorcy. Widoczny
-// tylko dla zalogowanych, na cudzym profilu i dla warstw, które SKŁADAJĄ
-// zapytania (Plus/Pro). Progi „bezpośrednie" (VIP i wyżej, eksperci, admin)
-// piszą wprost przez zwykłą wiadomość - nie pokazujemy im tego CTA.
-// Pula rozstrzygana serwerowo (my_expert_request_quota), więc etykieta
-// „1/1" jest zgodna z bramką send_expert_request per tenant.
+// „Zapytanie do eksperta" na profilu eksperta: otwiera globalne okno zapytania
+// z wypełnionym odbiorcą. Stoi także obok „Napisz", bo ekspert może nie
+// przyjmować nowych rozmów i wtedy zapytanie to jedyna droga - w każdym planie.
 import { useTranslation } from "react-i18next";
 import { MessageSquareQuote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/hooks/useAuth";
+import { useViewer } from "@/lib/network/useViewer";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useMyExpertRequestQuota } from "@/lib/chat/useExpertRequests";
 import { expertRequestGateOpen } from "@/lib/chat/expertRequestGate";
 import { openExpertRequestDialog } from "@/lib/chat/expertRequestDialogBus";
+import { expertRequestQuotaState } from "@/lib/chat/expertRequestQuota";
+import { useMyBlocks } from "@/lib/chat/useBlocks";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 
 export interface ExpertRequestButtonProps {
@@ -44,21 +42,30 @@ export function ExpertRequestButton({
 }: ExpertRequestButtonProps) {
   ensureExpertRequestI18n();
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const user = useViewer();
   const modules = useCommunityModules();
   const quotaQ = useMyExpertRequestQuota();
+  const quota = quotaQ.data;
+  const blocksQ = useMyBlocks();
 
-  // Bramka funkcji: globalny przełącznik tenanta ORAZ zgoda eksperta. Wyłączenie
+  // Bramka funkcji: globalny przełącznik tenanta (z czatem, bo przyjęte zapytanie
+  // otwiera rozmowę) ORAZ zgoda eksperta. Wyłączenie
   // po którejkolwiek stronie chowa przycisk (serwer i tak odrzuci wysyłkę).
-  if (!expertRequestGateOpen({ globalEnabled: modules.expert_requests_enabled, recipientEnabled }))
+  if (
+    !expertRequestGateOpen({
+      globalEnabled: modules.chat_enabled && modules.expert_requests_enabled,
+      recipientEnabled,
+    })
+  )
     return null;
 
   // Anon / własny profil -> nie serwujemy przycisku.
   if (!user || user.id === expertId) return null;
-  // Podczas ładowania puli pokazujemy stabilny, disabled placeholder zamiast
-  // znikać - w przeciwnym razie na wolniejszej sieci CTA "wskakuje" po chwili,
-  // co czyta się jako layout shift (mirror wzorca z DirectMessageButton).
-  if (quotaQ.isPending) {
+  // Baza odmówi, gdy blokada jest po którejkolwiek stronie, ale mówimy tylko
+  // o własnej: cudza ma zostać niewidoczna aż do neutralnej odmowy.
+  if (blocksQ.data?.has(expertId)) return null;
+  // Miejsce zajęte od razu, żeby przycisk nie „wskakiwał" po odpowiedzi serwera.
+  if (quotaQ.isPending || blocksQ.isPending) {
     return (
       <Button
         type="button"
@@ -82,15 +89,10 @@ export function ExpertRequestButton({
     );
   }
 
-  const quota = quotaQ.data;
-  // Progi bezpośrednie piszą zwykłą wiadomością (ConnectButton) - bez zapytania.
-  if (quota?.direct) return null;
-
-  // Sentinel puli „nieograniczonej" (RPC zwraca duże liczby dla VIP+/ekspertów).
-  const UNLIMITED_THRESHOLD = 1000;
-  const isUnlimited = !!quota && quota.quota >= UNLIMITED_THRESHOLD;
-  const hasAllowance = !!quota && quota.quota > 0 && !isUnlimited;
-  const exhausted = hasAllowance && quota.remaining <= 0;
+  // Licznik tylko tam, gdzie pula naprawdę ogranicza.
+  const state = quota ? expertRequestQuotaState(quota) : null;
+  const exhausted = state === "exhausted";
+  const hasAllowance = !!quota && (exhausted || state === "available");
   const tooltip = hasAllowance
     ? `${t("expertRequest.cta")} (${quota.remaining}/${quota.quota})`
     : t("expertRequest.cta");
@@ -123,8 +125,8 @@ export function ExpertRequestButton({
       {hasAllowance && !iconOnly && (
         <span
           className={cn(
-            "ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
-            exhausted ? "bg-brand/15 text-brand-ink dark:text-brand" : "bg-primary/10 text-primary",
+            "ml-0.5 rounded-[6px] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-foreground",
+            exhausted ? "bg-brand/15" : "bg-primary/10",
           )}
         >
           {quota.remaining}/{quota.quota}

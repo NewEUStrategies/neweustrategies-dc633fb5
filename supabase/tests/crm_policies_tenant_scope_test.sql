@@ -1,5 +1,5 @@
 -- pgTAP: super administrator czyta i zmienia CRM tylko własnego najemcy
--- (migracja 20261224100000_crm_policies_tenant_scope.sql).
+-- (migracja 20261225100000_crm_policies_tenant_scope.sql).
 --
 -- Defekt: dziewięć polityk miało `(najemca AND rola) OR is_super_admin()`, a super_admin jest
 -- rolą W NAJEMCY. Konto super_b (najemca B) czytało, zmieniało i kasowało leady najemcy A.

@@ -23,7 +23,7 @@ import { widgetChunkPlugin } from "./scripts/lib/widgetChunkPlugin.ts";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { chunkInventoryPlugin } from "./scripts/lib/chunkInventoryPlugin.ts";
 import { localeChunkPlugin } from "./scripts/lib/localeChunkPlugin.ts";
-import { adminCssPlugin } from "./scripts/lib/adminCssPlugin.ts";
+import { adminCssPlugin, adminCssRegistrationsPlugin } from "./scripts/lib/adminCssPlugin.ts";
 import { officeParserTrimPlugin } from "./scripts/lib/officeParserTrim.ts";
 import { bootAfterLcpPlugin } from "./scripts/lib/bootAfterLcpPlugin.ts";
 import { clientOnlyRouteStubPlugin } from "./scripts/lib/clientOnlyRouteStubPlugin.ts";
@@ -86,6 +86,7 @@ export default defineConfig({
       localeChunkPlugin(),
       widgetChunkPlugin(),
       adminCssPlugin(),
+      adminCssRegistrationsPlugin(),
       chunkInventoryPlugin(true),
       // Parytet z vite.config.ts: boot-test ma mierzyć ten sam bundel parsera
       // .docx, który jedzie na produkcję.

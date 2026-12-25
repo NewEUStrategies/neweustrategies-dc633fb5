@@ -1,5 +1,6 @@
 // Atom: visual focal-point picker. Click anywhere on the image preview to set
 // the object-position percentages. Uses a draggable crosshair overlay.
+import { useFieldLabel } from "@/components/ui/fieldLabel";
 import { useCallback, useRef, type CSSProperties } from "react";
 import { safeImageUrl } from "@/lib/sanitize";
 import { useTranslation } from "react-i18next";
@@ -41,6 +42,7 @@ export function FocalPointPicker({
     [onChange],
   );
 
+  const fieldLabel = useFieldLabel();
   const img = safeImageUrl(image);
   const style: CSSProperties = placeholderColor ? { background: placeholderColor } : {};
   const dotStyle: CSSProperties = {
@@ -75,8 +77,9 @@ export function FocalPointPicker({
         const t = e.touches[0];
         if (t) update({ clientX: t.clientX, clientY: t.clientY });
       }}
-      role="application"
-      aria-label="Focal point picker"
+      // Wskazanie myszą; z klawiatury ten sam punkt ustawiają pola X i Y obok.
+      role="img"
+      aria-labelledby={fieldLabel}
     >
       {img ? (
         <img

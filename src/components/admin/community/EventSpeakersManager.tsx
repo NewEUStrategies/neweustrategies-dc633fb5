@@ -249,12 +249,12 @@ export function EventSpeakersManager({ eventId }: { eventId: string }) {
                 )}
               </span>
               {speaker.person_id !== null && (
-                <span className="shrink-0 rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground">
+                <span className="shrink-0 rounded-[6px] border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground">
                   {t("adminCommunityEvents.speakers.noAccount")}
                 </span>
               )}
               {speaker.is_legacy && (
-                <span className="shrink-0 rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground">
+                <span className="shrink-0 rounded-[6px] border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground">
                   {t("adminCommunityEvents.speakers.legacyBadge")}
                 </span>
               )}

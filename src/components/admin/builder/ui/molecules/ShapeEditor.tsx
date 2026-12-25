@@ -109,7 +109,7 @@ export function ShapeEditor({ value, onChange }: Props) {
                   })
                 }
               />{" "}
-              Flip H
+              {t("builder.shape.flipH")}
             </label>
             <label className="flex items-center gap-1.5 text-xs">
               <input
@@ -121,7 +121,7 @@ export function ShapeEditor({ value, onChange }: Props) {
                   })
                 }
               />{" "}
-              Invert
+              {t("builder.shape.flipV")}
             </label>
             <label className="flex items-center gap-1.5 text-xs">
               <input

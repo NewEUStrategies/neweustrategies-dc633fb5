@@ -1,6 +1,7 @@
 import type { DOMAttributes } from "react";
 import type { GeoAsset, MapDivision } from "@/lib/charts/types";
 import type { MapPaint } from "./mapPaint";
+import { MapOutline } from "./MapOutline";
 import type { ActiveCountry } from "./useMapInteraction";
 
 interface CountryPanelProps {
@@ -15,6 +16,7 @@ interface CountryPanelProps {
   matches: (id: string) => boolean;
   valueById: ReadonlyMap<string, number>;
   paintDivision: (id: string, value: number) => MapPaint;
+  paleOf: (value: number | undefined, id?: string) => string | undefined;
   showDivisions: boolean;
   active: (ActiveCountry | null)[];
   titleOf: (division?: MapDivision) => string;
@@ -35,6 +37,7 @@ export function MapCountryPanel({
   matches,
   valueById,
   paintDivision,
+  paleOf,
   active,
   titleOf,
   divisionName,
@@ -93,6 +96,7 @@ export function MapCountryPanel({
               className="neh-country neh-map-area"
               data-division={division && divisionName(division)}
               data-nodata={value === undefined || undefined}
+              data-pale={regional ? paleOf(value, key) : paleOf(value)}
               d={division?.d ?? c.d}
               fillRule="evenodd"
               vectorEffect="non-scaling-stroke"
@@ -107,18 +111,7 @@ export function MapCountryPanel({
         {active.map(
           (item, index) =>
             item?.id === c.id && (
-              <g key={index} className="neh-map-outline" aria-hidden="true">
-                <path
-                  d={item.division?.d ?? c.d}
-                  className="neh-map-outline-halo"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  d={item.division?.d ?? c.d}
-                  className="neh-map-outline-ink"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </g>
+              <MapOutline key={index} shapes={[{ id: c.id, d: item.division?.d ?? c.d }]} />
             ),
         )}
       </svg>

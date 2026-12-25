@@ -173,7 +173,7 @@ describe("AdSlotById - bramka zgody", () => {
   it("BEZ zgody marketingowej nie renderuje kreacji", async () => {
     grantMarketing(false);
 
-    renderWithQueryClient(<AdSlotById slotId={slot().id} />);
+    renderWithQueryClient(<AdSlotById slotId={slot().id} lang="pl" />);
 
     await screen.findByText(/./, { selector: '[data-ad-state="blocked"]' });
     expect(screen.queryByRole("img")).toBeNull();
@@ -182,7 +182,7 @@ describe("AdSlotById - bramka zgody", () => {
   it("BEZ zgody nie wysyla beaconu impresji", async () => {
     grantMarketing(false);
 
-    renderWithQueryClient(<AdSlotById slotId={slot().id} />);
+    renderWithQueryClient(<AdSlotById slotId={slot().id} lang="pl" />);
 
     await screen.findByText(/./, { selector: '[data-ad-state="blocked"]' });
     expect(beacons.calls).toEqual([]);
@@ -191,7 +191,7 @@ describe("AdSlotById - bramka zgody", () => {
   it("ZE zgoda renderuje kreacje", async () => {
     grantMarketing(true);
 
-    renderWithQueryClient(<AdSlotById slotId={slot().id} />);
+    renderWithQueryClient(<AdSlotById slotId={slot().id} lang="pl" />);
 
     expect(await screen.findByRole("img")).toHaveAttribute(
       "src",
@@ -203,7 +203,7 @@ describe("AdSlotById - bramka zgody", () => {
     grantMarketing(true);
     q.slot = null;
 
-    const { container } = renderWithQueryClient(<AdSlotById slotId={slot().id} />);
+    const { container } = renderWithQueryClient(<AdSlotById slotId={slot().id} lang="pl" />);
 
     expect(container.querySelector("[data-ad-slot]")).toBeNull();
   });

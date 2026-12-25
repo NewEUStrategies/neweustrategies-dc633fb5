@@ -1,28 +1,10 @@
-// Historia wiadomości (`MessageList`) - organizm, który przed tym plikiem miał
-// 64,8% linii, 17/26 funkcji i 47 linii z nietrafioną gałęzią. Największą dziurą
-// był `TypingIndicator` (0 wywołań): cała arytmetyka „kto pisze" - jedna osoba,
-// dwie, kilka - nie miała ANI JEDNEGO dowodu.
+// Historia rozmowy: wszystko, co lista LICZY, zanim coś narysuje - kto pisze, dni
+// i grupy, podpisy w kręgu, separator nieprzeczytanych, doczytywanie starszych
+// stron, skok do wiadomości, trzymanie dna i stan ostatniej wiadomości.
 //
-// PRZEDMIOT DOWODU. Wszystko, co ta lista LICZY, zanim cokolwiek narysuje:
-//   * wskaźnik pisania (wątek bezpośredni kontra krąg, 1/2/3+ osoby),
-//   * separatory dni i grupowanie dymków wg reguł z `@/lib/chat/time`
-//     (`crossesDay`, `sameGroup`, `GROUP_WINDOW_MS`) - z granicą okna włącznie,
-//   * kotwiczenie avatara na OSTATNIM dymku grupy i rozpórka `span.w-5` wcześniej,
-//   * atrybucja nadawcy w kręgu (pseudonim > nazwa profilu > „..."),
-//   * separator nieprzeczytanych, chip znikających wiadomości, stan pusty,
-//   * doładowanie starszych stron przez `IntersectionObserver`,
-//   * skok do wyniku wyszukiwania, pigułka „przewiń na dół" z licznikiem,
-//   * stopka z potwierdzeniem odczytu i kontrakt a11y kontenera (`role="log"`).
-//
-// POZA ZAKRESEM (świadomie). Wnętrze `MessageBubble` - ma własny plik testowy,
-// więc jest tu ATRAPĄ wystawiającą propsy; bez tego jeden render listy ciągnie
-// trzydzieści dymków z tooltipami i menu kontekstowymi Radiksa. Poza zakresem są
-// też animacje wejścia (klasy CSS z własnym wyłącznikiem `prefers-reduced-motion`)
-// oraz realne zachowanie przewijania przeglądarki - happy-dom nie liczy layoutu,
-// więc `scrollHeight`/`clientHeight` są tu podstawiane jawnie.
-//
-// RODO: żadnych prawdziwych osób - nadawcy to identyfikatory z `CHAT_IDS`,
-// imiona zmyślone, treści zmyślone.
+// Dymek jest atrapą wystawiającą propsy (ma własny plik testowy). happy-dom nie
+// liczy układu, więc wymiary listy są podstawiane jawnie; ruch wierszy sprawdza
+// `useThreadScroll.test`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
@@ -330,7 +312,10 @@ describe("wskaźnik pisania", () => {
     const { rerender } = render(<MessageList {...props} />);
     expect(screen.getByLabelText(`${PEER_NAME} ${L.typing}`)).toBeTruthy();
 
+    vi.useFakeTimers();
     rerender(<MessageList {...props} peerTyping={false} />);
+    act(() => void vi.advanceTimersByTime(1000));
+    vi.useRealTimers();
 
     expect(screen.queryByLabelText(`${PEER_NAME} ${L.typing}`)).toBeNull();
   });
@@ -462,15 +447,8 @@ describe("atrybucja nadawcy w kręgu", () => {
   });
 
   it("bez pseudonimu i bez profilu zostaje wielokropek zamiast pustego miejsca", () => {
-    const { container } = renderList({
-      isGroup: true,
-      messages: [chatMessage({ id: "m-1" })],
-    });
-
-    // „..." to jawny zapasowy napis komponentu (nie klucz i18n) - pilnujemy,
-    // żeby wiersz kręgu nigdy nie został BEZ podpisu nadawcy.
-    const caption = rowOf(container, "m-1").querySelector("p");
-    expect(caption?.textContent).toBe("...");
+    renderList({ isGroup: true, messages: [chatMessage({ id: "m-1" })] });
+    expect(screen.getByText("...")).toBeTruthy();
   });
 
   it("podpis pojawia się RAZ na grupę, nie nad każdym dymkiem", () => {
@@ -493,7 +471,8 @@ describe("atrybucja nadawcy w kręgu", () => {
       messages: [chatMessage({ id: "m-1", sender_id: CHAT_IDS.me })],
     });
 
-    expect(rowOf(container, "m-1").querySelector("p")).toBeNull();
+    expect(screen.queryByText("Zofia Testowa")).toBeNull();
+    expect(screen.queryByText("...")).toBeNull();
     expect(spacers(container)).toHaveLength(0);
   });
 });
@@ -569,11 +548,11 @@ describe("separator nieprzeczytanych", () => {
       unreadCount: 3,
     });
 
-    const divider = container.querySelector('[data-unread-divider="1"]');
+    const divider = container.querySelector("[data-unread-divider]");
     expect(divider).not.toBeNull();
     expect(divider?.textContent).toBe(t("chat.unreadDivider", { count: 3 }));
     // Kreska mieszka W WIERSZU pierwszej nieprzeczytanej, nie na końcu listy.
-    expect(rowOf(container, "m-2").querySelector('[data-unread-divider="1"]')).not.toBeNull();
+    expect(rowOf(container, "m-2").querySelector("[data-unread-divider]")).not.toBeNull();
   });
 
   it("zerowy licznik NIE rysuje kreski, nawet gdy identyfikator został w propsach", () => {
@@ -583,7 +562,7 @@ describe("separator nieprzeczytanych", () => {
       unreadCount: 0,
     });
 
-    expect(container.querySelector('[data-unread-divider="1"]')).toBeNull();
+    expect(container.querySelector("[data-unread-divider]")).toBeNull();
   });
 
   it("identyfikator spoza wczytanego okna nie rysuje kreski donikąd", () => {
@@ -593,7 +572,7 @@ describe("separator nieprzeczytanych", () => {
       unreadCount: 5,
     });
 
-    expect(container.querySelector('[data-unread-divider="1"]')).toBeNull();
+    expect(container.querySelector("[data-unread-divider]")).toBeNull();
   });
 });
 
@@ -640,9 +619,41 @@ describe("pusty wątek", () => {
     expect(screen.queryByText(L.conversationEmpty)).toBeNull();
   });
 
-  it("podczas doczytywania historii stan pusty NIE miga - to nie jest pusta rozmowa", () => {
-    renderList({ loadingOlder: true });
+  it("podczas pierwszego wczytywania stan pusty NIE miga - to nie jest pusta rozmowa", () => {
+    renderList({ loading: true });
     expect(screen.queryByText(L.conversationEmpty)).toBeNull();
+  });
+
+  it("nieudane wczytanie nie udaje pustej rozmowy i daje się ponowić", () => {
+    const onReload = vi.fn();
+    renderList({ loadError: true, onReload });
+    expect(screen.getByRole("alert")).toHaveTextContent(L.thread.loadError);
+    expect(screen.queryByText(L.conversationEmpty)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: L.thread.retry }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it("karta zapytania zastępuje zaproszenie do pierwszej wiadomości", () => {
+    renderList({ inserts: new Map([[null, [<p key="karta">Karta zapytania</p>]]]) });
+    expect(screen.getByText("Karta zapytania")).toBeTruthy();
+    expect(screen.queryByText(L.conversationEmpty)).toBeNull();
+  });
+});
+
+describe("karty wplecione w historię", () => {
+  it("stają przed wskazaną wiadomością, a dochodząca wiadomość ich nie wymienia", () => {
+    const card = <p key="karta">Karta zapytania</p>;
+    const props = listProps({
+      messages: [chatMessage({ id: "m-1" }), chatMessage({ id: "m-2" })],
+      inserts: new Map([["m-2", [card]]]),
+    });
+    const { container, rerender } = render(<MessageList {...props} />);
+    const shown = screen.getByText("Karta zapytania");
+    expect(shown.previousElementSibling).toBe(rowOf(container, "m-1"));
+    expect(shown.nextElementSibling).toBe(rowOf(container, "m-2"));
+
+    rerender(<MessageList {...props} messages={[...props.messages, chatMessage({ id: "m-3" })]} />);
+    expect(screen.getByText("Karta zapytania")).toBe(shown);
   });
 });
 
@@ -673,16 +684,36 @@ describe("doładowanie starszych stron", () => {
     expect(props.onLoadOlder).not.toHaveBeenCalled();
   });
 
-  it("trwające pobieranie blokuje kolejne żądanie tej samej strony", () => {
+  it("trwające pobieranie nie pilnuje góry listy, więc nie prosi drugi raz o tę samą stronę", () => {
+    renderList({ hasOlder: true, loadingOlder: true, messages: [chatMessage({ id: "m-1" })] });
+    expect(intersectionObservers).toHaveLength(0);
+  });
+
+  it("po błędzie strona nie ponawia się sama - robi to przycisk", () => {
     const { props } = renderList({
       hasOlder: true,
-      loadingOlder: true,
+      olderError: true,
       messages: [chatMessage({ id: "m-1" })],
     });
+    expect(intersectionObservers).toHaveLength(0);
+    expect(screen.getByRole("alert")).toHaveTextContent(L.thread.olderError);
+    fireEvent.click(screen.getByRole("button", { name: L.thread.retry }));
+    expect(props.onLoadOlder).toHaveBeenCalledTimes(1);
+  });
 
-    lastIntersectionObserver().enter();
+  it("starsze wiadomości da się wczytać także przyciskiem", () => {
+    const { props } = renderList({ hasOlder: true, messages: [chatMessage({ id: "m-1" })] });
+    fireEvent.click(screen.getByRole("button", { name: L.loadOlder }));
+    expect(props.onLoadOlder).toHaveBeenCalledTimes(1);
+  });
 
-    expect(props.onLoadOlder).not.toHaveBeenCalled();
+  it("kto dołączył później, wie, dlaczego historia zaczyna się tutaj", () => {
+    const props = listProps({ sinceJoining: true, messages: [chatMessage({ id: "m-1" })] });
+    const { rerender } = render(<MessageList {...props} />);
+    expect(screen.getByText(L.thread.sinceJoining)).toBeTruthy();
+    // Dopóki są starsze strony, początek jest jeszcze wyżej.
+    rerender(<MessageList {...props} hasOlder />);
+    expect(screen.queryByText(L.thread.sinceJoining)).toBeNull();
   });
 
   it("wyczerpana historia nie zakłada obserwatora - nie ma czego pilnować", () => {
@@ -827,11 +858,10 @@ describe('pigułka „przewiń na dół"', () => {
     const log = logContainer();
     setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 0 });
     fireEvent.scroll(log);
-    const scrollTo = vi.spyOn(log, "scrollTo");
 
     const sent = chatMessage({ id: "pending-1", sender_id: CHAT_IDS.me, pending: true });
     rerender(<MessageList {...props} messages={[old, sent]} />);
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 }));
+    expect(log.scrollTop).toBe(1000);
     expect(screen.queryByRole("button", { name: L.scrollToBottom })).toBeNull();
     expect(screen.queryByLabelText(t("chat.unread", { count: 1 }))).toBeNull();
   });
@@ -841,11 +871,12 @@ describe('pigułka „przewiń na dół"', () => {
     const props = listProps({ messages: [sent] });
     const { rerender } = render(<MessageList {...props} />);
     const log = logContainer();
-    setScrollGeometry(log, { scrollHeight: 1046, clientHeight: 300, scrollTop: 700 });
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 700 });
     fireEvent.scroll(log);
-    const scrollTo = vi.spyOn(log, "scrollTo");
     rerender(<MessageList {...props} messages={[{ ...sent, pending: false, failed: true }]} />);
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1046 }));
+    setScrollGeometry(log, { scrollHeight: 1046, clientHeight: 300, scrollTop: 700 });
+    act(() => resizeCallbacks.forEach((notify) => notify()));
+    expect(log.scrollTop).toBe(1046);
   });
 
   it("własna wiadomość z innego urządzenia i starsze strony nie są nieprzeczytane", () => {
@@ -944,7 +975,7 @@ describe("stopka - potwierdzenia odczytu", () => {
     const mine = chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(60_000) });
     renderList({ messages: [mine], peerLastReadAt: agoIso(30_000) });
 
-    const row = () => screen.getByText(L.seen).parentElement;
+    const row = () => screen.getByText(L.seen);
     expect(row()).not.toHaveClass("hidden");
     phone.resize(844, 200);
     expect(row()).toHaveClass("hidden");
@@ -989,40 +1020,30 @@ describe("stopka - potwierdzenia odczytu", () => {
     expect(screen.queryByText(L.seen)).toBeNull();
   });
 
-  // Towarzysz poniższego `it.fails`. `it.fails` zielenieje po KAŻDYM wyjątku,
-  // więc sam nie odróżnia „brakuje napisu w stopce" od „render się wysypał"
-  // albo „klucz `chat.sending` wypadł ze słownika" - a wtedy cicho pilnowałby
-  // czegoś innego, niż głosi jego nazwa. Ten test odcina obie alternatywy:
-  // dymek JEST na liście, klucz JEST w słowniku i w żywej instancji i18next,
-  // a mimo to stopka zostaje pusta. Zostanie usunięty razem z `it.fails`, gdy
-  // produkcja przestanie gubić stan „w locie".
-  it("wiadomość w locie renderuje się poprawnie - martwa jest wyłącznie stopka", () => {
+  it("odpowiedź rozmówcy kończy „wyświetlone” - odczyt jest wtedy oczywisty", () => {
     renderList({
-      messages: [chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, pending: true })],
+      messages: [
+        chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(60_000) }),
+        chatMessage({ id: "m-2", created_at: agoIso(20_000) }),
+      ],
+      peerLastReadAt: agoIso(20_000),
     });
-
-    expect(bubbles()).toHaveLength(1);
-    expect(L.sending.length).toBeGreaterThan(0);
-    expect(t("chat.sending")).toBe(L.sending);
-    expect(screen.queryByText(L.sending)).toBeNull();
+    expect(screen.queryByText(L.seen)).toBeNull();
   });
 
-  // DEFEKT PRODUKCYJNY (`MessageList.tsx`, `lastMine` + stopka).
-  // ZŁAMANY KONTRAKT: `lastMine` szuka ostatniej własnej wiadomości z warunkiem
-  // `!m.pending`, czyli Z DEFINICJI pomija wiadomości w locie - a stopka pyta
-  // potem `lastMine?.pending`, co nigdy nie może być prawdą. Gałąź `chat.sending`
-  // jest martwa: użytkownik wysyłający wiadomość NIE dostaje informacji
-  // „Wysyłanie...", mimo że klucz i18n istnieje i JSX go renderuje.
-  // OCZEKIWANY KONTRAKT: przy własnej wiadomości ze stanem `pending` stopka
-  // listy pokazuje `chat.sending`.
-  // Naprawa to zmiana produkcji (osobny wskaźnik na ostatnią własną wiadomość
-  // BEZ filtra `pending`), więc zostaje tu jako udokumentowana porażka.
-  it.fails('stopka NIE pokazuje „Wysyłanie..." dla wiadomości w locie', () => {
-    renderList({
-      messages: [chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, pending: true })],
-    });
+  it("„Wysyłanie” pojawia się, gdy wysyłka trwa dłużej niż zwykle, i jest ogłaszane", () => {
+    vi.useFakeTimers();
+    const pending = chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, pending: true });
+    const props = listProps({ messages: [pending] });
+    const { rerender } = render(<MessageList {...props} />);
+    // Zwykła wysyłka mieści się w tym czasie - napis nie miga przy każdej wiadomości.
+    expect(screen.queryByText(L.sending)).toBeNull();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status")).toHaveTextContent(L.sending);
 
-    expect(screen.getByText(L.sending)).toBeTruthy();
+    rerender(<MessageList {...props} messages={[{ ...pending, pending: false }]} />);
+    expect(screen.queryByText(L.sending)).toBeNull();
+    vi.useRealTimers();
   });
 });
 

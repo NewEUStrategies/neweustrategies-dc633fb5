@@ -467,7 +467,6 @@ export function AdminBillingPanel({
             <Button
               variant="outline"
               size="sm"
-              className="rounded-[6px]"
               disabled={remindersM.isPending}
               onClick={() => remindersM.mutate()}
             >
@@ -477,7 +476,6 @@ export function AdminBillingPanel({
             <Button
               variant="outline"
               size="sm"
-              className="rounded-[6px]"
               disabled={catalogM.isPending || catalogPlatformOnly}
               onClick={() => catalogM.mutate()}
             >
@@ -487,7 +485,6 @@ export function AdminBillingPanel({
             <Button
               variant="outline"
               size="sm"
-              className="rounded-[6px]"
               onClick={() => {
                 void subsQ.refetch();
                 void queryClient.invalidateQueries({

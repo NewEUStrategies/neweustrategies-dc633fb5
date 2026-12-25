@@ -1,13 +1,24 @@
 // Chat attachments - client-side mirror of the storage bucket contract
-// (bucket "chat-attachments": private, 30 MB cap, strict MIME allowlist).
-// The bucket + storage RLS enforce the same rules server-side; this module
-// exists so users get instant, translated feedback instead of storage errors.
-import { useEffect } from "react";
-import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+// (bucket "chat-attachments": private, 50 MB cap, strict MIME allowlist) and of
+// the `messages.attachments` limits (30 files, 50 MB per message). The database
+// enforces the same rules; this module exists so users get instant, translated
+// feedback instead of storage errors.
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { transliterateAtomicLetters } from "@/lib/content/anchorSlug";
 import { chatKeys } from "./keys";
+import { isHeic } from "./imageProcessing";
 
-export const MAX_ATTACHMENT_BYTES = 30 * 1024 * 1024; // 30 MB
+/** Limit jednej wiadomości: pojedynczy plik może zająć całość. */
+export const MAX_BATCH_BYTES = 50 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = MAX_BATCH_BYTES;
+/** Limit liczby plików w jednej wiadomości (zdjęcia i dokumenty razem). */
+export const MAX_BATCH_FILES = 30;
+/**
+ * Zdjęcie przed zmniejszeniem bywa większe niż limit wiadomości, a po nim mieści
+ * się bez trudu. Powyżej tej granicy przeglądarka telefonu potrafi się wywrócić.
+ */
+export const MAX_SOURCE_IMAGE_BYTES = 100 * 1024 * 1024;
 
 // No SVG: active content (embedded scripts) - the server-side bucket allowlist
 // rejects it, so offering it here only produced a late, confusing error.
@@ -50,7 +61,58 @@ export const AUDIO_MIME_TYPES: ReadonlySet<string> = new Set([
 /** Hard cap for a single voice note (mirrors the DB CHECK). */
 export const MAX_VOICE_SECONDS = 600;
 
-export const ATTACHMENT_ACCEPT = [...IMAGE_MIME_TYPES, ...FILE_MIME_TYPES].join(",");
+const TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+  pdf: "application/pdf",
+  txt: "text/plain",
+  md: "text/markdown",
+  csv: "text/csv",
+  rtf: "application/rtf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  odt: "application/vnd.oasis.opendocument.text",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ods: "application/vnd.oasis.opendocument.spreadsheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  odp: "application/vnd.oasis.opendocument.presentation",
+};
+
+const extensionsOf = (types: ReadonlySet<string>): string[] =>
+  Object.keys(TYPE_BY_EXTENSION)
+    .filter((extension) => types.has(TYPE_BY_EXTENSION[extension]))
+    .map((extension) => `.${extension}`);
+
+// Obok typów stoją rozszerzenia: okno wyboru w części systemów nie zna typu
+// `.md` ani `.odt` i pokazałoby te pliki jako niedostępne.
+export const IMAGE_ACCEPT = [
+  ...IMAGE_MIME_TYPES,
+  "image/heic",
+  "image/heif",
+  ...extensionsOf(IMAGE_MIME_TYPES),
+  ".heic",
+  ".heif",
+].join(",");
+export const DOCUMENT_ACCEPT = [...FILE_MIME_TYPES, ...extensionsOf(FILE_MIME_TYPES)].join(",");
+export const ATTACHMENT_ACCEPT = `${IMAGE_ACCEPT},${DOCUMENT_ACCEPT}`;
+
+/**
+ * Plik z typem, który znamy. Systemy nie podają typu dla części dokumentów albo
+ * podają go po swojemu (`text/rtf`, `image/jpg`) - wtedy decyduje rozszerzenie.
+ */
+export function withKnownType(file: File): File {
+  if (attachmentKindForMime(file.type) || isHeic(file)) return file;
+  const type = TYPE_BY_EXTENSION[/\.([^.]+)$/.exec(file.name)?.[1]?.toLowerCase() ?? ""];
+  return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : file;
+}
+
+/** Zdjęcie do zmniejszenia przed wysłaniem (także HEIC, którego magazyn nie zna). */
+export const isImageFile = (file: File): boolean => IMAGE_MIME_TYPES.has(file.type) || isHeic(file);
 
 export type AttachmentKind = "image" | "file" | "audio";
 
@@ -61,11 +123,14 @@ export function attachmentKindForMime(mime: string): AttachmentKind | null {
   return null;
 }
 
-export type AttachmentValidationError = "type" | "size";
+export type AttachmentValidationError = "type" | "size" | "empty";
 
+/** Kontrola wybranego pliku, PRZED zmniejszeniem zdjęcia. */
 export function validateAttachment(file: File): AttachmentValidationError | null {
-  if (!attachmentKindForMime(file.type)) return "type";
-  if (file.size <= 0 || file.size > MAX_ATTACHMENT_BYTES) return "size";
+  const image = isImageFile(file);
+  if (!image && !attachmentKindForMime(file.type)) return "type";
+  if (file.size <= 0) return "empty";
+  if (file.size > (image ? MAX_SOURCE_IMAGE_BYTES : MAX_ATTACHMENT_BYTES)) return "size";
   return null;
 }
 
@@ -81,9 +146,69 @@ export function formatBytes(bytes: number, lang: "pl" | "en"): string {
   return `${rounded.replace(".", lang === "pl" ? "," : ".")} ${units[unit]}`;
 }
 
-function sanitizeFileName(name: string): string {
-  const trimmed = name.slice(-140);
-  return trimmed.replace(/[^\p{L}\p{N}._-]+/gu, "_");
+/** Megabajty do licznika „18,4 z 50 MB". W górę, żeby 50,04 nie udawało 50. */
+export function megabytes(bytes: number, lang: "pl" | "en"): string {
+  const tenths = Math.ceil((bytes / (1024 * 1024)) * 10) / 10;
+  return String(tenths).replace(".", lang === "pl" ? "," : ".");
+}
+
+/**
+ * Magazyn przyjmuje w ścieżce tylko ASCII, więc „Załącznik.pdf" trafia tam jako
+ * „Zalacznik.pdf". Nazwę z polskimi znakami niesie wiadomość.
+ */
+export function storageSafeFileName(name: string): string {
+  const ascii = transliterateAtomicLetters(name)
+    .normalize("NFKD")
+    .replace(/\p{Mn}/gu, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "_");
+  return ascii.slice(-100).replace(/^[._]+/, "") || "file";
+}
+
+/** Path contract enforced by storage RLS: <tenant>/<conversation>/<uid>/<file>. */
+export function attachmentStoragePath(target: {
+  tenantId: string;
+  conversationId: string;
+  userId: string;
+  fileName: string;
+}): string {
+  const { tenantId, conversationId, userId, fileName } = target;
+  return `${tenantId}/${conversationId}/${userId}/${crypto.randomUUID()}-${storageSafeFileName(fileName)}`;
+}
+
+/**
+ * One file into the private bucket via a signed URL + XHR (the only browser API
+ * with real upload progress).
+ */
+export async function putAttachment(
+  path: string,
+  file: File,
+  options: { signal?: AbortSignal; onProgress?: (loadedBytes: number) => void } = {},
+): Promise<void> {
+  const { signal, onProgress } = options;
+  const { data: signed, error } = await supabase.storage
+    .from("chat-attachments")
+    .createSignedUploadUrl(path);
+  if (error || !signed) throw error ?? new Error("chat-attachment:sign");
+  await new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("chat-attachment:aborted"));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    const abort = (): void => xhr.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    xhr.open("PUT", signed.signedUrl);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded);
+    };
+    xhr.onloadend = () => signal?.removeEventListener("abort", abort);
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`));
+    xhr.onerror = () => reject(new Error("chat-attachment:network"));
+    xhr.onabort = () => reject(new Error("chat-attachment:aborted"));
+    xhr.send(file);
+  });
 }
 
 export interface UploadedAttachment {
@@ -93,11 +218,7 @@ export interface UploadedAttachment {
   size: number;
 }
 
-/**
- * Upload a chat attachment to the private bucket via a signed URL + XHR so we
- * can surface real progress (same approach as the avatar/cover upload).
- * Path contract enforced by storage RLS: <tenant_id>/<conversation_id>/<uid>/<file>.
- */
+/** Jeden plik z własną rezerwacją limitu - głosówka. Paczki wysyła `outbox`. */
 export async function uploadChatAttachment(params: {
   file: File;
   tenantId: string;
@@ -105,37 +226,15 @@ export async function uploadChatAttachment(params: {
   userId: string;
   onProgress?: (percent: number) => void;
 }): Promise<UploadedAttachment> {
-  const { file, tenantId, conversationId, userId, onProgress } = params;
+  const { file, onProgress, ...target } = params;
   const invalid = validateAttachment(file);
   if (invalid) throw new Error(`chat-attachment:${invalid}`);
-
-  // Server-side upload rate limit (20/min per user). Uploads land in storage
-  // BEFORE the message row exists, so the message rate-limit trigger cannot
-  // gate them - this RPC is the enforcement point against storage abuse.
-  const { error: quotaError } = await supabase.rpc("chat_check_upload_quota");
-  if (quotaError) throw new Error("chat-attachment:rate-limited");
-
-  const path = `${tenantId}/${conversationId}/${userId}/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
-  const { data: signed, error: signError } = await supabase.storage
-    .from("chat-attachments")
-    .createSignedUploadUrl(path);
-  if (signError || !signed) throw signError ?? new Error("chat-attachment:sign");
-
-  await new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", signed.signedUrl);
-    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-    xhr.upload.onprogress = (evt) => {
-      if (evt.lengthComputable && onProgress) {
-        onProgress(Math.round((evt.loaded / evt.total) * 100));
-      }
-    };
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`));
-    xhr.onerror = () => reject(new Error("chat-attachment:network"));
-    xhr.send(file);
+  const { error } = await supabase.rpc("chat_reserve_upload", { p_files: 1, p_bytes: file.size });
+  if (error) throw error;
+  const path = attachmentStoragePath({ ...target, fileName: file.name });
+  await putAttachment(path, file, {
+    onProgress: (loaded) => onProgress?.(Math.round((loaded / file.size) * 100)),
   });
-
   return { path, name: file.name, mime: file.type, size: file.size };
 }
 
@@ -144,63 +243,82 @@ export async function uploadChatAttachment(params: {
 // break mid-session. (Was 1h - tightened for attachment confidentiality.)
 const SIGNED_URL_TTL_SECONDS = 15 * 60;
 
-/**
- * Batch-sign every not-yet-cached attachment of a thread in ONE storage call
- * (instead of one createSignedUrl round-trip per attachment) and seed the
- * per-path cache entries that useAttachmentUrl reads.
- */
-export function usePrefetchAttachmentUrls(paths: ReadonlyArray<string>): void {
-  const qc = useQueryClient();
-  // Key is order-independent so pagination prepends don't retrigger the batch.
-  const pathsKey = [...paths].sort().join("\n");
-  useEffect(() => {
-    const missing = pathsKey
-      .split("\n")
-      .filter((p) => p.length > 0 && qc.getQueryData(chatKeys.attachmentUrl(p)) === undefined);
-    if (missing.length < 2) return; // a single miss is cheaper via the per-item query
-    let cancelled = false;
-    void supabase.storage
-      .from("chat-attachments")
-      .createSignedUrls(missing, SIGNED_URL_TTL_SECONDS)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        for (const item of data) {
-          if (item.path && item.signedUrl && !item.error) {
-            qc.setQueryData(chatKeys.attachmentUrl(item.path), item.signedUrl);
-          }
-        }
-      })
-      .catch(() => {
-        /* per-item queries remain the fallback */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathsKey, qc]);
+/** Pliki otwieranego wątku pytają o adres w tej samej chwili, a odświeżają go niemal razem. */
+const SIGN_BATCH_MS = 20;
+/** Magazyn odrzuca w całości zapytanie o więcej niż tysiąc plików. */
+const SIGN_BATCH_MAX = 200;
+
+interface SignBatch {
+  readonly paths: Set<string>;
+  readonly urls: Promise<ReadonlyMap<string, string>>;
 }
+let openBatch: SignBatch | null = null;
+
+function newSignBatch(): SignBatch {
+  const paths = new Set<string>();
+  const urls = new Promise<void>((resolve) => setTimeout(resolve, SIGN_BATCH_MS)).then(async () => {
+    if (openBatch?.paths === paths) openBatch = null;
+    const { data, error } = await supabase.storage
+      .from("chat-attachments")
+      .createSignedUrls([...paths], SIGNED_URL_TTL_SECONDS);
+    if (error) throw error;
+    return new Map(
+      data.flatMap(({ path, signedUrl }) =>
+        path && signedUrl ? [[path, signedUrl] as const] : [],
+      ),
+    );
+  });
+  return { paths, urls };
+}
+
+/** Podpisuje plik razem z innymi, o które wątek pyta w tej samej chwili: jedno żądanie na wszystkie. */
+async function signedUrl(path: string): Promise<string> {
+  if (!openBatch || openBatch.paths.size >= SIGN_BATCH_MAX) openBatch = newSignBatch();
+  openBatch.paths.add(path);
+  const url = (await openBatch.urls).get(path);
+  if (!url) throw new Error("chat-attachment:sign");
+  return url;
+}
+
+/**
+ * Local previews only (demo bot, a message still uploading). An http(s) "path"
+ * from the database would open a stranger's page, so it is not a URL.
+ */
+const LOCAL_PREVIEW = /^(blob:|data:image\/)/i;
 
 /**
  * Resolve a signed URL for a private attachment. Cached and refreshed before
  * the URL expires; only conversation members pass the storage RLS check.
  */
 export function useAttachmentUrl(path: string | null): UseQueryResult<string> {
+  // Podgląd z pamięci karty jest gotowy od razu, także bez sieci, która wstrzymuje zapytania.
+  const local = path !== null && LOCAL_PREVIEW.test(path) ? path : undefined;
   return useQuery({
     queryKey: chatKeys.attachmentUrl(path ?? "none"),
-    enabled: !!path,
+    enabled: !!path && !local,
+    initialData: local,
     staleTime: (SIGNED_URL_TTL_SECONDS - 300) * 1000,
+    // Otwarty wątek stoi godzinami: bez odświeżania „Pobierz" trafiałoby w wygasły
+    // adres. Lokalny podgląd własnego zdjęcia zamienia się wtedy na podpisany.
+    refetchInterval: (SIGNED_URL_TTL_SECONDS - 300) * 1000,
+    // Karta w tle nie odświeża adresów, więc nadrabia to po powrocie do niej.
+    refetchOnWindowFocus: true,
     gcTime: SIGNED_URL_TTL_SECONDS * 1000,
     queryFn: async (): Promise<string> => {
       if (!path) throw new Error("chat-attachment:path");
-      // Escape hatch for local previews (demo bot, offline drafts): a path
-      // that is already a resolvable URL is returned verbatim. Storage RLS
-      // still gates real chat attachments because those never carry these
-      // prefixes.
-      if (/^(blob:|data:|https?:)/i.test(path)) return path;
-      const { data, error } = await supabase.storage
-        .from("chat-attachments")
-        .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-      if (error || !data) throw error ?? new Error("chat-attachment:sign");
-      return data.signedUrl;
+      return signedUrl(path);
     },
   });
+}
+
+/**
+ * Adres, który zapisuje plik pod jego prawdziwą nazwą. Sam atrybut `download` nie
+ * działa dla adresu z innej domeny: PDF otwierałby się w karcie, a zdjęcie
+ * dostawałoby nazwę z magazynu.
+ */
+export function attachmentDownloadUrl(url: string, name: string): string {
+  if (!/^https?:/i.test(url)) return url;
+  const target = new URL(url);
+  target.searchParams.set("download", name);
+  return target.href;
 }

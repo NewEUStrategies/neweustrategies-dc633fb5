@@ -95,7 +95,7 @@ describe("parseGutenberg - extended blocks", () => {
     expect(doc.blocks.map((b) => b.type)).toEqual(["heading", "paragraph", "paragraph"]);
   });
 
-  it("expands core/gallery into multiple image blocks", () => {
+  it("keeps core/gallery a gallery", () => {
     const html = [
       '<!-- wp:gallery --><figure class="wp-block-gallery">',
       '<figure><img src="/a.jpg" alt="A"/></figure>',
@@ -103,10 +103,11 @@ describe("parseGutenberg - extended blocks", () => {
       "</figure><!-- /wp:gallery -->",
     ].join("");
     const doc = parseGutenberg(html);
-    expect(doc.blocks).toHaveLength(2);
-    expect(doc.blocks[0].type).toBe("image");
-    expect(doc.blocks[0].data.url).toBe("/a.jpg");
-    expect(doc.blocks[1].data.alt).toBe("B");
+    expect(doc.blocks.map((b) => b.type)).toEqual(["gallery"]);
+    expect(doc.blocks[0].data.images).toEqual([
+      { url: "/a.jpg", alt: "A" },
+      { url: "/b.jpg", alt: "B" },
+    ]);
   });
 
   it("maps core/video, core/audio, core/file and extra embed providers", () => {
@@ -117,8 +118,7 @@ describe("parseGutenberg - extended blocks", () => {
       '<!-- wp:embed {"url":"https://instagram.com/p/x","providerNameSlug":"instagram"} --><figure></figure><!-- /wp:embed -->',
     ].join("");
     const doc = parseGutenberg(html);
-    expect(doc.blocks.every((b) => b.type === "embed")).toBe(true);
-    expect(doc.blocks).toHaveLength(4);
+    expect(doc.blocks.map((b) => b.type)).toEqual(["video", "audio", "file", "embed"]);
   });
 
   it("keeps unknown blocks lossless as html", () => {
@@ -130,13 +130,13 @@ describe("parseGutenberg - extended blocks", () => {
     expect(String(doc.blocks[0].data.html)).toContain('data-x="1"');
   });
 
-  it("maps core/spacer to separator and verse to quote", () => {
+  it("maps core/spacer and core/verse to their own blocks", () => {
     const html = [
       '<!-- wp:spacer --><div style="height:60px"></div><!-- /wp:spacer -->',
       '<!-- wp:verse --><pre class="wp-block-verse">Line</pre><!-- /wp:verse -->',
     ].join("");
     const doc = parseGutenberg(html);
-    expect(doc.blocks.map((b) => b.type)).toEqual(["separator", "quote"]);
+    expect(doc.blocks.map((b) => b.type)).toEqual(["spacer", "verse"]);
   });
 });
 

@@ -146,7 +146,7 @@ export function AutoFootnotesPreview({ doc, onChange }: Props) {
       <div className="flex items-center gap-2 mb-3">
         <h3 className="text-sm font-semibold text-foreground/90">{t("blocksUi.footnotesTitle")}</h3>
         <span
-          className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/80 bg-muted/60 px-1.5 py-0.5 rounded"
+          className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/80 bg-muted/60 px-1.5 py-0.5 rounded-[6px]"
           title={t("admin.autoFootnotes.hint")}
         >
           {t("admin.autoFootnotes.badge")}
@@ -227,7 +227,7 @@ export function AutoFootnotesPreview({ doc, onChange }: Props) {
                       <button
                         type="button"
                         onClick={() => saveEdit(e)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium bg-primary text-primary-foreground hover:opacity-90"
+                        className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium bg-primary text-primary-foreground hover:opacity-90"
                       >
                         <Check className="h-3 w-3" />
                         {t("common.save")}
@@ -235,7 +235,7 @@ export function AutoFootnotesPreview({ doc, onChange }: Props) {
                       <button
                         type="button"
                         onClick={cancelEdit}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
+                        className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
                       >
                         <X className="h-3 w-3" />
                         {t("common.cancel")}
@@ -250,7 +250,7 @@ export function AutoFootnotesPreview({ doc, onChange }: Props) {
                     <button
                       type="button"
                       onClick={() => scrollToOrigin(e.origin.path)}
-                      className="flex-1 text-left rounded hover:bg-muted/50 focus:bg-muted/50 focus:outline-none focus:ring-1 focus:ring-primary/40 px-1 -mx-1"
+                      className="flex-1 text-left rounded-[6px] hover:bg-muted/50 focus:bg-muted/50 focus:outline-none focus:ring-1 focus:ring-primary/40 px-1 -mx-1"
                       title={t("admin.autoFootnotes.jumpHint")}
                       aria-label={t("admin.autoFootnotes.jumpAria", { n: e.id })}
                     >
@@ -263,7 +263,7 @@ export function AutoFootnotesPreview({ doc, onChange }: Props) {
                           onClick={() => startEdit(e)}
                           title={t("common.edit")}
                           aria-label={t("admin.autoFootnotes.editLabel", { n: e.id })}
-                          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                          className="p-1 rounded-[6px] hover:bg-muted text-muted-foreground hover:text-foreground"
                         >
                           <Pencil className="h-3 w-3" />
                         </button>
@@ -272,7 +272,7 @@ export function AutoFootnotesPreview({ doc, onChange }: Props) {
                           onClick={() => removeEntry(e)}
                           title={t("common.delete")}
                           aria-label={t("admin.autoFootnotes.removeLabel", { n: e.id })}
-                          className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                          className="p-1 rounded-[6px] hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>

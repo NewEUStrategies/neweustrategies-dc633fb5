@@ -173,6 +173,7 @@ function memberProfile(over: Partial<MemberProfile> = {}): MemberProfile {
     website_url: null,
     verified: false,
     is_self: false,
+    by_request: false,
     is_author: false,
     ...over,
   };

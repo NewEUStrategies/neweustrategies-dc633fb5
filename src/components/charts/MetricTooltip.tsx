@@ -9,8 +9,8 @@
 //
 // OTWIERANY NA HOVER, FOCUS I KLIK - wszystkie trzy, nie do wyboru. Bez
 // wersji dotykowej wykres jest nieużywalny na telefonie (nie ma tam hovera),
-// a bez focusu nieużywalny z klawiatury. Klik działa jak przełącznik, więc
-// na dotyku dymek da się też zamknąć.
+// a bez focusu nieużywalny z klawiatury. Klik działa jak przełącznik,
+// a dymek przypięty zamyka też dotknięcie innego miejsca strony.
 //
 // MIERZONY DOPIERO PO WSTAWIENIU TREŚCI. Wysokość dymka zależy od długości
 // tekstu, więc pomiar przed wstawieniem jest najczęstszą przyczyną dymków
@@ -36,6 +36,7 @@ import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
 import type { ChartMetric } from "@/lib/charts/types";
 import type { ChartLang } from "@/lib/charts/format";
+import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import "@/lib/i18n-charts";
 
 interface MetricTooltipProps {
@@ -47,6 +48,7 @@ interface MetricTooltipProps {
 const OFFSET = 8;
 const MARGIN = 8;
 const MAX_WIDTH = 320;
+const LEAVE_MS = 200;
 
 export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
   // Prefiks przez `keyPrefix` haka - tylko taki widzi bramka rozjazdu
@@ -75,6 +77,25 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
   // (zjechanie kursorem i powrót, wyjście fokusem, klik), więc dymek nie
   // zostaje zamknięty na stałe.
   const dismissed = useRef(false);
+  const close = useCallback(() => {
+    setOpen(false);
+    setPinned(false);
+  }, []);
+  useTapAwayDismiss(open, anchorRef, close, tipRef);
+
+  // Zwłoka daje czas przejść kursorem z nazwy na dymek, a kursor na dymku go
+  // zatrzymuje: długie objaśnienie trzeba móc przewinąć (WCAG 1.4.13).
+  const leaving = useRef<number>(undefined);
+  const stay = useCallback(() => window.clearTimeout(leaving.current), []);
+  useEffect(() => stay, [stay]);
+  const leave = (): void => {
+    dismissed.current = false;
+    stay();
+    if (pinned) return;
+    leaving.current = window.setTimeout(() => {
+      if (!tipRef.current?.matches(":hover")) setOpen(false);
+    }, LEAVE_MS);
+  };
 
   const place = useCallback(() => {
     const anchor = anchorRef.current;
@@ -88,8 +109,8 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
     const vh = window.innerHeight;
 
     // Pion: pod ikoną, a gdy się nie mieści - nad nią. Gdy nie mieści się
-    // ani tam, ani tam (dymek wyższy niż okno), dociskamy do górnej krawędzi
-    // i pozwalamy mu się przewinąć własnym `overflow`.
+    // ani tam, ani tam (telefon w poziomie), staje obok nazwy, żeby jej nie
+    // zasłonić, a dymek wyższy niż okno przewija się własnym `overflow`.
     const below = a.bottom + OFFSET;
     const above = a.top - box.height - OFFSET;
     let top: number;
@@ -98,8 +119,14 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
     else top = Math.max(MARGIN, Math.min(vh - box.height - MARGIN, below));
 
     // Poziom: wyśrodkowany na ikonie, dociśnięty do obu krawędzi.
-    const centred = a.left + a.width / 2 - box.width / 2;
-    const left = Math.max(MARGIN, Math.min(centred, vw - box.width - MARGIN));
+    let left = a.left + a.width / 2 - box.width / 2;
+    if (top < a.bottom && top + box.height > a.top) {
+      const after = a.right + OFFSET;
+      const before = a.left - box.width - OFFSET;
+      if (after + box.width + MARGIN <= vw) left = after;
+      else if (before >= MARGIN) left = before;
+    }
+    left = Math.max(MARGIN, Math.min(left, vw - box.width - MARGIN));
 
     setStyle({ top: Math.round(top), left: Math.round(left), opacity: 1 });
   }, []);
@@ -115,8 +142,7 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") {
         dismissed.current = true;
-        setOpen(false);
-        setPinned(false);
+        close();
         anchorRef.current?.focus();
       }
     };
@@ -129,7 +155,7 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
       window.removeEventListener("resize", onScrollOrResize);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, place]);
+  }, [open, place, close]);
 
   const rows: Array<[string, string]> = [
     [t("formula"), metric.formula],
@@ -153,21 +179,18 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
         aria-describedby={open ? tipId : undefined}
         onPointerEnter={() => {
           dismissed.current = false;
+          stay();
           setOpen(true);
         }}
-        onPointerLeave={() => {
-          dismissed.current = false;
-          if (!pinned) setOpen(false);
-        }}
+        onPointerLeave={leave}
         onFocus={() => {
+          stay();
           if (!dismissed.current) setOpen(true);
         }}
-        onBlur={() => {
-          dismissed.current = false;
-          if (!pinned) setOpen(false);
-        }}
+        onBlur={leave}
         onClick={() => {
           dismissed.current = false;
+          stay();
           setPinned((was) => !was || !open);
           setOpen((was) => !was || !pinned);
         }}
@@ -184,6 +207,7 @@ export function MetricTooltip({ metric, lang }: MetricTooltipProps) {
             id={tipId}
             role="tooltip"
             className="neh-metric-tip"
+            onPointerLeave={leave}
             style={{ ...style, maxWidth: MAX_WIDTH }}
           >
             <div className="neh-metric-tip-name">{metric.name}</div>

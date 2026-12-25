@@ -92,6 +92,9 @@ import {
 } from "@/lib/charts/geometry";
 import { bandIndex, pointerToPlot } from "@/lib/charts/plot";
 import { CHAR_WIDTH_RATIO, estimateLabelWidth } from "@/lib/charts/measureText";
+import { LABEL_GAP, visibleIndices } from "@/lib/charts/labels";
+import { clipToWidth } from "@/lib/charts/pointLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
 import { barStyleHasEdge, resolveBarStyle } from "@/lib/charts/palette";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
@@ -137,6 +140,9 @@ const DOT_R = 2.8;
 
 /** Odsunięcie pierwszego wiersza etykiety od dolnej krawędzi pola rysunku. */
 const LABEL_BASELINE = 16;
+
+/** Miejsce, jakiego liczba w pudle potrzebuje nad albo pod kreską mediany. */
+const MEDIAN_LABEL_H = 14;
 
 /**
  * Rozdzielnik zakresu w dymku. Półpauza, nie myślnik i nie pauza: para liczb
@@ -205,6 +211,7 @@ export function BoxplotChart({ config, lang, ariaLabel: nazwaZadana }: BoxplotCh
   });
   const [active, setActive] = useState<number | null>(null);
   const hintId = useId();
+  const textWidth = useTextWidth();
 
   const model: BoxplotModel = useMemo(() => boxplotModelFromConfig(config), [config]);
   const boxes = model.boxes;
@@ -321,6 +328,41 @@ export function BoxplotChart({ config, lang, ariaLabel: nazwaZadana }: BoxplotCh
 
   const num = (v: number | null): string =>
     v === null ? "-" : formatChartValue(v, lang, config.unit);
+
+  // LICZBA PRZY MEDIANIE stoi obok pudła, dopóki każda mieści się przed
+  // sąsiednim pudłem i przed krawędzią rysunku. Inaczej wszystkie wchodzą
+  // W PUDŁO, nad kreskę albo pod nią. Gdy pudła są na to za wąskie (albo dane
+  // pudło za niskie), mediana zostaje w dymku i w tabeli.
+  const medianW = (col: Column): number => textWidth(num(col.box.median), FONT_AXIS, 600);
+  const besideBox = columns.every((col, i) => {
+    const next = columns[i + 1];
+    const limit = next === undefined ? width : next.cx - next.boxW / 2 - LABEL_GAP;
+    return col.cx + col.boxW / 2 + 6 + medianW(col) <= limit;
+  });
+  const insideBox = columns.every((col) => medianW(col) + LABEL_GAP <= col.boxW);
+  const medianLabelY = (col: Column): number | null => {
+    const { q1, q3, median } = col.box;
+    if (median === null) return null;
+    if (besideBox) return value(median) + 3.5;
+    if (!insideBox || q1 === null || q3 === null) return null;
+    if (value(median) - value(q3) >= MEDIAN_LABEL_H) return value(median) - 4.5;
+    return value(q1) - value(median) >= MEDIAN_LABEL_H ? value(median) + 12.5 : null;
+  };
+
+  // DWA WIERSZE POD OSIĄ. Pasmo węższe niż trzy znaki nazwy zostawia co n-tą
+  // grupę; liczebność idzie w najdłuższym zapisie, który mieści się na jej
+  // miejscu, a w najwęższym same liczby i jedno „n =" przed nimi.
+  const counts = boxes.map((b) => formatChartValue(b.n, lang, ""));
+  const widest = (row: string[]): number =>
+    LABEL_GAP + Math.max(...row.map((text) => textWidth(text, FONT_AXIS)));
+  const bandW = innerW / boxes.length;
+  const groupStep = Math.ceil(Math.max(3 * FONT_AXIS * CHAR_WIDTH_RATIO, widest(counts)) / bandW);
+  const groupRoom = groupStep * bandW;
+  const countRow =
+    [
+      counts.map((n) => `${t("boxplot.table.n")} ${n}`),
+      counts.map((n) => t("caption.sampleSize", { count: n })),
+    ].find((row) => widest(row) <= groupRoom) ?? counts;
 
   // DYMEK PODAJE PIĘĆ LICZB, NIE JEDNĄ. Kolejność jest kolejnością odczytu
   // skrzynki od środka na zewnątrz: mediana (mocna, bo to ona jest poziomem),
@@ -518,6 +560,7 @@ export function BoxplotChart({ config, lang, ariaLabel: nazwaZadana }: BoxplotCh
             const q1 = b.q1;
             const q3 = b.q3;
             const median = b.median;
+            const labelY = medianLabelY(col);
             const wLow = b.whiskerLow;
             const wHigh = b.whiskerHigh;
             const edgeInk = paint.edge;
@@ -681,13 +724,18 @@ export function BoxplotChart({ config, lang, ariaLabel: nazwaZadana }: BoxplotCh
                     Tylko mediana: pięć liczb wypisanych przy kolumnie zasłania
                     rysunek, a mediana jest tą, o którą czytelnik pyta
                     najpierw. Pozostałe cztery są w dymku i w tabeli. */}
-                {config.showValues && median !== null && (
+                {config.showValues && labelY !== null && (
                   <text
-                    x={left + col.boxW + 6}
-                    y={value(median) + 3.5}
-                    textAnchor="start"
+                    x={besideBox ? left + col.boxW + 6 : col.cx}
+                    y={labelY}
+                    textAnchor={besideBox ? "start" : "middle"}
                     fontSize={FONT_AXIS}
                     fill="var(--foreground)"
+                    // Na wypełnieniu ten sam otok w kolorze płyty, co liczby
+                    // w mapie ciepła: jeden tusz czyta się na każdym kolorze.
+                    {...(besideBox
+                      ? {}
+                      : { stroke: "var(--card)", strokeWidth: 2.5, paintOrder: "stroke" })}
                     className="neh-fade neh-value-label tabular-nums"
                     data-role="median-label"
                   >
@@ -701,30 +749,31 @@ export function BoxplotChart({ config, lang, ariaLabel: nazwaZadana }: BoxplotCh
           {/* OŚ KATEGORII: dwa wiersze na grupę. Drugi wiersz to `n` i jest
               obowiązkowy - bez niego dwie kolumny o identycznym kształcie mówią
               to samo o próbie pięciu i o próbie pięciuset. */}
-          {columns.map((col) => {
-            const b = col.box;
-            // Budżet znaków z SZEROKOŚCI PASMA, nie ze stałej: pasmo zależy od
-            // liczby grup, więc stała liczba znaków albo ucinałaby etykiety
+          {visibleIndices(columns.length, groupStep).map((i) => {
+            const { box: b, cx } = columns[i];
+            // Miejsce na nazwę z SZEROKOŚCI PASMA, nie ze stałej: pasmo zależy
+            // od liczby grup, więc stała liczba znaków albo ucinałaby etykiety
             // mieszczące się w szerokim paśmie, albo przepuszczała nachodzenie
             // w wąskim. Pełna treść zostaje w `<title>` i w tabeli - wielokropek
             // bez dostępu do pełnego napisu jest zakazany (sekcja 4).
-            const budget = Math.max(3, Math.floor(col.bandW / (FONT_AXIS * CHAR_WIDTH_RATIO)));
-            const clipped = b.label.length > budget;
+            const name = clipToWidth(b.label, groupRoom - LABEL_GAP, (text) =>
+              textWidth(text, FONT_AXIS),
+            );
             return (
               <g key={`l${b.index}`}>
                 <text
-                  x={col.cx}
+                  x={cx}
                   y={plotBottom + LABEL_BASELINE}
                   textAnchor="middle"
                   fontSize={FONT_AXIS}
                   fill="var(--chart-ink3)"
                   data-role="group-label"
                 >
-                  {clipped ? `${b.label.slice(0, Math.max(1, budget - 1))}…` : b.label}
-                  {clipped && <title>{b.label}</title>}
+                  {name}
+                  {name !== b.label && <title>{b.label}</title>}
                 </text>
                 <text
-                  x={col.cx}
+                  x={cx}
                   y={plotBottom + LABEL_BASELINE + FONT_AXIS + 1}
                   textAnchor="middle"
                   fontSize={FONT_AXIS}
@@ -732,11 +781,23 @@ export function BoxplotChart({ config, lang, ariaLabel: nazwaZadana }: BoxplotCh
                   className="tabular-nums"
                   data-role="group-n"
                 >
-                  {`${t("boxplot.table.n")} ${formatChartValue(b.n, lang, "")}`}
+                  {countRow[i]}
                 </text>
               </g>
             );
           })}
+          {countRow === counts && (
+            <text
+              x={padLeft - 8}
+              y={plotBottom + LABEL_BASELINE + FONT_AXIS + 1}
+              textAnchor="end"
+              fontSize={FONT_AXIS}
+              fill="var(--chart-ink3)"
+              data-role="group-n-head"
+            >
+              {t("caption.sampleSize", { count: "" }).trim()}
+            </text>
+          )}
 
           {/* Warstwa trafień - JEDNA na całe pole, nad grafiką, `fill:
               transparent`. Adres liczy `bandIndex`, bo grupy siedzą w pasmach

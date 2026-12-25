@@ -81,6 +81,8 @@
 // chunku wejściowego bazy w `reports/chunk-inventory.json` (`BUNDLE_INVENTORY=1`).
 import type { Rolldown } from "vite";
 
+import { isAdminOnlyIcon } from "./adminIcons.ts";
+
 type Group = Rolldown.CodeSplittingGroup;
 type Test = (id: string) => boolean;
 
@@ -281,6 +283,15 @@ export const CLIENT_CHUNK_GROUPS: readonly Group[] = [
   // wyłącznie reszta -> boot (ikony niebootowe importują `createLucideIcon` z `-boot`).
   boot(group("vendor-lucide-boot", CHUNK_PRIORITY.boot, LUCIDE_RE, ["$initial"])),
   boot(group("vendor-radix-boot", CHUNK_PRIORITY.boot, isRadixFamily, ["$initial"])),
+  // Ikony, po które nie sięga żaden moduł czytelnika (biblioteka widgetów, trasy /admin), w osobnym
+  // pliku - wybiera przed resztą rodziny (remis priorytetów rozstrzyga kolejność). Obie części
+  // importują wyłącznie `-boot`, więc są od siebie niezależne. Reguła: scripts/lib/adminIcons.ts.
+  {
+    debugName: "vendor-lucide-admin",
+    name: (id, ctx) => (isAdminOnlyIcon(id, ctx) ? "vendor-lucide-admin" : null),
+    test: LUCIDE_RE,
+    priority: CHUNK_PRIORITY.family,
+  },
   group("vendor-lucide", CHUNK_PRIORITY.family, LUCIDE_RE),
   group("vendor-radix", CHUNK_PRIORITY.family, isRadixFamily),
   // Ciężkie kontrolki nie są potrzebne nagłówkowi publicznemu - poza wspólnym chunkiem
@@ -361,6 +372,7 @@ export const CLIENT_CHUNK_GROUPS: readonly Group[] = [
       "/src/lib/content/contentEngine.ts",
       "/src/lib/builder/headings.ts",
       "/src/lib/content/shortcodes.ts",
+      "/src/lib/content-model/richTextHtml.ts",
       "/src/lib/blocks/embed.ts",
     ),
   ),
@@ -374,11 +386,44 @@ export const CLIENT_CHUNK_GROUPS: readonly Group[] = [
       "/src/lib/i18n-sponsored.ts",
     ),
   ),
-  // Koordynator nakładek (baner zgód, popupy, slide-up stopki) i jego zegar od nawigacji.
+  // Koordynator nakładek (baner zgód, popupy, slide-up stopki), jego zegar od nawigacji i sam
+  // slide-up: strona główna, archiwa i wpis pobierają je zawsze razem.
   group(
     "overlay",
     CHUNK_PRIORITY.lazy,
-    anyOf("/src/lib/overlayCoordinator.ts", "/src/components/popups/sinceNavigationStart.ts"),
+    anyOf(
+      "/src/lib/overlayCoordinator.ts",
+      "/src/components/popups/sinceNavigationStart.ts",
+      "/src/components/ads/FooterSlideup.tsx",
+    ),
+  ),
+  // Formularz kontaktowy i lista oczekujących (strona główna, wpis, kontakt): funkcja serwerowa,
+  // limity pól, pole z etykietą i hook wywołania. Cztery pliki po 0,3-0,7 KB.
+  group(
+    "contact-form",
+    CHUNK_PRIORITY.lazy,
+    anyOf(
+      "/src/lib/contact.functions.ts",
+      "/src/lib/forms/contactLimits.ts",
+      "/src/components/ui/floating-input.tsx",
+      "/@tanstack/react-start/dist/esm/useServerFn.js",
+    ),
+  ),
+  // Pole tekstowe i odczyt nazwy pola z etykiety, wspólny dla kontrolek formularza.
+  group(
+    "form-input",
+    CHUNK_PRIORITY.lazy,
+    anyOf("/src/components/ui/input.tsx", "/src/components/ui/fieldLabel.ts"),
+  ),
+  // Włączone moduły społeczności: ustawienie, hook i jego wersja dla klubów (razem 0,4 KB).
+  group(
+    "community-modules",
+    CHUNK_PRIORITY.lazy,
+    anyOf(
+      "/src/lib/community/modulesSettings.ts",
+      "/src/lib/community/useCommunityModules.ts",
+      "/src/lib/clubs/useClubsModule.ts",
+    ),
   ),
   // Atom ikon rodzaju wątku klubu (~1,5 KB, fala 2, 2026-10-05): na Rollupie łączenie małych
   // chunków wkleiło go do wejścia razem z całym `vendor-lucide` (+18 KB gzip w domknięciu bootu
@@ -435,6 +480,23 @@ export const CLIENT_CHUNK_GROUPS: readonly Group[] = [
       "/src/hooks/useSaveArticle.ts",
       "/src/hooks/useBookmarks.ts",
       "/src/lib/rafThrottle.ts",
+    ),
+  ),
+  // Oprawa wpisu poza treścią: styl, dane wpisu dla widgetów, pola własne, adnotacja sponsora
+  // (słownik z grupy karty wpisu) i szablony stron. Poza wpisem i jego podglądem sięga po nie
+  // tylko panel.
+  group(
+    "post-view",
+    CHUNK_PRIORITY.lazyDependent,
+    anyOf(
+      "/src/components/PostContentStyle.tsx",
+      "/src/lib/content/currentPostContext.ts",
+      "/src/lib/profile/canonicalBio.ts",
+      "/src/components/post/CustomMetaList.tsx",
+      "/src/components/post/atoms/MetaValueItem.tsx",
+      "/src/lib/customMeta.ts",
+      "/src/components/post/SponsoredDisclosure.tsx",
+      "/src/lib/pageTemplates.ts",
     ),
   ),
   // Siatka archiwum ze stronicowaniem i reklamą w strumieniu - importuje kartę wpisu.

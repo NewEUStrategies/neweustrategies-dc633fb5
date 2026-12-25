@@ -6,7 +6,7 @@
 // ── PODZIAL DOWODU ───────────────────────────────────────────────────────────
 // Ze petla jest osiagalna KLIKANIEM (mini-kanwa kontenera oferuje pelna palete
 // razem z kontenerami, klik tworzy kolejny poziom, a nowy poziom ma wlasna,
-// rowna palete), dowodzi `nestedBlocksEditor.test.tsx` (describe
+// rowna palete), dowodzi `blockCanvasNested.test.tsx` (describe
 // "zagniezdzanie bez limitu glebokosci") - przez interfejs, nie przez tekst
 // zrodel. Wczesniejsze asercje tego pliku na tresci plikow `.tsx` (brak stalej
 // limitu, brak propsa glebokosci) zostaly usuniete 2026-10-18: czytaly kod
@@ -24,7 +24,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BlocksDocSchema } from "@/lib/blocks/schema";
-import { insertChildAt, readChildBlocks, withChildBlocks } from "@/lib/blocks/nested";
+import { readChildBlocks, withChildBlocks } from "@/lib/blocks/nested";
 import type { Block } from "@/lib/blocks/types";
 
 /** Buduje lancuch `group` o zadanej glebokosci, dokladnie tak jak robi to UI. */
@@ -57,27 +57,18 @@ describe("glebokosc zagniezdzenia blokow", () => {
     expect(BlocksDocSchema.safeParse(flat).success).toBe(false);
 
     // 600 DZIECI jednego kontenera: przyjete bez slowa.
-    let children: Block[] = [];
-    for (let i = 0; i < 600; i += 1) {
-      children = insertChildAt(children, i, {
-        id: `c${i}`,
-        type: "paragraph",
-        data: { html: "x" },
-      } as Block);
-    }
-    const withKids = withChildBlocks(
-      { id: "g", type: "group", data: {} } as Block,
-      "blocks",
-      children,
-    );
-    const nested = { version: 1, blocks: [withKids] };
-    expect(BlocksDocSchema.safeParse(nested).success).toBe(true);
-    expect(readChildBlocks(withKids.data, "blocks")).toHaveLength(600);
+    const children = Array.from({ length: 600 }, (_, i): Block => ({
+      id: `c${i}`,
+      type: "paragraph",
+      data: { html: "x" },
+    }));
+    const group = withChildBlocks({ id: "g", type: "group", data: {} }, "blocks", children);
+    expect(BlocksDocSchema.safeParse({ version: 1, blocks: [group] }).success).toBe(true);
   });
 
   // DEFEKT ZAREJESTROWANY (zostaje `it.fails` 2026-10-18 - poza zakresem pakietu).
   // WEJSCIE: dokument z jednym blokiem `group`, w nim `group`, ... - 200 poziomow
-  //   (redaktor dochodzi tu klikajac, patrz nestedBlocksEditor.test.tsx).
+  //   (redaktor dochodzi tu klikajac, patrz blockCanvasNested.test.tsx).
   // CO PSUJE: walidacja go przyjmuje, zapis trafia do bazy, a rekurencyjne
   //   operacje na drzewie (renderer, kopiowanie, splaszczanie listy dokumentu)
   //   schodza bez licznika.

@@ -41,7 +41,7 @@ export function PostFooterBars({ settings, tags, author, prev, next }: Props) {
             {t("postFooter.tags")}
           </span>
           {tags!.map((t) => (
-            <span key={t.slug} className="text-xs px-2 py-1 rounded bg-muted">
+            <span key={t.slug} className="text-xs px-2 py-1 rounded-[6px] bg-muted">
               #{t.name}
             </span>
           ))}

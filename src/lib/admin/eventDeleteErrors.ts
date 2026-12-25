@@ -7,7 +7,7 @@
 // zabrałaby zgłoszenia razem ze śladem pieniędzy - organizator ma je odwołać
 // (odwołanie zamyka opłacone zgłoszenia ze zwrotem).
 //
-// Druga to brak roli: usuwa wyłącznie administrator (`42501`, 20261224100700).
+// Druga to brak roli: usuwa wyłącznie administrator (`42501`, 20261225100700).
 // RLS bywa cichsza - oddaje zero usuniętych wierszy (`no_rows_changed`).
 //
 // Każda inna odmowa zostaje surowym komunikatem, jak dotąd - mapa nie zgaduje.

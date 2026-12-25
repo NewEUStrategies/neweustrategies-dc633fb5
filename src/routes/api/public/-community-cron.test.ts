@@ -218,6 +218,13 @@ vi.mock("@/lib/server/careerCvRetention.server", () => ({
   runCareerCvRetention: () => jobs.run("careerCvRetention", [], { removed: 2, scanned: 9 }),
 }));
 
+// Pliki czatu: własny dowód w chatAttachmentGc.test.ts; tu klient, termin
+// i miejsce w kolejności.
+vi.mock("@/lib/server/chatAttachmentGc.server", () => ({
+  runChatAttachmentGc: (admin: unknown, opts: unknown) =>
+    jobs.run("chatAttachments", [admin, opts], { claimed: 3, deleted: 3, orphansQueued: 1 }),
+}));
+
 // Retencja całych zgłoszeń i wiadomości E1-E3 to osobne kroki obok
 // careerCvRetention (własny dowód: consentNotices.server.test.ts); tu wyłącznie
 // kolejność, izolacja awarii i to, że awaria trafia do wyniku przebiegu.
@@ -960,6 +967,7 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
     ["event-follow-up", "eventFollowUp", "eventFollowUp"],
     ["event-wallet-passes", "walletPassRevocations", "walletPassRevocations"],
     ["career-cv-retention", "careerCvRetention", "careerCvRetention"],
+    ["chat-attachments", "chatAttachments", "chatAttachments"],
     ["legal-terms", "legalTerms", "legalTerms"],
   ])("`?job=%s` uruchamia dokładnie jeden kanał", async (job, step, key) => {
     const res = await tick({ query: `?job=${job}` });
@@ -1005,6 +1013,16 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
       careerCvRetention: { removed: 2 },
     });
     expect(payload).toHaveProperty("careerConsentNotices");
+  });
+
+  it("`?job=chat-attachments`: klient service role i termin 5 s", async () => {
+    const startedAt = Date.now();
+    const res = await tick({ query: "?job=chat-attachments" });
+
+    expect(jobs.calls).toEqual([
+      { step: "chatAttachments", args: [adminClient, { deadlineAt: startedAt + 5_000 }] },
+    ]);
+    await expect(body(res)).resolves.toMatchObject({ chatAttachments: { deleted: 3 } });
   });
 
   it("`?job=journeys` (I9): runner ścieżek z klientem service role, terminem 3 s i limitami 200/50", async () => {
@@ -1127,6 +1145,7 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "chatAttachments",
       "legalTerms",
       "reputationBadges",
     ]);
@@ -1147,6 +1166,7 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
         "eventPlanSeatRelease",
         "walletPassRevocations",
         "careerCvRetention",
+        "chatAttachments",
         "legalTerms",
         "reputationBadges",
       ]),
@@ -1323,8 +1343,8 @@ describe("uzbrojenie ścieżki podstawowej (`arm_job_runner`)", () => {
     // biletów z puli planu (job `event-ticket-codes`).
     // 13 -> 14: dezaktywacja przepustek Google Wallet (OPS-14, job
     // `event-wallet-passes`). 14 -> 15: zapis akceptacji regulaminu (job
-    // `legal-terms`).
-    expect(jobs.steps()).toHaveLength(15);
+    // `legal-terms`). 15 -> 16: usuwanie plików czatu (job `chat-attachments`).
+    expect(jobs.steps()).toHaveLength(16);
   });
 });
 
@@ -1353,6 +1373,7 @@ describe("izolacja kanałów: awaria jednego nie zabiera pozostałych", () => {
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "chatAttachments",
       "legalTerms",
       "reputationBadges",
     ]);
@@ -1464,6 +1485,7 @@ describe("budżet czasu (COMMUNITY_CRON_DEADLINE_MS = 25 s)", () => {
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "chatAttachments",
       "legalTerms",
       "reputationBadges",
     ]) {
@@ -1507,6 +1529,7 @@ describe("budżet czasu (COMMUNITY_CRON_DEADLINE_MS = 25 s)", () => {
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "chatAttachments",
       "legalTerms",
       "reputationBadges",
     ]);

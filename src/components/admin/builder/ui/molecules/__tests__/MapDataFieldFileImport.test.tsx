@@ -1,4 +1,4 @@
-// Pole danych MAPY: import z pliku i zwykłe wklejenie tekstu.
+// Pole danych MAPY: import z pliku (w arkuszu mapy) i zwykłe wklejenie tekstu.
 //
 // 1. Import z pliku ZASTĘPUJE pole wartościami „ISO2; liczba" - nazwy krajów
 //    rozwiązuje skorowidz regionu („Polska" -> PL), a wiersze, których nie da
@@ -14,7 +14,7 @@
 // żeby skorowidz krajów był prawdziwy, a test nie sięgał do sieci.
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 import "@/lib/i18n-map-editor";
@@ -44,7 +44,7 @@ vi.mock("@/components/admin/blocks/DataImportControl", () => ({
   },
 }));
 
-const EUROPA = JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset;
+const EUROPA = JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset;
 const LAYOUT: TableLayout = { header: true, transpose: false, locale: "auto", valueColumn: 1 };
 
 function mount(initial: string) {
@@ -77,6 +77,7 @@ function mount(initial: string) {
 }
 
 function runImport(rows: string[][]): ImportProblem[] {
+  fireEvent.click(screen.getByRole("button", { name: "Otwórz arkusz" }));
   const onRows = importer.onRows;
   if (!onRows) throw new Error("test: pole nie zamontowało importu");
   let problems: ImportProblem[] = [];

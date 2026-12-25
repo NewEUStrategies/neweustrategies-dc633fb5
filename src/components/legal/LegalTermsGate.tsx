@@ -309,7 +309,7 @@ function UpcomingNoticeBar({
           type="button"
           onClick={dismiss}
           aria-label={t("legalAcceptance.notice.dismiss")}
-          className="rounded p-1 text-muted-foreground hover:text-foreground"
+          className="rounded-[6px] p-1 text-muted-foreground hover:text-foreground"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

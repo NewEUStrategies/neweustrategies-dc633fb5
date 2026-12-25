@@ -89,6 +89,39 @@ describe("transformBlock", () => {
     expect(out[0].data.body).toBe("Odpowiedź");
   });
 
+  it("kilka akapitów albo kod HTML nie zostawia w środku osieroconych znaczników", () => {
+    const html = "<p>Pierwszy <b>akapit</b>.</p><p>Drugi.</p>";
+    const heading = transformBlock({ id: "p", type: "paragraph", data: { html } }, "heading");
+    expect(heading?.[0].data.text).toBe("Pierwszy <b>akapit</b>.<br>Drugi.");
+    const paragraphs = transformBlock({ id: "h", type: "html", data: { html } }, "paragraph");
+    expect(paragraphs?.map((block) => block.data.html)).toEqual([
+      "Pierwszy <b>akapit</b>.",
+      "Drugi.",
+    ]);
+  });
+
+  it("autor cytatu, linki i pogrubienia przechodzą na nowy blok", () => {
+    const quote: Block = { id: "q", type: "quote", data: { text: "Słowa", cite: "Jan Kowalski" } };
+    expect(transformBlock(quote, "paragraph")?.[0].data.html).toBe("Słowa<br>Jan Kowalski");
+    const html = '<p><a href="/raport">Raport</a> i <b>dane</b></p>';
+    const list = transformBlock({ id: "p", type: "paragraph", data: { html } }, "list");
+    expect(list?.[0].data.items).toEqual(['<a href="/raport">Raport</a> i <b>dane</b>']);
+  });
+
+  it("ukryty blok zostaje ukryty, a odstępy trafiają na krańce kilku nowych bloków", () => {
+    const list: Block = {
+      id: "l",
+      type: "list",
+      data: { items: ["a", "b", "c"] },
+      style: { hidden: true, marginTop: 24, marginBottom: 8 },
+    };
+    expect(transformBlock(list, "paragraph")?.map((block) => block.style)).toEqual([
+      { hidden: true, marginTop: 24 },
+      { hidden: true },
+      { hidden: true, marginBottom: 8 },
+    ]);
+  });
+
   it("returns null for same-type or unsupported targets", () => {
     expect(transformBlock(paragraph, "paragraph")).toBeNull();
     expect(transformBlock(paragraph, "chart")).toBeNull();

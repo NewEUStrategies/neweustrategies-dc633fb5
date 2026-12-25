@@ -1,6 +1,6 @@
 // Analityka audytorium - zalogowani vs anonimowi.
 // Liczy post_views w bazie (`post_views_audience_segments`); na bazie sprzed
-// migracji 20261224110000 agreguje surowe wiersze w JS (najwyżej 50k na okno).
+// migracji 20261225110000 agreguje surowe wiersze w JS (najwyżej 50k na okno).
 // Admin-gated + tenant scope przez resolveUserTenantId.
 // Niezmiennik panelu: suma słupków serii = kpi.views_total. Okno KPI jest
 // kroczące (teraz minus days*24 h), siatka wykresu kalendarzowa, więc brzegowe

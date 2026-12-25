@@ -24,6 +24,7 @@ import {
   getStrArr,
   getWidgetFrameStyle,
   hiddenOnDevice,
+  keepsFullWidth,
   normalizeNewsletterVariant,
   styleToCSS,
 } from "../frame";
@@ -278,5 +279,19 @@ describe("getterzy treści - zły typ nigdy nie dociera do widoku", () => {
     expect(normalizeNewsletterVariant("inline (email + przycisk)")).toBe("inline");
     expect(normalizeNewsletterVariant("karta z formularzem")).toBe("card");
     expect(normalizeNewsletterVariant("card")).toBe("card");
+    // Stary domyślny nagłówek i nieznane zapisy: forma zwarta, nigdy karta z
+    // formularzem w pasku obok logo.
+    expect(normalizeNewsletterVariant("link")).toBe("minimal");
+    expect(normalizeNewsletterVariant("nieznany")).toBe("icon");
+    expect(normalizeNewsletterVariant(undefined)).toBe("icon");
+  });
+});
+
+describe("keepsFullWidth - komu „Wyrównanie zawartości” nie przesunie całej treści", () => {
+  it("kadry, separator i wyszukiwarka zostają na całą szerokość, tekst się zwęża", () => {
+    for (const type of ["image", "video", "map", "gallery", "divider", "spacer", "search-button"])
+      expect([type, keepsFullWidth(type)]).toEqual([type, true]);
+    for (const type of ["heading", "text", "button", "animated-heading", "social-icons"])
+      expect([type, keepsFullWidth(type)]).toEqual([type, false]);
   });
 });

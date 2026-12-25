@@ -1,31 +1,50 @@
-// Podgląd pełnoekranowy - GESTY: kółko myszy i przeciąganie powiększonego
-// obrazu.
-//
-// `attachmentSurfaces.test.tsx` pokrywa chrome podglądu (pasek narzędzi,
-// klawiatura, galeria, pobieranie). Zostały gesty wskaźnika - cztery handlery
-// (`onWheel`, `onPointerDown`, `onPointerMove`, `onPointerUp`), które są jedyną
-// drogą, żeby OBEJRZEĆ szczegół zdjęcia: bez nich powiększenie pokazuje środek
-// kadru i nic więcej. Arytmetyka progów ma własne testy
-// (`lib/chat/__tests__/attachmentPresentation.test.ts`); tutaj chodzi o to, czy
-// gest w ogóle dochodzi do stanu komponentu.
-import { afterEach, describe, expect, it } from "vitest";
+// Podgląd zdjęć na cały ekran - GESTY: kółko, przeciąganie, szczypanie, podwójne
+// stuknięcie i przesuwanie do następnego. Arytmetyka ma własne testy
+// (`lib/chat/__tests__/attachmentPresentation.test.ts`); tu chodzi o to, czy gest
+// dochodzi do zdjęcia na ekranie. Pasek, klawiaturę i pobieranie sprawdza
+// `attachmentSurfaces.test.tsx`.
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { LIGHTBOX_MAX_ZOOM } from "@/lib/chat/attachmentPresentation";
-import { ImageLightbox } from "../AttachmentPreview";
+
+vi.mock("@/lib/chat/attachments", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/attachments")>()),
+  useAttachmentUrl: (path: string | null) => ({ data: path ?? undefined, isError: false }),
+}));
+
+import { ImageLightbox, type LightboxPhoto } from "../ImageLightbox";
 
 const t = chatPl.chat;
-const IMAGE = { url: "blob:podglad/1", name: "wykres.png" };
+const PHOTOS: readonly LightboxPhoto[] = [
+  { path: "blob:podglad/1", name: "pierwsze.png" },
+  { path: "blob:podglad/2", name: "drugie.png" },
+  { path: "blob:podglad/3", name: "trzecie.png" },
+];
 
 afterEach(() => cleanup());
 
-function renderLightbox() {
-  const utils = render(<ImageLightbox open onOpenChange={() => {}} images={[IMAGE]} index={0} />);
-  const image = screen.getByAltText(IMAGE.name);
-  const canvas = image.parentElement;
-  if (!canvas) throw new Error("test: obraz nie ma kontenera płótna");
-  return { ...utils, image, canvas };
+function Viewer({ photos }: { photos: readonly LightboxPhoto[] }) {
+  const [index, setIndex] = useState(0);
+  return (
+    <ImageLightbox
+      open
+      onOpenChange={() => {}}
+      photos={photos}
+      index={index}
+      onIndexChange={setIndex}
+    />
+  );
+}
+
+function renderLightbox(photos: readonly LightboxPhoto[] = PHOTOS.slice(0, 1)) {
+  render(<Viewer photos={photos} />);
+  const image = screen.getByAltText(photos[0].name);
+  const canvas = image.closest<HTMLElement>(".touch-none");
+  if (!canvas) throw new Error("test: zdjęcie nie ma pola gestów");
+  return { image, canvas };
 }
 
 /** Odczyt procentu powiększenia z paska narzędzi. */
@@ -150,5 +169,91 @@ describe("przeciąganie powiększonego obrazu", () => {
     fireEvent.click(rotate);
     fireEvent.click(rotate);
     expect(image.getAttribute("style") ?? "").toContain("rotate(0deg)");
+  });
+});
+
+describe("palce", () => {
+  beforeEach(() => {
+    // happy-dom nie liczy układu: ekran telefonu 400 na 600, środek w (200, 300).
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 400, 600),
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const finger = (id: number, clientX: number, clientY = 300) => ({
+    pointerId: id,
+    pointerType: "touch",
+    clientX,
+    clientY,
+  });
+  const tap = (canvas: HTMLElement, x: number, y = 300) => {
+    fireEvent.pointerDown(canvas, finger(1, x, y));
+    fireEvent.pointerUp(canvas, finger(1, x, y));
+  };
+  const swipe = (canvas: HTMLElement, from: number, to: number) => {
+    fireEvent.pointerDown(canvas, finger(1, from));
+    fireEvent.pointerMove(canvas, finger(1, to));
+    fireEvent.pointerUp(canvas, finger(1, to));
+  };
+  const counter = () => screen.getByText(/ z 3$/).textContent;
+
+  it("rozsunięcie palców przybliża, a zsunięcie przywraca całe zdjęcie", () => {
+    const { canvas } = renderLightbox();
+    fireEvent.pointerDown(canvas, finger(1, 150));
+    fireEvent.pointerDown(canvas, finger(2, 250));
+    fireEvent.pointerMove(canvas, finger(2, 350));
+    expect(zoomPercent()).toBe(200);
+    fireEvent.pointerMove(canvas, finger(2, 160));
+    expect(zoomPercent()).toBe(100);
+  });
+
+  it("po szczypaniu jeden palec dalej przesuwa zdjęcie, bez skoku", () => {
+    const { canvas, image } = renderLightbox();
+    fireEvent.pointerDown(canvas, finger(1, 150));
+    fireEvent.pointerDown(canvas, finger(2, 250));
+    fireEvent.pointerMove(canvas, finger(1, 100));
+    fireEvent.pointerMove(canvas, finger(2, 300));
+    fireEvent.pointerUp(canvas, finger(2, 300));
+    const before = image.style.transform;
+    fireEvent.pointerMove(canvas, finger(1, 100));
+    expect(image.style.transform).toBe(before);
+    fireEvent.pointerMove(canvas, finger(1, 110));
+    expect(image.style.transform).not.toBe(before);
+  });
+
+  it("dwa stuknięcia przybliżają stuknięte miejsce, następne dwa cofają", () => {
+    const { canvas, image } = renderLightbox();
+    tap(canvas, 300);
+    expect(zoomPercent()).toBe(100);
+    tap(canvas, 300);
+    expect(zoomPercent()).toBe(250);
+    expect(image.style.transform).toContain("translate(-150px, 0px)");
+    tap(canvas, 300);
+    tap(canvas, 300);
+    expect(zoomPercent()).toBe(100);
+  });
+
+  it("dwa stuknięcia w różne miejsca to nie podwójne stuknięcie", () => {
+    const { canvas } = renderLightbox();
+    tap(canvas, 100);
+    tap(canvas, 300);
+    expect(zoomPercent()).toBe(100);
+  });
+
+  it("przesunięcie w lewo pokazuje następne zdjęcie, w prawo poprzednie", () => {
+    const { canvas } = renderLightbox(PHOTOS);
+    expect(counter()).toBe("1 z 3");
+    swipe(canvas, 300, 100);
+    expect(counter()).toBe("2 z 3");
+    swipe(canvas, 100, 300);
+    expect(counter()).toBe("1 z 3");
+  });
+
+  it("powiększone zdjęcie się przesuwa, a nie zmienia na następne", () => {
+    const { canvas } = renderLightbox(PHOTOS);
+    fireEvent.click(screen.getByRole("button", { name: t.preview.zoomIn }));
+    swipe(canvas, 300, 100);
+    expect(counter()).toBe("1 z 3");
   });
 });

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import type { BlocksDoc } from "@/lib/blocks/types";
 import * as schema from "@/lib/blocks/schema";
+import { toJson } from "@/lib/content-model/json";
 import * as footnotes from "../renderer/footnotes";
 import { BlocksRenderer } from "../BlocksRenderer";
 
@@ -46,6 +47,50 @@ describe("document preparation", () => {
     expect(container.textContent).toContain("Loaded source");
     rerender(<BlocksRenderer doc={undefined} />);
     expect(container.innerHTML).toBe("");
+  });
+
+  it("leaves no footnote behind when its block is hidden, also inside a container", () => {
+    const [note] = documentWithNote("Hidden source").blocks;
+    const doc: BlocksDoc = {
+      version: 1,
+      blocks: [
+        { ...note, style: { hidden: true } },
+        {
+          id: "g",
+          type: "group",
+          data: { children: toJson([{ ...note, id: "p2", style: { hidden: true } }]) },
+        },
+        ...documentWithNote("Shown source").blocks.map((block) => ({ ...block, id: "p3" })),
+      ],
+    };
+    const { container } = render(<BlocksRenderer doc={doc} />);
+    const notes = container.querySelectorAll("[data-footnotes-list] li");
+    expect(Array.from(notes, (item) => item.id)).toEqual(["fn-1"]);
+    expect(container.textContent).toContain("Shown source");
+    expect(container.textContent).not.toContain("Hidden source");
+  });
+
+  it("loses only the damaged block of a container, not the container or the article", () => {
+    const doc: BlocksDoc = {
+      version: 1,
+      blocks: [
+        {
+          id: "g",
+          type: "group",
+          data: {
+            children: [
+              { id: "a", type: "paragraph", data: { html: "<p>Before</p>" } },
+              { id: "b", type: "from-a-newer-deploy", data: {} },
+              { id: "c", type: "paragraph" },
+              { id: "d", type: "paragraph", data: { html: "<p>After</p>" } },
+            ],
+          },
+        },
+        { id: "z", type: "paragraph", data: { html: "<p>Rest</p>" } },
+      ],
+    };
+    const { container } = render(<BlocksRenderer doc={doc} />);
+    for (const text of ["Before", "After", "Rest"]) expect(container.textContent).toContain(text);
   });
 
   it("does not share prepared notes between renderer instances", () => {

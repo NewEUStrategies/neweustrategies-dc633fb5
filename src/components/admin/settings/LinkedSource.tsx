@@ -51,7 +51,7 @@ export function LinkedSourceHeader({
         </div>
         <Link
           to={sourceHref}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+          className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
         >
           {t("admin.linkedSource.manage")}
           <ExternalLink className="w-3 h-3" />

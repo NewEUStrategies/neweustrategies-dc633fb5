@@ -49,7 +49,7 @@ export function CookieBannerBrandingSection({ links, onLinksChange }: Props) {
         <button
           type="button"
           onClick={() => onLinksChange([...links, newLink()])}
-          className="h-8 px-3 rounded-md border border-border text-xs hover:bg-muted transition-colors"
+          className="h-8 px-3 rounded-[6px] border border-border text-xs hover:bg-muted transition-colors"
         >
           {t("adminCookieBanner.branding.addLink")}
         </button>

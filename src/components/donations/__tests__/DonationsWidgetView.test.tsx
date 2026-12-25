@@ -8,8 +8,8 @@
 //   2. POSTĘP DO CELU JEST UCZCIWY. Procent liczony od celu i przycięty do 100 -
 //      nadwyżka nie rozpycha paska poza ramkę. Bez celu warianty z paskiem nie
 //      udają procentu, tylko rysują umowne wypełnienie od liczby wpłat.
-//   3. KWOTA NIGDY NIE WYWRACA WIDGETU. Waluta wpisana w panelu ręcznie bywa
-//      błędna; `Intl` rzuca wtedy wyjątkiem, a widget ma pokazać liczbę z kodem.
+//   3. KWOTĘ PODPISUJE WALUTA ZBIÓRKI ze statystyk - sumy nie są przeliczane.
+//      Błędny kod nie wywraca widgetu (`Intl` rzuca wtedy wyjątkiem).
 //   4. JEDEN TRYB AKCJI DLA WSZYSTKICH WARIANTÓW. `quickDonate`/`mode` trafia do
 //      `DonationCta` identycznie w każdym wariancie - przycisk nie może prowadzić
 //      gdzie indziej tylko dlatego, że redakcja zmieniła wygląd bloku.
@@ -23,6 +23,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DonationsPublicStats } from "@/lib/billing/donations.functions";
 import type { DonationTarget } from "@/lib/billing/donationTarget";
+import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
 
 const h = vi.hoisted(() => ({
   language: "pl",
@@ -233,20 +234,14 @@ describe("język widgetu", () => {
 
 // ---------------------------------------------------------------------------
 describe("kwoty i waluta", () => {
-  it("błędny kod waluty z panelu nie wywraca widgetu - liczba z kodem", () => {
-    const { container } = renderWidget({ currency: "ZL" });
+  it("błędny kod waluty nie wywraca widgetu - liczba z kodem", () => {
+    const { container } = renderWidget({}, stats({ currency: "ZL" }));
 
     // `Intl.NumberFormat` rzuca RangeError na niepoprawnym kodzie waluty.
     expect(widgetText(container)).toContain("1250 ZL");
   });
 
-  it("waluta z propsa wygrywa z walutą statystyk", () => {
-    const { container } = renderWidget({ currency: "EUR", lang: "en" });
-
-    expect(widgetText(container)).toContain("€1,250");
-  });
-
-  it("bez propsa bierze walutę zbiórki ze statystyk, a pustą zastępuje PLN", () => {
+  it("bierze walutę zbiórki ze statystyk, a pustą zastępuje PLN", () => {
     const eur = renderWidget({ lang: "en" }, stats({ currency: "EUR" }));
     expect(widgetText(eur.container)).toContain("€1,250");
     cleanup();
@@ -509,6 +504,40 @@ describe("tryb akcji - jeden dla każdego wariantu", () => {
     renderWidget({ variant: "hero", mode: "form" });
     expect(cta().getAttribute("href")).toBe("/donate");
   });
+});
+
+// ---------------------------------------------------------------------------
+describe("panel pokazuje tylko te pola, które wariant rysuje", () => {
+  const CHANGES: ReadonlyArray<[string, DonationsWidgetProps]> = [
+    ["subtitle", { subtitle: "Własny podtytuł" }],
+    ["href", { href: "/wsparcie" }],
+    ["goalCents", { goalCents: 500_000 }],
+    ["showMonth", { showMonth: false }],
+    ["showCount", { showCount: false }],
+    ["showRecent", { showRecent: true }],
+  ];
+  const data = stats({
+    recent: [{ amount_cents: 5_000, currency: "PLN", created_at: NOW.toISOString() }],
+  });
+  const html = (props: DonationsWidgetProps): string => {
+    const { container } = renderWidget(props, data);
+    const out = container.innerHTML;
+    cleanup();
+    return out;
+  };
+
+  it.each(VARIANTS.flatMap((v) => (["link", "quick"] as const).map((m) => [v, m] as const)))(
+    "wariant %s, przycisk %s",
+    (variant, mode) => {
+      const base = { variant, mode };
+      const works = CHANGES.filter(([, change]) => html({ ...base, ...change }) !== html(base));
+      const offered = CHANGES.filter(
+        ([key]) =>
+          WIDGET_SCHEMAS.donations?.find((f) => f.key === key)?.visibleWhen?.(base) ?? true,
+      );
+      expect(offered.map(([key]) => key)).toEqual(works.map(([key]) => key));
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

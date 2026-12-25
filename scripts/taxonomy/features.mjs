@@ -359,12 +359,19 @@ export const FEATURES_3 = [
     ],
   },
   {
+    key: "cms-editor-panel",
+    name: "CMS: wspólny lewy panel obu edytorów (biblioteka, opcje, struktura)",
+    // Jedna powłoka dla bloków i buildera, więc nie należy do wiersza żadnego
+    // z nich. Silniki wstawiają w nią własną listę elementów i własne pola.
+    patterns: [/^src\/components\/admin\/editor-panel\//],
+  },
+  {
     key: "cms-blocks-core",
     name: "CMS: silnik bloków typ Gutenberg - rdzeń",
     // Rdzeń = kontrakt dokumentu blokowego. Wszystko inne w `lib/blocks/` to
     // już konkretna powierzchnia redaktora i ma własny wiersz niżej.
     patterns: [
-      /^src\/lib\/blocks\/(schema|types|registry|tree|transforms|merge|nested|variants|migrate)\.tsx?$/,
+      /^src\/lib\/blocks\/(schema|types|registry|tree|transforms|merge|nested|variants|migrate|insertion|alignment|headingLevel|animationRanges|prefetch)\.tsx?$/,
     ],
   },
   {
@@ -388,7 +395,7 @@ export const FEATURES_3 = [
     // `i18n.ts` to warstwa nazw, które w tym katalogu widać.
     patterns: [
       /^src\/lib\/blocks\/(search|patterns|i18n)\.ts$/,
-      /^src\/components\/admin\/blocks\/BlockInserter\.tsx$/,
+      /^src\/components\/admin\/blocks\/(BlockInserter|BlockLibrary)\.tsx$/,
       /^src\/components\/admin\/blocks\/molecules\/(BlockAppender|SlashMenu)\.tsx$/,
     ],
   },
@@ -408,29 +415,28 @@ export const FEATURES_3 = [
   {
     key: "cms-blocks-inline-format",
     name: "CMS: formatowanie tekstu i mediów w miejscu (paski narzędzi bloku)",
-    // WIERSZ NOWY. Pasek nad aktywnym blokiem (wyrównanie, szerokość, padding,
-    // tło, anchor) plus warstwa contenteditable pod nim.
+    // WIERSZ NOWY. Jeden pasek nad aktywnym blokiem (styl tekstu, kolor,
+    // akcje bloku) plus warstwa contenteditable pod nim.
     patterns: [
       /^src\/lib\/blocks\/inlineHtml\.ts$/,
-      /^src\/components\/admin\/blocks\/(GenericWidgetToolbar|HeadingWidgetToolbar|MediaWidgetToolbar|WordStyleToolbar)\.tsx$/,
+      /^src\/components\/admin\/blocks\/molecules\/(BlockToolbar|BlockToolbarSlot|TextToolbar|ColorMenu)\.tsx$/,
       /^src\/components\/admin\/blocks\/atoms\/InlineHtmlEditable\.tsx$/,
     ],
   },
   {
     key: "cms-blocks-edit-forms",
     name: "CMS: formularze edycji pojedynczych bloków",
-    // WIERSZ NOWY i największy pojedynczy blok sierot audytu: 62 formularze,
-    // po jednym na typ bloku. Żaden nie należał do żadnego wiersza tabeli.
-    patterns: [/^src\/components\/admin\/blocks\/edit\//],
+    // Bloki pisane w treści (`edit/`) i pola pozostałych bloków w panelu opcji
+    // (`options/`): opisy pól zamiast osobnego formularza na każdy typ bloku.
+    patterns: [/^src\/components\/admin\/blocks\/(edit|options)\//],
   },
   {
     key: "cms-blocks-inspector",
-    name: "CMS: inspektor ustawień bloku (panel boczny i kontrolki pól)",
-    // WIERSZ NOWY. Prawy panel ustawień plus cztery kontrolki, których używa
-    // on i formularze bloków. `AdminCalendar` stoi TU, a nie w kanwie: to
-    // kontrolka pola, nie płótno.
+    name: "CMS: kontrolki pól edytora bloków (data, kolor, lista wyboru)",
+    // WIERSZ NOWY. `AdminCalendar` stoi TU, a nie w kanwie: to kontrolka pola,
+    // nie płótno.
     patterns: [
-      /^src\/components\/admin\/blocks\/(BlockSidebar|AdminCalendar|AdminColorPicker|AdminDatePicker|AdminSelect)\.tsx$/,
+      /^src\/components\/admin\/blocks\/(AdminCalendar|AdminColorPicker|AdminDatePicker|AdminSelect)\.tsx$/,
     ],
   },
   {
@@ -642,6 +648,8 @@ export const FEATURES_3 = [
     // zakładki Content / Style / Advanced).
     patterns: [
       /^src\/components\/admin\/builder\/ui\/organisms\/widget-properties\//,
+      // Panel dowolnego elementu: wybór formularza, akcje i podpis nagłówka.
+      /^src\/components\/admin\/builder\/ui\/organisms\/(ElementOptions|AdvancedSections|elementActions|nodeActions|useNodeText)\.tsx?$/,
       /^src\/components\/admin\/builder\/WidgetProperties\.tsx$/,
     ],
   },
@@ -685,7 +693,7 @@ export const FEATURES_3 = [
     // po stronie buildera: katalog widgetów, podgląd na żywo przed wstawieniem
     // i wybór układu kolumn nowej sekcji.
     patterns: [
-      /^src\/components\/admin\/builder\/ui\/organisms\/(WidgetLibrary|StructurePicker|WidgetLivePreview)\.tsx$/,
+      /^src\/components\/admin\/builder\/ui\/organisms\/(WidgetLibrary|StructurePicker|WidgetLivePreview|libraryTemplateRows|useLibraryTemplates)\.tsx$/,
       /^src\/components\/admin\/builder\/(WidgetLibrary|StructurePicker)\.tsx$/,
     ],
   },
@@ -693,7 +701,7 @@ export const FEATURES_3 = [
     key: "cms-builder-navigator",
     name: "CMS: nawigator drzewa strony",
     // WIERSZ NOWY, wydzielony z audytowych 112. Drzewo sekcja > kolumna >
-    // widget - odpowiednik `BlockListView` po stronie buildera. Osobny panel
+    // widget - odpowiednik `BlockStructure` po stronie buildera. Osobny panel
     // z własnym stanem zaznaczenia, więc osobny wiersz.
     patterns: [/^src\/components\/admin\/builder\/(ui\/organisms\/)?Navigator\.tsx$/],
   },

@@ -83,8 +83,8 @@ const adminMembershipPl = {
     expertRequest: {
       label: "Zapytania do eksperta - pula miesięczna",
       unit: "zapytań / miesiąc",
-      directNote: "Warstwa pisze do ekspertów bezpośrednio (chat_direct_gated) - bez limitu.",
-      hint: "Miesięczna pula sformalizowanych zapytań do ekspertów i VIP-ów (0 = brak). Egzekwowana serwerowo per tenant przez send_expert_request; ta sama liczba pokazuje się w cenniku.",
+      directNote: "Osoby z tego progu piszą do ekspertów bezpośrednio, bez limitu.",
+      hint: "Ile zapytań do ekspertów jedna osoba może wysłać w miesiącu (puste pole = żadnego). Tę samą liczbę pokazuje tabela porównania planów; zdanie na karcie planu zmień osobno, w korzyściach planu.",
     },
     // Segment przychodu warstwy - tylko do odczytu (I9b, decyzja właściciela
     // 2026-10-20): ta sama mapa co księga MRR w hubie (`segments.ts`).
@@ -216,8 +216,6 @@ const adminMembershipPl = {
         qa_priority: "Priorytet w kolejce pytań",
         chat_enabled: "Może rozpocząć rozmowę prywatną",
         chat_direct_gated: "Pisze do ekspertów wprost, bez zapytania",
-        chat_inmail_quota_5: "Pula 5 InMaili miesięcznie",
-        chat_inmail_quota_2: "Pula 2 InMaili miesięcznie",
         events_members: "Wydarzenia dla członków",
         member_library: "Biblioteka członkowska",
         early_access: "Wczesny dostęp do zaplanowanych wpisów",
@@ -339,8 +337,8 @@ const adminMembershipEn: typeof adminMembershipPl = {
     expertRequest: {
       label: "Expert requests - monthly allowance",
       unit: "requests / month",
-      directNote: "This tier messages experts directly (chat_direct_gated) - no limit.",
-      hint: "Monthly allowance of formal requests to experts and VIPs (0 = none). Enforced server-side per tenant by send_expert_request; the same number shows on the pricing page.",
+      directNote: "People on this tier message experts directly, with no limit.",
+      hint: "How many expert requests one person can send per month (empty = none). The plan comparison table shows the same number; edit the sentence on the plan card separately, in the plan benefits.",
     },
     revenueSegment: {
       label: "Revenue segment",
@@ -466,8 +464,6 @@ const adminMembershipEn: typeof adminMembershipPl = {
         qa_priority: "Priority in the question queue",
         chat_enabled: "Can start a direct message",
         chat_direct_gated: "Writes to experts directly, no request",
-        chat_inmail_quota_5: "Pool of 5 InMails per month",
-        chat_inmail_quota_2: "Pool of 2 InMails per month",
         events_members: "Member events",
         member_library: "Member library",
         early_access: "Early access to scheduled posts",

@@ -30,7 +30,7 @@ import {
 } from "../mapGridState";
 
 /** Prawdziwy zasób Europy - nazwy krajów takie, jakie zobaczy autor. */
-const EUROPA = (JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset)
+const EUROPA = (JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset)
   .countries;
 const lookup = mapCountryLookup(EUROPA);
 

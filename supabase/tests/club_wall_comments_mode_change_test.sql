@@ -321,15 +321,17 @@ SELECT is(
 -- ----------------------------------------------------------------------------
 -- Funkcja, która czyta autora komentarza ściany, musi znać regułę, pod którą
 -- komentarz powstał. Wyjątki pytają wyłącznie o samego wołającego (limity
--- tempa, własny komentarz), o prawo odbiorcy wzmianki albo o liczbę komentarzy
--- (`club_posts_list`; `author_id` jest tam autorem wpisu).
+-- tempa, własny komentarz), o prawo odbiorcy wzmianki, o liczbę komentarzy
+-- (`club_posts_list`; `author_id` jest tam autorem wpisu) albo o blokadę między
+-- autorem a wspomnianą osobą (`_club_source_author_blocked`: sama odpowiedź
+-- tak/nie, tylko dla serwera, nikomu nie wraca).
 SELECT is(
   (SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '-')
      FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
       AND p.prosrc ~ 'club_post_comments' AND p.prosrc ~ 'author_id' AND p.prosrc !~ 'under_chatham'
-      AND p.proname NOT IN ('club_autojoin_author', 'club_mention_visible_to', 'club_post_comment_create',
-                            'club_post_comment_delete', 'club_post_comment_moderate', 'club_posts_list')),
+      AND p.proname NOT IN ('_club_source_author_blocked', 'club_autojoin_author', 'club_mention_visible_to',
+                            'club_post_comment_create', 'club_post_comment_delete', 'club_post_comment_moderate', 'club_posts_list')),
   '-', 'żadna funkcja nie liczy podpisu komentarza z samego trybu wpisu');
 
 SELECT * FROM finish();

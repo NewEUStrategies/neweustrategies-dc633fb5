@@ -1,5 +1,5 @@
 -- pgTAP: liczby powiadomien i sprzatanie push dla calej organizacji
--- (20261224102400_admin_notification_stats.sql). Bez migracji funkcji nie ma, a klient czytal
+-- (20261225102400_admin_notification_stats.sql). Bez migracji funkcji nie ma, a klient czytal
 -- przez RLS tylko wlasne wiersze administratora - pierwszy punkt pokazuje te roznice.
 BEGIN;
 SELECT plan(9);

@@ -1,5 +1,5 @@
 // Lista kont dla /admin/users: strona wierszy, liczniki i plany z bazy
-// (`admin_users_directory`, migracja 20261224101000). Szukanie, filtry
+// (`admin_users_directory`, migracja 20261225101000). Szukanie, filtry
 // i liczniki obejmują CAŁEGO najemcę, a nie wczytany wycinek.
 //
 // OKNO WDROŻENIA. Migracja wchodzi osobno od kodu. Dopóki bazy nie zna funkcji

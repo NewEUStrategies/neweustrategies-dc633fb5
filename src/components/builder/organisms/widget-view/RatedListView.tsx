@@ -1,5 +1,5 @@
 // Organism: rated/ranked post list with manual/dynamic sourcing and rich styling.
-import { useState, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as LucideIcons from "@/lib/lucide-shim";
 import type { WidgetContent } from "@/lib/builder/types";
@@ -23,11 +23,15 @@ import {
   type RatedListItem,
 } from "@/lib/builder/ratedListQuery";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
+import { CURSOR_ONLY } from "@/lib/builder/hoverCss";
 import { AppLink } from "@/components/atoms/AppLink";
-import { hardenStyleCss, safeUrl } from "@/lib/sanitize";
+import { hardenStyleCss } from "@/lib/sanitizePure";
+import { realHref } from "@/lib/content/linkAddress";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { hasAuthorByline, resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
-import { uiLocale } from "@/lib/i18n/format";
+import { formatItemDate } from "@/lib/builder/itemDate";
+import { usePublishShownPosts } from "@/lib/builder/usedPostIds";
+import { LIST_NUMBER_COLOR, OWN_MUTED } from "@/lib/theme/ownColor";
 import { WidgetStyleSheet } from "./widgetStyleSheets";
 
 // Auto-derive a dark-mode color from the light value when the user hasn't
@@ -43,6 +47,13 @@ const autoDark = (light: string, dark: string): string =>
  */
 const RL_TABLET_MIN_PX = 641;
 const RL_DESKTOP_MIN_PX = 1024;
+
+/**
+ * Numer za tytułem dzieli z treścią jedną komórkę siatki, więc wiersz jest co
+ * najmniej tak wysoki jak cyfra (0,75 rozmiaru pisma) i nic jej nie ucina.
+ */
+const BEHIND_CELL: CSSProperties = { gridArea: "1 / 1" };
+const NUMBER_BEHIND: CSSProperties = { ...BEHIND_CELL, justifySelf: "end", lineHeight: 0.75 };
 
 /** Sentinel: "uzytkownik nie ustawil liczby" (odrozniane od zera). */
 const UNSET_NUMBER = Number.NaN;
@@ -64,13 +75,16 @@ const RATED_LIST_GRID_CSS = `
 export function RatedListView({
   c,
   lang,
-  mode = "light",
+  widgetId,
 }: {
   c: WidgetContent;
   lang: Lang;
-  mode?: "light" | "dark";
+  /** Id widgetu w dokumencie - kotwica kolorów i klucz pokazanych wpisów. */
+  widgetId?: string;
 }) {
   const bag: ContentBag = c;
+  const anonymousId = useId();
+  const scope = (widgetId || anonymousId).replace(/[^\w-]/g, "_");
   // JEDNA bramka zrodla, wspoldzielona z rejestrem prefetchu SSR: gdyby widok
   // liczyl ja wlasnym wyrazeniem, rozjazd o jedna koercje dawalby rozgrzany
   // wpis, w ktory widget nigdy nie trafia (SSR pusty, klient placi drugie
@@ -87,12 +101,12 @@ export function RatedListView({
   // Fallback literals align with PostListView (rgb(35,31,32) / rgb(250,147,70)).
   const numColorRaw = asStr(bag.numberColor);
   const numColorDarkRaw = asStr(bag.numberColorDark);
-  const numColor = numColorRaw || "var(--td-li-light, rgb(35,31,32))";
+  const numColor = numColorRaw || LIST_NUMBER_COLOR.light;
   const numColorDark = numColorDarkRaw
     ? numColorDarkRaw
     : numColorRaw
       ? autoInvertColor(numColorRaw, "dark")
-      : "var(--td-li-dark, rgb(250,147,70))";
+      : LIST_NUMBER_COLOR.dark;
   // Brak jawnej wartosci musi zostawic token Theme Design, dlatego czytamy z
   // sentinelem zamiast podstawiac liczbe domyslna.
   const numOpacityRaw = asNum(bag.numberOpacity, UNSET_NUMBER);
@@ -179,16 +193,8 @@ export function RatedListView({
         : numFont === "mono"
           ? "font-mono"
           : "font-display";
-  const titleFontCls =
-    titleFont === "sans"
-      ? "font-sans"
-      : titleFont === "serif"
-        ? "font-serif"
-        : titleFont === "mono"
-          ? "font-mono"
-          : "font-display";
   const numStyle: CSSProperties = {
-    fontSize: `clamp(${Math.round(numSize * 0.6)}px, ${Math.round(numSize * 0.08)}vw + ${Math.round(numSize * 0.5)}px, ${numSize}px)`,
+    fontSize: `clamp(${Math.round(numSize * 0.6)}px, calc(${Math.round(numSize * 0.08)} * var(--vw, 1vw)) + ${Math.round(numSize * 0.5)}px, ${numSize}px)`,
     fontWeight: numWeight as CSSProperties["fontWeight"],
     opacity: numOpacity,
   };
@@ -211,7 +217,7 @@ export function RatedListView({
     // Link pozycji: bez niego "Czytaj wiecej" i klikalny tytul byly martwe w
     // trybie recznym (przycisk jest bramkowany na `href`).
     // Tylko bezpieczne schematy - surowy adres szedł prosto do <a href>.
-    href: safeUrl(asStr(it.href), "") || undefined,
+    href: realHref(it.href) || undefined,
     category: pickI18n(it, "category", lang),
     date: asStr(it.date),
     format: asStr(it.format) || "standard",
@@ -231,6 +237,7 @@ export function RatedListView({
   const allItems: RatedListItem[] = dynamic ? (dynItems ?? []) : manualItems;
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const items = scrollingMode === "loadmore" ? allItems.slice(0, visibleCount) : allItems;
+  usePublishShownPosts(widgetId, items.map((item) => item.id ?? "").filter(Boolean));
 
   const isCarousel = scrollingMode === "carousel";
   const isScroll = scrollingMode === "scroll";
@@ -287,36 +294,45 @@ export function RatedListView({
     >
   ).Bookmark;
 
-  const schemeCls =
-    colorScheme === "dark" ? "dark" : colorScheme === "light" ? "" : mode === "dark" ? "dark" : "";
+  // Wymuszony schemat rozstrzyga klasa kontenera, niezależnie od motywu strony:
+  // `.light` przywraca też jasne tokeny motywu na ciemnej stronie. Schemat
+  // automatyczny klasy nie zakłada: motyw niesie już strona albo kanwa, a druga
+  // klasa `dark` cofałaby kolory sekcji z własnym kolorem tekstu.
+  const forcedScheme = colorScheme === "auto" ? null : colorScheme;
 
-  // Realnie responsywna siatka: mobile jest baza, tablet i desktop tylko
-  // nadpisuja liczbe kolumn. Wartosci ida przez zmienne ustawione inline na
-  // konkretnym `<ol>`, wiec regula moze byc wspolna dla wszystkich instancji.
-  const ratedListColorCss = hardenStyleCss(`
-        .rl-wrap .rl-num{color:${numColor};}
-        .dark .rl-wrap .rl-num{color:${numColorDark};}
-        .rl-wrap .rl-cat{color:${categoryColor};}
-        .dark .rl-wrap .rl-cat{color:${categoryColorDark};}
-        ${titleColor ? `.rl-wrap .rl-title{color:${titleColor};}` : ""}
-        ${titleColorDark ? `.dark .rl-wrap .rl-title{color:${titleColorDark};}` : ""}
-        ${titleHoverColor ? `.rl-wrap .rl-title:hover{color:${titleHoverColor};}` : ""}
-        ${titleHoverColorDark ? `.dark .rl-wrap .rl-title:hover{color:${titleHoverColorDark};}` : ""}
-        ${metaColor ? `.rl-wrap .rl-meta{color:${metaColor};}` : ""}
-        ${metaColorDark ? `.dark .rl-wrap .rl-meta{color:${metaColorDark};}` : ""}
-        ${excerptColor ? `.rl-wrap .rl-exc{color:${excerptColor};}` : ""}
-        ${excerptColorDark ? `.dark .rl-wrap .rl-exc{color:${excerptColorDark};}` : ""}
-        ${readMoreColor ? `.rl-wrap .rl-more{color:${readMoreColor};}` : ""}
-        ${readMoreColorDark ? `.dark .rl-wrap .rl-more{color:${readMoreColorDark};}` : ""}
-        ${bookmarkColor ? `.rl-wrap .rl-bookmark{color:${bookmarkColor};}` : ""}
-        ${bookmarkColorDark ? `.dark .rl-wrap .rl-bookmark{color:${bookmarkColorDark};}` : ""}
-        ${postFormatColor ? `.rl-wrap .rl-format{color:${postFormatColor};}` : ""}
-        ${postFormatColorDark ? `.dark .rl-wrap .rl-format{color:${postFormatColorDark};}` : ""}
-        .rl-wrap .rl-item + .rl-item{${gridBorders === "between" && !isGrid ? `border-top:${gridBorderWidth}px solid ${gridBorderColor || "var(--border)"};padding-top:${itemSpacing}px;` : ""}}
-      `);
+  // Reguły są zakotwiczone w egzemplarzu - wspólny selektor `.rl-wrap` nadawał
+  // wszystkim listom na stronie kolory ostatniej z nich.
+  const instance = `[data-rated-list="${scope}"]`;
+  const colorRule = (part: string, light: string, dark: string) => {
+    if (forcedScheme) {
+      const color = forcedScheme === "dark" ? dark : light;
+      return color ? `${instance} ${part}{color:${color};}` : "";
+    }
+    return [
+      light ? `${instance} ${part}{color:${light};}` : "",
+      dark ? `.dark ${instance} ${part}{color:${dark};}` : "",
+    ].join("");
+  };
+  const titleHover = colorRule(".rl-title:hover", titleHoverColor, titleHoverColorDark);
+  const ratedListColorCss = hardenStyleCss(
+    [
+      colorRule(".rl-num", numColor, numColorDark),
+      colorRule(".rl-cat", categoryColor, categoryColorDark),
+      colorRule(".rl-title", titleColor, titleColorDark),
+      titleHover && `${CURSOR_ONLY}{${titleHover}}`,
+      colorRule(".rl-meta", metaColor, metaColorDark),
+      colorRule(".rl-exc", excerptColor, excerptColorDark),
+      colorRule(".rl-more", readMoreColor, readMoreColorDark),
+      colorRule(".rl-bookmark", bookmarkColor, bookmarkColorDark),
+      colorRule(".rl-format", postFormatColor, postFormatColorDark),
+      gridBorders === "between" && !isGrid
+        ? `${instance} .rl-item + .rl-item{border-top:${gridBorderWidth}px solid ${gridBorderColor || "var(--border)"};padding-top:${itemSpacing}px;}`
+        : "",
+    ].join("\n"),
+  );
 
   return (
-    <div className={schemeCls}>
+    <div className={forcedScheme ?? undefined} data-rated-list={scope}>
       {/* Siatka jest STAŁA - liczby kolumn wchodzą przez zmienne ustawione
           inline na `<ol>`, więc reguła nie zależy od instancji i jedzie jako
           zasób React 19 (jeden blok na dokument zamiast jednego na widget). */}
@@ -337,9 +353,10 @@ export function RatedListView({
           const numCls = `rl-num ${fontCls} select-none leading-none`;
           const isLeft = numPos === "left";
           const isTop = numPos === "top";
+          const date = showDate ? formatItemDate(it.date, lang) : "";
           const FmtIcon = showPostFormat ? formatIcon(it.format) : null;
           const itemStyle: CSSProperties = {
-            ...(scrollingMode === "none" && i > 0 && !isGrid && gridBorders !== "between"
+            ...(!isCarousel && i > 0 && !isGrid && gridBorders !== "between"
               ? { marginTop: itemSpacing }
               : {}),
             ...(isCarousel ? { minWidth: 280, scrollSnapAlign: "start" } : {}),
@@ -354,10 +371,12 @@ export function RatedListView({
           const titleStyle: CSSProperties = {
             fontWeight: titleWeight as CSSProperties["fontWeight"],
             lineHeight: 1.3,
+            // Krój tytułów wpisów z motywu wygrywa z klasą; `display` to właśnie on.
+            fontFamily: titleFont === "display" ? undefined : `var(--font-${titleFont})`,
           };
           const titleEl = (
             <h3
-              className={`rl-title cms-post-title ${titleFontCls} cursor-pointer ${isLeft || isTop ? "" : "pr-12"}`}
+              className={`rl-title cms-post-title cursor-pointer ${isLeft || isTop ? "" : "pr-12"}`}
               style={titleStyle}
             >
               {it.title}
@@ -366,7 +385,7 @@ export function RatedListView({
           return (
             <li
               key={i}
-              className={`rl-item relative min-w-0 ${isLeft ? "flex items-start gap-3 sm:gap-4" : ""}`}
+              className={`rl-item relative min-w-0 ${isLeft ? "flex items-start gap-3 sm:gap-4" : isTop ? "" : "grid"}`}
               // Wiersz jest zakresem pomiaru „tytuł minus 2 px”: byline idzie za
               // `h3` TEGO wiersza, nie za pierwszym tytułem listy. Wartość `h3`:
               // tytuł bez klasy `text-*` bierze skalę H3 motywu (szacunek CSS).
@@ -382,14 +401,11 @@ export function RatedListView({
                   {n}
                 </span>
               ) : (
-                <span
-                  className={`absolute -top-2 right-0 ${numCls} pointer-events-none`}
-                  style={numStyle}
-                >
+                <span className={numCls} style={{ ...numStyle, ...NUMBER_BEHIND }}>
                   {n}
                 </span>
               )}
-              <div className={isLeft ? "flex-1 min-w-0" : "min-w-0"}>
+              <div className={isLeft ? "flex-1 min-w-0" : "min-w-0"} style={BEHIND_CELL}>
                 {showBookmark && BookmarkIcon && (
                   <div className="float-right ml-2">
                     <BookmarkIcon
@@ -424,6 +440,7 @@ export function RatedListView({
                 {showExcerpt && it.excerpt && (
                   <p
                     className="rl-exc cms-post-excerpt mt-2"
+                    data-typography-gap-target=""
                     style={{
                       display: "-webkit-box",
                       WebkitLineClamp: excerptLines,
@@ -435,7 +452,7 @@ export function RatedListView({
                   </p>
                 )}
                 {showRating && it.rating > 0 && (
-                  <div className="mt-3 flex items-center gap-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <div className="relative h-1.5 w-32 max-w-full overflow-hidden rounded-full">
                       <div
                         className="absolute inset-0"
@@ -451,13 +468,13 @@ export function RatedListView({
                     </div>
                     <span className="text-xs font-semibold whitespace-nowrap">
                       {it.rating}{" "}
-                      <span className="text-muted-foreground font-normal">
+                      <span className="font-normal" style={{ color: OWN_MUTED }}>
                         {lang === "pl" ? "na 10" : "out of 10"}
                       </span>
                     </span>
                   </div>
                 )}
-                {hasAuthorByline(it.author, authorDisplay) || (showDate && it.date) ? (
+                {hasAuthorByline(it.author, authorDisplay) || date ? (
                   <p
                     className="rl-meta cms-meta mt-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1"
                     style={{ fontSize: `${metaSize}px` }}
@@ -470,14 +487,12 @@ export function RatedListView({
                         display={authorDisplay}
                       />
                     )}
-                    {hasAuthorByline(it.author, authorDisplay) && showDate && it.date && (
+                    {hasAuthorByline(it.author, authorDisplay) && date && (
                       <span aria-hidden className="opacity-60">
                         ·
                       </span>
                     )}
-                    {showDate && it.date && (
-                      <span>{new Date(it.date).toLocaleDateString(uiLocale(lang))}</span>
-                    )}
+                    {date && <span>{date}</span>}
                   </p>
                 ) : null}
                 {showReadMore && it.href && (
@@ -498,7 +513,7 @@ export function RatedListView({
           <button
             type="button"
             onClick={() => setVisibleCount((v) => v + pageSize)}
-            className="px-4 py-2 text-xs font-semibold border border-border rounded-md hover:bg-muted"
+            className="px-4 py-2 text-xs font-semibold border border-border rounded-[6px] hover:bg-muted"
           >
             {lang === "pl" ? "Pokaż więcej" : "Load more"}
           </button>

@@ -42,6 +42,48 @@ const ALL_FIELDS: Cfg = {
   showSubject: true,
 };
 
+describe("contact-form: kolory z panelu", () => {
+  it("kolor tekstu idzie też zmienną, którą czytają reguły motywu", () => {
+    const shell = renderForm({ textColor: "#c02040" }).container.querySelector<HTMLElement>(
+      "[data-own-color]",
+    );
+    expect(shell?.style.getPropertyValue("--own-color")).toBe("#c02040");
+  });
+
+  // Bez wybranego koloru tekst dobiera się do tła osobno w jasnym i ciemnym motywie.
+  it.each([
+    [{ bgLight: "#ffffff" }, "#000000", "#000000"],
+    [{ bgDark: "#101828" }, "currentcolor", "#ffffff"],
+    [{ bgLight: "#0b1e3b", bgDark: "var(--card)" }, "#ffffff", "var(--page-foreground)"],
+    [{ bgLight: "#ffffff", textColor: "#111111" }, null, null],
+    [{}, null, null],
+  ])("ustawienia %o: tekst %s w jasnym i %s w ciemnym", (data, light, dark) => {
+    const { container } = renderForm(data);
+    const shell = container.querySelector<HTMLElement>(".cf-shell")!;
+    const css = container.querySelector(".cf-shell > style")?.textContent ?? "";
+    const ink = (theme: string) =>
+      css.match(new RegExp(`(?:^|\\})${theme}\\[data-cf-shell[^{]*\\{--own-color:([^;]+)`))?.[1] ??
+      null;
+    expect([ink(""), ink("\\.dark ")]).toEqual([light, dark]);
+    expect(shell.dataset.ownColor).toBe("textColor" in data || light ? "" : undefined);
+  });
+
+  it("obraz na telefon wygrywa z obrazem komputerowym i trafia w tło powłoki", () => {
+    const { container } = renderForm({
+      bgImage: "https://cdn.test/a.jpg",
+      bgImageMobile: "https://cdn.test/m.jpg",
+    });
+    const bg = container.querySelector<HTMLElement>(".cf-bg--image")!;
+    const [, selector, value] =
+      /@media\(max-width:767px\)\{([^{]+)\{background-image:([^}]+)\}/.exec(
+        bg.querySelector("style")?.textContent ?? "",
+      )!;
+    expect(bg.matches(selector)).toBe(true);
+    expect(value).toContain("https://cdn.test/m.jpg");
+    expect(value).toContain("!important");
+  });
+});
+
 describe("contact-form: placeholdery z panelu docierają do kontrolek", () => {
   it("wszystkie 7 pól bierze wartość z ustawień", () => {
     const { field } = renderForm({
@@ -169,7 +211,7 @@ describe("contact-form: etykieta nadal się unosi", () => {
 type FormEls = { form: HTMLFormElement; set: (name: string, value: string) => void };
 
 function renderSubmittable(data: Cfg = {}, lang: "pl" | "en" = "pl"): FormEls {
-  const { container } = render(<ContactFormView data={data} lang={lang} />);
+  const { container } = render(<ContactFormView data={data} lang={lang} widgetId="wdg-1" />);
   const form = container.querySelector("form") as HTMLFormElement;
   expect(form, "formularz").toBeTruthy();
   const set = (name: string, value: string) => {
@@ -336,21 +378,25 @@ describe("contact-form: walidacja przed wysyłką", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("zgoda NIEwymagana przepuszcza wysyłkę bez zaznaczenia", async () => {
+  it("bez pola zgody wysyłka idzie, ale zgody NIE ma w ładunku", async () => {
     const { form, set } = renderSubmittable({ requireConsent: false });
     set("firstName", "Jan");
     set("email", "jan@firma.pl");
     set("message", "Treść");
     fireEvent.submit(form);
     await waitFor(() => expect(h.submit).toHaveBeenCalled());
-    // Payload musi wtedy nieść `consent: true` - serwer nie ma zgadywać.
-    expect(h.submit.mock.calls[0][0].data.consent).toBe(true);
+    // Nikt nie widział pola, więc nikt nie wyraził zgody (art. 7 ust. 1 RODO).
+    expect(h.submit.mock.calls[0][0].data).toMatchObject({
+      consent: false,
+      consents: [],
+      optionalFields: ["consent"],
+    });
   });
 
   it.each([
     ["firstName", { requireFirstName: true }],
     ["lastName", { showLastName: true, requireLastName: true }],
-    ["email", { requireEmail: true }],
+    ["email", { requireEmail: false }],
     ["phone", { showPhone: true, requirePhone: true }],
     ["company", { showCompany: true, requireCompany: true }],
     ["subject", { showSubject: true, requireSubject: true }],
@@ -501,7 +547,8 @@ describe("contact-form: kształt payloadu", () => {
     await waitFor(() => expect(h.submit).toHaveBeenCalled());
     const payload = h.submit.mock.calls[0][0].data;
     expect(payload.lang).toBe("pl");
-    expect(String(payload.formId).length).toBeGreaterThan(0);
+    // Id węzła, nie `useId`: po nim automatyzacje poznają formularz.
+    expect(payload.formId).toBe("wdg-1");
     expect(payload.formName).toBe("Formularz kontaktowy");
     expect(typeof payload.pageUrl).toBe("string");
     expect(typeof payload.source).toBe("string");
@@ -741,13 +788,55 @@ describe("contact-form: warianty wyglądu i widoczność pól", () => {
     },
   );
 
-  it.each(["left", "center", "right", "full", "nieznane"])(
+  it.each(["left", "start", "center", "right", "full", "nieznane"])(
     "wyrównanie przycisku %s renderuje przycisk",
     (buttonAlign) => {
       const { container } = render(<ContactFormView data={{ buttonAlign }} lang="pl" />);
       expect(container.querySelector("button.cf-submit")).toBeTruthy();
     },
   );
+
+  // Obok zgód przycisk stoi po prawej bez względu na wybór, więc „do środka”
+  // i „na całą szerokość” działały tylko na telefonie.
+  it("przycisk obok zgód stoi tylko tam, gdzie wyrównanie na to pozwala", () => {
+    const row = (buttonAlign?: string) => {
+      const { container, unmount } = render(
+        <ContactFormView data={buttonAlign ? { buttonAlign } : {}} lang="pl" />,
+      );
+      const wrap = container.querySelector("button.cf-submit")!.parentElement!;
+      const found = { row: wrap.parentElement!.className, wrap: wrap.className };
+      unmount();
+      return found;
+    };
+    // Obok zgód wiersz się zawija, więc w wąskiej kolumnie przycisk schodzi pod nie.
+    for (const beside of [undefined, "left", "right"])
+      expect(row(beside).row).toContain("flex-wrap");
+    for (const own of ["start", "center", "full"]) {
+      expect(row(own).row).toContain("flex-col");
+      expect(row(own).wrap).not.toContain("sm:");
+    }
+  });
+
+  // Puste miejsce po zgodach odpychało przycisk „do lewej" na prawą krawędź.
+  it("bez zgód przycisk „do lewej” stoi tam, gdzie „do początku”", () => {
+    const place = (buttonAlign: string) => {
+      const { container, unmount } = render(
+        <ContactFormView
+          data={{ buttonAlign, requireConsent: false, showNewsletter: false }}
+          lang="pl"
+        />,
+      );
+      const wrap = container.querySelector("button.cf-submit")!.parentElement!;
+      const found = [
+        wrap.className,
+        wrap.parentElement!.className,
+        wrap.parentElement!.childElementCount,
+      ];
+      unmount();
+      return found;
+    };
+    expect(place("left")).toEqual(place("start"));
+  });
 
   it.each(["bottom", "inline-right"])(
     "pozycja przycisku %s renderuje przycisk",
@@ -783,9 +872,13 @@ describe("contact-form: warianty wyglądu i widoczność pól", () => {
     expect(container.querySelector(`[name="${name}"]`)).toBeTruthy();
   });
 
+  it("adresu e-mail nie da się ukryć - to jedyny kanał odpowiedzi", () => {
+    const { container } = render(<ContactFormView data={{ showEmail: false }} lang="pl" />);
+    expect(container.querySelector('[name="email"]')).toBeRequired();
+  });
+
   it.each([
     ["showFirstName", "firstName"],
-    ["showEmail", "email"],
     ["showSubject", "subject"],
     ["showMessage", "message"],
   ])("przełącznik %s ustawiony na false UKRYWA pole %s", (flag, name) => {
@@ -880,7 +973,7 @@ describe("contact-form: styl i tło z panelu", () => {
   it.each([
     ["titleSize", ".cf-title"],
     ["descriptionSize", ".cf-subtitle"],
-    ["labelSize", ".cf-field-label"],
+    ["labelSize", "label:not(.cf-consent)"],
     ["placeholderSize", ".cf-input"],
     ["buttonFontSize", ".cf-submit"],
     ["consentSize", ".cf-consent"],

@@ -7,9 +7,8 @@
 //               mark_conversations_delivered() (double grey tick)
 //   read      - the peer's last_read_at covers this message (double brand tick)
 //
-// Privacy: peer read/delivery state arrives via the peer's participant row,
-// which RLS hides entirely when EITHER side disabled read receipts - the
-// inputs are then null and everything caps at "sent", matching the DB truth.
+// Privacy: `my_conversation_members` returns null timestamps when EITHER side
+// disabled read receipts, so everything caps at "sent", matching the DB truth.
 import type { ChatMessage } from "./types";
 
 export type ReceiptState = "pending" | "sent" | "delivered" | "read";
@@ -40,7 +39,3 @@ export function isExpired(
 /** Whitelisted disappearing-message windows (mirrors the DB CHECK). */
 export const MESSAGE_TTL_OPTIONS = [86400, 604800, 7776000] as const;
 export type MessageTtlSeconds = (typeof MESSAGE_TTL_OPTIONS)[number];
-
-export function isValidMessageTtl(value: number | null): value is MessageTtlSeconds | null {
-  return value === null || MESSAGE_TTL_OPTIONS.includes(value as MessageTtlSeconds);
-}

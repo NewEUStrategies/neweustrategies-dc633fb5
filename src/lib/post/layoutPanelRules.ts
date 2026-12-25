@@ -49,12 +49,16 @@ export function layoutGroups(): LayoutGroupDescriptor[] {
   ];
 }
 
+/** Nazwa układu w słowniku panelu; wideo, audio i galeria dzielą nazwy z wpisem. */
+export const layoutNameKey = (id: string): string =>
+  `adminLayouts.postLayouts.layoutNames.${id.slice(id.indexOf("-") + 1)}`;
+
 /**
  * Wybrany preset grupy, z jawnym zejściem na pierwszy z listy.
  *
  * Wartość z bazy może wskazywać układ, którego już nie ma (zmiana katalogu
  * presetów, migracja) - bez tego zejścia panel przewracałby się na `undefined`
- * przy czytaniu `selected.label`.
+ * przy czytaniu `selected.id`.
  */
 export function selectedPreset(
   presets: readonly LayoutPreset[],

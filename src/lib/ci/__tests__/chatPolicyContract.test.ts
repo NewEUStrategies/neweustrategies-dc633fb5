@@ -54,6 +54,16 @@ const POLICIES: PolicyDef[] = [...extractLatestPolicies(FILES).values()];
 /** Cała treść migracji sklejona - do dowodów o funkcjach, nie o politykach. */
 const ALL_SQL = FILES.map((f) => f.sql).join("\n");
 
+/** Ostatnia definicja funkcji w historii migracji (od `CREATE` do końca ciała). */
+function latestFunction(name: string): string {
+  const start = Math.max(
+    ALL_SQL.lastIndexOf(`CREATE OR REPLACE FUNCTION public.${name}(`),
+    ALL_SQL.lastIndexOf(`CREATE FUNCTION public.${name}(`),
+  );
+  expect(start, `${name}: brak definicji`).toBeGreaterThanOrEqual(0);
+  return ALL_SQL.slice(start, ALL_SQL.indexOf("$function$;", start));
+}
+
 function policiesFor(table: string): PolicyDef[] {
   return POLICIES.filter((policy) => policy.table === table);
 }
@@ -81,20 +91,18 @@ function isRealtimeChannelPolicy(policy: PolicyDef): boolean {
   return /realtime\.topic\(\)|extension\s*=/.test(text);
 }
 
-describe("messages - jedenaście polityk, dwie różne płaszczyzny", () => {
+describe("messages - dziewięć polityk, dwie różne płaszczyzny", () => {
   const all = policiesFor("messages");
   const rows = all.filter((policy) => !isRealtimeChannelPolicy(policy));
   const channels = all.filter(isRealtimeChannelPolicy);
 
-  it("stan końcowy to 5 polityk wierszy i 6 polityk kanałów", () => {
+  it("stan końcowy to 3 polityki wierszy i 6 polityk kanałów", () => {
     // Liczby są RATCHETEM: nowa polityka na `messages` ma wymusić decyzję,
     // do której płaszczyzny należy, zamiast wejść po cichu.
     expect(names(rows)).toEqual([
       "messages_member_insert",
       "messages_member_select",
       "messages_sender_update",
-      "messages_staff_read",
-      "messages_staff_update",
     ]);
     expect(names(channels)).toEqual([
       "chat_presence_tenant_read",
@@ -114,6 +122,19 @@ describe("messages - jedenaście polityk, dwie różne płaszczyzny", () => {
       )
       .map((policy) => policy.name);
     expect(gaps).toEqual([]);
+  });
+
+  it("ROLA nie otwiera cudzych wiadomości - moderacja idzie przez zgłoszenie", () => {
+    // Treść widzi moderator tylko w kopii ZGŁOSZONEJ wiadomości, a usuwa ją
+    // tylko na podstawie zgłoszenia i ze śladem w dzienniku.
+    for (const policy of [...rows, ...policiesFor("conversations")]) {
+      expect(predicates(policy), policy.name).not.toMatch(/has_role|is_\w*(staff|admin)/);
+    }
+    const metadata = latestFunction("admin_list_conversations");
+    expect(metadata).not.toMatch(/last_message_preview|\bbody\b/);
+    const removal = latestFunction("admin_soft_delete_message");
+    expect(removal).toMatch(/FROM public\.user_reports r/);
+    expect(removal).toMatch(/INSERT INTO public\.audit_log/);
   });
 
   it("dostęp członkowski dodatkowo wiąże PRZYNALEŻNOŚĆ do rozmowy", () => {
@@ -151,15 +172,11 @@ describe("messages - jedenaście polityk, dwie różne płaszczyzny", () => {
 describe("conversations - brak polityki INSERT jest DECYZJĄ, nie luką", () => {
   const policies = policiesFor("conversations");
 
-  it("stan końcowy: dokładnie trzy polityki, żadna z nich nie jest INSERT", () => {
-    expect(names(policies)).toEqual([
-      "conversations_member_select",
-      "conversations_staff_delete",
-      "conversations_staff_read",
-    ]);
-    expect(policies.filter((policy) => policy.command === "insert")).toEqual([]);
-    // `ALL` też otworzyłoby zapis - dlatego pilnujemy komend jawnie.
-    expect(policies.filter((policy) => policy.command === "all")).toEqual([]);
+  it("stan końcowy: jedna polityka - odczyt uczestnika", () => {
+    // Bez DELETE: kasowanie rozmowy kaskaduje na wiadomości obu stron.
+    expect(names(policies)).toEqual(["conversations_member_select"]);
+    expect(policies.map((policy) => policy.command)).toEqual(["select"]);
+    expect(ALL_SQL).toMatch(/REVOKE DELETE ON public\.conversations FROM authenticated/);
   });
 
   it("tworzenie rozmowy idzie WYŁĄCZNIE przez RPC, które istnieją w stanie końcowym", () => {
@@ -173,14 +190,6 @@ describe("conversations - brak polityki INSERT jest DECYZJĄ, nie luką", () => 
     for (const policy of policies) {
       expect(predicates(policy), `${policy.name}`).toMatch(/current_tenant_id\(\)/);
     }
-  });
-
-  it("kasowanie rozmowy jest zarezerwowane dla sztabu, i to węższego niż odczyt", () => {
-    const del = policies.find((policy) => policy.name === "conversations_staff_delete");
-    const read = policies.find((policy) => policy.name === "conversations_staff_read");
-    // Redaktor CZYTA, ale nie KASUJE - kasowanie kaskaduje na wiadomości.
-    expect(read?.using ?? "").toMatch(/'editor'/);
-    expect(del?.using ?? "").not.toMatch(/'editor'/);
   });
 });
 
@@ -200,12 +209,47 @@ describe("conversation_participants i conversation_nicknames - tylko odczyt", ()
     expect(ALL_SQL).toMatch(/FUNCTION public\.chat_set_nickname/);
   });
 
-  it("widoczność wiersza uczestnika honoruje POTWIERDZENIA ODCZYTU obu stron", () => {
-    // Wyłączone potwierdzenia mają UKRYWAĆ wiersz peera, a nie tylko przestać
-    // go rysować w UI - inaczej „nie pokazuj, że przeczytałem" byłoby ozdobą.
+  it("wiersz uczestnika jest WŁASNY, a potwierdzenia odczytu wydaje RPC", () => {
+    // Cudzy wiersz niósł archiwum, wyciszenie i czas wyczyszczenia historii.
+    // Czas odczytu wydaje `my_conversation_members`, gdy OBIE strony mają
+    // potwierdzenia włączone - inaczej „nie pokazuj, że przeczytałem" byłoby ozdobą.
     const policy = policiesFor("conversation_participants")[0];
-    expect(policy?.using ?? "").toMatch(/chat_read_receipts_enabled/);
+    expect(policy?.using ?? "").toMatch(/user_id\s*=\s*\(SELECT auth\.uid\(\)\)/);
     expect(policy?.using ?? "").toMatch(/current_tenant_id\(\)/);
+    const members = latestFunction("my_conversation_members");
+    expect(members).toMatch(/chat_read_receipts_enabled\(auth\.uid\(\)\)/);
+    expect(members).toMatch(/me\.receipts AND COALESCE\(np\.read_receipts_enabled, true\)/);
+  });
+});
+
+describe("kolejność blokad - rozmowa przed uczestnikami", () => {
+  // pgTAP działa w jednej sesji, więc zakleszczenia nie zobaczy. Zmierzone na
+  // równoległych sesjach: przy odwrotnej kolejności odczytanie rozmowy w chwili
+  // nowej wiadomości odrzucało wysłanie („deadlock detected").
+  it.each([
+    "mark_conversation_read",
+    "mark_conversations_delivered",
+    "chat_clear_history",
+    "leave_group_conversation",
+    "remove_group_member",
+  ])("%s blokuje rozmowę, zanim zmieni wiersz uczestnika", (name) => {
+    const body = latestFunction(name);
+    const lock = body.search(/FROM public\.conversations\b[^;]*?FOR (NO KEY )?UPDATE/);
+    const write = body.search(/(UPDATE|DELETE FROM) public\.conversation_participants/);
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(write).toBeGreaterThan(lock);
+  });
+
+  it("nowa wiadomość: rozmowa, liczniki w stałej kolejności, uczestnicy", () => {
+    const body = latestFunction("messages_after_insert");
+    const steps = [
+      body.indexOf("UPDATE public.conversations"),
+      body.indexOf("_chat_lock_counters"),
+      body.indexOf("UPDATE public.conversation_participants"),
+    ];
+    expect(steps[0]).toBeGreaterThanOrEqual(0);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(latestFunction("_chat_lock_counters")).toMatch(/ORDER BY k\.counter_key, k\.user_id/);
   });
 });
 

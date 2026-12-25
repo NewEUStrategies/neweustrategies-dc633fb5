@@ -55,13 +55,14 @@ export function PostEditorHeader({
             onRedo={history.redo}
             onDiscard={discardToSaved}
           />
-
-          <Button variant="ghost" size="sm" onClick={del}>
-            <Trash2 className="w-4 h-4 mr-1 text-destructive" /> {t("admin.delete")}
-          </Button>
+          <Button variant="ghost" onClick={del}>
+            {" "}
+            <Trash2 className="w-4 h-4 mr-1 text-destructive" /> {t("admin.delete")}{" "}
+          </Button>{" "}
           <Button onClick={save} disabled={busy}>
-            <Save className="w-4 h-4 mr-2" /> {busy ? "..." : t("admin.save")}
-          </Button>
+            {" "}
+            <Save className="w-4 h-4 mr-2" /> {busy ? "..." : t("admin.save")}{" "}
+          </Button>{" "}
         </div>
       </div>
       <ConflictDraftBanner

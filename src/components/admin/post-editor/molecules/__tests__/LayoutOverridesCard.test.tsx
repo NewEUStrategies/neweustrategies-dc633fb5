@@ -19,6 +19,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { fireEvent } from "@testing-library/dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import {
   defaultPostLayoutSettings,
   getLayoutSet,
@@ -31,6 +32,7 @@ vi.mock("react-i18next", async () =>
   (await import("@/test/post-editor/fixtures")).reactI18nextStub(),
 );
 vi.mock("@/lib/i18n-admin-post-panes", () => ({}));
+vi.mock("@/lib/i18n-admin-layouts", () => ({}));
 
 // Radixowy <Select> nie otwiera listy w happy-dom. Atrapa oddaje natywny
 // <select> - dotyczy TRZECH powierzchni tej karty naraz (format, nadpisanie
@@ -161,7 +163,7 @@ describe("LayoutOverridesCard - nadpisanie presetu layoutu", () => {
     renderCard();
 
     for (const preset of LAYOUT_SET) {
-      expect(screen.getByRole("option", { name: preset.label })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: layoutNameKey(preset.id) })).toBeInTheDocument();
     }
   });
 
@@ -204,7 +206,7 @@ describe("LayoutOverridesCard - podgląd na żywo", () => {
     expect(screen.getByText("adminPostPanes.layout.livePreview")).toBeInTheDocument();
     const line = screen.getByText(/format: standard/);
     // `standard_layout` domyślnych ustawień to layout-1.
-    expect(line).toHaveTextContent("Layout 1 - klasyczny");
+    expect(line).toHaveTextContent(layoutNameKey("layout-1"));
     expect(line).toHaveTextContent("adminPostPanes.layout.sourceGlobal");
   });
 
@@ -216,7 +218,7 @@ describe("LayoutOverridesCard - podgląd na żywo", () => {
     });
 
     const line = screen.getByText(/format: standard/);
-    expect(line).toHaveTextContent("Layout 3 - z sidebar");
+    expect(line).toHaveTextContent(layoutNameKey("layout-3"));
     expect(line).toHaveTextContent("adminPostPanes.layout.sourceOverride");
     expect(line).not.toHaveTextContent("adminPostPanes.layout.sourceGlobal");
   });
@@ -226,7 +228,7 @@ describe("LayoutOverridesCard - podgląd na żywo", () => {
     renderCard({ globalLayout: global, currentFormat: "video" });
 
     const line = screen.getByText(/format: video/);
-    expect(line).toHaveTextContent("Layout 3 - z sidebar");
+    expect(line).toHaveTextContent(layoutNameKey("layout-3"));
   });
 
   it("podaje rekomendowany kadr okładki wybranego presetu", () => {

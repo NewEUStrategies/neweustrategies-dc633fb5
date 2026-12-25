@@ -68,7 +68,7 @@ const NOW = new Date("2026-01-31T12:00:00.000Z");
 vi.mock("react-i18next", () => reactI18nextStub());
 vi.mock("@/components/ui/select", async () => radixSelectStub(await import("react")));
 // Odczyt idzie RPC `admin_membership_grants_page`; stany liczy baza - atrapa
-// robi to samo co migracja 20261224103500, na zegarze testu.
+// robi to samo co migracja 20261225103500, na zegarze testu.
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { rpc: (name: string, args: GrantsPageArgs) => h.fetch(name, args) },
 }));

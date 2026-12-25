@@ -10,10 +10,11 @@
 // Reguła „co pokazać” żyje w `@/lib/builder/authorDisplay` (rezolwer domeny),
 // a tutaj trafia już rozstrzygnięta - dzięki temu tę samą molekułę można wpiąć
 // poza builderem (strona autora, stopka wpisu) bez ciągnięcia zależności.
-import type { CSSProperties, MouseEventHandler, ReactNode } from "react";
+import { useState, type CSSProperties, type MouseEventHandler, type ReactNode } from "react";
 import { AppLink } from "@/components/atoms/AppLink";
 import { safeImageUrl } from "@/lib/sanitizePure";
 import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { replayImageError } from "@/lib/media/replayImageError";
 import { useAuthorTitleSize } from "./useAuthorTitleSize";
 import {
   hasAuthorByline,
@@ -42,8 +43,6 @@ export interface AuthorBylineProps {
   className?: string;
   /** Dosypywane do klasy tekstu - np. `truncate` w wąskiej karcie. */
   nameClassName?: string;
-  /** Wywoływane, gdy zdjęcie nie da się załadować (widget może je schować). */
-  onAvatarError?: () => void;
   /**
    * Przechwycenie kliknięcia. Slider potrzebuje `stopPropagation`, bo cały
    * slajd jest klikalny i przejście do profilu autora nie może zarazem
@@ -84,13 +83,13 @@ export function AuthorByline({
   tone = "default",
   className = "",
   nameClassName = "truncate",
-  onAvatarError,
   onClick,
   children,
 }: AuthorBylineProps) {
   // Tryb „tytuł minus 2 px” dotyczy nazwiska - sam awatar niczego nie mierzy.
   const relativeToTitle = (display.relativeToTitle ?? true) && display.showName;
   const titleSize = useAuthorTitleSize(relativeToTitle);
+  const [brokenAvatar, setBrokenAvatar] = useState("");
   const safeName = name.trim();
   if (!hasAuthorByline(safeName, display)) return null;
 
@@ -173,8 +172,9 @@ export function AuthorByline({
   };
 
   const avatar = display.showAvatar ? (
-    safeAvatar ? (
+    safeAvatar && safeAvatar !== brokenAvatar ? (
       <img
+        ref={replayImageError}
         // Serwerowy resize do rozmiaru wyswietlania (1x/2x/3x): przegladarka
         // dostaje maly, ostry kwadrat zamiast skalowac oryginal 1600 px.
         src={buildAvatarSrc(safeAvatar, avatarSizeDesktop)}
@@ -188,13 +188,14 @@ export function AuthorByline({
         decoding="async"
         className="shrink-0 object-cover"
         style={avatarStyle}
-        onError={onAvatarError}
+        onError={() => setBrokenAvatar(safeAvatar)}
         data-author-byline-avatar=""
         {...exempt}
       />
     ) : (
-      // Autor bez zdjęcia dostaje inicjał, nie pusty prostokąt - byline
-      // zachowuje rytm siatki i od razu widać, że to miejsce na osobę.
+      // Autor bez zdjęcia (albo z usuniętym plikiem) dostaje inicjał, nie pusty
+      // prostokąt - byline zachowuje rytm siatki i od razu widać, że to miejsce
+      // na osobę.
       <span
         aria-hidden={display.showName ? true : undefined}
         aria-label={display.showName ? undefined : safeName}

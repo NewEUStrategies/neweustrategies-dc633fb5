@@ -17,7 +17,7 @@ export function HomeNotFoundNotice() {
         <p className="mt-2 text-sm text-muted-foreground">{copy.notFoundBody}</p>
         <a
           href="/"
-          className="mt-6 inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          className="mt-6 inline-flex items-center justify-center rounded-[6px] border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
         >
           {copy.goHome}
         </a>

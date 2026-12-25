@@ -15,6 +15,44 @@ const PauseIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
+/** Sam przycisk odsłuchu - wspólny dla nagrania wpisu i syntezy podanego tekstu. */
+export function ListenButton({
+  label,
+  loading,
+  playing,
+  error,
+  onClick,
+}: {
+  label: string;
+  loading: boolean;
+  playing: boolean;
+  error: string | null;
+  onClick: () => void;
+}) {
+  return (
+    <div className="inline-flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={loading}
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] border border-border bg-card hover:bg-muted transition text-sm font-medium disabled:opacity-60"
+        aria-label={label}
+        aria-pressed={playing}
+      >
+        {loading ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : playing ? (
+          <PauseIcon className="w-4 h-4" />
+        ) : (
+          <PlayIcon className="w-4 h-4" />
+        )}
+        <span>{label}</span>
+      </button>
+      {error && <span className="text-xs text-destructive">{error}</span>}
+    </div>
+  );
+}
+
 interface TtsPlayerProps {
   text: string;
   voiceId: string;
@@ -102,24 +140,12 @@ export function TtsPlayer({ text, voiceId, model, label }: TtsPlayerProps) {
   };
 
   return (
-    <div className="inline-flex flex-col gap-1">
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={loading}
-        className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-card hover:bg-muted transition text-sm font-medium disabled:opacity-60"
-        aria-label={label}
-      >
-        {loading ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : playing ? (
-          <PauseIcon className="w-4 h-4" />
-        ) : (
-          <PlayIcon className="w-4 h-4" />
-        )}
-        <span>{label}</span>
-      </button>
-      {error && <span className="text-xs text-destructive">{error}</span>}
-    </div>
+    <ListenButton
+      label={label}
+      loading={loading}
+      playing={playing}
+      error={error}
+      onClick={() => void handleClick()}
+    />
   );
 }

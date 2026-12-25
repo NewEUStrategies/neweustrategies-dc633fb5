@@ -12,14 +12,17 @@
 //     Tailwinda widzi wyłącznie klasy literalne w źródle, więc wartości z bazy
 //     nie da się wyrazić klasą - CSS o zasięgu instancji przyjmuje dowolną
 //     wartość przepuszczoną przez `safeWidgetColor`.
-//  3. Jedna definicja obsługuje `:hover`, `:focus-visible` ORAZ wymuszony
-//     podgląd hovera w panelu buildera (`[data-social-hover-preview]`), więc
-//     podgląd nie może rozjechać się ze stroną publiczną - to ta sama reguła.
+//  3. Jedna definicja obsługuje `:hover` i `:focus-visible`, a wymuszony podgląd
+//     hovera w panelu buildera (`socialHoverPreviewCss`) powstaje z tego samego
+//     arkusza, więc nie może rozjechać się ze stroną publiczną.
 //
 // BEZPIECZEŃSTWO: do arkusza wchodzą tylko wartości z tabel w tym pliku albo
 // kolory przepuszczone przez `safeWidgetColor` (whitelist zapisów CSS), a nazwa
 // klasy jest skrótem treści arkusza - nie ma drogi dla treści redakcyjnej.
-import { parseColorChannels } from "@/lib/builder/cssColor";
+import { parseColorChannels, safeWidgetColor } from "@/lib/builder/cssColor";
+import { CURSOR_ONLY } from "@/lib/builder/hoverCss";
+import type { WidgetContent } from "@/lib/builder/types";
+import { asOneOf } from "@/lib/content-model/contentValue";
 
 /** Klasy-uchwyty części wiersza. Nie są klasami Tailwinda - celują w nie
  *  wyłącznie reguły z `socialHoverStyle`, zawsze zawężone klasą instancji. */
@@ -133,6 +136,26 @@ export interface SocialHoverPlan {
   readonly rowColor: string;
   /** Własny kolor ikony po najechaniu (tryb „custom"); "" = brak. */
   readonly iconColor: string;
+}
+
+/** Arkusz podświetlenia i klasa kontenera, do której jest zawężony. */
+export interface SocialHoverSheet {
+  readonly uid: string;
+  readonly css: string;
+}
+
+/**
+ * Ustawienia hovera z treści widgetu. Czytane BEZWARUNKOWO: działają w obu
+ * układach, a bramka wierności widzi je w każdej próbce.
+ */
+export function socialHoverPlan(content: WidgetContent): SocialHoverPlan {
+  return {
+    mode: asOneOf(content.rowHover, SOCIAL_ROW_HOVER_MODES, "brand"),
+    tone: asOneOf(content.newsletterTone, SOCIAL_HOUSE_TONES, "amber"),
+    iconMode: asOneOf(content.hoverIconMode, SOCIAL_HOVER_ICON_MODES, "auto"),
+    rowColor: safeWidgetColor(content.rowHoverColor),
+    iconColor: safeWidgetColor(content.hoverIconColor),
+  };
 }
 
 /** Czy tryb maluje tło wiersza (a więc korzysta z `--sb-grad`). */
@@ -301,18 +324,6 @@ function hashCss(css: string): string {
 
 const UID = "%U%";
 
-/** Trzy stany, które mają wyglądać identycznie: hover, fokus i podgląd panelu. */
-function states(root: string): string[] {
-  return [
-    `.${UID} ${root}:hover`,
-    `.${UID} ${root}:focus-visible`,
-    `[${SOCIAL_HOVER_PREVIEW_ATTR}] .${UID} ${root}`,
-  ];
-}
-
-const on = (roots: string[], child?: string): string =>
-  roots.map((s) => (child ? `${s} ${child}` : s)).join(",");
-
 /**
  * Arkusz o zasięgu instancji dla podświetlenia ikon. `null`, gdy ustawienia nie
  * zmieniają niczego po najechaniu (tryb „brak" bez własnego tonu ikony).
@@ -320,60 +331,63 @@ const on = (roots: string[], child?: string): string =>
  * Zwracana klasa idzie na kontener widgetu; per-wiersz renderer podaje jeszcze
  * `--sb-grad` (gradient platformy) i `--sb-ico-h` (ton ikony platformy).
  */
-export function socialHoverStyle(plan: SocialHoverPlan): { uid: string; css: string } | null {
+export function socialHoverStyle(plan: SocialHoverPlan): SocialHoverSheet | null {
   const fg = socialHoverForeground(plan);
   const border = hoverBorder(plan);
   const paintsIcon = socialHoverIconColor(plan, "facebook") !== undefined;
   const paintsRow = plan.mode !== "none";
   if (!paintsRow && !paintsIcon) return null;
 
-  const rowStates = states(`.${SB_ROW}`);
-  const tileStates = states(`.${SB_TILE}`);
-  const rules: string[] = [
-    `.${UID} .${SB_ROW},.${UID} .${SB_TILE}{transition:background-image .2s ease,background-color .2s ease,color .18s ease,border-color .18s ease,box-shadow .2s ease}`,
-  ];
-
-  const rowDecls: string[] = [];
-  if (border) rowDecls.push(`border-color:${border}`);
-  if (fg) rowDecls.push(`color:${fg}`);
+  // Wspólne tło wiersza listy i kafelka w układzie „rząd" - inaczej to samo
+  // ustawienie działałoby tylko w jednym układzie.
+  const surface: string[] = [];
+  if (border) surface.push(`border-color:${border}`);
   if (paintsBackground(plan.mode)) {
     // `--sb-grad` przychodzi z wiersza (gradient zależy od platformy). Blask i
     // uniesienie tylko tam, gdzie pod spodem leży pełne, głębokie tło.
-    rowDecls.push(
+    surface.push(
       isDeep(plan.mode)
-        ? `background-image:${SHEEN},var(--sb-grad)`
+        ? `background-image:${SHEEN},var(--sb-grad);box-shadow:${LIFT}`
         : "background-image:var(--sb-grad)",
     );
-    if (isDeep(plan.mode)) rowDecls.push(`box-shadow:${LIFT}`);
-  }
-  if (rowDecls.length) {
-    rules.push(`${on(rowStates)}{${rowDecls.join(";")}}`);
-    // Kafelek w układzie „rząd" dostaje to samo tło - inaczej to samo ustawienie
-    // działałoby tylko w jednym układzie (regresja, którą już raz naprawialiśmy).
-    const tileDecls = rowDecls.filter((d) => !d.startsWith("color:"));
-    if (tileDecls.length) rules.push(`${on(tileStates)}{${tileDecls.join(";")}}`);
   }
 
-  if (paintsIcon) {
-    // `!important`, bo kafelek trzyma kolor i tło w atrybucie `style` (kolor
-    // ikony jest ustawieniem, więc nie da się go wyrazić klasą). Kolor trzeba
-    // wymusić również bezpośrednio na SVG: publiczny arkusz ikon nadaje SVG
-    // własne `color`, przez co samo białe `color` na wrapperze nie było
-    // dziedziczone. To był właściwy powód czarnych ikon w light mode.
-    rules.push(
-      `${on(rowStates, `.${SB_CHIP}`)},${on(rowStates, `.${SB_CHIP} svg`)},${on(tileStates)},${on(tileStates, "svg")}{color:var(--sb-ico-h)!important}`,
-      `${on(rowStates, `.${SB_CHIP}`)}{background-color:transparent!important}`,
-    );
-  }
+  const paint = (state: string): string => {
+    const row = `.${UID} .${SB_ROW}${state}`;
+    const tile = `.${UID} .${SB_TILE}${state}`;
+    const rules: string[] = [];
+    if (surface.length) rules.push(`${row},${tile}{${surface.join(";")}}`);
+    if (paintsIcon) {
+      // `!important`, bo kafelek trzyma kolor i tło w atrybucie `style` (kolor
+      // ikony jest ustawieniem, więc nie da się go wyrazić klasą). Kolor trzeba
+      // wymusić również bezpośrednio na SVG: publiczny arkusz ikon nadaje SVG
+      // własne `color`, przez co samo białe `color` na wrapperze nie było
+      // dziedziczone. To był właściwy powód czarnych ikon w light mode.
+      rules.push(
+        `${row} .${SB_CHIP},${row} .${SB_CHIP} svg,${tile},${tile} svg{color:var(--sb-ico-h)!important}`,
+        `${row} .${SB_CHIP}{background-color:transparent!important}`,
+      );
+    }
+    if (fg) {
+      rules.push(
+        `${row},${row} .${SB_LABEL},${row} .${SB_CTA}{color:${fg}}`,
+        `${row} .${SB_SEP}{background-color:color-mix(in oklab, ${fg} 65%, transparent)}`,
+      );
+    }
+    return rules.join("");
+  };
 
-  if (fg) {
-    rules.push(
-      `${on(rowStates, `.${SB_LABEL}`)},${on(rowStates, `.${SB_CTA}`)}{color:${fg}}`,
-      `${on(rowStates, `.${SB_SEP}`)}{background-color:color-mix(in oklab, ${fg} 65%, transparent)}`,
-    );
-  }
-
-  const body = rules.join("");
+  // Kursor tylko tam, gdzie jest: na dotyku `:hover` zostaje po dotknięciu.
+  const body =
+    `.${UID} .${SB_ROW},.${UID} .${SB_TILE}{transition:background-image .2s ease,background-color .2s ease,color .18s ease,border-color .18s ease,box-shadow .2s ease}` +
+    `${paint(":focus-visible")}${CURSOR_ONLY}{${paint(":hover")}}`;
   const uid = `sbw-${hashCss(body)}`;
   return { uid, css: body.split(UID).join(uid) };
+}
+
+/** Podgląd w panelu: arkusz strony bez warunku fokusu, ograniczony do podglądu. */
+export function socialHoverPreviewCss({ uid, css }: SocialHoverSheet): string {
+  return css
+    .replaceAll(":focus-visible", "")
+    .replaceAll(`.${uid}`, `[${SOCIAL_HOVER_PREVIEW_ATTR}] .${uid}`);
 }

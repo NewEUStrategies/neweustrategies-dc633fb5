@@ -7,6 +7,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
+import { setOnDevice, valueOnDevice } from "@/lib/builder/deviceValue";
 import type { TypographySettings, Device, Align } from "@/lib/builder/types";
 import { Row, ColorInput } from "../atoms";
 import "@/lib/i18n-builder";
@@ -20,9 +21,9 @@ interface Props {
 export function TypographyEditor({ value, device, onChange }: Props) {
   const { t: tr } = useTranslation();
   const t = value ?? {};
-  const setResp = (val: Align | undefined) =>
+  const setAlign = (align: Align) =>
     onChange((x) => {
-      x.align = { ...(x.align ?? {}), [device]: val };
+      x.align = setOnDevice(x.align, device, align);
     });
   return (
     <>
@@ -67,11 +68,11 @@ export function TypographyEditor({ value, device, onChange }: Props) {
         />
       </Row>
       <Row label={tr("builder.typography.align", { device })}>
-        <Select value={t.align?.[device] ?? "left"} onValueChange={(v) => setResp(v as Align)}>
-          <SelectTrigger
-            aria-label={tr("builder.typography.align", { device })}
-            className="h-8 text-xs"
-          >
+        <Select
+          value={valueOnDevice(t.align, device) ?? "left"}
+          onValueChange={(v) => setAlign(v as Align)}
+        >
+          <SelectTrigger className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

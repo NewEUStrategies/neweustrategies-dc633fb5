@@ -458,7 +458,6 @@ export function EventSpeakerCreateDialog({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-9 rounded-[6px]"
                     aria-label={t("adminCommunityEvents.speakers.create.photoRemove")}
                     onClick={() => set("photoUrl", "")}
                   >
@@ -468,7 +467,7 @@ export function EventSpeakerCreateDialog({
               }
               footer={
                 <Input
-                  className="h-9 w-full"
+                  className="w-full"
                   value={draft.photoUrl}
                   onChange={(e) => set("photoUrl", e.target.value)}
                   placeholder={t("adminCommunityEvents.speakers.create.photoUrlPlaceholder")}

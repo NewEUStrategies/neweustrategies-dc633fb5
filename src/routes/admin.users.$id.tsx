@@ -882,7 +882,7 @@ function UserConsentPanel({ userId }: { userId: string }) {
             >
               <span>{t(c.labelKey)}</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                className={`rounded-[6px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                   on ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"
                 }`}
               >
@@ -1088,7 +1088,7 @@ function DangerZoneCard({ userId, email }: { userId: string; email: string | nul
       <p className="text-sm text-muted-foreground mb-4">{t("adminUsers.deleteAccountDesc")}</p>
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button variant="destructive" size="sm" className="rounded-[6px]">
+          <Button variant="destructive" size="sm">
             <Trash2 className="w-4 h-4 mr-2" />
             {t("adminUsers.deleteAccount")}
           </Button>

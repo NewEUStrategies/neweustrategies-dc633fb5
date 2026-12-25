@@ -184,20 +184,3 @@ export const BLOCK_PATTERNS: readonly BlockPattern[] = [
 export function instantiatePattern(pattern: BlockPattern, lang: PatternLang): Block[] {
   return regenerateBlockIds(pattern.create(lang));
 }
-
-/** Filtr wzorców po etykiecie/opisie (i18n dostarcza wołający). */
-export function filterPatterns(
-  patterns: readonly BlockPattern[],
-  query: string,
-  label: (p: BlockPattern) => string,
-  description: (p: BlockPattern) => string,
-): BlockPattern[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [...patterns];
-  return patterns.filter(
-    (p) =>
-      p.key.includes(q) ||
-      label(p).toLowerCase().includes(q) ||
-      description(p).toLowerCase().includes(q),
-  );
-}

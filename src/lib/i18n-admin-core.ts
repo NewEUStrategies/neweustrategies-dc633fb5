@@ -369,8 +369,8 @@ export const adminCorePl = {
           body: "Pomyłka? Cofnij ją stąd lub skrótem Ctrl/Cmd+Z. Ponów zmianę skrótem Ctrl/Cmd+Shift+Z.",
         },
         sidebar: {
-          title: "Ustawienia bloku i dokumentu",
-          body: "Zaznacz blok, aby dostroić jego ustawienia w zakładce „Blok”. Zakładka „Dokument” zawiera meta, kategorie i układ wpisu.",
+          title: "Panel po lewej",
+          body: "W „Widgetach” wybierasz element do wstawienia. Po zaznaczeniu bloku jego ustawienia są w „Opcjach”, a meta, kategorie i układ wpisu - w „Dokumencie”.",
         },
       },
     },
@@ -1638,8 +1638,8 @@ export const adminCoreEn = {
           body: "Made a mistake? Undo it here or with Ctrl/Cmd+Z. Redo with Ctrl/Cmd+Shift+Z.",
         },
         sidebar: {
-          title: "Block & document settings",
-          body: "Select a block to fine-tune it under the “Block” tab. The “Document” tab holds post meta, categories and layout.",
+          title: "The panel on the left",
+          body: "Pick an element to insert under “Widgets”. Select a block to set it up under “Options”; post meta, categories and layout are under “Document”.",
         },
       },
     },

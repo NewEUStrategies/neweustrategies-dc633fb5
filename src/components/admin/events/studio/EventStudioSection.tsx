@@ -57,7 +57,7 @@ function EventStudioHelpPill({ href }: { href: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="ml-1 inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 align-middle text-xs font-medium text-brand-ink transition-colors hover:bg-brand/20"
+      className="ml-1 inline-flex items-center gap-1 rounded-[6px] bg-brand/10 px-2 py-0.5 align-middle text-xs font-medium text-brand-ink transition-colors hover:bg-brand/20"
     >
       <Sparkles className="h-3 w-3" aria-hidden="true" />
       {t("adminEvents.studio.help.learnHow")}
@@ -201,7 +201,7 @@ export function EventStudioRecordPage({
           {title}
         </h1>
         {badge === undefined ? null : (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          <span className="rounded-[6px] bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {badge}
           </span>
         )}
@@ -399,7 +399,7 @@ export function EventStudioSaveBar({
         type="button"
         onClick={onSave}
         disabled={saving || disabled === true}
-        className="rounded-[6px] bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+        className="border border-transparent rounded-[6px] bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
       >
         {saveLabel}
       </button>

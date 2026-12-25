@@ -23,6 +23,8 @@ import type { WidgetContent, WidgetNode } from "@/lib/builder/types";
 import { realT } from "@/test/i18nReal";
 import { TeamMemberGridWidget } from "../TeamMemberGridWidget";
 import { teamGridInitials, teamGridMembers, teamGridProjects } from "@/lib/builder/teamGrid";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
+import "@/lib/i18n-builder";
 import "@/lib/i18n-team-grid";
 
 // BrandIcon sięga po bibliotekę ikon przez Supabase - thenable stub wystarczy,
@@ -88,9 +90,10 @@ const FULL: WidgetContent = {
 
 function paint(content: WidgetContent, lang: "pl" | "en" = "pl", editable = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const widget = <TeamMemberGridWidget node={node(content)} lang={lang} editable={editable} />;
   return render(
     <QueryClientProvider client={qc}>
-      <TeamMemberGridWidget node={node(content)} lang={lang} editable={editable} />
+      {editable ? <BuilderModeProvider mode="light">{widget}</BuilderModeProvider> : widget}
     </QueryClientProvider>,
   );
 }
@@ -136,11 +139,10 @@ describe("TeamMemberGridWidget - siatka", () => {
 
   it("pusta lista: strona publiczna nie rysuje nic, kanwa pokazuje podpowiedź", () => {
     const { container } = paint({ ...FULL, members: [] });
-    expect(container.querySelector(".cms-team-grid")).toBeNull();
+    expect(container.innerHTML).toBe("");
 
-    const canvas = paint({ ...FULL, members: [] }, "pl", true);
-    expect(canvas.container.querySelector("[data-team-grid-empty]")).toBeTruthy();
-    expect(screen.getByText(realT("pl")("teamGrid.empty"))).toBeInTheDocument();
+    paint({ ...FULL, members: [] }, "pl", true);
+    expect(screen.getByText("Dodaj osoby w panelu widgetu.")).toBeInTheDocument();
   });
 });
 

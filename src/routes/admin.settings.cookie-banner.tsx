@@ -292,7 +292,7 @@ function CookieBannerSettings() {
         <button
           type="button"
           onClick={() => setPreviewOpen(true)}
-          className="h-9 px-3 rounded-md border border-border text-sm hover:bg-muted transition-colors"
+          className="h-9 px-3 rounded-[6px] border border-border text-sm hover:bg-muted transition-colors"
         >
           {t("adminCookieBanner.preview")}
         </button>
@@ -443,7 +443,7 @@ function PreviewOverlay({ config, onClose }: { config: CookieBannerConfig; onClo
         <button
           type="button"
           onClick={onClose}
-          className="h-9 px-3 rounded-md border border-border bg-card text-sm shadow-sm"
+          className="h-9 px-3 rounded-[6px] border border-border bg-card text-sm shadow-sm"
         >
           {t("adminCookieBanner.previewClose")}
         </button>

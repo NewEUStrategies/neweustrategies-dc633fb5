@@ -48,7 +48,7 @@ const h = vi.hoisted(() => ({
 // wskazuja klucze, a nie polskie zdania wpisane kiedys w kod.
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/i18n-donate", () => ({ ensureI18n: h.ensureI18n }));
+vi.mock("@/lib/i18n-admin-donations", () => ({ ensureI18n: h.ensureI18n }));
 vi.mock("@/lib/stripe", () => ({ getStripeEnvironmentSafe: h.stripeEnv }));
 vi.mock("@/lib/billing/donations.functions", () => ({ getDonationsPublicStats: h.getStats }));
 vi.mock("@/lib/billing/donationsAdmin.functions", () => ({

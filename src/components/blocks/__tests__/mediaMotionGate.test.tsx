@@ -24,11 +24,9 @@ const slides = [1, 2, 3].map((n) => ({
   url: `https://cdn.example.com/${n}.jpg`,
   alt: `Kadr ${n}`,
 }));
-/** Indeks widocznego slajdu (ukryte mają `aria-hidden="true"`). */
+/** Indeks widocznego slajdu (ukryte są `inert`). */
 const visible = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll("[aria-hidden]")).findIndex(
-    (el) => el.getAttribute("aria-hidden") === "false",
-  );
+  Array.from(root.querySelectorAll("img")).findIndex((img) => !img.closest("[inert]"));
 
 describe("ImageCarouselView", () => {
   it("stoi 30 s przed otwarciem bramki; pierwszy przeskok pełny interwał po otwarciu", () => {

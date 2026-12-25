@@ -6,6 +6,7 @@
 // Każdy test pilnuje jednej reguły, która w renderze może zginąć po cichu:
 // wykres dalej się rysuje, tylko przestaje mówić to, co obiecuje specyfikacja.
 import { afterEach, describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Json } from "@/lib/content-model/json";
 import type { BlocksDoc } from "@/lib/blocks/types";
@@ -280,6 +281,45 @@ describe("serie: paleta ról, legenda, etykiety przy końcu linii", () => {
     expect(all(container, "[data-series-group]")).toHaveLength(1);
     fireEvent.click(button);
     expect(all(container, "[data-series-group]")).toHaveLength(2);
+  });
+
+  it("w HTML serwera legenda linii czeka na szerokość, a po starcie znika bez skoku karty", () => {
+    const html = new DOMParser().parseFromString(
+      renderToString(<Chart config={cfg(DWIE)} lang="pl" />),
+      "text/html",
+    );
+    expect(html.querySelector(".neh-legend")?.hasAttribute("data-pending")).toBe(true);
+    // Kolumny nie podpisują serii na rysunku: ich legenda jest pewna od razu.
+    const kolumny = new DOMParser().parseFromString(
+      renderToString(<Chart config={cfg({ ...DWIE, kind: "bar" })} lang="pl" />),
+      "text/html",
+    );
+    expect(kolumny.querySelector(".neh-legend")?.hasAttribute("data-pending")).toBe(false);
+  });
+
+  it("powiększenie ma własną legendę, a ukrycie serii działa w obu miejscach", () => {
+    const { container } = render(
+      <Chart config={cfg({ ...DWIE, kind: "bar", title: "Kolumny" })} lang="pl" />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Powiększ wykres" }));
+    const dialog = container.querySelector("dialog.neh-dialog[open]") as HTMLElement;
+    const legend = within(dialog).getByRole("list", { name: "Legenda" });
+    fireEvent.click(within(legend).getByRole("button", { name: "Porównanie" }));
+    expect(all(dialog, "[data-series-group]")).toHaveLength(1);
+    expect(all(container, "[data-series-group]")).toHaveLength(2);
+  });
+
+  it("przy pięciu liniach legenda zostaje, więc ukrytą serię da się przywrócić", () => {
+    const series = ["A", "B", "C", "D", "E"].map((name, i) => ({ name, values: [1, 2, 3, i] }));
+    const { container } = render(<Chart config={cfg({ ...DWIE, series })} lang="pl" />);
+    const button = (): HTMLElement =>
+      within(container.querySelector(".neh-legend") as HTMLElement).getByRole("button", {
+        name: "E",
+      });
+    fireEvent.click(button());
+    expect(all(container, "path.neh-line")).toHaveLength(4);
+    fireEvent.click(button());
+    expect(all(container, "path.neh-line")).toHaveLength(5);
   });
 
   it("ostatniej widocznej serii nie da się ukryć", () => {

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { MegaMenuShowcase } from "@/components/megaMenu/MegaMenuShowcase";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
+import { megaMenuCategoryQueryOptions } from "@/lib/queries/megaMenu";
 import { seededPattern } from "@/components/ui/grid-card";
 import { resolveMegaMenuIcon, MEGA_MENU_ICON_NAMES } from "@/lib/megaMenu/showcaseIcons";
 
@@ -47,5 +50,62 @@ describe("MegaMenu showcase variant", () => {
     for (const name of MEGA_MENU_ICON_NAMES) expect(resolveMegaMenuIcon(name)).toBeTruthy();
     expect(resolveMegaMenuIcon("nope")).toBeNull();
     expect(resolveMegaMenuIcon(undefined)).toBeNull();
+  });
+
+  it("pokazuje kartę wyróżnioną i kolumnę kategorii, tak jak zwykłe mega menu", () => {
+    const client = new QueryClient();
+    const post = {
+      id: "p1",
+      slug: "gaz",
+      title: "Rynek gazu",
+      cover: "",
+      href: "/energia/gaz",
+    };
+    client.setQueryData(megaMenuCategoryQueryOptions("energia", 4, "pl").queryKey, {
+      catName: "Energia",
+      posts: [post],
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <MegaMenuShowcase
+          lang="pl"
+          columns={[
+            {
+              ...columns[0],
+              featured: { image: "", title_pl: "Raport roczny", href: "/raport" },
+            },
+            { kind: "category", categorySlug: "energia" },
+          ]}
+        />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Raport roczny");
+    expect(html).toContain("Rynek gazu");
+    expect(html).toContain("/category/energia");
+  });
+
+  it("kolumna z usuniętą kategorią znika czytelnikom, a redaktor dostaje powód", () => {
+    const client = new QueryClient();
+    client.setQueryData(megaMenuCategoryQueryOptions("usunieta", 4, "pl").queryKey, {
+      catName: "",
+      posts: [],
+    });
+    const menu = (
+      <MegaMenuShowcase
+        lang="pl"
+        columns={[{ kind: "category", title_pl: "Stara", categorySlug: "usunieta" }]}
+      />
+    );
+    const page = renderToStaticMarkup(
+      <QueryClientProvider client={client}>{menu}</QueryClientProvider>,
+    );
+    expect(page).not.toContain("Stara");
+    expect(page).not.toContain("usunieta");
+    const canvas = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <BuilderModeProvider mode="light">{menu}</BuilderModeProvider>
+      </QueryClientProvider>,
+    );
+    expect(canvas).toContain("data-canvas-hint");
   });
 });

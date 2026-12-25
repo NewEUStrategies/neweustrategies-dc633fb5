@@ -35,7 +35,7 @@ export function ProfileLinkButton({
             variant="outline"
             size="icon"
             className={cn(
-              "rounded-[6px] shrink-0 transition-colors hover:bg-brand/10 hover:text-brand hover:border-brand/40",
+              "shrink-0 transition-colors hover:bg-brand/10 hover:text-brand hover:border-brand/40",
               compact ? "h-8 w-8" : "h-9 w-9",
               className,
             )}

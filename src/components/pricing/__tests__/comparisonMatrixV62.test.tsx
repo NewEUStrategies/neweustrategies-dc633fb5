@@ -224,35 +224,22 @@ describe("PricingComparisonMatrix - pula zapytań do eksperta jak bramka", () =>
     return screen.getByRole("row", { name: new RegExp(`^${name}`) });
   }
 
-  it("dawna flaga InMaili podnosi pulę jak `my_expert_request_quota` (GREATEST)", () => {
-    const legacyMember = membershipTier({
-      id: "t-member-legacy",
+  it("Członek ma 1 zapytanie miesięcznie, a Pro 3 - liczby z cennika", () => {
+    const member = membershipTier({
+      id: "t-member",
       key: "member",
       name_pl: "Członek",
-      features: { expert_request_quota: 1, chat_inmail_quota_2: true },
-    });
-    const legacyPro = membershipTier({
-      id: "t-pro-legacy",
-      key: "pro",
-      name_pl: "Członek Pro",
-      features: { expert_request_quota: 3, chat_inmail_quota_5: true },
-    });
-    // Seed v6.2 (nowy najemca) - bez dawnych flag: dokładnie 1 / mies.
-    const v62Seed = membershipTier({
-      id: "t-ngo-v62",
-      key: "ngo",
-      name_pl: "Seed v6.2",
       features: { expert_request_quota: 1 },
     });
-    render(
-      <PricingComparisonMatrix
-        tiers={[legacyMember, legacyPro, v62Seed]}
-        lang="pl"
-        currentTierKey={null}
-      />,
-    );
+    const pro = membershipTier({
+      id: "t-pro",
+      key: "pro",
+      name_pl: "Członek Pro",
+      features: { expert_request_quota: 3 },
+    });
+    render(<PricingComparisonMatrix tiers={[member, pro]} lang="pl" currentTierKey={null} />);
     const cells = within(expertRow()).getAllByRole("cell");
-    expect(cells.map((c) => c.textContent)).toEqual(["2 / mies.", "5 / mies.", "1 / mies."]);
+    expect(cells.map((c) => c.textContent)).toEqual(["1 / mies.", "3 / mies."]);
   });
 });
 

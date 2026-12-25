@@ -9,6 +9,8 @@ import {
   withoutExcerpts,
   type PostListSurface,
 } from "@/lib/builder/postListExcerpt";
+import { postListVariant } from "@/lib/builder/postListVariants";
+import { RANDOM_POOL_SIZE, inIdOrder, randomPostIds } from "@/lib/builder/postSelection";
 import { edgeTtlCache } from "@/lib/ssrCache";
 import {
   fetchPublicAuthorProfiles,
@@ -17,6 +19,7 @@ import {
 import {
   postsConstrainedByTaxonomy,
   taxonomyConstraintsFromSlugs,
+  type TaxonomyConstraint,
 } from "@/lib/queries/taxonomyPivot";
 import {
   fetchLatestPostsSuperset,
@@ -224,7 +227,7 @@ export function postListInput(
   const fetchLimit = wantsUniqueOnPage(c)
     ? Math.min(100, displayLimit + UNIQUE_FETCH_HEADROOM)
     : displayLimit;
-  const variant = getStr(c, "variant") || "card";
+  const variant = postListVariant(c, surface === "carousel" ? "carousel" : "post-list");
   return {
     variant,
     limit: fetchLimit,
@@ -247,49 +250,6 @@ export function postListInput(
     lang,
     withExcerpt: postListRendersExcerpt(c, surface),
   };
-}
-
-/**
- * Pure de-dup + window for uniqueOnPage rendering: drop rows whose id is in
- * `excludeIds` (posts already shown by earlier widgets) and take the first
- * `displayLimit`. Exported so the ordering/uniqueness contract is unit-testable
- * without React or the database. Applied on the CLIENT over already-cached rows,
- * so it never triggers a network round-trip.
- */
-export function dedupeAndSlice<T extends { id: string }>(
-  rows: readonly T[],
-  excludeIds: readonly string[],
-  displayLimit: number,
-): T[] {
-  const exclude = new Set(excludeIds);
-  const out: T[] = [];
-  for (const row of rows) {
-    if (exclude.has(row.id)) continue;
-    out.push(row);
-    if (out.length >= displayLimit) break;
-  }
-  return out;
-}
-
-/**
- * Reorder fetched rows to match a popularity ranking (most-popular first), then
- * apply the widget's offset/limit window. Pure and exported so the ordering
- * contract is unit-testable without the database. Rows whose id is absent from
- * `rankedIds` sort last, preserving their relative order.
- */
-export function rankAndSlicePopular<T extends { id: string }>(
-  rows: readonly T[],
-  rankedIds: readonly string[],
-  offset: number,
-  limit: number,
-): T[] {
-  const order = new Map(rankedIds.map((id, i) => [id, i] as const));
-  const sorted = [...rows].sort(
-    (a, b) =>
-      (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-  );
-  const start = Math.max(0, offset);
-  return sorted.slice(start, start + Math.max(0, limit));
 }
 
 /**
@@ -395,6 +355,71 @@ async function postListRowsFromLatestSuperset(
   );
 }
 
+/** Warunki taksonomii widgetu; `null` = termin włączający nie istnieje (zero wpisów). */
+const postListConstraints = (input: PostListFetchInput) =>
+  // ZAWĘŻENIE TAKSONOMIĄ ROBI BAZA, NIE ADRES URL. Do 03.10.2026 stały tu
+  // cztery odczyty tabel pośrednich bez `.limit()`, a pobrane identyfikatory
+  // wpisów szły do `.in("id", ...)` (kategorie/tagi włączone) i do
+  // `.not("id", "in", ...)` (wykluczone). Kategoria z kilkuset wpisami
+  // w którymkolwiek polu przepełniała linię żądania i widget przestawał się
+  // renderować. Teraz do bazy jadą identyfikatory TERMINÓW, a złączenie
+  // (i anty-złączenie dla wykluczeń) liczy PostgREST - `lib/queries/taxonomyPivot.ts`.
+  //
+  // Błąd odczytu słownika RZUCA (widget wchodzi w stan błędu): połknięty
+  // kasowałby wykluczenie i pokazywał wpisy, które redakcja wycięła.
+  taxonomyConstraintsFromSlugs({
+    includeCategories: input.includeCats,
+    includeTags: input.includeTags,
+    excludeCategories: input.excludeCats,
+    excludeTags: input.excludeTags,
+  });
+
+/**
+ * Opublikowane wpisy spełniające filtry widgetu - jeden zestaw warunków dla
+ * wierszy, puli losowania i licznika w panelu, więc licznik nie może policzyć
+ * czegoś innego, niż widget pokaże.
+ */
+function matchingPosts(
+  columns: string,
+  constraints: readonly TaxonomyConstraint[],
+  input: PostListFetchInput,
+  idFilter: readonly string[] | null,
+  options?: { count?: "exact"; head?: boolean },
+) {
+  let q = postsConstrainedByTaxonomy(columns, constraints, options)
+    .eq("status", "published")
+    .is("deleted_at", null);
+  if (input.postFormat) q = q.eq("post_format", input.postFormat);
+  if (input.authorId) q = q.eq("author_id", input.authorId);
+  if (input.dateFrom) q = q.gte("published_at", `${input.dateFrom}T00:00:00Z`);
+  if (input.dateTo) q = q.lte("published_at", `${input.dateTo}T23:59:59Z`);
+  if (idFilter) q = q.in("id", [...idFilter]);
+  if (input.excludeIds.length) {
+    q = q.not("id", "in", `(${Array.from(new Set(input.excludeIds)).join(",")})`);
+  }
+  return q;
+}
+
+/** Wpisy wskazane w panelu, bez powtórzeń, w kolejności redakcji. */
+const chosenIds = (input: PostListFetchInput): string[] | null =>
+  input.includeIds.length ? Array.from(new Set(input.includeIds)) : null;
+
+/**
+ * Ile wpisów pasuje do filtrów widgetu (licznik w panelu). Błąd rzuca: zero
+ * ma znaczyć „nic nie pasuje”, a nie „nie udało się policzyć”.
+ */
+export async function fetchPostListMatchCount(c: WidgetContent, lang: Lang): Promise<number> {
+  const { withExcerpt: _withExcerpt, ...input } = postListInput(c, lang);
+  const constraints = await postListConstraints(input);
+  if (constraints === null) return 0;
+  const { count, error } = await matchingPosts("id", constraints, input, chosenIds(input), {
+    count: "exact",
+    head: true,
+  });
+  if (error) throw error;
+  return count ?? 0;
+}
+
 async function fetchPostListRows(input: PostListFetchInput): Promise<PostRow[]> {
   // SSR: zimny izolat, 6 połączeń Workera i bramka sekcji czekająca na
   // najwolniejsze zapytanie - widgety „najnowsze bez filtrów" czytają wycinek
@@ -408,22 +433,7 @@ async function fetchPostListRows(input: PostListFetchInput): Promise<PostRow[]> 
   // fali co odczyt słowników - jedna fala round-tripów mniej przed zapytaniem
   // o wpisy.
   const [constraints, ranked] = await Promise.all([
-    // ZAWĘŻENIE TAKSONOMIĄ ROBI BAZA, NIE ADRES URL. Do 03.10.2026 stały tu
-    // cztery odczyty tabel pośrednich bez `.limit()`, a pobrane identyfikatory
-    // wpisów szły do `.in("id", ...)` (kategorie/tagi włączone) i do
-    // `.not("id", "in", ...)` (wykluczone). Kategoria z kilkuset wpisami
-    // w którymkolwiek polu przepełniała linię żądania i widget przestawał się
-    // renderować. Teraz do bazy jadą identyfikatory TERMINÓW, a złączenie
-    // (i anty-złączenie dla wykluczeń) liczy PostgREST - `lib/queries/taxonomyPivot.ts`.
-    //
-    // Błąd odczytu słownika RZUCA (widget wchodzi w stan błędu): połknięty
-    // kasowałby wykluczenie i pokazywał wpisy, które redakcja wycięła.
-    taxonomyConstraintsFromSlugs({
-      includeCategories: input.includeCats,
-      includeTags: input.includeTags,
-      excludeCategories: input.excludeCats,
-      excludeTags: input.excludeTags,
-    }),
+    postListConstraints(input),
     // "popular" ranking comes from the tenant-scoped popular_post_ids RPC, which
     // aggregates post_views server-side behind a hard LIMIT - no full-table scan
     // of user_read_history. If the RPC is unavailable we degrade to recency
@@ -435,27 +445,40 @@ async function fetchPostListRows(input: PostListFetchInput): Promise<PostRow[]> 
   if (constraints === null) return [];
 
   // Lista `.in("id", ...)` niesie WYŁĄCZNIE identyfikatory ograniczone z góry:
-  // jawne id wpisane w panelu i co najwyżej 200 kandydatów z rankingu.
-  let idFilter: string[] | null = input.includeIds.length
-    ? Array.from(new Set(input.includeIds))
-    : null;
-
-  let popularIds: string[] | null = null;
+  // jawne id wpisane w panelu, wynik losowania i co najwyżej 200 kandydatów
+  // z rankingu.
+  let idFilter = chosenIds(input);
+  // Kolejność ustalana poza bazą; `null` = sortuje i stronicuje zapytanie.
+  let idOrder: readonly string[] | null = null;
   let effectiveOrderBy: PostListFetchInput["orderByRaw"] = input.orderByRaw;
+  let offset = input.offset;
+
   if (input.orderByRaw === "popular") {
     if (ranked === null) {
       effectiveOrderBy = "published_at";
-    } else if (ranked.length === 0) {
-      return [];
     } else {
-      popularIds = ranked;
-      const popSet = new Set(ranked);
-      idFilter = idFilter ? idFilter.filter((id) => popSet.has(id)) : ranked;
+      const popular = new Set(ranked);
+      idFilter = idFilter ? idFilter.filter((id) => popular.has(id)) : ranked;
+      idOrder = ranked;
     }
+  } else if (input.orderByRaw === "random") {
+    const pool = idFilter;
+    idFilter = await randomPostIds((fromId) => {
+      const page = matchingPosts("id", constraints, input, pool);
+      return (fromId ? page.gte("id", fromId) : page)
+        .order("id", { ascending: true })
+        .limit(RANDOM_POOL_SIZE);
+    }, input.limit);
+    idOrder = idFilter;
+    // Pominięcie pierwszych N wpisów nie ma sensu w losowej kolejności.
+    offset = 0;
+  } else if (idFilter && input.orderByRaw === "published_at" && input.orderDir === "desc") {
+    // Domyślne sortowanie ustępuje kolejności ułożonej przez redakcję;
+    // świadomie wybrane inne (tytuł, od najstarszych) nadal obowiązuje.
+    idOrder = idFilter;
   }
   if (idFilter && idFilter.length === 0) return [];
 
-  const orderCol = postListOrderColumn(effectiveOrderBy, input.lang);
   // Jedno zapytanie w dwóch wariantach kolumn: z osadzeniem strony-rodzica
   // (adres kanoniczny w tym samym odczycie) i - tylko gdy tamto odda błąd -
   // bez osadzenia, żeby rozjazd schematu `pages` nie opróżnił listy wpisów.
@@ -466,35 +489,20 @@ async function fetchPostListRows(input: PostListFetchInput): Promise<PostRow[]> 
   // nadal pilnuje kompilator i bramka kontraktu na literale nadzbioru
   // (`latestPostsSuperset.ts`), a test trzyma równość zbiorów kolumn.
   const read = (columns: string) => {
-    let q = postsConstrainedByTaxonomy(columns, constraints)
-      .eq("status", "published")
-      .is("deleted_at", null);
-
-    if (input.postFormat) q = q.eq("post_format", input.postFormat);
-    if (input.authorId) q = q.eq("author_id", input.authorId);
-    if (input.dateFrom) q = q.gte("published_at", `${input.dateFrom}T00:00:00Z`);
-    if (input.dateTo) q = q.lte("published_at", `${input.dateTo}T23:59:59Z`);
-    if (idFilter) q = q.in("id", idFilter);
-    if (input.excludeIds.length) {
-      q = q.not("id", "in", `(${Array.from(new Set(input.excludeIds)).join(",")})`);
-    }
-
-    if (effectiveOrderBy !== "random" && effectiveOrderBy !== "popular") {
-      q = q.order(orderCol, { ascending: input.orderDir === "asc" });
-    }
-    if (effectiveOrderBy !== "popular") {
-      q = q.range(input.offset, input.offset + input.limit - 1);
-    }
-    return q;
+    const q = matchingPosts(columns, constraints, input, idFilter);
+    return idOrder
+      ? q
+      : q
+          .order(postListOrderColumn(effectiveOrderBy, input.lang), {
+            ascending: input.orderDir === "asc",
+          })
+          .range(offset, offset + input.limit - 1);
   };
 
   const { data, error } = await readPostsWithParentPage(read, POST_LIST_PLAIN_COLUMNS);
   if (error) throw error;
-  let rows = (data ?? []) as unknown as PostRow[];
-  if (effectiveOrderBy === "random") rows = [...rows].sort(() => Math.random() - 0.5);
-  if (effectiveOrderBy === "popular" && popularIds) {
-    rows = rankAndSlicePopular(rows, popularIds, input.offset, input.limit);
-  }
+  const fetched = (data ?? []) as unknown as PostRow[];
+  const rows = idOrder ? inIdOrder(fetched, idOrder, offset, input.limit) : fetched;
   return attachAuthorNames(rows, input.withAuthors);
 }
 

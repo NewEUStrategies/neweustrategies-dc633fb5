@@ -58,12 +58,25 @@ describe("search-form: adres wysyłki", () => {
     expect(container.querySelector("form")?.getAttribute("action")).toBe("/search");
   });
 
-  it("bezpieczny action zostaje; EN ma własne etykiety pola i przycisku", () => {
+  it.each([
+    ["", "/en/search"],
+    ["#", "/en/search"],
+    ["/search?type=post", "/en/search?type=post"],
+    ["/en/search", "/en/search"],
+    ["https://szukaj.example.com/q", "https://szukaj.example.com/q"],
+  ])("angielska strona wysyła formularz %j do %s", (action, expected) => {
+    renderTag(<DynamicTagWidget node={node("search-form", { action })} lang="en" />, {
+      kind: "archive",
+    });
+    expect(screen.getByRole("search").getAttribute("action")).toBe(expected);
+  });
+
+  it("własny adres dostaje prefiks języka; EN ma własne etykiety pola i przycisku", () => {
     renderTag(<DynamicTagWidget node={node("search-form", { action: "/szukaj" })} lang="en" />, {
       kind: "archive",
     });
     const form = screen.getByRole("search");
-    expect(form.getAttribute("action")).toBe("/szukaj");
+    expect(form.getAttribute("action")).toBe("/en/szukaj");
     expect(form.getAttribute("method")).toBe("get");
     const input = within(form).getByRole("searchbox", { name: "Search..." });
     expect(input.getAttribute("name")).toBe("q");

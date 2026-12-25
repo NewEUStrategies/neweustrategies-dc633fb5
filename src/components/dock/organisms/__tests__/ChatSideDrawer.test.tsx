@@ -1,46 +1,10 @@
-// WYSUWANA SKRZYNKA CZATU DOKU - do tej pory ~2% pokrycia, a jest to
-// NAJWIĘKSZY panel przestrzeni roboczej (493 linie) i jedyne miejsce, w którym
-// spotyka się sześć niezależnych źródeł prawdy: sesja, trzy zapytania czatu,
-// dwie leniwe paczki, magazyn zminimalizowanych rozmów i faza animacji podana
-// z zewnątrz. Siedem obietnic, których nie pilnuje NIC innego w repozytorium:
+// Wysuwana skrzynka czatu doku: rama i faza animacji podana z zewnątrz, stany
+// listy, zakładki, leniwe paczki okna i dialogu kręgu, magazyn zminimalizowanych
+// rozmów oraz żądania otwarcia z innych miejsc serwisu.
 //
-//   1. BRAMKA GOŚCIA STOI ZA HAKAMI. `if (!user) return null` siedzi POD
-//      wszystkimi hakami (ChatSideDrawer.tsx:199), więc render gościa i tak
-//      przechodzi przez cały łańcuch zapytań i dopiero potem nie daje nic.
-//      Przesunięcie bramki wyżej złamałoby reguły haków; ten test przypina,
-//      że wynik jest pusty, a render nie wybucha.
-//   2. PANEL NIE WCHODZI POD PASEK DOKU. `bottomOffset` jedzie prosto
-//      w `style.bottom`, a wartość ujemna jest przycinana do zera (:245) -
-//      bez tego skrzynka chowałaby ostatni wiersz listy pod paskiem.
-//   3. FAZA RUCHU PRZYCHODZI Z ZEWNĄTRZ. `presenceState` musi wylądować na
-//      `data-state` OBU kolumn (:251, :404). To jedyny nośnik animacji
-//      WYJŚCIA: dopóki komponent przestawiał sobie flagę sam, rodzic zdejmował
-//      węzeł w tej samej klatce i wyjścia nie było wcale.
-//   4. OKNO ROZMOWY I DIALOG KRĘGU SĄ LENIWE. Otwarcie samej LISTY nie może
-//      ciągnąć paczki okna (nagłówek panelu liczy to na 76% kodu mniej),
-//      rozgrzewanie idzie na ZAMIAR, a dialog kręgu montuje się dopiero po
-//      pierwszym kliknięciu i ZOSTAJE zamontowany po zamknięciu (:479-490).
-//   5. ZAKŁADKA ZAPYTAŃ ISTNIEJE TYLKO DLA EKSPERTÓW I NIE ZOSTAWIA PUSTEGO
-//      WIDOKU: gdy zapytania znikną, widok wraca na listę rozmów (:124-126).
-//   6. MAGAZYN ZMINIMALIZOWANYCH ROZMÓW JEST DWUKIERUNKOWY. Minimalizacja
-//      odkłada rozmowę Z JEJ NAZWĄ (bo pigułka w doku nie dociąga profili),
-//      a `restore()` otwiera ją z powrotem, wraca na zakładkę rozmów i kasuje
-//      żądanie (:174-180, :201-210).
-//   7. SYGNAŁEM `openRequest` JEST TOŻSAMOŚĆ OBIEKTU, nie jego treść - ten
-//      sam literał podany dwa razy nie może otwierać rozmowy po raz drugi
-//      ani grzać paczki drugi raz (:136-140).
-//
-// WARSTWA DANYCH JEST ATRAPOWANA NA POZIOMIE MODUŁÓW HAKÓW (recepta
-// z dawnego testu `ChatDock`), a nie przez łańcuch PostgREST:
-// skrzynka nie ma własnych zapytań, tylko składa cudze. Za to magazyn
-// zminimalizowanych rozmów zostaje PRAWDZIWY - jest synchroniczny i ma
-// `reset()` opisany „wyłącznie do testów", więc atrapa niczego by tu nie
-// dowiodła. Prawdziwy zostaje też `ConversationListItem`: to on rysuje nazwę
-// i licznik nieprzeczytanych, czyli jedyne treści listy, które widzi
-// użytkownik.
-//
-// Tożsamości pochodzą z `@/test/chat/fixtures` (Anna Nowak, „Krąg
-// energetyczny"), a nie z wymyślonych na miejscu - żadnych prawdziwych osób.
+// Atrapy ma warstwa danych (skrzynka składa cudze zapytania, własnych nie ma).
+// Prawdziwe zostają: magazyn zminimalizowanych rozmów, lista z wierszami
+// i bramka rozmowy, bo to one decydują, co widzi czytelnik.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
@@ -50,13 +14,13 @@ import "@/test/i18nReal";
 import { realT } from "@/test/i18nReal";
 import i18n from "@/lib/i18n";
 import { dockEn, dockPl } from "@/lib/i18n-dock";
-import { chatPl } from "@/lib/i18n-chat";
+import { chatEn, chatPl } from "@/lib/i18n-chat";
 import { expertRequestPl } from "@/lib/i18n-expert-request";
 import {
   CHAT_IDS,
   conversationView,
   groupConversationView,
-  participantRow,
+  conversationMember,
   peerProfile,
   peerProfileMap,
 } from "@/test/chat/fixtures";
@@ -81,6 +45,8 @@ const h = vi.hoisted(() => ({
   peers: undefined as ReadonlyMap<string, PeerProfile> | undefined,
   requests: undefined as { id: string; status: string }[] | undefined,
   conversationsError: false,
+  refetches: 0,
+  access: { moduleEnabled: true, canStart: true, canReachGated: true, isPending: false },
   prefetchedWindow: 0,
   prefetchedGroup: 0,
 }));
@@ -90,8 +56,14 @@ vi.mock("@/hooks/useAuth", () => ({
 }));
 
 vi.mock("@/lib/chat/useConversations", () => ({
-  useChatListRealtime: () => {},
-  useConversations: () => ({ data: h.views, isError: h.conversationsError }),
+  useConversations: () => ({
+    data: h.views,
+    isError: h.conversationsError,
+    refetch: () => {
+      h.refetches += 1;
+      return Promise.resolve();
+    },
+  }),
   usePeerProfiles: () => ({ data: h.peers }),
   // Odwzorowanie 1:1 prawdziwego `splitArchived` (useConversations.ts:119-127):
   // podział na aktywne i zarchiwizowane idzie WYŁĄCZNIE po `me.archived_at`.
@@ -104,6 +76,8 @@ vi.mock("@/lib/chat/useConversations", () => ({
   // zwraca wtedy dokładnie `false` - atrapa niczego nie udaje.
   isMuted: () => false,
 }));
+
+vi.mock("@/lib/chat/useChatAccess", () => ({ useChatAccess: () => h.access }));
 
 vi.mock("@/lib/chat/presence", () => {
   const online: ReadonlySet<string> = new Set<string>();
@@ -121,9 +95,13 @@ vi.mock("@/lib/chat/useExpertRequests", () => ({
 vi.mock("@/components/chat/chatWindowChunk", () => ({
   loadChatWindow: () =>
     Promise.resolve({
-      default: (props: { conversationId: string; onClose: () => void }) => (
-        <div data-testid="chat-window" data-conversation={props.conversationId}>
-          <button type="button" data-testid="chat-window-close" onClick={props.onClose}>
+      default: (props: { conversationId: string; autoFocus: boolean; onBack: () => void }) => (
+        <div
+          data-testid="chat-window"
+          data-conversation={props.conversationId}
+          data-auto-focus={props.autoFocus}
+        >
+          <button type="button" data-testid="chat-window-close" onClick={props.onBack}>
             stub
           </button>
         </div>
@@ -222,9 +200,7 @@ function directWithMarek(unread: number): ConversationView {
       direct_key: `${CHAT_IDS.tenant}:${CHAT_IDS.me}:${CHAT_IDS.peerTwo}`,
     },
     me: { unread_count: unread },
-    peers: [
-      participantRow({ conversation_id: CHAT_IDS.otherConversation, user_id: CHAT_IDS.peerTwo }),
-    ],
+    peers: [conversationMember({ user_id: CHAT_IDS.peerTwo })],
   });
 }
 
@@ -286,7 +262,7 @@ function frame(): HTMLElement {
 }
 
 function searchBox(): HTMLElement {
-  return screen.getByLabelText(dockPl.dock.chat.searchPlaceholder);
+  return screen.getByLabelText(chatPl.chat.searchConversations);
 }
 
 /**
@@ -302,6 +278,8 @@ beforeEach(() => {
   h.peers = peerProfileMap([ANNA, MAREK]);
   h.requests = [];
   h.conversationsError = false;
+  h.refetches = 0;
+  h.access = { moduleEnabled: true, canStart: true, canReachGated: true, isPending: false };
   h.prefetchedWindow = 0;
   h.prefetchedGroup = 0;
   h.pathname = "/messages";
@@ -356,7 +334,7 @@ describe("rama skrzynki", () => {
       renderDrawer();
 
       expect(screen.getByRole("dialog")).toHaveAccessibleName(dockEn.dock.chat.title);
-      expect(screen.getByText(dockEn.dock.chat.empty)).toBeInTheDocument();
+      expect(screen.getByText(chatEn.chat.noConversations)).toBeInTheDocument();
       expect(screen.getByRole("link", { name: dockEn.dock.chat.openAll })).toBeInTheDocument();
     } finally {
       await act(async () => {
@@ -370,25 +348,17 @@ describe("lista rozmów", () => {
   it("pusta skrzynka mówi wprost, że nie ma rozmów", () => {
     renderDrawer();
 
-    expect(screen.getByText(dockPl.dock.chat.empty)).toBeInTheDocument();
+    expect(screen.getByText(chatPl.chat.noConversations)).toBeInTheDocument();
   });
 
-  // DEFEKT ZAREJESTROWANY, NIE OBCHODZONY. Podczas PIERWSZEGO pobrania listy
-  // `conversationsQ.data` jest jeszcze `undefined`, a panel nie ma szczebla
-  // „trwa pobieranie": gałąź na ChatSideDrawer.tsx:370-373 sprawdza wyłącznie
-  // `isError`, a potem `rows.length === 0`. Pusta tablica z `?? []` (:151) jest
-  // wtedy prawdą, więc użytkownik czyta „Brak rozmów. Wyszukaj osobę, żeby
-  // zacząć." jako FAKT, zanim cokolwiek wiadomo. Cztery pozostałe panele doku
-  // mają ten szczebel wprost (błąd -> pobieranie -> pustka -> lista) i ich
-  // nagłówki nazywają to naprawionym błędem; skrzynka czatu jako jedyna go nie
-  // ma. Naprawa (odczyt `isPending` i szkielet listy) należy do właściciela
-  // panelu - tutaj przypinamy sam mechanizm, żeby nie zginął.
-  it.fails("DEFEKT: pierwsze pobranie listy udaje pustą skrzynkę", () => {
+  it("pierwsze pobranie listy pokazuje szkielet, nie pustą skrzynkę", () => {
     h.views = undefined;
 
     renderDrawer();
 
-    expect(screen.queryByText(dockPl.dock.chat.empty)).toBeNull();
+    expect(screen.queryByText(chatPl.chat.noConversations)).toBeNull();
+    expect(document.querySelector("[data-conversation-skeleton]")).not.toBeNull();
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
   });
 
   it("same kręgi nie rysują nagłówka wiadomości prywatnych", () => {
@@ -402,14 +372,51 @@ describe("lista rozmów", () => {
     ).toBeInTheDocument();
   });
 
-  it("błąd zapytania zastępuje listę komunikatem i nie udaje pustki", () => {
+  it("błąd pierwszego pobrania mówi o błędzie i daje ponowić, zamiast udawać pustkę", () => {
+    h.conversationsError = true;
+    h.views = undefined;
+
+    renderDrawer();
+
+    expect(within(screen.getByRole("alert")).getByText(chatPl.chat.inbox.loadError)).toBeVisible();
+    expect(screen.queryByText(chatPl.chat.noConversations)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.retry }));
+    expect(h.refetches).toBe(1);
+  });
+
+  it("nieudane odświeżenie zostawia wczytaną listę na ekranie", () => {
     h.conversationsError = true;
     h.views = [conversationView()];
 
     renderDrawer();
 
-    expect(screen.getByText(dockPl.dock.error)).toBeInTheDocument();
-    expect(screen.queryByText(dockPl.dock.chat.empty)).toBeNull();
+    expect(screen.getByText(ANNA.display_name)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("archiwum otwiera się w skrzynce, a szukanie znajduje w nim rozmowę", async () => {
+    h.views = [
+      groupConversationView(),
+      conversationView({ me: { archived_at: "2026-08-18T10:00:00.000Z" } }),
+    ];
+
+    renderDrawer();
+
+    expect(screen.queryByText(ANNA.display_name)).toBeNull();
+    const toggle = screen.getByRole("button", {
+      name: new RegExp(chatPl.chat.menu.archivedSection),
+    });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(ANNA.display_name)).toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.queryByText(ANNA.display_name)).toBeNull();
+
+    fireEvent.change(searchBox(), { target: { value: "nowak anna" } });
+    await waitFor(() => expect(screen.getByText(ANNA.display_name)).toBeVisible());
+    expect(
+      within(rowFor(ANNA.display_name)).getByLabelText(chatPl.chat.inbox.archivedBadge),
+    ).toBeInTheDocument();
   });
 
   it("wątki prywatne i kręgi trafiają do osobnych sekcji", () => {
@@ -436,7 +443,7 @@ describe("lista rozmów", () => {
     expect(badge.closest("button")).toBe(rowFor(MAREK.display_name));
   });
 
-  it("wyszukiwarka zawęża listę, a brak trafień wraca do komunikatu o pustce", async () => {
+  it("wyszukiwarka zawęża listę, a brak trafień to nie to samo co pusta skrzynka", async () => {
     h.views = [conversationView(), groupConversationView()];
 
     renderDrawer();
@@ -450,9 +457,21 @@ describe("lista rozmów", () => {
 
     fireEvent.change(searchBox(), { target: { value: "nikt-taki" } });
 
-    await waitFor(() => {
-      expect(screen.getByText(dockPl.dock.chat.empty)).toBeInTheDocument();
-    });
+    const noMatch = realT()("chat.inbox.noMatch", { q: "nikt-taki" });
+    await waitFor(() => expect(screen.getByText(noMatch)).toBeInTheDocument());
+    expect(screen.queryByText(chatPl.chat.noConversations)).toBeNull();
+  });
+
+  it("Escape czyści frazę i zatrzymuje się na polu, a z pustą przechodzi dalej", async () => {
+    h.views = [conversationView(), groupConversationView()];
+    renderDrawer();
+    fireEvent.change(searchBox(), { target: { value: "anna" } });
+
+    // `false` = `preventDefault`: nasłuch doku odpuszcza zamykanie skrzynki.
+    expect(fireEvent.keyDown(searchBox(), { key: "Escape" })).toBe(false);
+    expect(searchBox()).toHaveValue("");
+    await waitFor(() => expect(screen.getByText(GROUP_TITLE)).toBeVisible());
+    expect(fireEvent.keyDown(searchBox(), { key: "Escape" })).toBe(true);
   });
 });
 
@@ -473,7 +492,7 @@ describe("wybór rozmowy", () => {
     // Paczka jeszcze nie przyszła - użytkownik widzi szkielet wątku z żywym
     // komunikatem dla czytnika ekranu, a nie pustą kolumnę.
     expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText(dockPl.dock.loading)).toBeInTheDocument();
+    expect(screen.getByText(chatPl.chat.inbox.opening)).toBeInTheDocument();
 
     const window = await screen.findByTestId("chat-window");
 
@@ -643,6 +662,7 @@ describe("zakładki", () => {
       { id: "req-3", status: "answered" },
     ];
     h.requests = requests;
+    h.views = [conversationView()];
 
     renderDrawer();
 
@@ -696,26 +716,8 @@ describe("magazyn zminimalizowanych rozmów", () => {
     expect(screen.queryByTestId("chat-window")).toBeNull();
   });
 
-  // Trzy drogi do tego samego skutku: pigułka w doku nie dociąga profili, więc
-  // to, co zapiszemy przy minimalizacji, JEST całą jej treścią. Nienazwana
-  // pigułka byłaby dla użytkownika nie do odróżnienia od innej nienazwanej.
   it("minimalizacja bez rozpoznanego rozmówcy zapisuje nazwę zastępczą, nie pustkę", async () => {
-    // (a) wątek, którego lista jeszcze nie zna - żądanie przyszło z zewnątrz.
-    h.views = [conversationView()];
-    renderDrawer({ openRequest: { conversationId: "conv-spoza-listy" } });
-    await screen.findByTestId("chat-window");
-    fireEvent.click(screen.getByLabelText(dockPl.dock.chat.minimize));
-
-    expect(minimizedChatsStore.getSnapshot().minimized[0]).toMatchObject({
-      id: "conv-spoza-listy",
-      name: dockPl.dock.chat.title,
-      avatarUrl: null,
-    });
-
-    cleanup();
-    minimizedChatsStore.reset();
-
-    // (b) wątek bez wiersza uczestnika - RLS potrafi ukryć rozmówcę.
+    // (a) wątek bez wiersza uczestnika - RLS potrafi ukryć rozmówcę.
     h.views = [conversationView({ peers: [] })];
     renderDrawer();
     fireEvent.click(rowFor(UNKNOWN_NAME));
@@ -730,12 +732,10 @@ describe("magazyn zminimalizowanych rozmów", () => {
     cleanup();
     minimizedChatsStore.reset();
 
-    // (c) uczestnik jest, ale jego karty profilu nie ma w odpowiedzi.
+    // (b) uczestnik jest, ale jego karty profilu nie ma w odpowiedzi.
     h.views = [
       conversationView({
-        peers: [
-          participantRow({ conversation_id: CHAT_IDS.conversation, user_id: CHAT_IDS.stranger }),
-        ],
+        peers: [conversationMember({ user_id: CHAT_IDS.stranger })],
       }),
     ];
     renderDrawer();
@@ -747,6 +747,20 @@ describe("magazyn zminimalizowanych rozmów", () => {
       name: UNKNOWN_NAME,
       avatarUrl: null,
     });
+  });
+
+  it("otwarcie rozmowy z listy zdejmuje jej pigułkę z paska", async () => {
+    h.views = [conversationView(), directWithMarek(0)];
+    minimizedChatsStore.minimize({ id: CHAT_IDS.conversation, name: ANNA.display_name });
+    minimizedChatsStore.minimize({ id: CHAT_IDS.otherConversation, name: MAREK.display_name });
+
+    renderDrawer();
+    fireEvent.click(rowFor(ANNA.display_name));
+    await screen.findByTestId("chat-window");
+
+    expect(minimizedChatsStore.getSnapshot().minimized.map((chat) => chat.id)).toEqual([
+      CHAT_IDS.otherConversation,
+    ]);
   });
 
   it("przywrócenie z paska otwiera rozmowę, wraca na listę i kasuje żądanie", async () => {
@@ -772,7 +786,7 @@ describe("magazyn zminimalizowanych rozmów", () => {
 
 describe("żądanie otwarcia z zewnątrz", () => {
   it("świeży literał otwiera rozmowę, ten sam obiekt nie robi nic drugi raz", async () => {
-    h.views = [conversationView()];
+    h.views = [conversationView(), directWithMarek(0)];
 
     const { rerenderWith } = renderDrawer({
       openRequest: { conversationId: CHAT_IDS.conversation },
@@ -794,11 +808,65 @@ describe("żądanie otwarcia z zewnątrz", () => {
   });
 });
 
+describe("rozmowa spoza listy", () => {
+  it("mówi, że jej nie znaleziono, bez okna i pola pisania, i wraca na listę", async () => {
+    h.views = [conversationView()];
+    renderDrawer({ openRequest: { conversationId: "conv-spoza-listy" } });
+
+    const notice = await screen.findByRole("alert");
+    expect(within(notice).getByText(chatPl.chat.inbox.notFoundTitle)).toBeVisible();
+    expect(h.refetches).toBe(1);
+    expect(screen.queryByTestId("chat-window")).toBeNull();
+
+    fireEvent.click(within(notice).getByRole("button", { name: chatPl.chat.inbox.backToList }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-mobile-view", "inbox");
+  });
+
+  it("błąd listy nie udaje braku rozmowy i daje ponowić", async () => {
+    h.views = undefined;
+    h.conversationsError = true;
+    renderDrawer({ openRequest: { conversationId: CHAT_IDS.conversation } });
+
+    expect(screen.getByText(chatPl.chat.inbox.openError)).toBeVisible();
+    expect(screen.queryByText(chatPl.chat.inbox.notFoundTitle)).toBeNull();
+  });
+});
+
+describe("plan bez prawa do rozpoczynania rozmów", () => {
+  beforeEach(() => {
+    h.access = { moduleEnabled: true, canStart: false, canReachGated: false, isPending: false };
+  });
+
+  it("„napisz” i „nowy krąg” pokazują potrzebny plan zamiast formularza", () => {
+    renderDrawer();
+
+    for (const label of [dockPl.dock.chat.start, chatPl.chat.group.new]) {
+      fireEvent.click(tabButton(label));
+      expect(screen.getByText(chatPl.chat.planGate.title)).toBeVisible();
+      expect(screen.getByRole("link", { name: chatPl.chat.planGate.cta })).toHaveAttribute(
+        "href",
+        "/pricing",
+      );
+      expect(screen.queryByTestId("new-chat-search")).toBeNull();
+      expect(screen.queryByTestId("group-dialog")).toBeNull();
+      fireEvent.click(tabButton(dockPl.dock.chat.title));
+    }
+  });
+
+  it("istniejącą rozmowę nadal otwiera", async () => {
+    h.views = [conversationView()];
+    renderDrawer();
+    fireEvent.click(rowFor(ANNA.display_name));
+    expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
+  });
+});
+
 describe("dialog kręgu", () => {
   it("rozgrzewa się na zamiar, montuje po kliknięciu i zostaje po zamknięciu", async () => {
     renderDrawer();
 
-    const create = tabButton(chatPl.chat.group.create);
+    const create = tabButton(chatPl.chat.group.new);
 
     fireEvent.pointerEnter(create);
     expect(h.prefetchedGroup).toBeGreaterThan(0);
@@ -817,9 +885,10 @@ describe("dialog kręgu", () => {
   });
 
   it("utworzony krąg otwiera się jako rozmowa", async () => {
+    h.views = [groupConversationView()];
     renderDrawer();
 
-    fireEvent.click(tabButton(chatPl.chat.group.create));
+    fireEvent.click(tabButton(chatPl.chat.group.new));
     await screen.findByTestId("group-dialog");
 
     fireEvent.click(screen.getByTestId("group-dialog-created"));
@@ -881,6 +950,33 @@ describe("nawigacja na telefonie", () => {
       id: CHAT_IDS.conversation,
       name: ANNA.display_name,
     });
+  });
+
+  it("minimalizacja na telefonie odsłania stronę, na komputerze zostawia listę", async () => {
+    h.views = [conversationView()];
+    for (const mobile of [true, false]) {
+      mobileViewport(mobile);
+      const { onClose, unmount } = renderDrawer();
+      fireEvent.click(rowFor(ANNA.display_name));
+      await screen.findByTestId("chat-window");
+      fireEvent.click(screen.getByLabelText(dockPl.dock.chat.minimize));
+      expect(onClose).toHaveBeenCalledTimes(mobile ? 1 : 0);
+      expect(minimizedChatsStore.getSnapshot().minimized).toHaveLength(1);
+      unmount();
+    }
+  });
+
+  it("na telefonie ognisko przechodzi na rozmowę, a klawiatura nie wyskakuje sama", async () => {
+    h.views = [conversationView()];
+    for (const mobile of [true, false]) {
+      mobileViewport(mobile);
+      const { unmount } = renderDrawer();
+      fireEvent.click(rowFor(ANNA.display_name));
+      const thread = await screen.findByTestId("chat-window");
+      expect(thread).toHaveAttribute("data-auto-focus", String(!mobile));
+      expect(document.activeElement?.contains(thread) ?? false).toBe(mobile);
+      unmount();
+    }
   });
 
   it("wyjście z samej listy rozmów tylko zamyka skrzynkę, bez pigułki", async () => {

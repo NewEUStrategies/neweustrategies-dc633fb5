@@ -24,7 +24,7 @@ vi.mock("@/components/ui/select", async () => {
   return radixSelectStub(React);
 });
 
-const EUROPA = (JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset)
+const EUROPA = (JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset)
   .countries;
 
 function zamontuj(rows: MapEditorRow[]) {

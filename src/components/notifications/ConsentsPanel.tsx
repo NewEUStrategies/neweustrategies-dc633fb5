@@ -233,7 +233,7 @@ export function ConsentsPanel({
                           })}
                         </Label>
                         {definition.required && (
-                          <span className="inline-flex h-4 items-center rounded-md bg-[var(--brand)]/10 px-1.5 text-[10px] font-medium text-[var(--brand)]">
+                          <span className="inline-flex h-4 items-center rounded-[6px] bg-[var(--brand)]/10 px-1.5 text-[10px] font-medium text-[var(--brand)]">
                             {t("notifications.consents.requiredBadge")}
                           </span>
                         )}
@@ -261,7 +261,7 @@ export function ConsentsPanel({
                               })}
                       </p>
                       {showOutdated && (
-                        <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-brand/10 px-2 py-1 text-[11px] font-medium text-brand-ink dark:text-brand">
+                        <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-[6px] bg-brand/10 px-2 py-1 text-[11px] font-medium text-brand-ink dark:text-brand">
                           <AlertTriangle className="h-3 w-3" aria-hidden />
                           {t("notifications.consents.versionOutdated")}
                         </p>

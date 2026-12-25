@@ -1,5 +1,5 @@
 -- pgTAP: autor zmienia powiązania i relację na żywo tylko własnego wpisu
--- (migracja 20261224100300_post_relations_require_post_ownership.sql).
+-- (migracja 20261225100300_post_relations_require_post_ownership.sql).
 --
 -- Defekt: tabele zależne od wpisu sprawdzały samą rolę, więc `autor2` podmieniał współautorów,
 -- kategorie, tagi, programy, regiony, cykl, historię zmian i relację na żywo wpisu, którego nie

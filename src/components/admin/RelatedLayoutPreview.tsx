@@ -190,8 +190,8 @@ function Thumb({ layout }: { layout: RelatedLayout }) {
 }
 
 export function RelatedLayoutPreview({ value, onChange }: Props) {
-  // Kolory motywu są pełnymi wartościami (`oklch`), więc `hsl(var(--x))` było
-  // nieważne i miniatury malowały się na czarno.
+  // Kolory motywu są pełnymi wartościami (`oklch`), więc owinięcie ich w `hsl()`
+  // było nieważne i miniatury malowały się na czarno.
   const { i18n } = useTranslation();
   const lang = i18n.language?.startsWith("en") ? "en" : "pl";
   return (

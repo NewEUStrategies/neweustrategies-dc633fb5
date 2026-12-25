@@ -8,34 +8,39 @@
 // serwer i klient renderuja identyczny tekst niezaleznie od strefy runtime'u;
 // chip odliczania zalezy od "teraz", wiec pojawia sie dopiero po montazu
 // (wzorzec EventCountdownView - zero rozjazdu hydratacji).
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { WidgetContent } from "@/lib/builder/types";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import { tileGrid } from "@/lib/content-model/tileGrid";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { CalendarDays, Clock, MapPin, Users } from "@/lib/lucide-shim";
 import {
   eventRsvpCountsQueryOptions,
   eventsListQueryOptions,
   type EventListRow,
 } from "@/lib/builder/eventsQuery";
-import { daysUntil } from "@/lib/events/countdown";
+import { asNumInRange } from "@/lib/content-model/contentValue";
+import {
+  calendarDaysUntil,
+  eventEndMs,
+  eventPhase,
+  parseCountdownTarget,
+} from "@/lib/events/countdown";
 import { eventKindLabel } from "@/lib/events/kinds";
 import { eventDateBlock, formatEventDateTime } from "@/lib/events/timezone";
+import { useNowMs } from "@/lib/time/useNowMs";
+import "@/lib/i18n-event-widgets";
 import { getBool, getStr, type Lang } from "./frame";
 
 const CARD_IMAGE_SIZES = "(min-width: 1024px) 360px, (min-width: 768px) 45vw, 92vw";
 
 function locStr(c: WidgetContent, base: string, lang: Lang): string {
   return getStr(c, `${base}_${lang}`) || getStr(c, `${base}_pl`) || getStr(c, `${base}_en`);
-}
-
-/** Kolumny moga byc liczba (defaults) lub stringiem (select w panelu). */
-function columnsOf(c: WidgetContent): number {
-  const raw = c.columns;
-  const n = typeof raw === "number" ? raw : Number(raw);
-  const value = Number.isFinite(n) ? n : 3;
-  return Math.min(4, Math.max(2, Math.round(value)));
 }
 
 function eventTitle(row: EventListRow, lang: Lang): string {
@@ -47,14 +52,21 @@ function eventDescription(row: EventListRow, lang: Lang): string {
   return primary || row.description_pl || row.description_en || "";
 }
 
-/** Chip odliczania - liczony wylacznie po montazu (nowMs != null). */
-function countdownChipLabel(startsAt: string, lang: Lang, nowMs: number | null): string | null {
-  if (nowMs === null) return null;
-  const targetMs = Date.parse(startsAt);
-  if (Number.isNaN(targetMs)) return null;
-  if (targetMs <= nowMs) return null;
-  const days = daysUntil(targetMs, nowMs);
-  if (days <= 1) return lang === "pl" ? "Już jutro" : "Starting soon";
+/** Chip terminu - liczony wylacznie po montazu (nowMs != null). */
+function dateChipLabel(
+  row: EventListRow,
+  lang: Lang,
+  nowMs: number | null,
+  t: TFunction,
+): string | null {
+  const startMs = parseCountdownTarget(row.starts_at);
+  if (nowMs === null || startMs === null) return null;
+  const phase = eventPhase(startMs, eventEndMs(startMs, row.ends_at), nowMs);
+  if (phase === "ended") return null;
+  if (phase === "live") return t("eventWidgets.live", { lng: lang });
+  const days = calendarDaysUntil(startMs, nowMs);
+  if (days === 0) return t("eventWidgets.today", { lng: lang });
+  if (days === 1) return t("eventWidgets.tomorrow", { lng: lang });
   return lang === "pl" ? `Za ${days} dni` : `In ${days} days`;
 }
 
@@ -76,10 +88,11 @@ function CountdownChip({ label }: { label: string }) {
 }
 
 function RsvpChip({ going, lang }: { going: number; lang: Lang }) {
+  const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-1 rounded-[6px] bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
       <Users aria-hidden className="h-3 w-3" />
-      {going} {lang === "pl" ? "zapisanych" : "going"}
+      {t("eventWidgets.going", { count: going, lng: lang })}
     </span>
   );
 }
@@ -94,9 +107,10 @@ interface RowProps {
 }
 
 function EventCard({ row, lang, showCountdown, showKindBadge, going, nowMs }: RowProps) {
+  const { t } = useTranslation();
   const title = eventTitle(row, lang);
   const description = eventDescription(row, lang);
-  const countdown = showCountdown ? countdownChipLabel(row.starts_at, lang, nowMs) : null;
+  const countdown = showCountdown ? dateChipLabel(row, lang, nowMs, t) : null;
   return (
     <AppLink
       href={`/events/${row.slug}`}
@@ -146,13 +160,14 @@ function EventCard({ row, lang, showCountdown, showKindBadge, going, nowMs }: Ro
 }
 
 function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }: RowProps) {
+  const { t } = useTranslation();
   const title = eventTitle(row, lang);
   const dateBlock = eventDateBlock(row.starts_at, row.timezone, lang);
-  const countdown = showCountdown ? countdownChipLabel(row.starts_at, lang, nowMs) : null;
+  const countdown = showCountdown ? dateChipLabel(row, lang, nowMs, t) : null;
   return (
     <AppLink
       href={`/events/${row.slug}`}
-      className="group flex items-center gap-4 rounded-[6px] border border-border/60 bg-card p-3 transition-colors hover:border-[color:var(--speakers-accent,var(--brand))]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50"
+      className="group flex flex-wrap items-center gap-4 rounded-[6px] border border-border/60 bg-card p-3 transition-colors hover:border-[color:var(--speakers-accent,var(--brand))]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50"
       aria-label={title}
     >
       <div
@@ -164,16 +179,16 @@ function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }:
           {dateBlock ? dateBlock.month : ""}
         </span>
       </div>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-20 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
           {showKindBadge && <KindBadge kind={row.kind} lang={lang} />}
           {countdown && <CountdownChip label={countdown} />}
           {going !== null && going > 0 && <RsvpChip going={going} lang={lang} />}
         </div>
-        <h3 className="cms-post-title truncate font-display text-sm font-semibold text-foreground">
+        <h3 className="cms-post-title font-display text-sm font-semibold text-foreground">
           {title}
         </h3>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {formatEventDateTime(row.starts_at, row.timezone, lang)}
           {row.location ? ` · ${row.location}` : ""}
         </p>
@@ -182,30 +197,33 @@ function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }:
   );
 }
 
-export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventsListView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
+  const { t } = useTranslation();
   const heading = locStr(c, "heading", lang);
   const emptyText =
     locStr(c, "emptyText", lang) ||
     (lang === "pl" ? "Brak zaplanowanych wydarzeń." : "No scheduled events.");
   const variantRaw = getStr(c, "variant") || "cards";
   const variant: "cards" | "list" = variantRaw === "list" ? "list" : "cards";
-  const columns = columnsOf(c);
+  const columns = Math.round(asNumInRange(c.columns, 3, 2, 4));
   const showCountdown = getBool(c, "showCountdown", true);
   const showKindBadge = getBool(c, "showKindBadge", true);
   const showRsvpCount = getBool(c, "showRsvpCount", false);
-  const accent = getStr(c, "accentColor");
 
   const eventsQ = useQuery(eventsListQueryOptions(c, lang));
   const rows = useMemo(() => eventsQ.data ?? [], [eventsQ.data]);
 
   // "Teraz" dopiero po montazu - chip odliczania nie moze rozjechac hydratacji
   // (SSR renderuje karty bez chipa, klient dokleja go po pierwszym renderze).
-  const [nowMs, setNowMs] = useState<number | null>(null);
-  useEffect(() => {
-    if (!showCountdown) return;
-    setNowMs(Date.now());
-  }, [showCountdown]);
-  const effectiveNow = showCountdown ? nowMs : null;
+  const nowMs = useNowMs(60_000);
 
   // Liczniki RSVP celowo BEZ ramienia prefetchu SSR: klucz zalezy od id
   // pobranych wierszy, wiec nie da sie go wyliczyc statycznie z tresci -
@@ -218,28 +236,22 @@ export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const goingOf = (id: string): number | null =>
     showRsvpCount ? (rsvpQ.data?.get(id)?.going ?? 0) : null;
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  // Blad odczytu to nie „brak wydarzen": gosc nie dostaje falszywej informacji
+  // (sekcja znika do nastepnego udanego odczytu), a redaktor widzi przyczyne.
+  if (eventsQ.isError && !eventsQ.data) {
+    return <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>;
+  }
 
-  const gridClass =
-    columns === 2
-      ? "sm:grid-cols-2"
-      : columns === 4
-        ? "sm:grid-cols-2 lg:grid-cols-4"
-        : "sm:grid-cols-2 lg:grid-cols-3";
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
+
+  const cardGrid = { ...tileGrid(columns), className: "grid gap-4 sm:gap-5" };
 
   return (
     <section className="cms-event-list space-y-5" style={accentStyle}>
       {heading ? <h2 className="cms-block-heading text-foreground">{heading}</h2> : null}
 
       {eventsQ.isLoading ? (
-        <div
-          aria-hidden
-          className={
-            variant === "cards" ? `grid grid-cols-1 gap-4 sm:gap-5 ${gridClass}` : "space-y-2"
-          }
-        >
+        <div aria-hidden {...(variant === "cards" ? cardGrid : { className: "space-y-2" })}>
           {[0, 1, 2].map((i) => (
             <div
               key={i}
@@ -255,7 +267,7 @@ export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
           {emptyText}
         </p>
       ) : variant === "cards" ? (
-        <div className={`grid grid-cols-1 gap-4 sm:gap-5 ${gridClass}`}>
+        <div {...cardGrid}>
           {rows.map((row) => (
             <EventCard
               key={row.id}
@@ -264,7 +276,7 @@ export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
               showCountdown={showCountdown}
               showKindBadge={showKindBadge}
               going={goingOf(row.id)}
-              nowMs={effectiveNow}
+              nowMs={nowMs}
             />
           ))}
         </div>
@@ -278,7 +290,7 @@ export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
               showCountdown={showCountdown}
               showKindBadge={showKindBadge}
               going={goingOf(row.id)}
-              nowMs={effectiveNow}
+              nowMs={nowMs}
             />
           ))}
         </div>

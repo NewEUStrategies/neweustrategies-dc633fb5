@@ -5,9 +5,9 @@ import { safeParseBlocks } from "../schema";
 // Blok "poll" przechodzi przez wszystkie warstwy: rejestr (tworzenie),
 // schemat (walidacja na granicach zaufania) i kolejność insertera.
 describe("blok poll", () => {
-  it("rejestr tworzy blok z pustym pollId w kategorii widgets", () => {
+  it("rejestr tworzy blok z pustym pollId w kategorii społeczności", () => {
     const spec = BLOCK_SPECS.poll;
-    expect(spec.category).toBe("widgets");
+    expect(spec.category).toBe("community");
     const block = spec.create();
     expect(block.type).toBe("poll");
     expect(block.data.pollId).toBe("");

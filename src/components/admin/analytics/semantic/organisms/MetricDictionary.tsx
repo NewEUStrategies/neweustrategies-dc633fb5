@@ -230,7 +230,7 @@ export function MetricDictionary({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("adminRevenue.benchmark.dictionary.search")}
-            className="h-9 text-xs"
+            className="text-xs"
           />
         </div>
         <label className="flex items-center gap-2 text-xs">

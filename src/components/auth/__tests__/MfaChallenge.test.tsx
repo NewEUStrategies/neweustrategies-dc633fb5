@@ -253,7 +253,8 @@ describe("MfaChallenge - anulowanie przy awarii wylogowania", () => {
     fireEvent.click(cancelButton());
 
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
-    expect(h.signOutMock).toHaveBeenCalledTimes(1);
+    // Serwer nie odpowiedział, więc sesja znika przynajmniej z tej przeglądarki.
+    expect(h.signOutMock).toHaveBeenLastCalledWith({ scope: "local" });
     expect(input).toHaveValue("");
     // Awaria wylogowania nie jest problemem człowieka - nie zasypujemy go
     // komunikatem o czymś, czego nie może naprawić.

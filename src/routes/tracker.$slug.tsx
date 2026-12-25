@@ -502,7 +502,7 @@ function TrackerDetail() {
                 <Link
                   to="/tracker/$slug"
                   params={{ slug: r.slug }}
-                  className="flex items-center gap-2 rounded-md border border-border/60 px-3 py-2 text-sm transition hover:border-primary/50 hover:bg-muted/40"
+                  className="flex items-center gap-2 rounded-[6px] border border-border/60 px-3 py-2 text-sm transition hover:border-primary/50 hover:bg-muted/40"
                 >
                   <Badge variant="outline" className="shrink-0 text-xs">
                     {t(`tracker.related.relation.${r.relation}`, { defaultValue: r.relation })}

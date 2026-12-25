@@ -102,7 +102,7 @@ function StatusBadge({ kind, label }: { kind: StatusKind; label: string }) {
   const { icon, cls } = map[kind];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide px-2 py-1 rounded-md border ${cls}`}
+      className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide px-2 py-1 rounded-[6px] border ${cls}`}
     >
       {icon}
       {label}

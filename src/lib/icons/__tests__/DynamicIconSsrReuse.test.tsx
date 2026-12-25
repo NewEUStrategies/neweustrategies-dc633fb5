@@ -30,16 +30,16 @@ const h = vi.hoisted(() => ({
       },
     }),
 }));
-vi.mock("../chunks/icons-0.json", async (importOriginal) => ({
+vi.mock("../chunks/icons-0", async (importOriginal) => ({
   default: h.track((await importOriginal<{ default: Record<string, unknown> }>()).default),
 }));
-vi.mock("../chunks/icons-1.json", async (importOriginal) => ({
+vi.mock("../chunks/icons-1", async (importOriginal) => ({
   default: h.track((await importOriginal<{ default: Record<string, unknown> }>()).default),
 }));
-vi.mock("../chunks/icons-2.json", async (importOriginal) => ({
+vi.mock("../chunks/icons-2", async (importOriginal) => ({
   default: h.track((await importOriginal<{ default: Record<string, unknown> }>()).default),
 }));
-vi.mock("../chunks/icons-3.json", async (importOriginal) => ({
+vi.mock("../chunks/icons-3", async (importOriginal) => ({
   default: h.track((await importOriginal<{ default: Record<string, unknown> }>()).default),
 }));
 

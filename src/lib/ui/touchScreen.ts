@@ -27,7 +27,15 @@ export const LANDSCAPE_KEYBOARD = 300;
  * ma przy fokusie w polu zostać na miejscu.
  */
 export function useLowTouchScreen(maxHeight: number): boolean {
-  const query = `(min-width: 500px) and (max-height: ${maxHeight}px) and (pointer: coarse)`;
+  return useMedia(`(min-width: 500px) and (max-height: ${maxHeight}px) and (pointer: coarse)`);
+}
+
+/** Telefon szerokości 320 px: przyciski nagłówka zostawiają nazwisku trzy litery. */
+export function useNarrowPhone(): boolean {
+  return useMedia("(max-width: 359px)");
+}
+
+function useMedia(query: string): boolean {
   return useSyncExternalStore(
     useCallback(
       (notify) => {

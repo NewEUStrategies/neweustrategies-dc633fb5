@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { QUICK_REACTIONS } from "@/lib/chat/emojiQuick";
+import type { ChatMessage } from "@/lib/chat/types";
 import { CHAT_IDS, chatMessage, reactionRow } from "@/test/chat/fixtures";
 
 const h = vi.hoisted(() => ({
@@ -42,15 +43,16 @@ vi.mock("../ChatMessageText", async (importOriginal) => {
 // Załączniki ciągną podpisane adresy ze storage. Atrapa zachowuje to, co liczy
 // się dla stuknięcia: zdjęcie jest PRZYCISKIEM z podglądem w portalu, a głosówka
 // ma własne sterowanie.
-vi.mock("../AttachmentContent", () => ({
-  AttachmentImage: () => (
-    <>
-      <button type="button">Zdjęcie testowe</button>
-      {h.portalTarget && createPortal(<div>Podgląd w portalu</div>, h.portalTarget)}
-    </>
-  ),
-  AttachmentAudio: () => <audio data-testid="audio" />,
-  AttachmentFile: () => <a href="#plik">Plik testowy</a>,
+vi.mock("../MessageAttachments", () => ({
+  MessageAttachments: ({ message }: { message: ChatMessage }) =>
+    message.kind === "audio" ? (
+      <audio data-testid="audio" />
+    ) : (
+      <>
+        <button type="button">Zdjęcie testowe</button>
+        {h.portalTarget && createPortal(<div>Podgląd w portalu</div>, h.portalTarget)}
+      </>
+    ),
 }));
 
 import { MessageList, type MessageListProps } from "../MessageList";
@@ -266,7 +268,6 @@ describe("zawartość rzędu", () => {
 
     fireEvent.click(screen.getByText(THEIRS));
     expect(actionNames().at(-1)).toBe(L.reportMessage);
-    // 6 celów po 44 px mieści się w oknie 360 px; siódmy już by się nie zmieścił.
     expect(actionNames()).toHaveLength(6);
     fireEvent.click(action(L.reportMessage));
     expect(onReport).toHaveBeenCalledWith(theirMessage);
@@ -309,9 +310,10 @@ describe("zawartość rzędu", () => {
     renderList();
     fireEvent.click(screen.getByText(MINE));
     for (const button of within(openActions()).getAllByRole("button")) {
-      expect(button.className).toContain("h-11");
-      expect(button.className).toContain("w-11");
+      expect(button).toHaveClass("h-11", "w-11", "min-w-9", "rounded-[6px]");
     }
+    // Siedem przycisków przy 320 px zwęża się do jednego rzędu, zamiast łamać do dwóch.
+    expect(openActions()).not.toHaveClass("flex-wrap");
   });
 });
 
@@ -468,7 +470,7 @@ describe("zamykanie bez wyboru", () => {
         <MessageList {...props} />
       </div>,
     );
-    const toggle = screen.getAllByRole("button", { name: L.messageActions })[0];
+    const [toggle] = screen.getAllByText(L.messageActions);
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.getAttribute("aria-controls")).toBe(openActions().id);

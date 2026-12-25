@@ -112,7 +112,7 @@ export function AuthEmailLogsPanel() {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60">
+        <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
           {RANGES.map((r) => (
             <button
               key={r}
@@ -122,7 +122,7 @@ export function AuthEmailLogsPanel() {
                 resetPage();
               }}
               className={cn(
-                "px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                "rounded px-3 text-xs font-medium transition-colors",
                 days === r
                   ? "bg-background shadow-sm text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -216,7 +216,7 @@ export function AuthEmailLogsPanel() {
             }}
             aria-label={t("authEmailLogs.filters.search")}
             placeholder={t("authEmailLogs.filters.search")}
-            className="h-9 pl-9 text-xs"
+            className="pl-9 text-xs"
           />
         </div>
       </div>
@@ -241,7 +241,7 @@ export function AuthEmailLogsPanel() {
             {data?.bySource.map((entry) => (
               <span
                 key={entry.source}
-                className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-muted/40 px-2.5 py-1 text-xs"
+                className="inline-flex items-center gap-2 rounded-[6px] border border-border/60 bg-muted/40 px-2.5 py-1 text-xs"
               >
                 {t(`authEmailLogs.sources.${entry.source}`, {
                   defaultValue: entry.source,
@@ -319,7 +319,7 @@ export function AuthEmailLogsPanel() {
                   <td className="px-3 py-2">
                     <span
                       className={cn(
-                        "inline-block rounded border px-1.5 py-0.5",
+                        "inline-block rounded-[6px] border px-1.5 py-0.5",
                         row.langFallback
                           ? "bg-brand/10 text-brand-ink border-brand/20"
                           : "border-border text-muted-foreground",
@@ -344,7 +344,7 @@ export function AuthEmailLogsPanel() {
                   <td className="px-3 py-2">
                     <span
                       className={cn(
-                        "inline-block rounded border px-1.5 py-0.5",
+                        "inline-block rounded-[6px] border px-1.5 py-0.5",
                         statusTone(row.status),
                       )}
                       title={row.errorMessage ?? undefined}

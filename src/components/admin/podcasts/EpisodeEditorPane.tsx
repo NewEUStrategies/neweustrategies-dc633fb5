@@ -446,14 +446,14 @@ export function EpisodeEditorPane({
               <button
                 type="button"
                 onClick={() => setPreviewLang("pl")}
-                className={`px-2 py-1 text-xs rounded ${previewLang === "pl" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                className={`px-2 py-1 text-xs rounded-[6px] ${previewLang === "pl" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
               >
                 PL
               </button>
               <button
                 type="button"
                 onClick={() => setPreviewLang("en")}
-                className={`px-2 py-1 text-xs rounded ${previewLang === "en" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                className={`px-2 py-1 text-xs rounded-[6px] ${previewLang === "en" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
               >
                 EN
               </button>
@@ -471,7 +471,7 @@ export function EpisodeEditorPane({
                   </div>
                 )}
                 {episodeLabel && (
-                  <span className="absolute top-3 left-3 px-2 py-1 rounded bg-background/90 backdrop-blur text-xs font-semibold tabular-nums">
+                  <span className="absolute top-3 left-3 px-2 py-1 rounded-[6px] bg-background/90 backdrop-blur text-xs font-semibold tabular-nums">
                     {episodeLabel}
                   </span>
                 )}

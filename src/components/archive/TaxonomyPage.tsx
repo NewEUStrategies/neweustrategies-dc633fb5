@@ -123,6 +123,7 @@ export function TaxonomyPage({
               doc={{ version: 1, sections: [taxonomy.featured_section] }}
               lang={lang}
               lcpOwner
+              deviceFromWindow
             />
           </CurrentPostProvider>
         </section>

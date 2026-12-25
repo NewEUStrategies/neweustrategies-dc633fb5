@@ -374,7 +374,7 @@ describe("D10-D13: efekt layoutowy na ścieżkach SSR idzie przez wspólny hak",
   const SSR_SURFACES = [
     "src/components/header/TrendingTicker.tsx",
     "src/components/menu/SiteMenu.tsx",
-    "src/components/Footnotes.tsx",
+    "src/components/WordTooltip.tsx",
     "src/components/mobile/bottomBar/MobileBottomBarView.tsx",
     // Rezerwacja dolnej krawędzi paska doku: mierzy węzeł i publikuje
     // `--mbb-space` na <html>, czyli JEST powierzchnią z pomiarem przed

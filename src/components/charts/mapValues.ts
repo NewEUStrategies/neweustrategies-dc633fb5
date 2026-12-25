@@ -1,6 +1,6 @@
 import type { ChartLang } from "@/lib/charts/format";
 import type { DataMapConfig, GeoAsset, MapDatum, DivisionColor } from "@/lib/charts/types";
-import { countryLabel, MAP_DETAIL_CODES } from "@/lib/charts/mapFocus";
+import { countryLabel, countryName } from "@/lib/charts/countryName";
 import { mapScale } from "@/lib/charts/kinds/mapScale";
 import { rankById } from "./mapPaint";
 
@@ -22,7 +22,7 @@ export function mapValues(
   const labels = new Map<string, string>();
   let total = 0;
   for (const c of geo?.countries ?? []) {
-    const country = c[lang] || c.en || c.pl || c.id;
+    const country = countryName(c, lang) || c.en || c.pl || c.id;
     names.set(c.id, country);
     if (!focus.length || config.showDivisions === false) continue;
     total += c.divisions?.length || 1;
@@ -43,7 +43,8 @@ export function mapValues(
   const nameOf = (id: string) =>
     labels.get(id) ??
     names.get(id) ??
-    (focus.length && MAP_DETAIL_CODES.includes(id) ? countryLabel(id, lang) : id);
+    // The outline asset names only the countries of the drawn region.
+    ((geo || focus.length) && /^[A-Z]{2}$/.test(id) ? countryLabel(id, lang) : id);
   const scale = mapScale(
     drawn.map((v) => v.value),
     config.scheme,
@@ -52,7 +53,10 @@ export function mapValues(
     config.midpoint,
   );
   const showNoData =
-    !geo || (regional ? total > regions.length : geo.countries.some((c) => !valueById.has(c.id)));
+    !geo ||
+    (regional
+      ? total > regions.length
+      : geo.countries.some((c) => !c.near && !valueById.has(c.id)));
   const matches = (filter: MapFilter, id: string) => {
     const value = valueById.get(id);
     if (!filter) return true;

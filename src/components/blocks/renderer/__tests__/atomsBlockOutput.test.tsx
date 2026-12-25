@@ -106,11 +106,9 @@ describe("nagłówek: poziom, kotwica, HTML inline i kolor", () => {
     expect(bad.getAttribute("style")).toBeNull();
   });
 
-  it("nagłówek bez treści nie dostaje pustego atrybutu `id`", () => {
-    const { container } = draw([{ id: "h", type: "heading", data: { text: "" } }]);
-    const heading = container.querySelector("h2");
-    expect(heading).not.toBeNull();
-    expect(heading?.hasAttribute("id")).toBe(false);
+  it.each(["", "  ", "<br>"])("nagłówek bez treści (%j) nie trafia na stronę", (text) => {
+    const { container } = draw([{ id: "h", type: "heading", data: { text } }]);
+    expect(container.querySelector("h2")).toBeNull();
   });
 
   it("nagłówek z przypisem bierze HTML z pre-passu (odsyłacz [fn] w treści)", () => {
@@ -200,13 +198,13 @@ describe("lista: zagnieżdżenia, numeracja i treść pozycji", () => {
     expect(itemsText(list)).toEqual(["ważne", "a < b"]);
   });
 
-  it("pusta lista daje pustą listę, a pozycja z przypisem dostaje odsyłacz", () => {
+  it("pusta lista nie trafia na stronę, a pozycja z przypisem dostaje odsyłacz", () => {
     const { container } = draw([
       { id: "e", type: "list", data: { items: [] } },
       { id: "f", type: "list", data: { items: ["Fakt[fn]dowód[/fn]"] } },
     ]);
-    const [empty, withFn] = Array.from(container.querySelectorAll("article > ul"));
-    expect(empty.children).toHaveLength(0);
+    const [withFn, ...rest] = Array.from(container.querySelectorAll("article > ul"));
+    expect(rest).toEqual([]);
     expect(withFn.querySelector("sup.fn-ref a")?.getAttribute("href")).toBe("#fn-1");
   });
 });
@@ -312,7 +310,7 @@ describe("HTML, separator, callout, przycisk, odstęp i znaczniki", () => {
     expect(getByText(/Uwaga/).textContent).toBe("Uwaga\nlinia 2");
   });
 
-  it("przycisk bez etykiety znika, a niebezpieczny link zamienia się na „#”", () => {
+  it("przycisk bez etykiety znika, a bez bezpiecznego adresu nie udaje linku", () => {
     const { container, getByRole } = draw([
       { id: "a", type: "button", data: { href: "/nic" } },
       {
@@ -321,10 +319,12 @@ describe("HTML, separator, callout, przycisk, odstęp i znaczniki", () => {
         data: { label: "Kliknij", href: "javascript:alert(1)", variant: "outline" },
       },
       { id: "c", type: "button", data: { label: "Duch", variant: "ghost" } },
+      { id: "d", type: "button", data: { text: "Z dawnego importu", href: "/raport" } },
     ]);
-    expect(container.querySelectorAll("a")).toHaveLength(2);
-    expect(getByRole("link", { name: "Kliknij" }).getAttribute("href")).toBe("#");
-    expect(getByRole("link", { name: "Duch" }).getAttribute("href")).toBe("#");
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(getByRole("link", { name: "Z dawnego importu" }).getAttribute("href")).toBe("/raport");
+    expect(container.textContent).toContain("Kliknij");
+    expect(container.textContent).toContain("Duch");
   });
 
   it("odstęp przycina wysokość do 4-400 px i jest ukryty przed czytnikami", () => {

@@ -56,12 +56,12 @@ export function LangReelSwitcher({ label, className }: { label: string; classNam
       aria-label={`${label}: ${current.toUpperCase()} ${target.toUpperCase()}`}
       title={`${label}: ${target.toUpperCase()}`}
       className={cn(
-        "lang-switch shrink-0 rounded-[6px] bg-[#f4f4f2] p-[2px] dark:bg-[#27272a]",
+        "lang-switch shrink-0 rounded-[6px] bg-[#f4f4f2] dark:bg-[#27272a]",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--brand,#2563eb)]",
         className,
       )}
     >
-      <span className="lang-switch__window block w-14 rounded-[4px]">
+      <span className="lang-switch__window block w-14 rounded-[6px]">
         <span className="lang-switch__track">
           {[current, target].map((lang, i) => (
             <span

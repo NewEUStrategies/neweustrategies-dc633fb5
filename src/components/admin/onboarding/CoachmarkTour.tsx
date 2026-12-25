@@ -123,12 +123,16 @@ export function CoachmarkTour({ controller }: { controller: TourController }) {
     };
   }, [active]);
 
-  // Nakładka zasłania stronę, więc fokus nie może wyjść pod szybę.
+  // Nakładka zasłania stronę, więc fokus nie może wyjść pod szybę. Wyjątek:
+  // otwarte okno (edytor treści widgetu) ma własną pułapkę fokusu. Dwie naraz
+  // odbierają go sobie w nieskończonej pętli, więc ustępuje przewodnik.
   useEffect(() => {
     if (!active) return;
     const keepInside = (event: FocusEvent) => {
       const card = cardRef.current;
-      if (card && event.target instanceof Node && !card.contains(event.target)) card.focus();
+      if (!card || !(event.target instanceof Element) || card.contains(event.target)) return;
+      if (event.target.closest('[role="dialog"], [role="alertdialog"]')) return;
+      card.focus();
     };
     document.addEventListener("focusin", keepInside);
     return () => document.removeEventListener("focusin", keepInside);

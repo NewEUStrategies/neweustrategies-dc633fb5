@@ -97,8 +97,9 @@ describe("FieldBox - stan błędu i dodatki", () => {
       />,
     );
     const pole = screen.getByLabelText("Hasło");
-    expect(pole.className).toBe("input pr-11");
     expect(pole.parentElement?.className).toBe("input-group min-w-0 col-span-2");
+    // Miejsce na przycisk dostają i tekst, i etykieta (reguły `.input-group` w styles.css).
+    expect(pole.parentElement?.style.getPropertyValue("--field-end")).toBe("2.75rem");
     fireEvent.click(screen.getByRole("button", { name: "Pokaż" }));
     expect(onClick).toHaveBeenCalledOnce();
   });

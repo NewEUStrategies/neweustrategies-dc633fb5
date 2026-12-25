@@ -123,7 +123,6 @@ export function InvoiceLedgerCard() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="rounded-md"
                           disabled={busyId === doc.id}
                           onClick={() => void download(doc.id)}
                         >

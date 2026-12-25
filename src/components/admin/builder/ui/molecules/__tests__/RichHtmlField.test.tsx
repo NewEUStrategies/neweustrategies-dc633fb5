@@ -17,7 +17,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import { RichHtmlField } from "../RichHtmlField";
+
+vi.mock("@/lib/builder/editFieldLink", () => ({ editFieldLink: vi.fn(async () => false) }));
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -103,30 +106,13 @@ describe("RichHtmlField - pasek narzędzi", () => {
   });
 });
 
-describe("RichHtmlField - wstawianie linku", () => {
-  /** happy-dom nie ma `window.prompt` - podstawiamy atrapę okna dialogowego. */
-  function stubPrompt(answer: string | null): ReturnType<typeof vi.fn> {
-    const prompt = vi.fn(() => answer);
-    vi.stubGlobal("prompt", prompt);
-    return prompt;
-  }
-
-  it("pyta o adres i wstawia link", () => {
-    const prompt = stubPrompt("https://neweu.test");
-    renderField("<p>tekst</p>");
-    fireEvent.click(screen.getByLabelText(rf("insertLink")));
-    expect(prompt).toHaveBeenCalledWith(rf("urlPrompt"), "https://");
-    expect(execCommand).toHaveBeenCalledWith("createLink", false, "https://neweu.test");
-  });
-
-  it.each([
-    ["anulowanie okna", null],
-    ["puste pole", ""],
-  ])("nie wstawia linku przy: %s", (_label, answer) => {
-    stubPrompt(answer);
-    renderField("<p>tekst</p>");
-    fireEvent.click(screen.getByLabelText(rf("insertLink")));
-    expect(execCommand).not.toHaveBeenCalledWith("createLink", false, expect.anything());
+describe("RichHtmlField - link", () => {
+  it("wspólne okno linku dostaje to pole, a zmiana trafia do zapisu", async () => {
+    vi.mocked(editFieldLink).mockResolvedValue(true);
+    const { onChange, editable } = renderField("<p>tekst</p>");
+    fireEvent.click(screen.getByLabelText(rf("link")));
+    expect(editFieldLink).toHaveBeenCalledWith(editable(), expect.any(Function));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("<p>tekst</p>"));
   });
 });
 
@@ -215,14 +201,38 @@ describe("RichHtmlField - synchronizacja wartości", () => {
     const { onChange, editable } = renderField("<p>a</p>");
     const el = editable();
     // Dwukrotne kliknięcie „lista punktowana” w przeglądarce robi skorupę
-    // `<ul><li><ul><li>…`. Pole naprawia ją JESZCZE W DOM-ie, żeby to, co
-    // redaktor widzi, było tym, co zapisane - inaczej kanwa i strona
-    // pokazywałyby dwa różne wcięcia.
+    // `<ul><li><ul><li>…`. Zapis dostaje listę naprawioną od razu, a pole po
+    // wyjściu z niego, żeby kanwa i strona nie miały dwóch różnych wcięć.
+    el.focus();
     el.innerHTML = "<ul><li><ul><li>Punkt</li></ul></li></ul>";
     fireEvent.input(el);
-    const saved = onChange.mock.calls.at(-1)?.[0] ?? "";
-    expect(saved).toBe("<ul><li>Punkt</li></ul>");
+    expect(onChange).toHaveBeenLastCalledWith("<ul><li>Punkt</li></ul>");
+    el.blur();
     expect(el.innerHTML).toBe("<ul><li>Punkt</li></ul>");
+  });
+
+  it("Enter w liście zostawia nowy, jeszcze pusty punkt", () => {
+    const { onChange, editable } = renderField("<ul><li>Pierwszy</li></ul>");
+    const el = editable();
+    el.focus();
+    el.innerHTML = "<ul><li>Pierwszy</li><li><br></li></ul>";
+    const added = el.querySelectorAll("li")[1];
+    fireEvent.input(el);
+    // Ten sam węzeł, nie jego kopia: w nim stoi karetka.
+    expect(el.querySelectorAll("li")[1]).toBe(added);
+    expect(onChange).toHaveBeenLastCalledWith("<ul><li>Pierwszy</li></ul>");
+    el.blur();
+    expect(el.querySelectorAll("li")).toHaveLength(1);
+  });
+
+  it("treść niedozwolona znika z pola już w trakcie pisania", () => {
+    const { onChange, editable } = renderField("<p>a</p>");
+    const el = editable();
+    el.focus();
+    el.innerHTML = '<p>a</p><img src="x" onerror="alert(1)">';
+    fireEvent.input(el);
+    expect(el.innerHTML).not.toContain("onerror");
+    expect(onChange.mock.lastCall?.[0]).not.toContain("onerror");
   });
 
   it("pole bez etykiety renderuje się bez nazwy", () => {
@@ -261,89 +271,17 @@ describe("RichHtmlField - synchronizacja wartości", () => {
   });
 });
 
-describe("RichHtmlField - rozmiar czcionki zaznaczenia", () => {
-  const sizeSelect = () => screen.getByLabelText(rf("fontSize")) as HTMLSelectElement;
-
-  it("oferuje reset i skalę rozmiarów", () => {
-    renderField();
-    const values = Array.from(sizeSelect().querySelectorAll("option")).map((o) => o.value);
-    expect(values[0]).toBe("");
-    expect(values).toContain("16px");
-    expect(values).toHaveLength(12);
-  });
-
-  it("bez zaznaczenia nic nie robi", () => {
-    const { onChange } = renderField("<p>Ala ma kota</p>");
-    window.getSelection()?.removeAllRanges();
-    fireEvent.change(sizeSelect(), { target: { value: "24px" } });
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("zaznaczenie puste (sama karetka) nic nie zmienia", () => {
-    const { onChange, editable } = renderField("<p>Ala ma kota</p>");
-    const el = editable();
-    const range = document.createRange();
-    const text = el.textContent ?? "";
-    range.setStart(el, 0);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    expect(text.length).toBeGreaterThan(0);
-    fireEvent.change(sizeSelect(), { target: { value: "24px" } });
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  /** Zaznacza całą treść pola - warunek wstępny działania rozmiaru czcionki. */
-  function selectAll(el: HTMLElement): void {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-  }
-
-  it("owija zaznaczenie w rozmiar czcionki", async () => {
-    const { onChange, editable } = renderField("<p>Ala ma kota</p>");
-    selectAll(editable());
-    fireEvent.change(sizeSelect(), { target: { value: "24px" } });
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain("font-size: 24px");
-  });
-
-  it.each([
-    ["sam rozmiar", 'style="font-size: 24px"', false],
-    ["rozmiar obok innej właściwości", 'style="font-size: 24px; color: red"', true],
-  ])("reset rozmiaru zdejmuje zagnieżdżone rozmiary: %s", async (_label, style, keepsStyle) => {
-    const { onChange, editable } = renderField(`<p><span ${style}>Ala ma kota</span></p>`);
-    selectAll(editable());
-    fireEvent.change(sizeSelect(), { target: { value: "" } });
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    const html = onChange.mock.calls.at(-1)?.[0] ?? "";
-    // Reset musi ZDJĄĆ rozmiary ze środka zaznaczenia, a nie tylko przestać
-    // dokładać nowy - inaczej „domyślnie” nic nie zmienia. Pozostałe
-    // właściwości stylu zostają nietknięte.
-    expect(html).not.toContain("font-size");
-    expect(html.includes("color")).toBe(keepsStyle);
-  });
-
+describe("RichHtmlField - pasek", () => {
   it("naciśnięcie na pasku nie zabiera fokusu polu", () => {
     renderField("<p>tekst</p>");
-    const boldEvent = fireEvent.mouseDown(screen.getByLabelText(rf("bold")));
-    const sizeEvent = fireEvent.mouseDown(sizeSelect());
     // `preventDefault` na `mousedown` to jedyny sposób, żeby klik w pasek nie
     // zgubił zaznaczenia w polu - bez tego pogrubienie nie miałoby na czym
     // zadziałać. `fireEvent` zwraca false, gdy zdarzenie zostało anulowane.
-    expect(boldEvent).toBe(false);
-    expect(sizeEvent).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByLabelText(rf("bold")))).toBe(false);
   });
 
-  it("po wyborze lista wraca na pozycję pierwszą", () => {
-    renderField("<p>Ala ma kota</p>");
-    const select = sizeSelect();
-    fireEvent.change(select, { target: { value: "24px" } });
-    // Lista jest przyciskiem akcji, nie stanem - musi wracać do „domyślnie”,
-    // inaczej pokazuje rozmiar, którego zaznaczenie już nie ma.
-    expect(select.selectedIndex).toBe(0);
+  it("nie oferuje rozmiaru czcionki, którego strona nie pokazuje", () => {
+    renderField("<p>tekst</p>");
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 });

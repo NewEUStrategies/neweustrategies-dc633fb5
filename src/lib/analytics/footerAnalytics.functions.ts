@@ -3,7 +3,7 @@
 //
 // Liczy je baza (`admin_footer_analytics`): bramka admina i najemca z sesji,
 // tylko cztery zdarzenia stopki, całe okno. Na bazie sprzed migracji
-// 20261224110200 handler liczy w pamięci: `COUNT(*)` (prawdziwy rozmiar okna do
+// 20261225110200 handler liczy w pamięci: `COUNT(*)` (prawdziwy rozmiar okna do
 // `totals.total`) i najnowsze `SAMPLE_CAP` wierszy do rozbić. Rozjazd między
 // jednym a drugim jest jawny przez `sampled` i `capped` - panel musi odróżnić
 // „tyle było" od „tyle zmierzyłem".

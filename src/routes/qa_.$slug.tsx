@@ -420,7 +420,7 @@ function QaDetail() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {q.is_priority && (
-                      <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                      <span className="mb-1.5 inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         {t("community.qa.priorityBadge")}
                       </span>
@@ -433,7 +433,7 @@ function QaDetail() {
                     disabled={!user || voteM.isPending || q.my_vote}
                     aria-pressed={q.my_vote}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors disabled:opacity-60",
+                      "inline-flex shrink-0 items-center gap-1 rounded-[6px] border px-2 py-1 text-xs transition-colors disabled:opacity-60",
                       q.my_vote
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border hover:border-primary/60",

@@ -609,7 +609,7 @@ beforeEach(() => {
   h.toastInfo.mockReset();
   h.toastWarning.mockReset();
   // Domyślne, „szczęśliwe" odpowiedzi - każdy test nadpisuje to, co bada.
-  // Baza sprzed migracji 20261224101000: ekran liczy ten sam wynik z pełnej
+  // Baza sprzed migracji 20261225101000: ekran liczy ten sam wynik z pełnej
   // listy. Ścieżkę z bazy (strony, liczniki, odmowa) bada sekcja „katalog z bazy".
   setRpc("admin_users_directory", fail("could not find the function", "PGRST202"));
   setRpc("admin_list_users", ok([userRow()]));

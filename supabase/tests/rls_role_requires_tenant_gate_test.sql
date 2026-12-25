@@ -4,7 +4,7 @@
 -- is_super_admin() i has_role() liczą ją w najemcy WOŁAJĄCEGO. Polityka
 --   (tenant_id = current_tenant_id() AND <rola>) OR is_super_admin()
 -- wpuszcza więc super administratora każdego najemcy do wierszy wszystkich pozostałych.
--- Dziewięć takich polityk oddawało leady CRM obcym najemcom (20261224100000). Zapis wygląda
+-- Dziewięć takich polityk oddawało leady CRM obcym najemcom (20261225100000). Zapis wygląda
 -- niewinnie, a panel Lovable odtwarza go z automatu, dlatego pilnuje go test, nie komentarz.
 --
 -- Jak. Test czyta KATALOG (pg_policies), czyli stan po całym łańcuchu migracji razem

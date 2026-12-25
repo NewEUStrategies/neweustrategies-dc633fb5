@@ -37,7 +37,7 @@ export function ArchiveHeader({
   // `HeroBackground` rysuje się jako `absolute -z-10`, a samo `relative
   // overflow-hidden` kontekstu nie tworzy - ujemne warstwy schodziły więc do
   // najbliższego kontekstu przodka i malowały się POD nieprzezroczystym
-  // `bg-background` (w układzie ciemnym `bg-neutral-950`) wrappera wariantu.
+  // `bg-background` (w układzie ciemnym prawie czarnym) wrappera wariantu.
   // SKUTEK: zdjęcie, gradient, siatka i wzór były niewidoczne w pięciu z sześciu
   // układów na desktopie, we wszystkich na telefonie i w podglądzie panelu
   // (widać je było tylko w Bento, bo tam `lg:sticky` przypadkiem tworzy

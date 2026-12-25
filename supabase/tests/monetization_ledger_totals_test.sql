@@ -1,5 +1,5 @@
 -- pgTAP: rejestr monetyzacji i zamówienia biletowe liczone z całej tabeli
--- (migracja 20261224103600).
+-- (migracja 20261225103600).
 --
 -- CO PRZYPINA:
 --   * kafle liczą wszystkie wiersze, nie wczytaną stronę (> 200 wpłat);

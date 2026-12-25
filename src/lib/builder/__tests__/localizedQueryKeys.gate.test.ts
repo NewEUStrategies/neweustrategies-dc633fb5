@@ -35,7 +35,7 @@ import { postListQueryOptions } from "@/lib/builder/postListQuery";
 import { sliderPostsQueryOptions } from "@/lib/builder/sliderPostsQuery";
 import { newsTickerQueryOptions } from "@/lib/builder/newsTickerQuery";
 import { eventsListQueryOptions } from "@/lib/builder/eventsQuery";
-import { speakersQueryOptions } from "@/lib/builder/speakersQuery";
+import { speakersQueryOptions, speakersWidgetQueryOptions } from "@/lib/builder/speakersQuery";
 import { postRefQueryOptions } from "@/lib/builder/contentRefs";
 import { ratedListQueryOptions } from "@/lib/builder/ratedListQuery";
 
@@ -78,6 +78,11 @@ const LANG_AWARE_FACTORIES: ReadonlyArray<{
     name: "speakersQueryOptions",
     module: "speakersQuery.ts",
     call: (lang) => speakersQueryOptions({ source: "directory", limit: 6 }, lang).queryKey,
+  },
+  {
+    name: "speakersWidgetQueryOptions",
+    module: "speakersQuery.ts",
+    call: (lang) => speakersWidgetQueryOptions({ source: "event", eventId: "e" }, lang).queryKey,
   },
   {
     name: "postRefQueryOptions",

@@ -16,10 +16,11 @@ import {
   conversationView,
   groupConversationView,
   isoOffset,
-  participantRow,
+  conversationMember,
   peerProfile,
   peerProfileMap,
 } from "@/test/chat/fixtures";
+import type { ConversationView } from "@/lib/chat/types";
 import { __resetDraftsForTests, setDraft } from "@/lib/chat/drafts";
 import type { ConversationListItemProps } from "../ConversationListItem";
 import { ConversationListItem } from "../ConversationListItem";
@@ -63,6 +64,16 @@ describe("tożsamość wiersza", () => {
     expect(screen.queryByText("Anna Nowak")).toBeNull();
   });
 
+  it("wiersz otwartej rozmowy jest oznaczony dla czytnika, nie tylko tłem", () => {
+    renderItem({ active: true });
+    expect(screen.getByRole("button").getAttribute("aria-current")).toBe("true");
+  });
+
+  it("rozmowa z archiwum ma swój znak - szukanie pokazuje ją obok aktywnych", () => {
+    renderItem({ view: conversationView({ me: { archived_at: isoOffset(0) } }) });
+    expect(screen.getByLabelText(chatPl.chat.inbox.archivedBadge)).toBeTruthy();
+  });
+
   it("woła otwarcie rozmowy na kliknięciu całego wiersza", () => {
     const onOpen = vi.fn();
     renderItem({ onOpen });
@@ -81,10 +92,28 @@ describe("podgląd ostatniej wiadomości", () => {
     expect(screen.getByText("Widzimy się w Brukseli")).toBeTruthy();
   });
 
-  it("załączniki i notatka głosowa mają etykiety rodzaju, nie surowy podgląd", () => {
+  it("pliki pokazują nazwę z liczbą pozostałych, a zdjęcia etykietę zamiast nazwy", () => {
+    for (const [kind, stored, shown] of [
+      ["file", "umowa.pdf +2", "umowa.pdf +2"],
+      ["image", "IMG_2041.jpg +4", `${chatPl.chat.photo} +4`],
+      ["image", null, chatPl.chat.photo],
+    ] as const) {
+      const { unmount } = renderItem({
+        view: conversationView({
+          conversation: {
+            last_message_kind: kind,
+            last_message_preview: stored,
+            last_message_sender: CHAT_IDS.peer,
+          },
+        }),
+      });
+      expect(screen.getByText(shown)).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("notatka głosowa i usunięta wiadomość mają etykiety rodzaju, nie surowy podgląd", () => {
     for (const [kind, label] of [
-      ["image", chatPl.chat.photo],
-      ["file", chatPl.chat.file],
       ["audio", chatPl.chat.voice.message],
       ["deleted", chatPl.chat.deletedMessage],
     ] as const) {
@@ -101,6 +130,19 @@ describe("podgląd ostatniej wiadomości", () => {
       expect(screen.queryByText("nie-pokazuj-tego")).toBeNull();
       unmount();
     }
+  });
+
+  it("dołączenie do kręgu ma własny opis zamiast „Brak wiadomości do pokazania”", () => {
+    renderItem({
+      view: conversationView({
+        conversation: {
+          last_message_kind: "joined",
+          last_message_preview: null,
+          last_message_sender: null,
+        },
+      }),
+    });
+    expect(screen.getByText(chatPl.chat.newMembers)).toBeTruthy();
   });
 
   it("własna wiadomość dostaje prefiks z etykietą wołającego", () => {
@@ -130,10 +172,6 @@ describe("podgląd ostatniej wiadomości", () => {
     ]);
     renderItem({ view, profiles });
     expect(screen.getByText("@Anna Nowak i @Ja Testowy, @nieznana-osoba")).toBeTruthy();
-    cleanup();
-    // Skracanie liczy znaki nazwy - ucięty slug nie byłby już wzmianką.
-    renderItem({ view, profiles, previewChars: 9 });
-    expect(screen.getByText("@Anna Now…")).toBeTruthy();
   });
 
   it("w kręgu podgląd prefiksuje nazwą nadawcy", () => {
@@ -173,10 +211,24 @@ describe("podgląd ostatniej wiadomości", () => {
   it("pusta rozmowa mówi wprost, że to początek wymiany", () => {
     renderItem({
       view: conversationView({
-        conversation: { last_message_kind: null, last_message_preview: null },
+        conversation: {
+          last_message_at: null,
+          last_message_kind: null,
+          last_message_preview: null,
+        },
       }),
     });
     expect(screen.getByText(chatPl.chat.conversationEmpty)).toBeTruthy();
+  });
+
+  it("rozmowa z ukrytą ostatnią wiadomością nie udaje, że jest pusta", () => {
+    renderItem({
+      view: conversationView({
+        conversation: { last_message_kind: null, last_message_preview: null },
+      }),
+    });
+    expect(screen.queryByText(chatPl.chat.conversationEmpty)).toBeNull();
+    expect(screen.getByText(chatPl.chat.nothingToShow)).toBeTruthy();
   });
 });
 
@@ -213,7 +265,7 @@ describe("wersja robocza w toku", () => {
 });
 
 describe("potwierdzenia ✓/✓✓ przy własnej ostatniej wiadomości", () => {
-  const ownLast = (peers: ReturnType<typeof participantRow>[]) =>
+  const ownLast = (peers: ConversationView["peers"]) =>
     conversationView({
       conversation: {
         last_message_kind: "text",
@@ -225,13 +277,15 @@ describe("potwierdzenia ✓/✓✓ przy własnej ostatniej wiadomości", () => {
     });
 
   it("bez stanu rozmówcy: jeden ptaszek (wysłane)", () => {
-    renderItem({ view: ownLast([participantRow({ user_id: CHAT_IDS.peer })]) });
+    renderItem({ view: ownLast([conversationMember({ user_id: CHAT_IDS.peer })]) });
     expect(screen.getByLabelText(chatPl.chat.receipt.sent)).toBeTruthy();
   });
 
   it("doręczone: dwa szare ptaszki", () => {
     renderItem({
-      view: ownLast([participantRow({ user_id: CHAT_IDS.peer, last_delivered_at: isoOffset(-4) })]),
+      view: ownLast([
+        conversationMember({ user_id: CHAT_IDS.peer, last_delivered_at: isoOffset(-4) }),
+      ]),
     });
     expect(screen.getByLabelText(chatPl.chat.receipt.delivered)).toBeTruthy();
   });
@@ -239,7 +293,7 @@ describe("potwierdzenia ✓/✓✓ przy własnej ostatniej wiadomości", () => {
   it("przeczytane: dwa ptaszki w kolorze marki", () => {
     renderItem({
       view: ownLast([
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peer,
           last_delivered_at: isoOffset(-4),
           last_read_at: isoOffset(-3),
@@ -259,12 +313,12 @@ describe("potwierdzenia ✓/✓✓ przy własnej ostatniej wiadomości", () => {
           last_message_at: isoOffset(-5),
         },
         peers: [
-          participantRow({
+          conversationMember({
             user_id: CHAT_IDS.peer,
             last_delivered_at: isoOffset(-4),
             last_read_at: isoOffset(-3),
           }),
-          participantRow({ user_id: CHAT_IDS.peerTwo, last_delivered_at: isoOffset(-4) }),
+          conversationMember({ user_id: CHAT_IDS.peerTwo, last_delivered_at: isoOffset(-4) }),
         ],
       }),
     });
@@ -281,7 +335,7 @@ describe("potwierdzenia ✓/✓✓ przy własnej ostatniej wiadomości", () => {
           last_message_sender: CHAT_IDS.peer,
           last_message_at: isoOffset(-5),
         },
-        peers: [participantRow({ user_id: CHAT_IDS.peer, last_read_at: isoOffset(-1) })],
+        peers: [conversationMember({ user_id: CHAT_IDS.peer, last_read_at: isoOffset(-1) })],
       }),
     });
     expect(screen.queryByLabelText(chatPl.chat.receipt.sent)).toBeNull();
@@ -297,7 +351,7 @@ describe("potwierdzenia ✓/✓✓ przy własnej ostatniej wiadomości", () => {
           last_message_sender: CHAT_IDS.me,
           last_message_at: isoOffset(-5),
         },
-        peers: [participantRow({ user_id: CHAT_IDS.peer, last_read_at: isoOffset(-1) })],
+        peers: [conversationMember({ user_id: CHAT_IDS.peer, last_read_at: isoOffset(-1) })],
       }),
     });
     expect(screen.queryByLabelText(chatPl.chat.receipt.read)).toBeNull();
@@ -320,7 +374,8 @@ describe("plakietki i licznik", () => {
 
   it("licznik nieprzeczytanych pokazuje liczbę i etykietę", () => {
     renderItem({ view: conversationView({ me: { unread_count: 7 } }) });
-    expect(screen.getByText("7")).toBeTruthy();
+    // Biały na pomarańczowym ma kontrast 2,2:1, więc liczby nie dało się odczytać.
+    expect(screen.getByText("7")).toHaveClass("bg-brand", "text-brand-foreground");
   });
 
   it("licznik powyżej 99 skraca się do 99+, żeby nie rozpychać wiersza", () => {

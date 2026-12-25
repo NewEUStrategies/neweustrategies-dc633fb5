@@ -26,7 +26,9 @@ import { useMyInterests } from "@/hooks/useInterests";
 import { TopicsDroplist, useInterestGroups } from "@/components/interests/TopicsDroplist";
 import { useNewsletterFieldLabelsFrom } from "@/lib/newsletter/newsletterFieldLabels";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
+import { surfaceInkCss, themedCss } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
+import { BOX_PADDING, tileGrid } from "@/lib/content-model/tileGrid";
 import {
   CustomFieldsRenderer,
   parseCustomFields,
@@ -50,6 +52,11 @@ ensureInterestsI18n();
 export const MARKETING_CONSENT_KEY = "marketing_email";
 export const MARKETING_CONSENT_VERSION =
   getConsentDefinition(MARKETING_CONSENT_KEY)?.version ?? "1.0";
+
+/** Najwęższe pole formularza obok drugiego. */
+const FIELD_MIN = 160;
+/** Element na cały wiersz siatki, bez względu na to, ile kolumn się w niej zmieściło. */
+const FULL_ROW: CSSProperties = { gridColumn: "1 / -1" };
 
 export interface JoinUsFormProps {
   variant?: "card" | "split" | "inline" | "split-image";
@@ -112,10 +119,10 @@ export interface JoinUsFormProps {
   showCountry?: boolean;
 
   // Per-field "wymagane" toggles - kontrolowane w builderze, egzekwowane
-  // dodatkowo po stronie serwera przez enforce_form_field_policy().
+  // dodatkowo po stronie serwera przez enforce_form_field_policy(). Adres
+  // e-mail nie ma przełącznika: bez niego nie ma zapisu na newsletter.
   requireFirstName?: boolean;
   requireLastName?: boolean;
-  requireEmail?: boolean;
   requirePosition?: boolean;
   requireLinkedin?: boolean;
   requirePhone?: boolean;
@@ -208,7 +215,6 @@ export function JoinUsForm({
   showCountry = false,
   requireFirstName = false,
   requireLastName = false,
-  requireEmail = true,
   requirePosition = false,
   requireLinkedin = false,
   requirePhone = false,
@@ -332,7 +338,7 @@ export function JoinUsForm({
   const requiredMap: Record<string, boolean> = {
     firstName: showFirstName && requireFirstName,
     lastName: showLastName && requireLastName,
-    email: requireEmail,
+    email: true,
     position: showPosition && requirePosition,
     linkedin: showLinkedin && requireLinkedin,
     phone: showPhone && requirePhone,
@@ -371,7 +377,7 @@ export function JoinUsForm({
     setErrMsg(null);
 
     const trimmed = email.trim().toLowerCase();
-    if (requireEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setErrMsg(t("joinUs.errorEmail"));
       setState("err");
       return;
@@ -434,7 +440,7 @@ export function JoinUsForm({
       const custom: Record<string, string> = {};
       for (const f of cfList) {
         const v = (customValues[f.id] ?? "").trim();
-        if (v) custom[f.id] = v.slice(0, 500);
+        if (v) custom[f.id] = v;
       }
 
       // Interests picked in the widget go to CRM as grouped custom fields.
@@ -602,9 +608,6 @@ export function JoinUsForm({
   const phCompany = fieldLabels.label("company", companyPlaceholder);
   const phCountry = fieldLabels.label("country", countryPlaceholder);
 
-  // Kontener: domyślnie `bg-card` (global colors); gdy operator ustawi
-  // `bgLight`/`bgDark` (w tym "transparent") - drop `bg-card` i użyj CSS
-  // vars ze scoped <style> poniżej.
   // Kontener: domyślnie tło przezroczyste (formularz "siedzi" na tle strony /
   // sekcji). Operator może w każdej chwili nadpisać `bgLight` / `bgDark`
   // (np. `var(--card)` żeby wrócić do global colors, dowolny hex, gradient).
@@ -613,10 +616,10 @@ export function JoinUsForm({
     (variant === "inline"
       ? "border-t border-b border-border py-6"
       : variant === "split"
-        ? `grid gap-6 rounded-xl border border-border ${bgClass} p-6 sm:p-8 md:grid-cols-2`
+        ? `grid gap-6 rounded-xl border border-border ${bgClass}`
         : variant === "split-image"
-          ? `grid gap-0 overflow-hidden rounded-xl border border-border ${bgClass} md:grid-cols-2`
-          : `rounded-xl border border-border ${bgClass} p-6 sm:p-8`) +
+          ? `grid gap-0 overflow-hidden rounded-xl border border-border ${bgClass}`
+          : `rounded-xl border border-border ${bgClass}`) +
     ` join-us-shell join-us-shell--${variant}`;
 
   // Rozmiar zgód z CMS nie schodzi poniżej progu czytelności (RODO art. 7
@@ -636,10 +639,26 @@ export function JoinUsForm({
     consentSize: consentPx,
     iconSize,
   });
+  // Puste tło jasne zostaje przezroczyste, a puste ciemne jest takie jak jasne.
+  const light = bgLight || "transparent";
+  const dark = bgDark || light;
+  const shell = `[data-jus-id="${jusId}"]`;
   const bgCss = hasCustomBg
-    ? `[data-jus-id="${jusId}"]{background:${bgLight || "var(--card)"} !important;}` +
-      `.dark [data-jus-id="${jusId}"]{background:${bgDark || bgLight || "var(--card)"} !important;}`
+    ? themedCss(shell, `background:${light} !important;`, `background:${dark} !important;`) +
+      surfaceInkCss(shell, light, dark)
     : "";
+  const shellProps = {
+    "data-jus-id": jusId,
+    "data-own-color": hasCustomBg ? "" : undefined,
+    style: variant === "card" || variant === "split" ? { padding: BOX_PADDING } : undefined,
+  };
+  /** Tekst i formularz obok siebie, dopóki każdej kolumnie zostaje 240 px. */
+  const halves = tileGrid(2, 240);
+  const splitProps = {
+    ...shellProps,
+    ...halves,
+    style: { ...halves.style, ...shellProps.style },
+  };
   const bgStyleTag = bgCss || sizeCss ? <style>{bgCss + sizeCss}</style> : null;
 
   // Nagłówek musi mieć id UNIKALNE w dokumencie - dwa widgety "Dołącz do nas"
@@ -685,7 +704,7 @@ export function JoinUsForm({
 
   if (state === "ok") {
     return (
-      <section data-jus-id={jusId} className={cn(containerCls, className)} aria-live="polite">
+      <section {...shellProps} className={cn(containerCls, className)} aria-live="polite">
         {bgStyleTag}
         <div className="flex items-center gap-3 text-foreground">
           <Check
@@ -700,8 +719,7 @@ export function JoinUsForm({
     );
   }
 
-  const inputCls =
-    "h-10 px-3 rounded border border-border bg-background font-sans leading-none w-full";
+  const inputCls = "px-3 rounded border border-border bg-background font-sans leading-none w-full";
   const inputStyle = placeholderSize
     ? ({ fontSize: `${placeholderSize}px` } satisfies CSSProperties)
     : ({ fontSize: "14px" } satisfies CSSProperties);
@@ -723,10 +741,10 @@ export function JoinUsForm({
       <FloatingInput
         key="email"
         type="email"
-        required={requireEmail}
+        required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        label={withMark(phEmail, requireEmail)}
+        label={withMark(phEmail, true)}
         maxLength={254}
         style={inputStyle}
         data-edit-target="placeholderSize"
@@ -822,7 +840,10 @@ export function JoinUsForm({
   const form = (
     <form onSubmit={submit} className="space-y-3" noValidate>
       {useSplitName ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div
+          className="grid gap-2"
+          {...tileGrid(Number(showFirstName) + Number(showLastName), FIELD_MIN)}
+        >
           {showFirstName && (
             <FloatingInput
               type="text"
@@ -853,7 +874,7 @@ export function JoinUsForm({
           )}
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2" {...tileGrid(2, FIELD_MIN)}>
           <FloatingInput
             type="text"
             value={name}
@@ -867,10 +888,10 @@ export function JoinUsForm({
           />
           <FloatingInput
             type="email"
-            required={requireEmail}
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            label={withMark(phEmail, requireEmail)}
+            label={withMark(phEmail, true)}
             maxLength={254}
             style={inputStyle}
             data-edit-target="placeholderSize"
@@ -881,11 +902,11 @@ export function JoinUsForm({
       )}
 
       {extraFields.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2" {...tileGrid(2, FIELD_MIN)}>
           {extraFields.map((el, i) => {
             const isLastOdd = i === extraFields.length - 1 && extraFields.length % 2 === 1;
             return isLastOdd ? (
-              <div key={`wrap-${i}`} className="sm:col-span-2">
+              <div key={`wrap-${i}`} style={FULL_ROW}>
                 {el}
               </div>
             ) : (
@@ -926,14 +947,15 @@ export function JoinUsForm({
       )}
 
       {/* Zgody i przycisk w jednym rzędzie - kolumna zgód wyśrodkowana
-          w pionie względem wysokości przycisku (na mobile układ kolumnowy).
+          w pionie względem wysokości przycisku; w wąskim miejscu przycisk
+          schodzi pod zgody i zajmuje cały wiersz.
           Atom stoi OBOK etykiety (`htmlFor`), nie w niej: w formularzu Radix
           dokłada ukryty natywny checkbox, a `<label>` może mieć tylko jedną
           kontrolkę (Nu Html Checker). Rozmiar i `data-edit-target` niesie
           etykieta - to ona trzyma tekst, a globalna reguła `label` nie daje
           go odziedziczyć z wiersza. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <div className="flex min-w-0 flex-col gap-2" style={{ flex: "999 1 14rem" }}>
           <div className="flex items-center gap-2 font-sans leading-relaxed text-muted-foreground">
             <Checkbox
               id={consentId}
@@ -956,8 +978,7 @@ export function JoinUsForm({
         <SubscribeButton
           loading={state === "loading"}
           loadingLabel={btnLoading}
-          className="w-full sm:w-auto sm:shrink-0"
-          style={{ fontSize: buttonSize ? `${buttonSize}px` : undefined }}
+          style={{ flex: "1 1 auto", fontSize: buttonSize ? `${buttonSize}px` : undefined }}
           data-edit-target="buttonSize"
         >
           <UserPlus className="shrink-0" style={iconStyle} {...iconTargetProps} aria-hidden />
@@ -965,7 +986,11 @@ export function JoinUsForm({
         </SubscribeButton>
       </div>
 
-      {state === "err" && errMsg && <p className="text-xs text-destructive">{errMsg}</p>}
+      {state === "err" && errMsg && (
+        <p role="alert" className="text-xs text-destructive">
+          {errMsg}
+        </p>
+      )}
     </form>
   );
 
@@ -979,7 +1004,7 @@ export function JoinUsForm({
     newsletterDisabled && inBuilder ? (
       <p
         role="status"
-        className="mb-3 rounded border border-brand/60 bg-brand/10 px-2 py-1 text-[11px] font-medium text-brand-ink"
+        className="mb-3 rounded border border-brand/60 bg-brand/10 px-2 py-1 text-[11px] font-medium text-foreground"
       >
         Newsletter jest wyłączony w ustawieniach — ten widget nie wyświetla się na stronie.
       </p>
@@ -987,26 +1012,23 @@ export function JoinUsForm({
 
   if (variant === "split") {
     return (
-      <section
-        data-jus-id={jusId}
-        className={cn(containerCls, className)}
-        aria-labelledby={headingId}
-      >
+      <section {...splitProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
         {bgStyleTag}
-        {disabledNotice && <div className="md:col-span-2">{disabledNotice}</div>}
+        {disabledNotice && <div style={FULL_ROW}>{disabledNotice}</div>}
         <div>
           <h3
             id={headingId}
-            className={cn("font-display mb-2", !titleSize && "text-2xl")}
+            className={cn("font-display", !titleSize && "text-2xl")}
             style={titleStyle}
             data-edit-target="titleSize"
           >
             {heading}
           </h3>
           <p
-            className="font-sans text-muted-foreground mb-4"
+            className="font-sans text-muted-foreground mt-2 mb-4"
             style={descStyle}
             data-edit-target="descriptionSize"
+            data-typography-gap-target=""
           >
             {description}
           </p>
@@ -1032,13 +1054,13 @@ export function JoinUsForm({
       "linear-gradient(135deg, color-mix(in oklab, var(--color-brand, #2563eb) 90%, transparent) 0%, color-mix(in oklab, var(--color-brand, #2563eb) 40%, #141414) 100%)";
     const overlayAlpha = Math.min(100, Math.max(0, imageOverlay)) / 100;
     return (
-      <section
-        data-jus-id={jusId}
-        className={cn(containerCls, className)}
-        aria-labelledby={headingId}
-      >
+      <section {...splitProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
         {bgStyleTag}
-        {disabledNotice && <div className="md:col-span-2 p-4">{disabledNotice}</div>}
+        {disabledNotice && (
+          <div className="p-4" style={FULL_ROW}>
+            {disabledNotice}
+          </div>
+        )}
         {/* Lewa kolumna: obraz + gradient fallback + overlay + kontent tekstowy.
             aspectRatio + object-fit + object-position pozwalają operatorowi
             CMS dopasować kadr do dowolnej kreacji (np. 16/9 dla banerów,
@@ -1078,24 +1100,31 @@ export function JoinUsForm({
               style={{ backgroundColor: `rgba(0,0,0,${overlayAlpha})` }}
             />
           )}
-          <div className="relative flex h-full flex-col justify-end gap-3 p-6 sm:p-8 text-white">
-            <h3
-              id={headingId}
-              className={cn("font-display drop-shadow-md", !titleSize && "text-2xl")}
-              style={titleStyle}
-              data-edit-target="titleSize"
-            >
-              {heading}
-            </h3>
-            {description && (
-              <p
-                className="font-sans text-white/90 drop-shadow"
-                style={descStyle}
-                data-edit-target="descriptionSize"
+          <div
+            data-own-color=""
+            className="relative flex h-full flex-col justify-end gap-3 text-white"
+            style={{ padding: BOX_PADDING }}
+          >
+            <div>
+              <h3
+                id={headingId}
+                className={cn("font-display drop-shadow-md", !titleSize && "text-2xl")}
+                style={titleStyle}
+                data-edit-target="titleSize"
               >
-                {description}
-              </p>
-            )}
+                {heading}
+              </h3>
+              {description && (
+                <p
+                  className="font-sans text-white/90 drop-shadow mt-3"
+                  style={descStyle}
+                  data-edit-target="descriptionSize"
+                  data-typography-gap-target=""
+                >
+                  {description}
+                </p>
+              )}
+            </div>
             <ul
               className="join-us-perks flex flex-col gap-2 font-sans text-white/95"
               style={perkStyle}
@@ -1108,22 +1137,18 @@ export function JoinUsForm({
           </div>
         </div>
         {/* Prawa kolumna: formularz */}
-        <div className="p-6 sm:p-8">{form}</div>
+        <div style={{ padding: BOX_PADDING }}>{form}</div>
       </section>
     );
   }
 
   return (
-    <section
-      data-jus-id={jusId}
-      className={cn(containerCls, className)}
-      aria-labelledby={headingId}
-    >
+    <section {...shellProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
       {bgStyleTag}
       {disabledNotice}
       <h3
         id={headingId}
-        className={cn("font-display mb-2", !titleSize && "text-2xl")}
+        className={cn("font-display", !description && "mb-2", !titleSize && "text-2xl")}
         style={titleStyle}
         data-edit-target="titleSize"
       >
@@ -1131,9 +1156,10 @@ export function JoinUsForm({
       </h3>
       {description && (
         <p
-          className="font-sans text-muted-foreground mb-4"
+          className="font-sans text-muted-foreground mt-2 mb-4"
           style={descStyle}
           data-edit-target="descriptionSize"
+          data-typography-gap-target=""
         >
           {description}
         </p>

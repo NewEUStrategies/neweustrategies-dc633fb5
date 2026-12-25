@@ -40,7 +40,7 @@ export function MobileTopTools({ tools, onNavigate }: Props) {
               type="button"
               onClick={openSearch}
               aria-label={t("mobileDrawer.openSearch")}
-              className="inline-flex items-center justify-center h-10 w-10 rounded-md border border-border text-foreground hover:bg-muted transition shrink-0"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-[6px] border border-border text-foreground hover:bg-muted transition shrink-0"
             >
               <Search className="w-4 h-4" aria-hidden />
             </button>
@@ -53,7 +53,7 @@ export function MobileTopTools({ tools, onNavigate }: Props) {
               type="button"
               onClick={toggle}
               aria-label={t("mobileDrawer.toggleTheme")}
-              className="inline-flex items-center justify-center h-10 w-10 rounded-md border border-border text-foreground hover:bg-muted transition shrink-0"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-[6px] border border-border text-foreground hover:bg-muted transition shrink-0"
             >
               {theme === "dark" ? (
                 <Sun className="w-4 h-4" aria-hidden />

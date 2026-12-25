@@ -7,10 +7,13 @@
 // przy viewporcie), a do otwarcia pierwsza klatka przez fragment `#t=`
 // (iOS), chyba że jest plakat albo własny fragment adresu.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { act } from "@testing-library/react";
 import { useRef } from "react";
 import { renderToString } from "react-dom/server";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+
+import { parseCssRules } from "@/test/cssRules";
 
 import { __resetFirstInteractionForTests } from "../firstInteraction";
 import { __resetPostInteractionQueueForTests } from "../postInteractionQueue";
@@ -212,5 +215,23 @@ describe("wideo za bramką", () => {
     expect(play).toHaveBeenCalledOnce();
     act(() => notify([{ isIntersecting: false }]));
     expect(pause).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ograniczony ruch w systemie", () => {
+  it("zatrzymuje każdą pętlę: oznaczoną i pulsującą kropkę", () => {
+    const stopped = parseCssRules(readFileSync("src/styles.css", "utf8"))
+      .filter(
+        (rule) =>
+          rule.context.includes("@media (prefers-reduced-motion: reduce)") &&
+          rule.declarations.get("animation") === "none !important",
+      )
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => !selector.includes("::"));
+    const loop = document.createElement("span");
+    loop.setAttribute("data-motion-loop", "");
+    const ping = document.createElement("span");
+    ping.className = "animate-ping";
+    for (const el of [loop, ping]) expect(stopped.some((s) => el.matches(s))).toBe(true);
   });
 });

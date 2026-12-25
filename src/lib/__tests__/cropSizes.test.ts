@@ -521,6 +521,11 @@ describe("deleteCropSize", () => {
   });
 });
 
+it("rysunek zastępczy (data:) zostaje bez zmian - dopisane parametry psuły obraz", () => {
+  const placeholder = "data:image/svg+xml;utf8,%3Csvg%2F%3E";
+  expect(buildTransformedImageUrl(placeholder, { width: 192, height: 144 })).toBe(placeholder);
+});
+
 it("does not send vector logos to the raster transformation service", () => {
   const svg = OBJ.replace("cover.jpg", "logo.svg");
   expect(buildScaledImageUrl(svg, 768)).toBe(svg);

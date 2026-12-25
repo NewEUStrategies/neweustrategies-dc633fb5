@@ -359,15 +359,22 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
     );
   });
 
-  it("strzałka w dół z OSTATNIEJ opcji ZAWIJA na pierwszą", async () => {
+  it("strzałka w dół z OSTATNIEJ opcji ZAWIJA na pierwszą, a lista przewija się za nią", async () => {
     await openSuggest();
     await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2));
+    const [first, second] = screen.getAllByRole("option");
+    const list = first.closest("[data-search-results]")!;
+    list.getBoundingClientRect = () => new DOMRect(0, 100, 300, 50);
+    first.getBoundingClientRect = () => new DOMRect(0, 110 - list.scrollTop, 300, 40);
+    second.getBoundingClientRect = () => new DOMRect(0, 150 - list.scrollTop, 300, 40);
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
+    await waitFor(() => expect(list.scrollTop).toBe(40));
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
     await waitFor(() =>
       expect(phraseInput()).toHaveAttribute("aria-activedescendant", "search-suggest-opt-0"),
     );
+    expect(list.scrollTop).toBe(10);
   });
 
   it("STRZAŁKA W GÓRĘ z pozycji wyjściowej skacze na OSTATNIĄ opcję", async () => {
@@ -516,7 +523,7 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
 
   it("pod ZAKŁADKĄ kubełka strzałki chodzą WYŁĄCZNIE po widocznych wierszach", async () => {
     await openMixed();
-    fireEvent.mouseDown(suggestTab(/Tematyka/));
+    fireEvent.click(suggestTab(/Tematyka/));
     await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2));
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
     await waitFor(() =>
@@ -536,7 +543,7 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
 
   it("ENTER pod zakładką wybiera WIDOCZNĄ podpowiedź", async () => {
     const view = await openMixed();
-    fireEvent.mouseDown(suggestTab(/Tematyka/));
+    fireEvent.click(suggestTab(/Tematyka/));
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
     await act(async () => {
       fireEvent.keyDown(phraseInput(), { key: "Enter" });
@@ -551,7 +558,7 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
     await waitFor(() =>
       expect(phraseInput()).toHaveAttribute("aria-activedescendant", "search-suggest-opt-0"),
     );
-    fireEvent.mouseDown(suggestTab(/Tematyka/));
+    fireEvent.click(suggestTab(/Tematyka/));
     await waitFor(() => expect(phraseInput()).not.toHaveAttribute("aria-activedescendant"));
     await act(async () => {
       fireEvent.keyDown(phraseInput(), { key: "Enter" });
@@ -843,7 +850,7 @@ describe("/search - ostatnie wyszukiwania", () => {
     await mount("/search");
     fireEvent.focus(phraseInput());
     await waitFor(() => expect(screen.getByText("Ostatnie wyszukiwania")).toBeInTheDocument());
-    expect(screen.getByRole("option", { name: /polityka/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /polityka/ })).toBeInTheDocument();
   });
 
   it("klik w historię NIE GUBI filtrów - wiersz nawiguje raz, pod adres scalony", async () => {
@@ -860,7 +867,7 @@ describe("/search - ostatnie wyszukiwania", () => {
     cleanup();
     const view = await mount("/search?tab=titles&sort=newest");
     await waitFor(() => expect(screen.getByText("Ostatnie wyszukiwania")).toBeInTheDocument());
-    const row = screen.getByRole("option", { name: /polityka/ });
+    const row = screen.getByRole("link", { name: /polityka/ });
     expect(row).toHaveAttribute("href", "/search?q=polityka&sort=newest&tab=titles");
     await act(async () => {
       fireEvent.mouseDown(row, { button: 0 });

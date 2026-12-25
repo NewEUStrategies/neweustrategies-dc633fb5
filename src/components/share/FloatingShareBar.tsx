@@ -545,7 +545,7 @@ export function FloatingShareBar({
                 onClick={onPrintPdf}
                 aria-label={t("share.bar.printPdf")}
                 title={t("share.bar.printPdf")}
-                className="cms-widget-kicker inline-flex items-center justify-center gap-1.5 h-9 rounded-[5px] bg-brand text-brand-foreground font-semibold tracking-tight hover:opacity-90 active:scale-[0.98] transition shadow-sm"
+                className="cms-widget-kicker inline-flex items-center justify-center gap-1.5 h-9 rounded-[6px] bg-brand text-brand-foreground font-semibold tracking-tight hover:opacity-90 active:scale-[0.98] transition shadow-sm"
               >
                 <Printer
                   className="w-[14px] h-[14px] [&_*]:stroke-current"
@@ -665,7 +665,7 @@ export function FloatingShareBar({
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label={translate("common.close", { lng: lang })}
-              className="shrink-0 h-9 w-9 rounded-[5px] grid place-items-center text-muted-foreground hover:text-foreground hover:bg-muted transition"
+              className="shrink-0 h-9 w-9 rounded-[6px] grid place-items-center text-muted-foreground hover:text-foreground hover:bg-muted transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -779,7 +779,7 @@ export function FloatingShareBar({
                   onClick={onCopy}
                   aria-label={t("share.bar.copy")}
                   title={t("share.bar.copy")}
-                  className="inline-flex items-center justify-center h-11 rounded-[5px] border border-border/60 text-muted-foreground active:text-brand active:bg-muted transition"
+                  className="inline-flex items-center justify-center h-11 rounded-[6px] border border-border/60 text-muted-foreground active:text-brand active:bg-muted transition"
                 >
                   <Copy className="w-[17px] h-[17px]" />
                 </button>
@@ -805,7 +805,7 @@ export function FloatingShareBar({
                   onClick={onPrintPdf}
                   aria-label={t("share.bar.printPdf")}
                   title={t("share.bar.printPdf")}
-                  className="cms-widget-label inline-flex items-center justify-center gap-1.5 h-11 rounded-[5px] bg-brand text-brand-foreground font-semibold tracking-tight active:scale-[0.98] transition shadow-sm"
+                  className="cms-widget-label inline-flex items-center justify-center gap-1.5 h-11 rounded-[6px] bg-brand text-brand-foreground font-semibold tracking-tight active:scale-[0.98] transition shadow-sm"
                 >
                   <Printer className="w-[15px] h-[15px]" />
                   {t("share.bar.printPdf")}

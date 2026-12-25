@@ -146,13 +146,6 @@ export function teamGridRadius(content: WidgetContent): number {
   return Math.min(48, Math.max(0, Math.round(num(content, "radius", TEAM_GRID_DEFAULT_RADIUS))));
 }
 
-/** Klasa siatki dla liczby kolumn - literały, bo Tailwind skanuje źródło. */
-export function teamGridColumnsClass(columns: number): string {
-  if (columns === 2) return "sm:grid-cols-2";
-  if (columns === 4) return "sm:grid-cols-2 lg:grid-cols-4";
-  return "sm:grid-cols-2 lg:grid-cols-3";
-}
-
 /** Osoba gotowa do renderu - wszystko już zlokalizowane i odkażone. */
 export interface TeamGridMember {
   key: string;

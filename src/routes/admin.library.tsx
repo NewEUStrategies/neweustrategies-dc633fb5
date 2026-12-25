@@ -217,10 +217,10 @@ function AdminLibraryPage() {
                       {lang === "pl" ? r.title_pl : r.title_en}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span className="rounded bg-muted px-1.5 py-0.5">
+                      <span className="rounded-[6px] bg-muted px-1.5 py-0.5">
                         {categoryLabel(r.category, lang)}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
+                      <span className="inline-flex items-center gap-1 rounded-[6px] bg-muted px-1.5 py-0.5">
                         <Lock className="h-3 w-3" aria-hidden="true" />
                         {rankLabel(r.min_tier_rank)}
                       </span>
@@ -718,16 +718,10 @@ function EditResourceDialog({
                 onChange={onPick}
                 disabled={busy}
                 aria-label={t("adminLibrary.chooseReplacementFile")}
-                className="block w-full min-w-0 flex-1 text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50"
+                className="block w-full min-w-0 flex-1 text-sm text-muted-foreground file:mr-3 file:h-(--form-field-height) file:rounded-[6px] file:border-0 file:bg-primary file:px-3 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50"
               />
               {pendingFile && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={cancelReplacement}
-                  disabled={busy}
-                >
+                <Button type="button" variant="ghost" onClick={cancelReplacement} disabled={busy}>
                   {t("adminLibrary.keepCurrentFile")}
                 </Button>
               )}

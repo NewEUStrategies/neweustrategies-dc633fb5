@@ -106,4 +106,9 @@ describe("TeamMemberWidget - zamykanie karty", () => {
     // Opis okna = stanowisko w bieżącym języku.
     expect(screen.getAllByText("Advisor").length).toBeGreaterThan(0);
   });
+
+  it("kafelek bez nazwiska ma nazwę w języku strony", () => {
+    renderWidget({});
+    expect(screen.getByRole("button", { name: "Członek zespołu" })).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,5 @@
 -- pgTAP: regułę dostępu (paywall) autor ustawia tylko własnemu wpisowi, a redakcja tylko
--- treści swojego najemcy (migracja 20261224100400_content_access_requires_content_ownership.sql).
+-- treści swojego najemcy (migracja 20261225100400_content_access_requires_content_ownership.sql).
 --
 -- Defekt: "content_access staff manage" dawała autorowi zapis reguły dowolnego wpisu, strony
 -- i pliku. Wpisy i strona testowa należą do `autor`; `autor2` jest obcym autorem. Strona należy

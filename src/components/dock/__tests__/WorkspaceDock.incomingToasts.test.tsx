@@ -67,7 +67,7 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useRouterState: <T,>({ select }: { select: (state: unknown) => T }): T =>
-    select({ location: { pathname: h.pathname } }),
+    select({ location: { pathname: h.pathname, search: {} } }),
   useNavigate: () => (options: unknown) => {
     h.navigations.push(options);
     return Promise.resolve();
@@ -142,8 +142,18 @@ vi.mock("@/lib/notifications/useIncomingSignalToasts", () => ({
 // Specyfikacja kanału własnych wierszy i `mutedUntilMs` zostają prawdziwe.
 vi.mock("@/lib/chat/useConversations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/chat/useConversations")>()),
-  useConversations: () => ({ data: [] }),
+  useConversations: () => ({
+    data: undefined,
+    isError: false,
+    refetch: () => Promise.resolve(),
+  }),
   usePeerProfiles: () => ({ data: undefined }),
+  // Żywa lista ma własne kanały i własny test - tu liczymy tylko kanał toastów.
+  useChatListRealtime: () => {},
+}));
+vi.mock("@/lib/chat/nicknames", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/nicknames")>()),
+  useNicknames: () => ({ data: undefined }),
 }));
 
 import { WorkspaceDock } from "../WorkspaceDock";
@@ -596,7 +606,7 @@ describe("toast i jego akcja", () => {
     minimizedChatsStore.minimize({ id: otherId, name: "Krąg roboczy" });
     minimizedChatsStore.minimize({ id: conversationId, name: "Zofia Testowa" });
     renderDock();
-    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(2);
+    expect(document.querySelectorAll("[data-mobile-minimized-chats] .wd-pill")).toHaveLength(2);
 
     deliver(conversationId);
     await waitFor(() => expect(h.toasts).toHaveLength(1));
@@ -612,7 +622,7 @@ describe("toast i jego akcja", () => {
     expect(snapshot.minimized.map((chat) => chat.id)).toEqual([otherId]);
     expect(snapshot.requested).toBe(conversationId);
     expect(document.querySelectorAll("[data-desktop-minimized-chats] .wd-pill")).toHaveLength(1);
-    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(0);
+    expect(document.querySelectorAll("[data-mobile-minimized-chats] .wd-pill")).toHaveLength(0);
     const drawer = await screen.findByTestId("panel-chat");
     expect(drawer.getAttribute("data-active-conversation")).toBe(conversationId);
   });

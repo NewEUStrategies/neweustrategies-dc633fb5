@@ -272,7 +272,7 @@ export function CompanyPickerDialog({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("company.searchPh")}
-                  className="h-9 pl-12 text-[13px] rounded-md"
+                  className="pl-12 text-[13px] rounded-md"
                   autoComplete="off"
                 />
               </div>
@@ -375,7 +375,7 @@ export function CompanyPickerDialog({
                   id={`${formId}-name`}
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="h-9 text-[13px] rounded-md"
+                  className="text-[13px] rounded-md"
                   required
                   autoFocus
                   maxLength={200}
@@ -387,7 +387,7 @@ export function CompanyPickerDialog({
                     id={`${formId}-country`}
                     value={form.country}
                     onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
-                    className="h-9 text-[13px] rounded-md"
+                    className="text-[13px] rounded-md"
                     maxLength={80}
                   />
                 </FieldRow>
@@ -396,7 +396,7 @@ export function CompanyPickerDialog({
                     id={`${formId}-branch`}
                     value={form.branch}
                     onChange={(e) => setForm((f) => ({ ...f, branch: e.target.value }))}
-                    className="h-9 text-[13px] rounded-md"
+                    className="text-[13px] rounded-md"
                     maxLength={120}
                   />
                 </FieldRow>
@@ -407,7 +407,7 @@ export function CompanyPickerDialog({
                     id={`${formId}-city`}
                     value={form.city}
                     onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-                    className="h-9 text-[13px] rounded-md"
+                    className="text-[13px] rounded-md"
                     maxLength={80}
                   />
                 </FieldRow>
@@ -416,7 +416,7 @@ export function CompanyPickerDialog({
                     id={`${formId}-postal_code`}
                     value={form.postal_code}
                     onChange={(e) => setForm((f) => ({ ...f, postal_code: e.target.value }))}
-                    className="h-9 text-[13px] rounded-md"
+                    className="text-[13px] rounded-md"
                     maxLength={20}
                   />
                 </FieldRow>
@@ -426,7 +426,7 @@ export function CompanyPickerDialog({
                   id={`${formId}-address`}
                   value={form.address}
                   onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                  className="h-9 text-[13px] rounded-md"
+                  className="text-[13px] rounded-md"
                   maxLength={200}
                 />
               </FieldRow>
@@ -438,7 +438,7 @@ export function CompanyPickerDialog({
                     value={form.website}
                     onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))}
                     placeholder="https://"
-                    className="h-9 text-[13px] rounded-md"
+                    className="text-[13px] rounded-md"
                     maxLength={200}
                   />
                 </FieldRow>
@@ -448,7 +448,7 @@ export function CompanyPickerDialog({
                     id={`${formId}-phone`}
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                    className="h-9 text-[13px] rounded-md"
+                    className="text-[13px] rounded-md"
                     maxLength={40}
                   />
                 </FieldRow>

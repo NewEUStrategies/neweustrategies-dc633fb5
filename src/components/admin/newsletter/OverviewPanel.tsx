@@ -503,7 +503,7 @@ function DualPreview({ settings }: { settings: NewsletterSettings }) {
           type="button"
           onClick={() => setLang("pl")}
           className={
-            "px-2.5 py-1 text-xs rounded " +
+            "px-2.5 py-1 text-xs rounded-[6px] " +
             (lang === "pl"
               ? "bg-primary text-primary-foreground"
               : "bg-muted text-muted-foreground")
@@ -515,7 +515,7 @@ function DualPreview({ settings }: { settings: NewsletterSettings }) {
           type="button"
           onClick={() => setLang("en")}
           className={
-            "px-2.5 py-1 text-xs rounded " +
+            "px-2.5 py-1 text-xs rounded-[6px] " +
             (lang === "en"
               ? "bg-primary text-primary-foreground"
               : "bg-muted text-muted-foreground")
@@ -561,7 +561,7 @@ function PreviewFrame({
         </span>
         <span
           className={
-            "text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider " +
+            "text-[10px] px-2 py-0.5 rounded-[6px] uppercase tracking-wider " +
             (active
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
               : "bg-muted text-muted-foreground")

@@ -27,7 +27,8 @@
 //      spinner serwera bez rozjazdu, a po boocie pokazuje gościa - nigdy
 //      widoku zalogowanego.
 //   5. Zalogowany (sesja w magazynie): SDK od razu, hydratacja bez rozjazdu,
-//      sesja dochodzi po odpowiedzi SDK.
+//      sesja dochodzi po odpowiedzi SDK - także w granicy, której chunk
+//      dojechał już po tej odpowiedzi.
 import {
   createContext,
   lazy,
@@ -577,6 +578,62 @@ describe("hydratacja konsumentów `loading`", () => {
       expect(h.touches).toBe(0);
     } finally {
       await run.cleanup();
+    }
+  });
+
+  it("zalogowany: granica uwodniona PO odczycie sesji zaczyna od HTML-a serwera, a potem pokazuje konto", async () => {
+    window.localStorage.setItem("sb-placeholder-auth-token", '{"access_token":"t"}');
+    h.getSession = () =>
+      Promise.resolve({ data: { session: { user: { id: "u-1" }, access_token: "t" } } });
+    // Kształt dzwonka powiadomień: czyta samo konto, bez `loading`.
+    function Bell() {
+      const { user } = useAuth();
+      return (
+        <article>
+          <p>treść wpisu</p>
+          {user ? <button>Powiadomienia</button> : null}
+        </article>
+      );
+    }
+    const queryClient = new QueryClient();
+    const view = (Widget: ComponentType) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Suspense fallback={null}>
+            <Widget />
+          </Suspense>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(view(Bell));
+    document.body.append(container);
+    const original = container.querySelector("article");
+    let release!: (module: { default: ComponentType }) => void;
+    const chunk = new Promise<{ default: ComponentType }>((resolve) => {
+      release = resolve;
+    });
+    const errors: unknown[] = [];
+    const root = hydrateRoot(container, view(lazy(() => chunk)), {
+      onRecoverableError: (e) => errors.push(e),
+    });
+    try {
+      await act(async () => {
+        await sleep(20);
+      });
+      expect(container.querySelector("button")).toBeNull();
+      await act(async () => {
+        release({ default: Bell });
+        await chunk;
+        await sleep(20);
+      });
+      expect(errors).toEqual([]);
+      expect(container.querySelector("article")).toBe(original);
+      expect(container.querySelector("button")?.textContent).toBe("Powiadomienia");
+    } finally {
+      await act(async () => root.unmount());
+      queryClient.clear();
+      container.remove();
     }
   });
 

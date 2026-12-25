@@ -120,6 +120,14 @@ describe("RequestIntroductionButton - macierz", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("nie wolno zaprosic (blokada, ukryty profil): przycisk niewidoczny, bo baza odmowi", () => {
+    h.statuses = {
+      data: new Map([["target-1", state({ canInvite: false, mutualVisibleCount: 2 })]]),
+      isPending: false,
+    };
+    expect(renderButton().container).toBeEmptyDOMElement();
+  });
+
   it("wspolny kontakt + brak polaczenia (status=none): przycisk widoczny i klikalny", () => {
     h.statuses = {
       data: new Map([["target-1", state({ status: "none", mutualVisibleCount: 2 })]]),

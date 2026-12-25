@@ -560,7 +560,7 @@ function Chip({
       type="button"
       disabled={disabled === true}
       onClick={onClick}
-      className="rounded-md border border-border/60 bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+      className="rounded-[6px] border border-border/60 bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
     >
       {children}
     </button>

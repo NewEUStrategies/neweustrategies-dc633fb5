@@ -11,11 +11,14 @@
 
 import type { Block } from "./types";
 import { newBlockId } from "./types";
+import { fragmentToBlocks, inlineOrText } from "./htmlBlocks";
+import { plainLines } from "./htmlTree";
 import { toJson } from "@/lib/content-model/json";
+import { sanitizeHtml } from "@/lib/sanitize";
 
 /** Znaczniki, po których poznajemy że schowek niesie realną strukturę. */
 const RICH_MARKERS =
-  /<(h[1-6]|ul|ol|li|table|tr|td|th|figure|img|blockquote|pre|p|br|strong|b|em|i|u|sup|sub|a)\b/i;
+  /<(h[1-6]|ul|ol|li|table|tr|td|th|figure|img|blockquote|pre|p|br|strong|b|em|i|u|sup|sub|a|dl|details|iframe|video|audio)\b/i;
 
 /** Czy warto uruchamiać import strukturalny dla danego HTML ze schowka. */
 export function looksLikeRichPaste(html: string): boolean {
@@ -395,23 +398,27 @@ function inlineHtml(node: Node): string {
       out += inner;
       continue;
     }
+    if (!inner.trim()) {
+      out += inner;
+      continue;
+    }
     if (tag === "a") {
       const href = el.getAttribute("href") ?? "";
       if (!/^(https?:|mailto:|tel:|\/|#)/i.test(href)) {
         out += inner;
         continue;
       }
-      out += `<a href="${escapeHtml(href)}">${inner}</a>`;
-      continue;
-    }
-    if (!inner.trim()) {
-      out += inner;
+      // Podkreślenie linku dokłada źródło, na stronie link ma własny styl.
+      out += `<a href="${escapeHtml(href)}">${inner.replace(/<\/?u>/g, "")}</a>`;
       continue;
     }
     out += `<${tag}>${inner}</${tag}>`;
   }
   return out;
 }
+
+/** Łamanie na krańcu luźnego tekstu rozdzielało bloki w źródle, nie wiersze. */
+const trimBreaks = (html: string): string => html.replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
 
 const isBlank = (html: string): boolean => html.replace(/<br\s*\/?>/gi, "").trim().length === 0;
 
@@ -470,6 +477,10 @@ function stripBullet(html: string): string {
 
 // --- bloki ----------------------------------------------------------------
 
+/** Tekst nagłówka z akcentami i linkami; pogrubienie niesie już sam nagłówek. */
+const headingText = (el: Element): string =>
+  inlineOrText(inlineHtml(el).replace(/<\/?strong>/g, ""));
+
 const heading = (level: number, text: string): Block => ({
   id: newBlockId(),
   type: "heading",
@@ -515,13 +526,31 @@ function isWordQuote(el: Element): boolean {
   );
 }
 
+const LINK = "a[href^='http'],a[href^='/']";
+
+/**
+ * Element, którego żaden blok nie zmieści bez straty (link w cytacie, lista
+ * definicji, ramka filmu): własny blok, gdy adres jest znany, inaczej kod HTML.
+ */
+function genericBlocks(el: Element): Block[] {
+  return fragmentToBlocks(el.outerHTML).map((block) => ({
+    ...block,
+    data: Object.fromEntries(
+      Object.entries(block.data).map(([key, value]) => [
+        key,
+        key === "html" && typeof value === "string" ? sanitizeHtml(value) : value,
+      ]),
+    ),
+  }));
+}
+
 /** Cytat z opcjonalnym źródłem (`<cite>`, `<footer>`, wiersz „- Autor"). */
 function quoteBlock(el: Element): Block | null {
   const clone = el.cloneNode(true) as Element;
   const citeEl = clone.querySelector("cite,footer");
   const cite = citeEl ? plainText(citeEl) : "";
   citeEl?.remove();
-  const text = plainText(clone);
+  const text = plainLines(clone.innerHTML);
   if (!text) return null;
   return { id: newBlockId(), type: "quote", data: { text, cite } };
 }
@@ -534,6 +563,7 @@ const EMBEDDABLE_IMG = /^(https?:\/\/|\/\/|data:image\/)/i;
 interface PastedImage {
   url: string;
   alt: string;
+  href: string;
 }
 
 function readImage(el: Element): PastedImage | null {
@@ -542,6 +572,7 @@ function readImage(el: Element): PastedImage | null {
   return {
     url: raw.startsWith("//") ? `https:${raw}` : raw,
     alt: (el.getAttribute("alt") ?? "").replace(/\u00A0/g, " ").trim(),
+    href: el.closest("a[href^='http']")?.getAttribute("href") ?? "",
   };
 }
 
@@ -552,6 +583,7 @@ const imageBlock = (img: PastedImage, caption: string): Block => ({
     url: img.url,
     alt: img.alt || caption,
     caption,
+    ...(img.href ? { href: img.href } : {}),
     align: "center",
     size: "full",
     rounded: true,
@@ -713,6 +745,8 @@ function pushList(out: Block[], list: PendingList | null): void {
 function collectHtmlList(el: Element, level: number, into: PendingList): void {
   const ordered = el.tagName === "OL";
   for (const li of Array.from(el.children)) {
+    // Dokumenty Google wstawiają podlistę obok pozycji, nie w niej.
+    if (li.tagName === "UL" || li.tagName === "OL") collectHtmlList(li, level + 1, into);
     if (li.tagName !== "LI") continue;
     const clone = li.cloneNode(true) as Element;
     clone.querySelectorAll("ul,ol").forEach((n) => n.remove());
@@ -726,7 +760,84 @@ function collectHtmlList(el: Element, level: number, into: PendingList): void {
   }
 }
 
+/** Elementy, które stają się osobnym blokiem albo go zawierają. */
+const BLOCK_SELECTOR =
+  "p,h1,h2,h3,h4,h5,h6,ul,ol,li,dl,table,figure,figcaption,blockquote,pre,hr,details,iframe,video," +
+  "audio,object,embed,div,section,article,main,header,footer,aside,nav,center,form,fieldset";
+const CONTAINERS = new Set(
+  "DIV SECTION ARTICLE BODY MAIN HEADER FOOTER ASIDE NAV CENTER FORM FIELDSET FIGCAPTION LI".split(
+    " ",
+  ),
+);
+const GENERIC_TAGS = new Set("DL DETAILS IFRAME VIDEO AUDIO OBJECT EMBED".split(" "));
+
+const holdsBlocks = (el: Element): boolean =>
+  el.matches(BLOCK_SELECTOR) || el.querySelector(BLOCK_SELECTOR) !== null;
+
+/**
+ * Tekst i elementy inline stojące luzem między blokami to jeden akapit. Bez
+ * tego luźny tekst znikał, a każde pogrubienie w zdaniu było osobnym akapitem.
+ * Podwójny `<br>` rozdziela akapity.
+ */
+const RUN_TAG = "X-RUN";
+function wrapInlineRuns(parent: Element): void {
+  let run: Element | null = null;
+  let lineBreaks = 0;
+  for (const node of Array.from(parent.childNodes)) {
+    const isElement = node.nodeType === 1;
+    if (!isElement && node.nodeType !== 3) continue;
+    if (isElement) {
+      const el = node as Element;
+      if (el.tagName === "IMG" || holdsBlocks(el)) {
+        run = null;
+        continue;
+      }
+      if (el.tagName === "BR") lineBreaks += 1;
+      else lineBreaks = 0;
+    } else if ((node.nodeValue ?? "").trim()) {
+      lineBreaks = 0;
+    }
+    if (lineBreaks > 1) {
+      run = null;
+      node.parentNode?.removeChild(node);
+      continue;
+    }
+    if (!run) {
+      if (!isElement && !(node.nodeValue ?? "").trim()) continue;
+      run = parent.ownerDocument.createElement("x-run");
+      parent.insertBefore(run, node);
+    }
+    run.appendChild(node);
+  }
+}
+
+/**
+ * Pola bloków tekstowych nie przyjmują ramek ani (w liście, tabeli i cytacie)
+ * obrazów, więc media wychodzą za element, w którym stały.
+ */
+function hoistMedia(root: Element): void {
+  const lift = (selector: string, holders: string) => {
+    const last = new Map<Element, Element>();
+    for (const media of Array.from(root.querySelectorAll(selector))) {
+      let holder: Element | null = null;
+      for (let up = media.parentElement; up && up !== root; up = up.parentElement) {
+        if (up.matches(holders)) holder = up;
+      }
+      if (!holder) continue;
+      const link = media.closest("a[href^='http']");
+      const moved = media.tagName === "IMG" && link ? link.cloneNode(false) : null;
+      const node = (moved as Element | null) ?? media;
+      (last.get(holder) ?? holder).after(node);
+      if (moved) moved.appendChild(media);
+      last.set(holder, node);
+    }
+  };
+  lift("iframe,video,audio,object,embed", "p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,dl");
+  lift("img", "ul,ol,table,blockquote,dl");
+}
+
 function convertChildren(parent: Element, out: Block[]): void {
+  wrapInlineRuns(parent);
   let pending: PendingList | null = null;
   const flush = () => {
     pushList(out, pending);
@@ -748,14 +859,27 @@ function convertChildren(parent: Element, out: Block[]): void {
     if (/^H[1-6]$/.test(tag)) {
       flush();
       const images = extractImages(child);
-      const text = plainText(child);
+      const text = headingText(child);
       if (text) out.push(heading(Number(tag.slice(1)), text));
       pushImages(out, images, "");
       continue;
     }
 
+    if (
+      GENERIC_TAGS.has(tag) ||
+      (tag === "BLOCKQUOTE" && child.matches("[class*='-embed'],.twitter-tweet,.instagram-media"))
+    ) {
+      flush();
+      out.push(...genericBlocks(child));
+      continue;
+    }
+
     if (tag === "FIGURE") {
       flush();
+      if (child.querySelector("table,blockquote,pre,iframe,video,audio,object,embed")) {
+        convertChildren(child, out);
+        continue;
+      }
       const cap = child.querySelector("figcaption");
       const caption = cap ? plainText(cap) : "";
       cap?.remove();
@@ -790,15 +914,16 @@ function convertChildren(parent: Element, out: Block[]): void {
 
     if (tag === "TABLE") {
       flush();
-      const t = tableBlock(child);
-      if (t) out.push(t);
+      // Komórka przechowuje zwykły tekst: adresy linków zostają tylko w kodzie HTML.
+      if (child.querySelector(LINK)) out.push(...genericBlocks(child));
+      else out.push(...[tableBlock(child) ?? []].flat());
       continue;
     }
 
     if (tag === "BLOCKQUOTE") {
       flush();
-      const q = quoteBlock(child);
-      if (q) out.push(q);
+      if (child.querySelector(LINK)) out.push(...genericBlocks(child));
+      else out.push(...[quoteBlock(child) ?? []].flat());
       continue;
     }
 
@@ -820,13 +945,13 @@ function convertChildren(parent: Element, out: Block[]): void {
       if (styledLevel !== null) {
         flush();
         const images = extractImages(child);
-        const text = plainText(child);
+        const text = headingText(child);
         if (text) out.push(heading(styledLevel, text));
         pushImages(out, images, "");
         continue;
       }
 
-      if (isWordQuote(child) && !isWordListItem(child)) {
+      if (isWordQuote(child) && !isWordListItem(child) && !child.querySelector(LINK)) {
         flush();
         const q = quoteBlock(child);
         if (q) out.push(q);
@@ -870,13 +995,10 @@ function convertChildren(parent: Element, out: Block[]): void {
       continue;
     }
 
-    if (tag === "DIV" || tag === "SECTION" || tag === "ARTICLE" || tag === "BODY") {
+    if (CONTAINERS.has(tag)) {
       flush();
       // Kontener z samą treścią inline (typowe dla Google Docs) - jeden akapit.
-      if (
-        child.children.length === 0 ||
-        !child.querySelector("p,div,ul,ol,table,figure,h1,h2,h3,h4,h5,h6")
-      ) {
+      if (!child.querySelector(BLOCK_SELECTOR) && !child.querySelector("br+br")) {
         const images = extractImages(child);
         const html = inlineHtml(child).trim();
         if (!isBlank(html)) out.push(paragraph(html));
@@ -892,9 +1014,18 @@ function convertChildren(parent: Element, out: Block[]): void {
       continue;
     }
 
-    // Element inline na poziomie bloku (np. luźny <span> / <a>).
+    if (tag !== RUN_TAG && holdsBlocks(child)) {
+      flush();
+      // Dokumenty Google owijają cały schowek w `<b>`. Link obejmujący całą
+      // kartę zostaje kodem HTML, bo rozwinięty na bloki straciłby adres.
+      if (tag === "A" && plainText(child)) out.push(...genericBlocks(child));
+      else convertChildren(child, out);
+      continue;
+    }
+
+    // Luźny tekst i elementy inline między blokami.
     const images = extractImages(child);
-    const html = inlineHtml(child).trim();
+    const html = trimBreaks(inlineHtml(child));
     if (!isBlank(html) || images.length) {
       flush();
       if (!isBlank(html)) out.push(paragraph(html));
@@ -955,13 +1086,9 @@ export function parseWordHtml(html: string): Block[] {
   collectManualFootnotes(body, notes);
   inlineSuperscriptRefs(body, notes);
 
+  hoistMedia(body);
   const out: Block[] = [];
   convertChildren(body, out);
-  // Same tekstowe dzieci body (bez żadnego elementu) - jeden akapit.
-  if (!out.length) {
-    const inline = inlineHtml(body).trim();
-    if (!isBlank(inline)) out.push(paragraph(inline));
-  }
   return out;
 }
 
@@ -977,12 +1104,15 @@ export function parseWordInlineHtml(html: string): string {
   collectManualFootnotes(body, notes);
   inlineSuperscriptRefs(body, notes);
 
-  const blocks = Array.from(body.children).filter((el) =>
-    /^(P|DIV|H[1-6]|LI|BLOCKQUOTE)$/.test(el.tagName),
-  );
-  if (!blocks.length) return inlineHtml(body).trim();
-  return blocks
-    .map((el) => inlineHtml(el).trim())
-    .filter((s) => !isBlank(s))
+  return inlineParts(body)
+    .filter((part) => !isBlank(part))
     .join("<br>");
+}
+
+/** Treść inline każdego akapitu z osobna, na dowolnej głębokości opakowań. */
+function inlineParts(parent: Element): string[] {
+  wrapInlineRuns(parent);
+  return Array.from(parent.children).flatMap((el) =>
+    el.querySelector(BLOCK_SELECTOR) ? inlineParts(el) : [trimBreaks(inlineHtml(el))],
+  );
 }

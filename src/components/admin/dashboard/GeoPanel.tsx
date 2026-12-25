@@ -149,7 +149,7 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
                   aria-label={label}
                   aria-describedby={statusId}
                   className={cn(
-                    "min-w-0 rounded-md border px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    "min-w-0 rounded-[6px] border px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     source === value
                       ? "border-primary/50 bg-muted"
                       : "border-border hover:bg-muted/50",
@@ -174,7 +174,7 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
           <div
             role="group"
             aria-label={t("adminDashboard.geo.regionLabel")}
-            className="inline-flex gap-0.5 rounded-md border border-border p-0.5"
+            className="inline-flex gap-0.5 rounded-[6px] border border-border p-0.5"
           >
             {REGIONS.map((value) => (
               <button
@@ -200,7 +200,6 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
 
         {showMap && (
           <MapFocusPicker
-            lang={lang}
             value={focus}
             showDivisions={showDivisions}
             onFocusChange={setFocus}
