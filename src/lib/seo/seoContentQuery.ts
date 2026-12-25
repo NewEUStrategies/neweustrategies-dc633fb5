@@ -26,9 +26,9 @@ import { readAllByKey } from "@/lib/crm/keysetPages";
 import type { SeoStatusInput } from "@/lib/seo/contentStatus";
 import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";
 
-const SHARED_SELECT = `id, slug, status, updated_at, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, ${SEO_FIELDS_SELECT}`;
-const POSTS_SELECT = `${SHARED_SELECT}, parent_page_id, published_at`;
-const PAGES_SELECT = `${SHARED_SELECT}, parent_id, menu_order`;
+// Pełna lista w każdej stałej: kontrakt bazy nie czyta stałych złożonych ze stałych.
+const POSTS_SELECT = `id, slug, status, updated_at, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, parent_page_id, published_at, ${SEO_FIELDS_SELECT}`;
+const PAGES_SELECT = `id, slug, status, updated_at, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, parent_id, menu_order, ${SEO_FIELDS_SELECT}`;
 
 export type SeoContentTable = "posts" | "pages";
 

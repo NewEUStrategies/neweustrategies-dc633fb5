@@ -15,7 +15,7 @@
 -- bez żadnej dodatkowej czynności.
 
 CREATE TABLE IF NOT EXISTS public.seo_digest_subscriptions (
-  user_id    uuid        PRIMARY KEY DEFAULT auth.uid()
+  user_id    uuid        NOT NULL DEFAULT auth.uid()
                          REFERENCES auth.users(id) ON DELETE CASCADE,
   tenant_id  uuid        NOT NULL DEFAULT public.current_tenant_id()
                          REFERENCES public.tenants(id) ON DELETE CASCADE,
@@ -24,7 +24,9 @@ CREATE TABLE IF NOT EXISTS public.seo_digest_subscriptions (
   -- tydzień, więc pierwsza wiadomość przychodzi w najbliższy poniedziałek.
   last_week  date        NOT NULL
                          DEFAULT date_trunc('week', now() AT TIME ZONE 'Europe/Warsaw')::date,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  -- Osoba przeniesiona do innego obszaru roboczego zapisuje się w nim od nowa.
+  PRIMARY KEY (user_id, tenant_id)
 );
 
 COMMENT ON TABLE public.seo_digest_subscriptions IS
@@ -41,7 +43,10 @@ GRANT ALL ON public.seo_digest_subscriptions TO service_role;
 DROP POLICY IF EXISTS "seo digest own read" ON public.seo_digest_subscriptions;
 CREATE POLICY "seo digest own read" ON public.seo_digest_subscriptions
   FOR SELECT TO authenticated
-  USING (user_id = (SELECT auth.uid()));
+  USING (
+    user_id = (SELECT auth.uid())
+    AND tenant_id = (SELECT public.current_tenant_id())
+  );
 
 DROP POLICY IF EXISTS "seo digest staff subscribe" ON public.seo_digest_subscriptions;
 CREATE POLICY "seo digest staff subscribe" ON public.seo_digest_subscriptions
@@ -55,7 +60,10 @@ CREATE POLICY "seo digest staff subscribe" ON public.seo_digest_subscriptions
 DROP POLICY IF EXISTS "seo digest own unsubscribe" ON public.seo_digest_subscriptions;
 CREATE POLICY "seo digest own unsubscribe" ON public.seo_digest_subscriptions
   FOR DELETE TO authenticated
-  USING (user_id = (SELECT auth.uid()));
+  USING (
+    user_id = (SELECT auth.uid())
+    AND tenant_id = (SELECT public.current_tenant_id())
+  );
 
 -- ── Kolejka wysyłki ─────────────────────────────────────────────────────────
 -- Od poniedziałku 7:00 czasu polskiego do końca tygodnia: awaria w poniedziałek
@@ -71,7 +79,7 @@ AS $$
     SELECT date_trunc('week', now() AT TIME ZONE 'Europe/Warsaw' - interval '7 hours')::date AS week
   ),
   due AS (
-    SELECT s.user_id
+    SELECT s.user_id, s.tenant_id
       FROM public.seo_digest_subscriptions s
       JOIN auth.users u ON u.id = s.user_id
       JOIN public.profiles p ON p.id = s.user_id AND p.tenant_id = s.tenant_id
@@ -92,7 +100,8 @@ AS $$
   UPDATE public.seo_digest_subscriptions s
      SET last_week = m.week
     FROM due d, moment m, auth.users u, public.profiles p
-   WHERE s.user_id = d.user_id AND u.id = s.user_id AND p.id = s.user_id
+   WHERE s.user_id = d.user_id AND s.tenant_id = d.tenant_id
+     AND u.id = s.user_id AND p.id = s.user_id
   RETURNING s.user_id, s.tenant_id, s.lang, u.email::text, p.display_name, s.last_week
 $$;
 

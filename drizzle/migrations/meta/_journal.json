@@ -3515,6 +3515,34 @@
       "when": 1796377918979,
       "tag": "0501_content_measurements",
       "breakpoints": true
+    },
+    {
+      "idx": 502,
+      "version": "7",
+      "when": 1796377978979,
+      "tag": "0502_posts_updated_at_ignores_link_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 503,
+      "version": "7",
+      "when": 1796378038979,
+      "tag": "0503_content_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1796378098979,
+      "tag": "0504_entity_seo",
+      "breakpoints": true
+    },
+    {
+      "idx": 505,
+      "version": "7",
+      "when": 1796378158979,
+      "tag": "0505_seo_digest",
+      "breakpoints": true
     }
   ]
 }

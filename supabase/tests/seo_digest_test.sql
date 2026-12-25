@@ -1,7 +1,7 @@
 -- pgTAP: cotygodniowe podsumowanie SEO (migracja 20261226150000).
 
 BEGIN;
-SELECT plan(17);
+SELECT plan(18);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -71,6 +71,11 @@ INSERT INTO public.seo_digest_subscriptions (user_id, tenant_id, lang) VALUES
   ('d1aaaaaa-0000-4000-8000-000000000003', 'd1111111-1111-4111-8111-111111111111', 'pl'),
   ('d1aaaaaa-0000-4000-8000-000000000004', 'd1111111-1111-4111-8111-111111111111', 'pl'),
   ('d1aaaaaa-0000-4000-8000-000000000005', 'd1111111-1111-4111-8111-111111111111', 'pl');
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"d1aaaaaa-0000-4000-8000-000000000005","role":"authenticated"}';
+SELECT is((SELECT count(*)::int FROM public.seo_digest_subscriptions), 0,
+  'po przejściu do innego obszaru zapis z poprzedniego jest niewidoczny');
+RESET ROLE;
 UPDATE public.seo_digest_subscriptions SET last_week = last_week - 14;
 SELECT results_eq(
   $$ SELECT user_id, lang, email, display_name FROM public.claim_seo_digests() $$,
