@@ -25,6 +25,8 @@ export interface ContentAnalysisPanelProps extends AnalyzedContent {
 const FADE = "mt-4 motion-safe:animate-in motion-safe:fade-in-0 duration-300";
 
 const VIEWS = ["fix", "rules", "google", "guide"] as const;
+/** Dane z Google interpretujemy tylko dla wpisów i stron. */
+const ENTITY_VIEWS = ["fix", "rules", "guide"] as const;
 
 export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
   ensureI18n();
@@ -75,7 +77,7 @@ export function ContentAnalysisPanel(props: ContentAnalysisPanelProps) {
 
         <Tabs defaultValue="fix">
           <TabsList aria-label={t("adminContentAnalysis.ui.title")}>
-            {VIEWS.map((view) => (
+            {(target ? ENTITY_VIEWS : VIEWS).map((view) => (
               <TabsTrigger key={view} value={view}>
                 {t(`adminContentAnalysis.ui.views.${view}`)}
               </TabsTrigger>

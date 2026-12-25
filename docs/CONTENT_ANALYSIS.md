@@ -306,7 +306,8 @@ jako podpowiedź.
 - Strona publiczna pokazuje zmianę do kwadransa później, bo jest w pamięci podręcznej.
 - Wyłączenie wydarzenia z wyszukiwarki obejmuje wszystkie jego zakładki.
 - Kategorie typu „organizacja" nie mają karty SEO, bo nie mają własnej strony.
-- Te treści nie mają historii ocen ani propozycji nazwy.
+- Te treści nie mają historii ocen, propozycji nazwy ani widoku „Wyniki w Google":
+  dane z Search Console interpretujemy tylko dla wpisów i stron.
 
 ## Propozycje AI
 

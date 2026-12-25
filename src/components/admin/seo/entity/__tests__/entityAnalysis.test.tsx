@@ -129,6 +129,14 @@ describe("analiza encji", () => {
     ]);
   });
 
+  it("nie ma widoku wyników w Google - te dane czytamy tylko dla wpisów i stron", async () => {
+    mount();
+    await screen.findByDisplayValue("energia");
+    const views = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(views).toContain("Wszystkie reguły");
+    expect(views).not.toContain("Wyniki w Google");
+  });
+
   it("ta sama fraza w innych encjach jest wskazana po nazwie w języku analizy", async () => {
     const rows = ["event", "category", "program", "author"].map((entity_type, i) => ({
       entity_type,
