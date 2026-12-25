@@ -12,6 +12,7 @@
 - [x] Przyciski, zakładki i etykiety mają domyślnie promień 6 px, a formularze wyszukiwania równą wysokość pola i przycisku.
 - [x] Bramka `plpgsql_check` sprawdzona lokalnie z rozszerzeniem: trzy wyzwalacze klubów z PR #565 czytały pola zależne od tabeli i oblałyby CI (`20261224230900`, działanie bez zmian).
 - [x] Budżet paczki `public` 2990 -> 3030 i `overall` 5665 -> 5680 decyzją właściciela, z pomiarem obu drzew w kronice `scripts/check-bundle-size.ts`.
+- [ ] Budżet `overall` po scaleniu z PR #567: 5688,9 KB przy progu 5680 KB (czat nadal +40 KB, zapas zużył PR #567). Podniesienie progu to decyzja właściciela.
 - [ ] Wdrożyć wpisy dziennika 0455-0464 razem z wcześniejszymi oczekującymi (0440-0454) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 440` (numer pierwszego wpisu, który `--pending` pokaże w dniu wdrożenia). Do tego czasu opisane luki prywatności są w produkcji otwarte.
 - [ ] Uzupełnić teksty prawne: czas przechowywania wiadomości i plików czatu (90 dni) w `privacy.ts` i `dataProcessing.ts`, uzasadnienie dla autora usuniętej wiadomości i odwołanie obiecane w `moderation.ts`.
 - [ ] Decyzje właściciela: czy osoba spoza kontaktów może dodać kogoś do kręgu, gdy ten pozwala pisać „każdemu w organizacji"; czy egzekwować limity liczby klubów w planach.
