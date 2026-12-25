@@ -25,7 +25,7 @@ export const analysisCopyEn: AnalysisCopy = {
     intro:
       "The cause is usually in one of four areas. Check them in order and stop at the first one that fails: a page that is not in search will not appear in a Google answer, however good it is.",
     where: "Where to check",
-    note: "Google states that it does not require an llms.txt file, special markup or a separate version of the text for AI. That is why the panel does not suggest them.",
+    note: "Google states that it does not require an llms.txt file, special markup or a separate version of the text for AI. You can turn llms.txt on in the SEO settings, but it will not improve visibility in Google.",
     sources: "The four areas come from a company that sells AI visibility tracking:",
     areas: {
       discoverability: {
@@ -75,7 +75,7 @@ export const analysisCopyEn: AnalysisCopy = {
       },
       author: {
         check: "The author is named and has a profile showing experience.",
-        where: "This panel: All rules, Trust group",
+        where: "This panel: All rules, GEO group",
       },
       mentions: {
         check: "Other sites write about the topic and link to it.",

@@ -349,9 +349,9 @@ z fragmentem tekstu, nie pojawi się w odpowiedzi.
 Lista i ekrany są w `visibilityAreas.ts`, teksty w `copy/`. Test pilnuje, że każdy
 odsyłacz prowadzi do istniejącego ekranu.
 
-Panel celowo nie proponuje pliku llms.txt, specjalnych znaczników ani osobnej wersji
-tekstu dla AI: Google pisze, że ich nie wymaga (10). Decyzją właściciela nie śledzimy
-też cytowań w ChatGPT i Perplexity.
+Google pisze, że nie wymaga pliku llms.txt, specjalnych znaczników ani osobnej wersji
+tekstu dla AI (10). Plik llms.txt serwis umiał publikować już wcześniej; zostaje, ale nie
+rozwijamy go dalej. Decyzją właściciela nie śledzimy też cytowań w ChatGPT i Perplexity.
 
 ## Propozycja nazwy
 

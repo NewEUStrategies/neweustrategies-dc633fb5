@@ -102,7 +102,9 @@ function StageCard({ stage, current }: { stage: FunnelStage; current: boolean })
   );
 }
 
-const AREAS = Object.entries(VISIBILITY_AREAS) as Array<[VisibilityArea, VisibilityCheck[]]>;
+const AREAS = Object.entries(VISIBILITY_AREAS) as Array<
+  [VisibilityArea, readonly VisibilityCheck[]]
+>;
 const SCREENS: Partial<Record<VisibilityCheck, string>> = VISIBILITY_SCREENS;
 
 /** Nowa karta: redaktor ma zwykle otwarty niezapisany tekst. */

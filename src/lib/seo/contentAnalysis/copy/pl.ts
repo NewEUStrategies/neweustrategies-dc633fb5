@@ -28,7 +28,7 @@ export const analysisCopyPl: AnalysisCopy = {
     intro:
       "Przyczyna leży zwykle w jednym z czterech obszarów. Sprawdzaj je po kolei i zatrzymaj się na pierwszym, który zawodzi: strony, której nie ma w wyszukiwarce, Google nie pokaże w odpowiedzi, nawet jeśli jest bardzo dobra.",
     where: "Gdzie sprawdzić",
-    note: "Google pisze wprost, że nie wymaga pliku llms.txt, specjalnych znaczników ani osobnej wersji tekstu dla AI. Dlatego panel ich nie proponuje.",
+    note: "Google pisze wprost, że nie wymaga pliku llms.txt, specjalnych znaczników ani osobnej wersji tekstu dla AI. Plik llms.txt można włączyć w ustawieniach SEO, ale nie poprawi on widoczności w Google.",
     sources: "Podział na obszary pochodzi od firmy, która sprzedaje pomiar widoczności w AI:",
     areas: {
       discoverability: {
@@ -81,7 +81,7 @@ export const analysisCopyPl: AnalysisCopy = {
       },
       author: {
         check: "Autor jest podpisany i ma profil z doświadczeniem.",
-        where: "Ten panel: Wszystkie reguły, grupa Wiarygodność",
+        where: "Ten panel: Wszystkie reguły, grupa GEO",
       },
       mentions: {
         check: "O temacie piszą i linkują do niego inne serwisy.",
