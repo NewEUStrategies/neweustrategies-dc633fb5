@@ -6,9 +6,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, TablesInsert } from "@/integrations/supabase/types";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
 import { parseBuilderDoc } from "@/lib/builder/parse";
-import { activeContent } from "@/lib/content/contentEngine";
+import { activeContent, type StoredContent } from "@/lib/content/contentEngine";
 import { tenantPublicOrigin } from "@/lib/events/tenantPublicOrigin.server";
-import { ENGINE_VERSION, extractOutline, type AnalysisLang } from "@/lib/seo/contentAnalysis";
+import {
+  ENGINE_VERSION,
+  extractOutline,
+  outlineText,
+  type AnalysisLang,
+} from "@/lib/seo/contentAnalysis";
 import {
   TARGETS_COLUMNS,
   targetsFromRow,
@@ -125,6 +130,24 @@ const scanRow = (
   scanned_at: scannedAt,
 });
 
+const storedContent = (row: PostRow | PageRow): StoredContent => ({
+  editor: row.editor,
+  html: { pl: row.content_pl, en: row.content_en },
+  blocks: ("blocks_data" in row ? row.blocks_data : null) as unknown as LocalizedBlocks | null,
+  builder: row.builder_data === null ? null : parseBuilderDoc(row.builder_data),
+});
+
+/** Zapisany tekst jednej treści; pusty, gdy najemca jej nie ma. */
+export async function readContentText(
+  admin: DbClient,
+  tenantId: string,
+  { kind, id }: ContentKey,
+  lang: AnalysisLang,
+): Promise<string> {
+  const [row] = await (kind === "post" ? readPosts : readPages)(admin, tenantId, [id]);
+  return row ? outlineText(extractOutline(activeContent(storedContent(row), lang), lang)) : "";
+}
+
 /** Jedna treść: ocena i linki obu wersji językowych. */
 function readContent(
   key: ContentKey,
@@ -140,12 +163,7 @@ function readContent(
     ? "/"
     : `/${post ? [parent, row.slug].filter(Boolean).join("/") : (context.paths.get(row.id) ?? row.slug)}`;
   const title = { pl: row.title_pl, en: row.title_en };
-  const content = {
-    editor: row.editor,
-    html: { pl: row.content_pl, en: row.content_en },
-    blocks: (post?.blocks_data ?? null) as unknown as LocalizedBlocks | null,
-    builder: row.builder_data === null ? null : parseBuilderDoc(row.builder_data),
-  };
+  const content = storedContent(row);
   // Wersja angielska istnieje dopiero z własnym tytułem - bez niego strona
   // pokazuje polską.
   const langs: AnalysisLang[] = LANGS.filter((lang) => title[lang].trim() !== "");

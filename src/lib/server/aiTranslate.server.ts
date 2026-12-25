@@ -3,11 +3,10 @@
 //
 // Kontrakt: wejście = tablica segmentów (mogą zawierać inline HTML/Markdown),
 // wyjście = tablica tłumaczeń W TEJ SAMEJ kolejności i liczbie. Model dostaje
-// segmenty jako JSON i MUSI odpowiedzieć czystą tablicą JSON - parsujemy
-// defensywnie (zdejmujemy ewentualne płotki kodu), a niezgodność liczby
-// segmentów jest twardym błędem (lepszy retry niż przesunięte tłumaczenia).
-const GATEWAY_URL =
-  process.env.AI_GATEWAY_URL || "https://ai.gateway.lovable.dev/v1/chat/completions";
+// segmenty jako JSON, a niezgodność liczby segmentów jest twardym błędem
+// (lepszy retry niż przesunięte tłumaczenia).
+import { aiApiKey, askForStrings } from "./aiGateway.server";
+
 const MODEL = process.env.AI_TRANSLATE_MODEL || "google/gemini-2.5-flash";
 
 /** Budżet znaków jednej porcji (bezpieczny margines okna kontekstowego). */
@@ -26,50 +25,19 @@ const SYSTEM_PROMPT = [
   "  translated strings, same length, same order. No commentary, no fences.",
 ].join("\n");
 
-function stripFences(raw: string): string {
-  const trimmed = raw.trim();
-  const fence = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
-  return fence ? fence[1] : trimmed;
-}
-
 async function translateChunk(texts: readonly string[], apiKey: string): Promise<string[]> {
-  const res = await fetch(GATEWAY_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.2,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: JSON.stringify(texts) },
-      ],
-    }),
+  const translated = await askForStrings(apiKey, {
+    model: MODEL,
+    temperature: 0.2,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: JSON.stringify(texts) },
+    ],
   });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`AI gateway ${res.status}: ${detail.slice(0, 300)}`);
+  if (translated.length !== texts.length) {
+    throw new Error(`AI gateway returned ${translated.length} segments, expected ${texts.length}`);
   }
-  const payload = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error("AI gateway returned empty completion");
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripFences(content));
-  } catch {
-    throw new Error("AI gateway returned non-JSON translation payload");
-  }
-  if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
-    throw new Error("AI gateway returned malformed translation array");
-  }
-  if (parsed.length !== texts.length) {
-    throw new Error(`AI gateway returned ${parsed.length} segments, expected ${texts.length}`);
-  }
-  return parsed as string[];
+  return translated;
 }
 
 /** Dzieli segmenty na porcje wg budżetu znaków (kolejność zachowana). */
@@ -92,7 +60,7 @@ export function chunkSegments(texts: readonly string[], budget = CHUNK_CHAR_BUDG
 
 export async function translateSegmentsPlToEn(texts: readonly string[]): Promise<string[]> {
   if (texts.length === 0) return [];
-  const apiKey = process.env.LOVABLE_API_KEY;
+  const apiKey = aiApiKey();
   if (!apiKey) {
     throw new Error(
       "Tłumaczenie AI niedostępne: brak LOVABLE_API_KEY / AI translation unavailable",

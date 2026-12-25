@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MediaVariantImage } from "../atoms/MediaVariantImage";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { AltSuggest } from "@/components/admin/seo/ai/AltSuggest";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, FileText } from "@/lib/lucide-shim";
 import type { ImageSize, MediaRow } from "../types";
@@ -20,7 +21,8 @@ interface MediaInfoPanelProps {
  * the editor curate the alt text for images (accessibility + SEO).
  */
 export function MediaInfoPanel({ target, imgSize, onSaveAlt }: MediaInfoPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith("en") ? "en" : "pl";
   const [altDraft, setAltDraft] = useState("");
   const [savingAlt, setSavingAlt] = useState(false);
 
@@ -82,6 +84,7 @@ export function MediaInfoPanel({ target, imgSize, onSaveAlt }: MediaInfoPanelPro
             placeholder={t("admin.media.altPlaceholder")}
             className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs resize-y focus:outline-none focus:ring-1 focus:ring-brand"
           />
+          <AltSuggest src={target.public_url} lang={lang} onUse={setAltDraft} />
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] text-muted-foreground">{altDraft.length}/500</span>
             <Button

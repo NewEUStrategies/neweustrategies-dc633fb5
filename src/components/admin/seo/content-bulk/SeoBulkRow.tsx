@@ -90,6 +90,11 @@ export const SeoBulkRow = memo(function SeoBulkRow({
         measuredFallback={type === "title" ? fallback.title : undefined}
         maxLength={seoBulkMaxChars(field)}
         onChange={(value) => onEdit(item, field, value)}
+        suggest={{
+          lang,
+          title: (lang === "en" ? row.title_en : row.title_pl) ?? "",
+          entity: { kind, id: row.id },
+        }}
       />
     );
   };

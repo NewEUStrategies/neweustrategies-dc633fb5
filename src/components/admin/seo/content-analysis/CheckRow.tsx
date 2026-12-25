@@ -14,6 +14,7 @@ import {
   type CheckStatus,
 } from "@/lib/seo/contentAnalysis";
 import { checkKey, checkMessageKey, checkParams } from "./checkText";
+import { FixTextSuggest } from "./fixText";
 import { ShowTextButton } from "./showText";
 
 type ShownStatus = Exclude<CheckStatus, "na">;
@@ -37,14 +38,14 @@ function Snippets({ check, snippets }: { check: AnalysisCheck; snippets: readonl
         // Reguła o tekstach linków dopisuje po strzałce adres, którego nie widać na stronie.
         const inText = check.id === "anchorText" ? snippet.split(" → ")[0] : snippet;
         return (
-          <dd
-            key={snippet}
-            className="m-0 mt-1 flex items-center gap-2 rounded-[6px] bg-muted/60 px-2 py-1"
-          >
-            <span className="line-clamp-2 min-w-0 flex-1 break-words" title={snippet}>
-              {snippet}
-            </span>
-            {TEXT_CHECKS.has(check.id) && <ShowTextButton text={inText} />}
+          <dd key={snippet} className="m-0 mt-1">
+            <div className="flex items-center gap-2 rounded-[6px] bg-muted/60 px-2 py-1">
+              <span className="line-clamp-2 min-w-0 flex-1 break-words" title={snippet}>
+                {snippet}
+              </span>
+              {TEXT_CHECKS.has(check.id) && <ShowTextButton text={inText} />}
+            </div>
+            <FixTextSuggest check={check.id} snippet={snippet} />
           </dd>
         );
       })}

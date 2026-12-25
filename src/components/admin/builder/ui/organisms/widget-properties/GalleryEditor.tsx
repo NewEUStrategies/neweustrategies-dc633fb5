@@ -11,7 +11,14 @@ import type { EditorProps } from "./shared";
 
 const IMAGE_FIELDS: readonly SchemaField[] = [
   { key: "src", type: "image", label: "Obraz" },
-  { key: "alt", type: "i18nText", label: "Opis obrazu", rows: 2, hint: IMAGE_ALT_HINT },
+  {
+    key: "alt",
+    type: "i18nText",
+    label: "Opis obrazu",
+    rows: 2,
+    hint: IMAGE_ALT_HINT,
+    describes: "src",
+  },
 ];
 
 export function GalleryEditor({ c, lang, setContent, updateContent }: EditorProps) {

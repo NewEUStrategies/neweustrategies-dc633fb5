@@ -8,7 +8,8 @@ import { resolveRobotsMeta, resolveSeoText } from "@/lib/seo/fields";
 import type { ContentHeadInput, Lang } from "@/lib/seo/meta";
 import { loadResilient } from "@/lib/ssr/resilientLoad";
 
-export type SeoEntityType = "event" | "category" | "program" | "author";
+export const SEO_ENTITY_TYPES = ["event", "category", "program", "author"] as const;
+export type SeoEntityType = (typeof SEO_ENTITY_TYPES)[number];
 export type EntitySeo = Database["public"]["Functions"]["public_entity_seo"]["Returns"][number];
 
 /** Postgres i PostgREST: funkcji jeszcze nie ma, bo kod wyprzedza migrację. */

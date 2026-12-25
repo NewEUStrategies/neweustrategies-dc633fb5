@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import i18n from "@/lib/i18n";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import type { HtmlEdit } from "@/lib/content/editText";
+import type { AiTextRequest } from "@/lib/seo/aiText.functions";
 import { EMPTY_TARGETS } from "@/lib/seo/contentAnalysis/targets";
 import type { ContentLinks } from "@/lib/server/linkReport.server";
 import type { AnalyzedContent } from "../useContentAnalysis";
@@ -12,6 +13,7 @@ import type { AnalyzedContent } from "../useContentAnalysis";
 const h = vi.hoisted(() => ({
   links: null as ContentLinks | null,
   asked: [] as Array<Record<string, unknown>>,
+  suggested: [] as AiTextRequest[],
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
@@ -45,6 +47,13 @@ vi.mock("@/lib/seo/contentLinks.functions", () => ({
     return Promise.resolve(h.links);
   },
 }));
+vi.mock("@/lib/seo/aiText.functions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  suggestText: ({ data }: { data: AiTextRequest }) => {
+    h.suggested.push(data);
+    return Promise.resolve({ ok: true, options: ["Budżet Unii rośnie od 2021 roku."] });
+  },
+}));
 vi.mock("@/components/admin/seo/InternalLinkSuggestions", () => ({
   InternalLinkSuggestions: () => null,
 }));
@@ -65,7 +74,7 @@ const content = (html: string): AnalyzedContent => ({
   slug: "raport",
   pathSourcePageId: "blog",
   noindex: false,
-  title: { pl: "Raport o budżecie", en: null },
+  title: { pl: "Raport o budżecie", en: "" },
   excerpt: { pl: null, en: null },
   seoTitle: { pl: null, en: null },
   seoDescription: { pl: null, en: null },
@@ -102,6 +111,7 @@ function mount({ editable = true, html = TEXT } = {}) {
 beforeEach(async () => {
   await i18n.changeLanguage("pl");
   h.asked = [];
+  h.suggested = [];
   h.toast.success.mockReset();
   h.toast.error.mockReset();
   h.toast.info.mockReset();
@@ -156,5 +166,50 @@ describe("ContentReview", () => {
     fireEvent.click(within(offer).getByRole("button", { name: /politykę spójności/ }));
     expect(showText).toHaveBeenCalledWith("politykę spójności");
     await waitFor(() => expect(h.toast.info).toHaveBeenCalledTimes(1));
+  });
+
+  describe("poprawka zdania", () => {
+    const FILLER =
+      "<p>Raport opisuje wydatki.</p><p>W dzisiejszych czasach budżet Unii rośnie. Reszta zostaje.</p>";
+    const openRule = () => {
+      // Panel pamięta rozwinięcie między testami, tak jak między treściami.
+      const rules = screen.getByRole("button", { name: "Wszystkie reguły" });
+      if (rules.getAttribute("aria-expanded") !== "true") fireEvent.click(rules);
+      fireEvent.click(screen.getAllByRole("button", { name: /Frazesy/ })[0]);
+    };
+    const suggest = { name: "Zaproponuj poprawkę" };
+
+    it("podmienia całe zdanie z frazą, a sąsiednie zostawia", async () => {
+      const { state } = mount({ html: FILLER });
+      openRule();
+      fireEvent.click(screen.getAllByRole("button", suggest)[0]);
+      fireEvent.click(await screen.findByRole("button", { name: /^Użyj:/ }));
+      expect(h.suggested[0]).toMatchObject({
+        kind: "rewrite",
+        check: "genericPhrases",
+        title: "Raport o budżecie",
+        fragment: "W dzisiejszych czasach budżet Unii rośnie.",
+      });
+      expect(state.html).toBe(
+        "<p>Raport opisuje wydatki.</p><p>Budżet Unii rośnie od 2021 roku. Reszta zostaje.</p>",
+      );
+    });
+
+    it("zdania z linkiem nie rusza, tylko mówi dlaczego", async () => {
+      const linked = FILLER.replace("budżet Unii", '<a href="/b">budżet Unii</a>');
+      const { state } = mount({ html: linked });
+      openRule();
+      fireEvent.click(screen.getAllByRole("button", suggest)[0]);
+      fireEvent.click(await screen.findByRole("button", { name: /^Użyj:/ }));
+      expect(state.html).toBe(linked);
+      expect(h.toast.error).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Budżet Unii rośnie od 2021 roku.")).toBeInTheDocument();
+    });
+
+    it("w Markdownie nie proponuje zmian, których nie umie wstawić", () => {
+      mount({ html: FILLER, editable: false });
+      openRule();
+      expect(screen.queryByRole("button", suggest)).toBeNull();
+    });
   });
 });

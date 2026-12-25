@@ -2,6 +2,7 @@
 export { analyzeContent, prioritize } from "./analyze";
 export { defaultStage, inferIntent } from "./context";
 export { extractOutline } from "./extract";
+export { outlineText } from "./outline";
 export { suggestName, type NameSuggestion } from "./naming";
 export {
   ANALYSIS_SOURCES,
@@ -11,7 +12,9 @@ export {
   READABILITY_NORMS,
   STAGE_KPIS,
   STAGE_WEIGHTS,
+  REWRITE_CHECKS,
   TEXT_CHECKS,
   type KpiId,
+  type RewriteCheckId,
 } from "./norms";
 export * from "./types";

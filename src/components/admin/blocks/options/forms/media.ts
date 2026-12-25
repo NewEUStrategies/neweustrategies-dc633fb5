@@ -23,7 +23,7 @@ const playback: readonly BlockField[] = [
 export const IMAGE: readonly BlockField[] = [
   // Wymiary należą do pliku: nowy plik mierzy `useImageSizes`.
   { type: "image", key: "url", label: "image", clears: ["width", "height"] },
-  { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2 },
+  { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2, describes: "url" },
   { type: "link", key: "href", label: "link", hint: "linkHint" },
   ...credits,
   {
@@ -135,7 +135,7 @@ export const GALLERY: readonly BlockField[] = [
     titleKey: "alt",
     fields: [
       { type: "image", key: "url", label: "image" },
-      { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2 },
+      { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2, describes: "url" },
     ],
     create: () => ({ url: "", alt: "" }),
   },

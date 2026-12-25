@@ -7,7 +7,7 @@ import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
 import { TermHelp } from "@/components/admin/seo/atoms/TermHelp";
 import { ContentAnalysis } from "@/components/admin/seo/content-analysis/LazyContentAnalysis";
 import { LivePreviewLinks } from "@/components/admin/seo/LivePreviewLinks";
-import { SeoTextField } from "@/components/admin/seo/SeoTextField";
+import { SeoTextField, type SeoTextSource } from "@/components/admin/seo/SeoTextField";
 import { SerpPreview } from "@/components/admin/seo/SerpPreview";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { ensureI18n } from "@/lib/i18n-admin-entity-seo";
+import { extractOutline, outlineText } from "@/lib/seo/contentAnalysis";
 import type { SeoEntityType } from "@/lib/seo/entitySeo";
 import { SEO_DESCRIPTION_MAX_CHARS, SEO_TITLE_MAX_CHARS } from "@/lib/seo/limits";
 import { displayHost } from "@/lib/seo/socialNetworks";
@@ -74,6 +75,12 @@ export default function EntitySeoCard({ type, id, version, onDirtyChange }: Enti
   };
   const noindex = value.seo_noindex || source.hiddenByRoute;
   const path = lang === "en" ? `en/${source.path}` : source.path;
+  const suggest: SeoTextSource = {
+    lang,
+    title: source.name[lang] ?? "",
+    entity: { kind: type, id: source.id },
+    text: () => outlineText(extractOutline({ html: html[lang] }, lang)),
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -112,6 +119,7 @@ export default function EntitySeoCard({ type, id, version, onDirtyChange }: Enti
               value={value[`seo_title_${lang}`]}
               fallback={defaults[lang].title}
               maxLength={SEO_TITLE_MAX_CHARS}
+              suggest={suggest}
               onChange={(text) => change({ [`seo_title_${lang}`]: text })}
             />
             <SeoTextField
@@ -121,6 +129,7 @@ export default function EntitySeoCard({ type, id, version, onDirtyChange }: Enti
               value={value[`seo_description_${lang}`]}
               fallback={defaults[lang].description}
               maxLength={SEO_DESCRIPTION_MAX_CHARS}
+              suggest={suggest}
               onChange={(text) => change({ [`seo_description_${lang}`]: text })}
             />
           </TabsContent>

@@ -267,6 +267,10 @@ export function nodeText(node: OutlineNode): string {
   }
 }
 
+/** Cała treść do czytania, węzeł w wierszu. */
+export const outlineText = (outline: ContentOutline): string =>
+  outline.nodes.map(nodeText).filter(Boolean).join("\n");
+
 export interface OutlineSection {
   /** Nagłówek otwierający; `null` dla wstępu. */
   heading: { level: number; text: string } | null;

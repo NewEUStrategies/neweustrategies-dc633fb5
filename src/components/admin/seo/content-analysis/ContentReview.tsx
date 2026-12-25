@@ -6,6 +6,7 @@ import { PanelSection, type ReviewFrame } from "@/components/admin/editor-panel"
 import { ensureI18n } from "@/lib/i18n-admin-content-analysis";
 import { prioritize } from "@/lib/seo/contentAnalysis";
 import { AllChecks, FixFirstList } from "./CheckLists";
+import { FixTextProvider } from "./fixText";
 import { LinkReview, type Topics } from "./LinkReview";
 import { ScoreOverview } from "./ScoreOverview";
 import { ShowTextContext } from "./showText";
@@ -24,25 +25,27 @@ export function ContentReview({ frame, topics, ...content }: ContentReviewProps)
   const { analysis, previous, api, path } = useContentAnalysis(content, lang);
   return (
     <ShowTextContext.Provider value={frame.showText}>
-      <div className="flex flex-col gap-3 border-b border-border p-3">
-        <KeyphraseField api={api} lang={lang} />
-        <ScoreOverview key={lang} analysis={analysis} previous={previous} />
-      </div>
-      <PanelSection
-        id="review.fix"
-        title={t("adminContentAnalysis.ui.views.fix")}
-        modified={prioritize(analysis).length > 0}
-      >
-        <FixFirstList analysis={analysis} />
-      </PanelSection>
-      <LinkReview content={content} path={path} topics={topics} frame={frame} />
-      <PanelSection
-        id="review.rules"
-        title={t("adminContentAnalysis.ui.views.rules")}
-        defaultOpen={false}
-      >
-        <AllChecks analysis={analysis} />
-      </PanelSection>
+      <FixTextProvider content={content} frame={frame}>
+        <div className="flex flex-col gap-3 border-b border-border p-3">
+          <KeyphraseField api={api} lang={lang} />
+          <ScoreOverview key={lang} analysis={analysis} previous={previous} />
+        </div>
+        <PanelSection
+          id="review.fix"
+          title={t("adminContentAnalysis.ui.views.fix")}
+          modified={prioritize(analysis).length > 0}
+        >
+          <FixFirstList analysis={analysis} />
+        </PanelSection>
+        <LinkReview content={content} path={path} topics={topics} frame={frame} />
+        <PanelSection
+          id="review.rules"
+          title={t("adminContentAnalysis.ui.views.rules")}
+          defaultOpen={false}
+        >
+          <AllChecks analysis={analysis} />
+        </PanelSection>
+      </FixTextProvider>
     </ShowTextContext.Provider>
   );
 }

@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { SerpPreview } from "@/components/admin/seo/SerpPreview";
 import { LivePreviewLinks } from "@/components/admin/seo/LivePreviewLinks";
-import { SeoTextField } from "@/components/admin/seo/SeoTextField";
+import { SeoTextField, type SeoTextSource } from "@/components/admin/seo/SeoTextField";
 import { SeoValidationSummary } from "@/components/admin/seo/SeoValidationSummary";
 import { ImagePlus } from "lucide-react";
 import { Loader2, Search } from "@/lib/lucide-shim";
@@ -44,7 +44,7 @@ import {
 } from "@/lib/seo/settings";
 import { resolveSerpText } from "@/lib/seo/serpText";
 import { extractOutline } from "@/lib/seo/contentAnalysis/extract";
-import { hasContent, headingsOf } from "@/lib/seo/contentAnalysis/outline";
+import { hasContent, headingsOf, outlineText } from "@/lib/seo/contentAnalysis/outline";
 import { generateAndUploadOgCard } from "@/lib/seo/ogCardCanvas";
 import { useContentPath } from "@/components/admin/seo/useContentPath";
 import { UrlInspectionWidget } from "@/components/admin/seo/UrlInspectionWidget";
@@ -314,6 +314,17 @@ export function SeoPanel(props: SeoPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issuesKey, onIssuesChange]);
 
+  /** Podpowiedzi AI czytają tekst z formularza, więc działają też przed zapisem. */
+  const suggest = (lang: "pl" | "en"): SeoTextSource => ({
+    lang,
+    title: props.fallbackTitle[lang],
+    entity: entity.id === "new" ? undefined : entity,
+    text: () => {
+      const [html, blocks] = lang === "en" ? [htmlEn, blocksEn] : [htmlPl, blocksPl];
+      return outlineText(extractOutline({ html, blocks, builder }, lang));
+    },
+  });
+
   const { path: previewPath } = useContentPath({
     kind: entity.kind,
     slug,
@@ -414,6 +425,7 @@ export function SeoPanel(props: SeoPanelProps) {
           fallback={serp.fallbackTitle}
           measuredFallback={applyTitleSuffix(serp.fallbackTitle, titleSuffix, false)}
           maxLength={TITLE_MAX}
+          suggest={suggest(lang)}
           onChange={(v) => onChange({ [titleKey]: v } as Partial<SeoPanelValue>)}
         />
         <SeoTextField
@@ -425,6 +437,7 @@ export function SeoPanel(props: SeoPanelProps) {
           value={lang === "en" ? value.seo_description_en : value.seo_description_pl}
           fallback={serp.fallbackDescription}
           maxLength={DESCRIPTION_MAX}
+          suggest={suggest(lang)}
           onChange={(v) => onChange({ [descKey]: v } as Partial<SeoPanelValue>)}
         />
       </div>

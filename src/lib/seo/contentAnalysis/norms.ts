@@ -284,6 +284,23 @@ export const TEXT_CHECKS: ReadonlySet<CheckId> = new Set([
   "shouting",
 ]);
 
+/**
+ * Reguły, które naprawia napisanie jednego zdania albo akapitu od nowa. Cytat bez
+ * autora, brak źródła czy zły układ śródtytułów wymagają wiedzy redaktora, więc
+ * AI niczego tam nie proponuje.
+ */
+export const REWRITE_CHECKS = [
+  "lead",
+  "selfContained",
+  "sentenceLength",
+  "passiveVoice",
+  "clickbait",
+  "spamPhrases",
+  "genericPhrases",
+  "shouting",
+] as const satisfies readonly CheckId[];
+export type RewriteCheckId = (typeof REWRITE_CHECKS)[number];
+
 export type KpiId =
   | "impressions"
   | "aiImpressions"

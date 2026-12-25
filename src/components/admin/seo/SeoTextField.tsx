@@ -26,10 +26,18 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { AiSuggest } from "@/components/admin/seo/ai/AiSuggest";
 import { SerpMeter } from "@/components/admin/seo/SerpMeter";
 import { CharCounter, isAtHardLimit } from "@/components/admin/seo/atoms/CharCounter";
 import { severityLiveRole } from "@/components/admin/seo/atoms/SeverityBadge";
+import { AI_TEXT_MAX_CHARS, type AiSnippetRequest } from "@/lib/seo/aiText.functions";
 import { serpDescriptionMetric, serpTitleMetric } from "@/lib/seo/serp";
+
+/** Z czego AI ma napisać tytuł albo opis. */
+export interface SeoTextSource extends Pick<AiSnippetRequest, "lang" | "title" | "entity"> {
+  /** Tekst w chwili kliknięcia; bez niego serwer czyta zapisaną treść. */
+  text?: () => string;
+}
 
 interface SeoTextFieldProps {
   label: string;
@@ -50,6 +58,8 @@ interface SeoTextFieldProps {
   measuredFallback?: string;
   maxLength: number;
   onChange: (value: string | null) => void;
+  /** Podpowiedzi AI; bez źródła (np. ustawienia serwisu) nie ma z czego pisać. */
+  suggest?: SeoTextSource;
 }
 
 export function SeoTextField({
@@ -61,6 +71,7 @@ export function SeoTextField({
   measuredFallback,
   maxLength,
   onChange,
+  suggest,
 }: SeoTextFieldProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -148,6 +159,18 @@ export function SeoTextField({
       >
         {showPixelWarning ? t("admin.seo.field.warnPixel") : null}
       </p>
+      {suggest && (
+        <AiSuggest
+          key={suggest.lang}
+          kind={kind}
+          request={() => ({
+            ...suggest,
+            kind,
+            text: suggest.text?.().slice(0, AI_TEXT_MAX_CHARS),
+          })}
+          onUse={handle}
+        />
+      )}
     </div>
   );
 }

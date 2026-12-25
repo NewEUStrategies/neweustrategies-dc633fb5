@@ -66,7 +66,7 @@ export const VIDEO_HERO: readonly BlockField[] = [
 
 export const BANNER_IMAGE: readonly BlockField[] = [
   { type: "image", key: "image", label: "image" },
-  { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2 },
+  { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2, describes: "image" },
   { type: "text", key: "title", label: "title" },
   { type: "textarea", key: "description", label: "description", rows: 3 },
   ...callToAction,
@@ -281,7 +281,7 @@ export const IMAGE_CAROUSEL: readonly BlockField[] = [
     titleKey: "alt",
     fields: [
       { type: "image", key: "url", label: "image" },
-      { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2 },
+      { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2, describes: "url" },
       { type: "text", key: "caption", label: "caption" },
       { type: "link", key: "href", label: "link", hint: "linkHint" },
     ],
