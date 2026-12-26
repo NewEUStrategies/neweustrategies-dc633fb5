@@ -6,7 +6,9 @@ import { HomeLoadingNotice } from "../HomeLoadingNotice";
 
 const locale = vi.hoisted(() => ({ lang: "pl" as "pl" | "en" }));
 vi.mock("@/lib/i18n/localeRuntime", () => ({ currentLang: () => locale.lang }));
-vi.mock("../RebuildWaitlistForm", () => ({ RebuildWaitlistForm: () => <div data-waitlist-form /> }));
+vi.mock("../RebuildWaitlistForm", () => ({
+  RebuildWaitlistForm: () => <div data-waitlist-form />,
+}));
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
@@ -40,7 +42,7 @@ it.each([
     expect(container.querySelector("[data-home-loading]")?.hasAttribute("data-nosnippet")).toBe(
       true,
     );
-    expect(container.querySelector('[data-waitlist-form]')).not.toBeNull();
+    expect(container.querySelector("[data-waitlist-form]")).not.toBeNull();
     await act(async () => {
       if (!container) throw new Error("missing fixture container");
       root = hydrateRoot(container, view, { onRecoverableError: (error) => errors.push(error) });

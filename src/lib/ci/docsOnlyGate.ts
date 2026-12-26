@@ -9,9 +9,12 @@
 // nie twierdzi, że wydanie zostało sprawdzone, jeśli nie zostało. Commit z samą
 // dokumentacją dostaje zielone `Required release checks` WYŁĄCZNIE wtedy, gdy
 // zielone są one na rodzicu (ten sam kod); czerwony albo niedokończony rodzic
-// daje czerwień, a każda niepewność klasyfikacji - pełne CI. E2E pomija joby
-// tylko wtedy, gdy `e2e` i `e2e-seeded` rodzica są już zielone; inaczej jadą
-// w całości.
+// daje czerwień, a każda niepewność klasyfikacji - pełne CI. Od 2026-12-25
+// bramka obejmuje także `e2e` i `e2e-seeded`, więc jej zieleń na rodzicu mówi
+// również o E2E.
+//
+// Bramka zna też trzeci tryb: przejęcie wyniku PR o tym samym drzewie plików
+// (treeReuse.ts).
 //
 // Moduł jest czysty (bez sieci i bez `process`) - skrypt
 // `scripts/ci/docs-only-gate.ts` dostarcza mu dane z API GitHuba, a testy
@@ -24,14 +27,35 @@ export const DOCS_ONLY_PATH = /^(?:roadmap\.md|docs\/.+)$/;
 /** GitHub ucina listę plików porównania na 300 - przy tylu plikach nie wiemy, co jest dalej. */
 export const COMPARE_FILES_LIMIT = 300;
 
-/** Joby `ci.yml`, które lekka ścieżka pomija (ich werdykt przejmuje rodzic). */
-export const CI_HEAVY_JOBS = ["verify", "test-shards", "build", "pgtap", "pg-harness"] as const;
+/** Joby `ci.yml`, które pomija i lekka ścieżka, i przejęcie wyniku PR (treeReuse.ts). */
+export const CI_HEAVY_JOBS = [
+  "format-lint",
+  "verify",
+  "test-shards",
+  "build",
+  "pgtap",
+  "pg-harness",
+  "e2e",
+  "e2e-seeded",
+] as const;
+
+/**
+ * Joby, które przejęcie wyniku PR uruchamia MIMO identycznego drzewa. Niezmienność
+ * migracji porównuje commit z ostatnim zielonym `main`, a nie samo drzewo: bez tego
+ * czerwień po cudzej edycji migracji na `main` zniknęłaby pod następnym scaleniem.
+ */
+export const CI_ALWAYS_JOBS = ["migration-immutability"] as const;
+
+/** `full` - pełne CI; `docs` - werdykt rodzica; `reuse` - werdykt PR o tym samym drzewie. */
+export type CiMode = "full" | "docs" | "reuse";
+
+/** Nieznana albo pusta wartość (awaria klasyfikatora) to zawsze pełne CI. */
+export function parseMode(value: string | undefined): CiMode {
+  return value === "docs" || value === "reuse" ? value : "full";
+}
 
 /** Status rodzica, który lekka ścieżka CI powtarza. */
 export const CI_MIRRORED_CHECK = "Required release checks";
-
-/** Statusy rodzica, przy których E2E pomija swoje joby. */
-export const E2E_MIRRORED_CHECKS = ["e2e", "e2e-seeded"] as const;
 
 export interface CompareSummary {
   /** `ahead`, `behind`, `diverged` albo `identical` (GitHub compare API). */
@@ -159,51 +183,59 @@ export type GateDecision =
 /**
  * Bramka `Required release checks`.
  *
- * Pełne CI (`docsOnly` false albo nieustalone): każdy job weryfikujący musi
- * zakończyć się `success` - `skipped` i `cancelled` też czerwienią. Wynik
- * samego klasyfikatora nie ma wtedy znaczenia: jego awaria tylko wymusza pełne
- * CI.
+ * Pełne CI: każdy job weryfikujący musi zakończyć się `success` - `skipped`
+ * i `cancelled` też czerwienią (testy pominięte po czerwonym `format-lint` to
+ * brak sprawdzenia, nie zgoda). Wynik samego klasyfikatora nie ma wtedy
+ * znaczenia: jego awaria tylko wymusza pełne CI.
  *
  * Lekka ścieżka: klasyfikator zakończony sukcesem, każdy job weryfikujący
  * POMINIĘTY (job, który jednak ruszył, oznacza rozjazd konfiguracji - czerwień),
  * a ostateczny werdykt należy do rodzica (`mirrorParent`).
+ *
+ * Przejęcie wyniku PR: jak lekka ścieżka, ale joby `always` muszą ruszyć i być
+ * zielone, a werdykt PR-a rozstrzygnął już klasyfikator (`reuseVerdict`).
  */
 export function gateDecision(
   needs: Readonly<Record<string, NeedResult>>,
   options: {
-    readonly docsOnly: boolean;
+    readonly mode: CiMode;
     readonly classifier: string;
     readonly heavy: readonly string[];
+    readonly always: readonly string[];
   },
 ): GateDecision {
-  const missing = options.heavy.filter((job) => !(job in needs));
-  if (missing.length > 0) {
-    return { ok: false, reason: `bramka nie zna wyniku jobów: ${missing.join(", ")}` };
-  }
-  if (!options.docsOnly) {
-    const red = options.heavy.filter((job) => needs[job].result !== "success");
-    if (red.length > 0) {
-      return {
-        ok: false,
-        reason: `joby bez sukcesu: ${red.map((job) => `${job}=${needs[job].result}`).join(", ")}`,
-      };
-    }
-    return { ok: true, mirrorParent: false, reason: "pełne CI zielone" };
-  }
-  if (needs[options.classifier]?.result !== "success") {
+  const { mode, classifier, heavy, always } = options;
+  const all = [...heavy, ...always];
+  const listed = (jobs: readonly string[]): string =>
+    jobs.map((job) => `${job}=${needs[job].result}`).join(", ");
+
+  const missing = all.filter((job) => !(job in needs));
+  if (all.length === 0 || missing.length > 0) {
     return {
       ok: false,
-      reason: `klasyfikator ${options.classifier}=${needs[options.classifier]?.result ?? "brak"}`,
+      reason: `bramka nie zna wyniku jobów: ${missing.join(", ") || "brak listy"}`,
     };
   }
-  const ran = options.heavy.filter((job) => needs[job].result !== "skipped");
+  const mustPass = mode === "full" ? all : mode === "reuse" ? always : [];
+  const mustSkip = mode === "full" ? [] : mode === "reuse" ? heavy : all;
+  if (mode !== "full" && needs[classifier]?.result !== "success") {
+    return {
+      ok: false,
+      reason: `klasyfikator ${classifier}=${needs[classifier]?.result ?? "brak"}`,
+    };
+  }
+  const red = mustPass.filter((job) => needs[job].result !== "success");
+  if (red.length > 0) return { ok: false, reason: `joby bez sukcesu: ${listed(red)}` };
+  const ran = mustSkip.filter((job) => needs[job].result !== "skipped");
   if (ran.length > 0) {
-    return {
-      ok: false,
-      reason: `lekka ścieżka, a joby nie zostały pominięte: ${ran
-        .map((job) => `${job}=${needs[job].result}`)
-        .join(", ")}`,
-    };
+    return { ok: false, reason: `tryb ${mode}, a joby nie zostały pominięte: ${listed(ran)}` };
   }
-  return { ok: true, mirrorParent: true, reason: "wyłącznie dokumentacja - werdykt rodzica" };
+  if (mode === "docs") {
+    return { ok: true, mirrorParent: true, reason: "wyłącznie dokumentacja - werdykt rodzica" };
+  }
+  return {
+    ok: true,
+    mirrorParent: false,
+    reason: mode === "reuse" ? "to samo drzewo przeszło pełne CI na PR-ze" : "pełne CI zielone",
+  };
 }

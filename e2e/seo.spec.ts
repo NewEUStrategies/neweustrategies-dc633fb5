@@ -305,7 +305,7 @@ test.describe("SEO surfaces", () => {
     // Auth gate w _authenticated/route.tsx robi redirect na /auth; niektore
     // starsze setupy uzywają /login. Akceptujemy oba - kluczowe jest, ze
     // niezalogowany uzytkownik NIE widzi surowego dashboardu.
-    // Timeout 30 s, nie 5 s: suita jedzie na dev-serverze (patrz e2e.yml),
+    // Timeout 30 s, nie 5 s: suita jedzie na dev-serverze (patrz job `e2e` w ci.yml),
     // a pierwsze wejście w /admin/* kompiluje cały graf panelu na zimno -
     // guard klienta odpala się dopiero po dociągnięciu chunka trasy.
     await expect.poll(() => page.url(), { timeout: 30_000 }).toMatch(/\/(auth|login)/);

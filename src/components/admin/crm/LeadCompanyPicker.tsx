@@ -39,7 +39,7 @@ export function LeadCompanyPicker({ lang, companyId, companyName, disabled, onCh
         }}
       >
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" disabled={disabled}>
+          <Button variant="outline" disabled={disabled}>
             {companyId ? t("Zmień firmę", "Change company") : t("Powiąż z firmą", "Link company")}
           </Button>
         </PopoverTrigger>
@@ -94,7 +94,7 @@ export function LeadCompanyPicker({ lang, companyId, companyName, disabled, onCh
         </PopoverContent>
       </Popover>
       {companyId && (
-        <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onChange(null)}>
+        <Button variant="ghost" disabled={disabled} onClick={() => onChange(null)}>
           {t("Odłącz firmę", "Unlink company")}
         </Button>
       )}

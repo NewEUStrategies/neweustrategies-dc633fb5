@@ -18,7 +18,13 @@
  * trzeba ją jawnie wykluczyć i napisać dlaczego. Odwrotna kolejność
  * (ręczna lista) rozjechałaby się z CI w pierwszym tygodniu.
  *
- * Usage: bun run verify:static
+ * CI (ci.yml i szybka-kontrola.yml) uruchamia TEN SAM skrypt z dwiema opcjami:
+ *   --keep-going   nie przerywa na pierwszej czerwonej - jeden przebieg pokazuje
+ *                  wszystkie problemy (kod wyjścia nadal 1),
+ *   --skip a,b     pomija bramki, które w CI mają osobny krok; nieznana nazwa to
+ *                  błąd, żeby literówka nie pominęła bramki po cichu.
+ *
+ * Usage: bun run verify:static [--keep-going] [--skip format:check,...]
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -45,6 +51,9 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   // decyduje o jego zmianie: całe narzędzie „uruchom bramki przed pushem"
   // przestawało być uruchamialne.
   "check:migration-ledger": "sonduje wdrożoną bazę (RPC) - wymaga SUPABASE_URL i klucza",
+  "check:html-conformance":
+    "czyta wyrenderowany HTML z artefaktu build:smoke (.output) - raport w jobie build",
+  "check:structured-data-live": "odpytuje wdrożoną stronę - workflow structured-data",
   "check:pg-harness": "stawia własny klaster PostgreSQL 16",
   "check:careers-harness": "jw. - klaster PostgreSQL 16",
   // Dwie uprzęże dopisane po tym, jak powstała ta lista. Robią dokładnie to
@@ -90,15 +99,31 @@ function run(name: string): StepResult {
   return { name, ms: Date.now() - started, ok: result.status === 0 };
 }
 
+function skipped(names: readonly string[]): ReadonlySet<string> {
+  const at = process.argv.indexOf("--skip");
+  const skip = at < 0 ? [] : (process.argv[at + 1] ?? "").split(",").filter(Boolean);
+  const unknown = skip.filter((name) => !names.includes(name));
+  if ((at >= 0 && skip.length === 0) || unknown.length > 0) {
+    console.error(
+      `[verify:static] --skip: nieznane bramki: ${unknown.join(", ") || "(pusta lista)"}`,
+    );
+    process.exit(2);
+  }
+  return new Set(skip);
+}
+
 function main(): void {
-  const steps = gateNames();
+  const all = gateNames();
+  const skip = skipped(all);
+  const keepGoing = process.argv.includes("--keep-going");
+  const steps = all.filter((name) => !skip.has(name));
   console.log(`[verify:static] ${steps.length} bramek, kolejność po koszcie.\n`);
 
   const done: StepResult[] = [];
   for (const name of steps) {
     const result = run(name);
     done.push(result);
-    if (result.ok) continue;
+    if (result.ok || keepGoing) continue;
 
     const spent = done.reduce((sum, step) => sum + step.ms, 0);
     console.error(
@@ -109,6 +134,12 @@ function main(): void {
         "  napraw tę i puść ponownie. Dokładnie ten sam krok przewróci CI.",
       ].join("\n"),
     );
+    process.exit(1);
+  }
+
+  const red = done.filter((step) => !step.ok).map((step) => step.name);
+  if (red.length > 0) {
+    console.error(`\n✗ [verify:static] OBLANE (${red.length} z ${done.length}): ${red.join(", ")}`);
     process.exit(1);
   }
 

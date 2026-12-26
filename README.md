@@ -268,7 +268,7 @@ odpowiadających zadaniom CI: `docs/ARCHITECTURE.md`, rozdział 3.
   pamięci na typach TanStack.
 - **Vitest 5** działa z `clearMocks: false`, czyli z semantyką Vitesta 4 (uzasadnienie
   w `vitest.config.ts`); raporty i załączniki trafiają do `.vitest/`, pokrycie do `coverage/`.
-- **Supabase CLI** w CI jest przypięte do 2.111.0 (`ci.yml`, `e2e.yml`), bo jego wersja wybiera
+- **Supabase CLI** w CI jest przypięte do 2.111.0 (`ci.yml`), bo jego wersja wybiera
   obrazy lokalnego Postgresa.
 
 ## Dokumentacja
@@ -547,7 +547,7 @@ mirroring the CI jobs: `docs/ARCHITECTURE.md`, section 3.
   on the TanStack types.
 - **Vitest 5** runs with `clearMocks: false`, i.e. Vitest 4 semantics (rationale in
   `vitest.config.ts`); reports and attachments go to `.vitest/`, coverage to `coverage/`.
-- **Supabase CLI** is pinned to 2.111.0 in CI (`ci.yml`, `e2e.yml`) because its version selects
+- **Supabase CLI** is pinned to 2.111.0 in CI (`ci.yml`) because its version selects
   the local Postgres images.
 
 ## Documentation

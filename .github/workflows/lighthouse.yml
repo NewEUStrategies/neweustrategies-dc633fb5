@@ -1,15 +1,16 @@
 name: Lighthouse CI
 
 on:
-  # Runs NIGHTLY on main and on demand - not on PRs (see ci.yml). Lighthouse
-  # runs in one of two honest modes (deployed vs production artifact) depending
-  # on whether LHCI_URL is set; neither compares commits, so one run a day
-  # measures what the last push of the day used to. Until 2026-12-03 it ran on
-  # every push to main; owner decision of 2026-12-03 moved it to a nightly run
-  # (GitHub Actions minutes in a private repository). Not a required status.
+  # Runs WEEKLY on main (only when main changed since the last measurement, see
+  # src/lib/ci/measurementPlan.ts) and on demand - never on PRs. Neither mode
+  # compares commits. Owner decision of 2026-12-25. Not a required status.
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "23 2 * * 3"
   workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
 
 concurrency:
   group: lhci-${{ github.ref }}
@@ -74,7 +75,26 @@ concurrency:
 # (`check:bundle`) pozostaje najtwardszym, deterministycznym floorem wydajności -
 # bez przeglądarki i bez serwera.
 jobs:
+  plan:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      baseline: ${{ steps.plan.outputs.baseline }}
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Decide whether to measure
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/measurement-plan.ts --workflow lighthouse.yml --job lighthouse
+
   lighthouse:
+    needs: plan
+    if: ${{ needs.plan.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     # 20 -> 30 min. TRYB C robi PEŁNY build artefaktu (`build:smoke`), a ci.yml
     # zmierzył jego koszt na tym samym runnerze: >= 3 min 30 s, plus Chromium
@@ -152,10 +172,11 @@ jobs:
           # która ZASTĘPUJE tę listę w całości (przykład w `_comment`
           # w lighthouserc.deployed.json).
           LHCI_DEFAULT_PATHS: "/blog,/events,/club"
+          LHCI_URL: ${{ vars.LHCI_URL }}
+          LHCI_EXTRA_PATHS: ${{ vars.LHCI_EXTRA_PATHS }}
         run: |
-          base="${{ vars.LHCI_URL }}"
-          base="${base%/}"
-          paths="${{ vars.LHCI_EXTRA_PATHS }}"
+          base="${LHCI_URL%/}"
+          paths="$LHCI_EXTRA_PATHS"
           if [ -z "$(echo "$paths" | tr -d '[:space:]')" ]; then
             paths="$LHCI_DEFAULT_PATHS"
             echo "LHCI_EXTRA_PATHS puste - biore liste domyslna: $paths"
@@ -298,7 +319,7 @@ jobs:
       # radził sobie z buildem Chrome runnera. Ta sama konfiguracja i ten sam
       # Lighthouse przechodzą na Chromium Playwrighta (sprawdzone lokalnie,
       # exit 0). Playwright jest już zależnością tego repo i tak samo instaluje
-      # przeglądarkę w `e2e.yml` oraz w jobie `build` w ci.yml, więc nie
+      # przeglądarkę w jobach `build` i `e2e` w ci.yml, więc nie
       # dokładamy ani zależności, ani zewnętrznej akcji.
       - name: Install pinned Chromium for Lighthouse
         if: ${{ vars.LHCI_URL == '' }}

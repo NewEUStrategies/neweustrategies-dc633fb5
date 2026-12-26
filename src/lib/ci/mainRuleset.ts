@@ -116,6 +116,17 @@ const isContent = (line: string): boolean => line.trim() !== "" && !line.trim().
 const unquote = (text: string): string => text.trim().replace(/^(["'])(.*)\1$/, "$2");
 
 /**
+ * Nazwy, które job może zaraportować. `name:` z wyrażeniem `${{ warunek && 'A' || 'B' }}`
+ * (ci.yml: wymagana nazwa tylko wtedy, gdy job ruszył) daje A i B; napisy porównywane
+ * w warunku (`== 'success'`) nie są nazwami.
+ */
+function checkNames(raw: string): string[] {
+  const text = unquote(raw);
+  if (!text.startsWith("${{")) return [text];
+  return [...text.matchAll(/(?:&&|\|\|)\s*'([^']*)'\s*(?=\|\||\}\})/g)].map((match) => match[1]!);
+}
+
+/**
  * Checki workflowu z YAML-a czytanego wcięciami (bez zależności): workflowy mają
  * przewidywalny kształt, a brakujący job ma zapalić test, nie formatowanie.
  */
@@ -124,9 +135,9 @@ export function workflowChecks(file: string, yaml: string): WorkflowChecks {
   let pullRequest = false;
   const checks: string[] = [];
   let section: "on" | "jobs" | null = null;
-  let job: { id: string; name: string | null } | null = null;
+  let job: { id: string; names: string[] | null } | null = null;
   const flush = (): void => {
-    if (job) checks.push(job.name ?? job.id);
+    if (job) checks.push(...(job.names ?? [job.id]));
     job = null;
   };
   for (const line of lines) {
@@ -145,10 +156,10 @@ export function workflowChecks(file: string, yaml: string): WorkflowChecks {
     if (indent === 2) {
       flush();
       const id = /^([A-Za-z0-9_-]+):\s*$/.exec(text)?.[1];
-      if (id) job = { id, name: null };
+      if (id) job = { id, names: null };
     } else if (indent === 4 && job !== null) {
       const name = /^name:\s*(.+)$/.exec(text)?.[1];
-      if (name) (job as { name: string | null }).name = unquote(name);
+      if (name) (job as { names: string[] | null }).names = checkNames(name);
     }
   }
   flush();

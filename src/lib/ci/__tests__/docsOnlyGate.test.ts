@@ -5,11 +5,13 @@
 // wyłącznie powtórzyć zielony status rodzica.
 import { describe, expect, it } from "vitest";
 import {
+  CI_ALWAYS_JOBS,
   CI_HEAVY_JOBS,
   classifyPush,
   gateDecision,
   isDocsOnlyChange,
   mirrorVerdict,
+  parseMode,
   type PushContext,
 } from "../docsOnlyGate";
 
@@ -115,72 +117,106 @@ describe("mirrorVerdict - zielony tylko przy zielonym rodzicu", () => {
   });
 });
 
+describe("parseMode - awaria klasyfikatora to pełne CI", () => {
+  it("tylko `docs` i `reuse` skracają przebieg", () => {
+    expect(parseMode("docs")).toBe("docs");
+    expect(parseMode("reuse")).toBe("reuse");
+    for (const value of [undefined, "", "full", "DOCS", "true"])
+      expect(parseMode(value)).toBe("full");
+  });
+});
+
 describe("gateDecision - Required release checks", () => {
   const heavy = [...CI_HEAVY_JOBS];
-  const results = (result: string, extra: Record<string, string> = {}) =>
+  const always = [...CI_ALWAYS_JOBS];
+  type Mode = "full" | "docs" | "reuse";
+  const options = (mode: Mode) => ({ mode, classifier: "changes", heavy, always });
+  /** Wyniki jobów: ciężkie, `always` i klasyfikator, z nadpisaniami. */
+  const results = (
+    heavyResult: string,
+    alwaysResult: string,
+    extra: Record<string, string> = {},
+  ): Record<string, { result: string }> =>
     Object.fromEntries(
-      [...heavy.map((job) => [job, result]), ...Object.entries(extra)].map(([job, r]) => [
-        job,
-        { result: r },
-      ]),
+      [
+        ["changes", "success"],
+        ...heavy.map((job) => [job, heavyResult]),
+        ...always.map((job) => [job, alwaysResult]),
+        ...Object.entries(extra),
+      ].map(([job, result]) => [job, { result: result! }]),
     );
 
   it("pełne CI: zielone wyłącznie przy samych success", () => {
-    expect(
-      gateDecision(results("success", { changes: "success" }), {
-        docsOnly: false,
-        classifier: "changes",
-        heavy,
-      }),
-    ).toMatchObject({ ok: true, mirrorParent: false });
+    expect(gateDecision(results("success", "success"), options("full"))).toMatchObject({
+      ok: true,
+      mirrorParent: false,
+    });
   });
 
-  it("pełne CI: skipped, cancelled i failure czerwienią", () => {
-    for (const bad of ["skipped", "cancelled", "failure"]) {
-      const needs = results("success", { changes: "success" });
-      needs.build = { result: bad };
-      expect(gateDecision(needs, { docsOnly: false, classifier: "changes", heavy }).ok, bad).toBe(
-        false,
-      );
-    }
+  it("pełne CI: skipped, cancelled i failure KAŻDEGO joba czerwienią", () => {
+    for (const job of [...heavy, ...always])
+      for (const bad of ["skipped", "cancelled", "failure"])
+        expect(
+          gateDecision(results("success", "success", { [job]: bad }), options("full")).ok,
+          `${job}=${bad}`,
+        ).toBe(false);
+  });
+
+  it("czerwone formatowanie z pominiętymi testami, buildem, bazą i E2E = czerwień", () => {
+    const needs = results("skipped", "success", { "format-lint": "failure", verify: "success" });
+    const decision = gateDecision(needs, options("full"));
+    expect(decision.ok).toBe(false);
+    expect(decision.reason).toContain("format-lint=failure");
+    expect(decision.reason).toContain("test-shards=skipped");
   });
 
   it("pełne CI: awaria klasyfikatora nie czerwieni, jeśli wszystkie joby przeszły", () => {
     expect(
-      gateDecision(results("success", { changes: "failure" }), {
-        docsOnly: false,
-        classifier: "changes",
-        heavy,
-      }).ok,
+      gateDecision(results("success", "success", { changes: "failure" }), options("full")).ok,
     ).toBe(true);
   });
 
   it("lekka ścieżka: wszystkie joby pominięte, klasyfikator zielony = werdykt rodzica", () => {
-    expect(
-      gateDecision(results("skipped", { changes: "success" }), {
-        docsOnly: true,
-        classifier: "changes",
-        heavy,
-      }),
-    ).toMatchObject({ ok: true, mirrorParent: true });
+    expect(gateDecision(results("skipped", "skipped"), options("docs"))).toMatchObject({
+      ok: true,
+      mirrorParent: true,
+    });
   });
 
-  it("lekka ścieżka: job, który ruszył, albo czerwony klasyfikator = czerwień", () => {
-    const ran = results("skipped", { changes: "success" });
-    ran.pgtap = { result: "success" };
-    expect(gateDecision(ran, { docsOnly: true, classifier: "changes", heavy }).ok).toBe(false);
+  it("przejęcie wyniku PR: ciężkie pominięte, niezmienność migracji zielona", () => {
+    expect(gateDecision(results("skipped", "success"), options("reuse"))).toMatchObject({
+      ok: true,
+      mirrorParent: false,
+    });
+  });
+
+  it("przejęcie wyniku PR: czerwona, pominięta albo anulowana niezmienność migracji = czerwień", () => {
+    for (const bad of ["failure", "skipped", "cancelled"])
+      expect(gateDecision(results("skipped", bad), options("reuse")).ok, bad).toBe(false);
+  });
+
+  it("tryby skrócone: job, który ruszył, albo czerwony klasyfikator = czerwień", () => {
+    for (const mode of ["docs", "reuse"] as const) {
+      const alwaysResult = mode === "docs" ? "skipped" : "success";
+      expect(
+        gateDecision(results("skipped", alwaysResult, { pgtap: "success" }), options(mode)).ok,
+        mode,
+      ).toBe(false);
+      expect(
+        gateDecision(results("skipped", alwaysResult, { changes: "failure" }), options(mode)).ok,
+        mode,
+      ).toBe(false);
+    }
+  });
+
+  it("brak wyniku któregoś joba albo pusta lista = czerwień", () => {
+    for (const job of ["verify", "migration-immutability"]) {
+      const needs = results("success", "success");
+      delete needs[job];
+      expect(gateDecision(needs, options("full")).ok, job).toBe(false);
+    }
     expect(
-      gateDecision(results("skipped", { changes: "failure" }), {
-        docsOnly: true,
-        classifier: "changes",
-        heavy,
-      }).ok,
+      gateDecision({}, { mode: "full", classifier: "changes", heavy: [], always: [] }).ok,
     ).toBe(false);
-  });
-
-  it("brak wyniku któregoś joba w needs = czerwień", () => {
-    const needs = results("success");
-    delete needs.verify;
-    expect(gateDecision(needs, { docsOnly: false, classifier: "changes", heavy }).ok).toBe(false);
   });
 });

@@ -1,32 +1,48 @@
-// Lekka ścieżka CI dla commitów z samą dokumentacją - adapter GitHub Actions.
-// Decyzje podejmuje czysty moduł src/lib/ci/docsOnlyGate.ts (tam uzasadnienie
-// i niezmienniki); ten plik tylko pobiera dane z API GitHuba i zapisuje wyniki.
+// Ścieżki CI - adapter GitHub Actions. Decyzje podejmują czyste moduły:
+// src/lib/ci/docsOnlyGate.ts (commit z samą dokumentacją, bramka) i
+// src/lib/ci/treeReuse.ts (commit main o drzewie sprawdzonym już na PR-ze) - tam
+// uzasadnienie i niezmienniki; ten plik tylko pobiera dane i zapisuje wyniki.
 //
-//   node scripts/ci/docs-only-gate.ts classify [--mirror-checks e2e,e2e-seeded]
-//     Job `changes` w ci.yml i e2e.yml. Zapisuje do $GITHUB_OUTPUT `docs_only`
-//     (true/false), a z `--mirror-checks` także `mirrored` (true tylko wtedy,
-//     gdy wszystkie podane statusy rodzica są JUŻ zielone). NIGDY nie kończy się
-//     błędem: każda awaria = `docs_only=false`, czyli pełne CI.
+//   node scripts/ci/docs-only-gate.ts classify
+//     Job `changes` w ci.yml. Zapisuje do $GITHUB_OUTPUT `mode` (`full`, `docs`
+//     albo `reuse`) i `wait` (`true`, gdy bramka lekkiej ścieżki będzie czekać na
+//     trwające CI rodzica - runner 1-rdzeniowy przerywa job po 15 minutach).
+//     NIGDY nie kończy się błędem: każda awaria = `mode=full`, czyli pełne CI.
 //
-//   node scripts/ci/docs-only-gate.ts gate --classifier changes --heavy verify,test-shards,...
+//   node scripts/ci/docs-only-gate.ts evidence
+//     Pełny przebieg na PR-ze: zapisuje `name` artefaktu z drzewem, które ten
+//     przebieg naprawdę pobrał (commit scalenia próbnego), i plik `path`.
+//
+//   node scripts/ci/docs-only-gate.ts gate --classifier changes --heavy a,b --always c
 //     Krok bramki `Required release checks`. Czyta $CHECK_RESULTS (toJSON(needs))
-//     i $DOCS_ONLY. Pełne CI: wszystkie joby `success`. Lekka ścieżka: czeka na
-//     `Required release checks` rodzica i powtarza jego werdykt (limit
-//     $POLL_TIMEOUT_MINUTES, domyślnie 50; brak werdyktu w limicie = czerwień).
+//     i $CI_MODE. Lekka ścieżka czeka na `Required release checks` rodzica
+//     i powtarza jego werdykt (limit $POLL_TIMEOUT_MINUTES, domyślnie 50; brak
+//     werdyktu w limicie = czerwień).
 //
 // Środowisko: GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_REPOSITORY, GITHUB_SHA,
-// GITHUB_API_URL, GITHUB_OUTPUT (ustawia runner), BEFORE_SHA
-// (`github.event.before`), GH_TOKEN (`github.token`; odczyt treści i checków).
-import { appendFileSync } from "node:fs";
+// GITHUB_API_URL, GITHUB_OUTPUT, RUNNER_TEMP (ustawia runner), BEFORE_SHA
+// (`github.event.before`), GH_TOKEN (`github.token`; odczyt treści, checków
+// i przebiegów Actions).
+import { execFileSync } from "node:child_process";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   CI_MIRRORED_CHECK,
   classifyPush,
   gateDecision,
   mirrorVerdict,
+  parseMode,
+  type CiMode,
   type CompareSummary,
   type NeedResult,
   type ParentCheck,
 } from "../../src/lib/ci/docsOnlyGate.ts";
+import {
+  EVIDENCE_JOBS,
+  evidenceName,
+  reuseVerdict,
+  type EvidenceRun,
+} from "../../src/lib/ci/treeReuse.ts";
 
 const env = process.env;
 const api = env.GITHUB_API_URL ?? "https://api.github.com";
@@ -98,49 +114,106 @@ async function parentChecks(names: readonly string[]): Promise<ParentCheck[]> {
   return out;
 }
 
-async function classify(): Promise<void> {
-  const mirrorChecks = list(argument("mirror-checks"));
-  try {
-    const eventName = env.GITHUB_EVENT_NAME ?? "";
-    const ref = env.GITHUB_REF ?? "";
-    // Porównanie pobieramy tylko wtedy, gdy wcześniejsze warunki go wymagają.
-    const needsCompare = eventName === "push" && ref === "refs/heads/main";
-    const result = classifyPush({
-      eventName,
-      ref,
-      before,
-      compare: needsCompare && /^[0-9a-f]{40}$/.test(before) ? await compare() : null,
+/** Przebiegi, które zostawiły artefakt z podanym drzewem (najwyżej kilka na drzewo). */
+async function evidenceRuns(tree: string): Promise<EvidenceRun[]> {
+  const root = `/repos/${repository}/actions`;
+  const listed = (await github(`${root}/artifacts?name=${evidenceName(tree)}&per_page=10`)) as {
+    artifacts?: Array<{ name: string; expired: boolean; workflow_run?: { id?: number } | null }>;
+  };
+  const out: EvidenceRun[] = [];
+  for (const artifact of listed.artifacts ?? []) {
+    const id = artifact.workflow_run?.id;
+    if (!id) continue;
+    const run = (await github(`${root}/runs/${id}`)) as {
+      event: string;
+      path: string;
+      status: string;
+      conclusion: string | null;
+      head_repository?: { full_name?: string } | null;
+    };
+    const jobs = (await github(`${root}/runs/${id}/jobs?filter=latest&per_page=100`)) as {
+      jobs?: Array<{ name: string; conclusion: string | null }>;
+    };
+    out.push({
+      artifact: artifact.name,
+      expired: artifact.expired,
+      event: run.event,
+      path: run.path,
+      status: run.status,
+      conclusion: run.conclusion,
+      headRepository: run.head_repository?.full_name ?? null,
+      jobs: (jobs.jobs ?? []).map(({ name, conclusion }) => ({ name, conclusion })),
     });
-    console.log(
-      `Klasyfikacja: ${result.docsOnly ? "lekka ścieżka" : "pełne CI"} - ${result.reason}`,
-    );
-    output("docs_only", String(result.docsOnly));
-    if (mirrorChecks.length > 0) {
-      let mirrored = false;
-      if (result.docsOnly) {
-        const verdict = mirrorVerdict(mirrorChecks, await parentChecks(mirrorChecks));
-        mirrored = verdict.state === "success";
-        console.log(
-          mirrored
-            ? `Rodzic ${before}: ${mirrorChecks.join(", ")} zielone - joby pominięte.`
-            : `Rodzic ${before}: ${verdict.state === "success" ? "" : verdict.reason} - joby jadą w całości.`,
-        );
-      }
-      output("mirrored", String(mirrored));
-    }
+  }
+  return out;
+}
+
+interface Classification {
+  readonly mode: CiMode;
+  readonly wait: boolean;
+}
+
+async function classifyMode(): Promise<Classification> {
+  const full: Classification = { mode: "full", wait: false };
+  const eventName = env.GITHUB_EVENT_NAME ?? "";
+  const ref = env.GITHUB_REF ?? "";
+  // Dane pobieramy tylko dla pushu na main - reszta to zawsze pełne CI.
+  if (eventName !== "push" || ref !== "refs/heads/main") {
+    console.log(`Pełne CI - zdarzenie ${eventName}, gałąź ${ref}`);
+    return full;
+  }
+  const docs = classifyPush({
+    eventName,
+    ref,
+    before,
+    compare: /^[0-9a-f]{40}$/.test(before) ? await compare().catch(() => null) : null,
+  });
+  if (docs.docsOnly) {
+    const parent = mirrorVerdict([CI_MIRRORED_CHECK], await parentChecks([CI_MIRRORED_CHECK]));
+    console.log(`Lekka ścieżka - ${docs.reason}; rodzic ${before}: ${parent.state}`);
+    return { mode: "docs", wait: parent.state === "pending" };
+  }
+  console.log(`Nie dokumentacja: ${docs.reason}`);
+
+  const commit = (await github(`/repos/${repository}/git/commits/${head}`)) as {
+    tree?: { sha?: string };
+  };
+  const tree = commit.tree?.sha ?? "";
+  const reuse = reuseVerdict(tree, repository, await evidenceRuns(tree));
+  if (!reuse.reuse) {
+    console.log(`Drzewo ${tree}: pełne CI - ${reuse.reason}`);
+    return full;
+  }
+  console.log(`Drzewo ${tree}: ${EVIDENCE_JOBS.join(", ")} zielone na PR-ze - wynik przejęty.`);
+  return { mode: "reuse", wait: false };
+}
+
+async function classify(): Promise<void> {
+  let result: Classification = { mode: "full", wait: false };
+  try {
+    result = await classifyMode();
   } catch (error) {
     console.log(`Klasyfikacja nieudana (${String(error)}) - pełne CI.`);
-    output("docs_only", "false");
-    if (mirrorChecks.length > 0) output("mirrored", "false");
   }
+  output("mode", result.mode);
+  output("wait", String(result.wait));
+}
+
+function evidence(): void {
+  const tree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+  const path = join(env.RUNNER_TEMP ?? ".", "sprawdzone-drzewo.txt");
+  writeFileSync(path, `${tree}\n`);
+  output("name", evidenceName(tree));
+  output("path", path);
 }
 
 async function gate(): Promise<void> {
   const needs = JSON.parse(env.CHECK_RESULTS ?? "{}") as Record<string, NeedResult>;
   const decision = gateDecision(needs, {
-    docsOnly: env.DOCS_ONLY === "true",
+    mode: parseMode(env.CI_MODE),
     classifier: argument("classifier") ?? "changes",
     heavy: list(argument("heavy")),
+    always: list(argument("always")),
   });
   if (!decision.ok) {
     console.error(`::error::Required release checks: ${decision.reason}`);
@@ -176,7 +249,8 @@ async function gate(): Promise<void> {
 const command = process.argv[2];
 if (command === "classify") await classify();
 else if (command === "gate") await gate();
+else if (command === "evidence") evidence();
 else {
-  console.error("użycie: docs-only-gate.ts classify [--mirror-checks a,b] | gate --heavy a,b");
+  console.error("użycie: docs-only-gate.ts classify | evidence | gate (opis w nagłówku)");
   process.exit(2);
 }

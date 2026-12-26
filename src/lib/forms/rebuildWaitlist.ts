@@ -12,7 +12,8 @@ export const rebuildWaitlistCopy = {
   pl: {
     title: "Dołącz do listy oczekujących",
     email: "Adres e-mail",
-    consent: "Zgadzam się na wykorzystanie mojego adresu e-mail do powiadomienia o ponownym uruchomieniu strony.",
+    consent:
+      "Zgadzam się na wykorzystanie mojego adresu e-mail do powiadomienia o ponownym uruchomieniu strony.",
     privacy: "Polityka prywatności",
     submit: "Zapisz mnie na listę",
     pending: "Zapisywanie...",
@@ -29,7 +30,8 @@ export const rebuildWaitlistCopy = {
     submit: "Join the waitlist",
     pending: "Joining...",
     success: "Your request has been received. Thank you for your interest!",
-    error: "We couldn't save your request. Sign-ups may be temporarily unavailable. Please try again later.",
+    error:
+      "We couldn't save your request. Sign-ups may be temporarily unavailable. Please try again later.",
     invalid: "Enter a valid email address and agree to the relaunch notification.",
     note: "This sign-up is only for the website relaunch notification - it does not subscribe you to our newsletter.",
   },
@@ -46,8 +48,17 @@ export function rebuildWaitlistPayload(input: z.infer<typeof rebuildWaitlistInpu
     formId: REBUILD_WAITLIST_FORM_ID,
     formName: data.lang === "pl" ? "Lista oczekujących - przebudowa" : "Website relaunch waitlist",
     source: REBUILD_WAITLIST_FORM_ID,
-    subject: data.lang === "pl" ? "Powiadomienie o uruchomieniu strony" : "Website relaunch notification",
+    subject:
+      data.lang === "pl" ? "Powiadomienie o uruchomieniu strony" : "Website relaunch notification",
     message: rebuildWaitlistCopy[data.lang].consent,
-    consents: [{ key: "website_relaunch", text: rebuildWaitlistCopy[data.lang].consent, version: "1", given: true, lang: data.lang }],
+    consents: [
+      {
+        key: "website_relaunch",
+        text: rebuildWaitlistCopy[data.lang].consent,
+        version: "1",
+        given: true,
+        lang: data.lang,
+      },
+    ],
   };
 }

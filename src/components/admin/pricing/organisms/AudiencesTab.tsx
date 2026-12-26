@@ -294,7 +294,6 @@ export function AudiencesTab({
                     {ta("audiences.active")}
                   </label>
                   <Button
-                    size="sm"
                     variant={dirty ? "default" : "outline"}
                     className="ml-auto"
                     disabled={saveAudience.isPending || !audienceDraftValid(draft)}

@@ -205,23 +205,36 @@ draft/published/archived one.
 
 ## 3. Quality gates - what CI blocks on a PR and what runs only on main
 
-Since 2026-10-05 the CI gate set is limited to what protects production
-(header of `.github/workflows/ci.yml`). Triggers differ per workflow:
+The repository is private on the GitHub Free plan, so every runner minute is
+counted (owner decisions of 2026-12-25). Triggers differ per workflow:
 
-| Workflow                                                          | Runs on                                         |
-| ----------------------------------------------------------------- | ----------------------------------------------- |
-| `ci.yml` (CI)                                                     | `pull_request`, push to `main`, manual          |
-| `e2e.yml` (E2E)                                                   | `pull_request`, push to `main`, manual          |
-| `lighthouse.yml`, `first-visit.yml`, `cms-widget-performance.yml` | push to `main` and manual only - **not on PRs** |
+| Workflow                                                          | Runs on                                                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `szybka-kontrola.yml` (Szybka kontrola)                           | every push to a PR that is not a draft; never reports a required status   |
+| `ci.yml` (CI, with E2E)                                           | a PR labelled `pelne-ci`, every commit on `main`, manual                  |
+| `lighthouse.yml`, `first-visit.yml`, `cms-widget-performance.yml` | weekly on `main`, only when it changed since the last measurement; manual |
+| `scheduler.yml`, `billing-nightly.yml`, `release-governance.yml`  | their own schedules (header of each file), manual                         |
 
-All use GitHub-hosted `ubuntu-latest` runners and a `concurrency` group that
-cancels superseded runs.
+A draft PR runs nothing. The label `pelne-ci` is added once, when the PR is ready
+to merge; a later push cancels the run, removes the label and leaves the new
+commit without the required statuses. Light jobs use the one-core `ubuntu-slim`
+runner. Minutes per workflow and job: `bun run report:actions-minutes -- 2026-11`.
+
+On `main` the job `changes` picks one of three modes: `full`; `docs` (only
+`roadmap.md` or `docs/` changed - the parent's verdict is repeated); `reuse` (the
+commit has exactly the file tree that already passed full CI on its PR - that
+verdict is taken over, only migration immutability runs again). Any difference,
+API failure or doubt means `full` (`src/lib/ci/docsOnlyGate.ts`,
+`src/lib/ci/treeReuse.ts`).
 
 `CI` is the real gate between a merge and production. Its jobs, aggregated by
 the single required status `Required release checks` (job `release-gate`):
 
-- `verify` - Prettier, the cheap static SQL/migration/RPC/XSS gates,
-  typecheck and lint. Because **`vite build` does NOT typecheck** (esbuild
+- `format-lint` - Prettier and ESLint. `test-shards`, `build`, `pgtap`,
+  `pg-harness` and both E2E jobs start only after it is green; when they are
+  skipped, `Required release checks` is red;
+- `verify` - the cheap static SQL/migration/RPC/XSS gates and the typecheck, in
+  parallel with `format-lint`. Because **`vite build` does NOT typecheck** (esbuild
   strips types), the explicit typecheck step (`tsgo --noEmit`) is the type gate,
   not the build;
 - `test-shards` - the full Vitest suite in four shards **without coverage
@@ -236,12 +249,14 @@ the single required status `Required release checks` (job `release-gate`):
   (`supabase test db`): RLS tenant isolation, role management, full-text
   search - the policies Vitest can never exercise;
 - `pg-harness` - the PostgreSQL 16 harnesses (`check:pg-harness`,
-  `check:careers-harness`, `check:events-harness`, `check:tenant-isolation`).
+  `check:careers-harness`, `check:events-harness`, `check:tenant-isolation`);
+- `migration-immutability` - merged migrations are neither edited nor removed;
+- `e2e` and `e2e-seeded` - described below, also required statuses of their own.
 
 After a merge, `post-deploy` (push to `main`) probes the production database
 contract and migration ledger when repository variables give it credentials.
 
-The `E2E` workflow runs two jobs: the backend-agnostic Playwright smoke
+The two E2E jobs: the backend-agnostic Playwright smoke
 (placeholder Supabase creds) and `e2e-seeded`, which boots a full local
 Supabase stack (migrations + `supabase/seed.sql`) and sets `E2E_SEEDED=1` so
 `e2e/user-paths.spec.ts` - article reading, language switch, search, staff
@@ -252,29 +267,29 @@ of skipping.
 names the CI job it mirrors:
 
 ```bash
-bun run verify:blocking  # jobs verify + test-shards: verify:static + typecheck + lint + test
+bun run verify:blocking  # jobs format-lint, verify, test-shards: verify:static + typecheck + lint + test
 bun run build            # job build: production build
 bun run check:chunks     # job build: chunk-graph acyclicity (blocking on PRs)
 bun run build:smoke && bun run test:e2e:artifact  # job build: node-server artifact + browser boot test
 bun run generate:ts-sql-contract && bun run db:test  # job pgtap (needs a running local Supabase)
 bun run check:pg-harness && bun run check:careers-harness  # job pg-harness (needs PostgreSQL 16)
 bun run check:events-harness && bun run check:tenant-isolation  # job pg-harness, continued
-bun run test:e2e         # E2E job e2e: Playwright smoke (CI runs it on placeholder Supabase creds)
+bun run test:e2e         # job e2e: Playwright smoke (CI runs it on placeholder Supabase creds)
 bun run check:bundle     # gzipped bundle budget - main-only in CI, run it when touching deps or entries
 bun run test:coverage    # coverage report - informative, not a CI gate
 ```
 
 `verify:static` is `format:check` plus every `check:*` script in `package.json`
-except the 12 listed in `EXCLUDED` in `scripts/verify-static.ts` - the gates
+except the 14 listed in `EXCLUDED` in `scripts/verify-static.ts` - the gates
 that need a build or measurement artifact (`check:bundle`, `check:chunks`,
 `check:entry-purity`, `check:server-entry-purity`, `check:document-weight`,
 `check:first-visit-regression`), a live database (`check:db-contract`,
-`check:migration-ledger`) or their own PostgreSQL 16 cluster (the four harnesses
+`check:migration-ledger`), the deployed site (`check:structured-data-live`,
+`check:html-conformance`) or their own PostgreSQL 16 cluster (the four harnesses
 above). The `e2e-seeded` job needs a full local Supabase stack and the env
-exports from its step in `.github/workflows/e2e.yml`.
+exports from its step in `.github/workflows/ci.yml`.
 
-CI's verdict on a PR is `Required release checks` (jobs `verify`,
-`test-shards`, `build`, `pgtap`, `pg-harness`) plus the `E2E` jobs `e2e` and
+CI's verdict on a PR is `Required release checks` plus the jobs `e2e` and
 `e2e-seeded` - the three status contexts `governance/release/main-ruleset.json`
 lists as required (§13.2). The commands above map onto those jobs, but they run
 on your machine rather than on a clean runner with pinned tool versions, and

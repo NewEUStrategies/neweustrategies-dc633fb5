@@ -24,7 +24,7 @@
 //      UŻYTKOWNIKA (:10-16). Komentarz w źródle mówi wprost, po co ta reguła
 //      istnieje: żeby host nazwany przez użytkownika (`preview--<nazwa>`) NIE
 //      PRZEMYCIŁ id CUDZEGO projektu. Regex dopuszcza `id-preview[-sufiks]--<UUID>[-dev]`,
-//      `project--<UUID>[-dev]` albo `live--<UUID>[-thr_<id>]` na POCZĄTKU hosta, albo
+//      `project--<UUID>[-dev]` albo `live--<UUID>[-thr_<id>|-thr-<id>]` na POCZĄTKU hosta, albo
 //      `<UUID>` na samym początku - i nic więcej. Od generacji z 2026-11 `<UUID>` to
 //      dowolna wersja (kształt 8-4-4-4-12), nie tylko v4: zabezpieczeniem jest
 //      POZYCJA w hoście, nie wersja UUID.
@@ -192,9 +192,16 @@ function wysylka(nr: number): Wysylka {
   return w;
 }
 
-/** Wstrzykuje wiadomość „od edytora" z WYBRANYM originem (to on jest przedmiotem dowodu). */
-function wiadomoscOd(origin: string, dane: OdpowiedzEdytora): void {
-  window.dispatchEvent(new MessageEvent("message", { data: dane, origin }));
+/**
+ * Wstrzykuje wiadomość z WYBRANYM originem (to on jest przedmiotem dowodu). Nadawcą
+ * jest okno edytora - tak jak w przeglądarce: od generacji z 2026-12 broker
+ * sprawdza też `e.source`, więc bez nadawcy KAŻDA wiadomość byłaby ignorowana,
+ * a testy odrzucania obcego originu przechodziłyby z niewłaściwego powodu.
+ */
+function wiadomoscOd(origin: string, dane: OdpowiedzEdytora, source: unknown = rodzic): void {
+  window.dispatchEvent(
+    new MessageEvent("message", { data: dane, origin, source: source as MessageEventSource }),
+  );
 }
 
 /** Odpowiedź poprawnie zaadresowana do n-tej wysyłki (requestId z niej odczytany). */
@@ -326,6 +333,7 @@ describe("predykat 1: broker włącza się TYLKO w strefie podglądu", () => {
     [`id-preview--${UUID_PROJEKTU}.gptengineer.run`, "kolejna strefa z allowlisty"],
     [`live--${UUID_PROJEKTU}.lovable.app`, "host podglądu na żywo"],
     [`live--${UUID_PROJEKTU}-thr_abc123.lovable.app`, "host podglądu na żywo z wątkiem"],
+    [`live--${UUID_PROJEKTU}-thr-abc123.lovable.app`, "wątek po myślniku (generacja z 2026-12)"],
   ])("host `%s` włącza brokera i niesie id z hosta - %s", async (host) => {
     ustawSrodowisko({ host, ancestorOrigins: [LOVABLE] });
 
@@ -565,6 +573,28 @@ describe("predykat 3 (wejście): `onMessage` ufa tylko originom z listy edytora"
     await expect(p).resolves.toBe(TOKEN_LOKALNY);
   });
 
+  it("odpowiedź z zaufanego originu, ale z INNEGO okna niż edytor, jest ignorowana", async () => {
+    // Zaufany origin może mieć otwartych wiele okien i ramek. Rozmówcą brokera
+    // jest wyłącznie okno, które nas osadziło.
+    ustawSrodowisko({ host: HOST_PROD, ancestorOrigins: [LOVABLE] });
+    localStorage.setItem(KLUCZ, TOKEN_LOKALNY);
+    const broker = jakoBroker(brokeredPreviewStorage());
+
+    const p = broker.getItem(KLUCZ);
+    for (const nadawca of [null, window, { postMessage }]) {
+      wiadomoscOd(
+        LOVABLE,
+        { type: RESULT, requestId: wysylka(0).msg.requestId, ok: true, value: TOKEN_OBCEGO },
+        nadawca,
+      );
+    }
+    await przeczekajTimeout();
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY);
+    await przeczekajTimeout();
+
+    await expect(p).resolves.toBe(TOKEN_LOKALNY);
+  });
+
   it("odpowiedź zaufanego originu z INNYM `requestId` jest ignorowana", async () => {
     ustawSrodowisko({ host: HOST_PROD, ancestorOrigins: [LOVABLE] });
     localStorage.setItem(KLUCZ, TOKEN_LOKALNY);
@@ -651,15 +681,20 @@ describe("predykat 3 (wejście): `onMessage` ufa tylko originom z listy edytora"
     // każdej kolejnej zmianie tej funkcji ryzyko wróciłoby niezauważone.
     ustawSrodowisko({ host: HOST_PROD, ancestorOrigins: [LOVABLE] });
     localStorage.setItem(KLUCZ, TOKEN_LOKALNY);
+    const natychmiastowyRodzic = {
+      postMessage: (msg: WiadomoscBrokera, targetOrigin: string) => {
+        postMessage(msg, targetOrigin);
+        wiadomoscOd(
+          LOVABLE,
+          { type: RESULT, requestId: msg.requestId, ok: true, value: TOKEN },
+          natychmiastowyRodzic,
+        );
+      },
+    };
     Object.defineProperty(window, "parent", {
       configurable: true,
       writable: true,
-      value: {
-        postMessage: (msg: WiadomoscBrokera, targetOrigin: string) => {
-          postMessage(msg, targetOrigin);
-          wiadomoscOd(LOVABLE, { type: RESULT, requestId: msg.requestId, ok: true, value: TOKEN });
-        },
-      },
+      value: natychmiastowyRodzic,
     });
     const broker = jakoBroker(brokeredPreviewStorage());
 
@@ -993,7 +1028,7 @@ describe("bramka regeneracji: trzy predykaty bezpieczeństwa w treści źródła
     // Trzy dopuszczone pozycje i nic więcej. Zakotwiczenie `^` jest tu całym
     // zabezpieczeniem: bez niego `moj-projekt-<uuid>` pasuje.
     expect(source).toContain("'^(?:id-preview(?:-[a-z0-9]+)?|project)--('");
-    expect(source).toContain("'^live--(' + UUID + ')(?:-thr_[a-z0-9]+)?(?=\\\\.|$)'");
+    expect(source).toContain("'^live--(' + UUID + ')(?:-thr[_-][a-z0-9]+)?(?=\\\\.|$)'");
     expect(source).toContain("'^(' + UUID + ')(?=[.-])'");
     expect(source).toContain(
       "const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'",
@@ -1029,11 +1064,11 @@ describe("bramka regeneracji: trzy predykaty bezpieczeństwa w treści źródła
     expect(source).not.toContain('"*"');
   });
 
-  it("PREDYKAT 3: odpowiedzi z originu poza listą edytora są odrzucane w `onMessage`", () => {
-    // Regeneracja źródła przepisała `editorOrigins.indexOf(e.origin) < 0` na
-    // równoważne `!editorOrigins.includes(...)` - semantyka filtra bez zmian,
-    // więc bramka idzie za obecną postacią predykatu.
-    expect(source).toContain("if (!editorOrigins.includes(e.origin)) return;");
+  it("PREDYKAT 3: `onMessage` odrzuca obce okno i origin spoza listy edytora", () => {
+    // Od generacji z 2026-12 filtr sprawdza OBA: nadawcę (`e.source`) i origin.
+    expect(source).toContain(
+      "if (e.source !== parentWindow || !editorOrigins.includes(e.origin)) return;",
+    );
   });
 
   it("stałe czasowe, na których stoją testy ponowienia i timeoutu, są nadal te same", () => {

@@ -1,315 +1,199 @@
 name: CI
 
-# Zestaw bramek CI ograniczony do tego, co chroni produkcję (2026-10-05).
+# PEŁNE CI I E2E - jedyne źródło wymaganych statusów `Required release checks`,
+# `e2e` i `e2e-seeded` (governance/release/main-ruleset.json).
 #
-# Na każdym PR i każdym pushu do main jadą wyłącznie:
-#   verify      - formatowanie, typy, lint i tanie bramki statyczne, które
-#                 pilnują izolacji tenantów, migracji, RPC i XSS (sekundy),
-#   test-shards - pełna suita vitest w czterech shardach, BEZ instrumentacji
-#                 coverage (pokrycie nie jest bramką; `bun run test:coverage`
-#                 liczy je lokalnie z jednym progiem globalnym),
-#   build       - build produkcyjny, acykliczność grafu chunków, budżety
-#                 bundla i czystość ścieżki startowej oraz test startu
-#                 artefaktu w przeglądarce,
-#   pgtap, pg-harness - polityki RLS, role i migracje na żywym PostgreSQL.
-# `Required release checks` agreguje te joby w jeden wymagany status.
+# KIEDY JEDZIE. Repozytorium jest prywatne na planie Free, więc każda minuta
+# runnera jest liczona (decyzje właściciela z 2026-12-25):
+#   * PR - raz, przed scaleniem: po dodaniu etykiety `pelne-ci` do gotowego PR-a
+#     (albo po oznaczeniu „ready for review" PR-a, który ma już tę etykietę).
+#     Wersja robocza nie uruchamia niczego, a zwykły push tylko „Szybką kontrolę"
+#     (szybka-kontrola.yml), która nie udaje wymaganych statusów.
+#   * main - każdy commit, we własnym, nieanulowanym przebiegu.
+#   * ręcznie - na dowolnej gałęzi.
+# Nowy push do PR-a anuluje trwające pełne CI i unieważnia jego wynik: statusy
+# wiszą na poprzednim commicie, a szybka-kontrola.yml zdejmuje etykietę.
 #
-# Budżety bundla i czystość ścieżki startowej jadą także na PR-ach (od
-# 2026-10-26): na main są częścią `Required release checks`, więc gałąź, której
-# nie sprawdzały, czerwieniła main dopiero po scaleniu (PR #535: overall
-# +4,7 KB, próg przekroczony dopiero na commicie scalenia). Sprawdzenie trwa
-# sekundy na buildzie, który job i tak robi. Pomiary A/B (first-visit, Lighthouse,
-# widgety CMS) mają własne workflowy, uruchamiane co noc na main albo ręcznie
-# (do 2026-12-03 jechały po każdym pushu do main).
+# TRZY TRYBY (job `changes`; logika i niezmienniki: src/lib/ci/docsOnlyGate.ts
+# i src/lib/ci/treeReuse.ts):
+#   full  - wszystko niżej;
+#   docs  - push na main zmienia wyłącznie `roadmap.md` lub `docs/`: bramka
+#           powtarza werdykt rodzica;
+#   reuse - commit na main ma identyczne drzewo plików jak kod, który przeszedł
+#           pełne CI na PR-ze: przejmuje jego wynik. Niezmienność migracji i tak
+#           jedzie, bo zależy od poprzedniego stanu main, nie od samego drzewa.
+# Każda różnica, awaria i wątpliwość = full.
 #
-# LEKKA ŚCIEŻKA DLA DOKUMENTACJI (decyzja właściciela z 2026-12-03). Push na
-# main, który w całym zakresie zmienia wyłącznie `roadmap.md` lub `docs/`
-# (job `changes`, scripts/ci/docs-only-gate.ts, logika i niezmienniki
-# w src/lib/ci/docsOnlyGate.ts), pomija verify, test-shards, build, pgtap
-# i pg-harness - kod jest bajt w bajt ten sam co w rodzicu (`github.event.before`).
-# `Required release checks` czeka wtedy na TEN SAM status rodzica i powtarza
-# jego werdykt: zielony tylko przy zielonym rodzicu, czerwony przy czerwonym,
-# czerwony po 50 min bez werdyktu. PR-y, inne gałęzie, force-push, awaria
-# klasyfikatora i każda zmiana poza dokumentacją = pełne CI.
+# SZYBKIE PRZERWANIE. Testy, build, baza i E2E startują dopiero po zielonym
+# `format-lint`. Pominięte po czerwieni dają CZERWONE `Required release checks`.
+#
+# NAZWY JOBÓW Z WARUNKIEM. GitHub liczy POMINIĘTY job jako spełniony wymagany
+# status, dlatego bramka i oba E2E noszą wymaganą nazwę tylko wtedy, gdy ruszyły.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [labeled, ready_for_review, synchronize, converted_to_draft, closed]
   workflow_dispatch:
 
-# Date-sensitive fixtures use a fixed runner timezone; public render tests
-# independently verify Europe/Warsaw formatting and SSR/client parity.
+permissions:
+  contents: read
+
+# main: grupa = SHA, bez anulowania (każdy commit ma swój werdykt). PR: grupa =
+# numer PR-a, nowszy przebieg anuluje starszy - także przebieg po pushu, zamknięciu
+# albo cofnięciu do wersji roboczej, w którym wszystkie joby są pominięte (0 minut).
+# Obca etykieta dostaje osobną grupę, żeby nie przerwać pełnego CI.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'pull_request'
+    && (github.event.action == 'labeled' && github.event.label.name != 'pelne-ci' && github.run_id
+    || format('pr-{0}', github.event.pull_request.number))
+    || github.ref == 'refs/heads/main' && github.sha
+    || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+
+# Testy zależne od daty mają stałą strefę runnera; format Europe/Warsaw i zgodność
+# SSR z przeglądarką sprawdzają osobne testy renderu.
 env:
   TZ: UTC
 
-# PR i inne gałęzie: nowszy push anuluje starszy przebieg tej samej gałęzi.
-# main: KAŻDY commit dostaje własny, dokończony przebieg (grupa = SHA, bez
-# anulowania). Lovable pushuje na main seriami i publikuje produkcję niezależnie
-# od CI; przy wspólnej grupie anulowane przebiegi zostawiały opublikowane
-# commity (np. ed8d4bddf, a56f17b96, c20775901) bez żadnego werdyktu, a dowód
-# wdrożenia (`post-deploy` na commicie bota z wyzwalaczem) mógł zginąć pod
-# następnym pushem. UWAGA (2026-12-03): repozytorium jest PRYWATNE, więc minuty
-# runnerów są liczone w budżecie GitHub Actions - stąd lekka ścieżka dla
-# commitów z samą dokumentacją (nagłówek) i nocne pomiary wydajności; pełny,
-# nieanulowany przebieg dla każdego commitu z kodem zostaje.
-concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 jobs:
-  # Klasyfikator lekkiej ścieżki (nagłówek). Nigdy nie kończy się błędem:
-  # każda awaria = `docs_only=false`, czyli pełne CI; joby niżej mają
-  # `!cancelled()`, więc awaria samego joba też nie pomija weryfikacji.
+  # Nigdy nie kończy się błędem klasyfikacji: awaria = `mode=full`, a joby niżej
+  # traktują pusty wynik jak `full`.
   changes:
-    runs-on: ubuntu-latest
+    if: >-
+      ${{ github.event_name != 'pull_request'
+      || (!github.event.pull_request.draft
+      && ((github.event.action == 'labeled' && github.event.label.name == 'pelne-ci')
+      || (github.event.action == 'ready_for_review'
+      && contains(github.event.pull_request.labels.*.name, 'pelne-ci')))) }}
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
+      checks: read
+      actions: read
     outputs:
-      docs_only: ${{ steps.classify.outputs.docs_only }}
+      mode: ${{ steps.classify.outputs.mode }}
+      wait: ${{ steps.classify.outputs.wait }}
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             scripts/ci/docs-only-gate.ts
             src/lib/ci/docsOnlyGate.ts
+            src/lib/ci/treeReuse.ts
             .node-version
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      - name: Classify the push (docs-only or full CI)
+      - name: Classify the commit (full, docs or reuse)
         id: classify
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
         run: node scripts/ci/docs-only-gate.ts classify
+      # Drzewo, które ten przebieg naprawdę sprawdza (PR + main z tej chwili).
+      # O zieleni nie świadczy - tę czyta z API klasyfikator commitu na main.
+      # Bez artefaktu main po prostu zrobi pełne CI.
+      - name: Identify the tree under test
+        id: evidence
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        run: node scripts/ci/docs-only-gate.ts evidence
+      - name: Record the tree under test
+        if: ${{ github.event_name == 'pull_request' && steps.evidence.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.evidence.outputs.name }}
+          path: ${{ steps.evidence.outputs.path }}
+          retention-days: 14
 
+  format-lint:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && (needs.changes.outputs.mode || 'full') == 'full' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/format-lint
+
+  # Równolegle z `format-lint`: wynik typów jest potrzebny także przy czerwonym lincie.
   verify:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && (needs.changes.outputs.mode || 'full') == 'full' }}
     runs-on: ubuntu-latest
-    # 30, nie 15: od 2026-11-22 job nie mieścił się w 15 minutach na `main`
-    # i na PR-ach - `Lint` był ANULOWANY limitem (stan `cancelled`, a z nim
-    # czerwone `Required release checks`), choć wszystkie kroki przechodziły.
-    # Pomiar runnera (PR #549, 2026-11-23): instalacja i bramki SQL ~4 min
-    # (sam `prettier --check .` 3,5), typecheck 6,7, lint > 4. Ta sama wartość
-    # co `test-shards`; anulowanie limitem to nie wynik bramki.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        id: setup
+      # Każda bramka `check:*` z package.json, która nie wymaga buildu, bazy ani
+      # sieci (izolacja tenantów, migracje, RPC, XSS, ruleset main...). Lista i
+      # wykluczenia z powodami: scripts/verify-static.ts. Formatowanie ma własny
+      # job, a niezmienność migracji - własną bazę porównania (job niżej).
+      - name: Static gates
+        run: bun run verify:static --keep-going --skip format:check,check:migration-immutability
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run typecheck
 
-      # Wersje Node i Buna mają JEDNO źródło dla wszystkich workflowów:
-      # `.node-version` i `.bun-version` w korzeniu repo. Podbicie to zmiana
-      # jednego pliku, a nie kilkunastu kroków, które trzeba było podbijać
-      # równo. `bun.lock` zostaje przy `lockfileVersion: 1` - Bun 1.4 pisze v2
-      # wyłącznie przy świeżym lockfile'u, więc lockfile'a nie usuwamy.
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-
+  # Scalone migracje i wpisy `_journal.json` są tylko do dopisywania. Baza
+  # porównania: PR - baza PR-a; main - ostatni commit main, na którym ta bramka
+  # PRZESZŁA (zapamiętany niżej w pamięci podręcznej Actions), a bez niego
+  # `github.event.before`. Dzięki temu czerwień po zmianie wypchniętej prosto na
+  # main trwa, aż naprawa tam trafi. Brak bazy = błąd, nigdy cicha zieleń; wyjątkiem
+  # jest ręczny przebieg bez bazy, który mówi wprost, że nie porównał. Przebiegi
+  # main jadą równolegle, więc HEAD bywa starszy od zapamiętanej bazy: porównuje
+  # się wtedy z `github.event.before` i niczego nie zapamiętuje.
+  migration-immutability:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.mode != 'docs' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      LAST_OK: ${{ github.workspace }}/.migration-immutability/last-ok
+    steps:
+      - uses: actions/checkout@v7
+      # Bramka importuje wyłącznie moduły repo i node - bez `bun install`.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-
-      - name: Install dependencies
-        id: install
-        run: bun install --frozen-lockfile
-
-      # Każdy krok poniżej jedzie także wtedy, gdy poprzedni padł, żeby jeden
-      # przebieg pokazał wszystkie problemy naraz.
-      - name: Format (prettier)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run format:check
-
-      - name: SQL migration replay safety
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-migration-replay
-
-      - name: Arbitrzy onConflict (upsert ⇄ klucze unikalne migracji)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:on-conflict-arbiters
-
-      - name: SQL tenant-scope invariant
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-tenant-scope
-
-      - name: SQL policy tenant-binding regression
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-policy-tenant-regression
-
-      - name: SQL owner tenant-scope invariant
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-owner-tenant-scope
-
-      - name: SQL anon-insert invariant
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-anon-insert
-
-      - name: DEFINER views read-only for clients (both migration lanes)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-definer-views
-
-      - name: Migration lanes (supabase/migrations is the source; drizzle mirror is generated and fresh)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:migration-lanes
-
-      # Niezmienność migracji: scalone pliki obu pasów, snapshoty i wpisy
-      # `_journal.json` nie znikają i nie zmieniają się (wyjątki:
-      # MIGRATION_EDIT_ALLOWLIST). Baza porównania: na PR - SHA bazy PR; na
-      # main - ostatni commit main, na którym ta bramka PRZESZŁA (zapamiętany
-      # w pamięci podręcznej Actions krokami niżej), a bez niego
-      # `github.event.before`. Commit bota (rewert, edycja wpisu) trafia na main
-      # bez PR-a: porównanie z `github.event.before` byłoby alarmem jednego
-      # przebiegu, a przebieg anulowany (ręcznie albo przez ponowne
-      # uruchomienie) nie zgłosiłby niczego. Z bazą „ostatni zielony" czerwień
-      # trwa przy każdym kolejnym pushu, aż naprawa trafi na main, a anulowany
-      # przebieg niczego nie zapamiętuje. Przebiegi main jadą równolegle (grupa
-      # concurrency = SHA) i mogą skończyć się w innej kolejności niż pushe:
-      # zapamiętana baza bywa wtedy starsza, co tylko poszerza porównanie, a
-      # HEAD starszy od bazy obsługuje gałąź „przodek" niżej. Checkout zostaje
-      # płytki (depth 1): diff dwóch drzew nie potrzebuje historii, wystarczy
-      # dociągnąć jeden commit bazy.
-      # MIGRATION_IMMUTABILITY_REQUIRE_BASE=1 (pull_request i push): niedostępna
-      # baza to błąd, nie ostrzeżenie - pominięte porównanie nie może wyglądać
-      # jak zielone. workflow_dispatch nie ma bazy zdarzenia: bez zapamiętanej
-      # bazy (gałąź inna niż main, pusta pamięć podręczna) krok kończy się
-      # jawną adnotacją „nie porównano", nigdy porównaniem HEAD z samym sobą.
-      # Zapamiętana baza nie jest brana, gdy to ten sam commit (ponowny przebieg
-      # albo dispatch na zapamiętanym commicie) albo gdy HEAD jest jej przodkiem
-      # (ponowny przebieg starszego, anulowanego commitu - diff szedłby wstecz):
-      # wtedy bazą jest `github.event.before` i niczego nie zapamiętujemy, żeby
-      # baza nie cofała się. Zapamiętanej bazy, której nie ma już na origin
-      # (przepisana historia main), zastępuje `github.event.before` z
-      # ostrzeżeniem - zielony przebieg zapamięta nową bazę.
-      # Zapamiętujemy wyłącznie przebieg z prawdziwą bazą (`compared`).
-      - name: Restore the last main commit that passed migration immutability
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      - name: Restore the last main commit that passed
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/restore@v6
         with:
-          path: ${{ runner.temp }}/migration-immutability/last-ok
+          path: .migration-immutability
           key: migration-immutability-ok-${{ github.sha }}
           restore-keys: migration-immutability-ok-
-
       - name: Migration immutability (merged migrations and journal entries are append-only)
         id: immutability
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          LAST_OK: ${{ runner.temp }}/migration-immutability/last-ok
-          # Token tylko dla porównania przodków (compare API) poza PR-ami.
           GH_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
           MIGRATION_IMMUTABILITY_REQUIRE_BASE: ${{ github.event_name != 'workflow_dispatch' && '1' || '' }}
-        run: |
-          zero=0000000000000000000000000000000000000000
-          base="$EVENT_BASE"
-          from_last_ok=""
-          remember=true
-          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ -s "$LAST_OK" ]; then
-            candidate="$(cat "$LAST_OK")"
-            if [ "$candidate" = "$GITHUB_SHA" ]; then
-              echo "Ten commit przeszedł już bramkę - porównanie z github.event.before, bez zapamiętywania."
-              remember=false
-            elif [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$candidate...$GITHUB_SHA?per_page=1" --jq .status 2>/dev/null)" = behind ]; then
-              echo "::notice title=Niezmienność migracji::HEAD jest przodkiem zapamiętanej bazy $candidate (ponowny przebieg starszego commitu) - porównanie z github.event.before, bez zapamiętywania."
-              remember=false
-            else
-              base="$candidate"
-              from_last_ok=1
-              echo "Baza porównania: ostatni commit main z zieloną bramką niezmienności ($base)."
-            fi
-          fi
-          if [ -z "$base" ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            echo "::notice title=Niezmienność migracji::workflow_dispatch bez bazy porównania (gałąź inna niż main albo brak zapamiętanego commitu) - nie porównano; bramkę egzekwują przebiegi pull_request i push."
-            exit 0
-          fi
-          case "$base" in
-            "" | "$zero") ;;
-            *)
-              if ! git fetch --no-tags --depth=1 origin "$base"; then
-                if [ -n "$from_last_ok" ] && [ -n "$EVENT_BASE" ] && [ "$EVENT_BASE" != "$zero" ]; then
-                  echo "::warning title=Niezmienność migracji::Zapamiętanej bazy $base nie ma na origin (przepisana historia main?) - porównanie z github.event.before ($EVENT_BASE). Stary wpis: gh cache delete migration-immutability-ok-$base (runbook §6.4)."
-                  base="$EVENT_BASE"
-                  git fetch --no-tags --depth=1 origin "$base" || echo "::warning::Nie udało się pobrać commitu bazy $base."
-                else
-                  echo "::warning::Nie udało się pobrać commitu bazy $base."
-                fi
-              fi
-              if [ "$remember" = true ]; then echo "compared=true" >> "$GITHUB_OUTPUT"; fi
-              ;;
-          esac
-          MIGRATION_IMMUTABILITY_BASE="$base" bun run check:migration-immutability
-
-      - name: Remember this main commit as the migration immutability base
-        if: ${{ !cancelled() && steps.immutability.outcome == 'success' && steps.immutability.outputs.compared == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-        env:
-          LAST_OK: ${{ runner.temp }}/migration-immutability/last-ok
+        run: bash scripts/ci/migration-immutability.sh
+      - name: Remember this main commit as the comparison base
+        if: ${{ steps.immutability.outputs.compared == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: |
           mkdir -p "$(dirname "$LAST_OK")"
           echo "$GITHUB_SHA" > "$LAST_OK"
-
-      - name: Save the migration immutability base
-        if: ${{ !cancelled() && steps.immutability.outcome == 'success' && steps.immutability.outputs.compared == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      - name: Save the comparison base
+        if: ${{ steps.immutability.outputs.compared == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@v6
         with:
-          path: ${{ runner.temp }}/migration-immutability/last-ok
+          path: .migration-immutability
           key: migration-immutability-ok-${{ github.sha }}
 
-      - name: SQL app_role literal invariant
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:sql-app-role
-
-      - name: RPC contract (client calls ⇄ migrations)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:rpc-contract
-
-      - name: Kontrakt TS ⇄ SQL - zasięg ekstrakcji (pełne sprawdzenie w jobie pgtap)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:ts-sql-contract
-
-      - name: Generated Supabase types are not stale vs migrations
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:types-freshness
-
-      - name: Every dangerouslySetInnerHTML goes through the sanitizer
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:dangerous-html
-
-      - name: Client IP has exactly one definition
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:client-ip-source
-
-      - name: One copy of every stateful package
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:module-singletons
-
-      - name: public/ nie przesłania tras
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:public-assets
-
-      # Statycznie: ruleset main da się nałożyć bez zatrzymania pushy Lovable,
-      # a wymagane statusy to checki raportowane na PR-ach. Czy GitHub go
-      # stosuje, sprawdza workflow release-governance.yml.
-      - name: Ruleset main zgodny z kanałem wdrożenia
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run check:main-ruleset
-
-      # `typecheck:tsc` = `tsgo --noEmit --checkers 2`: runner ma 16 GB, a cztery
-      # równoległe checkery dobijały do ~11 GB szczytu (pomiar 2026-11-24; dwa:
-      # ~9,8 GB w tym samym czasie). 2026-11-23 ten krok raz przeszedł w 6,7 min,
-      # a raz na tym samym kodzie zawisł ponad 32 min - zalecenie dla maszyn
-      # 16 GB z docs/KONTYNUACJA_HUB_PRZYCHOD_LEJEK_2026-10-19.md.
-      - name: Typecheck
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run typecheck
-
-      - name: Lint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run lint
-
+  # Pełna suita vitest bez coverage (`bun run test:coverage` liczy je lokalnie).
+  # `testAccountingReporter` z vitest.config.ts kończy shard błędem, gdy proces
+  # testowy zginie po cichu i część przypadków nie zwróci wyniku.
   test-shards:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    needs: [changes, format-lint]
+    if: ${{ !cancelled() && needs.format-lint.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -318,110 +202,62 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
-
-      # Keep tests and artifact measurements on the same Node runtime.
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # `testAccountingReporter` (domyślny reporter z vitest.config.ts) kończy
-      # przebieg błędem, gdy proces testowy zginie po cichu i część przypadków
-      # nie zwróci wyniku - bez tego taki shard raportowałby zielony log.
+      - uses: ./.github/actions/setup
       - name: Run test shard
         run: bunx vitest run --shard=${{ matrix.shard }}/4
 
   build:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    needs: [changes, format-lint]
+    if: ${{ !cancelled() && needs.format-lint.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
+        id: setup
         with:
-          node-version-file: .node-version
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
+          chromium: "true"
       - name: Build
         id: build
         run: bun run build
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
-
-      # Cykl w grafie chunków dał na produkcji martwą hydratację - to bramka
-      # poprawności, nie wydajności, więc blokuje także PR-y.
+      # Cykl w grafie chunków dał na produkcji martwą hydratację.
       - name: Chunk graph acyclicity
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:chunks
-
-      # Budżety i czystość ścieżki startowej: każdy przebieg, także PR (nagłówek).
       - name: Bundle size budget
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:bundle
-
       - name: Client boot path free of payment SDKs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:entry-purity
-
       - name: Server request graph free of eager server-only SDKs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:server-entry-purity
-
-      - name: Install Playwright Chromium
-        if: ${{ !cancelled() }}
-        run: bunx playwright install --with-deps chromium
-
+      # Nadpisuje `.output/`, więc MUSI biec po czterech bramkach wyżej.
       - name: Build production artifact for a node server (smoke preset)
-        if: ${{ !cancelled() }}
+        id: smoke
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run build:smoke
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
-
+      # Dane z fixture zamiast placeholdera: strona główna z hero i sekcjami.
       - name: Boot test and first-load timing on the production artifact
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
         run: bun run test:e2e:artifact
         env:
-          # Dane z fixture (scripts/performance/replayFetch.mjs) zamiast placeholdera:
-          # strona główna z hero i sekcjami, jak w pomiarze (playwright.artifact.config.ts).
           NES_ARTIFACT_FIXTURE: "1"
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
-
-      # Zgodność HTML (Nu Html Checker, vnu przypięty w skrypcie) na tym samym
-      # artefakcie z backendem fixture: `/`, archiwum i wpis. WYŁĄCZNIE RAPORT -
-      # `continue-on-error`, poza `Required release checks`; znane odstępstwa
-      # i dług opisuje scripts/performance/html-conformance-allowlist.json.
-      # Ocena zmiany = kolumna NOWE w logu i raport w artefakcie `html-conformance`.
+      # WYŁĄCZNIE RAPORT: nowe odstępstwa HTML w logu i w artefakcie; znane opisuje
+      # scripts/performance/html-conformance-allowlist.json.
       - name: HTML conformance report (vnu, non-blocking)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 5
         run: |
           java -version
           bun run check:html-conformance --root . --path / --path /blog --path /blog/fixture-2 --json reports/html-conformance.json
-
       - name: Upload HTML conformance report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -430,159 +266,267 @@ jobs:
           path: reports/html-conformance.json
           if-no-files-found: ignore
           retention-days: 14
-
       - name: Upload artifact boot report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-artifact-boot
           path: playwright-report/
+          if-no-files-found: ignore
           retention-days: 7
 
   pgtap:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    needs: [changes, format-lint]
+    if: ${{ !cancelled() && needs.format-lint.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PG_TEST_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      PG_ADMIN_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
     steps:
       - uses: actions/checkout@v7
-
-      # Wersja CLI jest przypięta, bo to ONA wybiera obrazy lokalnego stosu
-      # (Postgres i usługi), a `supabase/config.toml` nie ma `[db] major_version`
-      # - pływające `latest` po cichu zmieniłoby bazę, na której jadą testy.
-      # Pin trzymamy w parze z e2e.yml (job `e2e-seeded`); podbicie CLI dopiero
-      # razem z przypięciem `[db] major_version` do wersji produkcji.
-      #
-      # KOLEJNOŚĆ: setup-cli PRZED setup-bun. Akcja v3 instaluje CLI z npm
-      # skryptem uruchamianym na własnym Bunie (1.3.10 z `.bun-version` akcji)
-      # i kładzie tego Buna w `~/.bun/bin/bun` - w tym samym miejscu, którego
-      # używa setup-bun repo. Wygrywa instalacja późniejsza, więc dopiero
-      # setup-bun poniżej zostawia na PATH wersję z `.bun-version` repo.
+      # Wersja CLI wybiera obrazy lokalnej bazy, a `supabase/config.toml` nie ma
+      # `[db] major_version` - dlatego jest przypięta, tak samo w `e2e-seeded`.
+      # KOLEJNOŚĆ: setup-cli kładzie własnego Buna w `~/.bun/bin`, więc musi biec
+      # PRZED ./.github/actions/setup, który zostawia na PATH wersję repo.
       - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
           version: "2.111.0"
-
-      # Kontrakt TypeScript ⇄ SQL: wywołania z kodu `src/**` (RPC, tabele,
-      # kolumny, literały, cele onConflict, kolumny publiczne) jako test pgTAP
-      # na TEJ bazie, którą stawia krok niżej. Plik nie jest w repo - powstaje
-      # z bieżącego kodu, więc nie może się zestarzeć.
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-
-      - name: Install dependencies (generator kontraktu TS ⇄ SQL)
-        run: bun install --frozen-lockfile
-
+      - uses: ./.github/actions/setup
+      # Wywołania z `src/**` (RPC, tabele, kolumny, onConflict) jako test pgTAP na
+      # bazie z migracji. Plik powstaje z bieżącego kodu, nie ma go w repo.
       - name: Generate TS ⇄ SQL contract test
         run: bun run generate:ts-sql-contract
-
       - name: Start local database (migrations + seed)
         run: supabase db start
-
       - name: Install pgTAP extension
-        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
-            -c 'create extension if not exists pgtap with schema extensions;'
-
-      # Część plików pgTAP wyłącza triggery na auth.users (DISABLE TRIGGER USER),
-      # co wymaga właściciela tabeli. Próbujemy kolejno: członkostwo
-      # supabase_auth_admin, a potem przekazanie własności; bez tego pliki
-      # padną na 42501 (must be owner of table users).
+        run: psql "$PG_TEST_URL" -c 'create extension if not exists pgtap with schema extensions;'
+      # Część plików pgTAP wyłącza triggery na auth.users, co wymaga właściciela
+      # tabeli: najpierw członkostwo supabase_auth_admin, potem zmiana własności.
       - name: Allow test role to toggle auth triggers
         run: |
-          set -u
-          PG_TEST_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-          PG_ADMIN_URL="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
           probe() {
             psql "$PG_TEST_URL" -v ON_ERROR_STOP=1 -q \
               -c 'ALTER TABLE auth.users DISABLE TRIGGER USER;' \
               -c 'ALTER TABLE auth.users ENABLE TRIGGER USER;' >/dev/null 2>&1
           }
-          if probe; then
-            echo "Rola testowa juz moze przestawiac triggery na auth.users."
-            exit 0
-          fi
+          if probe; then exit 0; fi
           for url in "$PG_ADMIN_URL" "$PG_TEST_URL"; do
-            psql "$url" -v ON_ERROR_STOP=1 -q \
-              -c 'GRANT supabase_auth_admin TO postgres;' >/dev/null 2>&1 && break
+            if psql "$url" -v ON_ERROR_STOP=1 -q -c 'GRANT supabase_auth_admin TO postgres;' >/dev/null 2>&1; then break; fi
           done
-          if probe; then
-            echo "Nadano czlonkostwo supabase_auth_admin roli postgres."
-            exit 0
-          fi
-          psql "$PG_ADMIN_URL" -v ON_ERROR_STOP=1 -q \
-            -c 'ALTER TABLE auth.users OWNER TO postgres;' >/dev/null 2>&1 || true
-          if probe; then
-            echo "Przekazano wlasnosc auth.users roli postgres."
-            exit 0
-          fi
-          echo "::warning::Rola testowa nie moze przestawiac triggerow na auth.users - pliki pgTAP oparte na DISABLE TRIGGER padna na 42501 (must be owner of table users)."
-
+          if probe; then exit 0; fi
+          psql "$PG_ADMIN_URL" -v ON_ERROR_STOP=1 -q -c 'ALTER TABLE auth.users OWNER TO postgres;' >/dev/null 2>&1 || true
+          if probe; then exit 0; fi
+          echo "::warning::Rola testowa nie może przestawiać triggerów na auth.users - pliki pgTAP z DISABLE TRIGGER padną na 42501."
       - name: Run pgTAP tests
         run: supabase test db
 
   pg-harness:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    needs: [changes, format-lint]
+    if: ${{ !cancelled() && needs.format-lint.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-
       - name: Install PostgreSQL 16
+        id: postgres
         run: |
-          set -euo pipefail
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
             https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
-            https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-16 postgresql-contrib-16
           /usr/lib/postgresql/16/bin/initdb --version
-
       - name: Run pg-harness (migracje + asercje runtime)
         run: bun run check:pg-harness
-
       - name: Run careers-harness (migracje + asercje runtime)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.postgres.outcome == 'success' }}
         run: bun run check:careers-harness
-
-      - name: Run events-harness (migracje modulu wydarzen + asercje runtime)
-        if: ${{ !cancelled() }}
+      - name: Run events-harness (migracje modułu wydarzeń + asercje runtime)
+        if: ${{ !cancelled() && steps.postgres.outcome == 'success' }}
         run: bun run check:events-harness
-
       - name: "Run tenant-isolation-harness (RLS: media_mentions / saved_searches / user_follows)"
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.postgres.outcome == 'success' }}
         run: bun run check:tenant-isolation
 
-  # Po wdrożeniu na main: czy produkcyjna baza ma wszystkie tabele, widoki, RPC
-  # i kolumny oraz czy migracje z repo zostały na niej faktycznie zastosowane.
-  #
-  # Job jedzie WYŁĄCZNIE po zielonym `Required release checks` - `if` bez
-  # funkcji statusu oznacza domyślne success(). Commit z czerwoną bramką nie
-  # jest wydaniem: job jest wtedy pominięty (szary), a nie zielony obok
-  # czerwonej bramki.
-  #
-  # Brak adresu albo klucza Supabase to CZERWONY job, nie ostrzeżenie z zielonym
-  # statusem: kontrola, która niczego nie sprawdziła, nie może wyglądać jak
-  # dowód wdrożenia. Dane dostępowe to ZMIENNE repozytorium (vars.*): sekret
-  # o tej nazwie czytają też build i e2e, które bez niego jadą na zaślepce
-  # (docs/RUNBOOK_MIGRACJE_LOVABLE.md §4.8).
-  post-deploy:
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
-    needs: [release-gate]
+  # Publiczna ścieżka krytyczna na serwerze deweloperskim z zaślepką backendu
+  # (playwright.config.ts) - łapie regresje kodu, nie stan danych.
+  e2e:
+    name: ${{ needs.format-lint.result == 'success' && 'e2e' || 'E2E nie ruszyło' }}
+    needs: [changes, format-lint]
+    if: ${{ !cancelled() && needs.format-lint.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          chromium: "true"
+      - name: Run E2E (Playwright)
+        run: bun run test:e2e
+        env:
+          CI: "true"
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'placeholder-anon-key' }}
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Ścieżki zalogowanego użytkownika na prawdziwym lokalnym Supabase z migracjami
+  # i seedem: logowanie, redakcja, SSR/SEO, menu mobilne, rejestracja w popupie.
+  e2e-seeded:
+    name: ${{ needs.format-lint.result == 'success' && 'e2e-seeded' || 'E2E z bazą nie ruszyło' }}
+    needs: [changes, format-lint]
+    if: ${{ !cancelled() && needs.format-lint.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Przypięcie i kolejność: jak w jobie `pgtap`.
+      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: "2.111.0"
+      - uses: ./.github/actions/setup
+        with:
+          chromium: "true"
+      - name: Start local Supabase (migrations + seed)
+        id: supabase
+        run: supabase start
+      # Ta sama sonda co na produkcji, przez PostgREST. Baza pochodzi z migracji,
+      # więc znany dryf produkcji (KNOWN_COLUMN_DRIFT) tu nie obowiązuje.
+      - name: Verify database contract through local Data API
+        run: |
+          eval "$(supabase status -o env | grep -E '^[A-Z_]+=')"
+          export SUPABASE_URL="$API_URL"
+          export SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
+          export DB_CONTRACT_TARGET=replay
+          bun run check:db-contract
+      # Kod serwerowy czyta wyłącznie SUPABASE_SERVICE_ROLE_KEY; bez niego sitemapa
+      # i panel admina oddają pusty szkielet. Kolejność plików jest istotna:
+      # rejestracja zmienia ustawienia popupu, więc biegnie ostatnia.
+      - name: Run seeded E2E (user paths)
+        if: ${{ !cancelled() && steps.supabase.outcome == 'success' }}
+        run: |
+          eval "$(supabase status -o env | grep -E '^[A-Z_]+=')"
+          export VITE_SUPABASE_URL="$API_URL"
+          export VITE_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
+          export SUPABASE_URL="$API_URL"
+          export SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export E2E_SEEDED=1
+          bun run test:e2e e2e/user-paths.spec.ts
+          PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-mobile-menu bun run test:e2e e2e/mobile-menu-scroll.spec.ts
+          PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-registration bun run test:e2e e2e/popup-registration.spec.ts
+        env:
+          CI: "true"
+      - name: Upload seeded Playwright reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-seeded
+          path: |
+            playwright-report/
+            playwright-report-mobile-menu/
+            playwright-report-registration/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # full: zielona wyłącznie, gdy każdy job wyżej zakończył się `success` (pominięty
+  # i anulowany też czerwienią). docs: joby pominięte, werdykt rodzica. reuse:
+  # joby pominięte, zielona niezmienność migracji. Semantyka: `gateDecision`.
+  # `always()`, nie `!cancelled()`: anulowany przebieg ma mieć czerwoną bramkę, nie
+  # pominiętą. Runner 1-rdzeniowy przerywa job po 15 min, więc oczekiwanie na
+  # trwające CI rodzica (do 50 min) jedzie na zwykłym.
+  release-gate:
+    name: ${{ needs.changes.result != 'skipped' && 'Required release checks' || 'Pełne CI nie ruszyło' }}
+    if: ${{ always() && needs.changes.result != 'skipped' }}
+    needs:
+      - changes
+      - format-lint
+      - verify
+      - migration-immutability
+      - test-shards
+      - build
+      - pgtap
+      - pg-harness
+      - e2e
+      - e2e-seeded
     permissions:
       contents: read
+      checks: read
+    runs-on: ${{ needs.changes.outputs.wait == 'true' && 'ubuntu-latest' || 'ubuntu-slim' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/ci/docs-only-gate.ts
+            src/lib/ci/docsOnlyGate.ts
+            src/lib/ci/treeReuse.ts
+            .node-version
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Require successful checks
+        env:
+          CHECK_RESULTS: ${{ toJSON(needs) }}
+          CI_MODE: ${{ needs.changes.outputs.mode }}
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+          POLL_TIMEOUT_MINUTES: "50"
+        run: >-
+          node scripts/ci/docs-only-gate.ts gate --classifier changes
+          --heavy format-lint,verify,test-shards,build,pgtap,pg-harness,e2e,e2e-seeded
+          --always migration-immutability
+
+  # Commit z przejętym wynikiem dostaje `e2e` i `e2e-seeded` jako prawdziwe zielone
+  # statusy, ale dopiero po zielonej bramce, która je obejmuje.
+  inherited-e2e:
+    name: ${{ needs.release-gate.result == 'success' && needs.changes.outputs.mode != 'full' && matrix.check || 'E2E bez przejęcia wyniku' }}
+    needs: [changes, release-gate]
+    if: ${{ !cancelled() && needs.release-gate.result == 'success' && (needs.changes.outputs.mode == 'docs' || needs.changes.outputs.mode == 'reuse') }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        check: [e2e, e2e-seeded]
+    steps:
+      - name: Explain the inherited result
+        env:
+          MODE: ${{ needs.changes.outputs.mode }}
+        run: |
+          echo "Tryb $MODE: ten sam kod ma już zielone Required release checks, e2e i e2e-seeded - patrz job Required release checks." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Po wdrożeniu na main: czy produkcyjna baza ma wszystkie tabele, widoki, RPC
+  # i kolumny oraz czy migracje z repo zostały na niej zastosowane.
+  #
+  # WYŁĄCZNIE po zielonej bramce - warunek czyta jej wynik wprost, bo domyślne
+  # success() pomija job także wtedy, gdy pominięty był dowolny job przed bramką
+  # (tryby docs i reuse).
+  #
+  # Brak poświadczeń = CZERWONY job. To ZMIENNE repozytorium (vars.*): sekret o tej
+  # nazwie przełączyłby build i e2e z zaślepki na produkcję
+  # (docs/RUNBOOK_MIGRACJE_LOVABLE.md §4.8).
+  post-deploy:
+    needs: [release-gate]
+    if: ${{ !cancelled() && needs.release-gate.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -595,62 +539,13 @@ jobs:
             echo "::error title=post-deploy::Brak SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY - produkcyjnej bazy NIE sprawdzono, więc ten commit nie ma dowodu wdrożenia. Ustaw ZMIENNE repozytorium (Settings → Secrets and variables → Actions → Variables), nie sekrety: sekret o tej nazwie przełącza build i e2e z zaślepki na produkcję (docs/RUNBOOK_MIGRACJE_LOVABLE.md §4.8)."
             exit 1
           fi
-
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-
-      - name: Install dependencies
-        id: install
-        run: bun install --frozen-lockfile
-
+      - uses: ./.github/actions/setup
+        id: setup
       - name: Database contract (tables / views / RPC / columns)
         run: bun run check:db-contract
-
-      # Rejestr migracji jedzie także po czerwonym kontrakcie: jeden przebieg
-      # pokazuje oba werdykty.
       - name: Migration ledger (branch migrations actually applied)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run check:migration-ledger
-
-  # Pełne CI: zielona wyłącznie, gdy każdy job weryfikujący zakończył się
-  # `success` (`skipped` i `cancelled` też czerwienią). Lekka ścieżka: każdy
-  # z nich MUSI być pominięty, a werdykt to `Required release checks` rodzica
-  # (czekanie do 50 min; brak werdyktu = czerwień). Logika i testy:
-  # src/lib/ci/docsOnlyGate.ts (`gateDecision`, `mirrorVerdict`).
-  release-gate:
-    name: Required release checks
-    if: ${{ !cancelled() }}
-    needs: [changes, verify, test-shards, build, pgtap, pg-harness]
-    permissions:
-      contents: read
-      checks: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            scripts/ci/docs-only-gate.ts
-            src/lib/ci/docsOnlyGate.ts
-            .node-version
-          sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-      - name: Require successful checks
-        env:
-          CHECK_RESULTS: ${{ toJSON(needs) }}
-          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          GH_TOKEN: ${{ github.token }}
-          BEFORE_SHA: ${{ github.event.before }}
-          POLL_TIMEOUT_MINUTES: "50"
-        run: node scripts/ci/docs-only-gate.ts gate --classifier changes --heavy verify,test-shards,build,pgtap,pg-harness

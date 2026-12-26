@@ -1,5 +1,3 @@
-import "@testing-library/jest-dom/vitest";
-import { configure } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { isolateHostSecrets } from "./src/test/hostSecretIsolation";
@@ -9,6 +7,9 @@ import { isolateHostSecrets } from "./src/test/hostSecretIsolation";
 // wczyta moduł, który czyta klucz przy imporcie.
 isolateHostSecrets(process.env);
 
+// Testing Library i jest-dom wyłącznie tam, gdzie jest DOM: pliki z listy
+// `scripts/vitest/noDomTests.json` jadą bez happy-dom i nie płacą za ich wczytanie.
+//
 // LIMIT NARZĘDZI ASYNCHRONICZNYCH RTL JEST OSOBNY OD `testTimeout` I DOMYŚLNIE
 // MA SEKUNDĘ. `vitest.config.ts` podnosi `testTimeout` do 20 s z uzasadnieniem
 // „margines na kontencję CPU, bez maskowania realnych zawieszeń" - ale `waitFor`
@@ -27,7 +28,11 @@ isolateHostSecrets(process.env);
 // przed zmianą: w repo nie ma ani jednego testu, który liczyłby na TIMEOUT
 // `waitFor` (żadnego `await expect(waitFor(...)).rejects`), więc nikomu nie
 // wydłuża to przebiegu o czekanie na porażkę.
-configure({ asyncUtilTimeout: 5000 });
+if (typeof document !== "undefined") {
+  await import("@testing-library/jest-dom/vitest");
+  const { configure } = await import("@testing-library/react");
+  configure({ asyncUtilTimeout: 5000 });
+}
 
 // Neutralise fire-and-forget beacons in unit tests. happy-dom implements
 // `navigator.sendBeacon` by performing a REAL network request, so components

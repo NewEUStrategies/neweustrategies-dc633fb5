@@ -420,7 +420,7 @@ o tych nazwach, a gdy sekretu nie ma - zaślepkę `https://placeholder.supabase.
 
 - `ci.yml`, job `build`: kroki „Build", „Build production artifact for a node server (smoke
   preset)" i „Boot test and first-load timing on the production artifact";
-- `e2e.yml`, job `e2e`: krok „Run E2E (Playwright)";
+- `ci.yml`, job `e2e`: krok „Run E2E (Playwright)";
 - `lighthouse.yml`: kroki „Build production artifact for a node server (smoke preset)" i „Start
   the production artifact and warm it with a Chrome UA".
 

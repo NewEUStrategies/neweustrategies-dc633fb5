@@ -869,7 +869,7 @@ jedna prośba na wersję i subskrybenta.
 
 ## 11. e2e
 
-`e2e` i `e2e-seeded` (`.github/workflows/e2e.yml`) rozstrzyga CI - lokalny
+`e2e` i `e2e-seeded` (`.github/workflows/ci.yml`) rozstrzyga CI - lokalny
 kontener nie ma demona Dockera (seed Supabase) ani sekretów. Na głowie PR
 `2113569d` oba joby: `success` (114 testów zaliczonych, 25 pominiętych,
 0 błędów) - Z-S3-04 zamknięte (dziennik §24).

@@ -88,20 +88,28 @@ function openedTabs(document: BuilderDocument): BuilderDocument[] {
   return [document, ...variants];
 }
 
-function publicHtml(document: BuilderDocument): string {
-  return VIEWERS.flatMap((who) => {
-    viewer.current = who;
-    return DEVICES.map((device) =>
-      renderToString(
+/** Strona po kolei dla każdego czytelnika i urządzenia. */
+function* publicHtml(document: BuilderDocument): Generator<string> {
+  for (const who of VIEWERS) {
+    for (const device of DEVICES) {
+      viewer.current = who;
+      yield renderToString(
         <QueryClientProvider client={new QueryClient()}>
           {openedTabs(document).map((variant, i) => (
             <BuilderRenderer key={i} doc={variant} lang="pl" device={device} />
           ))}
           <BuilderRenderer doc={document} lang="en" device={device} />
         </QueryClientProvider>,
-      ),
-    );
-  }).join("\n");
+      );
+    }
+  }
+}
+
+/** Pierwsza różnica wystarcza; opcję martwą potwierdza dopiero komplet widoków. */
+function differs(document: BuilderDocument, before: readonly string[]): boolean {
+  let i = 0;
+  for (const html of publicHtml(document)) if (html !== before[i++]) return true;
+  return false;
 }
 
 const nameOf = (el: Element): string => {
@@ -157,7 +165,7 @@ function deadSettings<T extends { advanced?: AdvancedSettings }>({
   dead: string[];
   written: number;
 } {
-  const before = publicHtml(wrap(node));
+  const before = [...publicHtml(wrap(node))];
   const untouched = JSON.stringify(node);
   const dead = new Set<string>();
   let written = 0;
@@ -184,7 +192,7 @@ function deadSettings<T extends { advanced?: AdvancedSettings }>({
     if (!draft) return null;
     const next = draft;
     draft = null;
-    return publicHtml(wrap(next)) !== before || revealsFields(next, openTab, shownFields);
+    return differs(wrap(next), before) || revealsFields(next, openTab, shownFields);
   };
   const check = (label: string, attempts: Array<() => void>, everyAttempt: boolean) => {
     const results: boolean[] = [];

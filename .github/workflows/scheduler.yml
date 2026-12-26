@@ -120,7 +120,8 @@ jobs:
     # Fork nie wysyła ruchu na produkcję właściciela; ręczne uruchomienie z forka
     # nadal działa po ustawieniu własnych zmiennych.
     if: github.event_name != 'schedule' || github.repository_owner == 'NewEUStrategies'
-    runs-on: ubuntu-latest
+    # Czekanie i żądania HTTP; runner 1-rdzeniowy (limit joba 15 min) kosztuje 1/3.
+    runs-on: ubuntu-slim
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

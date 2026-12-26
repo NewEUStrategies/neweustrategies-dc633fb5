@@ -1,17 +1,14 @@
 name: Release governance
 
-# Czy GitHub NAPRAWDĘ stosuje do main ruleset zadeklarowany w
-# governance/release/main-ruleset.json. Audyt wydania 2026-10: plik mówił
-# `enforcement: active`, a na main nie działała żadna reguła - i nic tego nie
-# zgłaszało. Ten workflow robi z rozjazdu czerwony przebieg: codziennie, po
-# zmianie pliku albo workflowów na main i na żądanie. Nie jest częścią
-# `Required release checks`, bo stan ustawień repozytorium nie zależy od
-# commita - czerwień ma wisieć tutaj, aż administrator nałoży plik
-# (`bun run governance:apply-ruleset`, governance/release/README.md).
+# Czy GitHub NAPRAWDĘ stosuje do main ruleset z governance/release/main-ruleset.json.
+# Rozjazd = czerwony przebieg: codziennie, po zmianie pliku albo workflowów na main
+# i na żądanie. Nie jest częścią `Required release checks`, bo ustawienia
+# repozytorium nie zależą od commita.
 #
-# GITHUB_TOKEN wystarcza do odczytu reguł gałęzi (repozytorium publiczne); do
-# NAŁOŻENIA potrzeba uprawnienia „Administration: write", którego token Actions
-# nie ma - dlatego workflow tylko sprawdza.
+# STAN (2026-12-25): przebieg jest stale czerwony. GitHub Free nie udostępnia
+# rulesetów w prywatnym repozytorium (API: 403 „Upgrade to GitHub Pro or make this
+# repository public"). To prawdziwy brak ochrony main, więc kontroli nie wyciszamy -
+# opcje właściciela opisuje governance/release/README.md.
 on:
   schedule:
     - cron: "17 6 * * *"
@@ -33,16 +30,14 @@ concurrency:
 jobs:
   main-ruleset:
     name: Ruleset main zastosowany na GitHubie
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-
       # Skrypt i moduł nie importują pakietów - bez `bun install`.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-
       - name: Ruleset main - plik zgodny z kanałem wdrożenia i zastosowany na GitHubie
         env:
           GH_TOKEN: ${{ github.token }}

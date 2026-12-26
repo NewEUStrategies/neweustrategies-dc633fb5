@@ -178,7 +178,7 @@ const HEAVY_DICTIONARIES: readonly HeavyDictionary[] = [
   // nakładki, którego nie ma nigdzie indziej w `src`.
   {
     label: "i18n-admin-core (słownik panelu `admin.*`, dawniej w rdzeniu języka)",
-    markers: ["Przypisz kolor tła pigułki dla każdej głównej kategorii"],
+    markers: ["Kolor pigułki kategorii w nagłówkach wpisów i na zdjęciach."],
     remedy:
       "`ensureI18n()` z `lib/i18n-admin-core` wołaj wyłącznie w `AdminSession` " +
       "(routes/admin.tsx, część po hydratacji) - jak `i18n-admin-extras` wyżej",

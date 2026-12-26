@@ -81,3 +81,9 @@ docs/performance/*/faza2/raporty/P0.5-robocze/
 
 # Pamięć podręczna narzędzi budowania - pliki generowane, nie kod projektu.
 .oj-cache
+
+# Mapy zapisywane przez generatory (`scripts/generate-map-details.py`,
+# `scripts/generate-geo-maps.ts`) w jednej linii. Wcięcia Prettiera przekraczają
+# budżet rozmiaru tych plików (`mapFocus.test.tsx`: 130 000 B i 4 600 000 B).
+public/geo/adm1-v2
+public/geo/world-50m.v3.json

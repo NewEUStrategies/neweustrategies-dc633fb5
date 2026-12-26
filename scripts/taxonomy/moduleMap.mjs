@@ -121,6 +121,9 @@ export const PLATFORM_CORE = [
   // Glify marek (Lucide 1.x ich nie ma): prymityw ikon jak `lucide-shim`, który
   // je reeksportuje, więc należą do rdzenia, a nie do domeny biblioteki ikon.
   /^src\/lib\/icons\/brandIcon(s\.ts|Nodes\.mjs)$/,
+  // Czyste helpery sanityzacji (URL-e, klasy, CSS) bez żadnego importu: używa ich
+  // 10 obszarów, bo `sanitize.ts` wciągałby DOMPurify do ścieżki bootu.
+  /^src\/lib\/sanitizePure\.ts$/,
 ];
 
 /** Plik domenowy importowany statycznie z tylu innych obszarów to jądro platformy. */

@@ -1,0 +1,49 @@
+name: Środowisko repozytorium
+description: Node i Bun z plików wersji, zależności z lockfile'a, opcjonalnie Chromium Playwrighta
+
+# Jedno źródło kroków przygotowania dla wszystkich workflowów. Wersje Node i Buna
+# pochodzą z `.node-version` i `.bun-version` w korzeniu repo.
+#
+# Instalacja Buna NIE ma pamięci podręcznej celowo: `bun install` trwa na runnerze
+# ok. 6 s, a odtworzenie ponad 600 MB pamięci podręcznej trwałoby dłużej.
+
+inputs:
+  chromium:
+    description: Zainstaluj Chromium Playwrighta (true/false)
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: .bun-version
+
+    - name: Install dependencies
+      shell: bash
+      run: bun install --frozen-lockfile
+
+    - name: Resolve the Playwright version
+      if: ${{ inputs.chromium == 'true' }}
+      id: playwright
+      shell: bash
+      run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    # Klucz bez `restore-keys`: przeglądarka innej wersji Playwrighta jest bezużyteczna.
+    - name: Cache the Playwright browser
+      if: ${{ inputs.chromium == 'true' }}
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+    # Pobiera przeglądarkę tylko przy pudle; biblioteki systemowe instaluje zawsze.
+    - name: Install Playwright Chromium
+      if: ${{ inputs.chromium == 'true' }}
+      shell: bash
+      run: bunx playwright install --with-deps chromium

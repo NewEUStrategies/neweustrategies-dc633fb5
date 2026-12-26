@@ -1,80 +1,65 @@
 name: CMS widget performance
-# Pomiar A/B nie blokuje PR-ów ani wydania (nie jest wymaganym statusem):
-# jedzie CO NOC na main (bazą jest stan main sprzed doby, job `plan`) albo
-# ręcznie z dowolnej gałęzi (bazą jest main). Do 2026-12-03 jechał na każdym
-# pushu do main - przy ~140 commitach miesięcznie w prywatnym repozytorium to
-# była jedna z głównych pozycji minut GitHub Actions (decyzja właściciela
-# z 2026-12-03: pomiary wydajności co noc, wymagane kontrole bez zmian).
+
+# Pomiar A/B widgetów CMS. Nie jest wymaganym statusem i nie blokuje wydania:
+# jedzie RAZ W TYGODNIU na main (tylko gdy main zmienił się od ostatniego pomiaru)
+# albo ręcznie. Baza A/B: ostatni zmierzony commit main, a na innej gałęzi - main.
+# Decyzja: src/lib/ci/measurementPlan.ts.
+#
+# JEDEN JOB zamiast macierzy czterech: każdy z nich budował od nowa te same dwa
+# artefakty. Próbki, progi i porównanie są bez zmian; baza i kandydat danej pary
+# są mierzone jedna po drugiej na tej samej maszynie.
 on:
   schedule:
-    - cron: "23 1 * * *"
+    - cron: "23 1 * * 1"
   workflow_dispatch:
+
 permissions:
   contents: read
+  actions: read
+
 concurrency:
   group: cms-performance-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
-  # BAZA POMIARU A/B (od 2026-12-03 pomiar jedzie co noc, nie na każdym
-  # pushu - patrz nagłówek). Nocny przebieg porównuje HEAD main ze stanem main
-  # sprzed doby (ostatni commit z datą nie późniejszą niż 24 h temu); brak
-  # nowych commitów = pomiar pominięty, bez budowania artefaktów. Ręczne
-  # uruchomienie: bazą jest main, jak dotąd.
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
-      baseline: ${{ steps.base.outputs.baseline }}
-      run: ${{ steps.base.outputs.run }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+      run: ${{ steps.plan.outputs.run }}
     steps:
-      - name: Resolve the A/B baseline
-        id: base
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Decide whether to measure
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            until="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
-            baseline="$(gh api "repos/$REPOSITORY/commits?sha=$HEAD_SHA&until=$until&per_page=1" --jq '.[0].sha // empty')"
-            if [ -z "$baseline" ] || [ "$baseline" = "$HEAD_SHA" ]; then
-              echo "Brak nowych commitow na main od $until - pomiar pominiety."
-              echo "run=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          else
-            baseline="main"
-          fi
-          echo "Baza: $baseline, kandydat: $HEAD_SHA"
-          echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
-          echo "run=true" >> "$GITHUB_OUTPUT"
+        run: node scripts/ci/measurement-plan.ts --workflow cms-widget-performance.yml --job cms-widgets
 
   cms-widgets:
     needs: plan
     if: ${{ needs.plan.outputs.run == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [builder, blocks]
-        variant: [text, form]
+    timeout-minutes: 75
+    env:
+      VITE_SUPABASE_URL: http://127.0.0.1:4199
+      VITE_SUPABASE_PUBLISHABLE_KEY: performance-fixture
     steps:
       - uses: actions/checkout@v7
         with:
           path: harness
       - uses: actions/checkout@v7
         with:
-          path: baseline
-          ref: ${{ needs.plan.outputs.baseline }}
+          path: candidate
       - uses: actions/checkout@v7
         with:
-          path: candidate
-      # Wersje Node i Buna z `candidate/` (`.node-version`, `.bun-version` -
-      # wspólne źródło wszystkich workflowów); baseline buduje i mierzy ten sam
-      # runtime w tym samym jobie. Ścieżka MUSI wskazywać checkout: setup-bun
-      # przy brakującym pliku tylko ostrzega i instaluje najnowszego Buna.
+          path: baseline
+          ref: ${{ needs.plan.outputs.baseline }}
+      # Ścieżka MUSI wskazywać checkout: setup-bun przy brakującym pliku tylko
+      # ostrzega i instaluje najnowszego Buna.
       - uses: actions/setup-node@v7
         with:
           node-version-file: candidate/.node-version
@@ -83,70 +68,32 @@ jobs:
           bun-version-file: candidate/.bun-version
       - name: Install dependencies and Chromium
         run: |
-          cd candidate
-          bun install --frozen-lockfile
-          cd ..
+          (cd candidate && bun install --frozen-lockfile)
+          (cd baseline && bun install --frozen-lockfile)
           ln -s ../candidate/node_modules harness/node_modules
-          cd harness
-          bunx playwright install --with-deps chromium
+          (cd harness && bunx playwright install --with-deps chromium)
       - name: Build baseline production artifact
         working-directory: baseline
-        run: |
-          bun install --frozen-lockfile
-          bun run build:smoke
-        env:
-          VITE_SUPABASE_URL: http://127.0.0.1:4199
-          VITE_SUPABASE_PUBLISHABLE_KEY: performance-fixture
-      - name: Measure baseline - 24 independent samples
-        id: measure_baseline
-        # Collect candidate diagnostics even when the historical version fails.
-        # The final step still fails the job for a failed baseline.
-        continue-on-error: true
-        working-directory: harness
-        run: bun run test:e2e:cms-performance ${{ matrix.engine }} ${{ matrix.variant }}
-        env:
-          NES_PERFORMANCE_ARTIFACT_ROOT: ${{ github.workspace }}/baseline
-          NES_PERFORMANCE_BASELINE: "1"
-      - name: Preserve baseline evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: cms-baseline-${{ matrix.engine }}-${{ matrix.variant }}
-          path: |
-            harness/reports/cms-widgets/
-            harness/reports/cms-playwright/
-            harness/test-results-cms-performance/
-          retention-days: 14
-      - name: Move completed baseline samples
-        working-directory: harness
-        run: mv reports/cms-widgets reports/cms-widgets-baseline
+        run: bun run build:smoke
       - name: Build candidate production artifact
         working-directory: candidate
         run: bun run build:smoke
-        env:
-          VITE_SUPABASE_URL: http://127.0.0.1:4199
-          VITE_SUPABASE_PUBLISHABLE_KEY: performance-fixture
-      - name: Measure candidate - 24 independent samples
-        id: measure_candidate
-        working-directory: harness
-        run: bun run test:e2e:cms-performance ${{ matrix.engine }} ${{ matrix.variant }}
-        env:
-          NES_PERFORMANCE_ARTIFACT_ROOT: ${{ github.workspace }}/candidate
-          NES_PERFORMANCE_BASELINE: "0"
-      - name: Compare equivalent samples
-        working-directory: harness
-        run: node scripts/performance/compare-cms-widgets.mjs ${{ matrix.engine }} ${{ matrix.variant }}
-      - name: Require baseline correctness
-        if: ${{ !cancelled() && steps.measure_baseline.outcome == 'failure' }}
-        run: exit 1
-      - name: Preserve candidate and comparison evidence
-        if: ${{ !cancelled() && steps.measure_candidate.outcome != 'skipped' }}
+      # 4 pary (builder/blocks x text/form) po 24 niezależne próbki na stronę.
+      # Czerwona para nie przerywa pozostałych, ale czerwieni krok.
+      - name: Measure and compare every engine and variant
+        run: bash harness/scripts/performance/run-cms-widgets-ab.sh harness "$GITHUB_WORKSPACE/baseline" "$GITHUB_WORKSPACE/candidate"
+      - name: Preserve the evidence
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: cms-candidate-${{ matrix.engine }}-${{ matrix.variant }}
+          name: cms-widgets
           path: |
             harness/reports/cms-widgets/
+            harness/reports/cms-widgets-baseline/
             harness/reports/cms-comparison-*.json
             harness/reports/cms-playwright/
+            harness/reports/cms-playwright-baseline/
             harness/test-results-cms-performance/
+            harness/test-results-cms-performance-baseline/
+          if-no-files-found: ignore
           retention-days: 14
