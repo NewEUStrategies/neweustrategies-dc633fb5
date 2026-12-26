@@ -106,6 +106,7 @@
     "adminPostPanes.general.titleMeta",
     "adminPostPanes.layout.overrideLabel",
     "adminPostPanes.layout.sourceOverride",
+    "adminPostPanes.nav.analysis",
     "adminPostPanes.nav.audio",
     "adminPostPanes.nav.layout",
     "adminPostPanes.nav.meta",
@@ -195,6 +196,6 @@
   "repoWide": {
     "missingEn": 0,
     "missingPl": 0,
-    "untranslated": 480
+    "untranslated": 484
   }
 }

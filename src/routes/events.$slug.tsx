@@ -57,6 +57,7 @@ import { EventTabsNav } from "@/components/events/public/organisms/EventTabsNav"
 import { SponsorTrackingProvider } from "@/lib/events/sponsorTrackingReact";
 import { AdAttributionCapture } from "@/components/events/public/atoms/AdAttributionCapture";
 import { activeLang } from "@/lib/seo/head";
+import { entitySeoHead, loadEntitySeo, type EntitySeo } from "@/lib/seo/entitySeo";
 import { getRequestUrl } from "@/lib/seo/request";
 import {
   buildContentHead,
@@ -65,6 +66,7 @@ import {
   type ImagePreloadInput,
 } from "@/lib/seo/meta";
 import { asEventVideoPlatform, videoEmbedUrl } from "@/lib/events/eventVideoHeader";
+import { staticFallbackCacheControl } from "@/lib/http/cachePolicy";
 import { anyDegraded, loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -86,6 +88,7 @@ interface EventHeadData {
   readonly descriptionEn: string | null;
   readonly cover: string | null;
   readonly publishedAt: string | null;
+  readonly seo: EntitySeo | null;
 }
 
 interface EventShellLoaderData {
@@ -162,7 +165,7 @@ export const Route = createFileRoute("/events/$slug")({
 
     // RÓWNOLEGLE, nie sekwencyjnie: budżety biegną współbieżnie, więc dwa wolne
     // zapytania kosztują tyle co jedno (patrz komentarz przy `anyDegraded`).
-    const [header, event] = await Promise.all([
+    const [header, event, seo] = await Promise.all([
       loadResilient(
         context.queryClient,
         // "anon": dokument SSR jest anonimową skorupą, a to jest ten sam klucz,
@@ -178,10 +181,13 @@ export const Route = createFileRoute("/events/$slug")({
         deadlineAt,
         label: `event:${params.slug}`,
       }),
+      loadEntitySeo(context.queryClient, "event", params.slug, deadlineAt),
     ]);
     const degraded = anyDegraded(header, event);
     if (import.meta.env.SSR || import.meta.env.DEV)
-      setCacheControlHeader(resilientCacheControl(degraded));
+      setCacheControlHeader(
+        resilientCacheControl(degraded, staticFallbackCacheControl(seo.degraded)),
+      );
     // `notFound()` WYŁĄCZNIE z CZYSTEGO odczytu. `degraded` znaczy „nie wiemy",
     // a 404 z niewiedzy wyrzuciłoby żywe wydarzenie z indeksu na dobę.
     if (!degraded && header.data === null) throw notFound();
@@ -278,6 +284,7 @@ export const Route = createFileRoute("/events/$slug")({
               descriptionEn: h.description_en,
               cover: h.cover_url,
               publishedAt: h.published_at,
+              seo: seo.data,
             },
     };
   },
@@ -321,6 +328,9 @@ export const Route = createFileRoute("/events/$slug")({
       // opublikowane) nigdy nie jest indeksowalne - ta sama reguła co strony
       // CMS i sekcja `events` mapy XML (`lib/seo/testContent.ts`).
       ...(isTestContentSlug(params.slug) ? { robots: "noindex, nofollow" } : {}),
+      // Zakaz indeksowania z panelu obejmuje wszystkie zakładki: żadna nie
+      // wysyła własnego `robots`. Tytuł i opis nadpisuje dopiero przegląd.
+      ...entitySeoHead(ev?.seo, lang),
     });
     // Preload okładki NIE idzie przez `head()`: `<link>` w dokumencie wstawia
     // React 19 z `<img fetchPriority="high">` w `EventVideoHeader` (ten sam

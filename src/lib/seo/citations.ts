@@ -55,6 +55,14 @@ function authorName(author: CitationAuthor): string | null {
   return first || null;
 }
 
+/** „Imię Nazwisko" do danych strukturalnych; ta sama osoba co w `citation_author`. */
+export function authorFullName(author: CitationAuthor): string | null {
+  const first = author.firstName?.trim() ?? "";
+  const last = author.lastName?.trim() ?? "";
+  if (last) return `${first} ${last}`.trim();
+  return author.displayName?.trim() || first || null;
+}
+
 /** Buduje listę meta citation_* w formacie head() TanStack Start. */
 export function citationMetaTags(input: CitationMetaInput): Array<Record<string, string>> {
   const meta: Array<Record<string, string>> = [{ name: "citation_title", content: input.title }];

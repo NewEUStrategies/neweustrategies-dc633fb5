@@ -150,3 +150,45 @@ export function analyticsGscReportKey(
     rowLimit,
   ];
 }
+
+/** Okno i tryb porównania raportów `gscPerformance.functions`. */
+export interface GscPerformanceParams {
+  siteUrl: string;
+  days: number;
+  compare: "previous" | "year";
+  market: string;
+}
+
+/** Wynik jednej strony w Google (`getContentPerformance`). */
+export function analyticsGscContentKey(
+  tenantId: string,
+  { siteUrl, days, compare, market, pageUrl }: GscPerformanceParams & { pageUrl: string },
+): readonly unknown[] {
+  const scope = [siteUrl, pageUrl, days, compare, market];
+  return [...analyticsTenantKey(tenantId), "gsc", "content", ...scope];
+}
+
+/** Pozycja strony na jedną frazę w ciągu roku (`getKeyphraseHistory`). */
+export function analyticsGscHistoryKey(
+  tenantId: string,
+  request: { siteUrl: string; pageUrl: string; market: string; lang: string; keyphrase: string },
+): readonly unknown[] {
+  const { siteUrl, pageUrl, market, lang, keyphrase } = request;
+  const scope = [siteUrl, pageUrl, market, lang, keyphrase];
+  return [...analyticsTenantKey(tenantId), "gsc", "history", ...scope];
+}
+
+/** Wynik całego serwisu z listą okazji (`getSitePerformance`). */
+export function analyticsGscSiteKey(
+  tenantId: string,
+  { siteUrl, days, compare, market }: GscPerformanceParams,
+): readonly unknown[] {
+  return [...analyticsTenantKey(tenantId), "gsc", "site", siteUrl, days, compare, market];
+}
+/** Ruch każdej strony serwisu - przegląd treści i sprawdzenie trafności oceny. */
+export function analyticsGscPagesKey(
+  tenantId: string,
+  { siteUrl, days, compare, market }: GscPerformanceParams,
+): readonly unknown[] {
+  return [...analyticsTenantKey(tenantId), "gsc", "pages", siteUrl, days, compare, market];
+}

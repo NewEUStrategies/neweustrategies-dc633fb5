@@ -237,6 +237,8 @@ const RAW_LABEL_CATEGORY: Readonly<Record<string, EmailCategory>> = {
   digest_daily: "bulk",
   digest_weekly: "bulk",
   newsletter_campaign: "bulk",
+  // Podsumowanie SEO dla redakcji: osoba włącza je sama i sama wyłącza.
+  seo_digest: "bulk",
   // Ścieżki komunikacji (S5): marketing to wysyłka za zgodą (wypis ją
   // zatrzymuje); usługa z podstawą prawną i test na żywo admina - poczta 1:1,
   // którą zatrzymują wyłącznie blokady techniczne (twarde odbicie, skarga).

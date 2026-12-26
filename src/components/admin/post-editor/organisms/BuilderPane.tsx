@@ -12,11 +12,16 @@ export function BuilderPane({
   form,
   data,
   set,
-}: EditedPost & { set: (k: "builder_data", v: BuilderDocument) => void }) {
+  initialLang,
+  reviewPane,
+}: EditedPost & {
+  set: (k: "builder_data", v: BuilderDocument) => void;
+  initialLang?: "pl" | "en";
+} & Pick<ComponentProps<typeof Builder>, "reviewPane">) {
   // Seed the canvas language from the admin UI language so an English admin
   // does not land on the Polish content tab (and Polish editor chrome).
   const adminLang = useAdminLang();
-  const [lang, setLang] = useState<"pl" | "en">(adminLang);
+  const [lang, setLang] = useState<"pl" | "en">(initialLang ?? adminLang);
   return (
     <EditedPostProvider form={form} data={data} lang={lang}>
       <Builder
@@ -24,6 +29,7 @@ export function BuilderPane({
         onChange={(v) => set("builder_data", v)}
         lang={lang}
         onLangChange={setLang}
+        reviewPane={reviewPane}
       />
     </EditedPostProvider>
   );

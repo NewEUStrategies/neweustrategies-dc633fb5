@@ -45,6 +45,7 @@ import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
 import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss } from "@/lib/sanitizePure";
+import { resolveFontFamily } from "@/lib/builder/fontFamily";
 import { CURSOR_ONLY, hoverCss, inheritTextColorCss } from "@/lib/builder/hoverCss";
 import {
   cssAttributeValue,
@@ -823,9 +824,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
             ? "[-webkit-text-stroke:1px_currentColor]"
             : variant === "highlight"
               ? `${highlightColor ? "" : "decoration-brand"} decoration-4 underline-offset-4 underline`
-              : variant === "serif"
-                ? "font-serif"
-                : "";
+              : "";
       const headCls = `font-display ${variantCls}`.trim();
       const headStyle: React.CSSProperties = {
         ...(chosenSize
@@ -839,6 +838,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         ...(variant === "gradient" || variant === "outlined"
           ? { WebkitTextFillColor: "transparent" }
           : {}),
+        ...(variant === "serif" ? { fontFamily: resolveFontFamily("serif") } : {}),
         ...(variant === "uppercase"
           ? { textTransform: "uppercase" as const, letterSpacing: "0.1em" }
           : {}),

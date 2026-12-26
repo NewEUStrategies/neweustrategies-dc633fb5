@@ -19,7 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useRequiredTenant } from "@/hooks/useAuth";
+import { EntitySeoButton } from "@/components/admin/seo/entity/EntitySeo";
+import { useAuth, useRequiredTenant } from "@/hooks/useAuth";
 import { expertsDirectoryQueryOptions } from "@/lib/experts/directory";
 import { adminUsersQueryOptions, type AdminRole } from "@/lib/admin/users-query";
 import { BadgeCheck, ExternalLink, Search, Users } from "lucide-react";
@@ -58,6 +59,7 @@ function Authors() {
   const { t, i18n } = useTranslation();
   const lang: "pl" | "en" = i18n.language === "en" ? "en" : "pl";
   const tenantId = useRequiredTenant();
+  const { isAdmin, user } = useAuth();
   const [q, setQ] = useState("");
   const [areaSlug, setAreaSlug] = useState<string | null>(null);
   const [programId, setProgramId] = useState<string | null>(null);
@@ -319,7 +321,11 @@ function Authors() {
                   <span className="text-xs text-muted-foreground">
                     {t("expert.publicationsCount", { count: a.posts_count })}
                   </span>
-                  <div className="flex items-center gap-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-end gap-3 text-xs">
+                    {/* Cudzy profil autora zmienia tylko administracja (RLS). */}
+                    {(isAdmin || a.id === user?.id) && (
+                      <EntitySeoButton type="author" id={a.id} name={a.display_name ?? "-"} />
+                    )}
                     <Link to="/admin/users" className="font-medium text-primary hover:underline">
                       {label("admin.authors.manage", "Zarządzaj", "Manage")}
                     </Link>

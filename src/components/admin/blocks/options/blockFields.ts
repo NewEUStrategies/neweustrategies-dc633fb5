@@ -69,7 +69,14 @@ export interface BlockControlProps {
 export type BlockField = FieldBase &
   (
     | { type: "text"; placeholder?: string; default?: string }
-    | { type: "textarea"; placeholder?: string; rows?: number; mono?: boolean }
+    | {
+        type: "textarea";
+        placeholder?: string;
+        rows?: number;
+        mono?: boolean;
+        /** Opis obrazu: klucz z adresem tego obrazu - z niego AI proponuje opis. */
+        describes?: string;
+      }
     /** Tekst z pogrubieniem, listami i linkami - ten sam edytor co w CMS Elementor. */
     | { type: "richtext"; rows?: number }
     /** Link: podpowiada strony i wpisy serwisu; `external` = adres spoza serwisu. */

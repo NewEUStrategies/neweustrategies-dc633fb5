@@ -263,14 +263,29 @@ describe("buildArticleJsonLd", () => {
     expect(ld.dateModified).toBe(base.modifiedAt);
   });
 
-  it("uses a Person author when provided, else the organization", () => {
+  it("podpisuje artykuł osobami, a bez autorów organizacją", () => {
     expect(
-      buildArticleJsonLd({ ...base, authorName: "Jan Kowalski" }).author as Record<string, string>,
-    ).toEqual({
-      "@type": "Person",
-      name: "Jan Kowalski",
+      buildArticleJsonLd({
+        ...base,
+        lang: "en",
+        authors: [
+          { name: "Jan Kowalski", slug: "jan-kowalski" },
+          { name: "Anna Nowak", slug: null },
+        ],
+      }).author,
+    ).toEqual([
+      {
+        "@type": "Person",
+        "@id": "https://nes.eu/author/jan-kowalski#person",
+        name: "Jan Kowalski",
+        url: "https://nes.eu/en/author/jan-kowalski",
+      },
+      { "@type": "Person", name: "Anna Nowak" },
+    ]);
+    expect(buildArticleJsonLd({ ...base, authors: [] }).author).toMatchObject({
+      "@id": "https://nes.eu/#organization",
+      name: SITE_NAME,
     });
-    expect((buildArticleJsonLd(base).author as Record<string, string>).name).toBe(SITE_NAME);
   });
 
   it("adds Google paywall markup for gated content", () => {

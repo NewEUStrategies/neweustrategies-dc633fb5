@@ -30,7 +30,7 @@ import {
   MessagesSquare,
   Quote,
   ShieldAlert,
-  Sparkles,
+  Newspaper,
   ThumbsUp,
   UserCheck,
   UserPlus,
@@ -71,7 +71,7 @@ import type { AppLang } from "@/lib/i18n/localePath";
 const KIND_ICONS: Record<NotificationKind, React.ComponentType<{ className?: string }>> = {
   system: Info,
   follow: UserPlus,
-  content: Sparkles,
+  content: Newspaper,
   subscription: Crown,
   comment: MessageCircle,
   security: ShieldAlert,

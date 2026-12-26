@@ -1,0 +1,42 @@
+// Pierwsze człony adresów, pod którymi KOD ma trasy głębsze niż jeden segment
+// (`/events/$slug`, `/category/$slug`). Czy konkretny taki adres istnieje, wie
+// dopiero jego trasa, więc mapa linków mówi o nim „nie sprawdzono", a nie
+// „działa" ani „nie działa". Osobno od `codeRoutes.ts`, bo tamten moduł jedzie
+// do każdego czytelnika razem z menu. Zbioru pilnuje `codeRoutes.test.ts`.
+export const CODE_ROUTE_PREFIXES: ReadonlySet<string> = new Set([
+  ".lovable",
+  ".well-known",
+  "admin",
+  "api",
+  "auth",
+  "author",
+  "category",
+  "checkout",
+  "club",
+  "email",
+  "event-consent",
+  "events",
+  "live",
+  "lovable",
+  "media",
+  "meetings",
+  "network",
+  "newsletter",
+  "organization",
+  "people",
+  "plans",
+  "platform",
+  "podcast",
+  "podcasts",
+  "post",
+  "preview",
+  "profile",
+  "programs",
+  "qa",
+  "rekrutacja",
+  "series",
+  "sitemaps",
+  "tag",
+  "tracker",
+  "web-stories",
+]);

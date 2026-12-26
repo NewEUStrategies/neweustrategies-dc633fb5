@@ -40,6 +40,9 @@ import {
 } from "@/lib/seo/meta";
 import { buildImageSrcSet } from "@/lib/cropSizes";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
+import { programPageText } from "@/lib/seo/entityPageText";
+import { entitySeoHead, loadEntitySeo } from "@/lib/seo/entitySeo";
+import { staticFallbackCacheControl } from "@/lib/http/cachePolicy";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { useDegradedUntilHealed } from "@/lib/ssr/useDegradedUntilHealed";
 import { notFoundIfClean } from "@/lib/ssr/notFoundIfClean";
@@ -65,19 +68,25 @@ export const Route = createFileRoute("/programs/$slug")({
     // DEFEKT W8 ZAMKNIĘTY. `catch(() => null)` -> `notFound()` wrzucało „nie
     // wiem" i „nie ma" do jednej gałęzi: minutowa niedostępność bazy zamieniała
     // ŻYWY landing w twarde 404, a 404 wypisuje adres z indeksu na tygodnie.
-    const identity = await loadResilient(
-      context.queryClient,
-      programBySlugQueryOptions(params.slug),
-      NO_LANDING,
-      { deadlineAt, label: `program-landing:${params.slug}` },
-    );
+    const [identity, seo] = await Promise.all([
+      loadResilient(context.queryClient, programBySlugQueryOptions(params.slug), NO_LANDING, {
+        deadlineAt,
+        label: `program-landing:${params.slug}`,
+      }),
+      loadEntitySeo(context.queryClient, "program", params.slug, deadlineAt),
+    ]);
     // `no-store` należy się DWÓM sytuacjom i obie są przejściowe: renderowi
     // zdegradowanemu i 404. Ta trasa nie miała ŻADNEJ polityki, więc 404
     // z degradacji mógł jeszcze zamarznąć na brzegu dla kolejnych czytelników.
     if (import.meta.env.SSR || import.meta.env.DEV)
-      setCacheControlHeader(resilientCacheControl(identity.degraded || identity.data === null));
+      setCacheControlHeader(
+        resilientCacheControl(
+          identity.degraded || identity.data === null,
+          staticFallbackCacheControl(seo.degraded),
+        ),
+      );
     const landing = notFoundIfClean(identity);
-    if (landing === null) return { landing: null, degraded: true };
+    if (landing === null) return { landing: null, seo: null, degraded: true };
     // Preload LCP hero programu - deskryptor odzwierciedla 1:1 render
     // OptimizedImage `responsive` (buildImageSrcSet + domyślne sizes "100vw"),
     // więc przeglądarka nigdy nie pobiera drugiego wariantu. Idzie WYŁĄCZNIE
@@ -96,13 +105,12 @@ export const Route = createFileRoute("/programs/$slug")({
         : null;
     if ((import.meta.env.SSR || import.meta.env.DEV) && heroPreload)
       appendLinkHeader(imagePreloadLinkHeaderValue(heroPreload));
-    return { landing, degraded: false };
+    return { landing, seo: seo.data, degraded: false };
   },
   head: ({ loaderData, params }) => {
     const url = getRequestUrl() || `/programs/${params.slug}`;
     const lang = activeLang(url);
-    const data = loaderData as { landing: ProgramLanding | null; degraded: boolean } | undefined;
-    const landing = data?.landing ?? null;
+    const landing = loaderData?.landing ?? null;
     const program = landing?.program ?? null;
     if (!program) {
       return buildContentHead({
@@ -120,18 +128,17 @@ export const Route = createFileRoute("/programs/$slug")({
     } catch {
       /* relative URL in tests */
     }
-    const name = pickLocalized(program, "name", lang);
-    const tagline = pickLocalized(program, "tagline", lang);
-    const scope = pickLocalized(program, "scope", lang);
+    const { name, title, description } = programPageText(program, lang);
     const head = buildContentHead({
       url,
       lang,
       type: "website",
-      title: `${name} - New European Strategies`,
-      documentTitle: `${name} - New European Strategies`,
-      description: tagline || scope || name,
+      title,
+      documentTitle: title,
+      description,
       image: program.hero_image_url,
       modifiedAt: program.updated_at,
+      ...entitySeoHead(loaderData?.seo, lang),
     });
     const breadcrumbs = breadcrumbListJsonLd(
       [

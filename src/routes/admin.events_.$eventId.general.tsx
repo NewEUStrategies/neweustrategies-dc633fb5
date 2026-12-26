@@ -11,6 +11,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { EventGeneralPanel } from "@/components/admin/events/organisms/EventGeneralPanel";
+import { EntitySeo } from "@/components/admin/seo/entity/EntitySeo";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { useAdminEventDetail } from "@/lib/events/useAdminEventDetail";
 
 export const Route = createFileRoute("/admin/events_/$eventId/general")({
@@ -32,7 +34,14 @@ function EventStudioGeneralPage() {
   // Ten sam klucz cache, co w ramie - React Query oddaje wczytany wiersz,
   // a nie drugie zapytanie o to samo wydarzenie.
   const detailQ = useAdminEventDetail(eventId);
+  const { canEdit } = useContentAccess();
   const row = detailQ.data ?? null;
   if (row === null) return null;
-  return <EventGeneralPanel row={row} />;
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <EventGeneralPanel row={row} />
+      {/* Pola SEO mieszkają w osobnej tabeli, więc mają własny zapis. */}
+      {canEdit && <EntitySeo key={eventId} type="event" id={eventId} version={row.updated_at} />}
+    </div>
+  );
 }

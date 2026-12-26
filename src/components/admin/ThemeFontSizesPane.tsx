@@ -3,7 +3,7 @@
 // Right: live preview reflecting the draft values before save.
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Save, RotateCcw, SearchCheck, Wand2 } from "lucide-react";
+import { Save, RotateCcw, SearchCheck, Type } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -624,7 +624,7 @@ function ApplyToPublishedSection({ isPL }: { isPL: boolean }) {
           onClick={() => run.mutate(false)}
           disabled={run.isPending || !result || result.affected === 0}
         >
-          <Wand2 className="w-4 h-4 mr-2" />
+          <Type className="w-4 h-4 mr-2" />
           {isPL ? "Zastosuj typografię" : "Apply typography"}
         </Button>
       </div>

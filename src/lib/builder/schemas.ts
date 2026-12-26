@@ -151,6 +151,8 @@ export interface SchemaField {
   ) => Partial<Pick<SchemaField, "default" | "inheritedValue">>;
   /** Dla `posts`: kolejność na liście ma znaczenie. */
   ordered?: true;
+  /** Dla opisu obrazu: klucz z adresem tego obrazu - z niego AI proponuje opis. */
+  describes?: string;
   /** Dla tekstów: przycisk wstawiania znaczników, które strona zamienia na dane. */
   dynamicTags?: true;
   /**
@@ -504,6 +506,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "i18nText",
       label: "Opis obrazu",
       hint: IMAGE_ALT_HINT,
+      describes: "src",
     },
     { key: "caption", type: "i18nText", label: "Podpis" },
     {
@@ -1861,6 +1864,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "i18nText",
       label: "Opis obrazu",
       hint: IMAGE_ALT_HINT,
+      describes: "image",
       group: "Obraz",
     },
     { key: "title", type: "i18nText", label: "Tytuł" },
@@ -1977,6 +1981,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "i18nText",
       label: "Opis obrazu",
       hint: IMAGE_ALT_HINT,
+      describes: "image",
       group: "Obraz",
     },
     {
@@ -2191,6 +2196,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "i18nText",
       label: "Opis obrazu",
       hint: IMAGE_ALT_HINT,
+      describes: "image",
       group: "Obraz",
     },
     { key: "title", type: "i18nText", label: "Tytuł" },

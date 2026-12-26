@@ -1,5 +1,6 @@
 // Shared variants for the "section-label" widget.
 // Used by both the live renderer (WidgetView) and the visual picker (WidgetProperties).
+import { resolveFontFamily } from "./fontFamily";
 import * as React from "react";
 import { AppLink } from "@/components/atoms/AppLink";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
@@ -68,21 +69,6 @@ export const SECTION_LABEL_FONTS: { value: SectionLabelFont; label: string }[] =
   { value: "serif", label: "szeryfowy" },
   { value: "mono", label: "o stałej szerokości znaków" },
 ];
-
-export function resolveFontFamily(font?: string): string | undefined {
-  switch (font) {
-    case "display":
-      return 'var(--font-display, "Red Hat Display", system-ui, sans-serif)';
-    case "serif":
-      return '"Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif';
-    case "sans":
-      return "var(--font-sans, system-ui, -apple-system, sans-serif)";
-    case "mono":
-      return 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace';
-    default:
-      return undefined;
-  }
-}
 
 export type SectionLabelArrow = "arrow" | "chevron" | "long" | "none";
 

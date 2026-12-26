@@ -52,6 +52,7 @@ import { renderToReadableStream, renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as ShimNamespace from "@/lib/lucide-shim";
 import catalogIconNames from "@/lib/icons/iconNames.generated.json";
+import { isRetiredIconName } from "@/lib/icons/retiredIconNames";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 import type { WidgetContent, WidgetNode, WidgetType } from "@/lib/builder/types";
 
@@ -109,7 +110,7 @@ const ALERT_BAR_EDITOR_VALUES = [
   "Info",
   "AlertTriangle",
   "Check",
-  "Sparkles",
+  "Star",
   "Flame",
   "Mail",
 ];
@@ -131,7 +132,7 @@ const DEFAULT_AND_EDITOR_HINT_NAMES = [
   "Zap",
   "ChevronRight",
   "ExternalLink",
-  "Sparkles",
+  "Sparkles", // wycofana: zapisane nazwy rysują gwiazdkę
   "AlertTriangle",
 ];
 const BOUNDARY_NAMES = [
@@ -510,7 +511,7 @@ const HEADER =
 
 describe("ikony z treści CMS: HTML każdego miejsca wobec kodu bazowego", () => {
   it("dziedzina obejmuje eksporty shimu, katalog wybieraka, listy edytorów i klucze prototypu", () => {
-    expect(SHIM_NAMES.length).toBe(134);
+    expect(SHIM_NAMES.length).toBe(132);
     expect(CATALOG_NAMES.length).toBeGreaterThan(1000);
     for (const n of [
       ...ALERT_BAR_EDITOR_VALUES,
@@ -551,10 +552,16 @@ describe("ikony z treści CMS: HTML każdego miejsca wobec kodu bazowego", () =>
       const fallback = await serverMarkup(site, UNKNOWN);
       expect(asLucide0(fallback), `${site.id}: zastępnik`).toBe(ref.fallback);
 
+      const star = await serverMarkup(site, "Star");
       const broken: string[] = [];
       const changed = new Map<string, string>();
       for (const name of DOMAIN) {
         const html = await serverMarkup(site, name);
+        if (isRetiredIconName(name)) {
+          // Ikona wycofana z serwisu: ten sam HTML co gwiazdka, bez porcji katalogu.
+          if (html !== star) broken.push(`${JSON.stringify(name)}: nie rysuje gwiazdki`);
+          continue;
+        }
         const old = ref.resolving.get(name);
         if (old) {
           // Reguła 1: bajt w bajt to samo co na bazie.

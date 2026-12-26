@@ -1,17 +1,14 @@
 // ODCZYT TREŚCI KOKPITU SEO - wspólny dla `/admin/seo/` i `/admin/seo/content`.
 //
 // PRZEDMIOT DOWODU:
-//   1. KOMPLETNOŚĆ LISTY. `.limit()` bez liczności sprawiał, że kafelki serwisu
-//      z 1200 wpisami liczyły się z 1000 bez słowa o reszcie. `seoContentCoverage`
-//      rozróżnia teraz trzy stany - i „nie wiem" NIE jest „komplet".
-//   2. JEDNO ŻĄDANIE NA TABELĘ z licznością (`count: "exact"` w tym samym
-//      zapytaniu, nie osobne `head: true`), zawężone do tenanta, z kolejnością
-//      tabeli - bo przy przycięciu to kolejność decyduje, które wiersze się
-//      zmieściły.
+//   1. KOMPLETNOŚĆ LISTY. PostgREST oddaje najwyżej 1000 wierszy na zapytanie,
+//      więc odczyt idzie strona po stronie aż do końca. `seoContentCoverage`
+//      porównuje pobrane z licznością z bazy - i „nie wiem" NIE jest „komplet".
+//   2. LICZNOŚĆ W TYM SAMYM ŻĄDANIU (`count: "exact"`, nie osobne `head: true`),
+//      zawężenie do tenanta i kolejność ekranu po złożeniu stron.
 //   3. KLUCZE CACHE zgodne z `invalidate.ts` - zapis wpisu odświeża oba ekrany.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  SEO_CONTENT_LIMITS,
   fetchSeoContentPage,
   seoContentCoverage,
   seoContentQueryKey,
@@ -24,6 +21,8 @@ const h = vi.hoisted(() => ({
   /** Każde wywołanie metody łańcucha, w kolejności. */
   calls: [] as Array<[string, ...unknown[]]>,
   response: { data: [] as unknown[] | null, error: null as Error | null, count: 0 as unknown },
+  /** Kolejne strony odpowiedzi; po wyczerpaniu idzie `response`. */
+  pages: [] as unknown[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -31,13 +30,13 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (table: string) => {
       h.calls.push(["from", table]);
       const link: Record<string, unknown> = {};
-      for (const method of ["select", "eq", "is", "order", "limit"]) {
+      for (const method of ["select", "eq", "is", "gt", "order", "limit"]) {
         link[method] = (...args: unknown[]) => {
           h.calls.push([method, ...args]);
           return link;
         };
       }
-      link.then = (resolve: (value: unknown) => unknown) => resolve(h.response);
+      link.then = (resolve: (value: unknown) => unknown) => resolve(h.pages.shift() ?? h.response);
       return link;
     },
   },
@@ -45,6 +44,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 beforeEach(() => {
   h.calls = [];
+  h.pages = [];
   h.response = { data: [], error: null, count: 0 };
 });
 
@@ -53,6 +53,7 @@ function row(id: string): SeoContentRow {
     id,
     slug: id,
     status: "published",
+    updated_at: "2026-08-20T10:00:00+00:00",
     title_pl: id,
     title_en: id,
     excerpt_pl: null,
@@ -75,7 +76,7 @@ describe("seoContentCoverage", () => {
   });
 
   it("total == pobrane (także dokładnie na limicie) -> `complete`, bez flagi", () => {
-    expect(seoContentCoverage([page(SEO_CONTENT_LIMITS.posts, SEO_CONTENT_LIMITS.posts)])).toEqual({
+    expect(seoContentCoverage([page(1000, 1000)])).toEqual({
       state: "complete",
       shown: 1000,
       total: 1000,
@@ -119,32 +120,57 @@ describe("seoContentCoverage", () => {
 });
 
 describe("fetchSeoContentPage", () => {
-  it("wpisy: jedno zapytanie z `count: exact`, tenant, bez kosza, od najświeższych, limit", async () => {
-    h.response = { data: [row("a")], error: null, count: 1500 };
+  it("wpisy: tenant, bez kosza, strona po `id` z licznością w tym samym żądaniu", async () => {
+    h.response = { data: [row("a")], error: null, count: 1 };
     const result = await fetchSeoContentPage("posts", "t-1");
-    expect(result).toEqual({ rows: [row("a")], total: 1500 });
+    expect(result).toEqual({ rows: [row("a")], total: 1 });
     expect(h.calls[0]).toEqual(["from", "posts"]);
     expect(h.calls[1]?.[0]).toBe("select");
+    expect(h.calls[1]?.[1]).toContain("updated_at");
     expect(h.calls[1]?.[2]).toEqual({ count: "exact" });
     expect(h.calls.slice(2)).toEqual([
       ["eq", "tenant_id", "t-1"],
       ["is", "deleted_at", null],
-      ["order", "published_at", { ascending: false, nullsFirst: false }],
-      ["limit", SEO_CONTENT_LIMITS.posts],
+      ["order", "id"],
+      ["limit", 1000],
     ]);
-    // Liczność jedzie w tym samym żądaniu - bez osobnego `head: true`.
-    expect(h.calls.filter(([method]) => method === "from")).toHaveLength(1);
   });
 
-  it("strony: kolejność menu i własny limit", async () => {
-    await fetchSeoContentPage("pages", "t-1");
-    expect(h.calls[0]).toEqual(["from", "pages"]);
-    expect(h.calls.slice(2)).toEqual([
-      ["eq", "tenant_id", "t-1"],
-      ["is", "deleted_at", null],
-      ["order", "menu_order"],
-      ["limit", SEO_CONTENT_LIMITS.pages],
-    ]);
+  it("lista NIE jest ucinana: czyta kolejne strony aż do niepełnej", async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => row(`a${String(i).padStart(4, "0")}`));
+    h.pages = [
+      { data: full, error: null, count: 1002 },
+      { data: [row("b1"), row("b2")], error: null, count: 2 },
+    ];
+    const result = await fetchSeoContentPage("posts", "t-1");
+    expect(result.rows).toHaveLength(1002);
+    // Liczność z PIERWSZEJ strony - druga liczy już tylko resztę.
+    expect(seoContentCoverage([result])).toMatchObject({ state: "complete", total: 1002 });
+    expect(h.calls).toContainEqual(["gt", "id", "a0999"]);
+  });
+
+  it("wpisy od najświeższych, bez daty na końcu; strony w kolejności menu", async () => {
+    h.response = {
+      data: [
+        { ...row("szkic"), published_at: null },
+        { ...row("stary"), published_at: "2026-01-01T00:00:00+00:00" },
+        { ...row("nowy"), published_at: "2026-08-01T00:00:00+00:00" },
+      ],
+      error: null,
+      count: 3,
+    };
+    const posts = await fetchSeoContentPage("posts", "t-1");
+    expect(posts.rows.map((entry) => entry.id)).toEqual(["nowy", "stary", "szkic"]);
+    h.response = {
+      data: [
+        { ...row("druga"), menu_order: 2 },
+        { ...row("pierwsza"), menu_order: 1 },
+      ],
+      error: null,
+      count: 2,
+    };
+    const pages = await fetchSeoContentPage("pages", "t-1");
+    expect(pages.rows.map((entry) => entry.id)).toEqual(["pierwsza", "druga"]);
   });
 
   it("brak liczności w odpowiedzi -> `total: null` (nieznane), nie liczba pobranych", async () => {

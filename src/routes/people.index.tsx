@@ -28,7 +28,7 @@ import {
   EyeOff,
   MapPin,
   Search,
-  Sparkles,
+  ScanSearch,
   Trophy,
   Users,
   X,
@@ -557,7 +557,7 @@ function PeopleInner() {
             aria-label={t("people.semanticMode")}
           />
           <span className="inline-flex items-center gap-1">
-            <Sparkles
+            <ScanSearch
               className={cn(
                 "h-3.5 w-3.5",
                 semanticActive ? "text-[var(--brand)]" : "text-muted-foreground",

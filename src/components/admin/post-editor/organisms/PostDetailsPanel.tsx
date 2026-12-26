@@ -5,15 +5,18 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "@/lib/lucide-shim";
-import { Sparkles } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PostSettingsMetabox } from "@/components/admin/PostSettingsMetabox";
 import { PostGeneralOverview } from "@/components/admin/PostGeneralOverview";
 import { SeoPanel } from "@/components/admin/seo/SeoPanel";
+import { ContentAnalysis } from "@/components/admin/seo/content-analysis/LazyContentAnalysis";
 import { InternalLinkSuggestions } from "@/components/admin/seo/InternalLinkSuggestions";
+import { contentHtml } from "@/lib/content/editText";
 import { AccessSettingsPane } from "@/components/admin/AccessSettingsPane";
 import { RevisionsCard } from "@/components/admin/molecules/RevisionsCard";
 import { PostOrganizationPicker, PostSponsoredCard } from "../molecules";
+import { analyzedPost } from "../lib/analyzedPost";
 import { PostDetailsNav, type DetailsTab } from "./PostDetailsNav";
 import { TakeawaysSection } from "./TakeawaysSection";
 import { ZeroClickSection } from "./ZeroClickSection";
@@ -38,6 +41,7 @@ export function PostDetailsPanel({
   detailsTab,
   onDetailsTabChange,
   onGoToContent,
+  onShowText,
 }: {
   formApi: PostEditorFormApi;
   data: PostEditorData;
@@ -49,6 +53,8 @@ export function PostDetailsPanel({
   detailsTab: DetailsTab;
   onDetailsTabChange: (tab: DetailsTab) => void;
   onGoToContent: () => void;
+  /** Przejście do kroku „Treść" i pokazanie tam fragmentu. */
+  onShowText: (text: string, lang: "pl" | "en") => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const { form, set } = formApi;
@@ -61,6 +67,9 @@ export function PostDetailsPanel({
       coalesceKey: Object.keys(next).sort().join("|"),
     });
   if (!form) return null;
+
+  const analyzed = analyzedPost(form, data.id, formApi);
+  const { pl: contentPl, en: contentEn } = analyzed.content;
 
   return (
     <div className="flex flex-col md:flex-row gap-6">
@@ -125,7 +134,7 @@ export function PostDetailsPanel({
                   JEDYNYM, co czytelnik przeczyta. Pełna ściągawka siedzi w
                   zakładce „Zero-click" obok. */}
               <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 mt-px shrink-0 text-brand" aria-hidden="true" />
+                <Lightbulb className="w-3.5 h-3.5 mt-px shrink-0 text-brand" aria-hidden="true" />
                 <span>{t("adminZeroClick.hints.seo")}</span>
               </p>
               <SeoPanel
@@ -153,20 +162,23 @@ export function PostDetailsPanel({
                 ogKicker={
                   data.allCats?.find((c) => formApi.selectedCats.includes(c.id))?.name_pl ?? null
                 }
-                contentHtml={{ pl: form.content_pl, en: form.content_en }}
-                contentBlocks={form.blocks_data}
+                contentHtml={{ pl: contentPl.html, en: contentEn.html }}
+                contentBlocks={{ pl: contentPl.blocks, en: contentEn.blocks }}
+                contentBuilder={contentPl.builder}
               />
               <InternalLinkSuggestions
                 postId={data.id === "new" ? null : data.id}
                 titlePl={form.title_pl}
                 titleEn={form.title_en}
-                contentPl={form.content_pl}
-                contentEn={form.content_en}
+                contentPl={contentHtml(contentPl, "pl").join("\n")}
+                contentEn={contentHtml(contentEn, "en").join("\n")}
                 categoryIds={formApi.selectedCats}
                 tagIds={formApi.selectedTags}
               />
             </div>
           )}
+
+          {detailsTab === "analysis" && <ContentAnalysis {...analyzed} onShowText={onShowText} />}
 
           {detailsTab === "zeroClick" && <ZeroClickSection formApi={formApi} />}
 

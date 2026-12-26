@@ -7,7 +7,7 @@
 //     każdy z czterech warunków włączających sprawdzony osobno, razem z
 //     granicą 4 znaków, bo to ona decyduje, kiedy panel zaczyna pytać serwer,
 //   * ładunek żądania jest dokładnie ten, którego oczekuje walidator server
-//     function (w tym `limit: 8`),
+//     function (w tym pełny limit serwera),
 //   * cztery różne stany bez listy nie mylą się ze sobą: BRAK WARUNKÓW
 //     (`hint`), ODCZYT W TOKU (`loading`), ZERO DOPASOWAŃ (`empty`) i AWARIA
 //     ODCZYTU (`error` z przyciskiem `retry`) - redakcja musi wiedzieć, czy
@@ -17,7 +17,9 @@
 //     listy jako pusty wiersz bez etykiety,
 //   * plakietka powodu tłumaczy `category`/`tag`, a KAŻDY inny powód wpada w
 //     `reasonContent` (nie tylko literał „content" z dzisiejszego serwera),
-//   * link „otwórz" prowadzi na `/<slug>` w nowej karcie z `rel="noreferrer"`,
+//   * link „otwórz" prowadzi na bieżący adres wpisu w nowej karcie z
+//     `rel="noreferrer"` - sam `/<slug>` przekierowuje, a wklejony zostaje w
+//     tekście na lata,
 //   * kopiowanie linku: ścieżka bogata (`ClipboardItem` + `clipboard.write` z
 //     wariantem text/html i text/plain), ścieżka zapasowa (`writeText` z
 //     HTML-em) oraz ODMOWA UPRAWNIENIA - awaria schowka MUSI dać komunikat
@@ -39,7 +41,7 @@
 //   * `e2e/seo.spec.ts` → testy publicznych powierzchni crawlera („sitemap.xml
 //     is a sitemapindex...", „robots.txt comes from the ROUTE...", „head
 //     contract on /...") - ten plik nie sprawdza, czy `/<slug>` istnieje ani
-//     co zwraca; sprawdza tylko, JAKI adres widget układa z pola `slug`.
+//     co zwraca; sprawdza tylko, JAKI adres widget układa z pola `path`.
 //   * samej server function (dobór kandydatów, tokenizacja, punktacja, filtry
 //     tenanta/statusu) - to osobny plik testowy warstwy `lib/seo`.
 //   * RLS i RPC - mają własne pliki pgTAP.
@@ -118,6 +120,7 @@ function sugestia(patch: Partial<LinkSuggestion> = {}): LinkSuggestion {
   return {
     id: "44444444-4444-4444-8444-444444444444",
     slug: "reforma-wspolnej-polityki-rolnej",
+    path: "/analizy/reforma-wspolnej-polityki-rolnej",
     title_pl: "Reforma WPR",
     title_en: "CAP reform",
     excerpt_pl: "Lead analizy.",
@@ -268,7 +271,7 @@ describe("InternalLinkSuggestions - flaga enabled decyduje o odczycie", () => {
     expect(h.suggest).toHaveBeenCalledTimes(0);
   });
 
-  it("wysyła cały kontekst wpisu razem z limitem 8 kandydatów", async () => {
+  it("wysyła cały kontekst wpisu razem z pełnym limitem kandydatów", async () => {
     renderWithQueryClient(
       <InternalLinkSuggestions
         postId={POST_ID}
@@ -291,7 +294,7 @@ describe("InternalLinkSuggestions - flaga enabled decyduje o odczycie", () => {
           contentEn: "<p>Analysis body.</p>",
           categoryIds: [CATEGORY_ID],
           tagIds: [TAG_ID],
-          limit: 8,
+          limit: 100,
         },
       }),
     );
@@ -425,11 +428,11 @@ describe("InternalLinkSuggestions - etykieta kandydata", () => {
     h.suggest.mockResolvedValue([sugestia({ title_pl: null, title_en: null })]);
     renderWithQueryClient(<InternalLinkSuggestions {...PUSTY_EDYTOR} tagIds={[TAG_ID]} />);
 
-    // Slug występuje dwa razy: jako etykieta zastępcza i jako ścieżka „/slug".
+    // Slug występuje dwa razy: jako etykieta zastępcza i jako część ścieżki.
     await waitFor(() =>
       expect(screen.getByText("reforma-wspolnej-polityki-rolnej")).toBeInTheDocument(),
     );
-    expect(screen.getByText("/reforma-wspolnej-polityki-rolnej")).toBeInTheDocument();
+    expect(screen.getByText("/analizy/reforma-wspolnej-polityki-rolnej")).toBeInTheDocument();
   });
 });
 
@@ -460,14 +463,14 @@ describe("InternalLinkSuggestions - plakietki powodu dopasowania", () => {
 });
 
 describe("InternalLinkSuggestions - podgląd kandydata", () => {
-  it("link `otwórz` prowadzi na /<slug> w nowej karcie bez wycieku referrera", async () => {
+  it("link `otwórz` prowadzi na bieżący adres w nowej karcie bez wycieku referrera", async () => {
     h.suggest.mockResolvedValue([sugestia()]);
     renderWithQueryClient(<InternalLinkSuggestions {...PUSTY_EDYTOR} tagIds={[TAG_ID]} />);
 
     const link = await waitFor(() =>
       screen.getByRole("link", { name: "admin.seo.linkSuggestions.open" }),
     );
-    expect(link.getAttribute("href")).toBe("/reforma-wspolnej-polityki-rolnej");
+    expect(link.getAttribute("href")).toBe("/analizy/reforma-wspolnej-polityki-rolnej");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noreferrer");
   });
@@ -490,10 +493,10 @@ describe("InternalLinkSuggestions - kopiowanie linku do schowka", () => {
     expect(items).toHaveLength(1);
     expect(items[0].types).toEqual(["text/html", "text/plain"]);
     await expect((await items[0].getType("text/html")).text()).resolves.toBe(
-      '<a href="/reforma-wspolnej-polityki-rolnej">Reforma WPR</a>',
+      '<a href="/analizy/reforma-wspolnej-polityki-rolnej">Reforma WPR</a>',
     );
     await expect((await items[0].getType("text/plain")).text()).resolves.toBe(
-      "/reforma-wspolnej-polityki-rolnej",
+      "/analizy/reforma-wspolnej-polityki-rolnej",
     );
     expect(h.toastSuccess).toHaveBeenCalledWith("admin.seo.linkSuggestions.copied");
     expect(h.toastError).toHaveBeenCalledTimes(0);
@@ -510,7 +513,7 @@ describe("InternalLinkSuggestions - kopiowanie linku do schowka", () => {
     await waitFor(() => expect(schowek.write).toHaveBeenCalledTimes(1));
     const [items] = schowek.write.mock.calls[0];
     await expect((await items[0].getType("text/html")).text()).resolves.toBe(
-      '<a href="/reforma-wspolnej-polityki-rolnej">CAP reform</a>',
+      '<a href="/en/analizy/reforma-wspolnej-polityki-rolnej">CAP reform</a>',
     );
   });
 
@@ -523,7 +526,7 @@ describe("InternalLinkSuggestions - kopiowanie linku do schowka", () => {
 
     await waitFor(() =>
       expect(schowek.writeText).toHaveBeenCalledWith(
-        '<a href="/reforma-wspolnej-polityki-rolnej">Reforma WPR</a>',
+        '<a href="/analizy/reforma-wspolnej-polityki-rolnej">Reforma WPR</a>',
       ),
     );
     expect(schowek.write).toHaveBeenCalledTimes(0);
@@ -581,7 +584,7 @@ describe("InternalLinkSuggestions - filtrowanie kandydatów należy do serwera",
   // edytowanym `postId`. Oba filtry SĄ w server function - dlatego nie ma tu
   // `it.fails`: dublowanie filtra w widgecie byłoby drugą definicją polityki.
   it("wyświetla kandydata o tym samym id co edytowany wpis - filtr autolinku jest w server function", async () => {
-    h.suggest.mockResolvedValue([sugestia({ id: POST_ID, slug: "edytowany-wpis" })]);
+    h.suggest.mockResolvedValue([sugestia({ id: POST_ID, path: "/edytowany-wpis" })]);
     renderWithQueryClient(
       <InternalLinkSuggestions {...PUSTY_EDYTOR} postId={POST_ID} tagIds={[TAG_ID]} />,
     );
@@ -599,12 +602,56 @@ describe("InternalLinkSuggestions - filtrowanie kandydatów należy do serwera",
   it("wyświetla kandydata przekazanego przez serwer bez informacji o statusie publikacji", async () => {
     // `LinkSuggestion` nie przenosi statusu, więc widget nie ma czym filtrować.
     // Odrzucenie szkiców robi końcowy `select ... .eq("status", "published")`.
-    h.suggest.mockResolvedValue([sugestia({ slug: "szkic-nieopublikowany", reasons: ["tag"] })]);
+    h.suggest.mockResolvedValue([sugestia({ path: "/szkic-nieopublikowany", reasons: ["tag"] })]);
     renderWithQueryClient(<InternalLinkSuggestions {...PUSTY_EDYTOR} tagIds={[TAG_ID]} />);
 
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
     expect(screen.getByText("/szkic-nieopublikowany")).toBeInTheDocument();
     expect(screen.getByText("admin.seo.linkSuggestions.reasonTag")).toBeInTheDocument();
+  });
+});
+
+describe("InternalLinkSuggestions - długa lista i długi tekst", () => {
+  const wiele = Array.from({ length: 20 }, (_, i) =>
+    sugestia({ id: `id-${i}`, path: `/analizy/wpis-${i}`, title_pl: `Wpis ${i}` }),
+  );
+
+  it("pokazuje osiem propozycji i dokłada kolejne na żądanie, bez górnej granicy", async () => {
+    h.suggest.mockResolvedValue(wiele);
+    renderWithQueryClient(<InternalLinkSuggestions {...PUSTY_EDYTOR} tagIds={[TAG_ID]} />);
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(8));
+    const more = { name: "admin.seo.linkSuggestions.more" };
+    fireEvent.click(screen.getByRole("button", more));
+    fireEvent.click(screen.getByRole("button", more));
+    expect(screen.getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.queryByRole("button", more)).not.toBeInTheDocument();
+  });
+
+  it("nie proponuje treści już podlinkowanej, także pod adresem angielskim", async () => {
+    h.suggest.mockResolvedValue(wiele.slice(0, 3));
+    renderWithQueryClient(
+      <InternalLinkSuggestions
+        {...PUSTY_EDYTOR}
+        tagIds={[TAG_ID]}
+        contentPl='<p><a href="/analizy/wpis-0">x</a></p>'
+        contentEn='<p><a href="/en/analizy/wpis-1">x</a></p>'
+      />,
+    );
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
+    expect(screen.getByText("Wpis 2")).toBeInTheDocument();
+  });
+
+  it("tekst dłuższy niż granica walidatora idzie skrócony, a nie odrzucony", async () => {
+    h.suggest.mockResolvedValue([]);
+    renderWithQueryClient(
+      <InternalLinkSuggestions
+        {...PUSTY_EDYTOR}
+        tagIds={[TAG_ID]}
+        contentPl={"a".repeat(50_000)}
+      />,
+    );
+    await waitFor(() => expect(h.suggest).toHaveBeenCalledTimes(1));
+    expect(h.suggest.mock.calls[0][0].data.contentPl).toHaveLength(4000);
   });
 });
 

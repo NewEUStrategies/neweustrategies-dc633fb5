@@ -8,6 +8,8 @@ import { rpcRows } from "@/test/rpcRows";
 
 const h = vi.hoisted(() => ({
   lang: "pl",
+  isAdmin: true,
+  userId: "ktoś",
   directory: {} as ExpertsDirectoryData,
   users: [] as AdminUserRow[],
   posts: vi.fn(),
@@ -25,7 +27,10 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init() {} },
 }));
 vi.mock("@/lib/i18n-experts", () => ({ ensureI18n() {} }));
-vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-one" }));
+vi.mock("@/hooks/useAuth", () => ({
+  useRequiredTenant: () => "tenant-one",
+  useAuth: () => ({ isAdmin: h.isAdmin, user: { id: h.userId } }),
+}));
 vi.mock("@/components/ui/select", async () => await import("@/test/platform/nativeControls"));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
@@ -108,6 +113,8 @@ let qc: QueryClient;
 beforeEach(() => {
   vi.clearAllMocks();
   h.lang = "pl";
+  h.isAdmin = true;
+  h.userId = "ktoś";
   h.directory = {
     experts: [
       {
@@ -180,6 +187,20 @@ describe("authors: live user cache and publication counts", () => {
       expect(h.chain).toHaveBeenCalledWith("posts", "is", "deleted_at", null);
     },
   );
+  it("offers the SEO fields to administrators and to the person themselves only", async () => {
+    // `author_profiles` accepts writes from the tenant administration and the owner.
+    const offered = () => screen.queryAllByRole("button", { name: /^adminEntitySeo\.open/ });
+    mount();
+    await screen.findByText("Ala");
+    expect(offered()).toHaveLength(3);
+    cleanup();
+    h.isAdmin = false;
+    h.userId = "Beata";
+    mount();
+    const card = (await screen.findByText("Beata")).closest("li");
+    expect(offered()).toHaveLength(1);
+    expect(card?.contains(offered()[0])).toBe(true);
+  });
   it("combines text, area and program filters and clears each of them", async () => {
     mount();
     await screen.findByText("Ala");

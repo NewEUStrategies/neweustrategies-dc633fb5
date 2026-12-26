@@ -360,7 +360,7 @@ export function InlineSizeToolbar({
           color: chrome.text,
           boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
           padding: "0 5px",
-          fontFamily: "system-ui, sans-serif",
+          fontFamily: "var(--font-sans)",
           colorScheme: "dark",
         }}
       >

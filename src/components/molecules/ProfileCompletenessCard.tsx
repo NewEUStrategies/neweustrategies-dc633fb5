@@ -11,7 +11,7 @@
 // pasku pokazuje dokładnie to miejsce.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Sparkles } from "lucide-react";
+import { Check, ScanSearch } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   PROFILE_BIO_MIN,
@@ -117,7 +117,7 @@ export function ProfileCompletenessCard({
           semanticReached ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
         )}
       >
-        <Sparkles className="h-3 w-3 shrink-0" aria-hidden />
+        <ScanSearch className="h-3 w-3 shrink-0" aria-hidden />
         {semanticReached
           ? t("profileCompleteness.semanticGateReached")
           : t("profileCompleteness.semanticGate", { score: PROFILE_SEMANTIC_MIN_SCORE })}

@@ -26,6 +26,8 @@ export interface AmpStoryInput {
   publisherName: string;
   /** Logo wydawcy (SEO settings); pusty string -> fallback na poster. */
   publisherLogoUrl?: string | null;
+  /** Pełny adres pliku z czcionką serwisu (nasz plik, nigdy wartość z bazy). */
+  fontUrl: string;
 }
 
 export function htmlEscape(s: string): string {
@@ -182,7 +184,7 @@ export function buildAmpStoryHtml(input: AmpStoryInput): string {
     `<meta name="viewport" content="width=device-width,minimum-scale=1,initial-scale=1">`,
     ...(description ? [`<meta name="description" content="${htmlEscape(description)}">`] : []),
     AMP_BOILERPLATE,
-    `<style amp-custom>.story-title{font:700 1.5rem/1.25 system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);margin:0}.story-caption{font:400 1rem/1.4 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);margin:.5em 0 0}.pos-top{justify-content:flex-start;padding:2rem}.pos-center{justify-content:center;padding:2rem}.pos-bottom{justify-content:flex-end;padding:2rem}.align-left{text-align:left}.align-center{text-align:center}.align-right{text-align:right}.bg{width:100%;height:100%}${colorRules}</style>`,
+    `<style amp-custom>@font-face{font-family:"Red Hat Display";src:url("${input.fontUrl}") format("woff2");font-weight:400 900;font-display:swap}.story-title{font:700 1.5rem/1.25 "Red Hat Display",system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);margin:0}.story-caption{font:400 1rem/1.4 "Red Hat Display",system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);margin:.5em 0 0}.pos-top{justify-content:flex-start;padding:2rem}.pos-center{justify-content:center;padding:2rem}.pos-bottom{justify-content:flex-end;padding:2rem}.align-left{text-align:left}.align-center{text-align:center}.align-right{text-align:right}.bg{width:100%;height:100%}${colorRules}</style>`,
     `<script type="application/ld+json">${safeJsonLd(jsonLd)}</script>`,
     "</head>",
     "<body>",

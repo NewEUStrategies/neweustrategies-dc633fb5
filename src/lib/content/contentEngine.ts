@@ -37,3 +37,35 @@ export function resolveContentEngine(input: ContentEngineInput): ContentEngine {
   if (editor === "builder" && (builderDoc?.sections?.length ?? 0) > 0) return "builder";
   return "html";
 }
+
+export interface StoredContent {
+  editor: string | null | undefined;
+  html: { pl: string | null; en: string | null };
+  blocks?: { pl?: BlocksDoc | null; en?: BlocksDoc | null } | null;
+  builder?: BuilderDocument | null;
+}
+
+export interface ActiveContent {
+  html: string | null;
+  blocks: BlocksDoc | null;
+  builder: BuilderDocument | null;
+}
+
+/**
+ * Treść, którą czytelnik zobaczy w danym języku. Po zmianie edytora wiersz trzyma
+ * dalej dokumenty pozostałych - ocena musi czytać ten sam, co strona publiczna.
+ */
+export function activeContent(stored: StoredContent, lang: "pl" | "en"): ActiveContent {
+  const blocks = stored.blocks?.[lang] ?? null;
+  const builder = stored.builder ?? null;
+  const engine = resolveContentEngine({
+    editor: stored.editor,
+    builderDoc: builder,
+    blocksDoc: blocks,
+  });
+  return {
+    html: engine === "html" ? stored.html[lang] : null,
+    blocks: engine === "blocks" ? blocks : null,
+    builder: engine === "builder" ? builder : null,
+  };
+}

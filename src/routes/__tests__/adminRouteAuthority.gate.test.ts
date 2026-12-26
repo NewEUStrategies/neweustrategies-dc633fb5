@@ -677,6 +677,8 @@ const SEO_ROUTES = [
   "admin.seo.tsx",
   "admin.seo.index.tsx",
   "admin.seo.content.tsx",
+  "admin.seo.results.tsx",
+  "admin.seo.links.tsx",
   "admin.seo.homepage.tsx",
   "admin.seo.social.tsx",
   "admin.seo.search-console.tsx",
@@ -693,6 +695,8 @@ const SEO_READ_ONLY_ROUTES = [
   "admin.seo.tsx",
   "admin.seo.index.tsx",
   "admin.seo.content.tsx",
+  "admin.seo.results.tsx",
+  "admin.seo.links.tsx",
   "admin.seo.search-console.tsx",
 ];
 
@@ -760,6 +764,20 @@ describe("panel SEO - autorytet dostępu", () => {
       ),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it("ocenianie treści i mapa linków są dla całego personelu, bo zapisuje je serwer", () => {
+    // Tabele ocen i linków przyjmują zapis z klucza serwisowego. Rolę sprawdza
+    // `requireStaff`, a najemcę ustala PROFIL wołającego, nigdy ładunek.
+    const server = read("src/lib/seo/contentLinks.functions.ts");
+    const functions = server.split(/\nexport const /).slice(1);
+    expect(functions.length).toBeGreaterThanOrEqual(3);
+    for (const fn of functions) {
+      expect(fn).toMatch(/\.middleware\(\[requireStaff\]\)/);
+      expect(fn).toMatch(/callerScope\(context\.userId\)/);
+    }
+    expect(server).toMatch(/resolveUserTenantId\(supabaseAdmin, userId\)/);
+    expect(server).not.toMatch(/data\.tenantId|tenantId: z\./);
   });
 
   it("akcje zewnętrzne SEO (przesłanie mapy do Google) sprawdzają rolę `admin` w UI i na serwerze", () => {

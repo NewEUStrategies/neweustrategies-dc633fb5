@@ -59,7 +59,10 @@ const h = vi.hoisted(() => ({
   linkHeaders: [] as string[],
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+// Jedyny odczyt idący tu wprost do klienta: pola SEO encji (`entitySeo.ts`).
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { rpc: async () => ({ data: [], error: null }) },
+}));
 
 vi.mock("@/lib/queries/archives", () => ({
   taxonomyArchiveQueryOptions: (

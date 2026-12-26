@@ -21,6 +21,7 @@ import {
   storedValue,
   withInherited,
 } from "@/lib/builder/schemaFieldValue";
+import { AltSuggest } from "@/components/admin/seo/ai/AltSuggest";
 import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { FieldNotes } from "@/components/admin/editor-panel/FieldNotes";
@@ -308,6 +309,13 @@ function SchemaFieldInput({
               aria-describedby={describedBy}
             />,
             (tag) => setContent(i18nKey, [text.trimEnd(), tag].filter(Boolean).join(" ")),
+          )}
+          {field.describes && (
+            <AltSuggest
+              src={content[field.describes]}
+              lang={lang}
+              onUse={(alt) => setContent(i18nKey, alt)}
+            />
           )}
         </PropField>
       );

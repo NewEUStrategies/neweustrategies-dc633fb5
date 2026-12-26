@@ -545,3 +545,31 @@ Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
 - [x] Komunikat przebudowy na awaryjnym ekranie strony głównej, PL/EN, formularz e-mail z osobną zgodą, bez zapisu do newslettera.
 - [x] Obsługa przez istniejące contact_messages (form_id homepage-rebuild-waitlist), powiadomienie właściciela po zapisie; testy 250 passed + 2 expected fail; przeglądarka potwierdza uczciwy błąd przy wstrzymanej bazie.
 - [ ] Uruchomienie i weryfikacja rzeczywistego zapisu oraz powiadomienia właściciela: czeka na wznowienie Lovable Cloud lub wskazanie zewnętrznego formularza przez właściciela. Nie potwierdzono dostarczenia e-maila ani wiersza w bazie.
+
+## NES SEO engine: analiza SEO / AEO / GEO i wyniki z Google (2026-12-25)
+
+- [x] Silnik analizy: 50 reguł w pięciu grupach (SEO, AEO, GEO, czytelność, wiarygodność), PL i EN, wagi i normy zależne od etapu lejka, źródło i siła dowodu przy każdej regule. Panel „Analiza treści" w edytorze wpisu i strony.
+- [x] Search Console: sumy bez wymiarów, pełne tygodnie, porównanie z poprzednim okresem i rokiem, raport AI, podział na markę, okazje, strony walczące o jedno zapytanie, diagnoza treści z planem reakcji.
+- [x] Dokumentacja norm i źródeł: `docs/CONTENT_ANALYSIS.md`; poprawione nieaktualne wskazówki o FAQ.
+- [x] Pomiar języka: FOG bez nazw własnych, strona bierna z formami bezosobowymi, odmiana frazy bez fałszywych trafień.
+- [x] Ekran `/admin/seo/results` „Ocena i ruch": wszystkie treści z oceną i ruchem, kolejki pracy, ocenianie zaległych treści, sprawdzenie, czy ocena przewiduje ruch.
+- [x] W edytorze: poprzednia ocena, efekt zmian na tle reszty serwisu, zapisy, formularze, powroty i czas czytania.
+- [x] Search Console: AI i Discover według stron, wybór rynku, do 25 000 wierszy, raporty w pamięci serwera przez godzinę.
+- [x] Pulpit BI liczy oczekiwany CTR z tej samej krzywej co reszta panelu.
+- [x] Wyjaśnienia pojęć przy każdym polu, kaflu i kolumnie analizy treści i Search Console; działają też po stuknięciu na telefonie.
+- [x] Propozycja nazwy: tytuły i adres z frazy głównej, zależnie od zamiaru i rodzaju treści.
+- [x] Ikony „sparkles" usunięte z całego serwisu i list wyboru; zapisane nazwy rysują się jako gwiazdka, a powrotu pilnuje `noSparklesIcons.gate.test.tsx`.
+- [x] `/api/public/track`: zdarzenia typu `conversion` (`form_submit`, `strategy_click`) były odrzucane po cichu; są zapisywane.
+- [x] Poprawki danych dla Google: data modyfikacji nie zmienia się od sprawdzania linków, autorem artykułu jest osoba, podpowiedzi linków prowadzą do istniejących adresów.
+- [x] W edytorach zakładka „Ocena" obok tekstu: problem przewija do swojego miejsca i je podświetla, link i poprawkę wstawia się jednym kliknięciem.
+- [x] Serwer ocenia każdą opublikowaną treść po zmianie i zbiera jej linki; `/admin/seo/links` pokazuje treści bez linków, zepsute adresy i treści filarowe.
+- [x] `/admin/seo/content`: zmiana wielu tytułów i opisów naraz, eksport i import CSV z podglądem różnic.
+- [x] Pola SEO i analiza dla wydarzeń, kategorii, programów i profili autorów.
+- [x] AI proponuje tytuł, opis, tekst alternatywny i poprawkę zdania; niczego nie zapisuje bez wyboru redaktora.
+- [x] Rok pozycji na frazę główną w edytorze i cotygodniowe podsumowanie na e-mail, włączane osobno przez każdą osobę.
+- [x] Przewodnik: dlaczego odpowiedzi AI pomijają treść, w czterech obszarach ze wskazaniem narzędzia do każdego sprawdzenia.
+- [x] Jedna czcionka w całym serwisie z ustawienia motywu; Arial zostaje tylko w podglądzie wyniku Google.
+- [ ] Wdrożenie wpisów 0500-0505 wg `docs/RUNBOOK_MIGRACJE_LOVABLE.md`. Wpis 0502 zmienia zapisane daty, więc przed nim eksport bazy. Do tego czasu cel działa tylko w otwartym edytorze, a historia ocen, mapa linków, pola SEO wydarzeń i profili oraz podsumowanie na e-mail są puste albo ukryte; panel o tym informuje.
+- [ ] Sprawdzić propozycje AI na środowisku z kluczem `LOVABLE_API_KEY`; w repozytorium testy używają atrapy modelu.
+- [ ] Po 28 i 84 dniach od wdrożenia 0501: odczytać kartę „Czy ocena przewiduje ruch" i zdecydować, czy wagi w `norms.ts` wymagają zmiany.
+- [x] Budżet paczki podniesiony decyzjami właściciela: razem 5700 -> 5810 -> 5830 -> 5880 KB, CSS 104 -> 105 KB. Pomiar: 5871,0 i 104,5, paczka publiczna 3027,4 przy 3030. Przyrost jest prawie w całości w panelu administratora.

@@ -51,7 +51,7 @@ const adminPricingPl = {
       "building-2": "Firma",
       "graduation-cap": "Edukacja",
       landmark: "Instytucja",
-      sparkles: "Inne",
+      star: "Inne",
     },
     tiers: {
       unassigned: "Bez segmentu",
@@ -260,7 +260,7 @@ const adminPricingEn: typeof adminPricingPl = {
       "building-2": "Business",
       "graduation-cap": "Education",
       landmark: "Institution",
-      sparkles: "Other",
+      star: "Other",
     },
     tiers: {
       unassigned: "No segment",

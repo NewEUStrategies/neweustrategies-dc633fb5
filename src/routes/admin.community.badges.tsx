@@ -7,7 +7,7 @@ import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-communi
 import { uiLocale } from "@/lib/i18n/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Award, Trash2, Plus, Sparkles } from "lucide-react";
+import { Award, Trash2, Plus, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -123,7 +123,7 @@ function BadgesAdmin() {
                 </p>
                 {definition.grantMode === "hybrid" && (
                   <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <Zap className="h-3 w-3" aria-hidden="true" />
                     {t("adminCommunity.badges.manualAutomatic")}
                   </span>
                 )}

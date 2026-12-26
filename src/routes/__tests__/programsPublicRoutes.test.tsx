@@ -1155,13 +1155,15 @@ describe("trasy programów - zapadka na liczbie zapytań pierwszego malowania", 
 
     // Cały landing to JEDEN klucz cache (`["programs","landing",slug]`), więc
     // pięć odczytów jedzie w jednym `queryFn` - to dlatego zasiew z loadera
-    // wystarcza i nic nie dogania strony po hydratacji.
+    // wystarcza i nic nie dogania strony po hydratacji. Pola SEO czyta tylko
+    // loader, równolegle z pierwszym z nich.
     expect([...loaderReads].sort()).toEqual([
       "research_program_items",
       "research_program_partners",
       "research_program_projects",
       "research_programs:slug",
       "rpc:get_program_members",
+      "rpc:public_entity_seo",
     ]);
     expect(clientReads, `odczyty klienta: ${clientReads.join(", ")}`).toEqual([]);
   });

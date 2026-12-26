@@ -121,6 +121,16 @@ const BASE_SHA256: Record<string, string> = {
     "aef9313bad4a3dcf39d4858489eeb0685f6e5df89d8e3c6a0709e2165f655e95",
 };
 
+/**
+ * 25.12.2026 poczta dostała czcionkę serwisu na początku listy krojów. Skróty
+ * zostają te same: cofnięcie samej listy dowodzi, że nic innego się nie zmieniło.
+ */
+const FONT = "font-family:'Red Hat Display',Arial,Helvetica,sans-serif";
+const beforeSiteFont = (html: string): string => {
+  expect(html.split(FONT)).toHaveLength(2);
+  return html.replace(FONT, "font-family:Arial,sans-serif");
+};
+
 function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
@@ -151,7 +161,7 @@ describe("renderCampaignHtml - bajt w bajt z implementacją sprzed wyniesienia",
   });
 
   it.each(matrix())("%s", (key, render) => {
-    expect(sha256(render())).toBe(BASE_SHA256[key]);
+    expect(sha256(beforeSiteFont(render()))).toBe(BASE_SHA256[key]);
   });
 
   it("couponCode: null/undefined nie zmienia wyniku (macierz bez tagu identyczna)", () => {
@@ -178,7 +188,7 @@ describe("renderCampaignHtml - bajt w bajt z implementacją sprzed wyniesienia",
     expect(
       renderCampaignHtml(HTML.links, { ...VARS.special }, "pl", UNSUB.url, TRACKING.signed),
     ).toBe(
-      '<div style="font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto">' +
+      `<div style="${FONT};line-height:1.55;color:#111;max-width:640px;margin:0 auto">` +
         "<h1>Cześć &lt;b&gt;&quot;Zoë&quot;&lt;/b&gt; Kowalska &amp; Syn&#39;s</h1><p>Twój adres: o&#39;brien+x@example.test</p>" +
         '<p><a href="https://example.test/api/public/nl-click?c=11111111-2222-3333-4444-555555555555&amp;s=tok.sig&amp;u=https%3A%2F%2Fexample.test%2Fa%3Fx%3D1%26y%3D2&amp;k=sig-30">Czytaj</a>' +
         " i <a href='https://example.test/api/public/nl-click?c=11111111-2222-3333-4444-555555555555&amp;s=tok.sig&amp;u=http%3A%2F%2Fexample.test%2Fb&amp;k=sig-21'>więcej</a></p>" +
@@ -192,7 +202,7 @@ describe("renderCampaignHtml - bajt w bajt z implementacją sprzed wyniesienia",
 
   it("pełny wynik: EN, bez trackingu i stopki - nieznane tagi zostają nietknięte", () => {
     expect(renderCampaignHtml(HTML.unusedTag, { ...VARS.plain }, "en", null, null)).toBe(
-      '<div style="font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto">' +
+      `<div style="${FONT};line-height:1.55;color:#111;max-width:640px;margin:0 auto">` +
         "<p>Kod: <strong>{{coupon_code}}</strong>, {{unknown_tag}} - Anna</p></div>",
     );
   });

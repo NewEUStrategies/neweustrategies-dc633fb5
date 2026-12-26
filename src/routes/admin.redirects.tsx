@@ -9,6 +9,7 @@
 // `@/components/admin/post-editor/lib/redirectsAdmin` - this file is their
 // composition with react-query, i18n and Radix.
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,7 +91,11 @@ import {
 import { uiLang } from "@/lib/i18n/format";
 import type { RedirectCsvResult } from "@/lib/seo/redirects";
 
+/** `?from=/stary-adres` otwiera od razu formularz nowej reguły (mapa linków). */
+const searchSchema = z.object({ from: z.string().max(2048).optional().catch(undefined) });
+
 export const Route = createFileRoute("/admin/redirects")({
+  validateSearch: searchSchema,
   component: RedirectsAdmin,
   head: () => ({ meta: [{ title: "Przekierowania - Admin" }] }),
 });
@@ -128,7 +133,10 @@ function RedirectsAdmin() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<RedirectsListFilter["status"]>("all");
-  const [editor, setEditor] = useState<RedirectEditorState | null>(null);
+  const { from } = Route.useSearch();
+  const [editor, setEditor] = useState<RedirectEditorState | null>(
+    from ? { ...EMPTY_REDIRECT_EDITOR, source_path: from } : null,
+  );
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);

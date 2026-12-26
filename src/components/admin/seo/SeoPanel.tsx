@@ -1,15 +1,13 @@
-// Organism: the Yoast-class SEO panel embedded in the post/page editors.
+// Organism: the SEO panel embedded in the post/page editors.
 // Bilingual (PL/EN tabs, mirroring the content model), with a live Google SERP
 // preview driven by the exact resolution chain the public head() uses, pixel
 // meters, canonical/noindex controls, a social-image override and the
 // generator of branded 1200x630 OG cards (canvas-rendered in the browser,
 // uploaded to the media bucket).
 import { useEffect, useId, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toastError";
-import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,18 +16,20 @@ import { Switch } from "@/components/ui/switch";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { SerpPreview } from "@/components/admin/seo/SerpPreview";
 import { LivePreviewLinks } from "@/components/admin/seo/LivePreviewLinks";
-import { SeoTextField } from "@/components/admin/seo/SeoTextField";
+import { SeoTextField, type SeoTextSource } from "@/components/admin/seo/SeoTextField";
 import { SeoValidationSummary } from "@/components/admin/seo/SeoValidationSummary";
-import { Loader2, Search, Sparkles } from "@/lib/lucide-shim";
+import { ImagePlus } from "lucide-react";
+import { Loader2, Search } from "@/lib/lucide-shim";
 import { applyTitleSuffix, resolveSocialImage, type SeoFieldsRow } from "@/lib/seo/fields";
 import { SITE_NAME } from "@/lib/seo/meta";
-import { metaDescription } from "@/lib/routing/publicSegments";
 import { validateSeoPanel, type SeoIssue } from "@/lib/seo/validation";
 import {
+  analyzeHeadingList,
   analyzeHeadings,
   hasReadableText,
   type HeadingIssue,
   type HeadingIssueLang,
+  type HeadingReport,
   type ValidateHeadingsOptions,
 } from "@/lib/seo/headingValidation";
 import {
@@ -42,7 +42,11 @@ import {
   SeoSettingsSchema,
   type SeoSettings,
 } from "@/lib/seo/settings";
+import { resolveSerpText } from "@/lib/seo/serpText";
+import { extractOutline } from "@/lib/seo/contentAnalysis/extract";
+import { hasContent, headingsOf, outlineText } from "@/lib/seo/contentAnalysis/outline";
 import { generateAndUploadOgCard } from "@/lib/seo/ogCardCanvas";
+import { useContentPath } from "@/components/admin/seo/useContentPath";
 import { UrlInspectionWidget } from "@/components/admin/seo/UrlInspectionWidget";
 import { useSiteSetting } from "@/lib/useSiteSetting";
 import { useTenantPublicOrigin } from "@/lib/seo/useTenantPublicOrigin";
@@ -81,8 +85,10 @@ interface SeoPanelProps {
   ogKicker?: string | null;
   /** Body HTML per language for the heading-structure validator. */
   contentHtml?: { pl: string | null; en: string | null };
-  /** Block tree (jsonb) - if set, wins over `contentHtml` for heading scanning. */
-  contentBlocks?: unknown;
+  /** Block document per language - if set, wins over `contentHtml` for heading scanning. */
+  contentBlocks?: { pl: unknown; en: unknown };
+  /** Page-builder document (both languages in one tree) - if set, wins over both. */
+  contentBuilder?: unknown;
   /** Emits the current validation snapshot so save handlers can preflight. */
   onIssuesChange?: (issues: SeoIssue[]) => void;
   /**
@@ -124,6 +130,32 @@ const LANG_STATUS_DOT: Record<LangStatus, string> = {
 // block editor: body H1s are duplicates (not "missing"), and the hierarchy
 // check starts from that layout H1.
 const HEADING_OPTIONS: ValidateHeadingsOptions = { rendersTitleAsH1: true };
+
+interface HeadingScan {
+  report: HeadingReport;
+  /** Czy w tym języku jest cokolwiek do sprawdzenia. */
+  hasText: boolean;
+}
+
+function scanHeadings(
+  lang: HeadingIssueLang,
+  source: { html: string | null; blocks: unknown; builder: unknown },
+): HeadingScan {
+  if (!source.builder) {
+    return {
+      report: analyzeHeadings(lang, source, HEADING_OPTIONS),
+      hasText: hasReadableText(source.html),
+    };
+  }
+  const outline = extractOutline({ builder: source.builder }, lang);
+  const headings = headingsOf(outline);
+  // Kanwa z własnym H1 nie dostaje drugiego z tytułu (`builderDocHasTopHeading`).
+  const rendersTitleAsH1 = !headings.some((h) => h.level === 1);
+  return {
+    report: analyzeHeadingList(lang, headings, { rendersTitleAsH1 }),
+    hasText: hasContent(outline),
+  };
+}
 // `validateSeoPanel` reads ONLY the four title/description overrides from
 // `value`. The memo below depends on exactly those strings (editors pass a
 // fresh `value={{...}}` literal on every render) and hands the validator a
@@ -243,16 +275,18 @@ export function SeoPanel(props: SeoPanelProps) {
   // `contentHtml` object: editors pass a fresh `{ pl, en }` literal on every
   // render, so an object dependency re-scanned both bodies on every keystroke
   // anywhere in the form. Typing in the PL body now re-scans only PL.
-  const blocks = props.contentBlocks;
+  const blocksPl = props.contentBlocks?.pl;
+  const blocksEn = props.contentBlocks?.en;
+  const builder = props.contentBuilder;
   const htmlPl = props.contentHtml?.pl ?? null;
   const htmlEn = props.contentHtml?.en ?? null;
-  const headingsPl = useMemo(
-    () => analyzeHeadings("pl", { html: htmlPl, blocks }, HEADING_OPTIONS),
-    [htmlPl, blocks],
+  const { report: headingsPl, hasText: hasTextPl } = useMemo(
+    () => scanHeadings("pl", { html: htmlPl, blocks: blocksPl, builder }),
+    [htmlPl, blocksPl, builder],
   );
-  const headingsEn = useMemo(
-    () => analyzeHeadings("en", { html: htmlEn, blocks }, HEADING_OPTIONS),
-    [htmlEn, blocks],
+  const { report: headingsEn, hasText: hasTextEn } = useMemo(
+    () => scanHeadings("en", { html: htmlEn, blocks: blocksEn, builder }),
+    [htmlEn, blocksEn, builder],
   );
   const headingIssues = useMemo<HeadingIssue[]>(
     () => [...headingsPl.issues, ...headingsEn.issues],
@@ -263,8 +297,6 @@ export function SeoPanel(props: SeoPanelProps) {
   // all (typically a post without an EN translation) is not an unrun check -
   // it is simply not written yet - so it is left out, unless no language has
   // any content (a fresh draft: then every language is honestly "unchecked").
-  const hasTextPl = useMemo(() => hasReadableText(htmlPl), [htmlPl]);
-  const hasTextEn = useMemo(() => hasReadableText(htmlEn), [htmlEn]);
   const uncheckedHeadingLangs = useMemo<HeadingIssueLang[]>(() => {
     const anyText = hasTextPl || hasTextEn;
     const langs: HeadingIssueLang[] = [];
@@ -282,27 +314,23 @@ export function SeoPanel(props: SeoPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issuesKey, onIssuesChange]);
 
-  // URL path shown in the SERP preview (parent page path resolved via RPC).
-  const { data: basePath } = useQuery({
-    queryKey: ["seo-panel-path", entity.kind, pathSourcePageId],
-    enabled: !!pathSourcePageId,
-    staleTime: 60_000,
-    queryFn: async (): Promise<string | null> => {
-      if (!pathSourcePageId) return null;
-      const { data } = await supabase.rpc("page_full_path", { _page_id: pathSourcePageId });
-      return typeof data === "string" ? data : null;
+  /** Podpowiedzi AI czytają tekst z formularza, więc działają też przed zapisem. */
+  const suggest = (lang: "pl" | "en"): SeoTextSource => ({
+    lang,
+    title: props.fallbackTitle[lang],
+    entity: entity.id === "new" ? undefined : entity,
+    text: () => {
+      const [html, blocks] = lang === "en" ? [htmlEn, blocksEn] : [htmlPl, blocksPl];
+      return outlineText(extractOutline({ html, blocks, builder }, lang));
     },
   });
-  // Strona główna siedzi pod samym originem (`/`, `/en`) - jej własny slug
-  // (`/main`) to tylko przekierowanie 301 i tego adresu Google nie indeksuje.
-  const previewPath =
-    entity.kind === "page" && isHomepage
-      ? ""
-      : entity.kind === "post"
-        ? `${basePath ?? "…"}/${slug}`
-        : basePath && pathSourcePageId
-          ? `${basePath}/${slug}`
-          : slug;
+
+  const { path: previewPath } = useContentPath({
+    kind: entity.kind,
+    slug,
+    pathSourcePageId,
+    homepage: isHomepage,
+  });
 
   const seoRow: SeoFieldsRow = value;
   const socialImage = resolveSocialImage(seoRow, props.coverImageUrl);
@@ -352,37 +380,28 @@ export function SeoPanel(props: SeoPanelProps) {
 
   const langSection = (lang: "pl" | "en") => {
     const brandTitle = lang === "en" ? brandTitleEn : brandTitlePl;
-    const brandDescription = lang === "en" ? brandDescEn : brandDescPl;
-    const excerpt =
-      lang === "en"
-        ? props.fallbackDescription.en || props.fallbackDescription.pl
-        : props.fallbackDescription.pl || props.fallbackDescription.en;
-    // Strona główna: fallbackiem tytułu jest TYTUŁ SERWISU, a opisu - zajawka,
-    // potem opis serwisu (ta sama reguła co `head()` trasy `/`).
-    const fallbackTitle = isHomepage
-      ? brandTitle
-      : (lang === "en"
-          ? props.fallbackTitle.en || props.fallbackTitle.pl
-          : props.fallbackTitle.pl || props.fallbackTitle.en) || slug;
-    const fallbackDescription = isHomepage
-      ? metaDescription(excerpt, "") || brandDescription
-      : metaDescription(excerpt, fallbackTitle);
+    const serp = resolveSerpText(
+      {
+        seoTitle: { pl: value.seo_title_pl, en: value.seo_title_en },
+        seoDescription: { pl: value.seo_description_pl, en: value.seo_description_en },
+        title: props.fallbackTitle,
+        excerpt: props.fallbackDescription,
+        slug,
+        homepage: isHomepage,
+        settings: seoSettings,
+      },
+      lang,
+    );
     const titleKey = lang === "en" ? "seo_title_en" : "seo_title_pl";
     const descKey = lang === "en" ? "seo_description_en" : "seo_description_pl";
-    const titleOverride = (lang === "en" ? value.seo_title_en : value.seo_title_pl)?.trim() || null;
-    const resolvedTitle = titleOverride ?? fallbackTitle;
-    const documentTitle = applyTitleSuffix(resolvedTitle, titleSuffix, titleOverride !== null);
-    const resolvedDescription =
-      (lang === "en" ? value.seo_description_en : value.seo_description_pl)?.trim() ||
-      fallbackDescription;
     return (
       <div className="space-y-4">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t("admin.seo.sectionGoogle")}
         </h4>
         <SerpPreview
-          title={documentTitle}
-          description={resolvedDescription}
+          title={serp.title}
+          description={serp.description}
           host={previewHost}
           path={lang === "en" ? `en/${previewPath}` : previewPath}
           noindex={value.seo_noindex}
@@ -403,9 +422,10 @@ export function SeoPanel(props: SeoPanelProps) {
           }
           kind="title"
           value={lang === "en" ? value.seo_title_en : value.seo_title_pl}
-          fallback={fallbackTitle}
-          measuredFallback={applyTitleSuffix(fallbackTitle, titleSuffix, false)}
+          fallback={serp.fallbackTitle}
+          measuredFallback={applyTitleSuffix(serp.fallbackTitle, titleSuffix, false)}
           maxLength={TITLE_MAX}
+          suggest={suggest(lang)}
           onChange={(v) => onChange({ [titleKey]: v } as Partial<SeoPanelValue>)}
         />
         <SeoTextField
@@ -415,8 +435,9 @@ export function SeoPanel(props: SeoPanelProps) {
           }
           kind="description"
           value={lang === "en" ? value.seo_description_en : value.seo_description_pl}
-          fallback={fallbackDescription}
+          fallback={serp.fallbackDescription}
           maxLength={DESCRIPTION_MAX}
+          suggest={suggest(lang)}
           onChange={(v) => onChange({ [descKey]: v } as Partial<SeoPanelValue>)}
         />
       </div>
@@ -496,7 +517,7 @@ export function SeoPanel(props: SeoPanelProps) {
               {generating ? (
                 <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
               ) : (
-                <Sparkles className="w-4 h-4 mr-1.5" />
+                <ImagePlus className="w-4 h-4 mr-1.5" />
               )}
               {t("admin.seo.og.generate")}
             </Button>

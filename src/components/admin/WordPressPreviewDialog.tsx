@@ -53,7 +53,7 @@ export function WordPressPreviewDialog({ open, onOpenChange, siteDomain, wpId, w
     const clean = data.original.cleanedHtml
       .replace(/<script\b[\s\S]*?<\/script>/gi, "")
       .replace(/on[a-z]+\s*=\s*"[^"]*"/gi, "");
-    return `<!doctype html><html><head><meta charset="utf-8"/><style>body{font-family:system-ui,sans-serif;padding:16px;color:#111;max-width:100%;} img{max-width:100%;height:auto;} .elementor-widget{margin:8px 0;padding:8px;border:1px dashed #ddd;} .elementor-section{margin:12px 0;padding:12px;border:1px solid #eee;background:#fafafa;}</style></head><body>${clean}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"/><style>body{font-family:"Red Hat Display",system-ui,sans-serif;padding:16px;color:#111;max-width:100%;} img{max-width:100%;height:auto;} .elementor-widget{margin:8px 0;padding:8px;border:1px dashed #ddd;} .elementor-section{margin:12px 0;padding:12px;border:1px solid #eee;background:#fafafa;}</style></head><body>${clean}</body></html>`;
   }, [data]);
 
   const containerWidth = device === "mobile" ? 390 : device === "tablet" ? 768 : "100%";

@@ -353,7 +353,7 @@ describe("stripFences - odpowiedź modelu w ogrodzeniu kodu", () => {
     fetchMock.mockResolvedValue(completion('```json\n["First."]\n```\nHope this helps!'));
 
     await expect(translateSegmentsPlToEn(["Pierwszy."])).rejects.toThrow(
-      "AI gateway returned non-JSON translation payload",
+      "AI gateway returned non-JSON payload",
     );
   });
 });
@@ -407,24 +407,24 @@ describe("translateSegmentsPlToEn - twarde błędy kontraktu", () => {
     );
   });
 
-  it("treść nie-JSON to `non-JSON translation payload`", async () => {
+  it("treść nie-JSON to `non-JSON payload`", async () => {
     // Najczęstsza gadatliwość modelu: „Oto tłumaczenie:" przed tablicą.
     // Osobny komunikat, bo osobna przyczyna - do naprawy promptem, nie retry.
     fetchMock.mockResolvedValue(completion("Oto tłumaczenie: First."));
 
     await expect(translateSegmentsPlToEn(["Pierwszy."])).rejects.toThrow(
-      "AI gateway returned non-JSON translation payload",
+      "AI gateway returned non-JSON payload",
     );
   });
 
-  it("poprawny JSON, który NIE jest tablicą, to `malformed translation array`", async () => {
+  it("poprawny JSON, który NIE jest tablicą, to `malformed array`", async () => {
     // Model potrafi oddać `{"translations": [...]}`. To poprawny JSON, więc
     // sprawdzenie kształtu musi być osobne - inaczej `parsed.length` byłoby
     // `undefined` i porównanie długości przepuściłoby taką odpowiedź.
     fetchMock.mockResolvedValue(completion('{"translations":["First."]}'));
 
     await expect(translateSegmentsPlToEn(["Pierwszy."])).rejects.toThrow(
-      "AI gateway returned malformed translation array",
+      "AI gateway returned malformed array",
     );
   });
 
@@ -434,7 +434,7 @@ describe("translateSegmentsPlToEn - twarde błędy kontraktu", () => {
     fetchMock.mockResolvedValue(completion('["First.", null]'));
 
     await expect(translateSegmentsPlToEn(["Pierwszy.", "Drugi."])).rejects.toThrow(
-      "AI gateway returned malformed translation array",
+      "AI gateway returned malformed array",
     );
   });
 

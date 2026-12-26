@@ -51,7 +51,9 @@ import { podcastsByProfileQueryOptions } from "@/lib/queries/podcastsByProfile";
 import { PodcastEpisodeStrip } from "@/components/podcast/PodcastEpisodeStrip";
 import { getRequestUrl } from "@/lib/seo/request";
 import { activeLang } from "@/lib/seo/head";
-import { buildContentHead, SITE_CANONICAL_ORIGIN, splitUrl } from "@/lib/seo/meta";
+import { authorPageText } from "@/lib/seo/entityPageText";
+import { entitySeoHead, loadEntitySeo } from "@/lib/seo/entitySeo";
+import { buildContentHead, personId, SITE_CANONICAL_ORIGIN, splitUrl } from "@/lib/seo/meta";
 import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { withOgVersion, ogVersionFromIso } from "@/lib/seo/ogImage";
 import {
@@ -74,7 +76,7 @@ import {
 import { isIndexableProfile, profileRobots } from "@/lib/experts/publicVisibility";
 import { ensureI18n as ensureExpertsI18n } from "@/lib/i18n-experts";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
-import { contentCacheControl } from "@/lib/http/cachePolicy";
+import { contentCacheControl, staticFallbackCacheControl } from "@/lib/http/cachePolicy";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { withBudget, withSsrBudget } from "@/lib/asyncBudget";
 import { isSsrRequest } from "@/lib/ssr/isSsrRequest";
@@ -179,16 +181,18 @@ export const Route = createFileRoute("/author/$slug")({
     //   * wiersz  -> render,
     //   * `null`  -> 404 (prawda: takiego profilu nie ma),
     //   * awaria / brak czasu -> HTTP 200 `no-store` + uczciwy komunikat.
-    const identity = await loadResilient(
-      context.queryClient,
-      expertHubQueryOptions(params.slug),
-      HUB_UNKNOWN,
-      { deadlineAt, label: `expert-hub:${params.slug}` },
-    );
+    const [identity, seo] = await Promise.all([
+      loadResilient(context.queryClient, expertHubQueryOptions(params.slug), HUB_UNKNOWN, {
+        deadlineAt,
+        label: `expert-hub:${params.slug}`,
+      }),
+      loadEntitySeo(context.queryClient, "author", params.slug, deadlineAt),
+    ]);
     if (identity.degraded) {
       if (import.meta.env.SSR || import.meta.env.DEV) setCacheControlHeader(NO_STORE);
       return {
         hub: null,
+        seo: null,
         degraded: true,
         archiveView: { page: deps.page, paginated: deps.paginated },
       };
@@ -280,10 +284,14 @@ export const Route = createFileRoute("/author/$slug")({
     // należy się 301, nie może zostać rozdany z brzegu kolejnym czytelnikom.
     if (import.meta.env.SSR || import.meta.env.DEV)
       setCacheControlHeader(
-        resilientCacheControl(materials || layout.degraded || authorRole.verdict === null),
+        resilientCacheControl(
+          materials || layout.degraded || authorRole.verdict === null,
+          staticFallbackCacheControl(seo.degraded),
+        ),
       );
     return {
       hub: data,
+      seo: seo.data,
       degraded: false,
       archiveView: { page: deps.page, paginated: deps.paginated },
     };
@@ -306,43 +314,12 @@ export const Route = createFileRoute("/author/$slug")({
         : request.toString();
     const lang = activeLang(url);
     const isEn = lang === "en";
-    // `.trim() ||`, nie `??`: pusty albo biały `display_name` dawał pusty
-    // `name` w Person i w ostatnim okruszku (Search Console: brakujące `name`).
-    const name = expert?.display_name?.trim() || (isEn ? "Expert" : "Ekspert");
+    const areas = hub?.areas ?? [];
+    const { name, title: baseTitle, description } = authorPageText(expert, areas, lang);
     const nameParts = (expert?.display_name ?? "").trim().split(/\s+/).filter(Boolean);
     const firstName = nameParts[0] ?? "";
     const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "";
 
-    // Bio: full_bio (rozbudowany) > bio (krótki punktor). Sanityzujemy HTML,
-    // znormalizowane whitespace i przycinamy do 160 znaków dla meta description.
-    const bioRaw = expert
-      ? ((isEn
-          ? expert.full_bio_en || expert.bio_en || expert.full_bio_pl || expert.bio_pl
-          : expert.full_bio_pl || expert.bio_pl || expert.full_bio_en || expert.bio_en) ?? "")
-      : "";
-    const bioClean = bioRaw
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    // Fallback description bazujący na obszarach ekspertyzy - dla ekspertów bez
-    // uzupełnionego bio dostajemy sensowne meta zamiast pustego stringa.
-    const areasLoc = (hub?.areas ?? []).map((a) => (isEn ? a.name_en : a.name_pl));
-    const areasSentence = areasLoc.slice(0, 4).join(", ");
-    const seoAreasTpl = isEn
-      ? "{{name}} — expert in {{areas}}. Publications, commentary and appearances."
-      : "Ekspert {{name}} — {{areas}}. Publikacje, komentarze i wystąpienia.";
-    const seoFallbackTpl = isEn
-      ? "{{name}} — expert profile at New European Strategies."
-      : "Profil eksperta {{name}} w New European Strategies.";
-    const fallbackDesc = areasSentence
-      ? seoAreasTpl.replace("{{name}}", name).replace("{{areas}}", areasSentence)
-      : seoFallbackTpl.replace("{{name}}", name);
-    const description = (bioClean.slice(0, 160) || fallbackDesc).trim();
-
-    const baseTitle = expert?.job_title
-      ? `${name} - ${expert.job_title}${expert.company ? ` · ${expert.company}` : ""}`
-      : name;
     // Strony >1 dostają sufiks w tytule (rozróżnialna historia/karty) - i tak
     // są noindex, więc nie rozmywają tytułu kanonicznego.
     const archivePage = loaderData?.archiveView.page ?? 1;
@@ -370,6 +347,7 @@ export const Route = createFileRoute("/author/$slug")({
     const personLd: Record<string, unknown> = {
       "@context": "https://schema.org",
       "@type": "Person",
+      ...(expert?.slug ? { "@id": personId(splitUrl(url).origin, expert.slug) } : {}),
       name,
       ...(firstName ? { givenName: firstName } : {}),
       ...(lastName ? { familyName: lastName } : {}),
@@ -377,7 +355,9 @@ export const Route = createFileRoute("/author/$slug")({
       ...(expert?.company ? { worksFor: { "@type": "Organization", name: expert.company } } : {}),
       ...(versionedAvatar ? { image: { "@type": "ImageObject", url: versionedAvatar } } : {}),
       ...(sameAs.length ? { sameAs } : {}),
-      ...(areasLoc.length ? { knowsAbout: areasLoc } : {}),
+      ...(areas.length
+        ? { knowsAbout: areas.map((area) => (isEn ? area.name_en : area.name_pl)) }
+        : {}),
       description,
       url,
     };
@@ -423,6 +403,8 @@ export const Route = createFileRoute("/author/$slug")({
       // overview); goły profil członka → noindex, nofollow (patrz publicVisibility).
       robots,
       imageAlt: expert?.display_name ? (isEn ? `Portrait of ${name}` : `Portret: ${name}`) : null,
+      // Widok stronicowany albo filtrowany ma już `noindex` i własny tytuł.
+      ...(paginatedView ? {} : entitySeoHead(loaderData?.seo, lang)),
     });
 
     // OG type "profile" oraz profile:first_name / profile:last_name są w

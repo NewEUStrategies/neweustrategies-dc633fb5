@@ -141,7 +141,9 @@ function atrapaAdmina(plan: Plan): AtrapaAdmina {
           body: typeof init?.body === "string" ? init.body : "",
         };
         zadania.push(zadanie);
-        const wpis = plan[zadanie.tabela];
+        // Zakazy indeksowania encji czyta kilka sekcji naraz; bez planu - brak zakazów.
+        const wpis =
+          plan[zadanie.tabela] ?? (zadanie.tabela === "entity_seo" ? { wiersze: [] } : undefined);
         if (wpis === undefined) {
           // Cichy `[]` udawałby poprawny odczyt tabeli, której test nie
           // zaplanował - ta sama zasada, co w `@/test/supabaseChain`.
@@ -1286,6 +1288,7 @@ describe("collectAllSitemapSections - mapa dla indeksu", () => {
       [
         "author_profiles",
         "categories",
+        "entity_seo",
         "eu_policy_items",
         "events",
         "pages",
@@ -1530,5 +1533,97 @@ describe("sekcja pages - lastmod z updated_at", () => {
     const wpisy = await collectSitemapSection(db.admin, TENANT, ORIGIN, "pages");
     expect(wpisO(wpisy, `${ORIGIN}/analizy`)?.lastmod).toBe("2026-08-19");
     expect(wpisO(wpisy, `${ORIGIN}/o-nas`)).not.toHaveProperty("lastmod");
+  });
+});
+
+describe("encje z zakazem indeksowania (entity_seo)", () => {
+  const D = "2026-08-21T09:00:00Z";
+  const wiersz = (id: string, slug: string) => ({ id, slug, updated_at: D, created_at: D });
+  const zakaz = (typ: string, ...ids: string[]) => ({
+    entity_seo: (z: ZapisaneZadanie) => ({
+      wiersze:
+        z.params.get("entity_type") === `eq.${typ}` && z.params.get("seo_noindex") === "eq.true"
+          ? ids.map((entity_id) => ({ entity_id }))
+          : [],
+    }),
+  });
+  const PRZYPADKI = {
+    events: {
+      typ: "event",
+      plan: { events: { wiersze: [wiersz("e-1", "jawne"), wiersz("e-2", "ukryte")] } },
+      zostaje: "/events/jawne",
+    },
+    programs: {
+      typ: "program",
+      plan: { research_programs: { wiersze: [wiersz("e-1", "jawny"), wiersz("e-2", "ukryty")] } },
+      zostaje: "/programs/jawny",
+    },
+    experts: {
+      typ: "author",
+      plan: {
+        profile_badges: { wiersze: [{ user_id: "u-1" }, { user_id: "u-2" }] },
+        profiles: { wiersze: [wiersz("u-1", "jawna"), wiersz("u-2", "ukryta")] },
+        // Kluczem pól SEO eksperta jest profil autorski, nie konto.
+        author_profiles: {
+          wiersze: [
+            { id: "e-1", user_id: "u-1", is_public: true },
+            { id: "e-2", user_id: "u-2", is_public: true },
+          ],
+        },
+      },
+      zostaje: "/author/jawna",
+    },
+  } as const;
+
+  it.each(Object.entries(PRZYPADKI))("sekcja %s pomija ukryty adres", async (sekcja, przypadek) => {
+    const db = atrapaAdmina({ ...przypadek.plan, ...zakaz(przypadek.typ, "e-2") } as Plan);
+    const wpisy = await collectSitemapSection(
+      db.admin,
+      TENANT,
+      ORIGIN,
+      sekcja as keyof typeof PRZYPADKI,
+    );
+    expect(locs(wpisy)).toEqual([`${ORIGIN}${przypadek.zostaje}`]);
+    expect(db.dla("entity_seo")[0].params.get("tenant_id")).toBe(`eq.${TENANT}`);
+  });
+
+  it("kategoria znika, a profil organizacji zostaje - jego trasa tych pól nie czyta", async () => {
+    const db = atrapaAdmina({
+      categories: {
+        wiersze: [
+          { id: "k-1", slug: "energia", kind: "topic" },
+          { id: "k-2", slug: "ukryta", kind: "topic" },
+          { id: "k-3", slug: "instytut", kind: "organization" },
+        ],
+      },
+      tags: { wiersze: [] },
+      posts: { wiersze: [wpisTaksonomii(["k-1", "k-2"], [])] },
+      ...zakaz("category", "k-2", "k-3"),
+    });
+    const wpisy = await collectSitemapSection(db.admin, TENANT, ORIGIN, "taxonomy");
+    expect(locs(wpisy).sort()).toEqual([
+      `${ORIGIN}/category/energia`,
+      `${ORIGIN}/organization/instytut`,
+    ]);
+  });
+
+  it("brak tabeli (kod przed migracją) nie zabiera sekcji", async () => {
+    const db = atrapaAdmina({
+      ...PRZYPADKI.events.plan,
+      entity_seo: { odmowa: { message: "brak tabeli", code: "PGRST205" } },
+    } as Plan);
+    const wpisy = await collectSitemapSection(db.admin, TENANT, ORIGIN, "events");
+    expect(wpisy).toHaveLength(2);
+  });
+
+  it("inna awaria odczytu zakazów wywraca sekcję, zamiast reklamować ukryty adres", async () => {
+    const db = atrapaAdmina({
+      ...PRZYPADKI.events.plan,
+      entity_seo: { odmowa: { message: "timeout", code: "57014" } },
+    } as Plan);
+    expect(await collectSitemapSectionResult(db.admin, TENANT, ORIGIN, "events")).toEqual({
+      entries: [],
+      failed: true,
+    });
   });
 });

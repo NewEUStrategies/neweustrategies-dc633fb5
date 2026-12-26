@@ -39,7 +39,7 @@ export interface HeadingIssue {
   snippet?: string;
 }
 
-interface HeadingRef {
+export interface HeadingRef {
   level: number;
   text: string;
 }
@@ -514,8 +514,20 @@ export function analyzeHeadings(
   input: { html?: string | null; blocks?: unknown },
   options: ValidateHeadingsOptions = {},
 ): HeadingReport {
+  return analyzeHeadingList(lang, collectHeadings(input), options);
+}
+
+/**
+ * Same checks for an already extracted heading list - the content analysis
+ * engine reads headings of all three editors (HTML, blocks, page builder)
+ * through one extractor and feeds them here, so both panels agree.
+ */
+export function analyzeHeadingList(
+  lang: HeadingIssueLang,
+  headings: readonly HeadingRef[],
+  options: ValidateHeadingsOptions = {},
+): HeadingReport {
   const { rendersTitleAsH1 = false, maxHeadingChars = 70 } = options;
-  const headings = collectHeadings(input);
   // Empty document -> no signal to flag (editor may be new/draft). The caller
   // sees `headingCount: 0` and must not present this as "checked, no issues".
   if (headings.length === 0) return { issues: [], headingCount: 0 };

@@ -1,5 +1,5 @@
 // Atom: pixel-width meter for SERP title/description fields. Communicates the
-// Google truncation budget (not a character count) with Yoast-style grading.
+// Google truncation budget (not a character count) with graded ranges.
 import { useTranslation } from "react-i18next";
 import type { SerpMetric } from "@/lib/seo/serp";
 

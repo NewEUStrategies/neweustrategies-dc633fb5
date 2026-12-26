@@ -9,6 +9,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CODE_ROUTE_PREFIXES } from "../codeRoutePrefixes";
 import { CODE_ROUTE_PATHS, isCodeRoutePath } from "../codeRoutes";
 
 const ROUTES_DIR = join(process.cwd(), "src/routes");
@@ -28,13 +29,18 @@ function routeFiles(dir: string): string[] {
   return out;
 }
 
-/** Jednosegmentowe, statyczne ścieżki publiczne z `createFileRoute("...")`. */
+/** Ścieżki z `createFileRoute("...")` rozbite na segmenty. */
+function routeSegments(): string[][] {
+  return routeFiles(ROUTES_DIR).flatMap((file) => {
+    const match = /createFileRoute\("([^"]+)"\)/.exec(readFileSync(file, "utf8"));
+    return match ? [match[1].split("/").filter(Boolean)] : [];
+  });
+}
+
+/** Jednosegmentowe, statyczne ścieżki publiczne. */
 function singleSegmentRoutePaths(): Set<string> {
   const out = new Set<string>();
-  for (const file of routeFiles(ROUTES_DIR)) {
-    const match = /createFileRoute\("([^"]+)"\)/.exec(readFileSync(file, "utf8"));
-    if (!match) continue;
-    const segments = match[1].split("/").filter(Boolean);
+  for (const segments of routeSegments()) {
     if (segments.length !== 1) continue;
     const [segment] = segments;
     if (segment === "admin" || segment.startsWith("$") || segment.startsWith("_")) continue;
@@ -46,6 +52,14 @@ function singleSegmentRoutePaths(): Set<string> {
 describe("CODE_ROUTE_PATHS - lista zgodna z trasami", () => {
   it("zbiór jest DOKŁADNIE zbiorem jednosegmentowych tras publicznych", () => {
     expect([...CODE_ROUTE_PATHS].sort()).toEqual([...singleSegmentRoutePaths()].sort());
+  });
+
+  it("prefiksy tras głębszych niż jeden segment są kompletne", () => {
+    // `events_` w nazwie pliku tylko odłącza układ - adres to dalej `/events`.
+    const prefixes = routeSegments()
+      .filter((segments) => segments.length > 1)
+      .map(([first]) => first.replace(/_$/, ""));
+    expect([...CODE_ROUTE_PREFIXES].sort()).toEqual([...new Set(prefixes)].sort());
   });
 
   it("isCodeRoutePath: dokładna ścieżka, prefiks /en, ukośnik i query - tak; podstrona - nie", () => {

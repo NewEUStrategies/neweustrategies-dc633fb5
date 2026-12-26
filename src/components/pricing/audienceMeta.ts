@@ -6,7 +6,7 @@ import {
   Building2,
   GraduationCap,
   Landmark,
-  Sparkles,
+  Star,
   User,
   Users,
   type LucideIcon,
@@ -18,12 +18,12 @@ const AUDIENCE_ICONS: Record<string, LucideIcon> = {
   "building-2": Building2,
   "graduation-cap": GraduationCap,
   landmark: Landmark,
-  sparkles: Sparkles,
+  star: Star,
 };
 
 /** Ikona segmentu po slugu; nieznany slug dostaje neutralny fallback. */
 export function audienceIcon(slug: string): LucideIcon {
-  return AUDIENCE_ICONS[slug] ?? Sparkles;
+  return AUDIENCE_ICONS[slug] ?? Star;
 }
 
 export function audiencePanelId(key: string): string {

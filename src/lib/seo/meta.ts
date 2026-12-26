@@ -443,6 +443,28 @@ function sanitizeHeaderText(value: string): string {
   return out.replace(/[^\x20-\x7e]/gu, (ch) => encodeURIComponent(ch));
 }
 
+/** Osoba podpisana pod wpisem; `slug` prowadzi do jej strony w serwisie. */
+export interface ArticleAuthor {
+  name: string;
+  slug: string | null;
+}
+
+/** Trwały identyfikator osoby - ten sam we wpisie i na stronie autora, w obu językach. */
+export function personId(origin: string, slug: string): string {
+  return absoluteUrl(origin, `/author/${encodeURIComponent(slug)}#person`);
+}
+
+function articleAuthor(author: ArticleAuthor, origin: string, lang: Lang): Record<string, unknown> {
+  const { name, slug } = author;
+  if (!slug) return { "@type": "Person", name };
+  return {
+    "@type": "Person",
+    "@id": personId(origin, slug),
+    name,
+    url: absoluteUrl(origin, localizedPath(`/author/${encodeURIComponent(slug)}`, lang)),
+  };
+}
+
 export interface ArticleJsonLdInput {
   url: string;
   lang: Lang;
@@ -452,7 +474,8 @@ export interface ArticleJsonLdInput {
   image?: string | null;
   publishedAt?: string | null;
   modifiedAt?: string | null;
-  authorName?: string | null;
+  /** Osoby podpisane pod wpisem, główny autor pierwszy. */
+  authors?: readonly ArticleAuthor[];
   /** Paywalled (members/paid). Adds Google's "isAccessibleForFree" markup. */
   gated?: boolean;
   /** CSS selector of the gated body region (for the paywall hasPart node). */
@@ -493,6 +516,8 @@ export function buildArticleJsonLd(input: ArticleJsonLdInput): Record<string, un
   const canonical = absoluteUrl(origin, path);
   const publisher: Record<string, unknown> = {
     "@type": "Organization",
+    // Ten sam węzeł, który strona główna opisuje w całości (`organizationJsonLd`).
+    ...(origin ? { "@id": `${origin}/#organization` } : {}),
     name: SITE_NAME,
     ...(origin ? { url: origin } : {}),
     ...(input.publisherLogoUrl
@@ -517,7 +542,10 @@ export function buildArticleJsonLd(input: ArticleJsonLdInput): Record<string, un
   };
 
   if (input.isArticle) {
-    graph.author = input.authorName ? { "@type": "Person", name: input.authorName } : publisher;
+    const authors = input.authors ?? [];
+    graph.author = authors.length
+      ? authors.map((author) => articleAuthor(author, origin, input.lang))
+      : publisher;
     if (input.section) graph.articleSection = input.section;
     if (input.tags?.length) graph.keywords = input.tags.join(", ");
     // `sponsor` jest własnością schema.org/CreativeWork - niesie relację nawet

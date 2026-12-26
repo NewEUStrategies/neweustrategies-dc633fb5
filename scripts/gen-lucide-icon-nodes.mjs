@@ -13,6 +13,7 @@
 // na żądanie, oraz zapisuje sam katalog nazw (iconNames.generated.json).
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRetiredIconName } from "../src/lib/icons/retiredIconNames.ts";
 
 const ICONS_DIR = "node_modules/lucide-react/dist/esm/icons";
 const OUT = "src/lib/icons/lucideIconNodes.generated.ts";
@@ -67,6 +68,11 @@ for (const [name, node] of Object.entries({ ...BRAND_ICON_NODES, ...LEGACY_BRAND
 
 for (const [alias, target] of Object.entries(inlineAliases)) {
   if (!out[alias] && !aliases[alias]) aliases[alias] = target;
+}
+
+// Ikony wycofane z serwisu nie wracają przy podbiciu lucide-react.
+for (const catalogue of [out, aliases]) {
+  for (const name of Object.keys(catalogue)) if (isRetiredIconName(name)) delete catalogue[name];
 }
 
 const names = Object.keys(out);

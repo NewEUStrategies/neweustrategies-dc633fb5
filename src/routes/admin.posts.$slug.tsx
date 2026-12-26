@@ -39,6 +39,7 @@ import {
   resolveEditorLang,
   type PostLang,
 } from "@/components/admin/post-editor/lib/postRouteParams";
+import { showInText } from "@/lib/content/showInText";
 import { ensureI18n as ensureAdminPostPanesI18n } from "@/lib/i18n-admin-post-panes";
 
 export const Route = createFileRoute("/admin/posts/$slug")({
@@ -76,6 +77,7 @@ function EditPost() {
 
   const { step, setStep } = usePostEditorStep(form);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("general");
+  const [textLang, setTextLang] = useState<"pl" | "en">();
   const autoReadMinutes = useBilingualReadingStats(form);
 
   if (data.isLoading || !form) return <div className="text-sm text-muted-foreground">...</div>;
@@ -116,6 +118,11 @@ function EditPost() {
             detailsTab={detailsTab}
             onDetailsTabChange={setDetailsTab}
             onGoToContent={() => setStep("content")}
+            onShowText={(text, lang) => {
+              setTextLang(lang);
+              setStep("content");
+              return showInText(text, lang);
+            }}
           />
         ) : (
           <PostContentEditor
@@ -129,6 +136,7 @@ function EditPost() {
             ov={ov}
             currentFormat={currentFormat}
             layoutCard={layoutCard}
+            initialLang={textLang}
           />
         )}
       </div>

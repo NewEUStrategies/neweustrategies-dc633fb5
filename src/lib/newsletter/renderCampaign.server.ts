@@ -95,5 +95,5 @@ export function renderCampaignHtml(
   const pixel = tracking
     ? trackingPixelImg(tracking.origin, tracking.campaignId, tracking.token)
     : "";
-  return `<div style="font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto">${content}${footer}${measurementFooter}${pixel}</div>`;
+  return `<div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto">${content}${footer}${measurementFooter}${pixel}</div>`;
 }

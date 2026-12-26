@@ -29,13 +29,23 @@
 // zepsuć, to stan modułowy (cache/memo) między wywołaniami, więc blok
 // „izolacja i czystość" dowodzi, że raport najemcy B nie niesie ani jednej
 // liczby najemcy A i że wejściowe tablice nie są mutowane.
-import { describe, expect, it } from "vitest";
+//
+// BENCHMARK JEST TU ATRAPĄ O OKRĄGŁYCH PROGACH (18% / 6% / 2% / 0,8%), żeby
+// granice reguł wypadały dokładnie w IEEE 754. Że moduł czyta wspólną krzywą
+// z `gscPerformance`, dowodzi `gscInsightsBenchmark.test.ts`.
+import { describe, expect, it, vi } from "vitest";
 
 import type { GscRow } from "@/lib/analytics/gsc.functions";
 import type { AppLang } from "@/lib/i18n/localePath";
 import { realT } from "@/test/i18nReal";
 import type { Insight } from "../InsightSection";
 import { buildGscInsights } from "../gscInsights";
+
+vi.mock("@/lib/analytics/gscPerformance", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  expectedCtr: (position: number) =>
+    position <= 3 ? 0.18 : position <= 10 ? 0.06 : position <= 20 ? 0.02 : 0.008,
+}));
 
 type Params = Parameters<typeof buildGscInsights>[0];
 type Totals = Params["totals"];
@@ -238,29 +248,9 @@ describe("KPI kliknięcia - progi delty i strażnik dzielenia przez zero", () =>
   });
 });
 
-describe("KPI CTR - tabela benchmarku, luka do benchmarku i próg zmiany", () => {
+describe("KPI CTR - luka do benchmarku i próg zmiany", () => {
   const expForPosition = (position: number, ctr = 0): string =>
     pick(build({ totals: { ...ZERO_TOTALS, ctr, position } }), "kpi-ctr").detail;
-
-  it("benchmark 18% obowiązuje DO pozycji 3 włącznie, od 3.1 spada do 6%", () => {
-    expect(expForPosition(3)).toContain("~18.0%");
-    expect(expForPosition(3.1)).toContain("~6.0%");
-  });
-
-  it("benchmark 6% obowiązuje DO pozycji 10 włącznie, od 10.1 spada do 2%", () => {
-    expect(expForPosition(10)).toContain("~6.0%");
-    expect(expForPosition(10.1)).toContain("~2.0%");
-  });
-
-  it("benchmark 2% obowiązuje DO pozycji 20 włącznie, od 20.1 spada do 0.8%", () => {
-    expect(expForPosition(20)).toContain("~2.0%");
-    expect(expForPosition(20.1)).toContain("~0.8%");
-  });
-
-  it("pozycja spoza zbioru liczb (uszkodzony payload API) spada na najgłębszy benchmark 0.8%", () => {
-    // `find()` nie dopasuje żadnego progu dla NaN - wtedy działa `?? 0.008`.
-    expect(expForPosition(Number.NaN)).toContain("~0.8%");
-  });
 
   it("CTR powyżej benchmarku opisuje słowem „wyższy”, poniżej - „niższy”", () => {
     expect(expForPosition(5, 0.09)).toContain("jest wyższy o 3.0 pp");
@@ -323,12 +313,11 @@ describe("KPI CTR - tabela benchmarku, luka do benchmarku i próg zmiany", () =>
 
   it("pusty raport nie może wyglądać jak alarm CTR - pozycja 0 to brak danych, nie miejsce w TOP 3", () => {
     // Przy zerowych wyświetleniach `totalsOf` w `GscBiDashboard` oddaje
-    // position = 0. Gdyby `expectedCtr(0)` wpadało do kubełka „maxPos: 3",
+    // position = 0. Gdyby czytało się z niej benchmark TOP 3,
     // moduł ogłaszałby lukę -18 pp i nakazywał przepisać meta title na
     // stronach, których w raporcie w ogóle nie ma. Pozycja niższa od 1.0 jest
     // dla GSC niemożliwa, więc znaczy „brak pomiaru" i dostaje najgłębszy
-    // benchmark (0,8%) - ten sam, co uszkodzony payload z NaN kilka
-    // przypadków wyżej. Pusty raport zostaje więc obserwacją.
+    // benchmark (0,8%), tak jak uszkodzony payload z NaN. Pusty raport zostaje więc obserwacją.
     const i = pick(build(), "kpi-ctr");
     expect(i.severity).not.toBe("warn");
   });

@@ -30,6 +30,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import i18n from "@/lib/i18n";
+import { loadAnalysisCopy } from "@/lib/seo/contentAnalysis/loadCopy";
 import { pl as corePl } from "@/lib/locale/pl";
 import { en as coreEn } from "@/lib/locale/en";
 import { type ResourceTree } from "@/lib/ci/i18nParity";
@@ -81,6 +82,10 @@ function deepMerge(base: ResourceTree, overlay: ResourceTree): ResourceTree {
  * `OVERLAY_ONLY_KEY` niżej: klucz, którego w rdzeniu NIE MA.
  */
 const OVERLAY_MODULES = import.meta.glob("/src/lib/i18n-*.ts", { eager: true });
+
+// Teksty analizy treści są podzielone na języki i wczytywane funkcją, nie
+// importem nakładki - bez tego bramka nie widziałaby ich wcale.
+await Promise.all([loadAnalysisCopy("pl"), loadAnalysisCopy("en")]);
 
 function loadOverlays(): number {
   return Object.keys(OVERLAY_MODULES).length;

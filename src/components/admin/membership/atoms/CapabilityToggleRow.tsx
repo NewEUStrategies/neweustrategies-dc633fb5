@@ -7,7 +7,7 @@
 // wdrożeniowca, a opis punktu egzekwowania jest widoczny, nie schowany
 // w tooltipie.
 //
-// Znacznik „deklarowane" NIE ma już ikony (sparkles) - dekoracja myliła się
+// Znacznik „deklarowane" NIE ma już ikony - dekoracja myliła się
 // z ostrzeżeniem; egzekwowane zostaje z tarczą, bo to realna bramka.
 import { useTranslation } from "react-i18next";
 import { ShieldCheck } from "lucide-react";

@@ -9,7 +9,7 @@ import {
   Lightbulb,
   Map as MapIcon,
   Radar,
-  Sparkle,
+  Globe,
   Target,
   TrendingUp,
 } from "lucide-react";
@@ -77,7 +77,7 @@ const ICONS: ReadonlyArray<LucideIcon> = [
   Lightbulb,
   Layers,
   BookOpen,
-  Sparkle,
+  Globe,
 ];
 
 /** Stabilny hash łańcucha znaków (djb2). */

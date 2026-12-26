@@ -489,6 +489,11 @@ html body[data-scroll-locked] {
     system-ui,
     sans-serif
   );
+  /* Jedna rodzina w całym serwisie: `font-mono`, `font-serif`, `<code>` i `<kbd>`
+     też piszą czcionką z ustawień wyglądu. Inny krój wchodzi tylko z wyboru
+     w panelu (`resolveFontFamily`). Bramka: `siteFont.gate.test.ts`. */
+  --font-mono: var(--font-sans);
+  --font-serif: var(--font-sans);
 }
 
 /* `.light` mirrors the :root (light) tokens so an INNER scope can force light
@@ -3598,7 +3603,7 @@ select option {
   background: color-mix(in oklab, var(--muted) 70%, var(--background));
 }
 .code-block-lang {
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.6875rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3629,7 +3634,7 @@ select option {
   border-radius: 0;
 }
 .code-block code {
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.65;
   white-space: pre;
@@ -3792,12 +3797,7 @@ select option {
 .cf-shell,
 .cf-shell *,
 .cf-shell :is(input, textarea, select, button, label, a) {
-  font-family:
-    "Red Hat Display",
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font-sans);
 }
 .cf-shell {
   position: relative;
@@ -6663,7 +6663,7 @@ textarea[data-chat-composer-input][data-chat-composer-input] {
    `.cms-subheading`  — wewnętrzne nagłówki (np. "Dodatkowe informacje") — spójna typografia. */
 :is([data-cms-content], .prose) .cms-subheading,
 .cms-subheading {
-  font-family: "Red Hat Display", var(--font-sans);
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.9375rem;
   letter-spacing: 0.01em;

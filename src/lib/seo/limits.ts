@@ -14,3 +14,8 @@ export const SEO_TITLE_MAX_CHARS = 160;
 export const SEO_DESCRIPTION_MAX_CHARS = 320;
 /** Twardy limit zajawki (`excerpt_pl/en`) - źródło opisu wyprowadzonego. */
 export const CONTENT_EXCERPT_MAX_CHARS = 1000;
+/**
+ * Ile treści zapisuje jedno wywołanie edycji zbiorczej (`bulkUpdateSeo`). To
+ * porcja wysyłki, nie limit redaktora: klient sam dzieli dowolną liczbę zmian.
+ */
+export const SEO_BULK_BATCH = 50;

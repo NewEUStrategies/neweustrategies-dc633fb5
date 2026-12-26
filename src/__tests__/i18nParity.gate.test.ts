@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import i18n from "@/lib/i18n";
+import { loadAnalysisCopy } from "@/lib/seo/contentAnalysis/loadCopy";
 import { pl as corePl } from "@/lib/locale/pl";
 import { en as coreEn } from "@/lib/locale/en";
 import {
@@ -382,6 +383,10 @@ const IDENTICAL_ALLOWLIST: readonly string[] = [
   // samych miejsc interpolacji i jednostek („{{screen}} px → {{frame}} px”).
   "admin.themeOptions.pageLayout.previewRow",
 ];
+
+// Teksty analizy treści są podzielone na języki i wczytywane funkcją, nie
+// importem nakładki - bez tego bramka nie porównywałaby ich wcale.
+await Promise.all([loadAnalysisCopy("pl"), loadAnalysisCopy("en")]);
 
 function loadOverlays(): void {
   // Nakładki rejestrują zasoby jako efekt uboczny importu.

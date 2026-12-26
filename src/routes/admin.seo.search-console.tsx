@@ -1,5 +1,9 @@
-// /admin/seo/search-console - Google Search Console dashboard:
-// top queries, CTR, average position and top pages for the selected verified property.
+// /admin/seo/search-console - wyniki serwisu w Google dla wybranej właściwości:
+// sumy z porównaniem okresów, kolejki pracy, mapy witryn i najczęstsze zapytania.
+//
+// SUMY LICZY GOOGLE (`getSitePerformance` bez wymiarów), nie ten ekran. Do
+// 2026-12 kafelki sumowały 25 najczęstszych zapytań, więc pomijały cały długi
+// ogon oraz zapytania, które Google ukrywa ze względu na prywatność.
 //
 // KLUCZE CACHE'U NIOSĄ NAJEMCĘ (`@/lib/analytics/queryKeys`). Serwer odsiewa
 // listę właściwości i każde `siteUrl` per najemca, ale do 2026-10 trasa
@@ -17,8 +21,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { listGscSites, queryGscAnalytics, type GscRow } from "@/lib/analytics/gsc.functions";
 import { analyticsGscReportKey, analyticsGscSitesKey } from "@/lib/analytics/queryKeys";
 import { AdminLoadError } from "@/components/admin/molecules/AdminLoadError";
-import { AdminMetricTile } from "@/components/admin/molecules/AdminMetricTile";
 import { GscSitemapsCard } from "@/components/admin/seo/GscSitemapsCard";
+import { SitePerformanceReport } from "@/components/admin/seo/search-performance/SitePerformanceReport";
+import { DEFAULT_PERIOD, searchFormat } from "@/components/admin/seo/search-performance/format";
+import { comparisonPeriods } from "@/lib/analytics/gscPerformance";
 import { useCurrentTenantId } from "@/lib/tenant";
 import {
   Select,
@@ -27,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ExternalLink, TrendingUp, MousePointerClick, Eye, Target } from "@/lib/lucide-shim";
+import { ExternalLink } from "@/lib/lucide-shim";
 
 export const Route = createFileRoute("/admin/seo/search-console")({
   component: SearchConsolePanel,
@@ -35,31 +41,9 @@ export const Route = createFileRoute("/admin/seo/search-console")({
     adminPageHead("Search Console", "Zapytania, strony i mapy witryn widziane przez Google."),
 });
 
-type RangeKey = "7d" | "28d" | "90d";
-
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
-}
-
-function rangeDates(range: RangeKey): { startDate: string; endDate: string } {
-  const endDate = isoDaysAgo(2); // GSC data lags ~2 days
-  const daysMap: Record<RangeKey, number> = { "7d": 9, "28d": 30, "90d": 92 };
-  return { startDate: isoDaysAgo(daysMap[range]), endDate };
-}
-
-function formatPercent(v: number): string {
-  return `${(v * 100).toFixed(2)}%`;
-}
-
-function formatPosition(v: number): string {
-  return v.toFixed(1);
-}
-
 function SearchConsolePanel() {
   const { t } = useTranslation();
-  const [range, setRange] = useState<RangeKey>("28d");
+  const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [siteUrl, setSiteUrl] = useState<string>("");
 
   const listSites = useServerFn(listGscSites);
@@ -79,7 +63,11 @@ function SearchConsolePanel() {
   const sitesLoading = !tenantId || sitesQuery.isLoading;
 
   const effectiveSite = siteUrl || sitesQuery.data?.sites?.[0]?.siteUrl || "";
-  const { startDate, endDate } = useMemo(() => rangeDates(range), [range]);
+  // Te same dni, które porównuje raport - obie tabele mówią o tym samym okresie.
+  const { startDate, endDate } = useMemo(
+    () => comparisonPeriods(period.days, period.compare, new Date()).current,
+    [period],
+  );
   // Zapytania o raporty startują dopiero z najemcą ORAZ właściwością; ta druga
   // przychodzi z listy, więc w praktyce wynika z pierwszej - warunek stoi
   // jawnie, żeby wpis pod kluczem-zaślepką `""` nie mógł powstać nigdy.
@@ -126,23 +114,6 @@ function SearchConsolePanel() {
         },
       }),
   });
-
-  // Bez wierszy z serwera sumy są nieznane - „-", a nie zmyślone zera.
-  const totalsKnown = queriesQuery.data !== undefined;
-  const totals = useMemo(() => {
-    const rows: GscRow[] = queriesQuery.data?.rows ?? [];
-    if (!rows.length) return { clicks: 0, impressions: 0, ctr: 0, position: 0 };
-    const clicks = rows.reduce((s, r) => s + r.clicks, 0);
-    const impressions = rows.reduce((s, r) => s + r.impressions, 0);
-    const weightedPos =
-      rows.reduce((s, r) => s + r.position * r.impressions, 0) / (impressions || 1);
-    return {
-      clicks,
-      impressions,
-      ctr: impressions ? clicks / impressions : 0,
-      position: weightedPos,
-    };
-  }, [queriesQuery.data]);
 
   const notConfigured = sitesQuery.data && sitesQuery.data.configured === false;
   const noSites =
@@ -192,79 +163,48 @@ function SearchConsolePanel() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={range} onValueChange={(v) => setRange(v as RangeKey)}>
-            <SelectTrigger className="w-40" aria-label={t("adminSeoHub.gscRange")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="7d">{t("admin.gsc.range7d")}</SelectItem>
-              <SelectItem value="28d">{t("admin.gsc.range28d")}</SelectItem>
-              <SelectItem value="90d">{t("admin.gsc.range90d")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground">
-            {startDate} - {endDate}
-          </span>
         </div>
       )}
 
       {effectiveSite && (
-        <>
-          {/* Mapy witryn w Google: stan każdego pliku i ponowne przesłanie
-              (akcja tylko dla admina - uzasadnienie w komponencie). */}
-          <GscSitemapsCard siteUrl={effectiveSite} />
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <AdminMetricTile
-              icon={MousePointerClick}
-              label={t("admin.gsc.clicks")}
-              value={totalsKnown ? totals.clicks.toLocaleString() : null}
-            />
-            <AdminMetricTile
-              icon={Eye}
-              label={t("admin.gsc.impressions")}
-              value={totalsKnown ? totals.impressions.toLocaleString() : null}
-            />
-            <AdminMetricTile
-              icon={TrendingUp}
-              label={t("admin.gsc.ctr")}
-              value={totalsKnown ? formatPercent(totals.ctr) : null}
-            />
-            <AdminMetricTile
-              icon={Target}
-              label={t("admin.gsc.position")}
-              value={totalsKnown ? formatPosition(totals.position) : null}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <GscTable
-              title={t("admin.gsc.topQueries")}
-              keyLabel={t("admin.gsc.query")}
-              rows={queriesQuery.data?.rows ?? []}
-              loading={queriesQuery.isLoading}
-              error={queriesQuery.error as Error | null}
-            />
-            <GscTable
-              title={t("admin.gsc.topPages")}
-              keyLabel={t("admin.gsc.page")}
-              rows={pagesQuery.data?.rows ?? []}
-              loading={pagesQuery.isLoading}
-              error={pagesQuery.error as Error | null}
-              renderKey={(k) => (
-                <a
-                  href={k}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 hover:text-brand hover:underline"
-                >
-                  <span className="truncate max-w-[320px]">{k}</span>
-                  <ExternalLink className="w-3 h-3 shrink-0" />
-                </a>
-              )}
-            />
-          </div>
-        </>
+        <SitePerformanceReport
+          tenantId={tenantId ?? ""}
+          siteUrl={effectiveSite}
+          period={period}
+          onPeriodChange={setPeriod}
+          // Mapy witryn w Google: stan każdego pliku i ponowne przesłanie
+          // (akcja tylko dla admina - uzasadnienie w komponencie).
+          sitemaps={<GscSitemapsCard siteUrl={effectiveSite} />}
+          tables={
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <GscTable
+                title={t("admin.gsc.topQueries")}
+                keyLabel={t("admin.gsc.query")}
+                rows={queriesQuery.data?.rows ?? []}
+                loading={queriesQuery.isLoading}
+                error={queriesQuery.error as Error | null}
+              />
+              <GscTable
+                title={t("admin.gsc.topPages")}
+                keyLabel={t("admin.gsc.page")}
+                rows={pagesQuery.data?.rows ?? []}
+                loading={pagesQuery.isLoading}
+                error={pagesQuery.error as Error | null}
+                renderKey={(k) => (
+                  <a
+                    href={k}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-brand hover:underline"
+                  >
+                    <span className="truncate max-w-[320px]">{k}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                )}
+              />
+            </div>
+          }
+        />
       )}
 
       <p className="text-xs text-muted-foreground">
@@ -291,7 +231,8 @@ function GscTable({
   error: Error | null;
   renderKey?: (k: string) => React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const format = searchFormat(i18n.language);
   return (
     <div className="bg-card border border-border rounded-[6px] overflow-hidden">
       <div className="px-4 py-3 border-b border-border">
@@ -304,7 +245,7 @@ function GscTable({
               <th className="p-2 text-left">{keyLabel}</th>
               <th className="p-2 text-right w-20">{t("admin.gsc.clicks")}</th>
               <th className="p-2 text-right w-20">{t("admin.gsc.impressions")}</th>
-              <th className="p-2 text-right w-16">CTR</th>
+              <th className="p-2 text-right w-16">{t("admin.gsc.ctr")}</th>
               <th className="p-2 text-right w-16">{t("admin.gsc.positionShort")}</th>
             </tr>
           </thead>
@@ -340,16 +281,16 @@ function GscTable({
                     </div>
                   </td>
                   <td className="p-2 text-right tabular-nums font-medium">
-                    {r.clicks.toLocaleString()}
+                    {format.count(r.clicks)}
                   </td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground">
-                    {r.impressions.toLocaleString()}
+                    {format.count(r.impressions)}
                   </td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground">
-                    {formatPercent(r.ctr)}
+                    {format.percent(r.ctr)}
                   </td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground">
-                    {formatPosition(r.position)}
+                    {format.position(r.position)}
                   </td>
                 </tr>
               );

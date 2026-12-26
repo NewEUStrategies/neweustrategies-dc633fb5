@@ -2905,7 +2905,20 @@ const FROZEN_BUDGET_KB = {
   // 5688,9 (+40,4 jak wyżej), czyli 8,9 KB nad progiem.
   // Ratchet 5680 -> 5700 (2026-12-25, PR #569), decyzją właściciela („Tak"):
   // czat nie urósł, zapas zużył PR #567. Zapas 11,1 KB.
-  overall: 5700,
+  // Ratchet 5700 -> 5810 (2026-12-25, analiza treści), decyzją właściciela
+  // („Wprowadź wszystkie rekomendacje" - w tym proponowane 5810 i css 105).
+  // Baza c4b1f236 już nie mieściła się w progu: 5739,0. Analiza treści to
+  // wyłącznie panel: silnik i teksty reguł PL/EN, ekran „Ocena i ruch", raport
+  // Google. `public` bez zmian (3026,9).
+  // Ratchet 5810 -> 5830 (2026-12-25, analiza treści), decyzją właściciela („Tak
+  // podnieś"): gałąź zmierzona po całości 5820,3, czyli +81,3 nad bazą, z tego
+  // 22,6 to ekran „Ocena i ruch" i sekcje edytora. Zapas 9,7 KB.
+  // Ratchet 5830 -> 5880 (2026-12-25, analiza treści), decyzją właściciela
+  // („Tak, podnieś"): przed tą częścią 5828,7, po niej 5871,0. Dochodzą mapa linków,
+  // edycja zbiorcza z CSV, pola SEO wydarzeń i profili, ocena obok tekstu
+  // i podpowiedzi AI. Prawie wszystko w panelu; spis modułów nie pokazał
+  // kodu wczytywanego podwójnie. `public` 3027,4 przy progu 3030. Zapas 9,0 KB.
+  overall: 5880,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).
@@ -3031,7 +3044,9 @@ const FROZEN_BUDGET_KB = {
   // Arkusze NIE urosły od scalenia PR #549 (b6e47046b i ta gałąź: 101,0), ale
   // zapas wynosił 0,0 KB - każdy nowy selektor zapalał bramkę. Zapas po
   // podniesieniu 3,0 KB (2,9%).
-  css: 104,
+  // 2026-12-25: css 104 -> 105 (analiza treści), decyzją właściciela jak przy
+  // `overall` wyżej. Baza c4b1f236 miała 104,4, czyli już ponad progiem.
+  css: 105,
   // 2026-09-07: publicCss 74 -> 75. PRZEFLOOROWANE ŚWIADOMIE, z pomiarem
   // przyczyny i z rachunkiem wymiany - bo tego wymaga reguła na końcu tego
   // pliku, a nie dlatego, że próg „przeszkadzał".

@@ -355,7 +355,7 @@ describe("kategorie - hierarchia jest PER WYMIAR", () => {
       cat({ id: "a", slug: "spec", name_pl: "Specjalizacja A" }),
       cat({ id: "b", slug: "inna", name_pl: "Inna" }),
     ]);
-    fireEvent.click(within(rowBySlug("spec")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("spec")).getByRole("button", { name: /^Edytuj:/ }));
     fireEvent.keyDown(dialogSelect("Rodzic"), { key: "ArrowDown" });
 
     expect(screen.queryByRole("option", { name: /Specjalizacja A/ })).toBeNull();
@@ -364,7 +364,7 @@ describe("kategorie - hierarchia jest PER WYMIAR", () => {
 
   it("brak kandydatów na rodzica BLOKUJE listę zamiast dawać pustą", async () => {
     await setup2([cat({ id: "a", slug: "jedyna", name_pl: "Jedyna" })]);
-    fireEvent.click(within(rowBySlug("jedyna")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("jedyna")).getByRole("button", { name: /^Edytuj:/ }));
 
     expect(dialogSelect("Rodzic")).toBeDisabled();
   });
@@ -375,7 +375,7 @@ describe("kategorie - hierarchia jest PER WYMIAR", () => {
       cat({ id: "a", slug: "spec", name_pl: "Specjalizacja A" }),
       cat({ id: "b", slug: "dziecko", name_pl: "Dziecko", parent_id: "a" }),
     ]);
-    fireEvent.click(within(rowBySlug("dziecko")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("dziecko")).getByRole("button", { name: /^Edytuj:/ }));
     chooseInSelect(dialogSelect("Wymiar"), "Region / państwo");
     fireEvent.click(saveInDialog());
 
@@ -388,7 +388,7 @@ describe("kategorie - hierarchia jest PER WYMIAR", () => {
       cat({ id: "a", slug: "spec", name_pl: "Specjalizacja A" }),
       cat({ id: "b", slug: "dziecko", name_pl: "Dziecko", parent_id: "a" }),
     ]);
-    fireEvent.click(within(rowBySlug("dziecko")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("dziecko")).getByRole("button", { name: /^Edytuj:/ }));
     chooseInSelect(dialogSelect("Rodzic"), /brak/);
     fireEvent.click(saveInDialog());
 
@@ -401,7 +401,7 @@ describe("kategorie - formularz i zapis", () => {
   it("NOWA kategoria startuje z pustym formularzem, nawet po edycji innej", async () => {
     // Formularz z resztkami po edycji tworzy duplikat cudzej kategorii.
     await setup2([cat()]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Edytuj:/ }));
     expect(formField("Nazwa (PL)").value).toBe("Geopolityka");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
@@ -418,7 +418,7 @@ describe("kategorie - formularz i zapis", () => {
         logo_url: "https://cdn.example/logo.png",
       }),
     ]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Edytuj:/ }));
 
     expect(formField("Opis (PL)").value).toBe("Opis PL");
     expect(formField("Description (EN)").value).toBe("Desc EN");
@@ -432,7 +432,7 @@ describe("kategorie - formularz i zapis", () => {
   it("puste pola tekstowe zapisują się jako PUSTKA, nie jako pusty napis", async () => {
     // Pusty napis w opisie renderuje na stronie pusty akapit zamiast niczego.
     await setup2([cat({ description_pl: "Opis PL" })]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[0]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Edytuj:/ }));
     fireEvent.change(formField("Opis (PL)"), { target: { value: "" } });
     fireEvent.click(saveInDialog());
 
@@ -500,7 +500,7 @@ describe("kategorie - usuwanie", () => {
   it("PYTA przed usunięciem, pytaniem destrukcyjnym", async () => {
     // Usunięcie kategorii odpina ją od wszystkich wpisów.
     await setup2([cat()]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[1]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Usuń:/ }));
 
     await waitFor(() => expect(h.confirmCalls).toHaveLength(1));
     expect(h.confirmCalls[0]).toMatchObject({ destructive: true });
@@ -509,7 +509,7 @@ describe("kategorie - usuwanie", () => {
   it("odmowa NIE usuwa", async () => {
     h.confirmAnswer = false;
     await setup2([cat()]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[1]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Usuń:/ }));
 
     await waitFor(() => expect(h.confirmCalls).toHaveLength(1));
     expect(h.deletes).toHaveLength(0);
@@ -517,7 +517,7 @@ describe("kategorie - usuwanie", () => {
 
   it("zgoda usuwa DOKŁADNIE wskazany wiersz", async () => {
     await setup2([cat(), cat({ id: "c2", slug: "druga", name_pl: "Druga" })]);
-    fireEvent.click(within(rowBySlug("druga")).getAllByRole("button")[1]);
+    fireEvent.click(within(rowBySlug("druga")).getByRole("button", { name: /^Usuń:/ }));
 
     await waitFor(() => expect(h.deletes).toEqual([{ data: { id: "c2" } }]));
   });
@@ -525,7 +525,7 @@ describe("kategorie - usuwanie", () => {
   it("PORAŻKA usuwania mówi o powodzie", async () => {
     h.deleteError = new Error("kategoria używana przez wpisy");
     await setup2([cat()]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[1]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Usuń:/ }));
 
     await waitFor(() =>
       expect(h.toast.error).toHaveBeenCalledWith("kategoria używana przez wpisy"),
@@ -555,7 +555,7 @@ function parentOptionNames(): (string | null)[] {
 }
 
 const editRow = (slug: string) =>
-  fireEvent.click(within(rowBySlug(slug)).getAllByRole("button")[0]);
+  fireEvent.click(within(rowBySlug(slug)).getByRole("button", { name: /^Edytuj:/ }));
 
 describe("kategorie - nagłówek sekcji", () => {
   it("head() daje tytuł karty z nazwą sekcji i trzyma ekran poza indeksem", () => {
@@ -786,20 +786,28 @@ describe("kategorie - etykiety awaryjne", () => {
   it("odrzucenie usuwania nie-Errorem pokazuje jego treść", async () => {
     h.deleteError = "kategoria zablokowana";
     await setup2([cat()]);
-    fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[1]);
+    fireEvent.click(within(rowBySlug("geopolityka")).getByRole("button", { name: /^Usuń:/ }));
 
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("kategoria zablokowana"));
   });
 });
 
 describe("admin.categories - rola bez prawa zapisu", () => {
-  it.each(["admin", "editor"])("rola %s widzi dodawanie, edycję i usuwanie", async (role) => {
+  it.each(["admin", "editor"])("rola %s widzi dodawanie, SEO, edycję i usuwanie", async (role) => {
     auth.roles = [role];
     h.rows = [cat()];
     await setup();
 
-    expect(within(rowBySlug("geopolityka")).getAllByRole("button")).toHaveLength(2);
+    expect(within(rowBySlug("geopolityka")).getAllByRole("button")).toHaveLength(3);
     expect(screen.queryByText(/Możesz przeglądać/)).toBeNull();
+  });
+
+  it("organizacja nie dostaje pól SEO kategorii - jej strona ich nie czyta", async () => {
+    auth.roles = ["editor"];
+    h.rows = [cat({ kind: "organization" })];
+    await setup();
+    expect(screen.getByRole("button", { name: /^Edytuj:/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^SEO:/ })).toBeNull();
   });
 
   it("autor widzi listę i zdanie, kto może ją zmieniać - bez martwych przycisków", async () => {

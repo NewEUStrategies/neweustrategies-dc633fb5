@@ -254,15 +254,19 @@ describe("walidator wejścia", () => {
     expect(rpc.calls).toHaveLength(0);
   });
 
-  it("odrzuca `limit` poza zakresem 1..20", async () => {
+  it("odrzuca `limit` poza zakresem 1..MAX_FINAL_CANDIDATES", async () => {
     await expect(suggestInternalLinks({ data: { limit: 0 } })).rejects.toThrow();
-    await expect(suggestInternalLinks({ data: { limit: 21 } })).rejects.toThrow();
+    await expect(
+      suggestInternalLinks({ data: { limit: MAX_FINAL_CANDIDATES + 1 } }),
+    ).rejects.toThrow();
     expect(supa.chains).toHaveLength(0);
   });
 
-  it("przyjmuje skrajne dopuszczalne `limit` (1 i 20)", async () => {
+  it("przyjmuje skrajne dopuszczalne `limit`", async () => {
     await expect(suggestInternalLinks({ data: { limit: 1 } })).resolves.toEqual([]);
-    await expect(suggestInternalLinks({ data: { limit: 20 } })).resolves.toEqual([]);
+    await expect(suggestInternalLinks({ data: { limit: MAX_FINAL_CANDIDATES } })).resolves.toEqual(
+      [],
+    );
   });
 
   it("pominięty `limit` to domyślka 8 - dziewiąty kandydat nie wchodzi", async () => {
@@ -500,8 +504,12 @@ describe("punktacja, powody, sortowanie i obcięcie", () => {
         excerpt_pl: "Lead analizy",
         status: "published",
         tenant_id: TENANT,
+        parent_page_id: "strona-analiz",
       },
     ]);
+    rpc.setResponse("page_full_paths", () =>
+      ok([{ page_id: "strona-analiz", full_path: "wiedza/analizy" }]),
+    );
 
     const result = await suggestInternalLinks({ data: { categoryIds: [CAT_A] } });
 
@@ -510,6 +518,8 @@ describe("punktacja, powody, sortowanie i obcięcie", () => {
       {
         id: POST_A,
         slug: "analiza-budzetu",
+        // Adres kanoniczny: link pod sam slug szedłby przez 301.
+        path: "/wiedza/analizy/analiza-budzetu",
         title_pl: "Analiza budżetu",
         title_en: "Budget analysis",
         excerpt_pl: "Lead analizy",
@@ -517,6 +527,16 @@ describe("punktacja, powody, sortowanie i obcięcie", () => {
         reasons: ["category"],
       },
     ]);
+  });
+
+  it("awaria odczytu ścieżek kończy się wyjątkiem etapu, a nie krótkim adresem", async () => {
+    plan.categories = ok([catRow(POST_A)]);
+    plan.final = ok([{ ...postRow(POST_A), parent_page_id: "strona-analiz" }]);
+    rpc.setResponse("page_full_paths", () => fail("timeout"));
+
+    await expect(suggestInternalLinks({ data: { categoryIds: [CAT_A] } })).rejects.toThrow(
+      `${LINK_SUGGESTIONS_QUERY_FAILED}: paths`,
+    );
   });
 
   it("kandydat z punktami, którego finalny select NIE zwraca, nie trafia do wyniku", async () => {

@@ -202,8 +202,7 @@ export function SuggestListShell({ children, className = "", minWidth }: Suggest
     <div
       className={`overflow-hidden rounded-[10px] border border-border/70 bg-popover text-popover-foreground shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35),0_8px_24px_-12px_rgba(0,0,0,0.25)] ring-1 ring-black/[0.04] backdrop-blur-xl ${className}`}
       style={{
-        fontFamily:
-          '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontFamily: "var(--font-sans)",
         ...(minWidth ? { minWidth } : {}),
       }}
     >

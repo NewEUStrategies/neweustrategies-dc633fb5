@@ -32,6 +32,7 @@ import type { LangFilter } from "@/components/admin/molecules/AdminListToolbar";
 
 import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
 import { confirmDialog } from "@/lib/appDialogs";
+import { EntitySeoButton } from "@/components/admin/seo/entity/EntitySeo";
 import { useContentAccess } from "@/lib/content/contentAccess";
 import { adminPageHead } from "@/lib/adminPageHead";
 
@@ -465,7 +466,11 @@ function Categories() {
                     </td>
                     <td className="p-2 text-right">
                       {canEdit && (
-                        <>
+                        <div className="flex items-center justify-end gap-1">
+                          {/* Organizacja ma własną stronę, która tych pól nie czyta. */}
+                          {c.kind !== "organization" && (
+                            <EntitySeoButton type="category" id={c.id} name={c.name_pl || c.slug} />
+                          )}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -486,7 +491,7 @@ function Categories() {
                           >
                             <Trash2 className="w-3.5 h-3.5 text-destructive" />
                           </Button>
-                        </>
+                        </div>
                       )}
                     </td>
                   </tr>

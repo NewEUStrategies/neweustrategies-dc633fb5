@@ -290,6 +290,8 @@ import { Route as AdminRevenueTabRouteImport } from './routes/admin.revenue.$tab
 import { Route as AdminSeoIndexRouteImport } from './routes/admin.seo.index'
 import { Route as AdminSeoContentRouteImport } from './routes/admin.seo.content'
 import { Route as AdminSeoHomepageRouteImport } from './routes/admin.seo.homepage'
+import { Route as AdminSeoLinksRouteImport } from './routes/admin.seo.links'
+import { Route as AdminSeoResultsRouteImport } from './routes/admin.seo.results'
 import { Route as AdminSeoSearchConsoleRouteImport } from './routes/admin.seo.search-console'
 import { Route as AdminSeoSocialRouteImport } from './routes/admin.seo.social'
 import { Route as AdminSettingsIndexRouteImport } from './routes/admin.settings.index'
@@ -1876,6 +1878,16 @@ const AdminSeoHomepageRoute = AdminSeoHomepageRouteImport.update({
   path: '/homepage',
   getParentRoute: () => AdminSeoRoute,
 } as any)
+const AdminSeoLinksRoute = AdminSeoLinksRouteImport.update({
+  id: '/links',
+  path: '/links',
+  getParentRoute: () => AdminSeoRoute,
+} as any)
+const AdminSeoResultsRoute = AdminSeoResultsRouteImport.update({
+  id: '/results',
+  path: '/results',
+  getParentRoute: () => AdminSeoRoute,
+} as any)
 const AdminSeoSearchConsoleRoute = AdminSeoSearchConsoleRouteImport.update({
   id: '/search-console',
   path: '/search-console',
@@ -3011,6 +3023,8 @@ export interface FileRoutesByFullPath {
   '/admin/revenue/$tab': typeof AdminRevenueTabRoute
   '/admin/seo/content': typeof AdminSeoContentRoute
   '/admin/seo/homepage': typeof AdminSeoHomepageRoute
+  '/admin/seo/links': typeof AdminSeoLinksRoute
+  '/admin/seo/results': typeof AdminSeoResultsRoute
   '/admin/seo/search-console': typeof AdminSeoSearchConsoleRoute
   '/admin/seo/social': typeof AdminSeoSocialRoute
   '/admin/settings/analytics': typeof AdminSettingsAnalyticsRoute
@@ -3431,6 +3445,8 @@ export interface FileRoutesByTo {
   '/admin/revenue/$tab': typeof AdminRevenueTabRoute
   '/admin/seo/content': typeof AdminSeoContentRoute
   '/admin/seo/homepage': typeof AdminSeoHomepageRoute
+  '/admin/seo/links': typeof AdminSeoLinksRoute
+  '/admin/seo/results': typeof AdminSeoResultsRoute
   '/admin/seo/search-console': typeof AdminSeoSearchConsoleRoute
   '/admin/seo/social': typeof AdminSeoSocialRoute
   '/admin/settings/analytics': typeof AdminSettingsAnalyticsRoute
@@ -3872,6 +3888,8 @@ export interface FileRoutesById {
   '/admin/revenue/$tab': typeof AdminRevenueTabRoute
   '/admin/seo/content': typeof AdminSeoContentRoute
   '/admin/seo/homepage': typeof AdminSeoHomepageRoute
+  '/admin/seo/links': typeof AdminSeoLinksRoute
+  '/admin/seo/results': typeof AdminSeoResultsRoute
   '/admin/seo/search-console': typeof AdminSeoSearchConsoleRoute
   '/admin/seo/social': typeof AdminSeoSocialRoute
   '/admin/settings/analytics': typeof AdminSettingsAnalyticsRoute
@@ -4314,6 +4332,8 @@ export interface FileRouteTypes {
     | '/admin/revenue/$tab'
     | '/admin/seo/content'
     | '/admin/seo/homepage'
+    | '/admin/seo/links'
+    | '/admin/seo/results'
     | '/admin/seo/search-console'
     | '/admin/seo/social'
     | '/admin/settings/analytics'
@@ -4734,6 +4754,8 @@ export interface FileRouteTypes {
     | '/admin/revenue/$tab'
     | '/admin/seo/content'
     | '/admin/seo/homepage'
+    | '/admin/seo/links'
+    | '/admin/seo/results'
     | '/admin/seo/search-console'
     | '/admin/seo/social'
     | '/admin/settings/analytics'
@@ -5174,6 +5196,8 @@ export interface FileRouteTypes {
     | '/admin/revenue/$tab'
     | '/admin/seo/content'
     | '/admin/seo/homepage'
+    | '/admin/seo/links'
+    | '/admin/seo/results'
     | '/admin/seo/search-console'
     | '/admin/seo/social'
     | '/admin/settings/analytics'
@@ -7464,6 +7488,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSeoHomepageRouteImport
       parentRoute: typeof AdminSeoRoute
     }
+    '/admin/seo/links': {
+      id: '/admin/seo/links'
+      path: '/links'
+      fullPath: '/admin/seo/links'
+      preLoaderRoute: typeof AdminSeoLinksRouteImport
+      parentRoute: typeof AdminSeoRoute
+    }
+    '/admin/seo/results': {
+      id: '/admin/seo/results'
+      path: '/results'
+      fullPath: '/admin/seo/results'
+      preLoaderRoute: typeof AdminSeoResultsRouteImport
+      parentRoute: typeof AdminSeoRoute
+    }
     '/admin/seo/search-console': {
       id: '/admin/seo/search-console'
       path: '/search-console'
@@ -8834,6 +8872,8 @@ const AdminRevenueRouteWithChildren = AdminRevenueRoute._addFileChildren(
 interface AdminSeoRouteChildren {
   AdminSeoContentRoute: typeof AdminSeoContentRoute
   AdminSeoHomepageRoute: typeof AdminSeoHomepageRoute
+  AdminSeoLinksRoute: typeof AdminSeoLinksRoute
+  AdminSeoResultsRoute: typeof AdminSeoResultsRoute
   AdminSeoSearchConsoleRoute: typeof AdminSeoSearchConsoleRoute
   AdminSeoSocialRoute: typeof AdminSeoSocialRoute
   AdminSeoIndexRoute: typeof AdminSeoIndexRoute
@@ -8842,6 +8882,8 @@ interface AdminSeoRouteChildren {
 const AdminSeoRouteChildren: AdminSeoRouteChildren = {
   AdminSeoContentRoute: AdminSeoContentRoute,
   AdminSeoHomepageRoute: AdminSeoHomepageRoute,
+  AdminSeoLinksRoute: AdminSeoLinksRoute,
+  AdminSeoResultsRoute: AdminSeoResultsRoute,
   AdminSeoSearchConsoleRoute: AdminSeoSearchConsoleRoute,
   AdminSeoSocialRoute: AdminSeoSocialRoute,
   AdminSeoIndexRoute: AdminSeoIndexRoute,

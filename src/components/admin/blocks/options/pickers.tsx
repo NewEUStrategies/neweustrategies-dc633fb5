@@ -108,7 +108,6 @@ const ICON_LABELS: Record<BlockIconName, BlockFormText> = {
   shield: "iconShield",
   trophy: "iconTrophy",
   rocket: "iconRocket",
-  sparkles: "iconSparkles",
   check: "iconCheck",
   clock: "iconClock",
   globe: "iconGlobe",

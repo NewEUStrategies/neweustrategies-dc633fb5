@@ -212,7 +212,7 @@ export function renderJourneyEmail(input: JourneyRenderInput): JourneyRenderResu
     messageId && openTracking
       ? `<img src="${esc(journeyPixelUrl(input.origin, messageId))}" width="1" height="1" alt="" style="display:none;width:1px;height:1px" />`
       : "";
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto">${preheaderHtml}${tracked}${footer}${measurementFooter}${pixel}</div>`;
+  const html = `<div style="font-family:'Red Hat Display',Arial,Helvetica,sans-serif;line-height:1.55;color:#111;max-width:640px;margin:0 auto">${preheaderHtml}${tracked}${footer}${measurementFooter}${pixel}</div>`;
 
   const textBody = htmlToText(body);
   const textUnsubscribe = input.unsubscribeUrl

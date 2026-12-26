@@ -4,10 +4,12 @@
 // REGUŁA WIDOKU (jedna dla obu edytorów):
 //  * zaznaczenie elementu otwiera „Opcje" - po to redaktor go klika;
 //  * odznaczenie wraca do widoku spoczynkowego, czyli ostatnio wybranego przez
-//    redaktora spośród „Widgety" i „Dokument";
+//    redaktora spośród „Widgety", „Dokument" i „Ocena";
 //  * przejście z elementu na element też otwiera „Opcje", CHYBA że nowy element
 //    to blok tekstowy (`keepViewOnSelect`): pisząc, redaktor przechodzi między
-//    akapitami i nie może tracić otwartej biblioteki przy każdym kliknięciu.
+//    akapitami i nie może tracić otwartej biblioteki przy każdym kliknięciu;
+//  * otwarta „Ocena" zostaje przy każdym zaznaczeniu: redaktor klika tekst, żeby
+//    poprawić to, co właśnie z niej czyta.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { readStored, writeStored } from "./storage";
 import type { PanelView } from "./types";
@@ -36,6 +38,8 @@ export interface UseEditorPanelInput {
   keepViewOnSelect?: boolean;
   /** Edytor ma zakładkę „Dokument". */
   hasDocument?: boolean;
+  /** Edytor ma zakładkę „Ocena". */
+  hasReview?: boolean;
 }
 
 export interface EditorPanelController {
@@ -69,10 +73,13 @@ export function useEditorPanel({
   selectionId,
   keepViewOnSelect = false,
   hasDocument = false,
+  hasReview = false,
 }: UseEditorPanelInput): EditorPanelController {
-  const [resting, setResting] = useState<RestingView>(() =>
-    hasDocument && readStored(KEYS.resting) === "document" ? "document" : "library",
-  );
+  const [resting, setResting] = useState<RestingView>(() => {
+    const stored = readStored(KEYS.resting);
+    if (stored === "document" && hasDocument) return stored;
+    return stored === "review" && hasReview ? stored : "library";
+  });
   const [view, setViewState] = useState<PanelView>(() => (selectionId ? "options" : resting));
   const [collapsed, setCollapsedState] = useState(() => readStored(KEYS.collapsed) === "1");
   const [structureOpen, setStructureState] = useState(() => readStored(KEYS.structure) === "1");
@@ -89,7 +96,9 @@ export function useEditorPanel({
     setSeenSelection(selectionId);
     if (inserted) setViewState(inserted);
     else if (selectionId === null) setViewState(resting);
-    else if (seenSelection === null || !keepViewOnSelect) setViewState("options");
+    else if (view !== "review" && (seenSelection === null || !keepViewOnSelect)) {
+      setViewState("options");
+    }
   }
   // Wybór dotyczy tylko tego jednego wstawienia, nie następnych zaznaczeń.
   useEffect(() => {
@@ -141,9 +150,10 @@ export function useEditorPanel({
     writeStored(KEYS.width, String(clamped));
   }, []);
 
-  // „Dokument" istnieje tylko w edytorze wpisu - zapamiętany tam wybór nie może
-  // zostawić pustego panelu w edytorze, który tej zakładki nie ma.
-  const effectiveView: PanelView = view === "document" && !hasDocument ? "library" : view;
+  // „Dokument" i „Ocena" nie istnieją w każdym edytorze - zapamiętany gdzie
+  // indziej wybór nie może zostawić pustego panelu.
+  const missing = (view === "document" && !hasDocument) || (view === "review" && !hasReview);
+  const effectiveView: PanelView = missing ? "library" : view;
 
   return useMemo(
     () => ({

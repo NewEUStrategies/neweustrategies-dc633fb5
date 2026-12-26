@@ -13,6 +13,7 @@
 //      i sponsoringu zmieniają po kilka pól naraz; osobne `set()` na każde dałyby
 //      tyle samo wpisów undo i tyle samo szans, żeby autozapis utrwalił stan
 //      pośredni — czyli wpis oznaczony jako komercyjny bez reszty deklaracji.
+import type { ReviewFrame } from "@/components/admin/editor-panel";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
@@ -55,6 +56,10 @@ vi.mock("@/components/admin/PostSettingsMetabox", () => ({
   TakeawaysTab: probe("TakeawaysTab"),
 }));
 vi.mock("@/components/admin/seo/SeoPanel", () => ({ SeoPanel: probe("SeoPanel") }));
+vi.mock("@/components/admin/seo/content-analysis/LazyContentAnalysis", () => ({
+  ContentAnalysis: probe("ContentAnalysis"),
+  ContentReview: probe("ContentReview"),
+}));
 vi.mock("@/components/admin/seo/InternalLinkSuggestions", () => ({
   InternalLinkSuggestions: probe("InternalLinkSuggestions"),
 }));
@@ -71,8 +76,7 @@ vi.mock("@/components/admin/blocks/PostBlockEditor", () => ({
 vi.mock("@/components/admin/PostEditor", () => ({ PostEditor: probe("PostEditor") }));
 // Radix Tabs montuje TYLKO aktywna zakladke, a jego przelaczanie nie dziala pod
 // happy-dom (wymaga zdarzen wskaznika). Przedmiotem testu jest MAPOWANIE POL,
-// nie prymityw zakladek, wiec renderujemy oba panele jednoczesnie i sprawdzamy,
-// ze kazdy pisze do swojej kolumny.
+// nie prymityw zakladek.
 vi.mock("@/components/ui/tabs", () => ({
   Tabs: ({ children }: { children: unknown }) => <div>{children as never}</div>,
   TabsList: ({ children }: { children: unknown }) => <div role="tablist">{children as never}</div>,
@@ -244,6 +248,7 @@ describe("PostDetailsNav", () => {
     ["taxonomy", "adminPostPanes.nav.taxonomy"],
     ["related", "adminPostPanes.nav.related"],
     ["seo", "adminPostPanes.nav.seo"],
+    ["analysis", "adminPostPanes.nav.analysis"],
     ["zeroClick", "adminZeroClick.nav.label"],
     ["meta", "adminPostPanes.nav.meta"],
     ["publish", "adminPostPanes.nav.publish"],
@@ -319,6 +324,7 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
         detailsTab={detailsTab}
         onDetailsTabChange={onDetailsTabChange}
         onGoToContent={onGoToContent}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     return { formApi: formApi as unknown as Api, onDetailsTabChange, onGoToContent };
@@ -330,6 +336,7 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
       ["settings", "PostSettingsMetabox"],
       ["takeaways", "TakeawaysSection"],
       ["seo", "SeoPanel"],
+      ["analysis", "ContentAnalysis"],
       ["zeroClick", "ZeroClickSection"],
       ["meta", "CustomMetaSection"],
       ["related", "RelatedSection"],
@@ -353,7 +360,13 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
     // przy montażu - kilka naraz to kilka kompletów zapytań przy każdym wejściu.
     renderPanel("general");
     expect(screen.getByTestId("PostGeneralOverview")).toBeInTheDocument();
-    for (const other of ["SeoPanel", "AccessSettingsPane", "RevisionsCard", "AudioSection"]) {
+    for (const other of [
+      "SeoPanel",
+      "ContentAnalysis",
+      "AccessSettingsPane",
+      "RevisionsCard",
+      "AudioSection",
+    ]) {
       expect(screen.queryByTestId(other), other).toBeNull();
     }
   });
@@ -449,6 +462,7 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
         detailsTab="seo"
         onDetailsTabChange={onDetailsTabChange}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     expect(props("InternalLinkSuggestions").postId).toBeNull();
@@ -474,6 +488,7 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
         detailsTab="general"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     expect(props("PostGeneralOverview").selectedCatNames).toEqual([
@@ -497,6 +512,7 @@ describe("PostContentEditor - silnik decyduje, który edytor się montuje", () =
     editor: "blocks" | "builder" | "richtext" | "markdown",
     ov: Record<string, unknown> = {},
     globalLayout?: unknown,
+    initialLang?: "pl" | "en",
   ) => {
     const formApi = api({ form: postForm({ editor }) });
     render(
@@ -511,6 +527,7 @@ describe("PostContentEditor - silnik decyduje, który edytor się montuje", () =
         ov={ov as never}
         currentFormat={"standard" as never}
         layoutCard={null}
+        initialLang={initialLang}
       />,
     );
     return formApi as unknown as Api;
@@ -538,30 +555,38 @@ describe("PostContentEditor - silnik decyduje, który edytor się montuje", () =
     expect(frame).toHaveAttribute("data-layout-sidebar", sidebar);
   });
 
-  it("rich text i markdown montują DWA pola tekstowe: PL i EN", () => {
+  it("rich text i markdown pokazują jedno pole i przełącznik PL/EN", () => {
     for (const editor of ["richtext", "markdown"] as const) {
       renderEditor(editor);
-      expect(screen.getAllByTestId("PostEditor"), editor).toHaveLength(2);
+      expect(screen.getAllByTestId("PostEditor"), editor).toHaveLength(1);
       expect(screen.getAllByRole("tab"), editor).toHaveLength(2);
       cleanup();
     }
   });
 
-  it("pole PL pisze do content_pl, a pole EN do content_en", () => {
+  it.each(["pl", "en"] as const)("pole %s czyta i zapisuje tylko swoją wersję", (lang) => {
     // Pomylka strony jezykowej nadpisuje tekst w drugim jezyku - i to bez
     // zadnego sygnalu, bo oba pola wygladaja identycznie.
-    const formApi = renderEditor("richtext");
+    const formApi = renderEditor("richtext", {}, undefined, lang);
+    const field = props("PostEditor");
+    expect(field.value).toBe(postForm()[`content_${lang}`]);
+    (field.onChange as (v: string) => void)("<p>Nowy</p>");
+    expect(formApi.set).toHaveBeenCalledTimes(1);
+    expect(formApi.set).toHaveBeenCalledWith(`content_${lang}`, "<p>Nowy</p>");
+  });
 
-    const [plField, enField] = h.all.PostEditor as Array<Record<string, unknown>>;
-    // Kolejnosc renderu: najpierw panel PL, potem EN.
-    expect(plField.value).toBe(postForm().content_pl);
-    expect(enField.value).toBe(postForm().content_en);
+  it("ocena obok tekstu poprawia edytowaną wersję, a w Markdownie niczego nie zmienia", () => {
+    const formApi = renderEditor("richtext", {}, undefined, "en");
+    const frame = () => props("ContentReview").frame as ReviewFrame;
+    expect(frame().lang).toBe("en");
+    expect(frame().editText?.(() => null)).toBe(false);
+    expect(formApi.set).not.toHaveBeenCalled();
+    expect(frame().editText?.((html) => `${html}!`)).toBe(true);
+    expect(formApi.set).toHaveBeenCalledWith("content_en", `${postForm().content_en}!`);
+    cleanup();
 
-    (plField.onChange as (v: string) => void)("<p>Polski</p>");
-    (enField.onChange as (v: string) => void)("<p>English</p>");
-
-    expect(formApi.set).toHaveBeenCalledWith("content_pl", "<p>Polski</p>");
-    expect(formApi.set).toHaveBeenCalledWith("content_en", "<p>English</p>");
+    renderEditor("markdown");
+    expect(frame().editText).toBeNull();
   });
 
   it("markdown przekazuje tryb `markdown`, richtext tryb `richtext`", () => {
@@ -644,6 +669,7 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
         detailsTab="general"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     return formApi as unknown as Api;
@@ -680,6 +706,7 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
         detailsTab="general"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     expect(props("PostGeneralOverview").excerptPl).toBe("");
@@ -700,6 +727,7 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
         detailsTab="general"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     expect(props("PostGeneralOverview").selectedTagNames).toEqual([
@@ -721,6 +749,7 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
         detailsTab="settings"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
 
@@ -744,6 +773,7 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
         detailsTab="seo"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     expect(props("SeoPanel").ogKicker).toBeNull();
@@ -763,6 +793,7 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
         detailsTab="seo"
         onDetailsTabChange={vi.fn()}
         onGoToContent={vi.fn()}
+        onShowText={() => Promise.resolve(true)}
       />,
     );
     // Dawniej panel oddawał uwagi przez `onIssuesChange`; zamontowany tylko w

@@ -185,7 +185,7 @@ export function buildDigestHtml(opts: {
   return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f5f8">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f8;padding:24px 0">
     <tr><td align="center">
-      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;padding:28px 32px;font-family:Arial,Helvetica,sans-serif">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;padding:28px 32px;font-family:'Red Hat Display',Arial,Helvetica,sans-serif">
         <tr><td style="font-size:18px;font-weight:700;color:#111">${heading}</td></tr>
         <tr><td style="font-size:14px;color:#444;padding-top:6px">${intro}</td></tr>
         <tr><td style="padding-top:10px">

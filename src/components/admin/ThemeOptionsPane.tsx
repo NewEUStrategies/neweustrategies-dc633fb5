@@ -47,6 +47,7 @@ import { useTheme } from "@/components/ThemeProvider";
 import { cn } from "@/lib/utils";
 import { measureSavedLogoIntrinsic } from "@/lib/admin/logoIntrinsic";
 import type { IntrinsicSizeEntry } from "@/lib/media/intrinsicSize";
+import { isRetiredIconName } from "@/lib/icons/retiredIconNames";
 import {
   DEFAULT_PAGE_MAX_WIDTH_PX,
   DEFAULT_PAGE_WIDTH_PCT,
@@ -70,7 +71,7 @@ type AlertIcon =
   | "Info"
   | "AlertTriangle"
   | "Check"
-  | "Sparkles"
+  | "Star"
   | "Flame"
   | "Mail";
 type SocialPlacement = "topbar" | "navbar" | "both" | "hidden";
@@ -605,7 +606,11 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.alertBar.iconHint")}
                 >
                   <Select
-                    value={draft.header.alert_bar.icon}
+                    value={
+                      isRetiredIconName(draft.header.alert_bar.icon)
+                        ? "Star"
+                        : draft.header.alert_bar.icon
+                    }
                     onValueChange={(v) => patchAlert({ icon: v as AlertIcon })}
                   >
                     <SelectTrigger
@@ -622,7 +627,7 @@ export function ThemeOptionsPane() {
                       <SelectItem value="Info">Info</SelectItem>
                       <SelectItem value="AlertTriangle">Warning</SelectItem>
                       <SelectItem value="Check">Check</SelectItem>
-                      <SelectItem value="Sparkles">Sparkles</SelectItem>
+                      <SelectItem value="Star">Star</SelectItem>
                       <SelectItem value="Flame">Flame</SelectItem>
                       <SelectItem value="Mail">Mail</SelectItem>
                     </SelectContent>

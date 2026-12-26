@@ -45,6 +45,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { AltSuggest } from "@/components/admin/seo/ai/AltSuggest";
 import { Button } from "@/components/ui/button";
 import {
   Search,
@@ -112,7 +113,7 @@ export function MediaPickerDialog({
   accept?: "image" | "audio" | "all";
   title?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tenantId = useRequiredTenant();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -981,6 +982,11 @@ export function MediaPickerDialog({
                   />
                 </div>
                 <div className="text-[10px] text-muted-foreground">{altDraft.length}/500</div>
+                <AltSuggest
+                  src={pickedUrl}
+                  lang={i18n.language.startsWith("en") ? "en" : "pl"}
+                  onUse={setAltDraft}
+                />
               </>
             )}
             <div className="flex items-center justify-between gap-2 pt-1">

@@ -76,6 +76,9 @@ const ALLOWED_TYPES = new Set([
   "search",
   "interaction",
   "impression",
+  // Wysłany formularz i kliknięcie w analizę (`conversions.ts`). Bez tego typu
+  // ingest po cichu odrzucał oba zdarzenia i konwersji nie było w bazie.
+  "conversion",
   // Kroki lejka czytelnika (S3, P18). Typ = nazwa zdarzenia: metryki
   // semantyczne lejka (V2R, PPCR) liczą je po `event_type`, a raporty po
   // `event_name` - oba odczyty widzą ten sam wiersz. Klient wysyła je
@@ -105,6 +108,8 @@ const ALLOWED_ENTITIES = new Set([
   "menu",
   // Bramka klubu jako powierzchnia paywalla (S3, `ClubAccessGate`).
   "club",
+  "form",
+  "strategy",
 ]);
 
 const limiter = createRateLimiter({ capacity: 120, refillPerSec: 2 });

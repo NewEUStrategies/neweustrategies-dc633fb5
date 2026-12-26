@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import "@/lib/i18n-admin-blocks";
 import "@/lib/i18n-builder";
+import { AltSuggest } from "@/components/admin/seo/ai/AltSuggest";
 import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
@@ -164,14 +165,17 @@ function Control({ field, data, change }: FieldProps) {
       );
     case "textarea":
       return wrap(
-        <Textarea
-          value={str(data, key)}
-          placeholder={field.placeholder}
-          rows={field.rows ?? 4}
-          spellCheck={field.mono ? false : undefined}
-          onChange={(e) => set(e.target.value)}
-          className={field.mono ? "font-mono text-xs" : "text-xs"}
-        />,
+        <>
+          <Textarea
+            value={str(data, key)}
+            placeholder={field.placeholder}
+            rows={field.rows ?? 4}
+            spellCheck={field.mono ? false : undefined}
+            onChange={(e) => set(e.target.value)}
+            className={field.mono ? "font-mono text-xs" : "text-xs"}
+          />
+          {field.describes && <AltSuggest src={data[field.describes]} lang={lang} onUse={set} />}
+        </>,
       );
     case "link":
       return wrap(

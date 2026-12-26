@@ -210,7 +210,7 @@ export function AdminColorPicker({
           align="start"
           className="w-[520px] p-0 overflow-hidden rounded-xl border border-border shadow-2xl"
           style={{
-            fontFamily: '"Red Hat Display", system-ui, -apple-system, "Segoe UI", sans-serif',
+            fontFamily: "var(--font-sans)",
           }}
         >
           <div className="flex">

@@ -100,7 +100,6 @@ import {
   Lock as LLock,
   Palette as LPalette,
   LayoutGrid as LLayoutGrid,
-  Sparkles as LSparkles,
   Shapes as LShapes,
   SlidersHorizontal as LSlidersHorizontal,
   UserPlus as LUserPlus,
@@ -112,7 +111,6 @@ import {
   Film as LFilm,
   Brush as LBrush,
   ShieldCheck as LShieldCheck,
-  Wand2 as LWand2,
   Share2 as LShare2,
   Gauge as LGauge,
   Link2Off as LLink2Off,
@@ -267,7 +265,6 @@ export const X = /* @__PURE__ */ makeIcon(LX);
 export const Lock = /* @__PURE__ */ makeIcon(LLock);
 export const Palette = /* @__PURE__ */ makeIcon(LPalette);
 export const LayoutGrid = /* @__PURE__ */ makeIcon(LLayoutGrid);
-export const Sparkles = /* @__PURE__ */ makeIcon(LSparkles);
 export const Shapes = /* @__PURE__ */ makeIcon(LShapes);
 export const SlidersHorizontal = /* @__PURE__ */ makeIcon(LSlidersHorizontal);
 export const UserPlus = /* @__PURE__ */ makeIcon(LUserPlus);
@@ -280,7 +277,6 @@ export const Mic = /* @__PURE__ */ makeIcon(LMic);
 export const Film = /* @__PURE__ */ makeIcon(LFilm);
 export const Brush = /* @__PURE__ */ makeIcon(LBrush);
 export const ShieldCheck = /* @__PURE__ */ makeIcon(LShieldCheck);
-export const Wand2 = /* @__PURE__ */ makeIcon(LWand2);
 export const Share2 = /* @__PURE__ */ makeIcon(LShare2);
 export const Gauge = /* @__PURE__ */ makeIcon(LGauge);
 export const Printer = /* @__PURE__ */ makeIcon(LPrinter);

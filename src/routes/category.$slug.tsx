@@ -26,6 +26,8 @@ import {
   DEFAULT_ARCHIVE_LAYOUT,
   type ArchiveLayoutSettings,
 } from "@/lib/archive-layout-settings";
+import { categoryPageText } from "@/lib/seo/entityPageText";
+import { entitySeoHead, loadEntitySeo } from "@/lib/seo/entitySeo";
 import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { archiveFirstCardPreload } from "@/lib/seo/archivePreload";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
@@ -90,6 +92,8 @@ export const Route = createFileRoute("/category/$slug")({
   loaderDeps: ({ search }) => ({ page: search.page ?? 1, sort: search.sort ?? "newest" }),
   loader: async ({ params, context, deps }) => {
     const deadlineAt = Date.now() + ARCHIVE_SSR_BUDGET_MS;
+    // Zna tylko adres, więc jedzie obok obu faz zamiast po nich.
+    const seoLoad = loadEntitySeo(context.queryClient, "category", params.slug, deadlineAt);
     // KONFIGURACJA NIE BLOKUJE TREŚCI. Krótki własny termin, potem domyślki.
     const settings = await loadResilient(
       context.queryClient,
@@ -107,6 +111,7 @@ export const Route = createFileRoute("/category/$slug")({
       NO_ARCHIVE,
       { deadlineAt, label: `archive:category:${params.slug}` },
     );
+    const seo = await seoLoad;
     // DWIE RÓŻNE DEGRADACJE, DWIE RÓŻNE DECYZJE - i tylko JEDNA z nich zabiera
     // czytelnikowi treść.
     //
@@ -149,7 +154,7 @@ export const Route = createFileRoute("/category/$slug")({
       setCacheControlHeader(
         archive.degraded || archive.data === null
           ? resilientCacheControl(true)
-          : settings.degraded || archive.data.taxonomy.featured_section_degraded
+          : settings.degraded || seo.degraded || archive.data.taxonomy.featured_section_degraded
             ? chromeDegradedCacheControl()
             : resilientCacheControl(false),
       );
@@ -159,6 +164,7 @@ export const Route = createFileRoute("/category/$slug")({
     if (data === null) {
       return {
         taxonomy: null,
+        seo: null,
         posts: [],
         total: 0,
         page: deps.page,
@@ -186,7 +192,7 @@ export const Route = createFileRoute("/category/$slug")({
     // TREŚĆ jest prawdziwa, więc strona renderuje się normalnie - nawet gdy
     // layout przyjechał z fallbacku (`layoutDegraded`), bo domyślki z kodu są
     // pełnoprawną prezentacją, a nie brakiem danych.
-    return { ...data, degraded: false, layoutDegraded: settings.degraded };
+    return { ...data, seo: seo.data, degraded: false, layoutDegraded: settings.degraded };
   },
   head: ({ loaderData, params }) => {
     const tax = loaderData?.taxonomy;
@@ -201,34 +207,10 @@ export const Route = createFileRoute("/category/$slug")({
         ? request.pathname
         : request.toString();
     const lang = activeLang(url);
-    const name = tax
-      ? lang === "en"
-        ? tax.name_en || tax.name_pl
-        : tax.name_pl || tax.name_en
-      : lang === "en"
-        ? "Category"
-        : "Kategoria";
-    const desc = tax
-      ? lang === "en"
-        ? tax.description_en || tax.description_pl
-        : tax.description_pl || tax.description_en
-      : null;
-    const cleanedDesc =
-      (desc ?? "")
-        .replace(/<[^>]+>/g, " ")
-        .trim()
-        .slice(0, 160) ||
-      (lang === "en"
-        ? `Posts in the ${name} category (${total}).`
-        : `Wpisy w kategorii ${name} (${total}).`);
+    const text = categoryPageText(tax, lang, total);
+    const { name, description } = text;
     const title =
-      page > 1
-        ? lang === "en"
-          ? `${name} - category (page ${page})`
-          : `${name} - kategoria (strona ${page})`
-        : lang === "en"
-          ? `${name} - category`
-          : `${name} - kategoria`;
+      page > 1 ? `${text.title} (${lang === "en" ? "page" : "strona"} ${page})` : text.title;
     const { origin, path } = splitUrl(url);
     const originAbs = origin || SITE_CANONICAL_ORIGIN;
     // TERM ORGANIZACJI MA WŁASNY, KANONICZNY ADRES. `/category/<slug>` renderuje
@@ -244,10 +226,11 @@ export const Route = createFileRoute("/category/$slug")({
       lang,
       type: "website",
       title,
-      description: cleanedDesc,
+      description,
       // Paginated pages are noindex to consolidate ranking on page 1.
       robots: page > 1 ? "noindex, follow" : null,
       canonicalOverride,
+      ...(page > 1 ? {} : entitySeoHead(loaderData?.seo, lang)),
     });
     const crumbsLabel = lang === "en" ? "Categories" : "Kategorie";
     const breadcrumbs = breadcrumbListJsonLd(
@@ -261,7 +244,7 @@ export const Route = createFileRoute("/category/$slug")({
       "@context": "https://schema.org",
       "@type": "CollectionPage",
       name: title,
-      description: cleanedDesc,
+      description,
       inLanguage: lang,
       // Sam pathname: `url` z SSR jest absolutny, a sklejanie go z originem
       // dawało w produkcji `https://host/https://host/category/...`.

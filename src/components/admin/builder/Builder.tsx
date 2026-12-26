@@ -14,7 +14,7 @@
 // NOTE: canvas drag & drop is native HTML5 (VisualCanvas sets draggable + wires
 // dragstart/dragover/drop to the onMoveWidget* callbacks). There is no @dnd-kit
 // DndContext in the builder.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
@@ -25,6 +25,7 @@ import { setOnDevice } from "@/lib/builder/deviceValue";
 import { nodePath } from "@/lib/builder/nodePath";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 import { normalizeThemeGeometry } from "@/lib/builder/themeGeometry";
+import { editDocText } from "@/lib/content/editText";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,13 @@ import { useTheme } from "@/components/ThemeProvider";
 import { findWidget, type NodeKind } from "@/lib/builder/operations";
 import * as ops from "@/lib/builder/operations";
 import { useHistory } from "@/hooks/useHistory";
-import { EditorLayout, useEditorPanel, type PanelView } from "@/components/admin/editor-panel";
+import {
+  EditorLayout,
+  reviewFrame,
+  useEditorPanel,
+  type PanelView,
+  type ReviewFrame,
+} from "@/components/admin/editor-panel";
 import { WidgetLibrary } from "./WidgetLibrary";
 import { Navigator } from "./Navigator";
 import { Header } from "@/components/Header";
@@ -81,6 +88,8 @@ interface Props {
   homepage?: boolean;
   /** Popup: szerokość okna z ustawień. Kanwa pokazuje je w tej samej szerokości. */
   frameWidth?: number;
+  /** Ocena tekstu w zakładce „Ocena". */
+  reviewPane?: (frame: ReviewFrame) => ReactNode;
 }
 
 type PendingDelete =
@@ -103,6 +112,7 @@ export function Builder({
   scope = "page",
   homepage = false,
   frameWidth,
+  reviewPane,
 }: Props) {
   const { t } = useTranslation();
   const isPost = useCurrentPostCtx()?.kind === "post";
@@ -188,7 +198,10 @@ export function Builder({
   // się tylko to, co nadal jest w dokumencie.
   const path = nodePath(doc, selection.kind, selection.id);
   const element = path.at(-1) ?? null;
-  const panel = useEditorPanel({ selectionId: element?.node.id ?? null });
+  const panel = useEditorPanel({
+    selectionId: element?.node.id ?? null,
+    hasReview: reviewPane !== undefined,
+  });
   const describe = useNodeText(device, lang);
   const elementName = element ? describe(element).label : null;
 
@@ -317,6 +330,13 @@ export function Builder({
         tourAnchor="builder-widgets"
         structureTourAnchor="builder-navigator"
         selectionLabel={elementName}
+        reviewPane={reviewPane?.(
+          reviewFrame(panel, lang, (edit) => {
+            const next = editDocText(doc, lang, edit);
+            if (next) history.set(next, { label: t("builder.ops.editedText") });
+            return next !== null;
+          }),
+        )}
         library={
           <WidgetLibrary
             onPickWidget={inserting(operations.addWidgetToFocused, "options")}
@@ -441,6 +461,7 @@ export function Builder({
                   // 32 px to margines popupu od krawędzi okna (`PopupHost`: `p-4`).
                   style={frameWidth ? { maxWidth: `min(${frameWidth}px, 100% - 32px)` } : undefined}
                   data-reading={isPost ? "article" : undefined}
+                  data-editor-text={lang}
                 >
                   {/* Readable fallback when the document is empty (no sections yet):
                     every scope gets a scope-specific empty state + StructurePicker
