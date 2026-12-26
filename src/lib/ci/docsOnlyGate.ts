@@ -172,6 +172,14 @@ export function mirrorVerdict(
     : { state: "success" };
 }
 
+/**
+ * Czy dla commitu z samą dokumentacją szukać dowodu z PR-a (to samo drzewo). Tylko przy
+ * czerwonym rodzicu: zielony wystarcza, a trwający rozstrzygnie bramka.
+ */
+export function needsTreeCheck(parent: MirrorVerdict): boolean {
+  return parent.state === "failure";
+}
+
 export interface NeedResult {
   readonly result: string;
 }
