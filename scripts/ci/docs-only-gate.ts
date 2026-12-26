@@ -31,6 +31,7 @@ import {
   classifyPush,
   gateDecision,
   mirrorVerdict,
+  needsTreeCheck,
   parseMode,
   type CiMode,
   type CompareSummary,
@@ -168,21 +169,26 @@ async function classifyMode(): Promise<Classification> {
     before,
     compare: /^[0-9a-f]{40}$/.test(before) ? await compare().catch(() => null) : null,
   });
-  if (docs.docsOnly) {
-    const parent = mirrorVerdict([CI_MIRRORED_CHECK], await parentChecks([CI_MIRRORED_CHECK]));
-    console.log(`Lekka ścieżka - ${docs.reason}; rodzic ${before}: ${parent.state}`);
-    return { mode: "docs", wait: parent.state === "pending" };
-  }
-  console.log(`Nie dokumentacja: ${docs.reason}`);
+  const parent = docs.docsOnly
+    ? mirrorVerdict([CI_MIRRORED_CHECK], await parentChecks([CI_MIRRORED_CHECK]))
+    : null;
+  console.log(
+    parent
+      ? `Dokumentacja - ${docs.reason}; rodzic ${before}: ${parent.state}`
+      : `Nie dokumentacja: ${docs.reason}`,
+  );
+  if (parent && !needsTreeCheck(parent)) return { mode: "docs", wait: parent.state === "pending" };
 
+  // Czerwony rodzic: dokumentacja może sama go naprawiać (plik poza formatem), a wtedy to samo
+  // drzewo przeszło pełne CI na PR-ze. Bez takiego dowodu commit dalej odbija czerwień rodzica.
   const commit = (await github(`/repos/${repository}/git/commits/${head}`)) as {
     tree?: { sha?: string };
   };
   const tree = commit.tree?.sha ?? "";
   const reuse = reuseVerdict(tree, repository, await evidenceRuns(tree));
   if (!reuse.reuse) {
-    console.log(`Drzewo ${tree}: pełne CI - ${reuse.reason}`);
-    return full;
+    console.log(`Drzewo ${tree}: ${parent ? "wynik rodzica" : "pełne CI"} - ${reuse.reason}`);
+    return parent ? { mode: "docs", wait: false } : full;
   }
   console.log(`Drzewo ${tree}: ${EVIDENCE_JOBS.join(", ")} zielone na PR-ze - wynik przejęty.`);
   return { mode: "reuse", wait: false };

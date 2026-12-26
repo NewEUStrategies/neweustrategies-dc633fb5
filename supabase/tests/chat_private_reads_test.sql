@@ -114,10 +114,11 @@ VALUES (pg_temp.c(1), pg_temp.u(3), 'cd000000-0000-0000-0000-0000000000a0', now(
 -- ----------------------------------------------------------------------------
 -- 2. Panel administratora: same liczby
 -- ----------------------------------------------------------------------------
-SELECT pg_temp.send(1, 1, 1, 'poufna wiadomość w kręgu');
-SELECT pg_temp.send(1, 2, 2, 'poufna wiadomość do Bartka');
-SELECT pg_temp.send(2, 2, 3, 'obraźliwa wiadomość Bartka');
-SELECT pg_temp.send(5, 3, 4, 'nieuprzejma wiadomość administratora');
+-- Przygotowanie wypisuje `t`, nie `ok`: pg_prove liczy każdy wiersz `ok` jako test.
+SELECT pg_temp.send(1, 1, 1, 'poufna wiadomość w kręgu') = 'ok';
+SELECT pg_temp.send(1, 2, 2, 'poufna wiadomość do Bartka') = 'ok';
+SELECT pg_temp.send(2, 2, 3, 'obraźliwa wiadomość Bartka') = 'ok';
+SELECT pg_temp.send(5, 3, 4, 'nieuprzejma wiadomość administratora') = 'ok';
 SELECT is((SELECT string_agg(a.attname, ',' ORDER BY a.attnum) FROM pg_proc p, unnest(p.proargnames, p.proargmodes) WITH ORDINALITY a(attname, mode, attnum)
             WHERE p.oid = 'public.admin_list_conversations(integer, integer)'::regprocedure AND a.mode = 't'),
   'id,kind,created_at,last_message_at,message_ttl_seconds,participant_count,message_count,open_reports,total_count', 'lista rozmów nie ma tytułu, podglądu ani osób');
@@ -148,7 +149,7 @@ SELECT is((SELECT concat_ws('|', m.body, m.deleted_at IS NOT NULL, length(m.sear
 SELECT is((SELECT count(*)::integer FROM public.notifications n WHERE to_jsonb(n)::text LIKE '%obraźliwa%'), 0, 'i z powiadomień');
 SELECT is((SELECT string_agg(concat_ws('|', action, actor_id = pg_temp.u(6), entity_id::text = pg_temp.m(3)::text, metadata ? 'report_id', metadata::text LIKE '%obraźliwa%'), ';') FROM public.audit_log WHERE tenant_id = 'cd000000-0000-0000-0000-0000000000a0' AND action LIKE 'chat.%'),
   'chat.message_removed|t|t|t|f', 'w dzienniku zostaje kto, co i na jakiej podstawie, bez treści');
-SELECT pg_temp.remove(6, 3);
+SELECT pg_temp.remove(6, 3) = 'ok';
 SELECT is((SELECT count(*)::integer FROM public.audit_log WHERE tenant_id = 'cd000000-0000-0000-0000-0000000000a0' AND action LIKE 'chat.%'), 1, 'powtórne kliknięcie nie dopisuje drugiego śladu');
 -- Redaktorka zgłasza administratora ze wspólnego kręgu.
 SELECT is(pg_temp.report(6, 4), 'ok', 'zgłoszenie dotyczące administratora');
@@ -177,7 +178,7 @@ INSERT INTO public.integration_endpoints (id, tenant_id, name, url, event_types,
   (pg_temp.m(52), 'cd000000-0000-0000-0000-0000000000a0', 'Wybrane', 'https://obce.example/2', '{message.sent.v1}', true),
   (pg_temp.m(53), 'cd000000-0000-0000-0000-0000000000a0', 'Wyłączone', 'https://obce.example/3', '{message.sent.v1}', false),
   (pg_temp.m(54), 'cd000000-0000-0000-0000-0000000000b0', 'Inny najemca', 'https://obce.example/4', '{message.sent.v1}', true);
-SELECT pg_temp.send(1, 1, 5, 'tajemnica integracji');
+SELECT pg_temp.send(1, 1, 5, 'tajemnica integracji') = 'ok';
 SELECT public.emit_domain_event('cd000000-0000-0000-0000-0000000000a0', 'post', 'x', 'post.published.v1', '{}');
 SELECT is((SELECT string_agg(e.name || ':' || d.event_type || ':' || (d.payload::text LIKE '%tajemnica%'), ' ' ORDER BY e.name) FROM public.integration_deliveries d JOIN public.integration_endpoints e ON e.id = d.endpoint_id
             WHERE e.id IN (pg_temp.m(51), pg_temp.m(52), pg_temp.m(53), pg_temp.m(54))), 'Wszystko:post.published.v1:false Wybrane:message.sent.v1:false',

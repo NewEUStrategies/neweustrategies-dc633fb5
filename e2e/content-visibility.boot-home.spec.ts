@@ -668,6 +668,9 @@ for (const { name, viewport } of VIEWPORTS) {
     const settlePolls = cpuRate > 1 ? 150 : 60;
 
     async function openForAnchor(page: Page): Promise<AnchorTargets> {
+      // Obrazy z dysku: błąd nieistniejącego `fixture.invalid` pokazuje zaślepkę o 34,4 px
+      // wyższą, a pod dławieniem CPU wpadała ona raz przed pomiarem celu, raz po nim.
+      await serveFixtureImages(page);
       await throttleCpu(page, cpuRate);
       await openHome(page);
       const targets = await anchorTargets(page);

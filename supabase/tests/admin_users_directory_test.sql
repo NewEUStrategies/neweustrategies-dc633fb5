@@ -91,7 +91,10 @@ SELECT is(
   (SELECT string_agg(g->>'count', ',') FROM jsonb_array_elements(public.admin_users_directory(p_group_by => 'sub_plan')->'groups') g),
   '1,1,1248', 'grupy planów, na końcu bez subskrypcji');
 
-SELECT is(public.admin_users_directory(p_sort => 'email', p_descending => false)->'rows'->0->>'email', 'osoba1000@lista.test', 'sortowanie po e-mailu rosnąco');
+SELECT is(public.admin_users_directory(p_sort => 'email', p_descending => false)->'rows'->0->>'email',
+  -- Kolejność `osoba1@` i `osoba1000@` zależy od porównywania tekstu w bazie.
+  (SELECT e FROM (SELECT 'osoba' || n || '@lista.test' AS e FROM generate_series(1, 1251) n) x ORDER BY e LIMIT 1),
+  'sortowanie po e-mailu rosnąco');
 SELECT is(public.admin_users_directory(p_sort => 'role', p_descending => true)->'rows'->0->>'group_key', 'all', 'bez grupowania klucz wspólny');
 SELECT throws_ok($$SELECT public.admin_users_directory(p_sort => 'phone')$$, '22023', NULL, 'nieznane sortowanie to błąd');
 

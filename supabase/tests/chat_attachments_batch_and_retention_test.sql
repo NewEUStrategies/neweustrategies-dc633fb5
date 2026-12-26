@@ -210,6 +210,8 @@ INSERT INTO public.chat_attachment_gc_queue (path, reason) VALUES (pg_temp.path(
 SELECT is(pg_temp.insert_as(1, gen_random_uuid(), 'audio', NULL, pg_temp.path(1, 'do-usunięcia.webm'), NULL, 'c1'),
   'chat: invalid attachments', 'plik czekający na usunięcie nie wraca do rozmowy');
 DELETE FROM public.chat_attachment_gc_queue WHERE path = pg_temp.path(1, 'do-usunięcia.webm');
+-- Supabase blokuje usuwanie wprost ze storage; porządki testu włączają je jawnie.
+SELECT set_config('storage.allow_delete_query', 'true', true);
 DELETE FROM storage.objects WHERE name IN (pg_temp.path(1, 'do-usunięcia.webm'), pg_temp.path(1, 'jest.webp'));
 SELECT is(pg_temp.insert_as(2, 'cb000000-0000-0000-0000-0000000000d4', 'text', pg_temp.many(1), pg_temp.path(1, 'a.webp'), 'tekst', 'c1'), 'ok',
   'tekst z dopisanym cudzym plikiem przechodzi jako sam tekst');
