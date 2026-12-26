@@ -159,6 +159,12 @@ function upserted(): Record<string, unknown> {
   return (chain?.argsOf("upsert")?.[0] ?? {}) as Record<string, unknown>;
 }
 
+/** Zapis nowego cyklu potwierdzenia u adresu JUŻ ZNANEGO (bez danych z formularza). */
+function knownAddressUpdate(): Record<string, unknown> {
+  const chain = db.chainsFor(SUBSCRIBERS).find((c) => c.has("update"));
+  return (chain?.argsOf("update")?.[0] ?? {}) as Record<string, unknown>;
+}
+
 /** Treść maila DOI wysłanego przez gateway. */
 function sentMail(): Record<string, unknown> {
   const init = fetchMock.mock.calls[0]?.[1] as { body?: string } | undefined;
@@ -298,41 +304,28 @@ describe("adres już zapisany", () => {
 
     const res = await subscribeToNewsletter({ data: input() });
 
-    expect(res).toEqual({ ok: true, status: "exists" });
+    expect(res).toEqual({ ok: true, status: "pending", emailSent: true });
     expect(db.chainsFor(SUBSCRIBERS).some((c) => c.has("upsert"))).toBe(false);
   });
 
-  it("ponowny zapis istniejącego adresu = zaangażowanie (wygaszanie, I9d-Y1), odpowiedź bez zmian", async () => {
+  it("ponowny zapis cudzego adresu NIE odświeża znacznika aktywności subskrybenta", async () => {
+    // Formularz jest publiczny: obca osoba nie może wstrzymać wygaszania
+    // nieaktywnego subskrybenta, wpisując jego adres.
     db.setResponse(SUBSCRIBERS, (chain) =>
       chain.has("upsert") ? ok(null) : ok({ id: "s-1", status: "subscribed" }),
     );
 
     const res = await subscribeToNewsletter({ data: input() });
 
-    expect(res).toEqual({ ok: true, status: "exists" });
-    const touch = h.rpc.mock.calls.find((c) => c[0] === "newsletter_engagement_touch");
-    expect(touch?.[1]).toEqual({
-      p_tenant: expect.any(String),
-      p_email: input().email.toLowerCase(),
-    });
-  });
-
-  it("awaria znacznika zaangażowania nie psuje formularza", async () => {
-    db.setResponse(SUBSCRIBERS, (chain) =>
-      chain.has("upsert") ? ok(null) : ok({ id: "s-1", status: "subscribed" }),
-    );
-    h.rpc.mockImplementation(async (name: string) =>
-      name === "newsletter_engagement_touch"
-        ? { data: null, error: { message: "touch down" } }
-        : { data: [], error: null },
-    );
-
-    expect(await subscribeToNewsletter({ data: input() })).toEqual({ ok: true, status: "exists" });
+    // Odpowiedź jak dla nowego adresu - nie zdradza obecności na liście.
+    expect(res).toEqual({ ok: true, status: "pending", emailSent: true });
+    expect(h.rpc.mock.calls.some((c) => c[0] === "newsletter_engagement_touch")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("adres `pending` może spróbować ponownie - token się odświeża", async () => {
     db.setResponse(SUBSCRIBERS, (chain) => {
-      if (chain.has("upsert")) return ok(null);
+      if (chain.has("upsert") || chain.has("update")) return ok(null);
       if (chain.argsOf("select")?.[0] === "id, unsubscribe_token") {
         return ok({ id: PENDING_ID, unsubscribe_token: "unsub-tok" });
       }
@@ -342,7 +335,19 @@ describe("adres już zapisany", () => {
     const res = await subscribeToNewsletter({ data: input() });
 
     expect(res).toMatchObject({ ok: true, status: "pending" });
-    expect(upserted().confirmation_token).toEqual(expect.any(String));
+    const cycle = knownAddressUpdate();
+    expect(cycle.confirmation_token).toEqual(expect.any(String));
+    // Dane wpisane przez obcą osobę nie nadpisują zapisanych.
+    expect(Object.keys(cycle).sort()).toEqual([
+      "confirmation_expires_at",
+      "confirmation_token",
+      "confirmed_at",
+      "consents",
+      "ip",
+      "status",
+      "user_agent",
+    ]);
+    expect(db.chainsFor(SUBSCRIBERS).some((c) => c.has("upsert"))).toBe(false);
   });
 });
 
@@ -652,7 +657,7 @@ describe("double opt-in WYŁĄCZONY", () => {
     // Publiczny formularz nie dowodzi, kto włada skrzynką: obca osoba nie może
     // jednym żądaniem ponownie zapisać cudzego adresu ani nadpisać jego danych.
     db.setResponse(SUBSCRIBERS, (chain) => {
-      if (chain.has("upsert")) return ok(null);
+      if (chain.has("upsert") || chain.has("update")) return ok(null);
       if (chain.argsOf("select")?.[0] === "id, unsubscribe_token") {
         return ok({ id: PENDING_ID, unsubscribe_token: "unsub-tok" });
       }
@@ -662,8 +667,10 @@ describe("double opt-in WYŁĄCZONY", () => {
     const res = await subscribeToNewsletter({ data: input() });
 
     expect(res).toMatchObject({ ok: true, status: "pending" });
-    expect(upserted().status).toBe("pending");
-    expect(upserted().confirmation_token).toEqual(expect.any(String));
+    expect(knownAddressUpdate().status).toBe("pending");
+    expect(knownAddressUpdate().confirmation_token).toEqual(expect.any(String));
+    expect(knownAddressUpdate()).not.toHaveProperty("first_name");
+    expect(db.chainsFor(SUBSCRIBERS).some((c) => c.has("upsert"))).toBe(false);
     expect(h.sendTxEmail).not.toHaveBeenCalled();
   });
 
@@ -1291,7 +1298,7 @@ describe("osobne pole pomiaru (I9d-Y2b)", () => {
 
     const res = await subscribeToNewsletter({ data: declared() });
 
-    expect(res).toEqual({ ok: true, status: "exists" });
+    expect(res).toEqual({ ok: true, status: "pending", emailSent: true });
     expect(db.chainsFor(SUBSCRIBERS).some((c) => c.has("upsert"))).toBe(false);
     const update = db.chainsFor(SUBSCRIBERS).find((c) => c.has("update"));
     const next = (update?.argsOf("update")?.[0] as { consents: Record<string, unknown>[] })
@@ -1309,8 +1316,8 @@ describe("osobne pole pomiaru (I9d-Y2b)", () => {
     expect(measurementCalls()).toEqual([
       ["newsletter_measurement_request_signup", { p_subscriber: SUB_ID }],
     ]);
-    // Zaangażowanie dalej liczone jak dotąd.
-    expect(h.rpc.mock.calls.some((c) => c[0] === "newsletter_engagement_touch")).toBe(true);
+    // Publiczny formularz nie odświeża cudzego znacznika aktywności.
+    expect(h.rpc.mock.calls.some((c) => c[0] === "newsletter_engagement_touch")).toBe(false);
   });
 
   it("adres już zapisany: limity nadużyć PRZED zapisem deklaracji (regresje-r1-3) - odmowa bez zapisu i bez prośby", async () => {
@@ -1359,7 +1366,8 @@ describe("osobne pole pomiaru (I9d-Y2b)", () => {
 
     expect(await subscribeToNewsletter({ data: declared() })).toEqual({
       ok: true,
-      status: "exists",
+      status: "pending",
+      emailSent: true,
     });
     expect(measurementCalls()).toHaveLength(0);
   });

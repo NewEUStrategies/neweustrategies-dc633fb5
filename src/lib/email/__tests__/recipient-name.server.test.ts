@@ -154,3 +154,29 @@ describe("słownik imion z panelu admina", () => {
     expect(filter).not.toContain("ANNA");
   });
 });
+
+describe("imię z rejestracji a filtr słownika", () => {
+  // Imię wpisuje dowolna osoba przy zakładaniu konta, a filtr słownika jest
+  // sklejany z tekstu: znak składni filtra dopisywałby własne warunki.
+  it.each(["anna,gender.eq.male", "anna)", "a.b", 'anna"', "anna*", "x,or(gender.eq.female"])(
+    "imię ze składnią filtra (%s) nie trafia do zapytania słownika",
+    async (name) => {
+      db.setResponse("name_dictionary", ok({ gender: "male", vocative_pl: "PODMIENIONE" }));
+
+      const res = await resolveRecipientName(client(), "kto@example.test", name);
+
+      expect(db.chainsFor("name_dictionary")).toHaveLength(0);
+      expect(res.vocativePl).not.toBe("PODMIENIONE");
+      expect(res.gender).toBe("unknown");
+    },
+  );
+
+  it.each(["Anna", "Żaneta", "Jean-Pierre", "D'Arcy"])(
+    "zwykłe imię (%s) nadal pyta słownik",
+    async (name) => {
+      await resolveRecipientName(client(), "kto@example.test", name);
+
+      expect(db.chainsFor("name_dictionary")).toHaveLength(1);
+    },
+  );
+});

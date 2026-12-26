@@ -124,11 +124,15 @@ describe("obudowa", () => {
       getCampaign,
       getCampaignEngagement,
       deleteCampaign,
-      countCampaignAudience,
       sendCampaignTest,
     ]) {
       expect(serverFnMeta(fn)?.middleware).toEqual([{ __mw: "requireStaff" }]);
     }
+    // Liczba odbiorców to dane listy subskrybentów - ta sama rola co odczyt
+    // tabeli (admin/editor); autor jej nie poznaje.
+    expect(serverFnMeta(countCampaignAudience)?.middleware).toEqual([
+      { __mw: "requireAdminEditor" },
+    ]);
     // Zapis kampanii tylko admin/editor (def. 10, hub S1): autor ma
     // podgląd, ale nie zmienia treści ani audiencji tego, co wyjdzie z domeny.
     expect(serverFnMeta(upsertCampaign)?.middleware).toEqual([{ __mw: "requireAdminEditor" }]);

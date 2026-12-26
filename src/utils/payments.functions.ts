@@ -61,10 +61,16 @@ export const getStripeRenewalCharge = createServerFn({ method: "POST" })
 
 /** Zamiana czytelnego identyfikatora ceny (`lookup_key`) na `price_...` u Stripe. */
 export const resolveStripePrice = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .validator((data: { priceId: string; environment: StripeEnv }) =>
     z.object({ priceId: z.string().min(1).max(64), environment: envSchema }).parse(data),
   )
   .handler(async ({ data }) => {
+    // Tylko ceny z oferty: bez tej bramki dowolny tekst szedł do operatora
+    // płatności jako klucz wyszukiwania i uruchamiał kontrolę katalogu.
+    const { catalogEntryByPriceId } = await import("@/lib/billing/catalog");
+    if (!catalogEntryByPriceId(data.priceId)) throw new Error("price_not_found");
+
     // Restart integracji (nowe konto operatora, rotacja klucza) unieważnia
     // wewnętrzne identyfikatory cen. Sprawdzenie odcisku jest tanie
     // (debounce w izolacie), a pozwala odtworzyć katalog zanim ktoś kliknie
