@@ -48,7 +48,8 @@ INSERT INTO funkcja_roli VALUES
   ('can_publish_content'), ('can_manage_profile_verification');
 -- Funkcje, które same porównują najemcę obiektu z najemcą sesji.
 CREATE TEMP TABLE funkcja_z_najemca (nazwa text PRIMARY KEY) ON COMMIT DROP;
-INSERT INTO funkcja_z_najemca VALUES ('can_edit_post'), ('can_set_content_access');
+INSERT INTO funkcja_z_najemca VALUES
+  ('can_edit_post'), ('can_set_content_access'), ('can_edit_seo_targets');
 
 -- ── Rozbiór warunku ──────────────────────────────────────────────────────────
 -- Podział po słowie kluczowym na najwyższym poziomie: poza nawiasami i napisami.
