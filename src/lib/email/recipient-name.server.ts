@@ -16,6 +16,11 @@ function pickFirstToken(value?: string | null): string | null {
   return token.length > 1 ? token : null;
 }
 
+/** Imię, które wolno wstawić do filtra słownika: same litery, łącznik, apostrof. */
+export function isDictionaryName(value: string): boolean {
+  return /^[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*$/u.test(value) && value.length <= 60;
+}
+
 /**
  * Ustala imię odbiorcy maila:
  * 1. metadane użytkownika (auth),
@@ -45,12 +50,18 @@ export async function resolveRecipientName(
   if (!firstName) return EMPTY;
 
   const normalized = firstName.toLocaleLowerCase("pl-PL");
-  const { data: dict } = await supabase
-    .from("name_dictionary")
-    .select("gender, vocative_pl")
-    .or(`name_normalized.eq.${normalized},key.eq.${normalized}`)
-    .limit(1)
-    .maybeSingle();
+  // Imię z rejestracji wpisuje dowolna osoba, a `.or()` skleja filtr z tekstu:
+  // przecinek, kropka czy nawias dopisywały własne warunki do zapytania. Do
+  // słownika idzie więc wyłącznie imię z liter (z łącznikiem lub apostrofem);
+  // wszystko inne zostaje bez odmiany ze słownika.
+  const { data: dict } = isDictionaryName(normalized)
+    ? await supabase
+        .from("name_dictionary")
+        .select("gender, vocative_pl")
+        .or(`name_normalized.eq.${normalized},key.eq.${normalized}`)
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
 
   if (dict?.gender === "male" || dict?.gender === "female") gender = dict.gender;
 

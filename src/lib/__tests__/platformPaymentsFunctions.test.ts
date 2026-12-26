@@ -258,19 +258,30 @@ describe("renewal charge for the profile card", () => {
 });
 
 describe("catalog resolution", () => {
-  it("allows anonymous price lookup, synchronizes first and returns the resolved provider id", async () => {
-    expect(serverFnMiddlewareNames(payments.resolveStripePrice)).toEqual([]);
+  it("requires sign-in, synchronizes first and returns the resolved provider id of an offered price", async () => {
+    expect(serverFnMiddlewareNames(payments.resolveStripePrice)).toEqual(["requireSupabaseAuth"]);
     expect(asServerFn(payments.resolveStripePrice).method).toBe("GET");
+    h.catalog.mockReturnValue({ priceId: "lookup_key" });
     expect(await invoke("resolveStripePrice", { priceId: "lookup_key", environment: "live" })).toBe(
       "price_resolved",
     );
+    expect(h.catalog).toHaveBeenCalledWith("lookup_key");
     expect(h.syncCatalog).toHaveBeenCalledWith("live");
     expect(h.resolvePrice).toHaveBeenCalledWith("live", "lookup_key");
     expect(h.syncCatalog.mock.invocationCallOrder[0]).toBeLessThan(
       h.resolvePrice.mock.invocationCallOrder[0],
     );
   });
+  it("a price outside the offer never reaches the catalog sync or the payment provider", async () => {
+    h.catalog.mockReturnValue(null);
+    await expect(
+      invoke("resolveStripePrice", { priceId: "price_someone_else", environment: "live" }),
+    ).rejects.toThrow("price_not_found");
+    expect(h.syncCatalog).not.toHaveBeenCalled();
+    expect(h.resolvePrice).not.toHaveBeenCalled();
+  });
   it("attempts resolution after a logged catalog sync failure, and rejects a missing price", async () => {
+    h.catalog.mockReturnValue({ priceId: "missing" });
     h.syncCatalog.mockRejectedValue(new Error("sync offline"));
     h.resolvePrice.mockResolvedValue(null);
     await expect(

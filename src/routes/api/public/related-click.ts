@@ -177,10 +177,23 @@ export const Route = createFileRoute("/api/public/related-click")({
         // kluczu głównym `posts`, a nie - jak dotąd - nieindeksowane zliczanie
         // całej tabeli klików. Odczyt wpisu DOCELOWEGO zostaje za limiterem,
         // więc żądanie odrzucone limitem nadal kosztuje dokładnie jeden odczyt.
+        // Oba wpisy muszą być OPUBLIKOWANE i należeć do serwisu, pod którego
+        // adresem przyszło żądanie: bez tego obca osoba dopisywała kliknięcia
+        // do rekomendacji innego serwisu albo do wpisów ukrytych.
+        const [{ resolveTenantIdForHost }, { currentTenantHost }] = await Promise.all([
+          import("@/lib/server/tenant.server"),
+          import("@/lib/http/requestHost"),
+        ]);
+        const hostTenantId = await resolveTenantIdForHost(await currentTenantHost());
+        if (!hostTenantId) return new Response("Source not found", { status: 404 });
+
         const { data: srcPost, error: srcErr } = await supabaseAdmin
           .from("posts")
           .select("tenant_id")
           .eq("id", parsed.data.sourcePostId)
+          .eq("tenant_id", hostTenantId)
+          .eq("status", "published")
+          .is("deleted_at", null)
           .maybeSingle();
         if (srcErr || !srcPost) return new Response("Source not found", { status: 404 });
 
@@ -203,6 +216,9 @@ export const Route = createFileRoute("/api/public/related-click")({
           .from("posts")
           .select("tenant_id")
           .eq("id", parsed.data.targetPostId)
+          .eq("tenant_id", hostTenantId)
+          .eq("status", "published")
+          .is("deleted_at", null)
           .maybeSingle();
         if (tgtErr || !tgtPost) return new Response("Target not found", { status: 404 });
         if (tgtPost.tenant_id !== srcPost.tenant_id) {

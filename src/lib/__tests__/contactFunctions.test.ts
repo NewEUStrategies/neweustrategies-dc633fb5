@@ -1273,6 +1273,14 @@ describe("formularz kontaktowy - CRM", () => {
     expect(chain.argsOf("in")).toEqual(["source_type", ["manual", "contact_form", "newsletter"]]);
   });
 
+  it("zgłoszenie rekrutacyjne z adresem ISTNIEJĄCEGO kontaktu nie zmienia jego klasyfikacji", async () => {
+    // Formularz jest publiczny: cudzy adres nie przestawi karty na `careers`.
+    planHappyPath();
+    db().setResponse("crm_leads", ok({ id: IDS.lead }));
+    await submit({ formId: CAREERS_FORM_ID });
+    expect(careersStamps()).toEqual([]);
+  });
+
   it("zwykły formularz NIE stempluje kontaktu", async () => {
     planHappyPath();
     await submit({ formId: "widget-1" });
@@ -1299,7 +1307,9 @@ describe("formularz kontaktowy - CRM", () => {
 
   it("awaria stempla rekrutacyjnego jest logowana, a nie podnoszona", async () => {
     planHappyPath();
-    db().setResponse("crm_leads", fail("update denied"));
+    db().setResponse("crm_leads", (chain) =>
+      chain.has("update") ? fail("update denied") : ok(null),
+    );
     await expect(submit({ formId: CAREERS_FORM_ID })).resolves.toEqual(
       expect.objectContaining({ ok: true }),
     );
@@ -1795,7 +1805,7 @@ describe("formularz kontaktowy - newsletter i double opt-in", () => {
     planHappyPath();
     planNewsletter({ existing: { id: "sub-1", status: "subscribed" } });
     const result = await submit({ newsletterOptIn: true });
-    expect(result.emails.newsletter).toEqual({ ok: true, status: "exists" });
+    expect(result.emails.newsletter).toEqual({ ok: true, status: "pending" });
     expect(
       db()
         .chainsFor("newsletter_subscribers")
@@ -1854,7 +1864,17 @@ describe("formularz kontaktowy - newsletter i double opt-in", () => {
     planHappyPath();
     planNewsletter({ existing: { id: "sub-1", status: "pending" } });
     const result = await submit({ newsletterOptIn: true });
-    expect(fieldOf(subscriberRow(), "status")).toBe("pending");
+    // Adres już znany dostaje wyłącznie nowy cykl potwierdzenia - dane wpisane
+    // w publicznym formularzu nie nadpisują zapisanych.
+    const cycle = chainWith("newsletter_subscribers", "update").argsOf("update")?.[0];
+    expect(fieldOf(cycle, "status")).toBe("pending");
+    expect(typeof fieldOf(cycle, "confirmation_token")).toBe("string");
+    expect(fieldOf(cycle, "display_name")).toBeUndefined();
+    expect(
+      db()
+        .chainsFor("newsletter_subscribers")
+        .some((chain) => chain.has("upsert")),
+    ).toBe(false);
     expect(result.emails.newsletter).toEqual({ ok: true, status: "pending" });
   });
 
@@ -2149,7 +2169,7 @@ describe("formularz kontaktowy - osobne pole pomiaru (I9d-Y2b)", () => {
     });
     const result = await submit(withDeclaration());
 
-    expect(result.emails.newsletter).toEqual({ ok: true, status: "exists" });
+    expect(result.emails.newsletter).toEqual({ ok: true, status: "pending" });
     expect(
       db()
         .chainsFor("newsletter_subscribers")

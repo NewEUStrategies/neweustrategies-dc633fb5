@@ -620,7 +620,9 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       // hand"). Guarded by `.in(...)`: a paying subscriber or club member who
       // applies for a job keeps the stronger classification, and the whole
       // decision is one atomic UPDATE rather than a read-then-write race.
-      if (isCareersForm && typeof leadId === "string") {
+      // Tylko kontakt założony tym zgłoszeniem: formularz jest publiczny, więc
+      // cudzy adres nie może przestawić klasyfikacji istniejącej karty.
+      if (isCareersForm && !leadExisted && typeof leadId === "string") {
         const { error: stampErr } = await supabaseAdmin
           .from("crm_leads")
           .update({ source_type: "careers" })
@@ -806,7 +808,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
         .eq("tenant_id", inserted.tenant_id)
         .maybeSingle();
 
-      const doiEnabled =
+      const doiConfigured =
         (nls?.double_opt_in ?? true) !== false &&
         (settings?.newsletter_double_optin ?? true) !== false;
 
@@ -833,28 +835,47 @@ export const submitContactMessage = createServerFn({ method: "POST" })
             "contact",
           );
         }
-        doiResult = { ok: true, status: "exists" };
-      } else if (doiEnabled) {
+        // Wynik jak dla nowego adresu - formularz nie zdradza, kto jest na liście.
+        doiResult = { ok: true, status: doiConfigured ? "pending" : "subscribed" };
+      } else if (doiConfigured || existing) {
+        // Adres JUŻ ZNANY (oczekujący albo wypisany) wraca na listę wyłącznie
+        // po kliknięciu linku z e-maila, także przy wyłączonym double opt-in,
+        // i dostaje tylko nowy cykl potwierdzenia ze zgodami tego żądania:
+        // formularz jest publiczny, więc obcy nie nadpisze jego danych.
         const token = hexToken(32);
         const expires = new Date(Date.now() + DOI_TTL_MS).toISOString();
-        const { data: pending, error: upErr } = await supabaseAdmin
-          .from("newsletter_subscribers")
-          .upsert(
-            {
-              email: subscriberEmail,
-              display_name: data.name,
-              tenant_id: inserted.tenant_id,
-              language: data.lang,
-              status: "pending",
-              source: "contact-form",
-              confirmation_token: token,
-              confirmation_expires_at: expires,
-              consents: newsletterConsents,
-            },
-            { onConflict: "tenant_id,email" },
-          )
-          .select("id")
-          .single();
+        const { data: pending, error: upErr } = existing
+          ? await supabaseAdmin
+              .from("newsletter_subscribers")
+              .update({
+                status: "pending",
+                confirmed_at: null,
+                confirmation_token: token,
+                confirmation_expires_at: expires,
+                consents: newsletterConsents,
+              })
+              .eq("id", existing.id)
+              .eq("tenant_id", inserted.tenant_id)
+              .select("id")
+              .single()
+          : await supabaseAdmin
+              .from("newsletter_subscribers")
+              .upsert(
+                {
+                  email: subscriberEmail,
+                  display_name: data.name,
+                  tenant_id: inserted.tenant_id,
+                  language: data.lang,
+                  status: "pending",
+                  source: "contact-form",
+                  confirmation_token: token,
+                  confirmation_expires_at: expires,
+                  consents: newsletterConsents,
+                },
+                { onConflict: "tenant_id,email" },
+              )
+              .select("id")
+              .single();
 
         if (upErr) {
           doiResult = { ok: false, error: upErr.message };

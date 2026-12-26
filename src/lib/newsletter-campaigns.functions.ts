@@ -834,8 +834,10 @@ export const deleteCampaign = createServerFn({ method: "POST" })
 // ----------------------------------------------------------------------------
 // AUDIENCE COUNT
 // ----------------------------------------------------------------------------
+// Liczba odbiorców to dane listy subskrybentów: ta sama rola co odczyt tabeli
+// (administrator i redaktor), autor jej nie widzi.
 export const countCampaignAudience = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((data: unknown) => AudienceFilter.parse(data))
   .handler(async ({ data, context }): Promise<{ count: number }> => {
     const tenantId = await getTenantId(context);

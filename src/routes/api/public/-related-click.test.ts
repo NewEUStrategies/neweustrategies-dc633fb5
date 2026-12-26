@@ -46,7 +46,7 @@ const h = vi.hoisted(() => {
   const state = {
     /** Wiersze już zapisane - atrapa FILTRUJE po nich naprawdę. */
     clicks: [] as { tenant_id: string; viewer_hash: string; clicked_at: string }[],
-    posts: new Map<string, { tenant_id: string }>(),
+    posts: new Map<string, { tenant_id: string; status?: string }>(),
     inserted: [] as Record<string, unknown>[],
     insertError: null as { message: string } | null,
     /** Awaria licznika limitera - PostgREST oddaje wtedy `count: null`. */
@@ -78,6 +78,10 @@ const h = vi.hoisted(() => {
       filters.set(column, value);
       return self();
     };
+    builder.is = (column: string, value: unknown) => {
+      filters.set(`is:${column}`, value);
+      return self();
+    };
     builder.gte = (column: string, value: unknown) => {
       filters.set(`gte:${column}`, value);
       return self();
@@ -85,7 +89,15 @@ const h = vi.hoisted(() => {
     builder.maybeSingle = async () => {
       const id = String(filters.get("id") ?? "");
       const row = state.posts.get(id);
-      return { data: row ?? null, error: null };
+      // Atrapa stosuje te same filtry co trasa: serwis z adresu żądania,
+      // wpis opublikowany i nieusunięty. Bez nich wiersza nie ma.
+      const visible =
+        row !== undefined &&
+        filters.get("tenant_id") === row.tenant_id &&
+        filters.get("status") === "published" &&
+        filters.get("is:deleted_at") === null &&
+        (row.status ?? "published") === "published";
+      return { data: visible ? row : null, error: null };
     };
     builder.insert = async (row: Record<string, unknown>) => {
       state.inserted.push(row);
@@ -125,6 +137,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: h.from },
 }));
 vi.mock("@/lib/server/tenant.server", () => ({
+  // Serwis z adresu żądania - trasa przyjmuje tylko jego wpisy.
+  resolveTenantIdForHost: async () => "tenant-1",
   // Katalog tenantów jest bramką preflightu: Origin odbijamy wyłącznie dla
   // domen w nim zarejestrowanych (mikrosite'y stoją na własnych domenach).
   getTenantDirectory: async () => ({
@@ -383,10 +397,32 @@ describe("izolacja najemcy", () => {
 
     const res = await post(body());
 
-    expect(res.status).toBe(400);
-    expect(await res.text()).toBe("Cross-tenant blocked");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe("Target not found");
     expect(h.state.inserted).toHaveLength(0);
   });
+
+  it("wpis ŹRÓDŁOWY innego serwisu niż adres żądania nie dostaje kliknięcia", async () => {
+    h.state.posts.set(SOURCE_ID, { tenant_id: "tenant-OBCY" });
+    h.state.posts.set(TARGET_ID, { tenant_id: "tenant-OBCY" });
+
+    const res = await post(body());
+
+    expect(res.status).toBe(404);
+    expect(h.state.inserted).toHaveLength(0);
+  });
+
+  it.each(["draft", "scheduled"])(
+    "wpis nieopublikowany (%s) nie dostaje kliknięcia",
+    async (status) => {
+      h.state.posts.set(SOURCE_ID, { tenant_id: TENANT_ZRODLA, status });
+
+      const res = await post(body());
+
+      expect(res.status).toBe(404);
+      expect(h.state.inserted).toHaveLength(0);
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
