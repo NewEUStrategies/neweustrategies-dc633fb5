@@ -229,7 +229,7 @@ it("lista workflow z sekretem rozliczeń obejmuje scheduler i nocną sondę", ()
   expect(holders).toEqual(expect.arrayContaining(["billing-nightly.yml", "scheduler.yml"]));
 });
 
-describe("scheduler.yml - dobowy przebieg rozliczeń jedzie własnym sekretem (PAY-17a)", () => {
+describe("scheduler.yml - zakres rozliczeń jedzie własnym sekretem (PAY-17a)", () => {
   const lines = readFileSync(".github/workflows/scheduler.yml", "utf8").split("\n");
   const steps = stepsOf(lines);
 

@@ -4,14 +4,13 @@
 // kroków (audyt ED14).
 //
 // JAKIE RYZYKO PILNUJE TEN PLIK.
-//   1. `scheduler.yml` bez sekretów kończył KAŻDY przebieg zielono
-//      z ostrzeżeniem: repo deklarowało drugą linię doręczeń, której
-//      produkcja nie miała. Teraz brak konfiguracji bez jawnej decyzji
-//      (`vars.SCHEDULER_BACKUP=off`) jest czerwony raz na dobę, a przebiegi
-//      5-minutowe tylko ostrzegają.
-//   2. `billing-nightly.yml` padał na dwóch pierwszych kluczach; po ich
-//      dodaniu padłby dopiero następnej nocy, na trzech sekretach kroku
-//      weryfikacji. Kontrola wstępna wypisuje komplet jednym błędem.
+//   1. `scheduler.yml` bez sekretów kończył KAŻDY przebieg zielono z ostrzeżeniem,
+//      choć nie wykonał żadnego ticku. Teraz brak konfiguracji jest czerwony.
+//   2. `billing-nightly.yml` padał na dwóch pierwszych kluczach; po ich dodaniu
+//      padłby dopiero następnym razem, na trzech sekretach kroku weryfikacji.
+//      Kontrola wstępna wypisuje komplet jednym błędem.
+//   3. Harmonogram bez konfiguracji zużywa minuty i świeci na czerwono, niczego nie
+//      robiąc - oba workflow uruchamia się ręcznie (decyzja właściciela, 2026-12-26).
 //
 // Skrypty `run: |` są wycinane z YAML i uruchamiane bashem tak jak na
 // runnerze (`bash --noprofile --norc -eo pipefail`), z plikami
@@ -83,158 +82,57 @@ function execute(script: string, env: Record<string, string>): StepRun {
   };
 }
 
-describe("scheduler.yml - druga linia doręczeń jawnie skonfigurowana albo jawnie wyłączona", () => {
+describe.each(["scheduler.yml", "billing-nightly.yml"])("%s - tylko ręcznie", (name) => {
+  it("nie ma harmonogramu ani innego wyzwalacza niż workflow_dispatch", () => {
+    const workflow = readFileSync(`.github/workflows/${name}`, "utf8");
+    const triggers = /\non:\n([\s\S]*?)\n(?=\S)/.exec(workflow)?.[1] ?? "";
+    expect([...triggers.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1])).toEqual([
+      "workflow_dispatch",
+    ]);
+  });
+});
+
+describe("scheduler.yml - ręczny tick bez konfiguracji jest czerwony", () => {
   const workflow = readFileSync(".github/workflows/scheduler.yml", "utf8");
+  const plan = runScript(workflow, "Ustal zakres ticku");
   const configCheck = runScript(workflow, "Sprawdź konfigurację");
-  const audit = runScript(workflow, "Audyt drugiej linii doręczeń");
-  const community = {
-    EVENT: "schedule",
+  const complete = {
     ENDPOINT: "/api/public/community-cron",
     BASE_URL: "https://example.test",
     HAS_COMMUNITY_SECRET: "true",
     HAS_BILLING_SECRET: "true",
   };
 
-  it("wpis 5-minutowy omija pełną godzinę, a wpis dobowy jest tym, który rozpoznają plan i audyt", () => {
-    const crons = [...workflow.matchAll(/- cron: "([^"]+)"/g)].map((match) => match[1]!);
-    expect(crons).toHaveLength(2);
-    const minutes = crons[0]!.split(" ")[0]!.split(",").map(Number);
-    expect(minutes).toHaveLength(12);
-    expect(minutes).not.toContain(0);
-    minutes.slice(1).forEach((minute, index) => expect(minute - minutes[index]!).toBe(5));
-
-    const daily = crons[1]!;
-    expect(stepLines(workflow, "Ustal zakres ticku").join("\n")).toContain(
-      `"$SCHEDULE" = "${daily}"`,
+  it("zakres `billing` idzie do billing-cron, pozostałe do community-cron", () => {
+    expect(execute(plan, { INPUT_JOB: "billing", INPUT_TICKS: "1" }).output).toBe(
+      "job=all\nticks=1\nendpoint=/api/public/billing-cron\n",
     );
-    expect(stepLines(workflow, "Audyt drugiej linii doręczeń").join("\n")).toContain(
-      `if: \${{ !cancelled() && github.event.schedule == '${daily}' }}`,
+    expect(execute(plan, { INPUT_JOB: "push", INPUT_TICKS: "3" }).output).toBe(
+      "job=push\nticks=3\nendpoint=/api/public/community-cron\n",
+    );
+    expect(execute(plan, {}).output).toBe(
+      "job=all\nticks=1\nendpoint=/api/public/community-cron\n",
     );
   });
 
-  it("nagłówek nie obiecuje drenażu co 5 minut i dokumentuje wyłącznik", () => {
-    const header = workflow
-      .split("\n")
-      .filter((line) => line.startsWith("#"))
-      .join("\n");
-    expect(header).toContain("variables.SCHEDULER_BACKUP");
-    expect(header).toContain("best-effort");
-    expect(header).toContain("NIE jest drenaż co");
+  it("komplet dla zakresu: zielono", () => {
+    expect(execute(configCheck, complete).status).toBe(0);
+    expect(execute(configCheck, { ...complete, HAS_BILLING_SECRET: "false" }).status).toBe(0);
   });
 
-  it("przebieg 5-minutowy bez sekretu: pominięte ticki i ostrzeżenie z podpowiedzią decyzji, bez czerwieni", () => {
-    const run = execute(configCheck, { ...community, HAS_COMMUNITY_SECRET: "false" });
-    expect(run.status).toBe(0);
-    expect(run.output).toContain("configured=false");
-    expect(run.stdout).toMatch(
-      /::warning title=Scheduler nieskonfigurowany::.*COMMUNITY_CRON_SECRET/,
-    );
-    expect(run.stdout).toContain("vars.SCHEDULER_BACKUP=off");
-  });
-
-  it("wyłącznik `off` + przebieg z harmonogramu: ticki pominięte bez ostrzeżenia", () => {
-    // Krok dostaje wyzwalacz tą samą zmienną co „Ustal zakres ticku".
-    expect(stepLines(workflow, "Sprawdź konfigurację").join("\n")).toContain(
-      "EVENT: ${{ github.event_name }}",
-    );
-    const run = execute(configCheck, {
-      ...community,
-      HAS_COMMUNITY_SECRET: "false",
-      BACKUP_MODE: "off",
-    });
-    expect(run.status).toBe(0);
-    expect(run.output).toContain("configured=false");
-    expect(run.stdout).not.toContain("::warning");
-  });
-
-  // Ręczne wypchnięcie (RUNBOOK_HUB_PRZYCHOD_LEJEK, WDROZENIE_PLATNOSCI_AUDYT_PAY)
-  // to jawne polecenie operatora - wyłącznik go nie wycisza.
-  it("wyłącznik `off` + workflow_dispatch z kompletem: ticki biegną", () => {
-    const run = execute(configCheck, {
-      ...community,
-      EVENT: "workflow_dispatch",
-      ENDPOINT: "/api/public/billing-cron",
-      BACKUP_MODE: "off",
-    });
-    expect(run.status).toBe(0);
-    expect(run.output).toContain("configured=true");
-  });
-
-  it("wyłącznik `off` + workflow_dispatch bez sekretu: pominięte ticki i zwykłe ostrzeżenie", () => {
-    const run = execute(configCheck, {
-      ...community,
-      EVENT: "workflow_dispatch",
-      HAS_COMMUNITY_SECRET: "false",
-      BACKUP_MODE: "off",
-    });
-    expect(run.status).toBe(0);
-    expect(run.output).toContain("configured=false");
-    expect(run.stdout).toMatch(
-      /::warning title=Scheduler nieskonfigurowany::.*COMMUNITY_CRON_SECRET/,
-    );
-    // Decyzja jest już zapisana - ostrzeżenie nie każe jej zapisać ponownie.
-    expect(run.stdout).not.toContain("vars.SCHEDULER_BACKUP=off");
-  });
-
-  it("komplet dla zakresu: ticki biegną", () => {
-    const run = execute(configCheck, community);
-    expect(run.status).toBe(0);
-    expect(run.output).toContain("configured=true");
-  });
-
-  it("audyt dobowy: brak konfiguracji bez decyzji = czerwony przebieg z pełną listą braków", () => {
-    const run = execute(audit, {
-      BASE_URL: "",
-      HAS_COMMUNITY_SECRET: "false",
-      HAS_BILLING_SECRET: "false",
-    });
+  it.each([
+    ["brak adresu", { BASE_URL: "" }, "COMMUNITY_CRON_SECRET"],
+    ["brak sekretu społeczności", { HAS_COMMUNITY_SECRET: "false" }, "COMMUNITY_CRON_SECRET"],
+    [
+      "brak sekretu rozliczeń",
+      { ENDPOINT: "/api/public/billing-cron", HAS_BILLING_SECRET: "false" },
+      "BILLING_CRON_SECRET",
+    ],
+  ])("%s: błąd z nazwą braku", (_label, missing, secret) => {
+    const run = execute(configCheck, { ...complete, ...missing });
     expect(run.status).toBe(1);
-    expect(run.stdout).toMatch(
-      /::error title=Druga linia doręczeń nie istnieje::Brak: variables\.APP_BASE_URL secrets\.COMMUNITY_CRON_SECRET secrets\.BILLING_CRON_SECRET\./,
-    );
-    expect(run.summary).toContain("NIESKONFIGUROWANA");
-  });
-
-  it("audyt dobowy: sprawdza KOMPLET - sam brak sekretu rozliczeń też jest czerwony", () => {
-    const run = execute(audit, {
-      BASE_URL: "https://example.test",
-      HAS_COMMUNITY_SECRET: "true",
-      HAS_BILLING_SECRET: "false",
-    });
-    expect(run.status).toBe(1);
-    expect(run.stdout).toContain("Brak: secrets.BILLING_CRON_SECRET.");
-    expect(run.stdout).not.toContain("COMMUNITY_CRON_SECRET");
-  });
-
-  it("audyt dobowy: jawne wyłączenie to adnotacja, nie błąd; komplet to zieleń", () => {
-    const off = execute(audit, {
-      BACKUP_MODE: "off",
-      BASE_URL: "",
-      HAS_COMMUNITY_SECRET: "false",
-      HAS_BILLING_SECRET: "false",
-    });
-    expect(off.status).toBe(0);
-    expect(off.stdout).toContain("::notice title=Druga linia doręczeń wyłączona::");
-    expect(off.summary).toContain("wyłączona decyzją");
-
-    const ok = execute(audit, community);
-    expect(ok.status).toBe(0);
-    expect(ok.stdout).not.toContain("::error");
-    expect(ok.summary).toContain("skonfigurowana");
-  });
-
-  it("audyt widzi wyłącznie obecność sekretów, nie ich wartości", () => {
-    const step = stepLines(workflow, "Audyt drugiej linii doręczeń").join("\n");
-    // Każde odwołanie do `secrets` w `${{ }}` (kropka w dowolnej pisowni,
-    // `secrets['X']`, `toJSON(secrets)`) poza kontrolą obecności `!= ''`.
-    const values = [...step.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].filter(([, expression]) =>
-      [...expression!.matchAll(/\bsecrets\b(?:\s*\.\s*[A-Z0-9_]+\b(\s*!=\s*'')?)?/gi)].some(
-        ([, presence]) => presence === undefined,
-      ),
-    );
-    expect(values).toEqual([]);
-    expect(step).toContain("HAS_COMMUNITY_SECRET: ${{ secrets.COMMUNITY_CRON_SECRET != '' }}");
-    expect(step).toContain("HAS_BILLING_SECRET: ${{ secrets.BILLING_CRON_SECRET != '' }}");
+    expect(run.stdout).toContain("::error title=Scheduler nieskonfigurowany::");
+    expect(run.stdout).toContain(`variables.APP_BASE_URL oraz secrets.${secret}`);
   });
 });
 
@@ -340,33 +238,26 @@ describe("billing-nightly.yml - kontrola wstępna wypisuje komplet brakujących 
   const present = (names: readonly string[]): Record<string, string> =>
     Object.fromEntries(ALL.map((name) => [`HAS_${name}`, String(names.includes(name))]));
 
-  it("przebieg z harmonogramu bez sekretów: jeden błąd z PIĘCIOMA nazwami", () => {
-    const run = execute(preflight, { PROBE_REQUIRE_CONFIG: "true", ...present([]) });
+  it("przebieg bez sekretów: jeden błąd z PIĘCIOMA nazwami", () => {
+    const run = execute(preflight, present([]));
     expect(run.status).toBe(1);
     expect(run.stdout).toContain(
       `::error title=Sonda rozliczeń nieskonfigurowana::Brak sekretów repozytorium: ${ALL.join(" ")}.`,
     );
-    expect(run.stdout).toContain("vars.BILLING_PROBE_DISABLED=1");
   });
 
   it("dwa klucze operatora dodane: błąd od razu wskazuje trzy sekrety kroku weryfikacji", () => {
-    const run = execute(preflight, {
-      PROBE_REQUIRE_CONFIG: "true",
-      ...present(["STRIPE_SANDBOX_API_KEY", "LOVABLE_API_KEY"]),
-    });
+    const run = execute(preflight, present(["STRIPE_SANDBOX_API_KEY", "LOVABLE_API_KEY"]));
     expect(run.status).toBe(1);
     expect(run.stdout).toContain(
       "Brak sekretów repozytorium: PROBE_SUPABASE_URL PROBE_SUPABASE_PUBLISHABLE_KEY BILLING_PROBE_TOKEN.",
     );
   });
 
-  it("komplet: zielono; przebieg ręczny bez sekretów: ostrzeżenie, nie błąd", () => {
-    const complete = execute(preflight, { PROBE_REQUIRE_CONFIG: "true", ...present(ALL) });
+  it("komplet: zielono, a sonda zawsze działa w trybie ścisłym", () => {
+    const complete = execute(preflight, present(ALL));
     expect(complete.status).toBe(0);
     expect(complete.summary).toContain("konfiguracja kompletna");
-
-    const manual = execute(preflight, { PROBE_REQUIRE_CONFIG: "false", ...present([]) });
-    expect(manual.status).toBe(0);
-    expect(manual.stdout).toContain("::warning title=Sonda rozliczeń nieskonfigurowana::");
+    expect(workflow).toContain('PROBE_REQUIRE_CONFIG: "true"');
   });
 });

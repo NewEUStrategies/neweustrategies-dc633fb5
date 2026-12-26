@@ -213,7 +213,8 @@ counted (owner decisions of 2026-12-25). Triggers differ per workflow:
 | `szybka-kontrola.yml` (Szybka kontrola)                           | every push to a PR that is not a draft; never reports a required status   |
 | `ci.yml` (CI, with E2E)                                           | a PR labelled `pelne-ci`, every commit on `main`, manual                  |
 | `lighthouse.yml`, `first-visit.yml`, `cms-widget-performance.yml` | weekly on `main`, only when it changed since the last measurement; manual |
-| `scheduler.yml`, `billing-nightly.yml`, `release-governance.yml`  | their own schedules (header of each file), manual                         |
+| `scheduler.yml`, `billing-nightly.yml`                            | manual only                                                               |
+| `psi.yml`, `structured-data.yml`                                  | daily, manual                                                             |
 
 A draft PR runs nothing. The label `pelne-ci` is added once, when the PR is ready
 to merge; a later push cancels the run, removes the label and leaves the new
@@ -1019,10 +1020,8 @@ NIEODRÓŻNIALNA od pustej kolejki. Migracja `20260731110000` (plus pojednanie
 
 - **Jeden dyspozytor, trzy wejścia.** `runJobsTick` (pg_cron → `/jobs-tick`, co
   minutę - ścieżka podstawowa), `/api/public/community-cron` (pg_cron co 5 min +
-  scheduler repo `.github/workflows/scheduler.yml` - wpis co 5 min = 4 ticki po
-  60 s, ale harmonogram GitHub jest best-effort: pomiar 2026-10-17 dał około 10
-  przebiegów na dobę, a bez sekretów ticki są pomijane i dobowy audyt jest
-  czerwony) i przycisk „Uruchom tick teraz" w panelu. Claimy są atomowe
+  ręczny `.github/workflows/scheduler.yml`; jego harmonogram usunięto
+  2026-12-26, bo bez sekretów nie wykonał żadnego ticku) i przycisk „Uruchom tick teraz" w panelu. Claimy są atomowe
   (`FOR UPDATE SKIP LOCKED`), więc ścieżki mogą biec równolegle bez duplikatów
   doręczeń.
 - **Siatka społeczności w bazie (`20260731210000`).** Audyt „Scheduler push +

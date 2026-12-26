@@ -1,10 +1,9 @@
 // Endpoint harmonogramu kanałów społeczności (push, digesty, przypomnienia).
 //
-// To ścieżka NIEZALEŻNA OD BAZY: woła ją scheduler repo
-// (.github/workflows/scheduler.yml co 5 minut, minutowa pętla w środku) oraz
-// dowolny zewnętrzny cron. Ścieżką podstawową jest pg_cron -> /jobs-tick (co
-// minutę), ale ta uruchamia się sama z sekretu w repo i - co ważniejsze -
-// UZBRAJA ścieżkę podstawową: pierwszy tick przekazuje bazie publiczny origin
+// Woła ją pg_cron co 5 minut, ręczny workflow repo
+// (.github/workflows/scheduler.yml) oraz dowolny zewnętrzny cron. Ścieżką
+// podstawową jest pg_cron -> /jobs-tick (co minutę). Tick z zewnątrz działa także
+// bez pg_cron i UZBRAJA ścieżkę podstawową: przekazuje bazie publiczny origin
 // aplikacji (arm_job_runner), więc pg_cron przestaje tykać w próżnię.
 //
 // Cała idempotencja i okna czasowe żyją w Postgresie (claim SKIP LOCKED), więc
