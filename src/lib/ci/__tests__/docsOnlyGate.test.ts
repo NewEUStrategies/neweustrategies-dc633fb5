@@ -11,6 +11,7 @@ import {
   gateDecision,
   isDocsOnlyChange,
   mirrorVerdict,
+  needsTreeCheck,
   parseMode,
   type PushContext,
 } from "../docsOnlyGate";
@@ -74,6 +75,14 @@ describe("classifyPush - pełne CI przy każdej niepewności", () => {
     const many = Array.from({ length: 300 }, (_, i) => `docs/${i}.md`);
     expect(classifyPush(push(many)).docsOnly).toBe(false);
     expect(classifyPush(push([])).docsOnly).toBe(false);
+  });
+});
+
+describe("needsTreeCheck - dokumentacja po czerwonym rodzicu", () => {
+  it("dowodu z PR-a szuka tylko przy czerwonym rodzicu", () => {
+    expect(needsTreeCheck({ state: "failure", reason: "" })).toBe(true);
+    expect(needsTreeCheck({ state: "success" })).toBe(false);
+    expect(needsTreeCheck({ state: "pending", reason: "" })).toBe(false);
   });
 });
 

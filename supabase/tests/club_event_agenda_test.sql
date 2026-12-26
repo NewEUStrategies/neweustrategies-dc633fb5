@@ -210,9 +210,10 @@ SELECT is((SELECT array_agg(r.role ORDER BY r.role)::text FROM (VALUES ('anon'),
 SELECT is((SELECT array_agg(r.role ORDER BY r.role)::text FROM (VALUES ('anon'), ('authenticated'), ('service_role')) r(role)
             WHERE has_function_privilege(r.role, 'public.club_event_upsert(uuid, jsonb)', 'EXECUTE')),
           '{authenticated,service_role}', 'zapis spotkania: bez gościa');
-SELECT is((SELECT array_agg(r.role ORDER BY r.role)::text FROM (VALUES ('anon'), ('authenticated'), ('service_role')) r(role)
+-- Bez service_role: migracja mu nie nadaje prawa, a domyślne uprawnienia zależą od instalacji.
+SELECT is((SELECT array_agg(r.role ORDER BY r.role)::text FROM (VALUES ('anon'), ('authenticated')) r(role)
             WHERE has_function_privilege(r.role, 'public.club_event_agenda_normalize(jsonb)', 'EXECUTE')),
-          '{service_role}', 'funkcja sprawdzająca agendę nie jest wystawiona klientom');
+          NULL, 'funkcja sprawdzająca agendę nie jest wystawiona klientom');
 
 SELECT * FROM finish();
 ROLLBACK;

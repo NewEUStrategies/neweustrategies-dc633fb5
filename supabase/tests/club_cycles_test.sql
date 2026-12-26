@@ -331,11 +331,12 @@ SELECT is(
   (SELECT string_agg(status || ':' || (closed_at IS NOT NULL), ',' ORDER BY starts_on)
      FROM public.club_cycles WHERE id::text IN (current_setting('cy.main'), current_setting('cy.next'))),
   'closed:true,active:false', 'zamknięcie zapisuje chwilę i zwalnia miejsce na następny cykl');
-SELECT pg_temp.edit(2, 'pub', 'main', '{"status":"planned"}');
+-- Przygotowanie wypisuje `t`, nie `ok`: pg_prove liczy każdy wiersz `ok` jako test.
+SELECT pg_temp.edit(2, 'pub', 'main', '{"status":"planned"}') = 'ok';
 SELECT is((SELECT status || ':' || (closed_at IS NULL) FROM public.club_cycles WHERE id = current_setting('cy.main')::uuid),
   'planned:true', 'ponowne otwarcie czyści chwilę zamknięcia');
-SELECT pg_temp.edit(2, 'pub', 'main', '{"status":"closed"}');
-SELECT pg_temp.edit(2, 'pub', 'edge', '{"title_pl":"CY daleki","starts_on":"2026-10-01","ends_on":"2026-12-31"}');
+SELECT pg_temp.edit(2, 'pub', 'main', '{"status":"closed"}') = 'ok';
+SELECT pg_temp.edit(2, 'pub', 'edge', '{"title_pl":"CY daleki","starts_on":"2026-10-01","ends_on":"2026-12-31"}') = 'ok';
 SELECT set_config('cy.near', pg_temp.save(2, 'pub', '{"title_pl":"CY bliski","starts_on":"2026-07-01","ends_on":"2026-09-30"}'), true);
 SELECT set_config('cy.old', pg_temp.save(2, 'pub', '{"title_pl":"CY dawny","starts_on":"2025-01-01","ends_on":"2025-03-31","status":"closed"}'), true);
 SELECT is(
@@ -395,7 +396,7 @@ SELECT is(
 -- Ukryte: szkic, notatka prowadzenia, wątek ukryty, próg planu.
 SELECT pg_temp.edit(2, 'pub', 'next', jsonb_build_object(
   'briefing_document_id', current_setting('cy.d_draft'), 'outcome_document_id', current_setting('cy.d_mods'),
-  'thread_id', current_setting('cy.t_hidden'), 'event_id', current_setting('cy.e_tier')));
+  'thread_id', current_setting('cy.t_hidden'), 'event_id', current_setting('cy.e_tier'))) = 'ok';
 SELECT is(
   (SELECT string_agg(DISTINCT pg_temp.links(n), ' | ') FROM unnest(ARRAY[NULL, 7, 5, 6, 13]) n),
   '-,-,-,-', 'szkic, dokument prowadzenia, ukryty wątek i spotkanie powyżej planu nie zdradzają tytułu');
@@ -410,7 +411,7 @@ SELECT is(
 -- Dział zamknięty: członek czyta, gość i zalogowany spoza klubu nie.
 SELECT pg_temp.edit(2, 'pub', 'next', jsonb_build_object(
   'briefing_document_id', current_setting('cy.d_closed'), 'outcome_document_id', NULL,
-  'thread_id', current_setting('cy.t_closed'), 'event_id', current_setting('cy.e_closed')));
+  'thread_id', current_setting('cy.t_closed'), 'event_id', current_setting('cy.e_closed'))) = 'ok';
 SELECT is(
   (SELECT string_agg(DISTINCT pg_temp.links(n), ' | ') FROM unnest(ARRAY[NULL, 7]) n),
   '-,-,-,-', 'dokument, wątek i spotkanie z działu zamkniętego są niewidoczne spoza klubu');
@@ -489,7 +490,7 @@ SELECT is(
 SELECT is(
   pg_temp.answer(10, 'next', false) || ':' || pg_temp.people(3, 'pub', 'next') || ':' || pg_temp.answer(10, 'next', true),
   'true:-/CY Moderator:true/f:42501 clubs: not found', 'odmowa zwalnia rolę i nie da się jej potem zamienić na zgodę');
-SELECT pg_temp.edit(2, 'pub', 'next', jsonb_build_object('moderator_id', pg_temp.uid(10), 'rapporteur_id', pg_temp.uid(4)));
+SELECT pg_temp.edit(2, 'pub', 'next', jsonb_build_object('moderator_id', pg_temp.uid(10), 'rapporteur_id', pg_temp.uid(4))) = 'ok';
 SELECT pg_temp.answer(n, 'next', true) FROM unnest(ARRAY[4, 10]) n;
 SELECT is(pg_temp.people(5, 'pub', 'next'), 'CY Odchodząca:true/CY Wskazana:true/f', 'dwie osoby, każda z własną zgodą');
 SELECT pg_temp.as_user(10, format('SELECT public.club_leave(%L)::text', current_setting('cy.pub')));
@@ -601,7 +602,7 @@ SELECT is(
 -- ----------------------------------------------------------------------------
 SELECT pg_temp.edit(2, 'pub', 'near', jsonb_build_object(
   'briefing_document_id', current_setting('cy.d_ok'), 'outcome_document_id', current_setting('cy.d_ok'),
-  'thread_id', current_setting('cy.t_ok'), 'event_id', current_setting('cy.e_ok'), 'rapporteur_id', pg_temp.uid(4)));
+  'thread_id', current_setting('cy.t_ok'), 'event_id', current_setting('cy.e_ok'), 'rapporteur_id', pg_temp.uid(4))) = 'ok';
 SELECT lives_ok(
   format('DELETE FROM public.club_threads WHERE id = %L', current_setting('cy.t_ok')), 'wątek powiązany z cyklem można usunąć');
 SELECT is(
@@ -616,7 +617,7 @@ SELECT is(
   '0,t', 'cykl zostaje, a usunięte powiązania, osoba i jej zgoda są puste');
 
 SELECT pg_temp.edit(2, 'pub', 'near', jsonb_build_object(
-  'briefing_document_id', current_setting('cy.d_draft'), 'thread_id', current_setting('cy.t_closed'), 'event_id', current_setting('cy.e_tier')));
+  'briefing_document_id', current_setting('cy.d_draft'), 'thread_id', current_setting('cy.t_closed'), 'event_id', current_setting('cy.e_tier'))) = 'ok';
 SELECT lives_ok(
   format('DELETE FROM public.clubs WHERE id = %L', current_setting('cy.pub')),
   'klub z cyklem powiązanym z wątkiem, dokumentem i spotkaniem można usunąć');
