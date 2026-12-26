@@ -6,9 +6,8 @@
  *   bun run check:main-ruleset -- --live  # + reguły, które GitHub NAPRAWDĘ
  *                                          # stosuje do main (sieć; GH_TOKEN opcjonalny)
  *
- * Tryb `--live` jedzie w workflow `release-governance.yml` (codziennie i po
- * zmianie pliku): zadeklarowany, a niezastosowany ruleset jest czerwonym
- * przebiegiem, nie cichą fikcją. Nałożenie: `bun run governance:apply-ruleset`
+ * Tryb `--live` uruchamia człowiek, zawsze po nałożeniu: zadeklarowany,
+ * a niezastosowany ruleset jest błędem, nie cichą fikcją. Nałożenie: `bun run governance:apply-ruleset`
  * (governance/release/README.md).
  *
  * Logika jest czysta i otestowana w src/lib/ci/__tests__/mainRuleset.test.ts -

@@ -5,9 +5,10 @@
 - [x] Workflow napisane od nowa: na PR pełne CI raz (etykieta `pelne-ci`), po pushu tylko „Szybka kontrola", wersja robocza bez zadań, commit na main o tym samym drzewie przejmuje wynik PR-a.
 - [x] Naprawione przyczyny czerwieni na main: formatowanie, bramki chunków, wysokości kontrolek i granicy rdzenia, test magazynu sesji podglądu.
 - [x] Raport minut: `bun run report:actions-minutes -- 2026-12`.
-- [ ] Odblokować budżet GitHub Actions, utworzyć etykietę `pelne-ci` i sprawdzić jeden przebieg czerwony (formatowanie) i jeden zielony.
-- [ ] Zmienne repozytorium `SUPABASE_URL` i `SUPABASE_PUBLISHABLE_KEY` dla `post-deploy`; konfiguracja sondy rozliczeń.
-- [ ] Rzadszy `scheduler.yml` po potwierdzeniu, że pg_cron działa.
+- [x] Budżet odblokowany, etykieta `pelne-ci` utworzona; sprawdzony przebieg czerwony (12 min), pełny zielony (80 min) i przejęcie wyniku na main (6 min).
+- [ ] Zmienne repozytorium `SUPABASE_URL` i `SUPABASE_PUBLISHABLE_KEY` dla `post-deploy`.
+- [x] Usunięte czerwone harmonogramy: `release-governance.yml` skasowany, `scheduler.yml` i `billing-nightly.yml` tylko ręcznie.
+- [ ] Potwierdzić w `/admin/community/notifications`, że pg_cron działa - to jedyna ścieżka doręczeń.
 
 ## Audyt panelu administracyjnego, PR #570 (2026-12-24)
 

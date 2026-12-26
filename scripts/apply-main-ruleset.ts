@@ -7,7 +7,7 @@
  *
  * Token musi mieć uprawnienie „Administration: write" do repozytorium (np.
  * `gh auth token` właściciela). `GITHUB_TOKEN` z Actions go NIE ma - dlatego
- * nakłada człowiek, a workflow `release-governance.yml` tylko sprawdza rozjazd.
+ * nakłada człowiek, a rozjazd sprawdza `check:main-ruleset -- --live`.
  *
  * Najpierw ta sama walidacja co `bun run check:main-ruleset`: plik, którego nie
  * da się nałożyć bez zatrzymania kanału Lovable, nie trafia na GitHuba.

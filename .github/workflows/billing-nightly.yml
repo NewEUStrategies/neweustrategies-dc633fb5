@@ -1,4 +1,8 @@
-name: Rozliczenia (nocna sonda odnowienia i dunningu)
+name: Rozliczenia (sonda odnowienia i dunningu)
+
+# BEZ HARMONOGRAMU (decyzja właściciela, 2026-12-26). Sonda nigdy nie dostała
+# kompletu sekretów i świeciła na czerwono co dobę od 2026-08. Uruchamia się ją
+# ręcznie, zawsze w trybie ścisłym; powrót `schedule` = najpierw komplet sekretów.
 
 # Odnowienie subskrypcji i ścieżka nieudanej płatności to jedyne części lejka,
 # których nie da się sprawdzić klikając checkout. Przebieg przesuwa Test Clock
@@ -15,9 +19,8 @@ name: Rozliczenia (nocna sonda odnowienia i dunningu)
 # HISTORIA TEGO PLIKU (nie usuwać - to uzasadnienie trybu ścisłego):
 # do 2026-08 job eksportował sekret pod nazwą poprzedniego operatora płatności,
 # podczas gdy sonda czytała STRIPE_SANDBOX_API_KEY. Skutek: co dobę 40 minut
-# `sleep`, zielony wynik i zero żądań do operatora. Dlatego przebieg
-# z harmonogramu działa teraz w trybie ścisłym - pominięta weryfikacja jest
-# BŁĘDEM, a nie ostrzeżeniem.
+# `sleep`, zielony wynik i zero żądań do operatora. Dlatego przebieg działa
+# w trybie ścisłym - pominięta weryfikacja jest BŁĘDEM, a nie ostrzeżeniem.
 #
 # Konfiguracja (Settings -> Secrets and variables -> Actions):
 #   secrets.STRIPE_SANDBOX_API_KEY            - kroki sondy (arm, wait, verify)
@@ -38,10 +41,6 @@ name: Rozliczenia (nocna sonda odnowienia i dunningu)
 #                                               punktu odbioru webhooków do tego
 #                                               wdrożenia (bez niej: każdy punkt
 #                                               z naszą ścieżką)
-#   vars.BILLING_PROBE_DISABLED = 1           - JAWNA decyzja właściciela, że
-#                                               sonda nie biegnie (job pominięty);
-#                                               jedyna droga do zieleni bez
-#                                               kompletu sekretów
 #
 # Krok „Sprawdź konfigurację sondy" wypisuje KOMPLET brakujących sekretów
 # jednym błędem, zanim sonda cokolwiek zrobi.
@@ -64,17 +63,13 @@ name: Rozliczenia (nocna sonda odnowienia i dunningu)
 # więc zawsze null i przebieg kończył się ZIELONO po 40 minutach snu - „sonda
 # nieskonfigurowana" była nieodróżnialna od „rozliczenia działają". Dlatego:
 #   * nazwa sekretu zgodna ze skryptem,
-#   * na przebiegu z HARMONOGRAMU brak sekretów jest BŁĘDEM (PROBE_REQUIRE_CONFIG),
-#     bo cicho wyłączona jedyna weryfikacja odnowienia jest gorsza niż czerwony job;
-#     dotyczy to także dostępu do naszej bazy w kroku weryfikacji; ręczne
-#     uruchomienie (fork, świeży klon) nadal tylko ostrzega,
+#   * brak sekretów jest BŁĘDEM (PROBE_REQUIRE_CONFIG), bo cicho wyłączona jedyna
+#     weryfikacja odnowienia jest gorsza niż czerwony job; dotyczy to także dostępu
+#     do naszej bazy w kroku weryfikacji,
 #   * ślepy `sleep` zastąpiony odpytywaniem Test Clocka - przebieg kończy się,
 #     gdy Stripe skończy przeliczać, zamiast palić 40 minut runnera codziennie.
 
 on:
-  schedule:
-    # 02:40 UTC - poza godzinami szczytu Actions.
-    - cron: "40 2 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -87,11 +82,6 @@ permissions:
 jobs:
   renewal:
     name: Odnowienie i dunning (środowisko testowe)
-    # Wyłącznik jest JAWNY (repository variable), bo alternatywa - cicha zielona
-    # sonda przy braku sekretów - jest dokładnie tym, co ten plik naprawia.
-    if: >-
-      vars.BILLING_PROBE_DISABLED != '1' &&
-      (github.event_name != 'schedule' || github.repository_owner == 'NewEUStrategies')
     runs-on: ubuntu-latest
     # Czekanie na Test Clock jest odpytywaniem z twardym terminem
     # (PROBE_WAIT_TIMEOUT_MS = 20 min), a nasza strona jest odpytywana najwyżej
@@ -102,8 +92,8 @@ jobs:
     env:
       PROBE_WAIT_TIMEOUT_MS: "1200000"
       PROBE_STATE_FILE: ${{ github.workspace }}/billing-renewal-probe.json
-      # Nocny przebieg to monitoring produkcyjny - brak sekretów ma być czerwony.
-      PROBE_REQUIRE_CONFIG: ${{ github.event_name == 'schedule' }}
+      # Brak sekretów ma być czerwony także przy ręcznym uruchomieniu.
+      PROBE_REQUIRE_CONFIG: "true"
     steps:
       # KOMPLET konfiguracji sprawdzany RAZ, przed checkoutem i Bunem (audyt
       # ED14). Sonda była czerwona co dobę co najmniej od 2026-09-17 na braku
@@ -129,11 +119,8 @@ jobs:
             exit 0
           fi
           echo "### Sonda rozliczeń: brak sekretów -$missing" >> "$summary"
-          if [ "$PROBE_REQUIRE_CONFIG" = "true" ]; then
-            echo "::error title=Sonda rozliczeń nieskonfigurowana::Brak sekretów repozytorium:$missing. Ustaw je (Settings -> Secrets and variables -> Actions) albo zapisz decyzję vars.BILLING_PROBE_DISABLED=1."
-            exit 1
-          fi
-          echo "::warning title=Sonda rozliczeń nieskonfigurowana::Brak sekretów repozytorium:$missing - przebieg ręczny tylko ostrzega."
+          echo "::error title=Sonda rozliczeń nieskonfigurowana::Brak sekretów repozytorium:$missing. Ustaw je (Settings -> Secrets and variables -> Actions)."
+          exit 1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

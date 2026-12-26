@@ -34,7 +34,7 @@ export const adminSchedulerPl = {
     },
     sources: {
       pg_cron: "pg_cron (baza: tick co minutę, siatka co 5 min)",
-      github_actions: "GitHub Actions (repo, co 5 min)",
+      github_actions: "GitHub Actions (repo, ręcznie)",
       admin: "Panel admina (ręcznie)",
       external: "Scheduler zewnętrzny",
       dev: "Środowisko lokalne",
@@ -79,7 +79,7 @@ export const adminSchedulerPl = {
       pgNetOn: "pg_net aktywny",
       pgNetOff: "pg_net niedostępny",
       offHint:
-        "Bez pg_cron lub pg_net ścieżka podstawowa nie działa - doręczenia jadą wyłącznie ze schedulera w repo.",
+        "Bez pg_cron lub pg_net ścieżka podstawowa nie działa - doręczenia ruszą dopiero po ręcznym ticku.",
     },
     env: {
       title: "Środowisko aplikacji",
@@ -190,7 +190,7 @@ export const adminSchedulerEn = {
     },
     sources: {
       pg_cron: "pg_cron (database: tick every minute, safety net every 5 min)",
-      github_actions: "GitHub Actions (repo, every 5 min)",
+      github_actions: "GitHub Actions (repo, manual)",
       admin: "Admin panel (manual)",
       external: "External scheduler",
       dev: "Local environment",
@@ -235,7 +235,7 @@ export const adminSchedulerEn = {
       pgNetOn: "pg_net active",
       pgNetOff: "pg_net unavailable",
       offHint:
-        "Without pg_cron or pg_net the primary path is dead - deliveries run from the repo scheduler only.",
+        "Without pg_cron or pg_net the primary path is dead - deliveries run only after a manual tick.",
     },
     env: {
       title: "App environment",

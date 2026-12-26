@@ -151,8 +151,8 @@ zmienia treści, a rejestr drizzle rośnie wyłącznie przez dopisanie. Procedur
 
 **Wydanie przez ruleset gałęzi `main`.** Wymagane statusy (`Required release checks` z potoku CI
 oraz zadania E2E) deklaruje `governance/release/main-ruleset.json`. `check:main-ruleset` sprawdza
-zgodność tego pliku z workflowami i CODEOWNERS, a codzienny przebieg `release-governance.yml` -
-czy GitHub naprawdę go stosuje.
+zgodność tego pliku z workflowami i CODEOWNERS, a z flagą `-- --live` - czy GitHub naprawdę go
+stosuje.
 
 **Organizacja komponentów.** Komponenty mieszkają w katalogach nazwanych od funkcji lub roli
 i są importowane bezpośrednio ze pliku. Katalogi `atoms/` i `molecules/` na najwyższym poziomie są
@@ -429,8 +429,8 @@ procedure: `docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
 
 **Releases through the `main` ruleset.** The required statuses (`Required release checks` from the
 CI pipeline plus the E2E jobs) are declared in `governance/release/main-ruleset.json`.
-`check:main-ruleset` verifies that file against the workflows and CODEOWNERS, and the daily
-`release-governance.yml` run checks that GitHub actually enforces it.
+`check:main-ruleset` verifies that file against the workflows and CODEOWNERS, and with
+`-- --live` that GitHub actually enforces it.
 
 **Component organisation.** Components live in folders named after their feature or role and are
 imported directly from the file. The top-level `atoms/` and `molecules/` folders are topical
